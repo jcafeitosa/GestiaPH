@@ -154,6 +154,23 @@ export const memberships = pgTable(
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
+    // Migration 0085. RESTRICTIVE and for gestiaph_app only: a membership may name a management company only while that
+    // company holds an ACTIVE coproperty_management link to the coproperty. The link is written by the owner connection
+    // alone (0084), so no application session can grant itself a management-company scope. Raw table names: the
+    // coproperty_management table is declared further down this file.
+    pgPolicy("memberships_active_link_insert", {
+      as: "restrictive",
+      for: "insert",
+      to: "gestiaph_app",
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
+    pgPolicy("memberships_active_link_update", {
+      as: "restrictive",
+      for: "update",
+      to: "gestiaph_app",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
   ],
 ).enableRLS();
 
@@ -491,6 +508,32 @@ export const edgeEvents = pgTable(
 ).enableRLS();
 
 /**
+ * Pre-tenant announcements from edge appliances (ADR-031, M71 §1.2). An appliance that has no tenant yet cannot be
+ * found through edge_device under FORCE RLS, so its one-time pairing code lives here, in a global table with no
+ * coproperty_id. Rows hold only hashes (code and poll token). When an admin_ph or porteria user claims the code,
+ * the row is bound to that coproperty and to the new edge_device. Access is by hash only; nothing lists this table.
+ */
+export const edgeAnnounces = pgTable(
+  "edge_announce",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceKey: uuid("device_key").notNull(),
+    codeHash: text("code_hash").notNull(),
+    pollTokenHash: text("poll_token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    boundCopropertyId: uuid("bound_coproperty_id").references(() => coproperties.id, { onDelete: "set null" }),
+    deviceId: uuid("device_id").references(() => edgeDevices.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("edge_announce_code_hash_uq").on(t.codeHash),
+    uniqueIndex("edge_announce_poll_token_hash_uq").on(t.pollTokenHash),
+    index("edge_announce_expires_idx").on(t.expiresAt),
+  ],
+);
+
+/**
  * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
  * user by the handlers. The endpoint is unique per user, so re-subscribing the same browser updates nothing.
  */
@@ -598,7 +641,13 @@ export const coefficientValues = pgTable(
 ).enableRLS();
 
 // Management company ↔ coproperty link. Tenant keys: both columns (spec M1). Read is allowed to
-// the coproperty and to its management company; write is limited to the management company.
+// the coproperty and to its management company. Nobody in the application creates the link: gestiaph_app has no INSERT
+// grant, and the owner connection (platform operator, under the coproperty's scope) is the only writer for now; the
+// invitation-acceptance flow is a follow-up. The management company and the coproperty each change status and ended_at
+// of their own links, through separate UPDATE policies. The status guard trigger (migration 0083) limits the transitions
+// and makes TERMINATED final. Nobody deletes a link: it is terminated via status/ended_at.
+// The column grant (migration 0083) limits UPDATE to status and ended_at, so coproperty_id and
+// management_company_id cannot change, and gestiaph_app has no DELETE.
 export const copropertyManagements = pgTable(
   "coproperty_management",
   {
@@ -627,12 +676,29 @@ export const copropertyManagements = pgTable(
       to: "public",
       using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
-    pgPolicy("coproperty_management_company_write", {
+    // Owner only (migration 0083). gestiaph_app has no INSERT grant, so no application session creates a link, whatever
+    // its app.coproperty_id is. FORCE RLS applies this policy to the owner connection, so it needs this policy too.
+    pgPolicy("coproperty_management_owner_insert", {
       as: "permissive",
-      for: "all",
+      for: "insert",
+      to: "gestiaph_owner",
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
+    }),
+    // The management company updates its own links only. WITH CHECK keeps the row on its own management company.
+    pgPolicy("coproperty_management_company_update", {
+      as: "permissive",
+      for: "update",
       to: "public",
       using: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
       withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
+    }),
+    // The coproperty may end its own link. WITH CHECK keeps the row on its own coproperty.
+    pgPolicy("coproperty_management_coproperty_update", {
+      as: "permissive",
+      for: "update",
+      to: "public",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
   ],
 ).enableRLS();
@@ -857,20 +923,6 @@ export const pqrs = pgTable(
     routedTo: text("routed_to").notNull(),
     status: text("status").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    // Snapshots at radicado time (migration 0085). Provisional deadline values: see pqrs-policy.ts.
-    // User ids have no FK (dev-auth users are not in "user"; the history outlives accounts), as in approval_vote.
-    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
-    responseDaysBusiness: integer("response_days_business").notNull(),
-    dueAt: date("due_at", { mode: "string" }),
-    requesterUserId: text("requester_user_id"),
-    unitId: uuid("unit_id"),
-    assigneeUserId: text("assignee_user_id"),
-    answerText: text("answer_text"),
-    answeredAt: timestamp("answered_at", { withTimezone: true }),
-    answeredByUserId: text("answered_by_user_id"),
-    escalationTarget: text("escalation_target"),
-    escalatedAt: timestamp("escalated_at", { withTimezone: true }),
-    escalatedByUserId: text("escalated_by_user_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -878,29 +930,6 @@ export const pqrs = pgTable(
     check("pqrs_radicado_number_check", sql`${t.radicadoNumber} > 0`),
     check("pqrs_routed_to_check", sql`${t.routedTo} in ('M5', 'M11', 'M21', 'M25', 'M33')`),
     check("pqrs_status_check", sql`${t.status} in ('open', 'in_progress', 'closed')`),
-    check("pqrs_response_days_business_check", sql`${t.responseDaysBusiness} >= 1`),
-    check(
-      "pqrs_answer_text_check",
-      sql`${t.answerText} is null or char_length(${t.answerText}) between 1 and 10000`,
-    ),
-    check(
-      "pqrs_answer_consistency_check",
-      sql`(${t.answerText} is null) = (${t.answeredAt} is null) and (${t.answeredAt} is null) = (${t.answeredByUserId} is null)`,
-    ),
-    check(
-      "pqrs_escalation_target_check",
-      sql`${t.escalationTarget} is null or ${t.escalationTarget} in ('M11', 'M21', 'M25', 'M33')`,
-    ),
-    check(
-      "pqrs_escalation_consistency_check",
-      sql`(${t.escalationTarget} is null) = (${t.escalatedAt} is null) and (${t.escalatedAt} is null) = (${t.escalatedByUserId} is null)`,
-    ),
-    foreignKey({
-      name: "pqrs_unit_fk",
-      columns: [t.unitId, t.copropertyId],
-      foreignColumns: [units.id, units.copropertyId],
-    }).onDelete("restrict"),
-    index("pqrs_coproperty_requester_idx").on(t.copropertyId, t.requesterUserId),
     copropertyIsolation("pqrs_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -927,7 +956,11 @@ export const reservation = pgTable(
     id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
     copropertyId: uuid("coproperty_id").notNull(),
     areaId: text("area_id").notNull(),
-    unitId: text("unit_id").notNull(),
+    // Migration 0065: uuid with composite FK to unit. Null only for legacy rows kept in legacyUnitRef.
+    unitId: uuid("unit_id"),
+    legacyUnitRef: text("legacy_unit_ref"),
+    // Migration 0065: who booked it (RN-6). Plain text, no FK to user.
+    bookedByUserId: text("booked_by_user_id"),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
@@ -940,11 +973,19 @@ export const reservation = pgTable(
       columns: [t.copropertyId, t.areaId],
       foreignColumns: [commonArea.copropertyId, commonArea.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "reservation_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    index("reservation_unit_idx").on(t.copropertyId, t.unitId),
     check("reservation_range_check", sql`${t.startsAt} < ${t.endsAt}`),
     check(
       "reservation_status_check",
       sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled')`,
     ),
+    // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
+    // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.
     copropertyIsolation("reservation_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1133,39 +1174,232 @@ export const wifiCredential = pgTable(
   ],
 ).enableRLS();
 
-// ---- M5 PQRS history (docs/specs/modulos/M5-pqrs.md, M5-3; migration 0085) -------------------------
-// Append-only: the app role has SELECT and INSERT only, and migration 0085 blocks UPDATE and DELETE for every role.
-// Write rows only through apps/api/src/modules/operations/store.ts inside withTenantContext.
-export const pqrsEvent = pgTable(
-  "pqrs_event",
+// M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
+// SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
+// que se guarda cifrado con AES-256-GCM (radius_secret_enc), nunca en claro.
+export const wifiNasDevice = pgTable(
+  "wifi_nas_device",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
-    pqrsId: text("pqrs_id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    nasIdentifier: text("nas_identifier").notNull(),
+    model: text("model").notNull(),
+    apiKeyHash: text("api_key_hash").notNull(),
+    apiKeyVersion: integer("api_key_version").notNull().default(1),
+    radiusSecretEnc: text("radius_secret_enc").notNull(),
+    radiusSecretVersion: integer("radius_secret_version").notNull().default(1),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_nas_device_identifier_unique").on(t.copropertyId, t.nasIdentifier),
+    check("wifi_nas_device_model_check", sql`${t.model} in ('mikrotik', 'unifi')`),
+    check("wifi_nas_device_status_check", sql`${t.status} in ('active', 'disabled')`),
+    check("wifi_nas_device_identifier_check", sql`${t.nasIdentifier} ~ '^[A-Za-z0-9._-]{1,64}$'`),
+    copropertyIsolation("wifi_nas_device_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M69 intranet del residente, fatia 1 (migración 0083): novedades, comunicados y utilidades de la copropiedad.
+export const intranetPost = pgTable(
+  "intranet_post",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
     kind: text("kind").notNull(),
-    fromStatus: text("from_status"),
-    toStatus: text("to_status"),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    audience: text("audience").notNull().default("all"),
+    status: text("status").notNull().default("draft"),
+    pinned: boolean("pinned").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    authorUserId: text("author_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("intranet_post_feed_idx").on(t.copropertyId, t.status, t.pinned.desc(), t.publishedAt.desc(), t.id.desc()),
+    check("intranet_post_kind_check", sql`${t.kind} in ('news', 'notice', 'utility')`),
+    check("intranet_post_audience_check", sql`${t.audience} in ('all', 'owners')`),
+    check("intranet_post_status_check", sql`${t.status} in ('draft', 'published', 'archived')`),
+    check("intranet_post_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
+    check("intranet_post_body_check", sql`char_length(btrim(${t.body})) between 1 and 20000`),
+    check(
+      "intranet_post_published_check",
+      sql`(${t.status} = 'published') = (${t.publishedAt} is not null) or ${t.status} = 'archived'`,
+    ),
+    check(
+      "intranet_post_expiry_check",
+      sql`${t.expiresAt} is null or ${t.publishedAt} is null or ${t.expiresAt} > ${t.publishedAt}`,
+    ),
+    copropertyIsolation("intranet_post_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const intranetPostAudit = pgTable(
+  "intranet_post_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    postId: uuid("post_id").notNull(),
+    action: text("action").notNull(),
     actorUserId: text("actor_user_id").notNull(),
-    detail: jsonb("detail").notNull().default({}),
+    before: jsonb("before"),
+    after: jsonb("after"),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    index("intranet_post_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check("intranet_post_audit_action_check", sql`${t.action} in ('create', 'update', 'publish', 'archive')`),
+    copropertyIsolation("intranet_post_audit_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M17 Encuestas y votación ligera (spec docs/specs/modulos/M17-encuestas.md §5).
+// Migration number is allocated by the CTO thread; do not generate the migration before it is assigned.
+// Vote identity: poll_vote keeps unit_id (one vote per unit, RN-3). In anonymous mode voter_person_id stays NULL.
+export const poll = pgTable(
+  "poll",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    title: text("title").notNull(),
+    kind: text("kind").notNull(),
+    status: text("status").notNull().default("draft"),
+    opensAt: timestamp("opens_at", { withTimezone: true }).notNull(),
+    closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    disclaimerKey: text("disclaimer_key").notNull(),
+    oneVotePerUnit: boolean("one_vote_per_unit").notNull().default(true),
+    allowChange: boolean("allow_change").notNull().default(false),
+    anonymous: boolean("anonymous").notNull().default(false),
+    maxChoices: integer("max_choices").notNull().default(1),
+    allowResidents: boolean("allow_residents").notNull().default(false),
+    liveResults: boolean("live_results").notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("poll_kind_check", sql`${t.kind} in ('sondeo', 'votacion_simple', 'votacion_multiple', 'likert')`),
+    check("poll_status_check", sql`${t.status} in ('draft', 'published', 'closed')`),
+    check("poll_window_check", sql`${t.closesAt} > ${t.opensAt}`),
+    check("poll_max_choices_check", sql`${t.maxChoices} >= 1`),
+    unique("poll_coproperty_id_unique").on(t.copropertyId, t.id),
+    copropertyIsolation("poll_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const pollOption = pgTable(
+  "poll_option",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    pollId: uuid("poll_id").notNull(),
+    label: text("label").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => [
+    unique("poll_option_position_unique").on(t.pollId, t.position),
+    index("poll_option_poll_idx").on(t.pollId),
     foreignKey({
-      name: "pqrs_event_pqrs_fk",
-      columns: [t.copropertyId, t.pqrsId],
-      foreignColumns: [pqrs.copropertyId, pqrs.id],
-    }).onDelete("restrict"),
-    index("pqrs_event_case_idx").on(t.copropertyId, t.pqrsId, t.seq),
-    check(
-      "pqrs_event_kind_check",
-      sql`${t.kind} in ('created', 'status_changed', 'assigned', 'escalated', 'answered')`,
-    ),
-    check(
-      "pqrs_event_status_check",
-      sql`(${t.fromStatus} is null or ${t.fromStatus} in ('open', 'in_progress', 'closed')) and (${t.toStatus} is null or ${t.toStatus} in ('open', 'in_progress', 'closed'))`,
-    ),
-    check("pqrs_event_detail_check", sql`jsonb_typeof(${t.detail}) = 'object'`),
-    copropertyIsolation("pqrs_event_tenant_isolation", t.copropertyId),
+      name: "poll_option_poll_fk",
+      columns: [t.copropertyId, t.pollId],
+      foreignColumns: [poll.copropertyId, poll.id],
+    }).onDelete("cascade"),
+    copropertyIsolation("poll_option_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Receipt: proves one vote per unit (RN-3) and records when it was cast. It holds no choices.
+// voter_person_id stays NULL in anonymous polls.
+export const pollVote = pgTable(
+  "poll_vote",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    pollId: uuid("poll_id").notNull(),
+    unitId: uuid("unit_id").notNull(),
+    voterPersonId: uuid("voter_person_id"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // One vote per unit per poll (RN-3). The store also enforces this in the decision; this is the last guard.
+    unique("poll_vote_unit_unique").on(t.pollId, t.unitId),
+    foreignKey({
+      name: "poll_vote_poll_fk",
+      columns: [t.copropertyId, t.pollId],
+      foreignColumns: [poll.copropertyId, poll.id],
+    }).onDelete("cascade"),
+    copropertyIsolation("poll_vote_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Ballot: the choices only, with no timestamp and no unit. Anonymous ballots have receipt_id NULL, so they cannot
+// be linked to a receipt. Non-anonymous ballots keep receipt_id (plain uuid, no FK) so a changed vote can replace them.
+export const pollBallot = pgTable(
+  "poll_ballot",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    pollId: uuid("poll_id").notNull(),
+    receiptId: uuid("receipt_id"),
+    optionIds: uuid("option_ids").array().notNull(),
+  },
+  (t) => [
+    index("poll_ballot_poll_idx").on(t.pollId),
+    foreignKey({
+      name: "poll_ballot_poll_fk",
+      columns: [t.copropertyId, t.pollId],
+      foreignColumns: [poll.copropertyId, poll.id],
+    }).onDelete("cascade"),
+    copropertyIsolation("poll_ballot_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M70 Wi-Fi de evento: una credencial por reserva confirmada (evento reservation.booking.confirmed.v1 del M7). Un solo
+// usuario para los invitados, válido en la ventana de la reserva más los buffers, con tope de sesiones simultáneas igual a
+// la ocupación máxima del espacio. La contraseña se guarda como hash bcrypt (para RADIUS) y cifrada (AES-256-GCM) para que
+// quien reservó pueda volver a verla mientras la reserva esté activa. No hay FK a reservation: la tabla es del M7.
+export const wifiEventCredential = pgTable(
+  "wifi_event_credential",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    reservationId: uuid("reservation_id").notNull(),
+    bookerUserId: text("booker_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    sourceEventId: uuid("source_event_id").notNull(),
+    username: text("username").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    passwordEnc: text("password_enc").notNull(),
+    maxGuests: integer("max_guests").notNull(),
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_event_credential_username_unique").on(t.copropertyId, t.username),
+    unique("wifi_event_credential_reservation_unique").on(t.copropertyId, t.reservationId),
+    unique("wifi_event_credential_source_event_unique").on(t.copropertyId, t.sourceEventId),
+    check("wifi_event_credential_status_check", sql`${t.status} in ('active', 'revoked')`),
+    check("wifi_event_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
+    check("wifi_event_credential_guests_check", sql`${t.maxGuests} between 1 and 5000`),
+    check("wifi_event_credential_window_check", sql`${t.validUntil} > ${t.validFrom}`),
+    copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

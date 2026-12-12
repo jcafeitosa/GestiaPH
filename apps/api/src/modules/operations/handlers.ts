@@ -7,15 +7,12 @@ import {
   FISCAL_OVERSIGHT_ROLES,
 } from "../../auth/roles.ts";
 import {
-  answerPqrs,
-  assignPqrs,
   changePqrsStatus,
   createPqrs,
-  escalatePqrs,
-  getPqrsAccess,
-  listPqrsEvents,
+  getPqrs,
   createReservation,
   createSecurityIncident,
+  listReservationsForUnits,
   transitionReservation,
   listCommonAreas,
   listObligations,
@@ -28,39 +25,35 @@ import {
   listWorkTasks,
   updateWorkTask,
 } from "./store.ts";
-import { unitsOfUser } from "../directorio/units-of-user.ts";
-import { normalizePqrsTypeCode } from "./routing.ts";
-import { isPqrsStatus } from "./pqrs-status.ts";
 import {
-  canAssignPqrs,
-  canAuthorFinalResponse,
-  canChangePqrsStatus,
-  canCreatePqrs,
-  canEscalatePqrs,
-  canReadPqrs,
-  isEscalationTarget,
-  planPqrsEscalation,
-  pqrsReadScope,
-  storedRoutedTo,
-} from "./pqrs-policy.ts";
-
-// Reads follow the policy scope (spec M5 section 3, D-4). "all" (admin_ph, staff, council) lists and reads every case of
-// the coproperty. "own" (residente, copropietario) lists only the cases they radicated (requester_user_id) and reads a
-// case only when canReadPqrs allows it; another resident's case answers 403 forbidden_role.
+  normalizePqrsTypeCode,
+  routeForPqrsType,
+  suggestsWorkOrderFromSubject,
+} from "./routing.ts";
+import { isPqrsStatus } from "./pqrs-status.ts";
+import { unitsOfUser } from "../directorio/service.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
+const UNIT_WIDE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
+
+// Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
+// Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
+// column yet, so the API cannot tell a resident's own case from a neighbour's, and the subject carries
+// personal data. Owner-scoped reads for residents return once D-4 is decided and the requester link exists.
+const PQRS_READ_ROLES: string[] = [
+  Role.ADMIN_PH,
+  Role.STAFF,
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+];
+
+const PQRS_STATUS_ROLES: string[] = [Role.ADMIN_PH, Role.STAFF];
 
 function pqrsNotFound(): Response {
   return Response.json(
     { error: "pqrs_not_found", message: "PQRS no encontrada." },
     { status: 404 },
-  );
-}
-
-function pqrsClosed(): Response {
-  return Response.json(
-    { error: "pqrs_closed", message: "La PQRS está cerrada." },
-    { status: 409 },
   );
 }
 
@@ -84,27 +77,24 @@ export async function handleListPqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const scope = pqrsReadScope(ctxOrErr.roles);
-  if (scope === "none") return errorResponse("forbiddenRole");
-  const items = await listPqrs(
-    ctxOrErr,
-    scope === "own" ? { requesterUserId: ctxOrErr.userId } : {},
-  );
-  return Response.json({ items });
+  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: await listPqrs(ctxOrErr) });
 }
 
 export async function handleGetPqrs(request: Request, id: string): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (pqrsReadScope(ctxOrErr.roles) === "none") return errorResponse("forbiddenRole");
-
-  const found = await getPqrsAccess(ctxOrErr, id);
-  if (!found) return pqrsNotFound();
-  if (!canReadPqrs(ctxOrErr.roles, ctxOrErr.userId, found.requesterUserId)) {
+  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
     return errorResponse("forbiddenRole");
   }
-  return Response.json({ pqrs: found.record, events: await listPqrsEvents(ctxOrErr, id) });
+
+  const row = await getPqrs(ctxOrErr, id);
+  if (!row) return pqrsNotFound();
+  return Response.json({ pqrs: row });
 }
 
 export async function handleChangePqrsStatus(
@@ -114,7 +104,9 @@ export async function handleChangePqrsStatus(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canChangePqrsStatus(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+  if (!ctxOrErr.roles.some((r) => PQRS_STATUS_ROLES.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
 
   let body: { to_status?: unknown };
   try {
@@ -156,11 +148,14 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canCreatePqrs(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+  const allowed: string[] = [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
 
-  let body: { subject?: string; type_code?: string; unit_id?: unknown };
+  let body: { subject?: string; type_code?: string };
   try {
-    body = (await request.json()) as { subject?: string; type_code?: string; unit_id?: unknown };
+    body = (await request.json()) as { subject?: string; type_code?: string };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -192,120 +187,13 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  // Optional unit. A resident may name only a unit they live in (M1 user -> unit link); admin_ph may name any unit of
-  // the coproperty, which the composite FK (unit_id, coproperty_id) enforces.
-  let unitId: string | null = null;
-  if (body.unit_id !== undefined && body.unit_id !== null) {
-    if (typeof body.unit_id !== "string" || !UUID_RE.test(body.unit_id)) {
-      return Response.json({ error: "invalid_unit", message: "Unidad inválida." }, { status: 400 });
-    }
-    const isAdmin = ctxOrErr.roles.includes(Role.ADMIN_PH);
-    if (!isAdmin) {
-      const linked = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
-      if (!linked.includes(body.unit_id)) {
-        return Response.json(
-          { error: "unit_not_linked", message: "La unidad no está vinculada a su usuario." },
-          { status: 403 },
-        );
-      }
-    }
-    unitId = body.unit_id;
+  let routed_to = routeForPqrsType(type_code);
+  if (suggestsWorkOrderFromSubject(subject)) {
+    routed_to = "M11";
   }
 
-  const plan = planPqrsEscalation({ typeCode: type_code, subject });
-  const row = await createPqrs(ctxOrErr, subject, type_code, storedRoutedTo(plan), {
-    requesterUserId: ctxOrErr.userId,
-    unitId,
-  });
+  const row = await createPqrs(ctxOrErr, subject, type_code, routed_to);
   return Response.json({ pqrs: row }, { status: 201 });
-}
-
-/** POST /v1/pqrs/:id/assign  { assignee_user_id }. admin_ph and staff (spec section 3). */
-export async function handleAssignPqrs(request: Request, id: string): Promise<Response> {
-  const ctxOrErr = await requireTenantContext(request);
-  if (ctxOrErr instanceof Response) return ctxOrErr;
-  if (!canAssignPqrs(ctxOrErr.roles)) return errorResponse("forbiddenRole");
-
-  let body: { assignee_user_id?: unknown };
-  try {
-    body = (await request.json()) as { assignee_user_id?: unknown };
-  } catch {
-    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
-  }
-  if (typeof body.assignee_user_id !== "string" || body.assignee_user_id.length === 0) {
-    return Response.json({ error: "invalid_assignee", message: "Responsable inválido." }, { status: 400 });
-  }
-
-  const result = await assignPqrs(ctxOrErr, id, body.assignee_user_id);
-  if (!result.ok) {
-    if (result.code === "not_found") return pqrsNotFound();
-    if (result.code === "closed") return pqrsClosed();
-    return Response.json(
-      { error: "assignee_not_eligible", message: "El responsable no es personal de la copropiedad." },
-      { status: 422 },
-    );
-  }
-  return Response.json({ pqrs: result.pqrs });
-}
-
-/**
- * POST /v1/pqrs/:id/answer  { answer }. The final answer is written by a human admin_ph (D-12, RN-8). It closes the case.
- */
-export async function handleAnswerPqrs(request: Request, id: string): Promise<Response> {
-  const ctxOrErr = await requireTenantContext(request);
-  if (ctxOrErr instanceof Response) return ctxOrErr;
-
-  const author = canAuthorFinalResponse({ kind: "human", roles: ctxOrErr.roles });
-  if (!author.ok) return errorResponse("forbiddenRole");
-
-  let body: { answer?: unknown };
-  try {
-    body = (await request.json()) as { answer?: unknown };
-  } catch {
-    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
-  }
-  const answer = typeof body.answer === "string" ? body.answer.trim() : "";
-  if (answer.length < 1 || answer.length > 10000) {
-    return Response.json(
-      { error: "invalid_answer", message: "La respuesta debe tener entre 1 y 10000 caracteres." },
-      { status: 400 },
-    );
-  }
-
-  const result = await answerPqrs(ctxOrErr, id, answer);
-  if (!result.ok) {
-    if (result.code === "not_found") return pqrsNotFound();
-    return pqrsClosed();
-  }
-  return Response.json({ pqrs: result.pqrs });
-}
-
-/** POST /v1/pqrs/:id/escalate  { target_module }. Target is one of M11, M21, M25, M33; M5 keeps the radicado. */
-export async function handleEscalatePqrs(request: Request, id: string): Promise<Response> {
-  const ctxOrErr = await requireTenantContext(request);
-  if (ctxOrErr instanceof Response) return ctxOrErr;
-  if (!canEscalatePqrs(ctxOrErr.roles)) return errorResponse("forbiddenRole");
-
-  let body: { target_module?: unknown };
-  try {
-    body = (await request.json()) as { target_module?: unknown };
-  } catch {
-    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
-  }
-  if (!isEscalationTarget(body.target_module)) {
-    return Response.json({ error: "invalid_target", message: "Módulo de destino inválido." }, { status: 400 });
-  }
-
-  const result = await escalatePqrs(ctxOrErr, id, body.target_module);
-  if (!result.ok) {
-    if (result.code === "not_found") return pqrsNotFound();
-    if (result.code === "closed") return pqrsClosed();
-    return Response.json(
-      { error: "already_escalated", message: "La PQRS ya fue escalada." },
-      { status: 409 },
-    );
-  }
-  return Response.json({ pqrs: result.pqrs });
 }
 
 export async function handleListCommonAreas(
@@ -328,6 +216,17 @@ export async function handleListCommonAreas(
   }
 
   return Response.json({ items: await listCommonAreas(ctxOrErr) });
+}
+
+/** GET /v1/reservations/mine: the reservations of the units the resident holds (M1 user link). */
+export async function handleListMyReservations(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!ctxOrErr.roles.some((r) => r === Role.RESIDENTE || r === Role.COPROPIETARIO)) {
+    return errorResponse("forbiddenRole");
+  }
+  const units = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+  return Response.json({ items: await listReservationsForUnits(ctxOrErr, units) });
 }
 
 export async function handleListReservations(
@@ -408,6 +307,30 @@ export async function handleCreateReservation(
     );
   }
 
+  // RN-3 is a pure rule: answered before any database access, as the reservation range test expects.
+  if (!(Date.parse(body.starts_at) < Date.parse(body.ends_at))) {
+    return Response.json(
+      { error: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio." },
+      { status: 400 },
+    );
+  }
+  if (!UUID_RE.test(body.unit_id)) {
+    return Response.json(
+      { error: "unknown_unit", message: "Unidad no encontrada." },
+      { status: 400 },
+    );
+  }
+  // Residents book only for units they hold (M1 user link); admin_ph and director book for any unit of the coproperty.
+  if (!ctxOrErr.roles.some((r) => UNIT_WIDE_ROLES.includes(r))) {
+    const mine = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+    if (!mine.includes(body.unit_id)) {
+      return Response.json(
+        { error: "unit_not_held", message: "Solo puede reservar en unidades de las que es titular o residente." },
+        { status: 403 },
+      );
+    }
+  }
+
   const result = await createReservation(ctxOrErr, {
     area_id: body.area_id,
     unit_id: body.unit_id,
@@ -427,8 +350,12 @@ export async function handleCreateReservation(
       too_soon: "La reserva debe hacerse con al menos 24 horas de anticipación.",
       too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
       active_limit: "La unidad ya tiene el máximo de reservas activas.",
+      unknown_unit: "Unidad no encontrada.",
     };
-    const status = result.code === "invalid_range" || result.code.startsWith("too_") ? 400 : 409;
+    const status =
+      result.code === "invalid_range" || result.code.startsWith("too_") || result.code === "unknown_unit"
+        ? 400
+        : 409;
     return Response.json(
       { error: result.code, message: messages[result.code] },
       { status },
@@ -438,9 +365,10 @@ export async function handleCreateReservation(
   return Response.json({ reservation: result.reservation }, { status: 201 });
 }
 
-// M7 RN-4b / RN-5: approve, reject and cancel. Only ADMIN_PH approves or rejects. Cancelling by the holder
-// needs the user-to-unit link from M1, so until then only the admin can cancel (no cross-unit access).
+// M7 RN-4b / RN-5: approve and reject are admin only. Cancel is admin, or the holder of the reservation's unit
+// (resident or copropietario whose unit_membership covers it). A non-holder gets forbidden, whether or not the id exists.
 const RESERVATION_ACTION_ROLES: string[] = [Role.ADMIN_PH];
+const HOLDER_ROLES: string[] = [Role.RESIDENTE, Role.COPROPIETARIO];
 
 async function handleReservationAction(
   request: Request,
@@ -450,11 +378,13 @@ async function handleReservationAction(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r))) {
+  const isAdmin = ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r));
+  const isHolder = to === "cancelled" && ctxOrErr.roles.some((r) => HOLDER_ROLES.includes(r));
+  if (!isAdmin && !isHolder) {
     return errorResponse("forbiddenRole");
   }
 
-  const result = await transitionReservation(ctxOrErr, id, to, "admin");
+  const result = await transitionReservation(ctxOrErr, id, to, isAdmin ? "admin" : "holder");
   if (!result.ok) {
     if (result.code === "not_found") {
       return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
