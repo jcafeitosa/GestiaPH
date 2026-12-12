@@ -16,7 +16,9 @@ COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
 FROM nginx:1.30-alpine
-# The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
+# An empty default keeps connect-src 'self' and prevents "unknown livekit_csp_connect variable" when unset in production.
+ENV LIVEKIT_CSP_CONNECT=""
+# The image entrypoint renders templates into conf.d; only environment variables matching its filter are substituted.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 COPY apps/web/public/health /usr/share/nginx/html/health

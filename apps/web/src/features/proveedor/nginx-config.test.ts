@@ -1,10 +1,10 @@
-// M43 edge rules (apps/web/nginx.conf). The token-in-path shapes answer 404 at the edge and are not logged, and the
+// M43 edge rules (apps/web/nginx/templates/default.conf.template). Token-in-path shapes answer 404 and are not logged, and the
 // invitation page's paths are not logged (the token-bearing query and path must not reach the access log).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const CONF = readFileSync(join(import.meta.dir, "../../../nginx.conf"), "utf8");
+const CONF = readFileSync(join(import.meta.dir, "../../../nginx/templates/default.conf.template"), "utf8");
 
 /** The regex of the legacy-shape location, as nginx sees it (PCRE, quoted). */
 function legacyPattern(): RegExp {

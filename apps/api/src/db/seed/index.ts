@@ -9,6 +9,7 @@ import { seedOperationsFixtures } from "../../modules/operations/store.ts";
 import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 import { db } from "../client.ts";
 import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
+import { seedIntercom } from "./modules/intercom.ts";
 import { seedMemberships } from "./modules/memberships.ts";
 import { seedResidents } from "./modules/residents.ts";
 import { seedSpatial } from "./modules/spatial.ts";
@@ -32,6 +33,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "residents", run: ({ users }) => seedResidents(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
 	{ name: "spatial", run: () => seedSpatial() },
+	{ name: "intercom", run: ({ users }) => seedIntercom(CO_A, users) },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{
 		name: "operations",
