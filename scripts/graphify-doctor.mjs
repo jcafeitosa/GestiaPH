@@ -7,7 +7,6 @@ import {
   graphifyIgnore,
   graphifyOut,
   readPinnedCommit,
-  resolveGraphifyCmd,
   root,
   vendorDir,
   versionFile,
@@ -30,16 +29,24 @@ if (existsSync(versionFile) && existsSync(`${vendorDir}/.git`)) {
   }
 }
 
-const cmd = resolveGraphifyCmd();
-const version = spawnSync(cmd, ["--version"], { cwd: root, encoding: "utf8", env: graphifyEnv() });
-if (version.status !== 0) {
-  errors.push(`graphify --version failed: ${version.stderr || version.stdout}`);
-} else {
-  console.log(version.stdout.trim());
+// Only probe the CLI when the venv binary exists; on a fresh clone the
+// actionable error is "run bun install", not a spawn failure on PATH.
+if (existsSync(graphifyBin)) {
+  const version = spawnSync(graphifyBin, ["--version"], { cwd: root, encoding: "utf8", env: graphifyEnv() });
+  if (version.error || version.status !== 0) {
+    const detail = (version.stderr || version.stdout || version.error?.message || "unknown error").trim();
+    errors.push(`graphify --version failed: ${detail}`);
+  } else {
+    console.log(version.stdout.trim());
+  }
 }
 
 if (errors.length) {
   for (const e of errors) console.error(`graphify doctor: ${e}`);
+  console.error(
+    "graphify doctor: Graphify is not installed in this clone. Run `bun install` first " +
+      "(postinstall clones vendor/graphify and creates .graphify/.venv), then re-run `bun run graphify:doctor`.",
+  );
   process.exit(1);
 }
 

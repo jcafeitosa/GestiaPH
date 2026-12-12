@@ -178,7 +178,7 @@ Resolução provisória e confiança. Itens sem norma primária verificada estã
 | PA-101 | Faixas de mora | Provisório: 1–30, 31–60, 61–90, prejurídico, judicial. Conflito com M8 "31 días = mora" resolvido a favor das faixas. | C |
 | PA-102 | Imputação de pagamentos | Ordem: mora, vigente, extraordinária (Código Civil imputação — a verificar); saldo a favor em cargos futuros. | B |
 | PA-103 | Base de cuotas | **Ley 675 art. 25 num. 3** (cuotas de administración e extraordinarias, texto lido em resumo), **art. 29** (contribuição às expensas necessárias, solidariedade entre proprietário e tenedor, texto lido), **art. 3** (definição de expensas, citada). Regra de cálculo e aprovação: ver art. 25 e reglamento. | A |
-| PA-104 | Scoring e centrais de risco | Ley 1266/2008 (habeas data financeiro) — a verificar. Provisório: **não** entra no sistema. | C |
+| PA-104 | Scoring e centrais de risco | Ley 1266/2008 arts. 2 (ámbito), 4 b (finalidade legítima) e 13 (permanência; texto conforme Ley 2157/2021: negativo = dobro da mora, máximo 4 anos; caducidade em 8 anos, parágrafo 1), lidos na compilação cancilleria.gov.co (conferir com o texto oficial). Provisório: **não** entra no sistema; não consultar centrais de risco. | B |
 | PA-105 | Contrato de uso de bien común | Forma escrita, prazo do reglamento, aprovação conforme PA-91. | C |
 | PA-106 | Propriedade comum e privada | Conforme reglamento e escritura; Ley 675 art. 3 (bienes comunes) — a verificar. | B |
 | PA-107 | Modelo econômico de locação | Canon fixo ou percentual; auditoria anual do faturamento. | C |

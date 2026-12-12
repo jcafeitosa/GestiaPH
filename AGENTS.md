@@ -1,73 +1,79 @@
 # AGENTS.md — GestiaPH
 
-## Gate obrigatório (início de sessão)
+Entrada única para agentes e contribuidores; o detalhe mora no documento linkado.
+Time, papéis e autonomia: [docs/time/README.md](docs/time/README.md) (hierarquia circular, Lume no centro).
 
-1. **OpenKnowledge:** se existir `brain/index.md`, leia antes de trabalho técnico. Se não existir: `bun run brain:bootstrap`.
-2. **Graphify:** antes de exploração em massa no código, `bun run graphify:check` (ou `graphify:index` se o índice estiver desatualizado).
-3. **Documentação versionada:** [docs/index.md](docs/index.md).
-4. **Stacks latest:** leia [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md). Antes de usar ou alterar qualquer biblioteca/stack do projeto, **consulte a documentação oficial** listada no catálogo e use a **versão latest estável** (verificar com os comandos do catálogo — não assumir versão do treinamento).
+SaaS multi-tenant de propiedad horizontal (Colombia, mercado inicial): API `apps/api`
+(Bun + Elysia), portal `apps/web` (Vite + React), marketing `apps/marketing` (Astro),
+contratos `packages/contracts` (Zod), PostgreSQL, Redis, MQTT. Marca única: **GestiaPH**
+(MyCondo retirado) — [marca](docs/product/marca-gestiaph.md).
 
-Não commitar `brain/`, `.graphify/out/`, `.env` nem segredos.
+## Antes de trabalhar (obrigatório, nesta ordem)
 
-## Produto (resumo)
+1. **Brain (OpenKnowledge, local):** se existir `brain/index.md`, leia antes de
+   trabalho técnico. Se não existir: `bun run brain:bootstrap`. Brain é
+   contexto local (gitignored): decisão que vale para o time é promovida para
+   `docs/`/ADR no mesmo PR — a fonte compartilhada e revisável é `docs/`.
+2. **Graphify:** `bun run graphify:check` antes de exploração em massa no
+   código (`graphify:index` se o índice estiver desatualizado). Clone novo:
+   `bun install` antes — o postinstall instala o Graphify; sem isso o check
+   falha. Ver [docs/graphify/README.md](docs/graphify/README.md).
+3. **Documentação versionada:** [docs/index.md](docs/index.md) → spec/ADR do
+   módulo tocado. Feature de produto: [mercado inicial
+   Colombia](docs/product/mercado-inicial-colombia.md) e
+   [glossário es-CO](docs/product/glossario-es-co.md).
+4. **Stack-catalog:** consulte a seção da stack tocada em
+   [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md) e a
+   documentação oficial linkada; versão latest estável verificada com os
+   comandos do catálogo, nunca da memória do modelo.
 
-SaaS multi-tenant **GestiaPH** para **propiedad horizontal (Colombia, mercado inicial)**: API em `apps/api`, portal em `apps/web`, PostgreSQL, Redis, MQTT. **Marca única:** GestiaPH — codinome **MyCondo** retirado; ver [marca-gestiaph.md](docs/product/marca-gestiaph.md) § identidad canónica (substituir legado em qualquer ficheiro).
+## Regras de ouro
 
-## Idiomas (obrigatório)
+- **Idiomas:** conversa com o time em pt-BR; código, comentários, commits,
+  APIs internas e logs em inglês; frontend, emails/PDFs e textos ao cliente
+  em español Colombia (`es-CO`). Docs de engenharia em pt-BR, de produto em
+  es-CO.
+- **RLS (regra C, decisão #634):** toda policy nova já nasce
+  `TO gestiaph_app`, nunca `TO public` — na migration SQL **e** em
+  `apps/api/src/db/schema.ts` (`pgPolicy(..., { to: "gestiaph_app" })`). Não
+  usar o helper `copropertyIsolation` (hoje emite `to: "public"`) para policy
+  nova até o #634 corrigi-lo. Exceção: policy owner/definer que compara
+  `current_user`/`relowner` nasce `TO gestiaph_owner`, com justificativa no
+  PR. Policies existentes `TO public` são varridas pelo #634 no slot dele;
+  nenhum PR novo espera a varredura para nascer certo, e PR que cria policy
+  cita esta conferência no corpo. Registro:
+  [ADR-001](docs/architecture/adr/ADR-001-multi-tenant-rls.md).
+- **Fila de migrations:** um turno por vez, slot confirmado no journal antes
+  de renumerar; migration fora do turno fica fora do journal até a vez dela.
+- **Seed de demonstração:** PR que cria ou altera tabela, tela ou fluxo de um
+  módulo atualiza o seed do módulo (`apps/api/src/db/seed/modules/`, registro
+  em `seed/index.ts`), dados em es-CO, IDs estáveis, idempotente, sem
+  credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+- **Dependência nova:** linha no stack-catalog + link da doc oficial **antes**
+  do uso em código, no mesmo PR; somente latest estável, salvo bloqueio
+  documentado em issue/ADR. SOP:
+  [agent-stack-policy](docs/sop/agent-stack-policy.md).
+- **Nunca commitar** `brain/`, `.graphify/out/`, `.env` nem segredos.
+- **Processo:** issue `GPH-<n>` vinculada (título ou corpo do PR); um dono
+  por arquivo/PR por vez; sem force-push; merge por **squash**, só com
+  checks verdes no head final.
+- **Modelos:** workers e especialistas chamam modelos por
+  `scripts/ai/route.sh` (ADR-052), nunca `omp`/`codex` direto; subagente
+  Claude só quando o roteador sair com código 75 ou 1. Credenciais nunca vão
+  para o repositório, prompts ou logs.
 
-| Camada | Idioma |
-| --- | --- |
-| **Conversa com o time / agentes** | **pt-BR** |
-| **Código** (identificadores, comentários em código, commits técnicos, APIs internas, logs estruturados) | **inglês** |
-| **Frontend e produto** (`apps/web`, emails/PDFs ao cliente, copy de UI, erros exibidos ao usuário) | **español Colombia (`es-CO`)** — ver [glossario-es-co.md](docs/product/glossario-es-co.md) |
+## Depois de trabalhar (antes de abrir/atualizar o PR)
 
-Documentação em `docs/` pode misturar pt-BR (engenharia) e es-CO (produto); novos textos **voltados ao usuário final** sempre es-CO.
-
-Leitura obrigatória para feature de produto:
-
-- [docs/product/mercado-inicial-colombia.md](docs/product/mercado-inicial-colombia.md)
-- [docs/product/glossario-es-co.md](docs/product/glossario-es-co.md)
-
-## Ferramentas
-
-| Ferramenta | Uso |
-| --- | --- |
-| **OpenKnowledge** | Specs, ADRs, pesquisa em `brain/` (MCP `open-knowledge`, `.mcp.json`) |
-| **Graphify** | Grafo AST do repositório; ver [docs/graphify/README.md](docs/graphify/README.md) |
-| **Orca orchestration** | Workers do programa CEO: **`skill://orchestration`** + **`skill://orca-cli`**; [docs/sop/agent-orchestration-orca.md](docs/sop/agent-orchestration-orca.md) |
-| **Skills `mattpocock-skills`** | Agentes as usam **conforme a necessidade**, sem pedir autorização; mudança de ambiente e publicação externa seguem o SOP: [docs/sop/mattpocock-skills.md](docs/sop/mattpocock-skills.md) |
-| **Docker Compose** | Stack local e base para deploy conteinerizado |
-
-Prioridade de exploração: **doc oficial (catálogo)** → Graphify → `docs/` + `brain/` → busca direta em arquivos.
-
-## Política de versões (agentes)
-
-- **Somente latest estável** ao adicionar ou atualizar dependências, imagens Docker e actions — salvo bloqueio documentado em issue/ADR.
-- **Nova dependência:** linha em [stack-catalog.md](docs/engineering/stack-catalog.md) + link da doc oficial **antes** do uso em código.
-- SOP completo: [docs/sop/agent-stack-policy.md](docs/sop/agent-stack-policy.md).
-
-## Comandos úteis
-
-```bash
-bun run graphify:check
-bun run brain:bootstrap
-bun run verify
-docker compose up -d --build
-```
+1. **Doc viva no mesmo PR:** comportamento mudou ⇒ spec/docs/ADR atualizados
+   no mesmo PR (ou justificativa: sem mudança de comportamento).
+2. **Brain atualizado** com aprendizado/decisão local; decisão do time
+   promovida para `docs/` no item 1.
+3. **Graphify reindexado** se a estrutura mudou: `bun run graphify:index`.
+4. **Checks:** `bun run docs:check` verde e `bun run verify` local verde
+   (ou justificativa no PR).
 
 ## Referências
 
-- [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md)
-- [docs/sop/agent-stack-policy.md](docs/sop/agent-stack-policy.md)
-- [docs/sop/openknowledge-graphify.md](docs/sop/openknowledge-graphify.md)
-- [docs/ops/versioning-and-updates.md](docs/ops/versioning-and-updates.md)
-## Delegação e modelos
-
-Líderes de frente delegam a workers e especialistas (`.claude/agents/`), sempre com o modelo `haiku`; as revisões usam `sonnet`. Detalhe em `.claude/agents/README.md`.
-
-## Seed de demonstração
-
-- Script: `bun run --cwd apps/api seed`. Requer `NODE_ENV=development` (ou `test`), `APP_ENV=development` e `SEED_DEV_PASSWORD` (>= 12 caracteres). Recusa `production`. Nenhuma credencial real vai para o código.
-- Código em `apps/api/src/db/seed/`: `index.ts` é o registro (ordem das etapas); cada módulo tem um arquivo em `modules/`.
-- **Regra:** todo PR que cria ou altera tabela, tela ou fluxo de um módulo atualiza o seed desse módulo, com dados em español (Colombia) e IDs estáveis. O seed é idempotente: rodar duas vezes não muda nada.
-- A CI (`demo-seed`) roda migrações num banco limpo e o seed duas vezes.
+- Índice por tarefa: [docs/index.md](docs/index.md) · ADRs: [docs/architecture/adr/README.md](docs/architecture/adr/README.md)
+- Time: [docs/time/README.md](docs/time/README.md) · Especialistas: `.claude/agents/`
+- SOPs: [openknowledge-graphify](docs/sop/openknowledge-graphify.md) · [agent-stack-policy](docs/sop/agent-stack-policy.md) · [versionamento](docs/ops/versioning-and-updates.md)
