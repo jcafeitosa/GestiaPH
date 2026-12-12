@@ -247,8 +247,10 @@ describe.skipIf(!enabled)("M52 staff routes (HTTP, Postgres)", () => {
     const res = await call("/v1/workforce/teams", { ...asPorteria, method: "GET" });
     expect(res.status).toBe(200);
     const parsed = staffCatalogResponseSchema.parse(await res.json());
-    expect(parsed.teams.map((t) => t.teamCode)).toEqual(["operativo"]);
-    expect(parsed.roles.map((r) => r.roleCode)).toEqual(["aseadora"]);
+    // First catalog read provisions the closed spec catalog (2 teams, 12 roles) for that coproperty.
+    expect(parsed.teams.map((t) => t.teamCode)).toEqual(["administrativo_conjunto", "operativo"]);
+    expect(parsed.roles).toHaveLength(12);
+    expect(parsed.roles.map((r) => r.roleCode)).toContain("aseadora");
     expect(parsed.teams.every((t) => t.copropertyId === DEV_COPROPERTY_A)).toBe(true);
   });
 

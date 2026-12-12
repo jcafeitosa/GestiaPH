@@ -81,7 +81,7 @@ else
   kubectl label namespace "$NS" "${OWNER_KEY}=${OWNER_VALUE}" app.kubernetes.io/part-of=gestiaph --overwrite
 fi
 
-# Secrets are created out of band with synthetic values (see docs/operacao/runbook-staging-local.md). Never in Git.
+# Secrets are created out of band with synthetic values (see docs/ops/runbook-staging-local.md). Never in Git.
 missing=0
 for secret in gestiaph-db-secrets gestiaph-api-secrets gestiaph-migrate-secrets; do
   if ! kubectl -n "$NS" get secret "$secret" >/dev/null 2>&1; then
@@ -97,7 +97,7 @@ require_key() {
   local secret="$1" key="$2" value
   value="$(kubectl -n "$NS" get secret "$secret" -o "jsonpath={.data.${key}}" 2>/dev/null || true)"
   if [[ -z "$value" ]]; then
-    echo "up.sh: secret $secret in $NS has no key $key (see docs/operacao/runbook-staging-local.md, section 4)" >&2
+    echo "up.sh: secret $secret in $NS has no key $key (see docs/ops/runbook-staging-local.md, section 4)" >&2
     missing=1
   fi
 }

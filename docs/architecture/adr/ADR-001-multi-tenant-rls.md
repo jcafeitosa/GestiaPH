@@ -76,3 +76,11 @@ Administradora consolidated reporting: controlled `SECURITY DEFINER` functions o
 ### Delta (2026-12-10)
 
 - Fluxos de autenticação (verificação de email, reset de senha, convite, seleção de copropriedade e bypass de dev restrito) estão em [ADR-025](ADR-025-better-auth-ponta-a-ponta.md). O modelo de memberships com RLS deste ADR não muda.
+
+### Delta (2026-12-12) — policy role: `gestiaph_app`, never `public` for new policies
+
+Decisão do Julio, opção C híbrida do #634 (fila viva de migrations no draft #646):
+
+- **Regra imediata:** toda policy RLS nova nasce `TO gestiaph_app` (migration SQL e `schema.ts`), nunca `TO public` — `public` vale para qualquer role, e a aplicação roda como `gestiaph_app`. Exceção justificada: policies owner/definer nascem `TO gestiaph_owner`.
+- **Varredura executada (2026-12-12):** migration `0108_fix_rls_policies_to_app_role` reescreveu as 170 policies estáticas `TO public` vivas após a 0107 (164 → `gestiaph_app`, 6 owner/definer → `gestiaph_owner`), mais as policies das partições de `analytics_fact_daily` via bloco dinâmico. Critério: 0 policies `roles={public}` em `public`; `USING`/`WITH CHECK` inalterados. Partições futuras de `analytics_fact_daily` nascem `TO gestiaph_app` (regra C).
+- Regra operacional para agentes/PRs: seção "RLS policies" do `AGENTS.md` na raiz.

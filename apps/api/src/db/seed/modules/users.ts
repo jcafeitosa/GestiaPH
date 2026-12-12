@@ -8,6 +8,7 @@ import {
 	CO_A,
 	CO_B,
 	CO_C,
+	CO_D,
 	DEMO_PASSWORD,
 	MC_A,
 	MC_B,
@@ -25,6 +26,7 @@ export type DemoUserKey =
 	| "residenteA"
 	| "adminC"
 	| "copropietarioC"
+	| "copropietarioSuspendido"
 	| "owner";
 
 export type DemoUsers = Record<DemoUserKey, string>;
@@ -92,6 +94,13 @@ export const DEMO_MEMBERSHIPS: DemoMembership[] = [
 		managementCompanyId: MC_B,
 		roles: ["copropietario"],
 	},
+	{
+		// Único vínculo de este usuario: la copropiedad tiene el vínculo SUSPENDIDO (memberships.ts).
+		key: "copropietarioSuspendido",
+		copropertyId: CO_D,
+		managementCompanyId: MC_A,
+		roles: ["copropietario"],
+	},
 ];
 
 // Email per key. The .local domain never delivers mail; the seed verifies these accounts itself.
@@ -111,6 +120,10 @@ const EMAILS: Record<
 		name: "Dev Administradora Norte",
 	},
 	copropietarioC: { email: "dev-c@gestiaph.local", name: "Dev C" },
+	copropietarioSuspendido: {
+		email: "dev-vinculo-suspendido@gestiaph.local",
+		name: "Dev Vínculo Suspendido",
+	},
 };
 
 async function ensureUser(

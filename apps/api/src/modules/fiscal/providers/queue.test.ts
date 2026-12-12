@@ -116,7 +116,7 @@ describe("contingency and cancel", () => {
       record: {
         ...record,
         contingency: true,
-        contingencyReference: { prefix: "TAL", consecutive: "77", issuedOn: "2026-12-10" },
+        contingencyReference: { prefix: "TAL", consecutive: "77", issuedOn: "2026-12-10", cufe: "c".repeat(96) },
       },
     });
     expect(registered.state).toBe("registrada");

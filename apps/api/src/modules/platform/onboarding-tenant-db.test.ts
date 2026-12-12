@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
+import { TENANT_SHELL_ERRORS } from "./onboarding.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 // QA gap 9: without the variable the whole suite is skipped and the coverage disappears silently. In CI that is a failure.
@@ -50,8 +51,9 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
         `);
       }
       await tx.execute(sql`
-        insert into platform_client_account (id, kind, status, plan_code, country_code)
-        values (${accountId}, ${opts.kind ?? "management_company"}, 'provisioning', 'pro', 'CO')
+        insert into platform_client_account (id, kind, status, plan_code, country_code, won_lead_id)
+        values (${accountId}, ${opts.kind ?? "management_company"}, 'provisioning', 'pro', 'CO',
+          ${(opts.kind ?? "management_company") === "management_company" ? leadId : null}::uuid)
       `);
       if (leadId) {
         await tx.execute(sql`
@@ -80,6 +82,13 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     const rows = await asOperator((tx) => tx.execute(sql`select ref_id from platform_client_account where id = ${accountId}`));
     return (rows as unknown as { ref_id: string | null }[])[0]?.ref_id ?? null;
   };
+  async function freshAccount(kind: "management_company" | "coproperty" = "management_company"): Promise<string> {
+    const id = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_client_account (id, kind, status, plan_code, country_code) values (${id}, ${kind}, 'provisioning', 'pro', 'CO')`),
+    );
+    return id;
+  }
 
   beforeAll(async () => {
     const now = new Date();
@@ -309,5 +318,206 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
       }
       expect(message).toContain("append-only table");
     }
+  });
+
+  test("the legal name is rejected when it holds a bidi or zero-width mark, and the step fails without aborting the run", async () => {
+    const f = await fixture({ companyName: `Admin\u200BONB ${crypto.randomUUID().slice(0, 8)}` });
+    const body = await retry(f.runId, `onbt-${f.id}-bidi`);
+    expect(body.step.status).toBe("failed");
+    expect(body.step.last_error_code).toBe("legal_name_invalid");
+    expect(await refIdOf(f.accountId)).toBeNull();
+  });
+
+  test("the legal name source is the relational link: an outbox event without won_lead_id is not used (lead_not_found)", async () => {
+    const f = await fixture({ lead: false });
+    const lead = crypto.randomUUID();
+    await asOperator(async (tx) => {
+      await tx.execute(sql`
+        insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${lead}, ${`Fuente Payload ${f.id}`}, 'Marta Díaz', ${`p.${f.id}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')
+      `);
+      await tx.execute(sql`
+        insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('lead_id', ${lead}::text, 'account_id', ${f.accountId}::text), ${operatorId})
+      `);
+    });
+    const body = await retry(f.runId, `onbt-${f.id}-payload`);
+    expect(body.step.last_error_code).toBe("lead_not_found");
+  });
+
+  test("the function rejects C0/C1 controls and collapses edge whitespace of any code point (direct call)", async () => {
+    const fresh = await freshAccount();
+    for (const bad of ["Admin\u0007X", "Admin\u0085X", "Admin\u0080X", "Admin\u009FX"]) {
+      let code = "";
+      try {
+        await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${fresh}::uuid, ${bad})`));
+      } catch (e) {
+        code = errnoOf(e);
+      }
+      expect(code).toBe("22023");
+    }
+    expect(await refIdOf(fresh)).toBeNull();
+    // Positive: NBSP, U+3000, U+1680, tab and CR/LF on the edges, and runs inside, are normalized to one ASCII space.
+    const mcId = await createShell(fresh, "\u3000\u00A0\u1680 Acme\t\u00A0 Ltda\r\n\u2003");
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local role gestiaph_app`);
+      await tx.execute(sql`select set_config('app.management_company_id', ${mcId}, true)`);
+      const rows = await tx.execute(sql`select legal_name from management_companies where id = ${mcId}`);
+      expect((rows as unknown as { legal_name: string }[])[0]?.legal_name).toBe("Acme Ltda");
+    });
+  });
+
+  test("no shell and no audit row are written when a legal name is refused", async () => {
+    const fresh = await freshAccount();
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${fresh}::uuid, ${"Acme\u200BLtda"})`));
+    } catch (e) {
+      code = errnoOf(e);
+    }
+    expect(code).toBe("22023");
+    const audit = await asOperator((tx) =>
+      tx.execute(sql`select count(*)::int as n from platform_tenant_creation_audit where account_id = ${fresh}`),
+    );
+    expect((audit as unknown as { n: number }[])[0]?.n).toBe(0);
+  });
+
+  // Independent SAMPLE, not copied from the migration's regex: C0/C1 controls, bidi and zero-width marks, the invisible
+  // fillers (U+115F, U+1160, U+3164, U+FFA0) and the tag block. It is not the full Cc/Cf categories (CISO P2-1, accepted).
+  const REFUSED_CODE_POINTS: number[] = [
+    0x0001, 0x001f, 0x007f, 0x0080, 0x009f, // C0 and C1 controls (sample ends)
+    0x00ad, 0x034f, 0x061c, 0x115f, 0x1160, 0x180e,
+    0x200b, 0x200c, 0x200d, 0x200e, 0x200f,
+    0x202a, 0x202b, 0x202c, 0x202d, 0x202e,
+    0x2028, 0x2029,
+    0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068, 0x2069,
+    0x3164, 0xfeff, 0xffa0,
+    0xe0001, 0xe0041, 0xe007f,
+  ];
+
+  test("every code point in the independent refused list is rejected with 22023 (CISO condition 2, P1-1)", async () => {
+    const accountId = await freshAccount();
+    const failures: string[] = [];
+    for (const cp of REFUSED_CODE_POINTS) {
+      let code = "";
+      try {
+        await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${`Admin${String.fromCodePoint(cp)}X`})`));
+      } catch (e) {
+        code = errnoOf(e);
+      }
+      if (code !== "22023") failures.push(`U+${cp.toString(16).toUpperCase().padStart(4, "0")}=${code || "ok"}`);
+    }
+    expect(failures).toEqual([]);
+    expect(await refIdOf(accountId)).toBeNull();
+  });
+
+  test("won_lead_id: a coproperty account cannot carry a won lead (CHECK), and gestiaph_app can read it", async () => {
+    const accountId = await freshAccount("coproperty");
+    const id = crypto.randomUUID().slice(0, 8);
+    const lead = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${lead}, ${`Copro ${id}`}, 'Marta Díaz', ${`c.${id}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`),
+    );
+    let message = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`update platform_client_account set won_lead_id = ${lead}::uuid where id = ${accountId}`));
+    } catch (e) {
+      message = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
+    }
+    expect(message).toContain("platform_client_account_won_lead_kind_check");
+    const readable = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`set local role gestiaph_app`);
+      const rows = await tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`);
+      return (rows as unknown as unknown[]).length;
+    });
+    expect(readable).toBe(1);
+  });
+  test("backfill: the migration's own statement sets won_lead_id from the latest valid won event (P1-1)", async () => {
+    const migration = await Bun.file(new URL("../../../db/migrations/0104_platform_tenant_shell_hardening.sql", import.meta.url)).text();
+    const marker = "AND a.won_lead_id IS NULL;";
+    const start = migration.indexOf("WITH raw AS (");
+    const end = migration.indexOf(marker, start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const backfill = migration.slice(start, end + marker.length);
+
+    const accountId = await freshAccount();
+    const olderLead = crypto.randomUUID();
+    const newerLead = crypto.randomUUID();
+    const orphanAccount = await freshAccount();
+    const id = crypto.randomUUID().slice(0, 8);
+    await asOperator(async (tx) => {
+      for (const lead of [olderLead, newerLead]) {
+        await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+          values (${lead}, ${`Backfill ${id}`}, 'Marta Díaz', ${`b.${lead}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`);
+      }
+    });
+    // Three events in order: an older valid one, a malformed account key, then the newer valid one.
+    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', ${accountId}::text), ${operatorId})`));
+    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', 'not-a-uuid'), ${operatorId})`));
+    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+      values ('platform.lead.won', jsonb_build_object('lead_id', ${newerLead}::text, 'account_id', ${accountId}::text), ${operatorId})`));
+    // A lead that does not exist is skipped by the join, so the account stays unlinked.
+    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+      values ('platform.lead.won', jsonb_build_object('lead_id', ${crypto.randomUUID()}::text, 'account_id', ${orphanAccount}::text), ${operatorId})`));
+
+    await asOperator((tx) => tx.execute(sql.raw(backfill)));
+
+    const rows = await asOperator((tx) =>
+      tx.execute(sql`select id, won_lead_id from platform_client_account where id in (${accountId}, ${orphanAccount})`),
+    );
+    const byId = new Map((rows as unknown as { id: string; won_lead_id: string | null }[]).map((r) => [r.id, r.won_lead_id]));
+    expect(byId.get(accountId)).toBe(newerLead);
+    expect(byId.get(orphanAccount)).toBeNull();
+  });
+
+  test("handleWinLead writes won_lead_id, and tenant_created reads it from the real flow (P1-2)", async () => {
+    const id = crypto.randomUUID().slice(0, 8);
+    const leadId = crypto.randomUUID();
+    const companyName = `Flujo Won ${id}`;
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${leadId}, ${companyName}, 'Marta Díaz', ${`w.${id}@prueba.test`}, 'event', 'proposal', ${operatorId}, 'CO')`),
+    );
+    const won = await post(`/v1/platform/sales/leads/${leadId}/won`, salesId, { plan_code: "pro" });
+    expect(won.status).toBe(201);
+    const accountId = ((await won.json()) as { account: { id: string } }).account.id;
+    const linked = await asOperator((tx) => tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`));
+    expect((linked as unknown as { won_lead_id: string }[])[0]?.won_lead_id).toBe(leadId);
+
+    const run = await post("/v1/platform/onboarding/runs", operatorId, { account_id: accountId }, `onbt-${id}-flow-run`);
+    expect(run.status).toBe(201);
+    const runId = ((await run.json()) as { run: { id: string } }).run.id;
+    const body = await retry(runId, `onbt-${id}-flow-step`);
+    expect(body.step.status).toBe("done");
+    const mcId = await refIdOf(accountId);
+    expect(mcId).toMatch(/^[0-9a-f-]{36}$/);
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local role gestiaph_app`);
+      await tx.execute(sql`select set_config('app.management_company_id', ${mcId}, true)`);
+      const names = await tx.execute(sql`select legal_name from management_companies where id = ${mcId}`);
+      expect((names as unknown as { legal_name: string }[])[0]?.legal_name).toBe(companyName);
+    });
+  });
+
+  test("a coproperty account passed straight to the function raises GP001, not 22023 (P2-2)", async () => {
+    const accountId = await freshAccount("coproperty");
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${"Acme Ltda"})`));
+    } catch (e) {
+      code = errnoOf(e);
+    }
+    expect(code).toBe("GP001");
+  });
+
+  test("the SQLSTATE map is pinned: 42501, P0002 and 22023 map to their step codes (P1-3)", async () => {
+    // Runtime paths: 42501 and 22023 are raised by the function (tests above). A role that could read the account and
+    // lead but lacks operator is not available in the seed, so the step-level 42501 mapping is pinned here instead.
+    expect(TENANT_SHELL_ERRORS).toEqual({ "42501": "platform_role_required", P0002: "account_not_found", "22023": "legal_name_invalid", GP001: "account_kind_unsupported" });
   });
 });
