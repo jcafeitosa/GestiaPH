@@ -383,6 +383,11 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+	agent_mandates: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	ai_runs: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	approval_requests: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	kill_switch: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	tool_calls: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
 	payment_intents:
 		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100).",
 	document_access_log:

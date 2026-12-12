@@ -21,6 +21,7 @@
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
+// AI_AGENT_TOKEN_SECRET (>= 32 chars; required in production; AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 for a dev key in dev/test) -> ai/agent-token
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -155,6 +156,28 @@ export function assertPublicOriginsForProduction(
 	}
 }
 
+/** Dev-only signing key for agent tokens (M42). Used only with AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 in development or test. */
+const AI_AGENT_TOKEN_DEV_KEY = "dev-only-ai-agent-token-key-do-not-use-in-production";
+
+/**
+ * Secret that signs the agent tokens of M42 (AgentPrincipal). Production requires AI_AGENT_TOKEN_SECRET (>= 32 chars).
+ * The dev key is used only when AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 and the environment is development or test.
+ */
+export function resolveAiAgentTokenSecret(
+	source: Record<string, string | undefined> = process.env,
+	dev = IS_DEV,
+): string {
+	const raw = source.AI_AGENT_TOKEN_SECRET?.trim();
+	if (raw) {
+		if (raw.length < 32) throw new Error("AI_AGENT_TOKEN_SECRET must be at least 32 characters");
+		return raw;
+	}
+	if (dev && source.AI_AGENT_TOKEN_ALLOW_DEV_KEY === "1") return AI_AGENT_TOKEN_DEV_KEY;
+	throw new Error(
+		"AI_AGENT_TOKEN_SECRET is required (AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 allows a dev key in development and test only)",
+	);
+}
+
 const DOC_MASTER_KEY_VARS = [
 	"PORTERIA_DOC_MASTER_KEY",
 	"WORKER_DOC_MASTER_KEY",
@@ -205,6 +228,7 @@ export function assertServerEnv(): void {
 	assertDocMasterKeys(process.env, true);
 	for (const name of SERVER_REQUIRED) required(name);
 	assertPublicOriginsForProduction(process.env);
+	resolveAiAgentTokenSecret(process.env, false);
 }
 
 export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
@@ -315,6 +339,10 @@ export const env = {
 			VENDOR_BID_SEAL_RETIRED_KEYS: process.env.VENDOR_BID_SEAL_RETIRED_KEYS,
 			VENDOR_BID_SEAL_ALLOW_DEV_KEY: process.env.VENDOR_BID_SEAL_ALLOW_DEV_KEY,
 		};
+	},
+	/** HMAC secret of the M42 agent tokens. Read lazily; production refuses to boot without it (assertServerEnv). */
+	get AI_AGENT_TOKEN_SECRET(): string {
+		return resolveAiAgentTokenSecret();
 	},
 	/** Document-encryption master keys (F2: M3 portería, M72 workers). Validated at boot by assertDocMasterKeys. */
 	get DOC_KEYS() {

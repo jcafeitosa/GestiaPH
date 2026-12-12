@@ -11,8 +11,10 @@ import type { ZodType } from "zod";
  * - public: no credentials (health, well-known metadata, public bids, OAuth stubs).
  * - secret: machine-to-machine secret or signature (Wompi webhook/signature, RADIUS shared secret).
  * - delegated: the route hands auth to another subsystem (Better Auth /api/auth/*).
+ * - agent: an M42 agent, identified by the signed agent token (X-Agent-Token). No session, no coproperty header: the
+ *          coproperty comes from the token.
  */
-export type RouteAccess = "tenant" | "platform" | "session" | "public" | "secret" | "delegated";
+export type RouteAccess = "tenant" | "platform" | "session" | "public" | "secret" | "delegated" | "agent";
 
 /** A request header the route reads, documented as an OpenAPI header parameter (not a security scheme). */
 export interface RouteHeader {

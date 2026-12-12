@@ -213,6 +213,27 @@ import {
   wifiPasswordChangeBodySchema,
   guestPasswordSchema,
 } from "@gestiaph/contracts/directorio";
+import {
+  agentTokenResponseSchema,
+  aiMandateResponseSchema,
+  aiRunDetailResponseSchema,
+  aiRunResponseSchema,
+  approvalDecisionBodySchema,
+  approvalRequestListResponseSchema,
+  approvalRequestResponseSchema,
+  completeRunBodySchema,
+  createAiRunBodySchema,
+  createMandateBodySchema,
+  killSwitchReleaseRequestBodySchema,
+  listApprovalsQuerySchema,
+  engageKillSwitchBodySchema,
+  killSwitchListResponseSchema,
+  killSwitchResponseSchema,
+  recordToolCallBodySchema,
+  releaseKillSwitchBodySchema,
+  requestApprovalBodySchema,
+  toolCallResponseSchema,
+} from "@gestiaph/contracts/ai";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
 /** Roles that may read the PQRS list and detail. */
@@ -242,6 +263,9 @@ const CALL_TOKEN_ROLES = [
   Role.COPROPIETARIO,
   Role.RESIDENTE,
 ] as const;
+
+/** M42 AI runs and kill switch: administrators and the director supervise agents (US-1, US-2). */
+const AI_SUPERVISOR_ROLES = [Role.ADMIN_PH, Role.DIRECTOR] as const;
 
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
@@ -1096,6 +1120,162 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH],
     response: intranetPostEnvelopeSchema,
     body: intranetPostPatchBodySchema,
+  },
+
+  // M42 Agent OS: runs, tool calls, approvals, kill switch (apps/api/src/modules/ai). Agent routes take the signed agent
+  // token; human routes take the session and refuse a valid agent token.
+  "POST /v1/ai/runs": {
+    access: "agent",
+    tag: "ai",
+    summary: "Open an AI run under the agent's active mandate (idempotent by key)",
+    body: createAiRunBodySchema,
+    response: aiRunResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/ai/runs/:id/tool-calls": {
+    access: "agent",
+    tag: "ai",
+    summary: "Record a tool call of a running AI run, chained by hash",
+    body: recordToolCallBodySchema,
+    response: toolCallResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/ai/runs/:id/approval-requests": {
+    access: "agent",
+    tag: "ai",
+    summary: "Escalate a recorded tool call: open an ApprovalRequest and move the run to awaiting_approval",
+    body: requestApprovalBodySchema,
+    response: approvalRequestResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/ai/runs/:id/complete": {
+    access: "agent",
+    tag: "ai",
+    summary: "End a running AI run as completed or failed",
+    body: completeRunBodySchema,
+    response: aiRunResponseSchema,
+  },
+  "GET /v1/ai/runs/:id": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Read an AI run with its tool calls and the hash-chain check",
+    roles: AI_SUPERVISOR_ROLES,
+    response: aiRunDetailResponseSchema,
+  },
+  "POST /v1/ai/runs/:id/cancel": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Cancel an AI run; its pending approvals expire and no new tool call runs",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiRunResponseSchema,
+  },
+  "POST /v1/ai/approval-requests/:id/decision": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Approve or reject an ApprovalRequest (a human decides; an agent is refused)",
+    roles: AI_SUPERVISOR_ROLES,
+    body: approvalDecisionBodySchema,
+    response: approvalRequestResponseSchema,
+  },
+  "POST /v1/ai/kill-switch": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Engage a kill switch for this coproperty, a module or an agent (effective on the next tool call)",
+    roles: AI_SUPERVISOR_ROLES,
+    body: engageKillSwitchBodySchema,
+    response: killSwitchResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/ai/kill-switch": {
+    access: "tenant",
+    tag: "ai",
+    summary: "List kill switches visible to this coproperty (its own and the global ones)",
+    roles: AI_SUPERVISOR_ROLES,
+    response: killSwitchListResponseSchema,
+  },
+  "POST /v1/ai/kill-switch/:id/release": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Release a kill switch; needs an approved ApprovalRequest of this coproperty",
+    roles: AI_SUPERVISOR_ROLES,
+    body: releaseKillSwitchBodySchema,
+    response: killSwitchResponseSchema,
+  },
+  "POST /v1/ai/runs/:id/pause": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Pause a running AI run; no tool call runs until it is resumed",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiRunResponseSchema,
+  },
+  "POST /v1/ai/runs/:id/resume": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Resume a paused AI run; refused unless its mandate is active",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiRunResponseSchema,
+  },
+  "GET /v1/ai/approvals": {
+    access: "tenant",
+    tag: "ai",
+    summary: "List the approval requests of the coproperty, by status (default pending)",
+    roles: AI_SUPERVISOR_ROLES,
+    query: listApprovalsQuerySchema,
+    response: approvalRequestListResponseSchema,
+  },
+  "POST /v1/ai/mandates": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Create an agent mandate: modules, tools and value limit for one agent (one active per agent)",
+    roles: AI_SUPERVISOR_ROLES,
+    body: createMandateBodySchema,
+    successStatus: 201,
+    response: aiMandateResponseSchema,
+  },
+  "POST /v1/ai/mandates/:id/suspend": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Suspend an agent mandate; every guard then refuses its runs",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiMandateResponseSchema,
+  },
+  "POST /v1/ai/mandates/:id/revoke": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Revoke an agent mandate permanently",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiMandateResponseSchema,
+  },
+  "POST /v1/ai/mandates/:id/token": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Issue a short-lived agent token for an active mandate (returned once, administrators only)",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: agentTokenResponseSchema,
+  },
+  "POST /v1/ai/kill-switch/:id/release-requests": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Ask to release a kill switch: opens an approval request another administrator must decide",
+    roles: AI_SUPERVISOR_ROLES,
+    body: killSwitchReleaseRequestBodySchema,
+    successStatus: 201,
+    response: approvalRequestResponseSchema,
+  },
+  "POST /v1/platform/ai/kill-switch": {
+    access: "platform",
+    tag: "ai",
+    summary: "Engage the global kill switch (platform operator only)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: engageKillSwitchBodySchema,
+    response: killSwitchResponseSchema,
+    successStatus: 201,
   },
 
   // Platform: coproperties and finance
