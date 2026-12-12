@@ -17,6 +17,8 @@ import {
   fetchSpaceNodes,
   spaceNodeErrorMessage,
   spaceNodesQueryKey,
+  configurationValidationQueryKey,
+  fetchConfigurationValidation,
   type TemplateInput,
   type TypologyId,
 } from "@/features/directorio/configuracion-api";
@@ -54,9 +56,9 @@ export function ConfiguracionPage() {
   const queryClient = useQueryClient();
   const [stepIndex, setStepIndex] = useState(0);
   const [typology, setTypology] = useState<TypologyId>("T1");
-  const [floors, setFloors] = useState("5");
-  const [towers, setTowers] = useState("2");
-  const [blocks, setBlocks] = useState("4");
+  const [floors, setFloors] = useState("");
+  const [towers, setTowers] = useState("");
+  const [blocks, setBlocks] = useState("");
   const [paramError, setParamError] = useState(false);
 
   const nodesQuery = useQuery({
@@ -76,10 +78,18 @@ export function ConfiguracionPage() {
     queryFn: fetchCurrentCoefficients,
     enabled: Boolean(copropertyId),
   });
+  const validationQuery = useQuery({
+    queryKey: configurationValidationQueryKey(copropertyId ?? ""),
+    queryFn: fetchConfigurationValidation,
+    enabled: Boolean(copropertyId),
+  });
 
   const applyMutation = useMutation({
     mutationFn: (input: TemplateInput) => applySpaceTemplate(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: spaceNodesQueryKey(copropertyId ?? "") }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: spaceNodesQueryKey(copropertyId ?? "") });
+      void queryClient.invalidateQueries({ queryKey: configurationValidationQueryKey(copropertyId ?? "") });
+    },
   });
 
   const step = STEPS[stepIndex] ?? STEPS[0]!;
@@ -249,7 +259,12 @@ export function ConfiguracionPage() {
             {step.id === "sectors" && <SectorsStep nodes={nodes} />}
             {step.id === "modules" && <ModulesStep typology={typology} />}
             {step.id === "validation" && (
-              <ValidationStep nodes={nodes} units={unitsQuery.data} coefficients={coefficientsQuery.data} />
+              <ValidationStep
+                nodes={nodes}
+                units={unitsQuery.data}
+                coefficients={coefficientsQuery.data}
+                validation={validationQuery.data}
+              />
             )}
             {step.id === "publish" && <PublishStep />}
 

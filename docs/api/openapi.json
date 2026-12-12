@@ -1976,6 +1976,217 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/calls/walkie/channels/{id}/members": {
+      "post": {
+        "operationId": "postV1CallsWalkieChannelsByIdMembers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "userId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "userId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "member": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "channelId": {
+                          "type": "string"
+                        },
+                        "userId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "channelId",
+                        "userId"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "member"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Add a member to a walkie-talkie channel",
+        "tags": [
+          "calls"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/calls/walkie/channels/{id}/members/{userId}": {
+      "delete": {
+        "operationId": "deleteV1CallsWalkieChannelsByIdMembersByUserId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Remove a member from a walkie-talkie channel",
+        "tags": [
+          "calls"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/coefficients/current": {
       "get": {
         "operationId": "getV1CoefficientsCurrent",
@@ -9638,6 +9849,30 @@
     "/v1/obligations": {
       "get": {
         "operationId": "getV1Obligations",
+        "parameters": [
+          {
+            "description": "First due date of the range, inclusive (YYYY-MM-DD).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last due date of the range, inclusive (YYYY-MM-DD).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9719,6 +9954,16 @@
             },
             "description": "Forbidden: missing role, or coproperty mismatch"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -9750,7 +9995,8 @@
           "secretario_consejo",
           "revisor_fiscal",
           "accountant",
-          "admin_ph"
+          "admin_ph",
+          "director"
         ],
         "x-tenant-scoped": true
       }
@@ -10518,6 +10764,7 @@
                     "type": "string"
                   },
                   "reference": {
+                    "maxLength": 120,
                     "minLength": 1,
                     "type": "string"
                   }
@@ -10533,6 +10780,53 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amountInCents": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "const": "COP",
+                      "type": "string"
+                    },
+                    "environment": {
+                      "enum": [
+                        "sandbox",
+                        "production"
+                      ],
+                      "type": "string"
+                    },
+                    "publicKey": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "signature": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "amountInCents",
+                    "currency",
+                    "environment",
+                    "publicKey",
+                    "signature"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -10582,39 +10876,23 @@
               }
             },
             "description": "Internal error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "const": "payment_intents_required",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
           }
         },
         "security": [
           {
-            "sharedSecret": []
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
           }
         ],
-        "summary": "Sign a Wompi checkout",
+        "summary": "Sign a Wompi checkout for a stored payment intent",
         "tags": [
           "payments"
         ],
-        "x-access": "secret",
-        "x-roles": []
+        "x-access": "tenant",
+        "x-roles": [],
+        "x-tenant-scoped": true
       }
     },
     "/v1/payments/wompi/merchant-config": {
@@ -10690,21 +10968,21 @@
         "operationId": "getV1Persons",
         "parameters": [
           {
+            "description": "Page size, 1 to 100. Default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "description": "Page size, 1 to 100. Default 50.",
               "pattern": "^0*(?:[1-9]|[1-9]\\d|100)$",
               "type": "string"
             }
           },
           {
+            "description": "Rows to skip. Default 0.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "description": "Rows to skip. Default 0.",
               "pattern": "^\\d+$",
               "type": "string"
             }
@@ -11198,6 +11476,7 @@
             "required": false,
             "schema": {
               "enum": [
+                "provisioning",
                 "active",
                 "suspended",
                 "closing",
@@ -11243,6 +11522,7 @@
                           },
                           "status": {
                             "enum": [
+                              "provisioning",
                               "active",
                               "suspended",
                               "closing",
@@ -11391,6 +11671,7 @@
                         },
                         "status": {
                           "enum": [
+                            "provisioning",
                             "active",
                             "suspended",
                             "closing",
@@ -20624,6 +20905,132 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/space-nodes/validation": {
+      "get": {
+        "operationId": "getV1Space-nodesValidation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "validation": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "sectorRepresentatives": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "status": {
+                              "const": "pending_migration",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "type": "object"
+                        },
+                        "unitNodes": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "status": {
+                              "enum": [
+                                "ok",
+                                "fail"
+                              ],
+                              "type": "string"
+                            },
+                            "total": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "withoutNode": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "total",
+                            "withoutNode"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "unitNodes",
+                        "sectorRepresentatives"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "validation"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read the directorio configuration validation",
+        "tags": [
+          "directorio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/tenant/ping": {
       "get": {
         "operationId": "getV1TenantPing",
@@ -20786,21 +21193,21 @@
         "operationId": "getV1Units",
         "parameters": [
           {
+            "description": "Page size, 1 to 100. Default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "description": "Page size, 1 to 100. Default 50.",
               "pattern": "^0*(?:[1-9]|[1-9]\\d|100)$",
               "type": "string"
             }
           },
           {
+            "description": "Rows to skip. Default 0.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "description": "Rows to skip. Default 0.",
               "pattern": "^\\d+$",
               "type": "string"
             }
