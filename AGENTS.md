@@ -43,6 +43,19 @@ contratos `packages/contracts` (Zod), PostgreSQL, Redis, MQTT. Marca única: **G
   [ADR-001](docs/architecture/adr/ADR-001-multi-tenant-rls.md).
 - **Fila de migrations:** um turno por vez, slot confirmado no journal antes
   de renumerar; migration fora do turno fica fora do journal até a vez dela.
+- **Ecossistema e matriz de partes (Julio, 2026-12-12):** toda análise/desenho
+  inclui matriz por parte (interesses, direitos, deveres, o que vê/decide/paga/
+  contesta); nenhuma parte é externa ao desenho. Spec sem matriz de partes não
+  está pronta (template em `docs/specs/modulos/README.md` §3).
+- **Decisões D6/D19/D20/D21 (Julio, 2026-12-12):** D6 WhatsApp só via Baileys
+  não oficial, nunca API oficial/BSP; D19 check-points QR padrão + NFC, leitura
+  só pelo app da plataforma; D20 só pagamentos do condomínio acontecem no app —
+  serviço de terceiro nunca é pago pelo app (só dados de pagamento do trabalhador,
+  comprovante e confirmação); D21 SAC é o canal único residente↔condomínio e
+  condomínio↔administradora, todo contato iniciado pelo condomínio gera registro
+  no SAC e voz é transcrita com áudio vinculado. Registro:
+  [docs/product/decisoes.md](docs/product/decisoes.md) e
+  [índice de módulos](docs/modulos/README.md).
 - **Seed de demonstração:** PR que cria ou altera tabela, tela ou fluxo de um
   módulo atualiza o seed do módulo (`apps/api/src/db/seed/modules/`, registro
   em `seed/index.ts`), dados em es-CO, IDs estáveis, idempotente, sem
