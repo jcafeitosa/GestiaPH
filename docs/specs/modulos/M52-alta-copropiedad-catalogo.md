@@ -61,6 +61,7 @@ Concessão, revogação, nomeação, recuperação, transferência e criação p
 - **Prova/recuperação sob suspeita de comprometimento:** (A) congelar mutações L1 enquanto se mantém o responsável registrado como ativo, liberando após sucessão aprovada (recomendado); (B) desativar a autoridade atual antes do sucessor, o que contraria a exigência de preservar o último responsável e não é recomendado.
 
 ### Política jurídica de provas, revalidação e retenção (e2302)
+**Registro e2749 — escopo futuro, sem efeito operacional:** a autorização cobre somente incluir M52 no escopo futuro da assessoria jurídica; não constitui contratação ou assinatura de contrato/encargo, não autoriza o envio do brief ou a emissão de parecer, não aprova política jurídica nem designa/delega autoridade jurídica. e2266 (aprovação operacional de Compliance sob delegação) e ADR-036 B-prime/B' (gate técnico) permanecem independentes.
 
 Ainda não há advogado/asesor legal designado, identidade jurídica configurada nem política aprovada. Portanto, esta spec não fixa evidências aceitas, prazos, intervalos de revalidação ou períodos de retenção, e nenhuma recomendação aqui equivale a aprovação jurídica. A política deve ser configurável por escopo e versionada antes de qualquer operação real que dependa de prova de autoridade L1.
 
