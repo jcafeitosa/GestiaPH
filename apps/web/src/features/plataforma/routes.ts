@@ -1,4 +1,4 @@
-import { Headset } from "lucide-react";
+import { Headset, Users } from "lucide-react";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
 import type { FeatureRoute } from "../types.ts";
 
@@ -13,6 +13,18 @@ export const routes: FeatureRoute[] = [
       icon: Headset,
       roles: ["platform_operator"],
       order: 1,
+    },
+  },
+  {
+    path: "/plataforma/clientes",
+    load: () => import("./pages/ClientsPage.tsx"),
+    access: "app",
+    nav: {
+      group: "plataforma",
+      label: plataformaEs.clients.title,
+      icon: Users,
+      roles: ["platform_operator", "platform_support", "platform_finance", "platform_compliance"],
+      order: 2,
     },
   },
 ];

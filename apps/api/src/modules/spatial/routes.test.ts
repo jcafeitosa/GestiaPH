@@ -35,6 +35,11 @@ describe("space_node routes: gates that need no database", () => {
     expect(res.status).toBe(403);
   });
 
+  test("staff cannot read the configuration validation", async () => {
+    const res = await app.handle(req("GET", "/v1/space-nodes/validation", DEV_USER_THETA));
+    expect(res.status).toBe(403);
+  });
+
   test("director cannot create a node (admin_ph only)", async () => {
     const res = await app.handle(
       req("POST", "/v1/space-nodes", DEV_USER_ETA, { kind: "torre", code: "T1", name: "Torre 1" }),
