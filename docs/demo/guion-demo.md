@@ -33,4 +33,4 @@ J21 transparencia (`docs/programa/jornadas-usuario.md`, contrato interno).
   fuera del guion estándar.
 
 Cierre sugerido: piloto máximo 3 conjuntos, primer valor = portería o
-PQRS en uso real (ver `docs/implantacion/README.md`).
+PQRS en uso real (ver [implantación](../implantacion/README.md)).
