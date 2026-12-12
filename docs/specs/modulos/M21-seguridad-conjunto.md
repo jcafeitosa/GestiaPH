@@ -108,6 +108,7 @@ Regras de trabalho:
 | RN-12 | Biometría de visitante ou de funcionário fica desligada por padrão. | Produto L105; G-DPA-BIO | Bloqueado |
 | RN-13 | Abertura remota de porta exige motivo registrado e rate limit. Taxa de 100 % com motivo é KPI-S6. | [debate-cso.md](../../programa/debates/debate-cso.md) L216; Produto KPI-S6 | Planejado (M12, GA) |
 | RN-14 | Copropiedad com `country_code = 'BR'` é rejeitada na criação (guarda; Brasil fora do sistema, D-O1). | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §7; D-J3 resolvido por D-O1 | Resolvido (D-O1) |
+| RN-16 | Check-point de ronda (D19): QR é o padrão e NFC também vale; a leitura só conta como prova quando feita **pelo app da plataforma** (sessão do colaborador, PIN sem email) — leitura fora do app, foto do código ou código digitado não geram prova. Offline: leitura enfileirada no app com `scanned_at` do dispositivo e sincronizada com idempotência (`(coproperty_id, idempotency_key)` único); atraso de sincronização é registrado, nunca reescrito. O QR do ativo é o mesmo da manutenção preventiva (M11): uma placa, checklists por equipe. | D19 (Julio, 2026-12-12); índice de módulos | Planejado (M21-6) |
 | RN-15 | Copy de escalamento e de pânico não promete despacho policial. Texto aprovado: "Registro de gestión del despacho externo (123). GestiaPH no realiza la llamada." | Produto L51, L148; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Pendente G-LEGAL-MKT |
 
 ## 5. Modelo de dados
@@ -306,6 +307,7 @@ Planejados. Cada teste falha com um defeito plausível.
 | T-6 | US-6, RN-10 | Gerar `view-link` grava `cctv_view_logs` | Reprodução sem log (abuso interno) |
 | T-7 | US-4, RN-08 | Ronda cruza meia-noite em `America/Bogota` e gera `patrol.missed` no horário certo | Cálculo em UTC |
 | T-8 | RN-14 | Criar copropiedad com `country_code = 'BR'` é rejeitada | Guarda de país (D-O1; antes D-J3) |
+| T-10 | US-4, RN-16 | Leitura de QR/NFC fora do app (sem sessão da plataforma) é rejeitada e não gera check-point; leitura offline no app sincroniza uma vez (idempotência) com `scanned_at` original | Prova de ronda forjada ou duplicada |
 | T-9 | US-5, RN-04 | Escalamento grava minuta e não faz chamada externa | Integração de despacho acidental |
 | T-10 | Contrato (seção 5) | `kind` enviado com valor do produto (ex.: `panic_button`) validado contra o schema escolhido | Drift entre schema e produto (D-4) |
 
