@@ -58,7 +58,16 @@ const ERROR_SCHEMA: JsonObject = {
       description: "Stable snake_case machine code, e.g. forbidden_role.",
     },
     message: { type: "string", description: "Human-readable message (Spanish, Colombia)." },
+    request_id: {
+      type: "string",
+      description: "Present on 500 responses: the same id as the X-Request-Id header and the server log line, to quote to support.",
+    },
   },
+};
+
+const REQUEST_ID_HEADER: JsonObject = {
+  description: "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+  schema: { type: "string" },
 };
 
 const ERROR_REF: JsonObject = { $ref: "#/components/schemas/Error" };
@@ -181,7 +190,11 @@ function fallbackOperationId(method: string, path: string): string {
 
 function errorResponse(status: string): JsonObject {
   const description = ERROR_DESCRIPTIONS[status] ?? "Error";
-  return { description, content: { "application/json": { schema: ERROR_REF } } };
+  return {
+    description,
+    headers: { "X-Request-Id": REQUEST_ID_HEADER },
+    content: { "application/json": { schema: ERROR_REF } },
+  };
 }
 
 function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonObject[]): JsonObject {
@@ -207,6 +220,12 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
     }
   }
   responses["500"] = errorResponse("500");
+  // Every response carries X-Request-Id at runtime (set in onRequest), so route-specific 4xx and 5xx responses document it too.
+  for (const [status, response] of Object.entries(responses)) {
+    if (Number(status) < 400 || typeof response !== "object" || response === null) continue;
+    const documented = response as JsonObject;
+    documented.headers = { "X-Request-Id": REQUEST_ID_HEADER, ...((documented.headers as JsonObject | undefined) ?? {}) };
+  }
 
   const parameters = [
     ...pathParams,
