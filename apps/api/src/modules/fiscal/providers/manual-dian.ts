@@ -207,15 +207,31 @@ export function assertWithinRange(record: EmissionRecord, range: NumberingRange)
   }
 }
 
+/** Key of a consumed number: prefix plus consecutive, per issuer and coproperty (the caller scopes the set). */
+export function numberKey(prefix: string, consecutive: string): string {
+  return `${prefix}:${consecutive}`;
+}
+
+/**
+ * No reuse (review-findings #532): a prefix and consecutive that were already consumed, registered or
+ * anulada, are refused. The caller loads the consumed set from fiscal_emission_number for the issuer.
+ */
+export function assertNotConsumed(record: EmissionRecord, consumed: ReadonlySet<string>): void {
+  if (consumed.has(numberKey(record.prefix, record.consecutive))) {
+    throw new FiscalProviderError("consecutive was already consumed (no reuse, Res. 165 art. 11)");
+  }
+}
+
 export const manualDianProvider: FiscalDocumentProvider = {
   kind: "manual-dian",
   prepare: buildPreInvoice,
-  register(preInvoice, record, range) {
+  register(preInvoice, record, range, consumed) {
     if (preInvoice.provider !== "manual-dian") {
       throw new FiscalProviderError("pre-invoice belongs to another provider");
     }
     const valid = validateEmissionRecord(record);
     assertWithinRange(valid, range);
+    assertNotConsumed(valid, consumed);
     return valid;
   },
 };

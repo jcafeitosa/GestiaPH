@@ -150,5 +150,10 @@ export interface EmissionRecord {
 export interface FiscalDocumentProvider {
   readonly kind: FiscalProviderKind;
   prepare(input: PreInvoiceInput): PreInvoice;
-  register(preInvoice: PreInvoice, record: EmissionRecord, range: NumberingRange): EmissionRecord;
+  register(
+    preInvoice: PreInvoice,
+    record: EmissionRecord,
+    range: NumberingRange,
+    consumed: ReadonlySet<string>,
+  ): EmissionRecord;
 }

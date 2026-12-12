@@ -1,0 +1,123 @@
+// M13 fiscal numbering against a real Postgres (migration 0101). Needs TEST_DATABASE_URL; without it the file is skipped.
+// Covers the review-findings #531 (tables with FORCE RLS), #532 (a consecutive is consumed once) and #533 (cross-tenant
+// negatives). Rows are never cleaned up; every assertion is scoped to ids created in the test.
+import { beforeAll, describe, expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { fiscalEmissionNumber } from "../../../db/schema.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../../tenant/dev-store.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../../tenant/owner-write.ts";
+import { withTenantContext } from "../../../tenant/rls.ts";
+import type { TenantContext } from "../../../tenant/types.ts";
+
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+const NIT = `9${Date.now() % 100000000}`;
+
+function tctx(copropertyId: string): TenantContext {
+	return {
+		userId: randomUUID(),
+		managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+		copropertyId,
+		roles: ["accountant"],
+	};
+}
+
+describe.skipIf(!DB_TESTS)("fiscal numbering in Postgres (#531-#533)", () => {
+	const prefix = `P${Date.now() % 1000}`;
+	const consecutive = 1000n + BigInt(Date.now() % 100000);
+
+	beforeAll(async () => {
+		await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+		await ownerInsertCoproperties([
+			{ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+			{ id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+		]);
+	});
+
+
+	test("a consecutive is consumed once per issuer and coproperty (#532)", async () => {
+		const row = { copropertyId: DEV_COPROPERTY_A, issuerNit: NIT, prefix, consecutive, state: "registrada", cufe: "a".repeat(96) };
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) => tx.insert(fiscalEmissionNumber).values(row));
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) => tx.insert(fiscalEmissionNumber).values(row)),
+		).rejects.toThrow();
+	});
+
+	test("another coproperty cannot see the consumed number (#533)", async () => {
+		const visible = await withTenantContext(tctx(DEV_COPROPERTY_B), (tx) =>
+			tx.select().from(fiscalEmissionNumber).where(eq(fiscalEmissionNumber.issuerNit, NIT)),
+		);
+		expect(visible).toHaveLength(0);
+	});
+
+	test("another coproperty cannot insert a row for coproperty A (#533)", async () => {
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_B), (tx) =>
+				tx.insert(fiscalEmissionNumber).values({
+					copropertyId: DEV_COPROPERTY_A,
+					issuerNit: NIT,
+					prefix,
+					consecutive: consecutive + 1n,
+					state: "registrada",
+					cufe: "b".repeat(96),
+				}),
+			),
+		).rejects.toThrow();
+	});
+
+	test("a rejected number is kept as anulada with the DIAN reason (#534)", async () => {
+		const next = consecutive + 2n;
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.insert(fiscalEmissionNumber).values({ copropertyId: DEV_COPROPERTY_A, issuerNit: NIT, prefix, consecutive: next, state: "registrada", cufe: "c".repeat(96) }),
+		);
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.update(fiscalEmissionNumber).set({ state: "anulada", reason: "Número duplicado" }).where(eq(fiscalEmissionNumber.consecutive, next)),
+		);
+		const [row] = await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.select().from(fiscalEmissionNumber).where(eq(fiscalEmissionNumber.consecutive, next)),
+		);
+		expect(row?.state).toBe("anulada");
+		expect(row?.reason).toBe("Número duplicado");
+	});
+	test("an anulada number is final: it cannot go back to registrada or change its reason (CISO P1)", async () => {
+		const number = consecutive + 3n;
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.insert(fiscalEmissionNumber).values({ copropertyId: DEV_COPROPERTY_A, issuerNit: NIT, prefix, consecutive: number, state: "registrada", cufe: "d".repeat(96) }),
+		);
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.update(fiscalEmissionNumber).set({ state: "anulada", reason: "Número duplicado" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+		);
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ state: "registrada" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ reason: "otro motivo" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+		const [row] = await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.select().from(fiscalEmissionNumber).where(eq(fiscalEmissionNumber.consecutive, number)),
+		);
+		expect(row?.state).toBe("anulada");
+		expect(row?.reason).toBe("Número duplicado");
+	});
+
+	test("a registered number cannot be re-keyed or moved to anulada without a reason (CISO P1)", async () => {
+		const number = consecutive + 4n;
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.insert(fiscalEmissionNumber).values({ copropertyId: DEV_COPROPERTY_A, issuerNit: NIT, prefix, consecutive: number, state: "registrada", cufe: "e".repeat(96) }),
+		);
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ consecutive: number + 100n }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ state: "anulada" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+	});
+});

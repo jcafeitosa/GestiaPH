@@ -21,6 +21,17 @@ export interface QueueItem {
   record: EmissionRecord | null;
   /** Last reason recorded for contingency or rejection. */
   reason: string | null;
+  /**
+   * Consecutives the DIAN rejected. They stay consumed (decision #534: no reuse) and are marked
+   * "anulada" with the DIAN reason in the audit trail; the corrected invoice takes the next number.
+   */
+  anuladas: readonly VoidedNumber[];
+}
+
+export interface VoidedNumber {
+  prefix: string;
+  consecutive: string;
+  reason: string;
 }
 
 export type QueueEvent =
@@ -39,7 +50,7 @@ const ALLOWED: Readonly<Record<QueueState, readonly QueueEvent["type"][]>> = {
 };
 
 /** Applies one operator or system event. Throws on an illegal transition; returns a new item. */
-export function transitionQueueItem(item: QueueItem, event: QueueEvent): QueueItem {
+function transitionQueueItem(item: QueueItem, event: QueueEvent): QueueItem {
   if (!ALLOWED[item.state].includes(event.type)) {
     throw new FiscalProviderError(`event ${event.type} is not allowed in state ${item.state}`);
   }
@@ -57,7 +68,16 @@ export function transitionQueueItem(item: QueueItem, event: QueueEvent): QueueIt
       if (event.reason.trim().length === 0) {
         throw new FiscalProviderError("rejection requires a reason");
       }
-      return { ...item, state: "a_emitir", record: null, reason: event.reason };
+      return {
+        ...item,
+        state: "a_emitir",
+        record: null,
+        reason: event.reason,
+        anuladas:
+          item.record === null
+            ? item.anuladas
+            : [...item.anuladas, { prefix: item.record.prefix, consecutive: item.record.consecutive, reason: event.reason }],
+      };
     case "bill": {
       if (!event.fiscalFlagOn) {
         throw new FiscalProviderError("fiscalFlagOff: production emission is disabled (RN-6)");
@@ -73,4 +93,14 @@ export function transitionQueueItem(item: QueueItem, event: QueueEvent): QueueIt
     case "cancel":
       return { ...item, state: "cancelada", reason: null };
   }
+}
+
+/**
+ * Tenant-checked entry point (review-findings #533). An item is only changed by the coproperty that owns it;
+ * a mismatch is refused before any state is computed. Production code calls this, not transitionQueueItem.
+ */
+export function applyQueueEvent(item: QueueItem, event: QueueEvent, tenantId: string): QueueItem {
+  if (tenantId.trim().length === 0) throw new FiscalProviderError("tenantId is required");
+  if (item.tenantId !== tenantId) throw new FiscalProviderError("queue item belongs to another tenant");
+  return transitionQueueItem(item, event);
 }
