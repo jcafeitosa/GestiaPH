@@ -56,7 +56,7 @@ Conflito de gate: E1 aparece como `GO condicionado` com G-LEGAL-PQRS (`critico-c
 
 Liberação: nenhuma linha de PQRS de produção antes de G-TENANT e G-LEGAL-PQRS (E2). Desenvolvimento com dados sintéticos e fixtures pode continuar após D-1 a D-4 terem estado definido.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz planejada. A coluna "Código hoje" indica o que já existe em `apps/api/src/modules/operations/handlers.ts`.
 
@@ -72,6 +72,19 @@ Matriz planejada. A coluna "Código hoje" indica o que já existe em `apps/api/s
 Código hoje: listar e ler um caso aceitam `ADMIN_PH`, `STAFF`, `PRESIDENTE_CONSEJO`, `CONSEJERO` (`PQRS_READ_ROLES` em `handlers.ts`); criar aceita `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`. Residente e copropietario recebem 403 `forbidden_role` em `GET /v1/pqrs` e `GET /v1/pqrs/:id` (C-1): a tabela `pqrs` não tem coluna de requerente, então a API não distingue o caso próprio do caso de um vizinho. O acesso do residente ao próprio caso volta com D-4 e o vínculo ao requerente (pendente). Não há RBAC por estado. `legal_tenant` não existe em `apps/api/src/auth/roles.ts:6-21`. Os papéis `tesorero_consejo`, `secretario_consejo`, `accountant`, `porteria`, `director` existem em roles.ts, mas não têm acesso a PQRS no código.
 
 Fonte da matriz de permissões: [matriz PQRS, seção "Operación por agente"](../../product/matriz-pqrs-tipos-plazos.md) e [ADR-019 `:44`, `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (dictamen e texto jurídico somente humano).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | resposta de fundo no prazo | radicar e ver o próprio caso (D-4) | fatos verdadeiros, canal único SAC (D21) | próprio caso e histórico | radicar, complementar | — | reabrir/contestar resposta no SAC |
+| Admin_ph | resolver sem vencer prazo | mudar estado, asignar, responder (humano) | resposta de fundo humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar a tarefa do caso | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Consejo | fiscalização de prazos | leitura | não responder pelo admin | casos e prazos | — | — | apontar vencimento |
+| Administradora (director) | consolidado da carteira | consolidado via M14 | não ver caso individual sem papel | agregado | política de prazos com legal | assinatura (M60) | via SAC/contrato |
+| Legal tenant/asesor | matriz de tipos e prazos conforme lei | editar texto jurídico (somente asesor) | prazos com fonte, `[PENDENTE-ASESOR]` | casos jurídicos | matriz legal | honorários fora do app (D20) | — |
+| Plataforma (GestiaPH) | roteamento por type_code | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
+| Autoridade (SIC/alcaldía, conforme tipo) | direito de petição cumprido | fiscalizar | — | sob requerimento | sanção `[PENDENTE-ASESOR]` | — | recebe escalação do residente |
 
 ## 4. Histórias e regras de negócio
 

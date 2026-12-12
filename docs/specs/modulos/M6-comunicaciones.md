@@ -50,7 +50,7 @@ Público: administração (P-ADM), presidente ou consejo (P-COP), residentes (P-
 
 Liberação: nenhuma linha de código de comunicação antes de G-COMMS-PLATFORM e da decisão D-1. Desenvolvimento em ambiente de teste com dados sintéticos pode começar em CM-0 (outbox e relay) depois de D-1 e G-NATS-BUN.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz planejada. Os perfis do produto (P-ADM, P-COP, P-AUTO, P-RES, P-OTR) ainda não têm mapeamento para os papéis de código (`apps/api/src/auth/roles.ts:6-20`). Esse mapeamento é Q-6.
 
@@ -67,6 +67,18 @@ Matriz planejada. Os perfis do produto (P-ADM, P-COP, P-AUTO, P-RES, P-OTR) aind
 | Iniciar sessão WhatsApp (QR) | ✔ | ✖ | ✖ | ✖ |
 
 Regra de tenant: todo perfil só lê avisos e recibos do próprio `coproperty_id`. Nenhum papel atravessa conjuntos sem papel de empresa administradora (Q-6).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | aviso relevante sem spam | preferências de canal, recibo próprio, horário de contato | opt-in por canal | avisos do conjunto | preferências próprias | — | PQRS/SAC; conversa é no SAC (D21) |
+| Admin_ph (P-ADM) | comunicar o conjunto | publicar, crise com justificativa e aprovador (RN-6), sessão WhatsApp QR | capa correta; patrocínio fora de crítico (RN-10) | avisos e recibos | publicação e crise | — | — |
+| Consejo (P-COP) | comunicar governança | publicar informativo/urgente | não disparar crise | avisos e recibos | publicação de governança | — | apontar abuso de canal |
+| Administradora | padrão entre conjuntos | política de canais | WhatsApp só via Baileys, número da administradora, opt-in e ritmo anti-ban (D6) | agregado | política com consejo | assinatura (M60); número/sessão próprios | via SAC/contrato |
+| Anunciante/patrocinador | visibilidade na capa patrocínio | só capa `patrocinio` | nunca em aviso crítico | métricas da capa | — | patrocínio conforme M29, fora da cota | via administradora |
+| Plataforma (GestiaPH) | entrega rastreada multicanal | — | abstração de canal e fallback (M74), sem WhatsApp oficial (D6) | métricas de entrega | — | custo da operação | — |
+| Provedor de canal (email/push/Baileys) | transportar mensagem | — | não ler conteúdo além do transporte | metadados de entrega | — | — | — |
 
 ## 4. Histórias e regras de negócio
 
