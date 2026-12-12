@@ -21,7 +21,11 @@ Esta especificação não é parecer jurídico. Regras de Ley 2300, retenção e
 
 Entra: avisos e circulares do conjunto em quatro canais (in-app, push, e-mail, WhatsApp), com entrega rastreada, preferências de contato, horário de contato e recibo de leitura. Camadas de mensagem: informativo, urgente, crise, assembleia, patrocínio (`docs/product/modulo-comunicaciones-conjunto.md`, "Capas de mensaje").
 
-Não entra (módulo dono ou gate): chat humano em tempo real (M33), inbox multicanal com IA (M19), mídia indoor (M20), publicidade paga (M29), cobrança e cartera (M8, que apenas produz eventos), assembleias (M10), MQTT de dispositivos (G-MQTT-DISPOSITIVOS, fora de M6), copy pública sem aprovação (G-LEGAL-MKT, RN-8).
+Não entra (módulo dono ou gate): chat humano em tempo real (M33 — **fronteira
+D21, Julio 2026-12-12:** o SAC é o canal único residente↔condomínio e
+condomínio↔administradora; M6 é transporte/aviso oficial, e todo contato
+iniciado pelo condomínio gera registro no SAC, com voz transcrita e áudio
+vinculado), inbox multicanal com IA (M19), mídia indoor (M20), publicidade paga (M29), cobrança e cartera (M8, que apenas produz eventos), assembleias (M10), MQTT de dispositivos (G-MQTT-DISPOSITIVOS, fora de M6), copy pública sem aprovação (G-LEGAL-MKT, RN-8).
 
 Público: administração (P-ADM), presidente ou consejo (P-COP), residentes (P-RES). P-AUTO e P-OTR aparecem no perfil do produto, mas a definição não foi localizada no mesmo documento (Q-6).
 

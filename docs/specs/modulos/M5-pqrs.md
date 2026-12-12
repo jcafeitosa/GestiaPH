@@ -30,6 +30,11 @@ Entra (escopo completo):
 Não entra (módulo dono ou decisão registrada):
 - Resposta de fundo por IA sem aprovação humana registrada (D-12; G-IA, ADR-019): ver seção 14.
 - Cobrança (M8), convivência formal (M25) e SAC da plataforma (M33).
+- **Fronteira D21 (Julio, 2026-12-12):** o SAC (M33) é o canal único
+  residente↔condomínio e condomínio↔administradora; PQRS formal continua em
+  M5 com radicado próprio, mas o contato e o diálogo com o residente acontecem
+  e ficam registrados no SAC — todo contato iniciado pelo condomínio gera
+  registro no SAC e voz é transcrita com áudio vinculado.
 - Notificações por WhatsApp (M6; ADR-010, G-LEGAL-WHATSAPP).
 
 Público: residente e copropietário (criar; listar, conforme D-4), administrador PH e staff (listar, tratar), consejo (listar).
