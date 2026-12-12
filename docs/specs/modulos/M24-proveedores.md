@@ -14,7 +14,7 @@ Status de evidência: `spec-only`. Só existe M43 (`GET /v1/public/vendor-bids/:
 Status de preparação: `bloqueado` (decisões D-2 a D-15 pendentes; G-TENANT, G-FISC e G-PAY `abierto` por D-O3(2)).
 Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; umbrales, identificadores fiscais e regras legais entram como dado (`country_pack`, `jurisdiction_rule`, `approval_thresholds`).
 
-Fontes: [modulo-proveedores-contratos](../../product/modulo-proveedores-contratos.md) (draft; frontmatter `module_id: M16`, ver D-1), [catalogo-modulos](../../programa/catalogo-modulos.md) (M24, linha 61; E4 ext., linha 108), [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (M24 canônico, §2), [critico-consolidado](../../programa/critico-consolidado.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [COO](../../programa/debates/debate-coo.md) e [COO detalle](../../programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [CFO](../../programa/debates/debate-cfo.md), [CHRO](../../programa/debates/debate-chro.md), [CCO](../../programa/debates/debate-cco.md).
+Fontes: [modulo-proveedores-contratos](../../product/modulo-proveedores-contratos.md) (draft; frontmatter `module_id: M16`, ver D-1), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (M24, linha 61; E4 ext., linha 108), [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) (M24 canônico, §2), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [COO](../../archive/2026-12/programa/debates/debate-coo.md) e [COO detalle](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [CFO](../../archive/2026-12/programa/debates/debate-cfo.md), [CHRO](../../archive/2026-12/programa/debates/debate-chro.md), [CCO](../../archive/2026-12/programa/debates/debate-cco.md).
 
 ## 1. Escopo
 
@@ -33,16 +33,16 @@ Exclusões do sistema (detalhe e D-n na seção 14):
 - Vitrine de profesionales opt-in (M27) e marketplace (G-MARKETPLACE).
 - Personal de proveedor (`employment: vendor`), ver D-7.
 
-Premissa de tenant: `coproperty_id` é o limite de dados. Um mesmo proveedor físico em duas copropiedades gera dois registros (CFO: dados mestres de terceiros por tenant, sem misturar entre copropiedades; [debate-cfo](../../programa/debates/debate-cfo.md)). Visão de portafolio (L1, DB-B) é leitura agregada, fora desta spec.
+Premissa de tenant: `coproperty_id` é o limite de dados. Um mesmo proveedor físico em duas copropiedades gera dois registros (CFO: dados mestres de terceiros por tenant, sem misturar entre copropiedades; [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md)). Visão de portafolio (L1, DB-B) é leitura agregada, fora desta spec.
 
 ## 2. Bloqueios
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-TENANT | `abierto` (`critico-consolidado` l.80, l.327; `en progreso` em l.25 sem dossiê datado, D-O3(2)) | toda tabela com `coproperty_id`; RLS fail-closed | [critico-consolidado](../../programa/critico-consolidado.md); [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | `abierto` (`critico-consolidado` l.80, l.327; `en progreso` em l.25 sem dossiê datado, D-O3(2)) | toda tabela com `coproperty_id`; RLS fail-closed | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md); [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-FISC | `abierto` (l.86, l.333); `en progreso` (l.31, l.134) sem dossiê datado (D-O3(2)) | factura de proveedor, CxP e identificação fiscal por país | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | G-PAY | `abierto` (l.87); `en progreso` (l.32) sem dossiê datado (D-O3(2)) | pagos salientes (fora de escopo, mas bloqueia E4 de pagos) | [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) |
-| G-COMPLIANCE-AUDIT | `en progreso` (l.79) | log append-only de aprobaciones de OC e de cambio de umbral | [catálogo](../../programa/catalogo-modulos.md) (M34) |
+| G-COMPLIANCE-AUDIT | `en progreso` (l.79) | log append-only de aprobaciones de OC e de cambio de umbral | [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) (M34) |
 | G-ACCOUNTABILITY | `doc cumplido` (l.72) | umbrales em reglamento conjunto; acta de consejo | [modulo-licitacion-avanzada](../../product/modulo-licitacion-avanzada-e-procurement.md) l.37 |
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_pack`, `document_types`, `jurisdiction_rule` | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
 
@@ -87,7 +87,7 @@ Regras:
 - RN-5: Estados de OC: `Borrador → Pendiente aprobación → Aprobada → En ejecución → Recibida → Cerrada | Anulada`, com `Requiere acta consejo` como sub-estado (product, l.52 e l.96–102). Divergência com `Emitida` no diagrama de produto: D-2. Transição `Cerrada → Borrador` responde 409.
 - RN-6: Montos são inteiros em unidades menores da moeda do país (`amount_minor bigint`), moeda de `country_pack.currency` (CO: COP, dado do pacote). Sem float, sem arredondamento no cliente.
 - RN-7: Alertas de contrato em 30, 15 e 7 dias são disparados uma vez por janela, na zona `America/Bogota` (pacote CO).
-- RN-8: `vendor_evaluations` exige `vendor_id` e período único por proveedor; score 1–5 por critério (product: score periódico com calidad e puntualidad). Avaliação de personal de proveedor é `VendorScorecard`, não avaliação individual (CHRO, [debate-chro](../../programa/debates/debate-chro.md)).
+- RN-8: `vendor_evaluations` exige `vendor_id` e período único por proveedor; score 1–5 por critério (product: score periódico com calidad e puntualidad). Avaliação de personal de proveedor é `VendorScorecard`, não avaliação individual (CHRO, [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md)).
 - RN-9: Suspensão ou bloqueio exige motivo (`status_reason`) e gera evento auditado. Vendor `Bloqueado` não recebe nova OC.
 - RN-10: Póliza vencida do proveedor (M26) gera alerta; bloqueio automático da OC é pergunta aberta (Q-4).
 
@@ -244,7 +244,7 @@ Planejados (nenhum existe). Mapeados a US/RN. Defeito plausível em cada um.
 
 ## 11. Debate e decisões
 
-Debate é simulação, não decisão do CEO. Fontes: [debate-coo-detalle-es-co](../../programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [debate-cfo](../../programa/debates/debate-cfo.md), [debate-chro](../../programa/debates/debate-chro.md), [debate-cco](../../programa/debates/debate-cco.md), [debate-legal](../../programa/debates/debate-legal.md), [debate-critic](../../programa/debates/debate-critic.md).
+Debate é simulação, não decisão do CEO. Fontes: [debate-coo-detalle-es-co](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md).
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
@@ -265,7 +265,7 @@ Debate é simulação, não decisão do CEO. Fontes: [debate-coo-detalle-es-co](
 | Crítico | C-1 OC alta sem acta de consejo; C-2 pagamento duplicado em export manual (fora desta spec); C-3 monoproveedor em ascensor sem alerta; C-4 umbrales não calibrados; C-5 confusão M16 e M24 em vendas (debate-coo-detalle:186). | Impacto alto. |
 
 Decisões:
-- D-1: ID canônico é M24 (acta G0-1, §2, `aceita`). Os aliases "M24 → M16" de [debate-coo](../../programa/debates/debate-coo.md) (l.13, l.120) são anteriores à acta e devem ser atualizados. O frontmatter de `modulo-proveedores-contratos.md` ainda diz `module_id: M16` (l.144–152): corrigir (M24-1). Estado: `aceita`.
+- D-1: ID canônico é M24 (acta G0-1, §2, `aceita`). Os aliases "M24 → M16" de [debate-coo](../../archive/2026-12/programa/debates/debate-coo.md) (l.13, l.120) são anteriores à acta e devem ser atualizados. O frontmatter de `modulo-proveedores-contratos.md` ainda diz `module_id: M16` (l.144–152): corrigir (M24-1). Estado: `aceita`.
 - D-2: Estados de OC. Produto l.52 (sem `Emitida`) × diagrama l.96–102 (`Emitida`). Estado: `pendente CEO`.
 - D-3: Papel que aprova entre umbral 1 e 2: `director` ou um papel `purchasing` novo (não existe em `roles.ts`). Estado: `pendente CEO`.
 - D-4: Valores de umbral 1 e 2 em moeda do país. Estado: `pendente asesor` + CFO.

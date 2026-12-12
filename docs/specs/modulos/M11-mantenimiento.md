@@ -11,7 +11,7 @@ prioridade: P1
 > **Estado auditado (2026-12-12):** `parcial` · 45% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Tarefas list/patch/atribuir + work-order 0105; sem preventivos completos, evidência fotográfica ou SLA. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 > **D19 (Julio, 2026-12-12) check-points/manutenção:** QR é o padrão, NFC também vale; leitura só pelo app da plataforma, offline, PIN sem email — o QR do ativo é compartilhado com a manutenção preventiva.
 
-Status: `parcial` (evidência: tabela `work_task` com RLS na migration `0013_operations_tenant_tables.sql`, colunas e histórico `work_task_event` na migration `0105_work_order_persistence.sql`, acesso por `operations/store.ts`, máquina de estados em `operations/work-order-policy.ts`, isolamento em `operations/tenant-isolation.test.ts`; sem MQTT, preventivos nem OT completas, sem tabela `work_order`) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
+Status: `parcial` (evidência: tabela `work_task` com RLS na migration `0013_operations_tenant_tables.sql`, colunas e histórico `work_task_event` na migration `0105_work_order_persistence.sql`, acesso por `operations/store.ts`, máquina de estados em `operations/work-order-policy.ts`, isolamento em `operations/tenant-isolation.test.ts`; sem MQTT, preventivos nem OT completas, sem tabela `work_order`) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
 
 Convenção: "fixture" = rota e persistência existem só em memória (`apps/api/src/modules/domain/dev-fixtures.ts`). Listagem, mudança de status e atribuição de tarefas, criação de tarefa a partir de PQRS e histórico `work_task_event` já persistem em Postgres (ver Status). Tabelas, rotas e regras marcadas como **planejado** não existem no código. Valores sem fonte citada aparecem como `[PENDENTE-ASESOR]` ou D-n/Q-n.
 
@@ -39,9 +39,9 @@ Fuente de alcance: [modulo-personal-colaboradores.md](../../product/modulo-perso
 
 | ID | Bloqueo | Efecto en M11 | Fuente | Estado |
 |----|---------|---------------|--------|--------|
-| G-TENANT | RLS real por `coproperty_id` aún no verificado en tablas de dominio | Bloquea GA de E5 (staff y mantenimiento) | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:25`, `:153`); [debate-critic.md](../../programa/debates/debate-critic.md) (`:329`, E5 "GO condicionado G-TENANT") | en progreso |
-| G-OPS | Reglas de operación (debounce MQTT, SLA de emergencia) | Bloquea rutas MQTT → OT y SLA | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:33`, `:88`, `:186` R48) | en progreso |
-| G-HW-OEM | Integración de hardware (eventos MQTT de sensores/equipos) | Bloquea origen `mqtt` en GA | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:34`, `:89`) | abierto |
+| G-TENANT | RLS real por `coproperty_id` aún no verificado en tablas de dominio | Bloquea GA de E5 (staff y mantenimiento) | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (`:25`, `:153`); [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) (`:329`, E5 "GO condicionado G-TENANT") | en progreso |
+| G-OPS | Reglas de operación (debounce MQTT, SLA de emergencia) | Bloquea rutas MQTT → OT y SLA | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (`:33`, `:88`, `:186` R48) | en progreso |
+| G-HW-OEM | Integración de hardware (eventos MQTT de sensores/equipos) | Bloquea origen `mqtt` en GA | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (`:34`, `:89`) | abierto |
 | D-1 a D-8 | Decisiones de producto y operación (sección 11) | Bloquean modelo de estados, OT y PQRS → tarea | Sección 11 | ver estado en sección 11.2 (D-1 y D-3 resolvidos; D-2, D-6 y D-8 aceitos; D-7 pendente) |
 
 ---
@@ -153,7 +153,7 @@ Append-only: trigger `work_task_event_append_only` (BEFORE UPDATE OR DELETE, par
 
 Escritura solo en `store.ts`: `createTaskFromPqrs` (evento `created`) y `changeWorkTaskStatus` (evento `status_changed` al cambiar estado o responsable; si cambia solo el responsable, `from_status` y `to_status` son iguales. Un rechazo no escribe histórico).
 
-Fuente: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) (TaskActivity, `:193`); "saber quién hizo qué y cuándo" en [debate-chro.md](../../programa/debates/debate-chro.md) (`:106`).
+Fuente: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) (TaskActivity, `:193`); "saber quién hizo qué y cuándo" en [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) (`:106`).
 
 ### 5.4 Matriz de transiciones (`TRANSITIONS`, `apps/api/src/modules/operations/work-order-policy.ts:21-27`)
 
@@ -209,7 +209,7 @@ Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-�
 ### 8.1 Específico de Colombia (no reaprovechable)
 
 - Ley 675 de 2001 (gobierno de la propiedad horizontal): obligaciones de mantenimiento de zonas comunes; plazos y contenido de respuesta. Sin fuente citada para plazos de OT → `[PENDENTE-ASESOR]` (Q-3).
-- Ley 1581 de 2012 (Habeas Data): autorización, finalidad, conservación limitada de fotos, notas y `work_task_event` (antes `task_activity`) con datos de residentes y colaboradores; referencia: [debate-legal.md](../../programa/debates/debate-legal.md) (`:69`). Plazos de retención → `[PENDENTE-ASESOR]` (Q-1, Q-2).
+- Ley 1581 de 2012 (Habeas Data): autorización, finalidad, conservación limitada de fotos, notas y `work_task_event` (antes `task_activity`) con datos de residentes y colaboradores; referencia: [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (`:69`). Plazos de retención → `[PENDENTE-ASESOR]` (Q-1, Q-2).
 - PQRS (Ley 1755 de 2015 y práctica PH): tipos y plazos viven en [matriz-pqrs-tipos-plazos.md](../../product/matriz-pqrs-tipos-plazos.md); texto legal solo por dictamen (G-LEGAL-PQRS). M11 no codifica plazos.
 - Zona horaria `America/Bogota`; locale `es-CO` (copy de UI en `apps/web/src/locales/es-CO.ts:75`, `:86-87`).
 
@@ -223,7 +223,7 @@ Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-�
 
 ### 8.3 Operación
 
-- Disponibilidad SaaS 99,5 % mensual (excluye ventana de mantenimiento): propuesta SD, [debate-sd.md](../../programa/debates/debate-sd.md) (`:40`).
+- Disponibilidad SaaS 99,5 % mensual (excluye ventana de mantenimiento): propuesta SD, [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) (`:40`).
 - Latencia API p95 < 800 ms en lectura de tablero: propuesta SD (`:40`).
 - RPO 24 h y RTO 4 h: propuesta SD (`:40`).
 - Sin PII en logs; trazas con `X-Request-Id`: propuesta SD (`:56`).
@@ -286,20 +286,20 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | Papel | Posición sobre M11 | Fuente | Impacto |
 |---|---|---|---|
 | CEO | Decide D-1, D-2, D-3, D-4, D-5. No se decide aquí. | Sección 11.2 | Alto |
-| CTO | RLS por `coproperty_id` (ADR-001) como control primario; test de fuga en CI; jobs con `SET` explícito. App Campo offline: Q-5. | [debate-cto.md](../../programa/debates/debate-cto.md) (`:17`, `:35`, `:205`) | Alto |
-| SD | NFR de disponibilidad, latencia, RPO/RTO y logs sin PII (sección 8.3). | [debate-sd.md](../../programa/debates/debate-sd.md) (`:40`, `:56`) | Medio |
+| CTO | RLS por `coproperty_id` (ADR-001) como control primario; test de fuga en CI; jobs con `SET` explícito. App Campo offline: Q-5. | [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) (`:17`, `:35`, `:205`) | Alto |
+| SD | NFR de disponibilidad, latencia, RPO/RTO y logs sin PII (sección 8.3). | [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) (`:40`, `:56`) | Medio |
 | SA | Eventos vía outbox y consumidor idempotente con `processed_event` para `pqrs.case.created.v1` y `workforce.task.*`. | [plataforma-…-eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (`:42`, `:88-91`, `:105`) | Medio |
 | DP | Dato de colaborador, vendor y fotos de evidencia; retención y minimización pendientes de asesor. Sin posición específica de M11 en `debate-dp.md`. | Q-1, Q-2 | Medio |
-| CPO | Estados de tablero conflictivos (3 en debate-cpo vs 5 en código y kanban); decisión provisoria PWA Campo única con roles. | [debate-cpo.md](../../programa/debates/debate-cpo.md) (`:214-243`, `:232`, `:340`) | Alto |
+| CPO | Estados de tablero conflictivos (3 en debate-cpo vs 5 en código y kanban); decisión provisoria PWA Campo única con roles. | [debate-cpo.md](../../archive/2026-12/programa/debates/debate-cpo.md) (`:214-243`, `:232`, `:340`) | Alto |
 | CFO | Sin impacto directo: costo, compras y facturas quedan en M24/M16; M11 no registra valores monetarios. | Sección 14 | Bajo |
-| COO | Modelo OT, `asset_id` nullable, debounce MQTT 15 min, SLA de emergencia < 2 h (propuesta operacional). | [debate-coo.md](../../programa/debates/debate-coo.md) (Rodada 3, `:91-111`) | Alto |
+| COO | Modelo OT, `asset_id` nullable, debounce MQTT 15 min, SLA de emergencia < 2 h (propuesta operacional). | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) (Rodada 3, `:91-111`) | Alto |
 | CMO | Sin impacto: M11 no tiene copy de marketing; el banner de PQRS vive en M5. | [matriz-pqrs-tipos-plazos.md](../../product/matriz-pqrs-tipos-plazos.md) (`:42`) | Bajo |
-| CHRO | Tablero P1–P2, agenda, `TaskActivity` y vínculo con turnos; `staff_id` único. | [debate-chro.md](../../programa/debates/debate-chro.md) (`:91-130`, `:134-168`, `:148`) | Alto |
-| CCO | Sin impacto directo: no hay marketplace en M11; proveedores quedan en M24 (D-5 conflicto de IDs). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) (`:61`) | Bajo |
+| CHRO | Tablero P1–P2, agenda, `TaskActivity` y vínculo con turnos; `staff_id` único. | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) (`:91-130`, `:134-168`, `:148`) | Alto |
+| CCO | Sin impacto directo: no hay marketplace en M11; proveedores quedan en M24 (D-5 conflicto de IDs). | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (`:61`) | Bajo |
 | CCS | Impacto bajo: PQRS de mantenimiento se confirman a residente vía comunicaciones (evento `pqrs.case.created.v1`); la OT no cambia el ticket SAC. | [plataforma-…-eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (`:88`) | Bajo |
-| CSO | Incidentes de seguridad → M21; OT post-cierre de M21 hacia M11. PQRS de seguridad no van a portería por defecto. | [debate-cso.md](../../programa/debates/debate-cso.md) (`:144`, `:150`); [submodulo-enrutamiento…md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`:36`) | Medio |
-| Legal | Ley 675, Ley 1581 y PQRS: plazos y retención son `[PENDENTE-ASESOR]`. Sin parecer en esta spec. | [debate-legal.md](../../programa/debates/debate-legal.md) (`:7`, `:69`); [matriz-pqrs…md](../../product/matriz-pqrs-tipos-plazos.md) (`:50`, `:57`) | Alto |
-| Crítico | C-1 a C-5 (sección 11.4). E5 "GO condicionado G-TENANT". | [debate-critic.md](../../programa/debates/debate-critic.md) (`:329`) | Alto |
+| CSO | Incidentes de seguridad → M21; OT post-cierre de M21 hacia M11. PQRS de seguridad no van a portería por defecto. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) (`:144`, `:150`); [submodulo-enrutamiento…md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`:36`) | Medio |
+| Legal | Ley 675, Ley 1581 y PQRS: plazos y retención son `[PENDENTE-ASESOR]`. Sin parecer en esta spec. | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (`:7`, `:69`); [matriz-pqrs…md](../../product/matriz-pqrs-tipos-plazos.md) (`:50`, `:57`) | Alto |
+| Crítico | C-1 a C-5 (sección 11.4). E5 "GO condicionado G-TENANT". | [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) (`:329`) | Alto |
 
 ### 11.2 Decisiones D-n
 
@@ -309,7 +309,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | D-2 | ¿Tarea y OT son entidades separadas o una sola? | `modulo-personal-colaboradores.md` (WorkTask, `:193`); `debate-coo.md` (`:91-111`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): entidade única work_task com tipo (tarefa ou OT): a migração já tem work_task; evita duas entidades para o mesmo fluxo |
 | D-3 | ¿PQRS de mantenimiento crea WorkTask (OT, `source_type: pqrs`) o solo `routed_to = "M11"`? | `submodulo…md:35` (produto: filtración/ascensor/SST → OT M11); fonte de código anterior: enrutamento sem WorkTask (`handlers.ts:197-200`) | resolvido (produto, D-O3 §4); implementado: tarea criada só por `POST /v1/pqrs/:id/work-task` (não automática), com `source_type = pqrs` (RN-10) |
 | D-4 | ID de patrimonio: M23 (`catalogo-modulos.md:60`, D-O3 §5); M15 (`debate-coo.md:103`) perde o ID; novo ID livre por LotFontes. | `catalogo-modulos.md:60`; `debate-coo.md:103`; `debate-coo-detalle-es-co.md:120` | resolvido (catálogo) |
-| D-5 | IDs duplicados em catálogo: M15 (citofonía `:52` vs patrimonio `:267`), M16 (documentos `:53` vs proveedores `:268`), M24 (`:61`), M26 (seguros `:63` vs MQTT `:256`). Catálogo prevalece; perdedores recebem ID livre (D-O3 §5). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) | resolvido (catálogo); IDs novos por LotFontes |
+| D-5 | IDs duplicados em catálogo: M15 (citofonía `:52` vs patrimonio `:267`), M16 (documentos `:53` vs proveedores `:268`), M24 (`:61`), M26 (seguros `:63` vs MQTT `:256`). Catálogo prevalece; perdedores recebem ID livre (D-O3 §5). | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) | resolvido (catálogo); IDs novos por LotFontes |
 | D-6 | SLA de emergencia < 2 h: propuesta operacional, sin fuente legal. | `debate-coo.md` (`:91-111`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): 2 h como padrão operacional, configurável por conjunto: proposta operacional sem fonte legal, marcada como configurável |
 | D-7 | Debounce MQTT de 15 min (G-OPS-02). | `debate-coo.md` (`:109`); `critico-consolidado.md` (`:33`) | pendente CEO + COO |
 | D-8 | ¿Proveedor (vendor) accede a la app con alcance limitado en M11? | `modulo-personal-colaboradores.md` (`:47`, `:52-53`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): fornecedor sem acesso à app do M11 na v1; atendimento via M43 ou admin PH: escopo mínimo de acesso para terceiro |
@@ -329,7 +329,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 
 | ID | Hallazgo | Fuente | Acción |
 |----|----------|--------|--------|
-| C-1 | E5 "GO condicionado G-TENANT"; sin RLS real, M11 no pasa a GA. | [debate-critic.md](../../programa/debates/debate-critic.md) (`:329`) | Bloqueo de GA |
+| C-1 | E5 "GO condicionado G-TENANT"; sin RLS real, M11 no pasa a GA. | [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) (`:329`) | Bloqueo de GA |
 | C-2 | Resuelto en parte: `work_task` y `work_task_event` persisten en Postgres (0013, 0030, 0105), con validación de transición (RN-6) e histórico. Pendiente: tabla de OT (`work_order`), que no existe; la matriz de transiciones espera revisión CEO. | `apps/api/src/db/schema.ts:1028`, `:1226`; `store.ts:576-623`; `work-order-policy.ts:21-30` | Crear OT tras D-1/D-2; revisión CEO de la matriz (5.4) |
 | C-3 | Resuelto: `POST /v1/pqrs/:id/work-task` crea la tarea de una PQRS enrutada a M11 (`source_type = pqrs`, RN-10). La creación no es automática al registrar la PQRS. | `handlers.ts:514-562`; `store.ts:635-690` | Cerrado con D-3; cubierto por T-4 y T-5 |
 | C-4 | MQTT y debounce dependen de G-OPS y G-HW-OEM. | `critico-consolidado.md` (`:33-34`, `:186`) | Fuera de E5 |
@@ -346,7 +346,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | Q-3 | ¿Plazos y textos de respuesta a PQRS de mantenimiento? `[PENDENTE-ASESOR]` (`matriz-pqrs…md:50`, G-LEGAL-PQRS). | Asesor legal | Antes de E1/E5 |
 | Q-4 | ¿Límite de página para listados y tamaño máximo de foto? | CTO | Antes de E5 |
 | Q-5 | ¿Staff opera sin conexión en App Campo? Ver [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md). | CTO + CPO | Antes de E5 |
-| Q-6 | ¿Autenticación por PIN de staff (UX-D6, `catalogo-modulos.md:131`) cumple el modelo de sesión de ADR-001? | CTO + CPO | Antes de E5. CPO: PIN só como step-up sobre sessão ADR-001 ([DC-6](../../programa/decisoes-cpo-2026-12-09.md)); CTO valida |
+| Q-6 | ¿Autenticación por PIN de staff (UX-D6, `catalogo-modulos.md:131`) cumple el modelo de sesión de ADR-001? | CTO + CPO | Antes de E5. CPO: PIN só como step-up sobre sessão ADR-001 ([DC-6](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)); CTO valida |
 
 ---
 
@@ -375,7 +375,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 
 ## 15. Backlog
 
-Formato `<ID>-<n>`. Épica E5 según [catalogo-modulos.md](../../programa/catalogo-modulos.md) (`:103`). Dependencia de gate indicada.
+Formato `<ID>-<n>`. Épica E5 según [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (`:103`). Dependencia de gate indicada.
 
 | ID | Ítem | Épica | Dependencia de gate |
 |----|------|-------|---------------------|

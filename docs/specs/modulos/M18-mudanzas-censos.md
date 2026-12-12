@@ -32,9 +32,9 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 
 | Gate | Estado (fonte) | Efeito em M18 | Dono |
 |---|---|---|---|
-| G-LEGAL-OPS | `abierto` ([critico-consolidado.md:43](../../programa/critico-consolidado.md)) | Plantillas de aviso, reglas de multa e cualquier cobrança ligada a mudanza ou mascota só com acta; bloqueia GA de M22 e M25. | Legal + CPO |
-| G-TENANT | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:21](../../programa/critico-consolidado.md) vs `abierto` em `:327`; D-3) | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
-| G-DPA-BIO | `abierto` (D-O3 §3; `abierto` em [critico-consolidado.md:71,92,123](../../programa/critico-consolidado.md) vs `en progreso` em `:133`; D-4) | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
+| G-LEGAL-OPS | `abierto` ([critico-consolidado.md:43](../../archive/2026-12/programa/critico-consolidado.md)) | Plantillas de aviso, reglas de multa e cualquier cobrança ligada a mudanza ou mascota só com acta; bloqueia GA de M22 e M25. | Legal + CPO |
+| G-TENANT | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:21](../../archive/2026-12/programa/critico-consolidado.md) vs `abierto` em `:327`; D-3) | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
+| G-DPA-BIO | `abierto` (D-O3 §3; `abierto` em [critico-consolidado.md:71,92,123](../../archive/2026-12/programa/critico-consolidado.md) vs `en progreso` em `:133`; D-4) | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
 | G-HW-OEM | `abierto` (D-O3 §3; `en progreso` em [M3-porteria.md:16](M3-porteria.md); gate sem dossiê datado) | QR de camión (M18-2) não sai de lab sem hardware validado. | CTO |
 | G-LEGAL-COBRANZA | `en progreso` (gates) | Checklist de morosidad em salida (M18-3) depende do fluxo de cobrança. | Legal |
 

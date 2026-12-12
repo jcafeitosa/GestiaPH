@@ -15,7 +15,7 @@ Status de preparação: `bloqueado`. Dono: CEO (D-1, D-2, D-3, D-7 a D-9, D-12, 
 Épica: E6 ext. Prioridade P2 segundo `docs/programa/catalogo-modulos.md` (linha M15; fonte, não limite). Conflito de ID com patrimônio: ver D-1.
 Jurisdição: `CO`. Expansão para outros países segue o pacote de país (`jurisdiction_rule`, D-14). Regras de país são dado por `country_code` e tabela `jurisdiction_rule`, não constante de código.
 
-Fontes de produto: [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) (status `draft`), [wireframes J17](../../programa/wireframes-texto-j17-j18-citofonia-documentos.md) (P-15, P-16, R-15, R-16, A-15).
+Fontes de produto: [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) (status `draft`), [wireframes J17](../../archive/2026-12/programa/wireframes-texto-j17-j18-citofonia-documentos.md) (P-15, P-16, R-15, R-16, A-15).
 
 ## 1. Escopo
 
@@ -34,7 +34,7 @@ Público: portería (`porteria`), residente (`residente`), staff (`staff`), admi
 
 | Gate / ADR | Estado | Efeito em M15 | Evidência |
 | --- | --- | --- | --- |
-| G-MOBILE-STORE | `abierto` | Modo A (WebRTC/push VoIP na App Residente) e GA E3/E5 móvel | [critico-consolidado.md](../../programa/critico-consolidado.md) (linha 56); [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md) |
+| G-MOBILE-STORE | `abierto` | Modo A (WebRTC/push VoIP na App Residente) e GA E3/E5 móvel | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (linha 56); [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md) |
 | G-HW-OEM | `abierto` (D-O3 §3; `en progreso` em :34,115,137 vs `abierto` em :89,336; conflito interno do gate) | Modo B (videportero partner) e apertura remota (M12) | `critico-consolidado.md:34,89,115,137,336`; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) |
 | G-DPA-REC | **sem registro** na tabela de gates (0 coincidências em `critico-consolidado.md`) | Qualquer gravação de áudio ou vídeo. Referência só em [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | D-4, C-1 |
 | G-DPA-BIO | `abierto` (D-O3 §3; `en progreso` em :133 vs `abierto` em :71, :92, :123, :339) | Vídeo do videportero e avisos de portería | `critico-consolidado.md:71,92,123,133` |
@@ -234,7 +234,7 @@ Planejados. Cada teste deve falhar com um defeito plausível de consumidor.
 
 ## 11. Debate e decisões
 
-Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Não há debate específico de citofonía em `docs/programa/debates/`; a simulação parte de: [debate-cmo.md](../../programa/debates/debate-cmo.md) (SIPHO e cluster «citofonía virtual conjunto residencial»); [debate-cso.md](../../programa/debates/debate-cso.md) (R5, linhas 272–274: «citofonía = M15 debate separado», gate de imagem); [debate-critic.md](../../programa/debates/debate-critic.md) (linha 392: «citofonía build vs partner (ola 4)… pendiente CEO»); [debate-coo.md](../../programa/debates/debate-coo.md) (renumeração de patrimônio para M15); [debate-legal.md](../../programa/debates/debate-legal.md) (gravação e consentimento); e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md).
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Não há debate específico de citofonía em `docs/programa/debates/`; a simulação parte de: [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) (SIPHO e cluster «citofonía virtual conjunto residencial»); [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) (R5, linhas 272–274: «citofonía = M15 debate separado», gate de imagem); [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) (linha 392: «citofonía build vs partner (ola 4)… pendiente CEO»); [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) (renumeração de patrimônio para M15); [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (gravação e consentimento); e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md).
 
 | Papel | Posição | Objeção / condição |
 | --- | --- | --- |
@@ -258,9 +258,9 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | ID M15 = citofonía (catálogo, linha 52; D-O3 §5). Patrimônio (catálogo :267; `modulo-patrimonio-activos.md` `module_id: M15`) perde o ID; canônico M23 ([catálogo](../../programa/catalogo-modulos.md) l.60); novo ID livre por LotFontes. | catálogo l.52, l.60; CEO Ola 4 (`catalogo-modulos.md:226`) | resolvido |
+| D-1 | ID M15 = citofonía (catálogo, linha 52; D-O3 §5). Patrimônio (catálogo :267; `modulo-patrimonio-activos.md` `module_id: M15`) perde o ID; canônico M23 ([catálogo](../../archive/2026-12/programa/catalogo-modulos.md) l.60); novo ID livre por LotFontes. | catálogo l.52, l.60; CEO Ola 4 (`catalogo-modulos.md:226`) | resolvido |
 | D-2 | Modo primário para GA: Modo C (PSTN, paridade SIPHO, GAP-SIPHO-03 «cerrado doc», [auditoria-sipho…](../../product/auditoria-sipho-sitio-completo-vs-gestiaph.md)) vs «partner first» com A/B ([modulo-citofonia-voip.md:19](../../product/modulo-citofonia-voip.md)). | conflito entre fontes | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): partner first; Modo C (PSTN) como plano de contingência |
-| D-3 | Build vs partner (ola 4), com shortlist de provedores. | [modulo-citofonia-voip.md:19](../../product/modulo-citofonia-voip.md); [debate-critic.md:392](../../programa/debates/debate-critic.md) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): partner, com shortlist de provedores a levantar |
+| D-3 | Build vs partner (ola 4), com shortlist de provedores. | [modulo-citofonia-voip.md:19](../../product/modulo-citofonia-voip.md); [debate-critic.md:392](../../archive/2026-12/programa/debates/debate-critic.md) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): partner, com shortlist de provedores a levantar |
 | D-4 | Registrar G-DPA-REC na tabela de gates e definir base legal e consentimento para gravação de áudio e vídeo. | [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md); gate ausente em `critico-consolidado.md` | `pendente asesor` (base legal) e `pendente CEO` (registro do gate) |
 | D-5 | Gravação `off` por padrão. | [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | `aceita` (produto, draft) |
 | D-6 | Janela e tom fora de horário para chamadas operativas: extensão da Ley 2300 além de cobrança e exceção de portería. Conflito entre fontes: `plataforma-comunicaciones-notificaciones-eventos.md:140–141` («Aplicado no desenho») vs G-LEGAL-COMMS-HORARIO `abierto`. | [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); `critico-consolidado.md:77` | `pendente asesor` [PENDENTE-ASESOR] Q-5 (D-O3 §6: mais restritivo; sem parecer) |
@@ -269,7 +269,7 @@ Decisões (D-n):
 | D-9 | Acrescentar `TelephonyProvider` ao catálogo de adaptadores por capacidade. | [multi-pais-nucleo-y-adaptadores.md §5](../../architecture/multi-pais-nucleo-y-adaptadores.md) (sem voz); D-J1 pendente | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): TelephonyProvider entra no catálogo de adaptadores por capacidade: coerente com a arquitetura multi-país |
 | D-10 | `Idempotency-Key` obrigatório na criação de chamada (cada chamada tem custo). | Padrão de [M8 D-5](./M8-cartera.md) | `aceita` (engenharia) |
 | D-11 | Número real do residente nunca exibido a portería ou staff. | [modulo-citofonia-voip.md:53](../../product/modulo-citofonia-voip.md); validade em Q-6 | `aceita` (produto) |
-| D-12 | Estado de ADR-020: `proposed` (frontmatter) = `propuesto` (gate). Equivalentes; sem efeito de aceite. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); [critico-consolidado.md:75](../../programa/critico-consolidado.md) | resolvido |
+| D-12 | Estado de ADR-020: `proposed` (frontmatter) = `propuesto` (gate). Equivalentes; sem efeito de aceite. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); [critico-consolidado.md:75](../../archive/2026-12/programa/critico-consolidado.md) | resolvido |
 | D-13 | Estados internos divergentes em `critico-consolidado.md` (G-HW-OEM, G-PAY, G-LEGAL-MKT, G-DPA-BIO). Usado o estado mais restritivo (`abierto`, D-O3 §3). | `critico-consolidado.md` (seção 2) | resolvido |
 | D-14 | Guarda de país fora de `CO`: `jurisdiction_rule` e adaptador por país; recusa na aplicação quando o pacote não existe. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): guarda de país na aplicação; recusa quando não existe pacote de jurisdição: regra multi-país do README |
 | D-15 | PBX completa do conjunto fora do módulo. | Seção 14 desta spec; [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): PBX completa do conjunto fica fora do M15: fora do escopo do módulo |
