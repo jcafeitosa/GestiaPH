@@ -131,8 +131,12 @@ export const esCO = {
       closed: "Cerrada",
     },
     sacStatus: {
-      open: "Abierto",
-      escalated: "Escalado",
+      nuevo: "Nuevo",
+      en_proceso: "En proceso",
+      pendiente_cliente: "Pendiente del cliente",
+      escalado: "Escalado",
+      resuelto: "Resuelto",
+      cerrado: "Cerrado",
     },
     reservationStatus: {
       pending: "Pendiente",

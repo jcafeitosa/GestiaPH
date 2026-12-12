@@ -51,7 +51,14 @@ const SAC_READ_ROLES: readonly Role[] = ["admin_ph", "director", "staff"];
 const PQRS_CREATE_ROLES: readonly Role[] = ["admin_ph", "residente", "copropietario"];
 
 const PQRS_STATUSES: readonly PqrsStatus[] = ["open", "in_progress", "closed"];
-const SAC_STATUSES: readonly SacTicket["status"][] = ["open", "escalated"];
+const SAC_STATUSES: readonly SacTicket["status"][] = [
+  "nuevo",
+  "en_proceso",
+  "pendiente_cliente",
+  "escalado",
+  "resuelto",
+  "cerrado",
+];
 const DEFAULT_PQRS_TYPE = "PQRS-PET";
 const MIN_SUBJECT_LENGTH = 3;
 
@@ -205,7 +212,7 @@ function PqrsSectionCards() {
 
 function SacSectionCard() {
   const query = useSacTickets();
-  const escalated = query.data?.items.filter((item) => item.status === "escalated").length;
+  const escalated = query.data?.items.filter((item) => item.status === "escalado").length;
 
   return (
     <KpiCard label={kpi.sacEscalated} value={statValue(escalated)} loading={query.isPending} />

@@ -19,6 +19,8 @@ const toneByStatus: Partial<Record<string, Tone>> = {
   in_progress: "warning",
   closed: "success",
   escalated: "warning",
+  nuevo: "info",
+  escalado: "warning",
   confirmed: "success",
   cancelled: "danger",
   radicado: "info",

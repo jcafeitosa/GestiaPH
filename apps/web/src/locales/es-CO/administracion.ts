@@ -196,8 +196,12 @@ export const administracionEs = {
     "PQRS-DAT": "Datos personales",
   },
   sacStatus: {
-    open: "Abierto",
-    escalated: "Escalado",
+    nuevo: "Nuevo",
+    en_proceso: "En proceso",
+    pendiente_cliente: "Pendiente del cliente",
+    escalado: "Escalado",
+    resuelto: "Resuelto",
+    cerrado: "Cerrado",
   },
   common: {
     notFoundPage: "Esta sección no está disponible.",
