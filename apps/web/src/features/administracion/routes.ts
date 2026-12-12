@@ -1,4 +1,5 @@
-import { CalendarDays, LayoutDashboard, ListChecks, Phone, UserPlus } from "lucide-react";
+import { CalendarDays, LayoutDashboard, ListChecks, Phone, UserPlus, Users } from "lucide-react";
+import { personalEs } from "@/locales/es-CO/personal.ts";
 import { plantonEs } from "@/locales/es-CO/planton.ts";
 import { esCO } from "@/locales/es-CO.ts";
 import type { FeatureRoute, Role } from "../types.ts";
@@ -40,5 +41,21 @@ export const routes: FeatureRoute[] = [
     load: () => import("./pages/EquipoPage.tsx"),
     access: "app",
     nav: { group: "administracion", label: esCO.shell.items.equipo, icon: UserPlus, roles: ["admin_ph"], order: 3 },
+  },
+  {
+    path: "/admin/personal",
+    load: () => import("./personal/pages/PersonalListPage.tsx"),
+    access: "app",
+    nav: { group: "administracion", label: personalEs.navLabel, icon: Users, roles: ["admin_ph"], order: 5 },
+  },
+  {
+    path: "/admin/personal/nuevo",
+    load: () => import("./personal/pages/PersonalNewPage.tsx"),
+    access: "app",
+  },
+  {
+    path: "/admin/personal/:id",
+    load: () => import("./personal/pages/PersonalDetailPage.tsx"),
+    access: "app",
   },
 ];

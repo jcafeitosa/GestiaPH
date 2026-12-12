@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, errorMessage, shouldRetryQuery } from "@/api/client.ts";
+import { ApiError, shouldRetryQuery } from "@/api/client.ts";
 import { fetchMonthClose } from "@/api/finance.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { FormField } from "@/components/app/FormField.tsx";
@@ -81,7 +81,7 @@ export default function ConsejoFinanzasPage() {
       {monthClose.isError && !unavailable && (
         <StateMessage
           variant="error"
-          message={errorMessage(monthClose.error)}
+          error={monthClose.error}
           retryLabel={forbidden ? undefined : esCO.table.retry}
           onRetry={forbidden ? undefined : () => void monthClose.refetch()}
         />

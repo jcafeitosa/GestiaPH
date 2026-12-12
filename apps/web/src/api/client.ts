@@ -6,15 +6,24 @@ import { devAuthHeaders } from "./dev-session.ts";
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly requestId?: string;
   /** Full parsed JSON error body, when the server sent JSON. */
   readonly details?: unknown;
 
-  constructor(status: number, code?: string, details?: unknown) {
+  constructor(status: number, code?: string, details?: unknown, requestId?: string) {
     super(code ?? `HTTP ${status}`);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.requestId = validRequestId(requestId);
+  }
+}
+
+class NetworkError extends TypeError {
+  constructor(readonly offline: boolean) {
+    super("network_error");
+    this.name = "NetworkError";
   }
 }
 
@@ -65,14 +74,19 @@ export type CallOptions = {
 
 // Better Auth session cookie is sent automatically (same origin, see nginx /api/auth/).
 async function request<T>(path: string, init: RequestInit & { headers?: Record<string, string> }, options: CallOptions = {}): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: { Accept: "application/json", ...requestHeaders(), ...init.headers, ...options.headers },
-  });
+  const headers = { Accept: "application/json", ...requestHeaders(), ...init.headers, ...options.headers };
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, headers });
+  } catch (error) {
+    if (error instanceof TypeError) throw new NetworkError(globalThis.navigator?.onLine === false);
+    throw error;
+  }
   if (!res.ok) {
     if (res.status === 401 && !options.skipUnauthorizedHandler) unauthorizedHandler?.();
     const body = await readErrorBody(res);
-    throw new ApiError(res.status, errorCodeOf(body), body);
+    const requestId = validRequestId(res.headers.get("x-request-id")) ?? requestIdOf(body);
+    throw new ApiError(res.status, errorCodeOf(body), body, requestId);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -85,6 +99,16 @@ async function readErrorBody(res: Response): Promise<unknown> {
     // Non-JSON error bodies fall back to the status message.
     return undefined;
   }
+}
+
+function validRequestId(value: unknown): string | undefined {
+  return typeof value === "string" && /^[A-Za-z0-9-]{8,64}$/.test(value) ? value : undefined;
+}
+
+function requestIdOf(body: unknown): string | undefined {
+  return body && typeof body === "object" && "request_id" in body
+    ? validRequestId(body.request_id)
+    : undefined;
 }
 
 function errorCodeOf(body: unknown): string | undefined {
@@ -188,10 +212,20 @@ export function apiPostText<T = unknown>(path: string, text: string, contentType
 
 /** User-facing es-CO message for any thrown value. Server text is never shown. */
 export function errorMessage(err: unknown): string {
+  if (err instanceof NetworkError) return err.offline ? esCO.errors.offline : esCO.errors.network;
   if (!(err instanceof ApiError)) return esCO.common.genericError;
   const codes: Record<string, string> = esCO.errors.codes;
   const statuses: Record<number, string> = esCO.errors.status;
   if (err.code && Object.hasOwn(codes, err.code)) return codes[err.code];
   if (Object.hasOwn(statuses, err.status)) return statuses[err.status];
+  if (err.status >= 500 && err.status < 600) return esCO.errors.server;
   return esCO.common.genericError;
+}
+
+/** A reference code is shown when the error message is generic. */
+export function errorReference(error: unknown, message = errorMessage(error)): string | undefined {
+  if (error instanceof ApiError && (message === esCO.common.genericError || message === esCO.errors.server)) {
+    return error.requestId;
+  }
+  return undefined;
 }
