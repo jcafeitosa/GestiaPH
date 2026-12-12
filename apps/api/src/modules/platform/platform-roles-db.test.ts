@@ -4,7 +4,8 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { enterOwnerTenantScope } from "../../tenant/rls.ts";
-import { coproperties, managementCompanies, platformRoleGrants, user } from "../../db/schema.ts";
+import { platformRoleGrants, user } from "../../db/schema.ts";
+import { ownerInsertManagementCompanies, ownerInsertCoproperties } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -38,8 +39,8 @@ describe.skipIf(!enabled)("L0 roles and support read (Postgres)", () => {
       { userId: complianceId, role: "platform_compliance" },
       { userId: operatorId, role: "platform_operator" },
     ]);
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "L0 roles test" });
-    await db.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto L0", countryCode: "PE" });
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "L0 roles test" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "Conjunto L0", countryCode: "PE" });
   });
 
   test("platform_finance counts coproperties by country", async () => {

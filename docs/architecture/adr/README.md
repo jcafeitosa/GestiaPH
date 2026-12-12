@@ -33,6 +33,12 @@
 | [ADR-029](ADR-029-dominios-hosts-dashboards.md) | Domínios, hosts e modelo de DNS dos dashboards dos clientes | proposed |
 | [ADR-030](ADR-030-modelo-espacial-configuravel-copropiedad.md) | Modelo espacial configurável por copropiedad (árvore de nós, tipos de unidad, sets de coeficientes, módulos por sector) | proposed |
 | [ADR-031](ADR-031-video-seguridad-frigate-mediamtx.md) | Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda | proposed |
+| [ADR-033](ADR-033-orquestrador-deploy-ambientes.md) | Orquestrador, deploy e ambientes (Kubernetes gerenciado, GitOps, staging e produção; fecha a hospedagem do ADR-029) | proposed |
+| [ADR-032](ADR-032-openbot-modulo-plataforma-integracao.md) | OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos NATS por organização, UI embutida e fatias | proposed |
+| [ADR-035](ADR-035-analytics-vision-360.md) | Analytics Visión 360: fatos agregados com RLS, projetores sobre M73 e predição determinística | proposed |
+| [ADR-036](ADR-036-modelo-confianca-guc-tenant.md) | Modelo de confiança dos GUC de tenant: opção A agora, B' como gate de go-live | accepted (B' pendente) |
+| [ADR-051](ADR-051-paridade-dev-local-e-producao.md) | Paridade entre o ambiente local (OrbStack) e a infra de deploy: compose com perfis, Kustomize como espelho de produção | proposed |
+| [ADR-050](ADR-050-onboarding-casco-do-tenant.md) | Onboarding (M62): a plataforma cria só o casco do tenant (função SECURITY DEFINER auditada) | accepted (CEO 2026-12-10) |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 

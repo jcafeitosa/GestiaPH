@@ -45,7 +45,7 @@ Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = I
 | M14 | Dashboards ejecutivos | fixture | bloqueado | G-COMPLIANCE-AUDIT, G-COUNCIL-SHELL, G-FISC, G-LEGAL-COBRANZA, G-LEGAL-COMMS-HORARIO, G-OBS-DASHBOARD, G-OPS, G-PLATFORM-ADMIN, G-TENANT | [M14](modulos/M14-dashboards.md) |
 | M15 | Citofonía y VoIP | spec-only | bloqueado | G-COMMS-PLATFORM, G-DPA-BIO, G-DPA-REC, G-HW-OEM, G-LEGAL-COMMS-HORARIO, G-LEGAL-MKT, G-MOBILE-STORE, G-OPS, G-PAY, G-TENANT | [M15](modulos/M15-citofonia-voip.md) |
 | M16 | Documentos y contratos | spec-only | bloqueado | G-GOOGLE-WORKSPACE, G-LEGAL-ASM, G-LEGAL-ESIGN, G-LEGAL-MSA, G-TENANT | [M16](modulos/M16-documentos-contratos.md) |
-| M17 | Encuestas | spec-only | bloqueado | G-COMMS-PLATFORM, G-COMMS-RETENCION, G-LEGAL-ASM, G-LEGAL-COMMS-HORARIO, G-LEGAL-MKT, G-LEGAL-OPS, G-TENANT | [M17](modulos/M17-encuestas.md) |
+| M17 | Encuestas | parcial | bloqueado | G-COMMS-PLATFORM, G-COMMS-RETENCION, G-LEGAL-ASM, G-LEGAL-COMMS-HORARIO, G-LEGAL-MKT, G-LEGAL-OPS, G-TENANT | [M17](modulos/M17-encuestas.md) |
 | M18 | Mudanzas y censos | spec-only | bloqueado | G-DPA-BIO, G-HW-OEM, G-LEGAL-COBRANZA, G-LEGAL-OPS, G-TENANT | [M18](modulos/M18-mudanzas-censos.md) |
 | M19 | IA y canales | spec-only | bloqueado | G-AGENT-OPS, G-AGENT-OS, G-COMMS-EMAIL-SMS, G-COMMS-PLATFORM, G-COMMS-RETENCION, G-IA, G-LEGAL-COMMS-HORARIO, G-LEGAL-MKT, G-LEGAL-WHATSAPP, G-TENANT | [M19](modulos/M19-ia-canales.md) |
 | M20 | Medios indoor | spec-only | bloqueado | G-ADS, G-HW-OEM, G-LEGAL-MKT, G-MEDIA, G-TENANT | [M20](modulos/M20-medios-indoor.md) |

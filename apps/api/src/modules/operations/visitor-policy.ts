@@ -7,7 +7,9 @@
 
 import { createHash } from "node:crypto";
 import { Role, hasAnyRole } from "../../auth/roles.ts";
+import { normalizeDocumentNumber } from "./visitor-document-crypto.ts";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -121,10 +123,34 @@ export function checkVisitTransition(from: VisitStatus, to: VisitStatus, actor: 
   }
 }
 
-/** RN-3 / RN-4: a revocation or a remote unlock needs a non-blank reason. */
+/**
+ * Coded reasons for the visit bitácora (CISO review P2). Free text is not stored: visit_events.reason takes only these
+ * values (CHECK in migration 0067). Keep this list identical to visit_events_reason_code_check.
+ */
+export const VISIT_EVENT_REASON_CODES = [
+  "security_incident",
+  "resident_request",
+  "visit_cancelled",
+  "credential_lost",
+  "technical_fault",
+  "emergency_access",
+  "administrative_decision",
+  "other",
+] as const;
+
+export type VisitEventReasonCode = (typeof VISIT_EVENT_REASON_CODES)[number];
+
+/** RN-3 / RN-4: a revocation or a remote unlock needs a coded reason. */
 export function checkReason(reason: unknown): VisitResult {
-  if (typeof reason !== "string" || reason.trim().length === 0) return fail("reason_required");
+  if (typeof reason !== "string" || !(VISIT_EVENT_REASON_CODES as readonly string[]).includes(reason)) {
+    return fail("reason_required");
+  }
   return OK;
+}
+
+/** Normalised document number (see normalizeDocumentNumber in visitor-document-crypto.ts): 4 to 20 letters or digits. */
+export function checkDocumentNumberShape(normalized: string): VisitResult {
+  return /^[A-Z0-9]{4,20}$/.test(normalized) ? OK : fail("invalid_document_number");
 }
 
 /**
@@ -136,12 +162,13 @@ export function checkWalkInIdentity(input: { visitor_name?: unknown; document_nu
   if (typeof input.document_number !== "string" || input.document_number.trim().length === 0) {
     return fail("document_required");
   }
-  return OK;
+  return checkDocumentNumberShape(normalizeDocumentNumber(input.document_number));
 }
 
 /**
  * Strict body of a walk-in (CISO review P1). Only these keys are accepted; any other key, including the raw scan
- * (`raw`), RH, minutiae, birth date or photo, is refused. The unit reference is not a walk-in field today.
+ * (`raw`), RH, minutiae, birth date or photo, is refused. `unit_id` is the unit that receives the visitor and
+ * `destination` a short desk note (1 to 80 characters, migration 0067). Neither is echoed in an error.
  */
 export const WALK_IN_ALLOWED_FIELDS: readonly string[] = [
   "document_type",
@@ -149,8 +176,12 @@ export const WALK_IN_ALLOWED_FIELDS: readonly string[] = [
   "visitor_name",
   "client_event_id",
   "kind",
-  "reason",
+  "unit_id",
+  "destination",
 ];
+
+/** [DECIDIDO-CEO 2026-12-10, revogavel] Maximum length of the walk-in destination (CHECK in migration 0067, same bound). */
+export const DESTINATION_MAX_LENGTH = 80;
 
 /**
  * Rejects any key outside the walk-in allow-list, and the optional fields that have a fixed shape. The answer is a
@@ -161,8 +192,33 @@ export function checkWalkInFields(body: Record<string, unknown>): VisitResult {
     if (!WALK_IN_ALLOWED_FIELDS.includes(key)) return fail("invalid_field");
   }
   if (body.document_type !== undefined && body.document_type !== "CC") return fail("invalid_field");
-  if (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 200)) {
+  if (body.unit_id !== undefined && (typeof body.unit_id !== "string" || !UUID.test(body.unit_id))) {
     return fail("invalid_field");
+  }
+  if (body.destination !== undefined) {
+    if (typeof body.destination !== "string") return fail("invalid_field");
+    if (body.destination.trim().length > DESTINATION_MAX_LENGTH) return fail("invalid_field");
+  }
+  return OK;
+}
+
+/**
+ * Body of a pre-authorization. The document is not part of it: a host pre-authorizes a name and a window, and the
+ * document is taken at the gate (walk-in), so no document number is stored before the visit happens.
+ */
+export const PRE_AUTHORIZATION_ALLOWED_FIELDS: readonly string[] = [
+  "kind",
+  "unit_id",
+  "visitor_name",
+  "valid_from",
+  "valid_to",
+  "client_event_id",
+];
+
+/** Same rule as checkWalkInFields, for the pre-authorization shape: any other key is refused, value never echoed. */
+export function checkPreAuthorizationFields(body: Record<string, unknown>): VisitResult {
+  for (const key of Object.keys(body)) {
+    if (!PRE_AUTHORIZATION_ALLOWED_FIELDS.includes(key)) return fail("invalid_field");
   }
   return OK;
 }
@@ -223,8 +279,6 @@ export function checkAccessCodeTtl(ttlMs: number): VisitResult {
   if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > VISIT_POLICY.maxAccessCodeTtlMs) return fail("invalid_ttl");
   return OK;
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Offline idempotency (M3 walk-in). The client (PWA) may send `client_event_id`, a UUID created on the device, so a

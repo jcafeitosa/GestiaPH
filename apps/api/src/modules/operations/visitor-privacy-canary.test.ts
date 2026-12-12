@@ -135,7 +135,7 @@ describe("canary (a) on the server side: the idempotency key and the schema", ()
 
   test("the allow-list is exactly the agreed walk-in shape", () => {
     expect([...WALK_IN_ALLOWED_FIELDS].sort()).toEqual(
-      ["client_event_id", "document_number", "document_type", "kind", "reason", "visitor_name"].sort(),
+      ["client_event_id", "destination", "document_number", "document_type", "kind", "unit_id", "visitor_name"].sort(),
     );
   });
 

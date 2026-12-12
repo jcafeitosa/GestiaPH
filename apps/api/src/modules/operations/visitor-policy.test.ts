@@ -124,8 +124,11 @@ describe("RN-3: a reason is required for revocation and remote unlock", () => {
       expect(checkReason(r)).toEqual({ ok: false, code: "reason_required" });
     }
   });
-  test("a text reason is accepted", () => {
-    expect(checkReason("Visita no autorizada por el residente")).toEqual({ ok: true });
+  test("free text is refused: only coded reasons are accepted (CISO review P2)", () => {
+    expect(checkReason("Visita no autorizada por el residente")).toEqual({ ok: false, code: "reason_required" });
+  });
+  test("a coded reason is accepted", () => {
+    expect(checkReason("security_incident")).toEqual({ ok: true });
   });
 });
 
@@ -136,6 +139,8 @@ describe("RN-1: walk-in identity", () => {
   });
   test("a missing or blank document is refused as document_required", () => {
     expect(checkWalkInIdentity({ visitor_name: "Ana" })).toEqual({ ok: false, code: "document_required" });
+    expect(checkWalkInIdentity({ visitor_name: "Ana", document_number: " . - " })).toEqual({ ok: false, code: "invalid_document_number" });
+    expect(checkWalkInIdentity({ visitor_name: "Ana", document_number: "1.020-304 050" })).toEqual({ ok: true });
     expect(checkWalkInIdentity({ visitor_name: "Ana", document_number: "   " })).toEqual({ ok: false, code: "document_required" });
   });
   test("name and document together are accepted", () => {
@@ -153,7 +158,7 @@ describe("blocked visitors", () => {
   test("an admin revocation needs the admin and a reason", () => {
     expect(checkBlock("admin_revocation", "host", "motivo")).toEqual({ ok: false, code: "forbidden" });
     expect(checkBlock("admin_revocation", "admin", "")).toEqual({ ok: false, code: "reason_required" });
-    expect(checkBlock("admin_revocation", "admin", "Intento de ingreso indebido")).toEqual({ ok: true });
+    expect(checkBlock("admin_revocation", "admin", "security_incident")).toEqual({ ok: true });
   });
 });
 

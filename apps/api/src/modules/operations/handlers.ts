@@ -12,6 +12,7 @@ import {
   getPqrs,
   createReservation,
   createSecurityIncident,
+  listReservationsForUnits,
   transitionReservation,
   listCommonAreas,
   listObligations,
@@ -22,13 +23,24 @@ import {
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
-  registerWalkInVisitor,
   updateWorkTask,
 } from "./store.ts";
 import {
+  checkOutPreAuthorized,
+  checkOutWalkIn,
+  createPreAuthorization,
+  listOpenVisits,
+  registerWalkIn,
+  UnknownUnitError,
+} from "./porteria-store.ts";
+import { DocumentKeyUnavailableError } from "./visitor-document-crypto.ts";
+import type { TenantContext } from "../../tenant/types.ts";
+import {
   canPreAuthorize,
   canRegisterEntry,
+  checkAuthorizationWindow,
   checkClientEventId,
+  checkPreAuthorizationFields,
   checkWalkInFields,
   checkWalkInIdentity,
 } from "./visitor-policy.ts";
@@ -39,6 +51,11 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import { unitsOfUser } from "../directorio/service.ts";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
+const UNIT_WIDE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -221,6 +238,17 @@ export async function handleListCommonAreas(
   return Response.json({ items: await listCommonAreas(ctxOrErr) });
 }
 
+/** GET /v1/reservations/mine: the reservations of the units the resident holds (M1 user link). */
+export async function handleListMyReservations(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!ctxOrErr.roles.some((r) => r === Role.RESIDENTE || r === Role.COPROPIETARIO)) {
+    return errorResponse("forbiddenRole");
+  }
+  const units = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+  return Response.json({ items: await listReservationsForUnits(ctxOrErr, units) });
+}
+
 export async function handleListReservations(
   request: Request,
 ): Promise<Response> {
@@ -299,6 +327,30 @@ export async function handleCreateReservation(
     );
   }
 
+  // RN-3 is a pure rule: answered before any database access, as the reservation range test expects.
+  if (!(Date.parse(body.starts_at) < Date.parse(body.ends_at))) {
+    return Response.json(
+      { error: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio." },
+      { status: 400 },
+    );
+  }
+  if (!UUID_RE.test(body.unit_id)) {
+    return Response.json(
+      { error: "unknown_unit", message: "Unidad no encontrada." },
+      { status: 400 },
+    );
+  }
+  // Residents book only for units they hold (M1 user link); admin_ph and director book for any unit of the coproperty.
+  if (!ctxOrErr.roles.some((r) => UNIT_WIDE_ROLES.includes(r))) {
+    const mine = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+    if (!mine.includes(body.unit_id)) {
+      return Response.json(
+        { error: "unit_not_held", message: "Solo puede reservar en unidades de las que es titular o residente." },
+        { status: 403 },
+      );
+    }
+  }
+
   const result = await createReservation(ctxOrErr, {
     area_id: body.area_id,
     unit_id: body.unit_id,
@@ -318,8 +370,12 @@ export async function handleCreateReservation(
       too_soon: "La reserva debe hacerse con al menos 24 horas de anticipación.",
       too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
       active_limit: "La unidad ya tiene el máximo de reservas activas.",
+      unknown_unit: "Unidad no encontrada.",
     };
-    const status = result.code === "invalid_range" || result.code.startsWith("too_") ? 400 : 409;
+    const status =
+      result.code === "invalid_range" || result.code.startsWith("too_") || result.code === "unknown_unit"
+        ? 400
+        : 409;
     return Response.json(
       { error: result.code, message: messages[result.code] },
       { status },
@@ -329,9 +385,10 @@ export async function handleCreateReservation(
   return Response.json({ reservation: result.reservation }, { status: 201 });
 }
 
-// M7 RN-4b / RN-5: approve, reject and cancel. Only ADMIN_PH approves or rejects. Cancelling by the holder
-// needs the user-to-unit link from M1, so until then only the admin can cancel (no cross-unit access).
+// M7 RN-4b / RN-5: approve and reject are admin only. Cancel is admin, or the holder of the reservation's unit
+// (resident or copropietario whose unit_membership covers it). A non-holder gets forbidden, whether or not the id exists.
 const RESERVATION_ACTION_ROLES: string[] = [Role.ADMIN_PH];
+const HOLDER_ROLES: string[] = [Role.RESIDENTE, Role.COPROPIETARIO];
 
 async function handleReservationAction(
   request: Request,
@@ -341,11 +398,13 @@ async function handleReservationAction(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r))) {
+  const isAdmin = ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r));
+  const isHolder = to === "cancelled" && ctxOrErr.roles.some((r) => HOLDER_ROLES.includes(r));
+  if (!isAdmin && !isHolder) {
     return errorResponse("forbiddenRole");
   }
 
-  const result = await transitionReservation(ctxOrErr, id, to, "admin");
+  const result = await transitionReservation(ctxOrErr, id, to, isAdmin ? "admin" : "holder");
   if (!result.ok) {
     if (result.code === "not_found") {
       return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
@@ -580,18 +639,27 @@ const VISITOR_IDENTITY_MESSAGES: Record<string, string> = {
   invalid_document_number: "El número de documento no tiene un formato válido.",
 };
 
+const PRE_AUTH_WINDOW_MESSAGES: Record<string, string> = {
+  invalid_range: "El rango de fechas de la visita no es válido.",
+  window_in_past: "La visita ya terminó. Indique una fecha futura.",
+  too_long: "La autorización supera el plazo máximo permitido.",
+};
+
+const PRE_AUTH_FORBIDDEN_NO_LINK =
+  "Solo administración o portería pueden pre-autorizar visitas. Los residentes podrán hacerlo cuando su usuario quede vinculado a su unidad.";
+
 /**
- * POST /v1/porteria/visits. Walk-in entries (RN-1) are registered by portería and admin. Pre-authorization needs
- * a user-to-unit link that the code does not have yet, so only admin and portería may pre-authorize, and the
- * route answers 501 after the gate: the visits table (M3-1) does not exist.
+ * POST /v1/porteria/visits. Walk-in entries (RN-1) are registered by portería and admin, and the document number is
+ * sealed before it is stored. A pre-authorization (kind pre_registered) is created by admin, portería, or a resident
+ * for a unit they are linked to (M1 membership). A repeated client_event_id answers 200 with the original (RN-6).
  */
 export async function handleRegisterVisit(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  let body: { kind?: unknown; visitor_name?: unknown; document_number?: unknown; client_event_id?: unknown };
+  let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as typeof body;
+    body = (await request.json()) as Record<string, unknown>;
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -605,16 +673,6 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
-  // Strict schema first (CISO review P1): any key outside the allow-list is refused before anything else runs.
-  // The answer names no key and no value, so a raw scan sent by mistake is never echoed.
-  const fields = checkWalkInFields(body as Record<string, unknown>);
-  if (!fields.ok) {
-    return Response.json(
-      { error: "invalid_field", message: VISITOR_IDENTITY_MESSAGES.invalid_field },
-      { status: 400 },
-    );
-  }
-
   const kind = body.kind ?? "walk_in";
   if (kind !== "walk_in" && kind !== "pre_registered") {
     return Response.json(
@@ -623,27 +681,20 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
-  if (kind === "pre_registered") {
-    // No user-to-unit link exists yet, so residents are refused here and told why.
-    const gate = canPreAuthorize({ roles: ctxOrErr.roles, hasUnitLink: false, unitIsOwn: false });
-    if (!gate.ok) {
-      return Response.json(
-        {
-          error: "pre_authorization_forbidden",
-          message:
-            "Solo administración o portería pueden pre-autorizar visitas. Los residentes podrán hacerlo cuando su usuario quede vinculado a su unidad.",
-        },
-        { status: 403 },
-      );
-    }
+  // Strict schema first (CISO review P1): any key outside the allow-list is refused before anything else runs.
+  // The answer names no key and no value, so a raw scan sent by mistake is never echoed.
+  const fields =
+    kind === "pre_registered"
+      ? checkPreAuthorizationFields(body)
+      : checkWalkInFields(body);
+  if (!fields.ok) {
     return Response.json(
-      {
-        error: "visit_storage_pending",
-        message: "La pre-autorización de visitas aún no está disponible.",
-      },
-      { status: 501 },
+      { error: "invalid_field", message: VISITOR_IDENTITY_MESSAGES.invalid_field },
+      { status: 400 },
     );
   }
+
+  if (kind === "pre_registered") return handlePreAuthorization(ctxOrErr, body);
 
   if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
 
@@ -657,14 +708,116 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  // Typed by hand: format only (same rule as the scan parser). The number is not stored by this route yet.
-  if (normalizeManualDocumentNumber(body.document_number) === null) {
+  // Typed by hand: format only (same rule as the scan parser). Only the normalized number is sealed.
+  const documentNumber = normalizeManualDocumentNumber(body.document_number);
+  if (documentNumber === null) {
     return Response.json(
       { error: "invalid_document_number", message: VISITOR_IDENTITY_MESSAGES.invalid_document_number },
       { status: 400 },
     );
   }
-  // Optional offline idempotency key. Validated here; the storage that enforces it is not created yet.
+  // Optional offline idempotency key (RN-6).
+  const eventId = checkClientEventId(body.client_event_id);
+  if (!eventId.ok) {
+    return Response.json(
+      { error: eventId.code, message: VISITOR_IDENTITY_MESSAGES[eventId.code] },
+      { status: 400 },
+    );
+  }
+  // Optional unit that receives the visitor, and the desk note. Both are checked against the tenant in the store.
+  const unitId = typeof body.unit_id === "string" ? body.unit_id : null;
+  const destination =
+    typeof body.destination === "string" && body.destination.trim().length > 0 ? body.destination.trim() : null;
+
+  try {
+    const { row, replayed } = await registerWalkIn(ctxOrErr, {
+      visitorName: body.visitor_name as string,
+      documentType: "CC",
+      documentNumber,
+      clientEventId: typeof body.client_event_id === "string" ? body.client_event_id : null,
+      unitId,
+      destination,
+    });
+    return Response.json(
+      {
+        visit: {
+          id: row.id,
+          kind: "walk_in",
+          status: "checked_in",
+          visitor_name: row.visitor_name,
+          checked_in_at: row.checked_in_at,
+        },
+      },
+      { status: replayed ? 200 : 201 },
+    );
+  } catch (err) {
+    if (err instanceof UnknownUnitError) {
+      return Response.json({ error: "not_found", message: "Unidad no encontrada." }, { status: 404 });
+    }
+    if (err instanceof DocumentKeyUnavailableError) {
+      return Response.json(
+        { error: "document_storage_unavailable", message: "El registro del documento no está disponible en este momento." },
+        { status: 503 },
+      );
+    }
+    throw err;
+  }
+}
+
+async function handlePreAuthorization(ctx: TenantContext, body: Record<string, unknown>): Promise<Response> {
+  const staff = hasAnyRole(ctx.roles, [Role.ADMIN_PH, Role.PORTERIA]);
+  const resident = hasAnyRole(ctx.roles, [Role.RESIDENTE, Role.COPROPIETARIO]);
+  if (!staff && !resident) {
+    return Response.json(
+      { error: "pre_authorization_forbidden", message: PRE_AUTH_FORBIDDEN_NO_LINK },
+      { status: 403 },
+    );
+  }
+
+  // A resident may pre-authorize only for a unit they are linked to (M1 membership, valid today).
+  const units = staff ? [] : await unitsOfUser(ctx.userId, ctx.copropertyId);
+  if (!staff && units.length === 0) {
+    return Response.json(
+      { error: "pre_authorization_forbidden", message: PRE_AUTH_FORBIDDEN_NO_LINK },
+      { status: 403 },
+    );
+  }
+
+  const unitId = typeof body.unit_id === "string" ? body.unit_id : null;
+  if (unitId === null || !UUID_RE.test(unitId)) {
+    return Response.json(
+      { error: "unit_required", message: "Indique la unidad que recibe la visita." },
+      { status: 400 },
+    );
+  }
+  const gate = canPreAuthorize({ roles: ctx.roles, hasUnitLink: units.length > 0, unitIsOwn: units.includes(unitId) });
+  if (!gate.ok) {
+    return Response.json(
+      { error: "pre_authorization_forbidden", message: "Solo puede pre-autorizar visitas para su propia unidad." },
+      { status: 403 },
+    );
+  }
+
+  if (typeof body.visitor_name !== "string" || body.visitor_name.trim().length === 0) {
+    return Response.json(
+      { error: "name_required", message: VISITOR_IDENTITY_MESSAGES.name_required },
+      { status: 400 },
+    );
+  }
+
+  const validFrom = typeof body.valid_from === "string" ? new Date(body.valid_from) : null;
+  const validTo = typeof body.valid_to === "string" ? new Date(body.valid_to) : null;
+  if (validFrom === null || validTo === null) {
+    return Response.json({ error: "invalid_range", message: PRE_AUTH_WINDOW_MESSAGES.invalid_range }, { status: 400 });
+  }
+  const window = checkAuthorizationWindow({ validFrom, validTo }, new Date());
+  if (!window.ok) {
+    return Response.json(
+      { error: window.code, message: PRE_AUTH_WINDOW_MESSAGES[window.code] ?? PRE_AUTH_WINDOW_MESSAGES.invalid_range },
+      { status: 400 },
+    );
+  }
+
   const eventId = checkClientEventId(body.client_event_id);
   if (!eventId.ok) {
     return Response.json(
@@ -673,18 +826,20 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
-  const row = await registerWalkInVisitor(ctxOrErr, body.visitor_name as string);
+  const result = await createPreAuthorization(ctx, {
+    unitId,
+    visitorName: body.visitor_name,
+    validFrom,
+    validTo,
+    clientEventId: typeof body.client_event_id === "string" ? body.client_event_id : null,
+    hostUserId: ctx.userId,
+  });
+  if (!result.ok) {
+    return Response.json({ error: "not_found", message: "Unidad no encontrada." }, { status: 404 });
+  }
   return Response.json(
-    {
-      visit: {
-        id: row.id,
-        kind: "walk_in",
-        status: "checked_in",
-        visitor_name: row.visitor_name,
-        checked_in_at: row.checked_in_at,
-      },
-    },
-    { status: 201 },
+    { visit: { ...result.visit, kind: "pre_registered" } },
+    { status: result.replayed ? 200 : 201 },
   );
 }
 
@@ -697,4 +852,70 @@ export async function handleListParcels(request: Request): Promise<Response> {
   }
 
   return Response.json({ items: await listParcels(ctxOrErr) });
+}
+
+const CHECK_OUT_MESSAGES: Record<
+	string,
+	{ status: number; error: string; message: string }
+> = {
+	not_found: {
+		status: 404,
+		error: "not_found",
+		message: "Visita no encontrada.",
+	},
+	record_purged: {
+		status: 409,
+		error: "record_purged",
+		message: "El registro ya fue anonimizado por la retención.",
+	},
+	invalid_transition: {
+		status: 409,
+		error: "invalid_transition",
+		message:
+			"La visita no está dentro de la unidad y no puede registrar salida.",
+	},
+};
+
+/**
+ * POST /v1/porteria/visits/:id/check-out. Gate staff only (portería, admin). A walk-in id starts with `vis-` and lives
+ * on visitor_log; a pre-authorized id is a UUID on visits. Repeating the call answers 200 with the original instant.
+ * The answer carries no personal data (no name, no document).
+ */
+export async function handleCheckOutVisit(
+	request: Request,
+	id: string,
+): Promise<Response> {
+	const ctxOrErr = await requireTenantContext(request);
+	if (ctxOrErr instanceof Response) return ctxOrErr;
+	if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+
+	const actor = ctxOrErr.roles.includes(Role.PORTERIA) ? "porteria" : "admin";
+	const result = id.startsWith("vis-")
+		? await checkOutWalkIn(ctxOrErr, id)
+		: UUID_RE.test(id)
+			? await checkOutPreAuthorized(ctxOrErr, id, actor)
+			: ({ ok: false, code: "not_found" } as const);
+
+	if (!result.ok) {
+		const mapped = CHECK_OUT_MESSAGES[result.code] ?? {
+			status: 404,
+			error: "not_found",
+			message: "Visita no encontrada.",
+		};
+		return Response.json(
+			{ error: mapped.error, message: mapped.message },
+			{ status: mapped.status },
+		);
+	}
+	return Response.json({ visit: result.record }, { status: 200 });
+}
+
+/** GET /v1/porteria/visits/open: open walk-ins and checked-in pre-authorized visits for the gate. */
+export async function handleListOpenVisits(
+	request: Request,
+): Promise<Response> {
+	const ctxOrErr = await requireTenantContext(request);
+	if (ctxOrErr instanceof Response) return ctxOrErr;
+	if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+	return Response.json({ items: await listOpenVisits(ctxOrErr) });
 }
