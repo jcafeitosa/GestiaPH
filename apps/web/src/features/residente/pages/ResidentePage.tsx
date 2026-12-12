@@ -1,8 +1,8 @@
+import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { MapPin } from "lucide-react";
-import { errorMessage } from "@/api/client.ts";
 import { FormField } from "@/components/app/FormField.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
@@ -39,8 +39,6 @@ export default function ResidentePage() {
     setSubjectError(undefined);
     mutation.mutate({ subject: subject.trim(), typeCode });
   }
-
-  const submitError = mutation.isError ? errorMessage(mutation.error) : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,11 +86,7 @@ export default function ResidentePage() {
                   {t.pqrs.success}
                 </p>
               ) : null}
-              {submitError ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {submitError}
-                </p>
-              ) : null}
+              {mutation.isError && <StateMessage variant="error" error={mutation.error} />}
 
               <div>
                 <SubmitButton

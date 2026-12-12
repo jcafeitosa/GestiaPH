@@ -10,6 +10,7 @@ export const cuentaEs = {
   startPending: "Preparando…",
   scanTitle: "Escanea el código con tu app de autenticación",
   scanHint: "Si no puedes escanearlo, escribe esta clave en tu app:",
+  qrError: "No pudimos generar el código QR. Ingresa la clave manualmente.",
   qrAlt: "Código QR para la verificación en dos pasos",
   code: "Código de 6 dígitos",
   verify: "Verificar y activar",

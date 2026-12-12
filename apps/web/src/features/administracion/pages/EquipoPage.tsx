@@ -123,7 +123,7 @@ export default function EquipoPage() {
                 <AlertDescription>{failure.message}</AlertDescription>
               </Alert>
             ) : null}
-            {failure?.kind === "error" ? <StateMessage variant="error" message={failure.message} /> : null}
+            {failure?.kind === "error" ? <StateMessage variant="error" message={failure.message} error={mutation.error} /> : null}
 
             <div className="flex flex-col gap-3">
               <SubmitButton
