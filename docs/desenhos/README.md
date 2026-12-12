@@ -22,3 +22,6 @@ Specs de desenho que atravessam módulos (blueprint, SAC, cobrança, pessoas, op
 - [Faltas e consequências](2026-12/faltas/README.md)
 - [Contestação de pontos e decisões](2026-12/contestacao/README.md)
 - [Autonomia do agente](2026-12/autonomia/README.md)
+- [Manutenção preventiva](2026-12/manutencao/README.md)
+- [Check-points QR/NFC (D19)](2026-12/checkpoints/README.md)
+- [Marketplace de fornecedores](2026-12/marketplace/README.md)
