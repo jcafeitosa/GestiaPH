@@ -533,6 +533,13 @@
       "when": 1798004600000,
       "tag": "0108_fix_rls_policies_to_app_role",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1798004700000,
+      "tag": "0109_m34_audit_log",
+      "breakpoints": true
     }
   ]
 }
