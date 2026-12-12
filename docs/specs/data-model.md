@@ -1,4 +1,11 @@
 # Modelo de datos (Postgres, Drizzle, migrations): spec técnica
+
+> **Ponteiro (2026-12-12):** regras vigentes de banco, fila de migrations,
+> RLS/roles e seed moram em
+> [docs/engineering/banco-de-dados/](../engineering/banco-de-dados/README.md)
+> (131 tabelas criadas em SQL na main `3c1fc166`; journal até 0105).
+> O texto abaixo é registro histórico parcial — confira a fonte única
+> antes de tratar qualquer número daqui como vigente.
 Status: `parcial`. Tablas de tenant, auth, RLS, eventos y cartera Wompi (checksum único) existen en schema y migrations. RLS real en 12 de 13 tablas del schema (no en `jurisdiction_rule`; `wompi_webhook_events` con RLS deny-all desde `0009`). Módulos de dominio (M1–M48) sin tablas de negocio: fixture en memoria. El skeleton `0001_tenant_rls_skeleton.sql` fue eliminado (commit `602c6c5`, M2-8).
 
 Gates:
