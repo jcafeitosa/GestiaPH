@@ -22,20 +22,21 @@ docker compose up -d browser-egress
 scripts/ops/browser-egress-acceptance.sh
 ```
 
-O script tenta alcançar alvos privados (IPv4, IPv6, mapeados, metadata, nomes que apontam para `localhost`) e exige 403 em todos. Os CONNECTs recusados também precisam aparecer como `TCP_DENIED/403` no log do proxy. Por fim, testa um destino público (`PUBLIC_URL`, padrão `http://example.com/`) e exige 2xx ou 3xx. Use `PUBLIC_URL=` para pular esse último teste sem rede externa.
+Para validar escrita/rotação sem iniciar a stack nem acessar destinos externos, rode `scripts/ops/browser-egress-logs-acceptance.sh`. Ele executa o mesmo `infra/browser-egress/start.sh` usado pelo Compose em contêineres e volumes próprios, com rede `none`; usa somente uma requisição de loopback para a ACL já coberta pelo teste existente, sem expandir a matriz. A prova força, separadamente, o limiar de cada log, aguarda rotação agendada, verifica a retenção em cinco arquivos por log e provoca falha de rotação para confirmar teardown; não substitui `scripts/ops/browser-egress-acceptance.sh`.
 
 ## Logs
 
-- `access.log` e `cache.log` ficam no volume `browser-egress-logs` (`/var/log/squid`), não no stdout.
-- Rotação: quando `access.log` passa de 50 MB, o contêiner roda `squid -k rotate`, checado a cada 5 min. Ficam até 5 arquivos rotacionados.
-- `strip_query_terms on`: a query string (que pode ter token) não entra no log.
-- O acceptance confere que `/var/log/squid` pertence ao usuário `proxy`. Em aarch64, a falha de permissão foi o que derrubou o contêiner.
+- `access.log` e `cache.log` ficam no volume `browser-egress-logs` (`/var/log/squid`), não no stdout; o serviço e o processo de rotação executam como `proxy`.
+- `pid_filename /var/log/squid/squid.pid` permite ao comando de controle encontrar o processo Squid sem desativar o PID file.
+- O entrypoint compartilhado verifica ambos os logs a cada 5 min e roda `squid -k rotate` quando qualquer um ultrapassa 50 MiB (52.428.800 bytes). `logfile_rotate 5` mantém cinco arquivos rotacionados por log (`.0` a `.4`), além do ativo; 50 MiB é um gatilho, não um teto de tamanho.
+- O volume é persistente, mas não define retenção por si só; a retenção é limitada pelo número de arquivos rotacionados acima.
+- Em falha de leitura/rotação o entrypoint encerra Squid com erro; não há política de restart automático. Consulte `docker compose logs browser-egress`, preserve o volume e não use `chmod 777` nem remova o volume. Corrija a causa com procedimento operacional controlado, valide com `scripts/ops/browser-egress-logs-acceptance.sh` e só então reinicie manualmente com `docker compose up -d browser-egress`.
 
 ## Limites conhecidos
 
 - O Squid ignora as entradas IPv6 da ACL quando o runtime não tem IPv6. Por isso há também uma regra pela URL para IPv6 literal. Um nome cujo AAAA aponte para endereço IPv6 privado continua sendo um risco residual, até que o contêiner rode sem IPv6. Ponto para revisão do CISO.
 - Sem allowlist de domínios no proxy. Ela fica na política do agent runtime.
 - Desde esta revisão o proxy e a rede `agents` não têm IPv6 (`enable_ipv6: false` e sysctl `disable_ipv6`), então o risco de AAAA privado deixa de existir na rede. Verificar no primeiro `up` no Mac.
-- Não validado em Docker nesta sessão (daemon indisponível). Validado com Squid 6.14 local: as regras de negação passaram e a resolução de nomes foi feita pelo próprio Squid. Os passos de `docker compose` precisam rodar no Mac.
+- O teste offline de logs `scripts/ops/browser-egress-logs-acceptance.sh` não inicia Compose nem valida egress. O teste de ACL `scripts/ops/browser-egress-acceptance.sh` e o primeiro `docker compose up` continuam sendo validações separadas do serviço completo.
 - Imagem fixada por digest: `ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f…501b8`. Atualizar só trocando o digest, após revisão.
 - O contêiner do navegador (OpenBot) deve ficar só na rede `agents`, com IPv6 desligado. Ainda não existe no compose da main.

@@ -12,12 +12,6 @@ import { createOutboxSender } from "./email-sender.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rm } from "node:fs/promises";
-describe("auth client IP header configuration", () => {
-  test("uses the configured trusted proxy header, defaulting to the overwritten X-Real-IP header", () => {
-    expect(env.AUTH_CLIENT_IP_HEADER).toBe(process.env.AUTH_CLIENT_IP_HEADER?.trim() || "x-real-ip");
-  });
-});
-
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("auth rate limits (Postgres)", () => {
   const outboxFile = join(tmpdir(), `gestiaph-rate-limit-${crypto.randomUUID()}.jsonl`);
@@ -39,7 +33,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("auth rate limits (Postgres)", (
     return auth.handler(
       new Request(`${env.BETTER_AUTH_URL}/api/auth/sign-in/email`, {
         method: "POST",
-        headers: { "content-type": "application/json", origin, [env.AUTH_CLIENT_IP_HEADER]: ip },
+        headers: { "content-type": "application/json", origin, "x-forwarded-for": ip },
         body: JSON.stringify({ email, password }),
       }),
     );

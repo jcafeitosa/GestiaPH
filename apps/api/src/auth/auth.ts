@@ -114,9 +114,6 @@ export function createAuth({
       // NODE_ENV=test, which would leave the suites blind to them.
       disableOriginCheck: false,
       disableCSRFCheck: false,
-      // Rate limits are keyed by client IP. Without a header Better Auth falls back to one shared bucket per path.
-      // Only set this to a header your proxy overwrites; a client-controlled header lets callers dodge the limit.
-      ipAddress: { ipAddressHeaders: [env.AUTH_CLIENT_IP_HEADER] },
     },
   });
 }

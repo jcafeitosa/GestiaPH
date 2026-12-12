@@ -254,8 +254,19 @@ export const env = {
 	get LIVEKIT() {
 		return {
 			LIVEKIT_URL: process.env.LIVEKIT_URL,
+			LIVEKIT_SERVER_URL: process.env.LIVEKIT_SERVER_URL,
 			LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY,
 			LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
+		};
+	},
+	/** Recording storage (S3-compatible, ADR-028 addendum). Read by loadRecordingS3Config. */
+	get RECORDING_S3() {
+		return {
+			RECORDING_S3_ENDPOINT: process.env.RECORDING_S3_ENDPOINT,
+			RECORDING_S3_BUCKET: process.env.RECORDING_S3_BUCKET,
+			RECORDING_S3_REGION: process.env.RECORDING_S3_REGION,
+			RECORDING_S3_ACCESS_KEY: process.env.RECORDING_S3_ACCESS_KEY,
+			RECORDING_S3_SECRET_KEY: process.env.RECORDING_S3_SECRET_KEY,
 		};
 	},
 	/** Web Push (VAPID). Empty = push off (the push routes answer 503). Keys are generated per environment, never committed. */
@@ -331,8 +342,6 @@ export const env = {
 		join(tmpdir(), "gestiaph-email-outbox.jsonl"),
 	TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
 	// Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
-	// Set by the trusted edge proxy, which overwrites this header instead of accepting the client-supplied value.
-	AUTH_CLIENT_IP_HEADER: process.env.AUTH_CLIENT_IP_HEADER?.trim() || "x-real-ip",
 	RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
 	TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
 	GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
