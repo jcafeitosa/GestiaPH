@@ -171,7 +171,7 @@ Verificado leyendo los archivos (líneas al 2026-12-10).
 | Migración | [0053_m17_polls.sql:1-71](../../../apps/api/db/migrations/0053_m17_polls.sql) | implementado |
 | Tests | [poll-rules.test.ts](../../../apps/api/src/modules/polls/poll-rules.test.ts), [polls-http.test.ts](../../../apps/api/src/modules/polls/polls-http.test.ts), [polls-rls.test.ts](../../../apps/api/src/modules/polls/polls-rls.test.ts) (RLS requiere Postgres; `skipIf`) | implementado |
 | Contratos | sin resultados en `packages/contracts/src` | no implementado |
-| UI web | sin resultados en `apps/web/src` | no implementado |
+| UI web `/encuestas` (votar, crear/publicar/cerrar, resultados por rol) | `apps/web/src/features/encuestas/` | implementado (2026-12-12, frente Onda 1) |
 | Votación de aprobaciones | [governance/store.ts:71](../../../apps/api/src/modules/governance/store.ts) `castApprovalVote` (M36, con identidad y registro propio) | fuera de M17 |
 
 **Gaps verificados en el código (no cubiertos por la spec):**
@@ -182,7 +182,7 @@ Verificado leyendo los archivos (líneas al 2026-12-10).
 - Limitación conocida: en un voto no anónimo la papeleta enlaza con el recibo y, por tanto, con la unidad. Es intencional para permitir el cambio de voto; no aplica a encuestas anónimas.
 
 **Pendiente:**
-1. UI con shadcn dashboard-01 (web); hoy no hay pantalla.
+1. ~~UI web~~ hecho 2026-12-12: `/encuestas` con voto por unidad, gestión (admin/presidente), cierre (admin) y resultados agregados (roles de resultados); seed demo `seed/modules/polls.ts` (1 sondeo publicado por copropiedad demo, sin votos). Pendiente: export CSV en UI y aviso M74 al publicar.
 2. Aviso de publicación por M6 y [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (G-COMMS-PLATFORM); el evento ya se registra, falta su entrega.
 3. Recordatorio 24 h con ventana de horario de Ley 2300 (Q-4, G-LEGAL-COMMS-HORARIO).
 4. Retención de votos y resultados (Q-5, G-COMMS-RETENCION).
