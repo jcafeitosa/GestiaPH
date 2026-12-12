@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Roteador de modelos do GestiaPH: distribui a carga entre Claude, Codex (openai-codex)
-# e NVIDIA NIM antes de bater no limite de cada provedor.
+# Roteador de modelos do GestiaPH: distribui a carga entre Codex (openai-codex)
+# e NVIDIA NIM antes de bater no limite de cada provedor. Claude não está na
+# cadeia: sem lane elegível sai com 75 e o subagente Claude é o fallback.
 #
 # Uso:
 #   scripts/ai/route.sh <critical|leader|worker|review> <arquivo-de-prompt|->
@@ -86,7 +87,7 @@ usage_json="$tmp/usage.json"
 
 # Seleção da próxima lane: lê o consumo atual e devolve as elegíveis, da menor para a maior carga.
 select_lanes() {
-  omp usage --json > "$usage_json" 2>/dev/null || echo '{"reports":[]}' > "$usage_json"
+  with_lane_timeout "${ROUTE_USAGE_TIMEOUT_S:-30}" omp usage --json > "$usage_json" 2>/dev/null || echo '{"reports":[]}' > "$usage_json"
   python3 - "$usage_json" "$1" "$safety" "$state/cooldown.json" "$state/usage.jsonl" "$nim_budget" "$primary" <<'PY'
 import datetime, json, os, shutil, sys, time
 
@@ -99,8 +100,6 @@ now = time.time()
 def provider_of(lane):
     if lane.startswith("codex-") or lane.startswith("cli-"):
         return "openai-codex"
-    if lane == "claude":
-        return "anthropic"
     if lane.startswith("nim-"):
         return "nvidia"
     return "unknown"
@@ -209,9 +208,23 @@ record_usage() {
   chmod 600 "$state/usage.jsonl"
 }
 
+# Teto de tempo por chamada de lane: sem ele, uma lane pendurada bloqueia o fallback
+# para sempre. `timeout` no Linux/nuvem, `gtimeout` no Mac (coreutils); sem nenhum dos
+# dois, roda sem teto (comportamento anterior) em vez de quebrar.
+with_lane_timeout() {
+  local secs="$1"; shift
+  local t=""
+  t="$(command -v timeout || command -v gtimeout || true)"
+  if [[ -n "$t" ]]; then
+    "$t" --kill-after=5 "$secs" "$@"
+  else
+    "$@"
+  fi
+}
+
 run_omp() {
   # omp sem ferramentas e sem sessão salva; o prompt entra pelo stdin.
-  omp -p --model "$1" --no-session --no-tools --no-extensions < "$prompt_file" > "$2" 2> "$2.err"
+  with_lane_timeout "${ROUTE_LANE_TIMEOUT_S:-600}" omp -p --model "$1" --no-session --no-tools --no-extensions < "$prompt_file" > "$2" 2> "$2.err"
 }
 
 run_nim_direct() {
@@ -286,7 +299,7 @@ run_nim() {
 }
 
 run_codex() {
-  codex exec -m "$1" -s read-only --ephemeral --skip-git-repo-check -o "$2" - < "$prompt_file" > "$2.raw" 2>&1
+  with_lane_timeout "${ROUTE_LANE_TIMEOUT_S:-600}" codex exec -m "$1" -s read-only --ephemeral --skip-git-repo-check -o "$2" - < "$prompt_file" > "$2.raw" 2>&1
 }
 
 # Modelo que cada lane chama. Usado pelo dry-run e pelos testes.
