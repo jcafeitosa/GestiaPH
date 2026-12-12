@@ -31,7 +31,9 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function setTheme(choice: ThemeChoice): void {
-  localStorage.setItem(STORAGE_KEY, choice);
+  // "system" is the default, so it is stored as an absent key, the same as the marketing site.
+  if (choice === "system") localStorage.removeItem(STORAGE_KEY);
+  else localStorage.setItem(STORAGE_KEY, choice);
   applyTheme(choice);
   subscribers.forEach((notify) => notify());
 }

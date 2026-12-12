@@ -132,6 +132,7 @@ export async function seedApprovalFixtures(tx: DbTx, copropertyId: string): Prom
 export async function resetApprovalFixtures(): Promise<void> {
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+    await tx.execute(sql`delete from approval_consumption where coproperty_id = ${DEV_COPROPERTY_A}::uuid`);
     await tx.delete(approvalVote).where(eq(approvalVote.copropertyId, DEV_COPROPERTY_A));
     await tx.delete(approval).where(eq(approval.copropertyId, DEV_COPROPERTY_A));
     await seedApprovalFixtures(tx, DEV_COPROPERTY_A);

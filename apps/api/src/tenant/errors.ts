@@ -91,9 +91,104 @@ export const tenantErrors = {
     message: "El contacto de plantón no existe en esta copropiedad.",
     status: 404,
   },
+  staffMemberNotFound: {
+    code: "staff_member_not_found",
+    message: "El colaborador no existe en esta copropiedad.",
+    status: 404,
+  },
+  staffAssignmentNotFound: {
+    code: "staff_assignment_not_found",
+    message: "La asignación no existe para este colaborador en esta copropiedad.",
+    status: 404,
+  },
+  staffMemberInactive: {
+    code: "staff_member_inactive",
+    message: "El colaborador está inactivo y no puede recibir nuevas asignaciones.",
+    status: 409,
+  },
+  staffAssignmentDuplicate: {
+    code: "staff_assignment_duplicate",
+    message: "El colaborador ya tiene una asignación abierta para ese cargo.",
+    status: 409,
+  },
+  staffAssignmentClosed: {
+    code: "staff_assignment_closed",
+    message: "La asignación ya fue cerrada y no se puede cambiar.",
+    status: 409,
+  },
+  userNotInTenant: {
+    code: "user_not_in_tenant",
+    message: "El usuario no tiene acceso a esta copropiedad. Invítalo primero.",
+    status: 400,
+  },
+  staffUserTaken: {
+    code: "staff_user_taken",
+    message: "Ese usuario ya está vinculado a otro colaborador de esta copropiedad.",
+    status: 409,
+  },
+  staffDocumentTaken: {
+    code: "staff_document_taken",
+    message: "Ese documento ya está registrado para otra persona de esta copropiedad.",
+    status: 409,
+  },
+  roleNotInCatalog: {
+    code: "role_not_in_catalog",
+    message: "El cargo no existe en el catálogo de esta copropiedad.",
+    status: 400,
+  },
+  roleTeamMismatch: {
+    code: "role_team_mismatch",
+    message: "El equipo no corresponde al cargo indicado.",
+    status: 400,
+  },
+  supervisorInvalid: {
+    code: "supervisor_invalid",
+    message: "El supervisor debe ser un colaborador activo de esta copropiedad.",
+    status: 400,
+  },
+  wifiCredentialNotFound: {
+    code: "wifi_credential_not_found",
+    message: "La credencial Wi-Fi no existe o no es tuya.",
+    status: 404,
+  },
+  wifiUsernameTaken: {
+    code: "wifi_username_taken",
+    message: "Ya existe una credencial Wi-Fi con ese usuario en esta copropiedad.",
+    status: 409,
+  },
+  wifiCredentialLimit: {
+    code: "wifi_credential_limit",
+    message: "Alcanzaste el máximo de credenciales Wi-Fi activas.",
+    status: 409,
+  },
+  wifiUsernameInvalid: {
+    code: "wifi_username_invalid",
+    message: "El usuario debe tener entre 3 y 32 caracteres: letras minúsculas, números, punto, guion o guion bajo.",
+    status: 422,
+  },
+  wifiPasswordInvalid: {
+    code: "wifi_password_invalid",
+    message: "La contraseña debe tener entre 12 y 128 caracteres, sin espacios al inicio o al final, y no ser una contraseña común.",
+    status: 422,
+  },
+  wifiGuestUnavailable: {
+    code: "wifi_guest_unavailable",
+    message: "La contraseña de visitante no está disponible en este momento.",
+    status: 503,
+  },
   oncallOrderTaken: {
     code: "oncall_order_taken",
     message: "Ya existe un contacto de plantón con ese orden de escalonamiento.",
+    status: 409,
+  },
+  intranetPostNotFound: {
+    code: "intranet_post_not_found",
+    message: "La publicación no existe en esta copropiedad.",
+    status: 404,
+  },
+  intranetPostTransitionInvalid: {
+    code: "intranet_post_transition_invalid",
+    message: "Esa publicación no puede pasar a ese estado.",
     status: 409,
   },
   forbiddenRole: {
@@ -151,6 +246,118 @@ export const tenantErrors = {
     code: "membership_exists",
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
+  },
+  obligationInvalidDate: {
+    code: "invalid_date",
+    message: "Fecha inválida: use el formato AAAA-MM-DD.",
+    status: 422,
+  },
+  obligationInvalidRange: {
+    code: "invalid_range",
+    message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio.",
+    status: 422,
+  },
+  // M16 documentos y contratos (spec §6). Codes are the spec's error codes in snake_case.
+  documentNotFound: {
+    code: "not_found",
+    message: "No encontramos el documento en esta copropiedad.",
+    status: 404,
+  },
+  documentInvalidTransition: {
+    code: "invalid_state_transition",
+    message: "El documento no puede pasar a ese estado desde el estado actual.",
+    status: 409,
+  },
+  documentHashMismatch: {
+    code: "hash_mismatch",
+    message: "La huella SHA-256 enviada no coincide con la del archivo recibido.",
+    status: 422,
+  },
+  documentFileTooLarge: {
+    code: "file_too_large",
+    message: "El archivo supera el tamaño máximo permitido (25 MiB).",
+    status: 413,
+  },
+  documentUnsupportedMedia: {
+    code: "unsupported_media_type",
+    message: "Tipo de archivo no permitido. Usa PDF, PNG, JPEG, DOCX o XLSX.",
+    status: 415,
+  },
+  jurisdictionRuleMissing: {
+    code: "jurisdiction_rule_missing",
+    message: "No hay reglas de documentos para el país de esta copropiedad.",
+    status: 422,
+  },
+  idempotencyConflict: {
+    code: "idempotency_conflict",
+    message: "La misma Idempotency-Key se usó con un contenido distinto.",
+    status: 409,
+  },
+  quorumNotMet: {
+    code: "quorum_not_met",
+    message: "La aprobación del consejo (M36) no alcanzó el quórum o no corresponde a este documento.",
+    status: 409,
+  },
+  signatureGateClosed: {
+    code: "signature_gate_closed",
+    message: "La solicitud de firma electrónica aún no está habilitada para esta copropiedad.",
+    status: 409,
+  },
+  googleNotConnected: {
+    code: "google_not_connected",
+    message: "La copropiedad no tiene Google Workspace conectado.",
+    status: 409,
+  },
+  // M53 anti-fraude (apps/api/src/modules/fraud). Dual-control and council refusals are 409 with snake_case codes.
+  fraudIdempotencyKeyRequired: {
+    code: "idempotency_key_required",
+    message: "Envía el encabezado Idempotency-Key (8 a 128 caracteres) para evaluar un acto.",
+    status: 400,
+  },
+  fraudAssessmentNotFound: {
+    code: "fraud_assessment_not_found",
+    message: "La evaluación no existe en esta copropiedad.",
+    status: 404,
+  },
+  fraudHoldNotFound: {
+    code: "fraud_hold_not_found",
+    message: "La retención no existe en esta copropiedad.",
+    status: 404,
+  },
+  fraudHoldNotOpen: {
+    code: "fraud_hold_not_open",
+    message: "La retención ya fue liberada o rechazada. Una retención solo se decide una vez.",
+    status: 409,
+  },
+  dualApprovalRequired: {
+    code: "dual_approval_required",
+    message: "Quien propuso el acto no puede liberar su retención. Otra persona debe decidir.",
+    status: 409,
+  },
+  councilApprovalNotApproved: {
+    code: "council_approval_not_approved",
+    message: "La votación del consejo para esta retención no está aprobada o no corresponde a ella.",
+    status: 409,
+  },
+  councilApprovalMismatch: {
+    code: "council_approval_mismatch",
+    message: "La votación del consejo indicada no es la vinculada a esta retención.",
+    status: 409,
+  },
+  edgePairingInvalid: {
+    code: "edge_pairing_invalid",
+    message: "El código de vinculación no es válido, venció o ya fue usado.",
+    status: 404,
+  },
+  edgeDeviceNameTaken: {
+    code: "edge_device_name_taken",
+    message: "Ya existe un equipo de borde con ese nombre en esta copropiedad.",
+    status: 409,
+  },
+  edgeRateLimited: {
+    code: "edge_rate_limited",
+    message: "Demasiados intentos. Espera un momento antes de reintentar.",
+    status: 429,
   },
 } as const;
 

@@ -1,6 +1,8 @@
-import { Building2, Percent, Upload, Users } from "lucide-react";
+import { Building2, Network, Percent, Upload, Users } from "lucide-react";
+import { directorioConfiguracionEs } from "@/locales/es-CO/directorio-configuracion.ts";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
 import type { FeatureRoute, Role } from "../types.ts";
+import { UNIT_WRITE_ROLES } from "./unit-write.ts";
 
 const t = directorioUnidadesEs.sections;
 
@@ -15,6 +17,10 @@ const DIRECTORIO_READ: Role[] = [
   "secretario_consejo",
 ];
 
+// Import writes units, so it follows the unit write rule (CEO decision 2026-12-10): admin_ph and director.
+const DIRECTORIO_IMPORT: Role[] = [...UNIT_WRITE_ROLES];
+// Units are the one directorio read that staff gets (CEO decision 2026-12-10); persons and coefficients stay out.
+const DIRECTORIO_UNIDADES: Role[] = [...DIRECTORIO_READ, "staff"];
 const DIRECTORIO_ADMIN: Role[] = ["admin_ph"];
 
 export const routes: FeatureRoute[] = [
@@ -22,7 +28,7 @@ export const routes: FeatureRoute[] = [
     path: "/directorio/unidades",
     load: () => import("./pages/UnidadesPage.tsx").then((m) => ({ default: m.UnidadesPage })),
     access: "app",
-    nav: { group: "directorio", label: t.unidades, icon: Building2, roles: DIRECTORIO_READ, order: 0 },
+    nav: { group: "directorio", label: t.unidades, icon: Building2, roles: DIRECTORIO_UNIDADES, order: 0 },
   },
   {
     path: "/directorio/coeficientes",
@@ -37,9 +43,15 @@ export const routes: FeatureRoute[] = [
     nav: { group: "directorio", label: t.personas, icon: Users, roles: DIRECTORIO_READ, order: 2 },
   },
   {
+    path: "/directorio/configuracion",
+    load: () => import("./pages/ConfiguracionPage.tsx").then((m) => ({ default: m.ConfiguracionPage })),
+    access: "app",
+    nav: { group: "directorio", label: directorioConfiguracionEs.section, icon: Network, roles: DIRECTORIO_ADMIN, order: 4 },
+  },
+  {
     path: "/directorio/importar",
     load: () => import("./pages/ImportarPage.tsx").then((m) => ({ default: m.ImportarPage })),
     access: "app",
-    nav: { group: "directorio", label: t.importar, icon: Upload, roles: DIRECTORIO_ADMIN, order: 3 },
+    nav: { group: "directorio", label: t.importar, icon: Upload, roles: DIRECTORIO_IMPORT, order: 3 },
   },
 ];

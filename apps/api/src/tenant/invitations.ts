@@ -14,6 +14,7 @@ import { isDevAuthEnabled } from "./auth-dev.ts";
 import { errorResponse } from "./errors.ts";
 import { requireTenantContext } from "./guard.ts";
 import { withTenantContext } from "./rls.ts";
+import { logError } from "../observability/logger.ts";
 
 // Invitation validity: 7 days from creation.
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -116,7 +117,7 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
           await tx.update(membershipInvitations).set({ status: "expired" }).where(eq(membershipInvitations.id, created.id));
         },
       );
-      console.error("invitation e-mail delivery failed", err);
+      logError("invitation_email_failed", { invitation_id: created.id }, err);
       return errorResponse("invitationEmailFailed");
     }
 

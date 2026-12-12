@@ -1,7 +1,7 @@
 ---
 title: Catálogo de stacks — documentação oficial
 status: accepted
-last_verified: 2026-12-10
+last_verified: 2026-12-11
 ---
 
 # Catálogo de stacks e bibliotecas
@@ -76,6 +76,11 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **React** | UI autenticada (dashboards) e ilhas do sitio público. Latest npm `react` e `react-dom` 19.3.1 (verificado 2026-12-10). Por app: `apps/web` declara `^19.2.1`; `apps/marketing` declara `^19.3.1` | https://react.dev/ | `apps/web`, `apps/marketing` |
 | **TanStack Query** | Cache/fetch REST API | https://tanstack.com/query/latest | `apps/web` |
 | **TanStack Table** 9.3.1 | Tablas headless: orden, paginación y visibilidad de columnas en `DataTable`. Verificado 2026-12-10 | https://tanstack.com/table/latest | `apps/web` |
+| **Inter Variable** (fontsource, UI text) | Fonte de interface do painel, alinhada ao marketing. `@fontsource-variable/inter` 5.3.1 (latest publicada, verificada 2026-12-10). Self-hosted, sem CDN | https://fontsource.org/fonts/inter | `apps/web` |
+| **Space Grotesk Variable** (fontsource, títulos) | Fonte de títulos, alinhada ao marketing. `@fontsource-variable/space-grotesk` 5.3.1 (latest publicada, verificada 2026-12-10). Self-hosted | https://fontsource.org/fonts/space-grotesk | `apps/web` |
+| **Recharts** (gráficos do shadcn `chart`) | Gráficos dos dashboards no padrão shadcn dashboard-01. `recharts` 3.11.3 (latest publicada, verificada 2026-12-10). Substitui echarts gradualmente, conforme os dashboards migram | https://recharts.github.io/en-US/api/ | `apps/web` |
+| **@dnd-kit/core, sortable, modifiers, utilities** | Arrastar e soltar da tabela do dashboard-01. `core` 6.3.1, `sortable` 10.0.0, `modifiers` 9.0.0, `utilities` 3.2.2 (latest publicadas, verificadas 2026-12-10) | https://docs.dndkit.com | `apps/web` |
+| **@tabler/icons-react** | Ícones do bloco dashboard-01. 3.56.0 (latest publicada, verificada 2026-12-10) | https://tabler.io/icons | `apps/web` |
 | **Tailwind CSS + @tailwindcss/vite** | Estilos marketing + app. `tailwindcss` 4.3.5 e `@tailwindcss/vite` 4.3.5 (dev), verificados 2026-12-10. `apps/web/src/styles.css` e `apps/marketing/src/styles/global.css` importam `tailwindcss` (preflight completo) e `tw-animate-css` 1.4.0 (dev) | https://tailwindcss.com/docs/installation/using-vite | `apps/marketing`, `apps/web` |
 | **React Router DOM** | Routing SPA por persona. `apps/web` declara `^7.9.5`; latest publicada **7.18.7** (`npm view react-router-dom version`, verificado 2026-12-10). Subir a faixa em PR dedicado | https://reactrouter.com/ | `apps/web` |
 | **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; usar `bunx shadcn@latest` ao adicionar componentes). Os imports usam `@/lib/utils` (`cn()` local em cada app). A CLI sugere o pacote npm `cn`: não adotado | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
@@ -88,6 +93,8 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **class-variance-authority** | Variantes de componentes (`cva`). Versão **0.7.1**, verificada 2026-12-10 | https://cva.style/docs | `apps/web`, `apps/marketing` |
 | **clsx** e **tailwind-merge** | Composição de classes via `cn()` em `src/lib/utils.ts` de cada app (função local, não o pacote npm `cn`). Versões **clsx 2.1.1** e **tailwind-merge 3.7.3**, verificadas 2026-12-10 | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge | `apps/web`, `apps/marketing` |
 | **Apache ECharts** (`echarts`, tree-shaken por `echarts/core`) | Gráficos del dashboard SaaS. Versión **6.1.0** (`npm view echarts version`), verificada 2026-12-10. Sin wrappers de terceros (`echarts-for-react` no adoptado). Carga diferida en chunk propio | https://echarts.apache.org/en/index.html · https://echarts.apache.org/handbook/en/basics/import | `apps/web` |
+| **Playwright Test** | E2E do site público e do SaaS | https://playwright.dev/docs/ci · https://playwright.dev/docs/test-webserver | `@playwright/test` **1.66.0** (latest estável, verificada em 2026-12-11 via `npm view`) |
+| **axe-core Playwright** | Verificações automatizadas WCAG nos testes E2E | https://playwright.dev/docs/accessibility-testing · https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright | `@axe-core/playwright` **4.14.1** (latest estável, verificada em 2026-12-11 via `npm view`) |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 
@@ -95,6 +102,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | --- | --- | --- |
 | **LiveKit React** | Componentes e hooks React do LiveKit para `apps/web` (`@livekit/components-react` 2.9.26) e cliente `livekit-client` 2.26.3 (npm, verificado 2026-12-10) | https://docs.livekit.io/reference/components/react/ · https://docs.livekit.io/reference/client-sdk-js/ |
 | **LiveKit** | Servidor SFU WebRTC (ADR-028, licença Apache-2.0 verificada no repo oficial); SDK server `livekit-server-sdk` 2.20.2 (npm, verificado 2026-12-10); imagem `livekit/livekit-server:v1.13.11` (Docker Hub, snapshot 2026-10-26) | https://docs.livekit.io/ · https://github.com/livekit/livekit · https://docs.livekit.io/reference/server-sdk-js/ |
+| **Web Push (VAPID)** | Notificações push web/PWA, self-hosted, atrás de `PushProvider` (FCM e APNs depois); biblioteca `web-push` 4.0.0 (npm, verificado 2026-12-10) | https://github.com/web-push-libs/web-push · https://developer.mozilla.org/en-US/docs/Web/API/Push_API · RFC 8292 (VAPID): https://www.rfc-editor.org/rfc/rfc8292 |
 | **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
 | **WhatsApp Business Platform** | Mensajería conjunto | https://developers.facebook.com/documentation/business-messaging/whatsapp/ |
 | **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
@@ -144,12 +152,40 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 
 Ao incluir qualquer pacote **não listado**, adicione uma linha nesta tabela (PR) com link oficial antes de usar em produção.
 
+## Infraestrutura e deploy (ADR-033, I0)
+
+ADR-033 está provisório. Nenhuma linha abaixo cria recurso em nuvem: são ferramentas locais e de IaC esqueleto.
+
+| Stack | Papel | Documentação oficial | Linha de versão no repo |
+| --- | --- | --- | --- |
+| **Kubernetes (`kubectl`)** | Aplicar manifiestos no clúster local e, depois, no gestionado (I1). `kubectl` v1.37.4, verificado 2026-12-10 em `dl.k8s.io/release/stable.txt`; checksum SHA-256 conferido | https://kubernetes.io/docs/ · https://kubernetes.io/docs/reference/kubectl/ | `scripts/staging-local/`, `infra/deploy/` |
+| **Kustomize** | Overlays de `infra/deploy/`. Usado via `kubectl kustomize` / `kubectl apply -k`, que embute Kustomize v5.8.1 no `kubectl` v1.37.4. Versão CLI standalone não fijada | https://kubectl.docs.kubernetes.io/references/kustomize/ · https://kustomize.io/ | `infra/deploy/` |
+| **Argo CD** | GitOps: sincroniza `infra/deploy/` e hook PreSync de migração. v3.5.6, verificado 2026-12-10 (release estable en GitHub). Instalación aún no hecha (I1) | https://argo-cd.readthedocs.io/ | `infra/deploy/argocd/` |
+| **OpenTofu** | IaC modelado para DigitalOcean (provisorio), validado sin aplicar. v1.13.2, verificado 2026-12-10 (release estable en GitHub); `tofu validate` sin backend pasa | https://opentofu.org/docs/ | `infra/tofu/` |
+| **Provider DigitalOcean** (`digitalocean/digitalocean`) | Provider principal de nube (DOKS, Managed PostgreSQL, VPC). 2.111.0, última estable en el registro de OpenTofu, verificado 2026-12-11 | https://registry.terraform.io/providers/digitalocean/digitalocean/latest/docs | `infra/tofu/` |
+| **Provider Cloudflare** (`cloudflare/cloudflare`) | Borde, DNS y túnel. 5.30.0, última estable en el registro de OpenTofu, verificado 2026-12-11 | https://developers.cloudflare.com/terraform/ | `infra/tofu/modules/dns` |
+| **PostgreSQL (staging local)** | Imagen del StatefulSet local `db`. `postgres:19` con digest verificado 2026-12-10 (`sha256:4ea94de5…cc00e`, Docker Hub, mismo tag que `compose.yaml`) | https://www.postgresql.org/docs/current/ | `infra/deploy/overlays/local-staging/db.yaml` |
+| **External Secrets Operator** | Previsto para I1 (ADR-033 §4). No instalado ni fijado en I0: versión no verificada en esta sesión | https://external-secrets.io/ | — |
+
+## Observabilidade (OpenTelemetry, API)
+
+Linha de versão fixada: **0.302.0 do `sdk-node`** (com `sdk-trace` 3.1.2 e exportadores 0.302.0). A linha `@opentelemetry/sdk-trace-node` 2.12.0 é outra geração e **não** entra junto com ela. Verificado em 2026-12-11 com `npm view` e com um carregamento real em Bun 1.4.4 (exporta spans para um endpoint OTLP local; não há coletor nesta verificação).
+
+| Stack | Papel | Documentação oficial | Linha de versão no repo |
+| --- | --- | --- | --- |
+| **OpenTelemetry JS (API)** | Interface `@opentelemetry/api` 1.10.0 (peer do SDK) | https://opentelemetry.io/docs/languages/js/ | ainda não instalado no `apps/api` (PR de observabilidade, passo 2) |
+| **OpenTelemetry SDK Node** | `@opentelemetry/sdk-node` 0.302.0: tracing e métricas | https://opentelemetry.io/docs/languages/js/getting-started/nodejs/ | idem |
+| **OTLP trace exporter** | `@opentelemetry/exporter-trace-otlp-http` 0.302.0 | https://opentelemetry.io/docs/languages/js/exporters/ | idem |
+
+Notas: o `bun add` mostra um postinstall bloqueado (`bun pm untrusted`), que não é necessário para exportar spans. Coletor e backend ainda não foram escolhidos (depende do provedor, ADR-033).
+
 ## Ferramentas de engenharia e conhecimento
 
 | Ferramenta | Documentação oficial |
 | --- | --- |
 | **OpenKnowledge** | https://docs.inkeep.com/open-knowledge (schema projeto: `.ok/config.yml`) |
 | **Graphify** | https://github.com/Graphify-Labs/graphify + [`docs/graphify/README.md`](../graphify/README.md) |
+| **Spectral** (`@stoplight/spectral-cli` 6.17.1, devDependency na raiz; latest verificada 2026-12-10 via `npm view`) | Lint do OpenAPI (`bun run openapi:lint`, regras em [`.spectral.yaml`](../../.spectral.yaml)). Doc: https://docs.stoplight.io/docs/spectral/ |
 | **Renovate** | https://docs.renovatebot.com/ |
 | **Release Please** | https://github.com/googleapis/release-please |
 | **GitHub Actions** | https://docs.github.com/en/actions |

@@ -1,6 +1,6 @@
 // Wompi webhook persistence. Fake-store tests run everywhere; the Postgres test runs only when
 // TEST_DATABASE_URL is set and migrations are applied (db/migrations/0002_wompi_webhook_events.sql).
-import { describe, expect, test, afterAll } from "bun:test";
+import { describe, expect, test, afterAll, spyOn } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { RLS_APP_ROLE } from "../tenant/rls.ts";
@@ -96,15 +96,27 @@ describe("handleWompiWebhook persistence (store)", () => {
     });
     const res = await handleWompiWebhook(tampered, config, store);
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "invalid_checksum" });
+    expect(await res.json()).toMatchObject({ error: "invalid_checksum", message: expect.any(String) });
     expect(store.records).toHaveLength(0);
   });
 
-  test("store failure returns 500 so Wompi redelivers", async () => {
+  test("store failure returns 500 with the same request id in response and log", async () => {
     const store = memoryStore(new Error("connection lost"));
-    const res = await handleWompiWebhook(signedRequest("tx-down-1").req, config, store);
-    expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: "persist_failed" });
+    const requestId = "wompi-request-123";
+    const { req } = signedRequest("tx-down-1");
+    const headers = new Headers(req.headers);
+    headers.set("x-request-id", requestId);
+    const request = new Request(req, { headers });
+    const logged: string[] = [];
+    const spy = spyOn(console, "error").mockImplementation((line) => logged.push(String(line)));
+    try {
+      const res = await handleWompiWebhook(request, config, store);
+      expect(res.status).toBe(500);
+      expect(await res.json()).toMatchObject({ error: "persist_failed", request_id: requestId });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(JSON.parse(logged.at(0) ?? "").request_id).toBe(requestId);
   });
 });
 

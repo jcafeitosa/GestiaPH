@@ -1,0 +1,33 @@
+# Spectral ruleset for docs/api/openapi.json (run: bun run openapi:lint).
+# Base: the official OAS ruleset (OpenAPI 2.0, 3.0 and 3.1). Severities below are the repo's policy.
+extends: [[spectral:oas, all]]
+
+rules:
+  # Every operation is addressable by a stable id (client generation, the inventory gate, logs).
+  operation-operationId: error
+  # Every operation belongs to one module tag (the spec groups by module).
+  operation-tags: error
+  # Descriptions are one-line summaries in catalog.ts; the rule would demand prose the catalog does not carry.
+  operation-description: off
+  # The API has no public contact desk in the spec; support goes through the product, not the document.
+  info-contact: off
+  # Repo rule: every operation declares its access class (tenant, platform, session, public, secret, delegated).
+  # Two rules, because Spectral skips a field function when the field is absent.
+  operation-x-access-required:
+    description: Every operation must declare x-access.
+    message: "{{path}}: operation {{property}} must declare x-access"
+    severity: error
+    given: "$.paths[*][get,put,post,delete,options,head,patch,trace]"
+    then:
+      field: x-access
+      function: truthy
+  operation-x-access-values:
+    description: x-access must be one of the RouteAccess values (apps/api/src/openapi/types.ts).
+    message: "{{path}}: x-access must be one of tenant, platform, session, public, secret, delegated"
+    severity: error
+    given: "$.paths[*][get,put,post,delete,options,head,patch,trace]"
+    then:
+      field: x-access
+      function: enumeration
+      functionOptions:
+        values: [tenant, platform, session, public, secret, delegated]
