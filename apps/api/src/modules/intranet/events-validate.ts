@@ -39,7 +39,7 @@ function instant(v: unknown): Date | null {
   // Date normalizes impossible components (2027-02-31 becomes 2027-03-03, 24:00 rolls
   // to the next day) instead of rejecting them, so validate the components first:
   // an event must never be created on a different day than the one that was sent.
-  const [year, month, day, hour, minute, second] = m.slice(1, 7).map((x) => Number(x ?? 0));
+  const [year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0] = m.slice(1, 7).map((x) => Number(x ?? 0));
   if (hour > 23 || minute > 59 || second > 59) return null;
   const probe = new Date(Date.UTC(year, month - 1, day));
   if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
