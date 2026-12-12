@@ -44,7 +44,7 @@ No aplica. Postgres y volumen `db-data` en `compose.yaml` (servicio `db`, `volum
 
 ## API e contratos
 - Puertos: API 3000 (`compose.yaml`, servicio `api`, `API_PORT`), web 80 (`WEB_PORT`, 8080 local).
-- Variables de entorno de runtime API (`compose.yaml`, servicio `api`, `environment`): `PORT`, `APP_ENV`, `DATABASE_URL`, `MQTT_BROKER`, `GESTIAPH_VERSION`, `GESTIAPH_E0_DEV_AUTH` (default `0`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `WEB_ORIGIN`, `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`, `API_PUBLIC_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `EMAIL_FROM`, `WOMPI_ENV`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`. No existe `REDIS_URL`.
+- Variables de entorno de runtime API (`compose.yaml`, servicio `api`, `environment`): `PORT`, `APP_ENV`, `DATABASE_URL`, `MQTT_BROKER`, `GESTIAPH_VERSION`, `GESTIAPH_E0_DEV_AUTH` (default `0`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `STAFF_PII_KEY` e `STAFF_PII_INDEX_KEY` (32 bytes base64, obrigatórias em produção; chaves distintas; índice de duplicados separado da chave de cifragem), `STAFF_PII_ALLOW_DEV_KEY` (`1` só em desenvolvimento local, chave fixa de dev; recusada com `APP_ENV=production`), `WEB_ORIGIN`, `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`, `API_PUBLIC_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `EMAIL_FROM`, `WOMPI_ENV`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`. No existe `REDIS_URL`.
 - `.env.example`: valores locales. Incluye `WOMPI_*`.
 
 ## Integrações e eventos

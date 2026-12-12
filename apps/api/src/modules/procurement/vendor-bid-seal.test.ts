@@ -524,7 +524,9 @@ describe("the seal keyring is loaded only for a usable link (fix 6)", () => {
       );
       expect(res.status).toBe(500);
       expect(await res.json()).toMatchObject({ error: "vendor_bid_seal_unavailable" });
-      expect(errors).toEqual([["vendor_bid_seal_unavailable", { reason: "key_missing" }]]);
+      expect(errors.map((args) => JSON.parse(String(args[0])))).toMatchObject([
+        { level: "error", msg: "vendor_bid_seal_unavailable", reason: "key_missing" },
+      ]);
       expect(repo.bids.size).toBe(0);
     } finally {
       spy.mockRestore();
@@ -564,7 +566,9 @@ describe("unseal failure: structured warning and refusal audit (fix 4)", () => {
       spy.mockRestore();
     }
 
-    expect(logged).toEqual([["vendor_bid_unseal_failed", { reason: "integrity_failed", bidId: bid.value.id }]]);
+    expect(logged.map((args) => JSON.parse(String(args[0])))).toMatchObject([
+      { level: "warn", msg: "vendor_bid_unseal_failed", reason: "integrity_failed", bidId: bid.value.id },
+    ]);
     const text = JSON.stringify(logged);
     expect(text).not.toContain(ciphertext);
     expect(text).not.toContain(String(CANARY_AMOUNT));

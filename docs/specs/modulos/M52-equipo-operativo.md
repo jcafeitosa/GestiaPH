@@ -52,7 +52,7 @@ Convenção: "planeado" = não existe no código. Valor ou regra sem fonte = `[P
 
 | ID | Bloqueio | Efecto en M52 | Fuente | Estado |
 |---|---|---|---|---|
-| G-TENANT | RLS por `coproperty_id` em tabelas de domínio; falta teste cross-tenant ao vivo no MQTT e teste A→B em M1/M2/`event_store` (registro canônico) | Bloqueia qualquer tabela de pessoal e GA | [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md) (linha G-TENANT); [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md) (fechamento do gate, assinatura do CISO sobre a main `8d9152ed`; `git show 8d9152ed` existe na branch, mas o assunto do commit é o fix de `DATABASE_URL`) | `cumplido` (ADR-036 e registro canônico, 2026-12-11). Divergência resolvida; ver Q-14 |
+| G-TENANT | Cumprido na etapa 1/E0.2 por ADR-036 ([DECIDIDO-CEO 2026-12-11, revogável], assinatura CISO sobre `8d9152ed`); isso não é GO de produção. B' continua gate de go-live. RLS e testes cross-tenant das tabelas M52 são critérios próprios de implementação, não pendências que reabram G-TENANT | Não declara tabelas M52 concluídas; B' bloqueia o go-live e cada tabela exige prova própria de isolamento | [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md) L19; [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md), seção "Fechamento do gate G-TENANT" | `cumplido` na etapa 1/E0.2; não é GO de produção |
 | G-RH-LABORAL | Copy de UI e exports sem prometer nómina ou PILA substituta | Bloqueia GA de DPT-05 e de M52 | [critico-consolidado.md](../../programa/critico-consolidado.md) (gate G-RH-LABORAL); [debate-chro](../../programa/debates/debate-chro.md) R5 | `abierto` |
 | G-RH-EVAL | Sem copy comercial de "evaluación" até documento de copy aprovado (P3 da fonte de produto) | Bloqueia GA da avaliação (RN-6, RN-7) | `critico-consolidado.md` (gate G-RH-EVAL) | `abierto` |
 | G-RH-TIME-ENGINE | Motor de tempo laboral (pack CST + Ley 2101) aprovado por Legal | Bloqueia qualquer cálculo de jornada usado para cobertura | [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md) (linha G-RH-TIME-ENGINE); [ADR-007](../../architecture/adr/ADR-007-colombian-labor-time-engine.md) | `abierto` (corrigido na revisão DoR: a spec dizia `en progreso`) |
@@ -382,7 +382,7 @@ Todos **planeados**, por outbox (ADR-020). Consumidores escrevem só nas suas ta
 
 | Evento | Produtor | Consumidores | Payload mínimo | Entrega |
 |---|---|---|---|---|
-| `staff.assignment_changed.v1` | M52 | M3 (turno de portería), M11 (candidatos a OT por role), M14 (indicadores) | `event_id`, `coproperty_id`, `country_code`, `staff_id`, `team_code`, `role_code`, `occurred_at` | outbox |
+| `staff.assignment.changed.v1` | M52 | M3 (turno de portería), M11 (candidatos a OT por role), M14 (indicadores) | `event_id`, `coproperty_id`, `country_code`, `staff_id`, `team_code`, `role_code`, `occurred_at` | outbox |
 | `staff.competency_expiring.v1` | M52 | comunicaciones (aviso ao admin PH) | `event_id`, `coproperty_id`, `staff_id`, `competency_code`, `expires_at` | outbox (RN-5) |
 | `coverage.gap_detected.v1` | M52 | comunicaciones (admin PH), M14 | `event_id`, `coproperty_id`, `post_id`, `time_from`, `time_to`, `missing_headcount` | outbox (RN-10) |
 | `shift_plan.published.v1` | M52 | M39 (plano esperado para marcación) | `event_id`, `coproperty_id`, `week`, `plan_version` | outbox (RN-9) |
@@ -629,7 +629,7 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 - **Turno:** `StaffShift` (produto e M39) × `ShiftPlan` (M52). D-4.
 - **Dono do cadastro de `management_company`:** produto (linhas 46, 51) não define quem cadastra. D-2.
 - **Avaliação:** produto define `PerformanceReview` (linha 52) e `VendorScorecard` para vendor. Fronteira com M24: RN-6.
-- **Gates:** G-TENANT cumprido: ADR-036 registra `cumprida` [DECIDIDO-CEO 2026-12-11, revogável] com assinatura do CISO sobre `8d9152ed`, e o registro canônico foi atualizado no mesmo dia. Ver C-5 de M23.
+- **Gates:** G-TENANT cumprido somente na etapa 1/E0.2 pela decisão [DECIDIDO-CEO 2026-12-11, revogável] de ADR-036, assinada pelo CISO sobre `8d9152ed`; isso não declara M52 completo nem GO de produção. B' segue gate de go-live; requisitos de RLS e testes próprios de cada tabela M52 continuam necessários. Ver C-5.
 - **Produto:** o documento `modulo-personal-colaboradores.md` repete linhas (ex.: linhas 44–45, 50–53) e declara "Tabla de Turnos … festivos CO" sem fonte; tratados como `[PENDENTE-ASESOR]`.
 - **Agentes:** G-AGENT-OPS `abierto` no registro canônico e em `critico-consolidado.md`; sem divergência. D-14 e D-15.
 - **HUMAN_ONLY:** desligamento, sanción e dictamen laboral não estão no ADR-019 §3. D-11 a D-13 (propostas de emenda).
@@ -652,7 +652,7 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 | C-2 | Cuadrante e marcación podem ser lidos como a mesma coisa. | seção 3.2; RN-9 | D-4 e teste T-8 |
 | C-3 | Administrativo com acesso a cartera (M8) ou jurídica (M22) por atribuição de role seria concessão de fato. | seção 3.2; RN-4; D-5 | Teste T-13; RBAC de cada módulo |
 | C-4 | `management_company` cria leitura entre conjuntos se RLS não isolar assignações e salários de outro conjunto. | RN-2; ADR-001 | T-3; D-2 |
-| C-5 | Estado de G-TENANT divergente: registro canônico `en progreso`; ADR-036 `cumprida`; `critico-consolidado.md` `cumplido`; `cluster-plataforma.md` com 2 estados. | `decisoes-autonomas.md`; ADR-036 | Corrigir no registro, não em M52 (Q-14) |
+| C-5 | Divergência histórica de estado G-TENANT entre fontes; a ata E0.2 de 08/12 registra o estado daquele momento, e ADR-036 registra o fechamento posterior em 11/12 para a etapa 1/E0.2. B' continua gate de go-live; a ata antiga não reabre G-TENANT. | `decisoes-autonomas.md`; ADR-036; ata E0.2 | Manter o histórico datado e o estado atual separados |
 | C-6 | Agentes de M52 sem `AiRun`, `ToolCall`, `ApprovalRequest` ou kill switch em código; operar sem eles seria execução sem trilha. | G-AGENT-OPS; G-AGENT-OS; grep sem ocorrência em `apps/` e `packages/` | Agentes bloqueados até G-AGENT-OPS; T-14 a T-18 |
 | C-7 | Agente com cargo sem RBAC próprio, com role fora de `roles.ts` ou com `platform_operator` vira superusuário de fato ou acesso a outro módulo. | RN-14; D-17 | T-24; D-17 |
 | C-8 | Agente sem segregação de funções aprova o que executou ou o próprio pagamento. | RN-15; ADR-019 §2 | T-20 |
@@ -681,7 +681,6 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 | Q-11 | ¿Qué franja horaria aplica para avisar al residente y a la portaría de un pánico de madrugada? (G-LEGAL-COMMS-HORARIO) | asesor legal | Antes de M3-4 y de §8.4, paso 8 |
 | Q-12 | ¿Qué número y canal de emergencia aplican por país en `country_pack` y cuál es el texto aprobado? (D-31) | asesor legal + CEO | Antes de copy de pânico |
 | Q-13 | Lacunas de DoR: (a) seções 8.1 e 8.2 são citadas (RN-5, D-6) e não existem; (b) tipo, nulidade, PII e índices das tabelas 5.2, 5.4, 5.5, 5.6 e 5.9; (c) `country_code` ausente em `staff_assignments`, `staff_teams`, `staff_role_catalog`, `review_*` e `staff_documents`, apesar de RN-12 exigir só 4 tabelas; (d) métrica de produto própria (seção 1 só tem NFR herdados de M11); (e) "Jurisdição" sem número, fora da numeração 1 a 15. Preencher ou confirmar que não se aplicam. | autor da spec + CTO | Antes do parecer do qa-spec |
-| Q-14 | G-TENANT: o registro canônico `decisoes-autonomas.md` diz `en progreso`; ADR-036 registra `cumprida` [DECIDIDO-CEO 2026-12-11, revogável] com assinatura do CISO sobre a main `8d9152ed`. Atualizar o registro ou manter `en progreso` até o teste cross-tenant ao vivo no MQTT? | CEO + CISO | Antes de M52-2 |
 | Q-15 | A fonte "pedido de modelo (irc)" está fora do repo (US-9, RN-13 e D-16). Anexar o pedido ao repo ou trocar por referência do repo. | autor do pedido + CEO | Antes de aceitar D-16 |
 
 ---
