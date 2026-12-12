@@ -1,4 +1,4 @@
-// M52 staff core tenant isolation (Postgres, RLS). Needs TEST_DATABASE_URL AND the staff tables (migration 0096,
+// M52 staff core tenant isolation (Postgres, RLS). Needs TEST_DATABASE_URL AND the staff tables (migration 0101,
 // not written yet): when either is missing, the whole suite is skipped. Mirrors the oncall suite.
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
@@ -6,6 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
 import {
+  copropertyManagements,
   eventStore,
   memberships,
   user,
@@ -140,6 +141,21 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
   afterAll(async () => {
     for (const c of COPROPERTIES) await clearStaff(c);
     await ownerTx(DEV_COPROPERTY_A, (tx) => tx.delete(memberships).where(eq(memberships.userId, DEV_USER_ALPHA)));
+    // Remove the A/B links to the dev management company this suite created: the cross-tenant probe
+    // owns B through a different company, and a leftover B link to A's company reads as a leak there.
+    for (const c of COPROPERTIES) {
+      await ownerTx(c, async (tx) => {
+        await tx.execute(sql`select set_config('app.management_company_id', ${DEV_MANAGEMENT_COMPANY_ID}, true)`);
+        await tx
+          .delete(copropertyManagements)
+          .where(
+            and(
+              eq(copropertyManagements.copropertyId, c),
+              eq(copropertyManagements.managementCompanyId, DEV_MANAGEMENT_COMPANY_ID),
+            ),
+          );
+      });
+    }
   });
 
   test("a member created in A is listed for A and not for B", async () => {
