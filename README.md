@@ -74,6 +74,19 @@ suficiente para ver o produto. Profiles opcionais (`COMPOSE_PROFILES`):
 Sem profile, citofonía/hardware e analytics não sobem — por desenho, não
 por erro.
 
+### Perfil opcional `realtime` (LiveKit + SeaweedFS)
+
+O perfil `realtime` monta `infra/seaweedfs/secrets/s3.json` como configuração somente leitura do SeaweedFS. Antes de ativá-lo, configure no `.env` local os valores de `RECORDING_S3_*` necessários ao Compose; o gerador também requer `RECORDING_S3_ACCESS_KEY` e `RECORDING_S3_SECRET_KEY`. Não inclua `.env` nem credenciais reais no repositório.
+
+Pré-requisitos: Python 3 disponível como `python3` no `PATH` e um checkout local privado, não gravável por usuários não confiáveis. Mantenha também `infra/seaweedfs/` não gravável por esses usuários; o gerador restringe `secrets/` a `0700` e o JSON a `0600`, mas as verificações de symlink não eliminam todas as corridas em checkouts compartilhados.
+
+Gere o arquivo explicitamente antes de iniciar os serviços do perfil:
+
+```bash
+./infra/seaweedfs/gen-s3-config.sh
+docker compose --profile realtime up -d
+```
+
 ### Troubleshooting curto
 
 - **Porta ocupada** (3000/8080/4321/5432): pare o processo dono ou troque
