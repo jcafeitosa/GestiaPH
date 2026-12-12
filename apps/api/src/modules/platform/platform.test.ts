@@ -18,6 +18,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   const operatorId = crypto.randomUUID();
   const noMfaOperatorId = crypto.randomUUID();
   const plainId = crypto.randomUUID();
+  const supportId = crypto.randomUUID();
   const adminId = crypto.randomUUID();
   const mcId = crypto.randomUUID();
   const coId = crypto.randomUUID();
@@ -39,11 +40,13 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
       { id: operatorId, name: "Operador Prueba", email: operatorEmail, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now },
       { id: noMfaOperatorId, name: "Operador Sin MFA", email: `${noMfaOperatorId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       { id: plainId, name: "Propietario Prueba", email: `${plainId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+      { id: supportId, name: "Soporte Prueba", email: `${supportId}@test.local`, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now },
       { id: adminId, name: "Administrador Prueba", email: `${adminId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
     ]));
     await ownerTx(coId, (tx) => tx.insert(platformRoleGrants).values([
       { userId: operatorId, role: "platform_operator" },
       { userId: noMfaOperatorId, role: "platform_operator" },
+      { userId: supportId, role: "platform_support" },
     ]));
     await ownerInsertManagementCompanies({ id: mcId, legalName: "Platform test" });
     await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
@@ -53,7 +56,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   });
 
   afterAll(async () => {
-    await ownerTx(coId, (tx) => tx.delete(user).where(sql`id in (${operatorId}, ${noMfaOperatorId}, ${plainId}, ${adminId})`));
+    await ownerTx(coId, (tx) => tx.delete(user).where(sql`id in (${operatorId}, ${noMfaOperatorId}, ${plainId}, ${adminId}, ${supportId})`));
   });
 
   test("request without a session is rejected with 401", async () => {
@@ -208,6 +211,34 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
     });
     expect(shortReason.status).toBe(400);
     expect((await json<{ error: string }>(shortReason)).error).toBe("invalid_reason");
+  });
+
+  test("GET /v1/platform/support-sessions/active lists only my unexpired sessions (B1.2)", async () => {
+    const res = await call("/v1/platform/support-sessions/active", { method: "GET", userId: operatorId });
+    expect(res.status).toBe(200);
+    const { support_sessions } = await json<{ support_sessions: Record<string, string>[] }>(res);
+    // The two sessions started above, soonest expiry first, all mine and on this coproperty.
+    expect(support_sessions).toHaveLength(2);
+    for (const row of support_sessions) {
+      expect(row.operator_user_id).toBe(operatorId);
+      expect(row.coproperty_id).toBe(coId);
+      expect(new Date(row.expires_at!).getTime()).toBeGreaterThan(Date.now());
+    }
+    expect(support_sessions[0]!.expires_at! <= support_sessions[1]!.expires_at!).toBe(true);
+  });
+
+  test("active sessions of another operator are not visible (cross-operator)", async () => {
+    const res = await call("/v1/platform/support-sessions/active", { method: "GET", userId: supportId });
+    expect(res.status).toBe(200);
+    expect((await json<{ support_sessions: unknown[] }>(res)).support_sessions).toEqual([]);
+  });
+
+  test("admin_ph gets 403 and a bad limit gets 400 on GET /v1/platform/support-sessions/active", async () => {
+    const forbidden = await call("/v1/platform/support-sessions/active", { method: "GET", userId: adminId });
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toMatchObject({ error: "forbidden_role" });
+    expect((await call("/v1/platform/support-sessions/active?limit=0", { method: "GET", userId: operatorId })).status).toBe(400);
+    expect((await call("/v1/platform/support-sessions/active?limit=abc", { method: "GET", userId: operatorId })).status).toBe(400);
   });
 
   test("support session rejects a body that is not JSON", async () => {

@@ -163,6 +163,8 @@ import {
   clientsListResponseSchema,
   clientStatusBodySchema,
   clientStatusResponseSchema,
+  activeSupportSessionsQuerySchema,
+  activeSupportSessionsResponseSchema,
   complianceSupportSessionsQuerySchema,
   complianceSupportSessionsResponseSchema,
   creditNoteBodySchema,
@@ -1488,6 +1490,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_COMPLIANCE],
     query: complianceSupportSessionsQuerySchema,
     response: complianceSupportSessionsResponseSchema,
+  },
+  "GET /v1/platform/support-sessions/active": {
+    access: "platform",
+    tag: "platform-support",
+    summary: "List my active support sessions",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    query: activeSupportSessionsQuerySchema,
+    response: activeSupportSessionsResponseSchema,
   },
   "POST /v1/platform/support-sessions": {
     access: "platform",
