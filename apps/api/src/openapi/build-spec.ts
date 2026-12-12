@@ -144,12 +144,16 @@ function queryParameters(schema: z.ZodType): JsonObject[] {
   const required = new Set((json.required ?? []) as string[]);
   return Object.keys(properties)
     .sort()
-    .map((name) => ({
-      name,
-      in: "query",
-      required: required.has(name),
-      schema: properties[name] ?? {},
-    }));
+    .map((name) => {
+      const { description, ...schema } = properties[name] ?? {};
+      return {
+        name,
+        in: "query",
+        required: required.has(name),
+        ...(typeof description === "string" ? { description } : {}),
+        schema,
+      };
+    });
 }
 
 function headerParameters(headers: readonly RouteHeader[]): JsonObject[] {

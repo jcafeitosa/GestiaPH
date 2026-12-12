@@ -298,8 +298,8 @@ const IDEMPOTENCY_KEY_PARAM = {
 } as const;
 
 const obligationListQuerySchema = z.object({
-  from: z.iso.date().optional(),
-  to: z.iso.date().optional(),
+  from: z.iso.date().optional().describe("First due date of the range, inclusive (YYYY-MM-DD)."),
+  to: z.iso.date().optional().describe("Last due date of the range, inclusive (YYYY-MM-DD)."),
 });
 
 /** Document readers: every role with a document capability. Residents see published assets of resident categories only. */

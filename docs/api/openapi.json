@@ -9851,6 +9851,7 @@
         "operationId": "getV1Obligations",
         "parameters": [
           {
+            "description": "First due date of the range, inclusive (YYYY-MM-DD).",
             "in": "query",
             "name": "from",
             "required": false,
@@ -9861,6 +9862,7 @@
             }
           },
           {
+            "description": "Last due date of the range, inclusive (YYYY-MM-DD).",
             "in": "query",
             "name": "to",
             "required": false,
@@ -10976,21 +10978,21 @@
         "operationId": "getV1Persons",
         "parameters": [
           {
+            "description": "Page size, 1 to 100. Default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "description": "Page size, 1 to 100. Default 50.",
               "pattern": "^0*(?:[1-9]|[1-9]\\d|100)$",
               "type": "string"
             }
           },
           {
+            "description": "Rows to skip. Default 0.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "description": "Rows to skip. Default 0.",
               "pattern": "^\\d+$",
               "type": "string"
             }
@@ -21198,21 +21200,21 @@
         "operationId": "getV1Units",
         "parameters": [
           {
+            "description": "Page size, 1 to 100. Default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "description": "Page size, 1 to 100. Default 50.",
               "pattern": "^0*(?:[1-9]|[1-9]\\d|100)$",
               "type": "string"
             }
           },
           {
+            "description": "Rows to skip. Default 0.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "description": "Rows to skip. Default 0.",
               "pattern": "^\\d+$",
               "type": "string"
             }
