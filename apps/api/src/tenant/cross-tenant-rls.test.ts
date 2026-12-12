@@ -33,9 +33,11 @@ import {
 	staffMembers,
 	staffRoleCatalog,
 	staffTeams,
-	units,
-	user,
-} from "../db/schema.ts";
+		units,
+		user,
+		workTask,
+		workTaskEvent,
+	} from "../db/schema.ts";
 import {
 	A,
 	affected,
@@ -374,6 +376,7 @@ const SEEDED_TABLES = [
 	"unit",
 	"membership_invitation",
 	"event_store",
+	"work_task_event",
 	"push_subscription",
 	"coproperty_management",
 	"edge_event",
@@ -514,25 +517,55 @@ describe.skipIf(!DB_TESTS)(
 				else inviteB = id;
 			}
 
-			// event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
-			streamA = `cross-a-${randomUUID()}`;
-			streamB = `cross-b-${randomUUID()}`;
-			for (const [co, stream] of [
-				[A, streamA],
-				[B, streamB],
-			] as const) {
-				await ownerTx(co, (tx) =>
-					tx.insert(eventStore).values({
-						copropertyId: co,
-						countryCode: "CO",
-						streamId: stream,
-						streamVersion: 1,
-						type: "test.cross.tenant.v1",
-						payload: { probe: true },
-					}),
-				);
-			}
-		});
+    // M11 work task history (0102): one task and its created event per coproperty. The event table is append-only, so
+    // the rows stay in the test database, as event_store does. The composite FK needs the task row first.
+    for (const co of [A, B]) {
+      const taskId = `cross-wt-${randomUUID().slice(0, 8)}`;
+      await ownerTx(co, async (tx) => {
+        await tx.insert(workTask).values({
+          id: taskId,
+          copropertyId: co,
+          title: "cross-tenant probe",
+          status: "todo",
+          priority: "routine",
+          sourceType: "manual",
+          sourceId: null,
+          dueAt: null,
+          assigneeUserId: null,
+          pqrsId: null,
+        });
+        await tx.insert(workTaskEvent).values({
+          copropertyId: co,
+          workTaskId: taskId,
+          eventType: "created",
+          fromStatus: null,
+          toStatus: "todo",
+          fromAssigneeUserId: null,
+          toAssigneeUserId: null,
+          actorUserId: DEV_USER_ALPHA,
+        });
+      });
+    }
+
+    // event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
+    streamA = `cross-a-${randomUUID()}`;
+    streamB = `cross-b-${randomUUID()}`;
+    for (const [co, stream] of [
+      [A, streamA],
+      [B, streamB],
+    ] as const) {
+      await ownerTx(co, (tx) =>
+        tx.insert(eventStore).values({
+          copropertyId: co,
+          countryCode: "CO",
+          streamId: stream,
+          streamVersion: 1,
+          type: "test.cross.tenant.v1",
+          payload: { probe: true },
+        }),
+      );
+    }
+  });
 
 		// M52 staff: one team, one role, one staff member with an active assignment and one change-log row per coproperty.
 		// Rows are removed in afterAll, so the M52 suites (which start from empty staff tables) are not affected.
