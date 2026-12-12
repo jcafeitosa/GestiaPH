@@ -10,8 +10,14 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Specs de código por módulo](specs/README.md)
 - [Índice de ADRs](architecture/adr/README.md)
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md)
+- [Banco de dados — fonte única, fila viva de migrations, RLS/roles, seed](engineering/banco-de-dados/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 - [Graphify](graphify/README.md)
+
+## Por audiência (cliente e implantação)
+
+- [Implantar um cliente](implantacion/README.md) · [Demo: seed e usuários](demo/seed-y-usuarios.md) · [Guion de demo](demo/guion-demo.md)
+- Manuais por persona: [administração](cliente/personas/administracion.md) · [portería](cliente/personas/porteria.md) · [residente](cliente/personas/residente.md) · [consejo](cliente/personas/consejo.md) · [contador/revisor](cliente/personas/contador-revisor.md)
 
 ## Módulos e specs
 
@@ -182,10 +188,10 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Crisis PH GAP-23](ops/playbook-comunicacion-crisis-ph.md)
 - [runbook SAC-L0](ops/runbook-sac-l0.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
-- [Runbook — staging local (I0, ADR-033)](operacao/runbook-staging-local.md)
+- [Runbook — staging local (I0, ADR-033)](ops/runbook-staging-local.md)
 - [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)
 - [Analytics del sitio público (Umami self-hosted, sin cookies)](ops/analytics-sitio.md)
-- [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
+- [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](ops/runbook-backup-restore.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md)
 - [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md)
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
