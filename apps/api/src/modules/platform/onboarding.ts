@@ -34,7 +34,7 @@ const WIRED_STEPS: readonly StepCode[] = ["account_linked", "tenant_created"];
 type StepOutcome = { ok: true } | { ok: false; code: string };
 
 /** SQLSTATE of the function's raise -> step error code. Anything else is a bug or an outage and rethrows (500). */
-const TENANT_SHELL_ERRORS: Record<string, string> = {
+export const TENANT_SHELL_ERRORS: Record<string, string> = {
   "42501": "platform_role_required",
   P0002: "account_not_found",
   "22023": "legal_name_invalid",
@@ -50,7 +50,7 @@ const TENANT_SHELL_ERRORS: Record<string, string> = {
  * Known risk, accepted (ADR-050): a non-null ref_id is trusted as linked. The platform role cannot read tenant rows
  * without scope, so the shell's existence is not re-checked here.
  */
-async function runTenantCreated(tx: DbTx, accountId: string): Promise<StepOutcome> {
+export async function runTenantCreated(tx: DbTx, accountId: string): Promise<StepOutcome> {
   const accounts = await tx.execute(sql`select kind, ref_id from platform_client_account where id = ${accountId}`);
   const [account] = accounts as unknown as { kind: string; ref_id: string | null }[];
   if (!account) return { ok: false, code: "account_not_found" };

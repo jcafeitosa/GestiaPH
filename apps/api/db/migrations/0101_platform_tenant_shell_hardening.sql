@@ -60,16 +60,17 @@ BEGIN
   IF v_ref IS NOT NULL THEN
     RETURN v_ref;
   END IF;
-  -- Bidi, zero-width and line/paragraph separators are refused before normalization: [[:space:]] would turn U+2028/U+2029 into a plain space.
-  IF coalesce(p_legal_name, '') ~ U&'[\200B-\200F\202A-\202E\2066-\2069\FEFF\2028\2029]' THEN
+  -- Refused before normalization. Explicit code points, not POSIX classes: [[:cntrl:]] and [[:space:]] depend on the
+  -- database locale (C1 controls and U+2028/U+2029 are not guaranteed). The list covers C0/C1 controls, soft hyphen,
+  -- Hangul fillers, Arabic letter mark, bidi embeddings/isolates/marks, word joiner and invisible operators, zero-width
+  -- space/joiners, U+FEFF, U+180E, U+034F, and the language tag block (U+E0000-U+E007F).
+  IF coalesce(p_legal_name, '') ~ U&'[\0001-\0008\000E-\001F\007F-\009F\00AD\034F\061C\115F\1160\180E\200B-\200F\202A-\202E\2028\2029\2060-\2069\3164\FEFF\FFA0]|[\+0E0000-\+0E007F]' THEN
     RAISE EXCEPTION 'legal name holds control or bidi characters' USING ERRCODE = '22023';
   END IF;
-  v_name := regexp_replace(btrim(coalesce(p_legal_name, ''), E' \t\r\n\f' || U&'\00A0'), '[[:space:]]+', ' ', 'g');
+  -- Collapse first, then trim the ASCII space: no edge whitespace survives, whatever its code point (U+3000, U+1680, NBSP...).
+  v_name := btrim(regexp_replace(coalesce(p_legal_name, ''), U&'[ \0009-\000D\00A0\1680\2000-\200A\202F\205F\3000]+', ' ', 'g'), ' ');
   IF char_length(v_name) NOT BETWEEN 2 AND 200 THEN
     RAISE EXCEPTION 'legal name must have 2 to 200 characters' USING ERRCODE = '22023';
-  END IF;
-  IF v_name ~ '[[:cntrl:]]' THEN
-    RAISE EXCEPTION 'legal name holds control or bidi characters' USING ERRCODE = '22023';
   END IF;
   v_id := gen_random_uuid();
   PERFORM set_config('app.management_company_id', v_id::text, true);
