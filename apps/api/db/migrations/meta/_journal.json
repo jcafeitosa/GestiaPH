@@ -540,6 +540,13 @@
       "when": 1798004700000,
       "tag": "0109_m34_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798004800000,
+      "tag": "0110_m24_vendors_contracts",
+      "breakpoints": true
     }
   ]
 }
