@@ -202,6 +202,16 @@ export const tenantErrors = {
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
   },
+  obligationInvalidDate: {
+    code: "invalid_date",
+    message: "Fecha inválida: use el formato AAAA-MM-DD.",
+    status: 422,
+  },
+  obligationInvalidRange: {
+    code: "invalid_range",
+    message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio.",
+    status: 422,
+  },
   // M16 documentos y contratos (spec §6). Codes are the spec's error codes in snake_case.
   documentNotFound: {
     code: "not_found",

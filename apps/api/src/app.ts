@@ -160,6 +160,7 @@ import { handleListEventCredentials, handleRegenerateEventPassword } from "./mod
 import {
   handleApplySpaceTemplate,
   handleCreateSpaceNode,
+  handleGetConfigurationValidation,
   handleListSpaceNodes,
 } from "./modules/spatial/handlers.ts";
 import {
@@ -431,6 +432,7 @@ export function createApp() {
     .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
     .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
+    .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
     .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
     .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
