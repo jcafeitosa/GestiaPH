@@ -51,7 +51,7 @@ M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
 
 ---
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis existentes: `accountant`, `revisor_fiscal` (`apps/api/src/auth/roles.ts:15`; `FISCAL_OVERSIGHT_ROLES` em :32-35). Papel proposto: `accountant_reviewer` (papel citado no debate CFO; ainda não existe em `roles.ts`).
 
@@ -71,6 +71,19 @@ Papéis existentes: `accountant`, `revisor_fiscal` (`apps/api/src/auth/roles.ts:
 Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant e papel no servidor. O papel `admin_ph` não emite FE sem `accountant`.
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Contador (accountant) | livro e FE corretos | criar/contabilizar/anular com motivo, emitir FE, fechar período | partida dobrada, período fechado imutável | contabilidade do conjunto | lançamento, FE, fechamento | — | — |
+| Accountant_reviewer (proposto) | revisão independente | revisar contabilização e rascunhos | não emitir FE | livros e rascunhos | revisão | — | devolver lançamento |
+| Revisor_fiscal | fiscalização legal | leitura de evidência, exógena, NIIF | parecer independente | livros e fechamento | parecer | honorários fora do app (D20) | apontar irregularidade à asamblea |
+| Admin_ph/director | operação com FE em dia | consultar estado FE, aprovar nota de crédito | não emitir FE sem contador | estado FE e month-close | aprovação de anulação | — | — |
+| Consejo (tesorero/secretario) | transparência | month-close | não lançar nem fechar | month-close | — | — | pedir explicação ao contador |
+| Residente/copropietario | cota com documento válido | receber documento da cota | dados fiscais verdadeiros | próprio documento | — | cota (M8/M9) | PQRS/SAC sobre FE |
+| DIAN | arrecadação e FE válida | fiscalizar, validar FE | — | FE e exógena transmitidas | aceitação/sanção | — | recebe correção/nota de crédito |
+| Plataforma (GestiaPH) | sugestão de lançamento M8/M9 rastreável | — | humano contabiliza; agente não fecha período | métricas fiscais | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

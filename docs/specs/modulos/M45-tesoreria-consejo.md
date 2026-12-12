@@ -36,7 +36,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 
 M45 não tem gate próprio no catálogo (`catalogo-modulos.md:81`); D-6 pede decisão sobre criar um.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis distintos (M53 RN-11).
 
@@ -50,6 +50,19 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 | Reverter movimento | ✖ | ✔ com dupla (motivo obrigatório) | ✖ | ✖ | ✖ | ✖ | M53 RN-6 |
 | Registrar extraordinária aprovada | ✖ | ✖ | ✔ (com acta M10) | ✖ | ✖ | ✖ | planejado |
 | Alterar conta de destino de pagamento | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-2/RN-3 |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Tesorero_consejo | fundo especial sob controle | registrar movimento, ver sub-ledger | não aprovar a própria saída nem conciliar (C-8) | sub-ledger do fundo | registro | — | — |
+| Presidente/secretario/consejero | saída legítima do fundo | aprovar/reverter com dupla e motivo | dupla assinatura, motivo obrigatório | sub-ledger | aprovação de saída | — | — |
+| Admin_ph | extraordinária registrada | registrar extraordinária com acta M10 | não ver sub-ledger nem mover fundo | month-close | registro da extraordinária | — | — |
+| Revisor_fiscal/contador | conciliação independente | leitura e conciliação com M35 | papel distinto de quem registra | sub-ledger e M35 | conciliação | honorários fora do app (D20) | apontar diferença |
+| Asamblea | fundo de imprevistos ≥1% (Ley 675) e extraordinárias | aprovar fundo e uso | acta registrada | saldo por fundo via consejo | criação/uso do fundo | — | — |
+| Residente/copropietario | fundo aplicado no aprovado | transparência via consejo | pagar extraordinária aprovada | resumo do fundo | — | cota extraordinária do condomínio (D20) | PQRS/SAC/asamblea |
+| Agente (M52/M53) | propor retenção | propor | `HUMAN_ONLY`: não aprova nem move | dados asignados | propõe | — | — |
+| Plataforma (GestiaPH) | destino de pago imutável sem dupla | — | alterar conta de destino ✖ para todos (RN-2/RN-3) | métricas de fundo | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

@@ -57,7 +57,7 @@ Não entra:
 
 Pendências de gate listadas como fato: G-FIN-RECON está como `doc cumplido`, o que não equivale a código pronto. Nenhuma linha de código de M35 existe.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l2` citado no documento de produto não existe no código. Papel de tesouraria real: `tesorero_consejo` (`roles.ts:13`, `COUNCIL_SHELL_ROLES` `:25-30`). Papel `accountant` e `revisor_fiscal` em `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`). Leitura real de `month-close` aceita council shell, fiscal, `admin_ph`, `director` e `accountant` (`apps/api/src/modules/finance/handlers.ts`).
 
@@ -74,6 +74,20 @@ Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l
 Agentes: `agente-cruzamento-financeiro` (M53 §3.3) lê extrato, propõe match e abre alerta. Não concilia nem fecha período. Papel de aprovação é proibido (M53 RN-12). Supervisor humano: `accountant` do conjunto.
 
 Segregação (C-8 do mapa): quem registra movimento não o concilia. Regra aplicada pelo motor, não por convenção.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Admin_ph | libro do conjunto conciliado | importar extrato, registrar movimento, conectar banco (G-BANK-MCP) | não conciliar o que registrou | saldo e month-close do conjunto | registro e conexão bancária | — | — |
+| Contador | fechamento sem diferença | conciliar exceto o próprio registro, fechar período | segregação RN-4 | saldo, extrato, month-close | match e fechamento | — | devolver movimento |
+| Tesorero_consejo | fiscalização com extrato | importar extrato, ver saldo | não registrar nem conciliar (segregação) | saldo e month-close | — | — | apontar diferença |
+| Revisor_fiscal | evidência de cierre | leitura de saldo e cierre | parecer independente | saldo e fechamento | parecer | honorários fora do app (D20) | apontar irregularidade |
+| Director/administradora | carteira financeira L1 | month-close da própria carteira | não ver saldo de conjunto alheio | agregado L1 | — | assinatura (M60) | via SAC/contrato |
+| Platform_operator (L0) | indicadores de plataforma | agregado sem saldo de conjunto (DB-0) | break-glass somente leitura (D16) | agregados L0 | — | — | — |
+| Banco do conjunto | extrato fiel | — | — | movimentos da conta | — | tarifas conforme contrato do conjunto | via admin_ph |
+| Agente de cruzamento (M53) | propor match | ler extrato e alertar | não concilia nem fecha período | extrato asignado | propõe | — | — |
+| Residente | cota refletida no libro | — | pagar cota (M9) | próprio estado (M8) | — | cota do condomínio (D20) | PQRS/SAC |
 
 ## 4. Histórias e regras de negócio
 
