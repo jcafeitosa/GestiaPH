@@ -1,5 +1,5 @@
 // D-3 / RN-10: a PQRS routed to M11 creates one maintenance task, under concurrency too, and coproperty B cannot
-// create a task from A's case. INSERT on work_task for gestiaph_app comes from migration 0101.
+// create a task from A's case. INSERT on work_task for gestiaph_app comes from migration 0104.
 // Runs only when TEST_DATABASE_URL is set, like the other Postgres suites.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
