@@ -1,30 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiPatch, apiPost, shouldRetryQuery } from "@/api/client.ts";
+import { apiGetParsed, apiPatch, apiPost, shouldRetryQuery } from "@/api/client.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import type { Role } from "@/features/types.ts";
 import type { CreateInvitationBody } from "@gestiaph/contracts/tenant";
+import type { z } from "zod";
+import { pqrsDetailSchema, pqrsListSchema, pqrsSchema, sacTicketSchema, sacTicketsListSchema } from "@gestiaph/contracts/operations";
 
 export type PqrsStatus = "open" | "in_progress" | "closed";
 export type InvitableRole = CreateInvitationBody["roles"][number];
 
-export interface Pqrs {
-  id: string;
-  copropertyId: string;
-  radicado_number: number;
-  subject: string;
-  type_code: string;
-  routed_to: "M5" | "M11" | "M21" | "M25" | "M33";
-  status: PqrsStatus;
-  created_at: string;
-}
-
-export interface SacTicket {
-  id: string;
-  copropertyId: string;
-  tier: "L2";
-  subject: string;
-  status: "nuevo" | "en_proceso" | "pendiente_cliente" | "escalado" | "resuelto" | "cerrado";
-}
+/** Shapes come from the API contract, so the UI and the server cannot drift apart. */
+export type Pqrs = z.infer<typeof pqrsSchema>;
+export type SacTicket = z.infer<typeof sacTicketSchema>;
 
 export interface Invitation {
   id: string;
@@ -53,7 +40,7 @@ export function usePqrsList() {
   const copropertyId = useActiveCopropertyId();
   return useQuery({
     queryKey: ["administracion", copropertyId, "pqrs"],
-    queryFn: () => apiGet<{ items: Pqrs[] }>("/v1/pqrs"),
+    queryFn: () => apiGetParsed("/v1/pqrs", pqrsListSchema),
     retry: shouldRetryQuery,
     enabled: copropertyId !== null,
   });
@@ -63,7 +50,7 @@ export function usePqrs(id: string) {
   const copropertyId = useActiveCopropertyId();
   return useQuery({
     queryKey: ["administracion", copropertyId, "pqrs", id],
-    queryFn: () => apiGet<{ pqrs: Pqrs }>(`/v1/pqrs/${encodeURIComponent(id)}`),
+    queryFn: () => apiGetParsed(`/v1/pqrs/${encodeURIComponent(id)}`, pqrsDetailSchema),
     retry: shouldRetryQuery,
     enabled: copropertyId !== null,
   });
@@ -73,7 +60,7 @@ export function useSacTickets() {
   const copropertyId = useActiveCopropertyId();
   return useQuery({
     queryKey: ["administracion", copropertyId, "sac"],
-    queryFn: () => apiGet<{ items: SacTicket[] }>("/v1/sac/tickets"),
+    queryFn: () => apiGetParsed("/v1/sac/tickets", sacTicketsListSchema),
     retry: shouldRetryQuery,
     enabled: copropertyId !== null,
   });
