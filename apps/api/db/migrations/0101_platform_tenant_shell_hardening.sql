@@ -5,6 +5,8 @@
 ALTER TABLE "platform_client_account" ADD COLUMN "won_lead_id" uuid REFERENCES "platform_lead"("id");--> statement-breakpoint
 ALTER TABLE "platform_client_account" ADD CONSTRAINT "platform_client_account_won_lead_kind_check"
   CHECK ("won_lead_id" IS NULL OR "kind" = 'management_company');--> statement-breakpoint
+-- One lead, one account (CISO P2-3): a won lead cannot seed two shells.
+CREATE UNIQUE INDEX "platform_client_account_won_lead_uniq" ON "platform_client_account" ("won_lead_id") WHERE "won_lead_id" IS NOT NULL;--> statement-breakpoint
 -- Backfill accounts created before this migration from the won event (CISO condition 1). One lead per account: the most
 -- recent won event wins (DISTINCT ON). Ids are checked with a regex inside CASE, so a malformed payload is skipped instead
 -- of failing the whole migration at the cast, and a lead that does not exist is skipped by the join.
@@ -63,7 +65,8 @@ BEGIN
   -- Refused before normalization. Explicit code points, not POSIX classes: [[:cntrl:]] and [[:space:]] depend on the
   -- database locale (C1 controls and U+2028/U+2029 are not guaranteed). The list covers C0/C1 controls, soft hyphen,
   -- Hangul fillers, Arabic letter mark, bidi embeddings/isolates/marks, word joiner and invisible operators, zero-width
-  -- space/joiners, U+FEFF, U+180E, U+034F, and the language tag block (U+E0000-U+E007F).
+  -- space/joiners, U+FEFF, U+180E, U+034F, and the language tag block (U+E0000-U+E007F). This is a SAMPLE of the
+  -- format category (Cf), not all of it: variation selectors and other Cf code points are not refused (CISO P2-1, accepted).
   IF coalesce(p_legal_name, '') ~ U&'[\0001-\0008\000E-\001F\007F-\009F\00AD\034F\061C\115F\1160\180E\200B-\200F\202A-\202E\2028\2029\2060-\2069\3164\FEFF\FFA0]|[\+0E0000-\+0E007F]' THEN
     RAISE EXCEPTION 'legal name holds control or bidi characters' USING ERRCODE = '22023';
   END IF;

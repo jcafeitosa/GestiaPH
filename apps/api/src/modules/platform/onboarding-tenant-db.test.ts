@@ -382,8 +382,8 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     expect((audit as unknown as { n: number }[])[0]?.n).toBe(0);
   });
 
-  // The independent list is written from Unicode general categories Cc and Cf plus the invisible fillers
-  // (U+115F, U+1160, U+3164, U+FFA0) and the tag block. It is NOT copied from the migration's regex.
+  // Independent SAMPLE, not copied from the migration's regex: C0/C1 controls, bidi and zero-width marks, the invisible
+  // fillers (U+115F, U+1160, U+3164, U+FFA0) and the tag block. It is not the full Cc/Cf categories (CISO P2-1, accepted).
   const REFUSED_CODE_POINTS: number[] = [
     0x0001, 0x001f, 0x007f, 0x0080, 0x009f, // C0 and C1 controls (sample ends)
     0x00ad, 0x034f, 0x061c, 0x115f, 0x1160, 0x180e,
