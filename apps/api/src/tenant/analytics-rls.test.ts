@@ -1,4 +1,4 @@
-// M75 analytics core (migration 0097): tenant isolation and portfolio scope, run as the RLS role.
+// M75 analytics core (migration 0103): tenant isolation and portfolio scope, run as the RLS role.
 //
 // Needs TEST_DATABASE_URL (migrations applied). Each run uses fresh UUIDs and a unique metric key, so suites can share
 // a database. Portfolio reads go through analytics_portfolio_ids(), which returns only ACTIVE, not-ended links of the
@@ -57,7 +57,7 @@ async function countFacts(ctx: Ctx, metricKey: string): Promise<number> {
   });
 }
 
-describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0097)", () => {
+describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0103)", () => {
   const mcA = randomUUID();
   const mcB = randomUUID();
   const coA = randomUUID();

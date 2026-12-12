@@ -366,7 +366,7 @@ const PROBES: Probe[] = [
 	},
 ];
 
-// M75 analytics (migration 0099). The fact table is partitioned by month: each partition is a tenant table of its own,
+// M75 analytics (migration 0103). The fact table is partitioned by month: each partition is a tenant table of its own,
 // so each one gets a seeded row per tenant (ANALYTICS_FACT_DAYS). The parent is not a plain table and is not listed.
 const ANALYTICS_FACT_DAYS = [
   "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", "2027-04-01", "2027-05-01", "2027-06-01",

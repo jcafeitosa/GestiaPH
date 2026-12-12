@@ -1,5 +1,5 @@
 {
-  "id": "4136510e-6e9f-43ec-be5b-f2d2c0861716",
+  "id": "80947a77-925c-4468-b97c-0c0fac11b462",
   "prevId": "67f83ff8-95fb-4f88-9b40-e3772f01ea53",
   "version": "7",
   "dialect": "postgresql",
@@ -750,7 +750,7 @@
           "value": "length(\"analytics_projector_dlq\".\"error\") <= 500"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.announcement": {
       "name": "announcement",

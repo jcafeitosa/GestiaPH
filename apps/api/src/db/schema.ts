@@ -2443,7 +2443,7 @@ export const paymentIntents = pgTable(
   ],
 ).enableRLS();
 
-// M75 Visión 360, núcleo analítico (migración 0097, ADR-035). Sin PII: ver docs/specs/propostas/M75-vision-360-analytics-prediccion.md.
+// M75 Visión 360, núcleo analítico (migration 0103, ADR-035). Sin PII: ver docs/specs/propostas/M75-vision-360-analytics-prediccion.md.
 // analytics_fact_daily é particionada por mês na migração (PARTITION BY RANGE (day)); o schema a descreve como tabela comum.
 // Leitura de carteira: política adicional que usa analytics_portfolio_ids() (SECURITY DEFINER, só com app.portfolio_scope = 'on').
 const analyticsPortfolioRead = (name: string, column: PgColumn) =>
@@ -2586,7 +2586,7 @@ export const analyticsProjectorDlq = pgTable(
     check("analytics_projector_dlq_error_check", sql`length(${t.error}) <= 500`),
     copropertyIsolation("analytics_projector_dlq_tenant", t.copropertyId),
   ],
-);
+).enableRLS();
 
 // M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0102 (queue turn after 0101_m52_staff_core).
 // Only admin_ph writes events (checked in the API). RSVP is one row per user and event; the API uses the session user only.

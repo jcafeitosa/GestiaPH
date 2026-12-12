@@ -1,5 +1,5 @@
--- M75 Visión 360, núcleo analítico (migração 0097, fila sem números reservados; ver docs/programa/migracoes-alocacao.md).
--- Journal e snapshot gerados por drizzle-kit (meta/0097_snapshot.json).
+-- M75 Visión 360, núcleo analítico (migration 0103, queue turn after 0102_m69_intranet_event).
+-- Journal e snapshot gerados por drizzle-kit (meta/0103_snapshot.json).
 -- Decisões: docs/architecture/adr/ADR-035-analytics-vision-360.md e docs/specs/propostas/M75-vision-360-analytics-prediccion.md §4 e §11.
 -- Sem PII: nenhuma coluna guarda nome, documento, placa, MAC, IP, person_id ou unit_id.
 
@@ -223,7 +223,12 @@ CREATE POLICY "analytics_projector_dlq_tenant" ON "analytics_projector_dlq" AS P
   WITH CHECK ("analytics_projector_dlq"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
 --> statement-breakpoint
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON "analytics_fact_daily", "analytics_metric_latest", "analytics_coverage", "analytics_applied_event", "analytics_projector_dlq" TO gestiaph_app;
+-- Least privilege: no DELETE for the app role. Facts/latest/coverage are upserted,
+-- applied_event is an append-only idempotency ledger, DLQ rows are updated on retry.
+-- A future projector PR may add DELETE only where it proves the need.
+GRANT SELECT, INSERT, UPDATE ON "analytics_fact_daily", "analytics_metric_latest", "analytics_coverage", "analytics_projector_dlq" TO gestiaph_app;
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "analytics_applied_event" TO gestiaph_app;
 
 -- Partições de analytics_fact_daily: cada uma tem coproperty_id e precisa do mesmo RLS do pai (FORCE, tenant e carteira).
 -- Sem isso, o dono lê a partição sem escopo e o inventário G-TENANT falha. Partições criadas depois desta migração
