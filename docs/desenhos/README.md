@@ -25,3 +25,6 @@ Specs de desenho que atravessam módulos (blueprint, SAC, cobrança, pessoas, op
 - [Manutenção preventiva](2026-12/manutencao/README.md)
 - [Check-points QR/NFC (D19)](2026-12/checkpoints/README.md)
 - [Marketplace de fornecedores](2026-12/marketplace/README.md)
+- [Serviços das administradoras](2026-12/administradoras/README.md)
+- [Cobertura total](2026-12/cobertura/README.md)
+- [Paridade com concorrentes](2026-12/paridade/README.md)
