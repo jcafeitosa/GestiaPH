@@ -7,6 +7,7 @@ import { appendEvents } from "../events/event-store.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import type { LiveKitConfig } from "./config.ts";
 import { parseRoomName } from "./rooms.ts";
+import { logError } from "../observability/logger.ts";
 
 export type VerifiedWebhook = {
   event: string;
@@ -145,10 +146,7 @@ export async function handleLiveKitWebhook(
     if (result === "unknownTenant") return new Response(null, { status: 204 });
     return Response.json({ accepted: true, event: verified.event, result }, { status: 202 });
   } catch (error) {
-    console.error("livekit_webhook_persist_failed", {
-      event: verified.event,
-      error: String(error),
-    });
+    logError("livekit_webhook_persist_failed", { event: verified.event }, error);
     return Response.json({ error: "persist_failed" }, { status: 500 });
   }
 }

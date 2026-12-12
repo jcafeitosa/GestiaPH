@@ -22,7 +22,7 @@ Registrar em PR/issue: stack, versão verificada, URL da doc consultada (seção
 | Mosquitto | [mosquitto.org](https://mosquitto.org/) / tags `eclipse-mosquitto` |
 | nginx | [nginx.org](https://nginx.org/) / tag `nginx:alpine` |
 | GitHub Actions | [actions/releases](https://github.com/actions) nas major `@v4`, `@v6`, etc. |
-| Graphify (PyPI) | `graphifyy[sql,terraform]` pinado em `.graphify/VERSION` + [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify); extras e formatos suportados: [documentação oficial](https://docs.graphify.com/open-source/features/languages) |
+| Graphify (PyPI) | `pypi=…` em `.graphify/VERSION` + [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) |
 | Python (Graphify) | [python.org/downloads](https://www.python.org/downloads/) — mínimo 3.10, preferir latest 3.12+ |
 
 Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
@@ -93,6 +93,8 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **class-variance-authority** | Variantes de componentes (`cva`). Versão **0.7.1**, verificada 2026-12-10 | https://cva.style/docs | `apps/web`, `apps/marketing` |
 | **clsx** e **tailwind-merge** | Composição de classes via `cn()` em `src/lib/utils.ts` de cada app (função local, não o pacote npm `cn`). Versões **clsx 2.1.1** e **tailwind-merge 3.7.3**, verificadas 2026-12-10 | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge | `apps/web`, `apps/marketing` |
 | **Apache ECharts** (`echarts`, tree-shaken por `echarts/core`) | Gráficos del dashboard SaaS. Versión **6.1.0** (`npm view echarts version`), verificada 2026-12-10. Sin wrappers de terceros (`echarts-for-react` no adoptado). Carga diferida en chunk propio | https://echarts.apache.org/en/index.html · https://echarts.apache.org/handbook/en/basics/import | `apps/web` |
+| **Playwright Test** | E2E do site público e do SaaS | https://playwright.dev/docs/ci · https://playwright.dev/docs/test-webserver | `@playwright/test` **1.66.0** (latest estável, verificada em 2026-12-11 via `npm view`) |
+| **axe-core Playwright** | Verificações automatizadas WCAG nos testes E2E | https://playwright.dev/docs/accessibility-testing · https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright | `@axe-core/playwright` **4.14.1** (latest estável, verificada em 2026-12-11 via `npm view`) |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 

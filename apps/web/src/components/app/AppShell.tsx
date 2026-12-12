@@ -4,7 +4,6 @@ import { Building2, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo } from "react";
 import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
-import { errorMessage } from "@/api/client";
 import { SidebarAccount } from "@/auth/SidebarAccount";
 import { copropertyLabel, useActiveMembership, usePlatformOperator, usePlatformTwoFactor } from "@/auth/session";
 import { switchCoproperty } from "@/auth/switch-coproperty";
@@ -80,7 +79,7 @@ function RouteGate({ children }: { children: ReactNode }) {
     return (
       <StateMessage
         variant="error"
-        message={errorMessage(failed.error)}
+        error={failed.error}
         retryLabel={esCO.table.retry}
         onRetry={() => void failed.refetch()}
       />
@@ -223,7 +222,7 @@ function Topbar() {
             {crumbs.map((crumb, index) => {
               const isLast = index === crumbs.length - 1;
               return (
-                <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
+                <li key={`${index}-${crumb.label}`} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
                   {index > 0 && <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
                   {crumb.to && !isLast ? (
                     <Link

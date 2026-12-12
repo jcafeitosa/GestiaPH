@@ -9,6 +9,7 @@ import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/Dashboa
 import { StatCard } from "@/components/app/dashboard/StatCard";
 import { StateMessage } from "@/components/app/StateMessage";
 import { SubmitButton } from "@/components/app/SubmitButton";
+import { canWriteUnits } from "../unit-write.ts";
 import {
   createUnit,
   directorioErrorMessage,
@@ -92,7 +93,8 @@ function formatArea(areaM2: string): string {
 export function UnidadesPage() {
   const copropertyId = useActiveCopropertyId();
   const { active: membership } = useActiveMembership();
-  const canWrite = membership?.roles.includes("admin_ph") ?? false;
+  // Unit writes: admin_ph and director (CEO decision 2026-12-10, mirrors apps/api directorio unitWriteContext).
+  const canWrite = canWriteUnits(membership?.roles ?? []);
   const queryClient = useQueryClient();
   const queryKey = unitsQueryKey(copropertyId);
 

@@ -10,7 +10,6 @@ bun run graphify:doctor
 bun run graphify:index
 bun run graphify:check
 ```
-O `postinstall` instala `graphifyy[sql,terraform]`, os extras necessários para incluir as fontes SQL e Terraform/HCL deste repositório no grafo.
 
 ## Consultas (CLI)
 

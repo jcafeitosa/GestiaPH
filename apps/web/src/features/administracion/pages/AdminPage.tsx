@@ -602,7 +602,7 @@ function CreatePqrsCard() {
           )}
         </FormField>
 
-        {createError && <StateMessage variant="error" message={createError} />}
+        {createError && <StateMessage variant="error" message={createError} error={create.error} />}
         {create.data && (
           <p className="text-sm text-status-success">
             {form.created(create.data.pqrs.radicado_number)}
