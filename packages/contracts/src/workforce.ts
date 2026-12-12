@@ -1,6 +1,16 @@
 import { z } from "zod";
 
 export const workTaskStatusValues = ["todo", "in_progress", "in_review", "done", "blocked"] as const;
+export const workTaskStatusTransitions = {
+  todo: ["in_progress", "blocked"],
+  in_progress: ["in_review", "done", "blocked"],
+  in_review: ["done", "blocked"],
+  blocked: ["in_progress"],
+  done: [],
+} as const satisfies Record<
+  (typeof workTaskStatusValues)[number],
+  readonly (typeof workTaskStatusValues)[number][]
+>;
 
 export const workTaskSchema = z.object({
   id: z.string(),
@@ -29,4 +39,14 @@ export const workTaskPatchBodySchema = z.object({
 
 export const workTaskResponseSchema = z.object({
   task: workTaskSchema,
+});
+
+// M11: create a work task from a PQRS (POST /v1/pqrs/:id/work-task). Priority is required; admin_ph and director only.
+export const workTaskFromPqrsBodySchema = z.object({
+  priority: z.enum(["routine", "high", "emergency"]),
+});
+
+export const workTaskFromPqrsResponseSchema = z.object({
+  task: workTaskSchema,
+  created: z.boolean(),
 });
