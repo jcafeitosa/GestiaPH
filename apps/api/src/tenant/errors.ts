@@ -21,6 +21,52 @@ export const tenantErrors = {
       "No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.",
     status: 403,
   },
+  // M42 Agent OS errors.
+  runNotRunning: {
+    code: "run_not_running",
+    message: "La ejecución del agente no está en curso.",
+    status: 409,
+  },
+  runInvalidTransition: {
+    code: "run_invalid_transition",
+    message: "El cambio de estado de la ejecución no está permitido.",
+    status: 409,
+  },
+  killSwitchActive: {
+    code: "kill_switch_active",
+    message: "Un kill switch activo bloquea la acción del agente.",
+    status: 409,
+  },
+  mandateOutOfScope: {
+    code: "mandate_out_of_scope",
+    message: "El mandato del agente no cubre este conjunto.",
+    status: 403,
+  },
+  toolNotInMandate: {
+    code: "tool_not_in_mandate",
+    message: "La herramienta no está incluida en el mandato del agente.",
+    status: 403,
+  },
+  segregationOfDuties: {
+    code: "segregation_of_duties",
+    message: "Un agente no puede decidir aprobaciones.",
+    status: 403,
+  },
+  humanOnlyAction: {
+    code: "human_only_action",
+    message: "Esta acción solo puede realizarla una persona.",
+    status: 403,
+  },
+  approvalRequired: {
+    code: "approval_required",
+    message: "Se requiere una aprobación humana decidida para continuar.",
+    status: 409,
+  },
+  aiQuotaExceeded: {
+    code: "ai_quota_exceeded",
+    message: "Se alcanzó el límite de ejecuciones de agentes del plan.",
+    status: 429,
+  },
   importRowsInvalid: {
     code: "import_rows_invalid",
     message: "El archivo tiene filas con errores. No se importó ninguna fila.",
@@ -191,51 +237,6 @@ export const tenantErrors = {
     code: "membership_exists",
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
-  },
-  runNotRunning: {
-    code: "run_not_running",
-    message: "La ejecución del agente no está en curso.",
-    status: 409,
-  },
-  runInvalidTransition: {
-    code: "run_invalid_transition",
-    message: "El cambio de estado de la ejecución no está permitido.",
-    status: 409,
-  },
-  killSwitchActive: {
-    code: "kill_switch_active",
-    message: "Un kill switch activo bloquea la acción del agente.",
-    status: 409,
-  },
-  mandateOutOfScope: {
-    code: "mandate_out_of_scope",
-    message: "El mandato del agente no cubre este conjunto.",
-    status: 403,
-  },
-  toolNotInMandate: {
-    code: "tool_not_in_mandate",
-    message: "La herramienta no está incluida en el mandato del agente.",
-    status: 403,
-  },
-  segregationOfDuties: {
-    code: "segregation_of_duties",
-    message: "Un agente no puede decidir aprobaciones.",
-    status: 403,
-  },
-  humanOnlyAction: {
-    code: "human_only_action",
-    message: "Esta acción solo puede realizarla una persona.",
-    status: 403,
-  },
-  approvalRequired: {
-    code: "approval_required",
-    message: "Se requiere una aprobación humana decidida para continuar.",
-    status: 409,
-  },
-  aiQuotaExceeded: {
-    code: "ai_quota_exceeded",
-    message: "Se alcanzó el límite de ejecuciones de agentes del plan.",
-    status: 429,
   },
 } as const;
 

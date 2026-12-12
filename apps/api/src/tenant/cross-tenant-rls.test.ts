@@ -14,42 +14,44 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
-  accessAuditLog,
-  approval,
-  approvalVote,
-  coefficientValues,
-  coefficientVersions,
-  copropertyManagements,
-  edgeDevices,
-  edgeEvents,
-  eventStore,
-  membershipInvitations,
-  pushSubscriptions,
-  units,
-  user,
+	accessAuditLog,
+	announcement,
+	approval,
+	approvalVote,
+	coefficientValues,
+	coefficientVersions,
+	copropertyManagements,
+	edgeDevices,
+	edgeEvents,
+	eventStore,
+	membershipInvitations,
+	processedEvent,
+	pushSubscriptions,
+	units,
+	user,
 } from "../db/schema.ts";
-import { DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
 import {
-  A,
-  B,
-  DB_TESTS,
-  MC_OTHER,
-  type Probe,
-  affected,
-  asTenantA,
-  attempt,
-  defineProbeSuite,
-  ensureTenantFixtures,
-  findParent,
-  firstId,
-  isRlsRefusal,
-  ownerRowCount,
-  parentOf,
-  rowCount,
-  setParent,
-  tenantTables,
+	A,
+	affected,
+	asTenantA,
+	attempt,
+	B,
+	DB_TESTS,
+	defineProbeSuite,
+	ensureTenantFixtures,
+	findParent,
+	firstId,
+	isRlsRefusal,
+	MC_OTHER,
+	ownerRowCount,
+	type Probe,
+	parentOf,
+	rowCount,
+	setParent,
+	tenantTables,
 } from "./cross-tenant-probe.ts";
 import { PROBED_TABLES } from "./cross-tenant-probe-tables.ts";
+import { DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
 import { ownerTx } from "./owner-write.ts";
 
 const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
@@ -60,201 +62,301 @@ const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
 // ---------------------------------------------------------------------------------------------------------------------
 
 const PROBES: Probe[] = [
-  {
-    table: "push_subscription",
-    parents: async (tx, co, scope) => {
-      const userId = `cross-push-${randomUUID()}`;
-      setParent(scope, "user", co, userId);
-      await tx.insert(user).values({
-        id: userId,
-        name: "cross",
-        email: `${userId}@test.local`,
-        emailVerified: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-    },
-    seedManagementCompany: () => DEV_MC,
-    insert: async (tx, co, ctx) => {
-      const endpoint = `https://push.test/cross/${randomUUID()}`;
-      await tx.insert(pushSubscriptions).values({
-        copropertyId: co,
-        userId: parentOf(ctx.scope, "user", co),
-        endpoint,
-        p256dh: "p256dh",
-        auth: "auth",
-      });
-      return sql`endpoint = ${endpoint}`;
-    },
-    mutate: sql`auth = 'pwned'`,
-    cleanup: async (tx, co, scope) => {
-      await tx.execute(sql`delete from push_subscription where user_id like 'cross-push-%'`);
-      // The probe's own user goes by id, after its subscriptions. A pattern delete would also remove B's user while
-      // B's subscription still references it.
-      const userId = findParent(scope, "user", co);
-      if (userId) await tx.execute(sql`delete from "user" where id = ${userId}`);
-    },
-  },
-  {
-    table: "coproperty_management",
-    parents: async () => {},
-    // A is linked through the dev management company. B is linked through MC_OTHER. The attack writes a link to B
-    // through A's own management company.
-    seedManagementCompany: (co) => (co === B ? MC_OTHER : DEV_MC),
-    insert: async (tx, co, ctx) => {
-      // The id is generated here, not read back with RETURNING (see affected()).
-      const id = randomUUID();
-      await tx.insert(copropertyManagements).values({
-        id,
-        managementCompanyId: ctx.managementCompanyId,
-        copropertyId: co,
-        status: "TERMINATED",
-        endedAt: new Date(),
-      });
-      if (!ctx.attack) {
-        setParent(ctx.scope, "link", co, id);
-        setParent(ctx.scope, "link-mc", co, ctx.managementCompanyId);
-      }
-      return sql`id = ${id}`;
-    },
-    mutate: sql`status = 'SUSPENDED'`,
-    cleanup: async (tx, co, scope) => {
-      const link = findParent(scope, "link", co);
-      if (!link) return;
-      // The owner write policy of coproperty_management keys on the management company, so set it for the delete.
-      await tx.execute(sql`select set_config('app.management_company_id', ${parentOf(scope, "link-mc", co)}, true)`);
-      await tx.execute(sql`delete from coproperty_management where id = ${link}::uuid`);
-    },
-  },
-  {
-    table: "edge_event",
-    parents: async (tx, co, scope) => {
-      const device = await tx
-        .insert(edgeDevices)
-        .values({ copropertyId: co, name: `cross-${randomUUID()}` })
-        .returning({ id: edgeDevices.id });
-      setParent(scope, "device", co, firstId(device));
-    },
-    seedManagementCompany: () => DEV_MC,
-    insert: async (tx, co, ctx) => {
-      const eventId = randomUUID();
-      await tx.insert(edgeEvents).values({
-        copropertyId: co,
-        deviceId: parentOf(ctx.scope, "device", co),
-        eventId,
-        kind: "person",
-        label: "cross",
-        score: "0.900",
-        occurredAt: new Date(),
-      });
-      return sql`event_id = ${eventId}`;
-    },
-    mutate: sql`label = 'pwned'`,
-    cleanup: async (tx) => {
-      await tx.execute(sql`delete from edge_event where label = 'cross'`);
-      await tx.execute(sql`delete from edge_device where name like 'cross-%'`);
-    },
-  },
-  {
-    table: "coefficient_value",
-    parents: async (tx, co, scope) => {
-      const version = await tx
-        .insert(coefficientVersions)
-        .values({
-          copropertyId: co,
-          countryCode: "CO",
-          // Unique per coproperty and not reused across runs, since draft versions are kept.
-          version: 1 + Math.floor(Math.random() * 1_000_000_000),
-          validFrom: "2026-01-01",
-          status: "draft",
-        })
-        .returning({ id: coefficientVersions.id });
-      setParent(scope, "version", co, firstId(version));
-      for (const [kind, code] of [
-        ["unit", "u"],
-        ["spare-unit", "s"],
-      ] as const) {
-        const unit = await tx
-          .insert(units)
-          .values({
-            copropertyId: co,
-            countryCode: "CO",
-            unitCode: `cross-${code}-${randomUUID().slice(0, 8)}`,
-            unitType: "apartamento",
-            kindCode: "apartamento",
-          })
-          .returning({ id: units.id });
-        setParent(scope, kind, co, firstId(unit));
-      }
-    },
-    seedManagementCompany: () => DEV_MC,
-    insert: async (tx, co, ctx) => {
-      // The attack carries A's draft version, which tenant A can see, with B's coproperty_id and a spare unit of B.
-      // coefficient_value_immutable (RN-3) looks the version up under the caller's RLS, so it passes for A's version.
-      // The refusal therefore comes from this table's WITH CHECK, not from the trigger (a B version would be hidden
-      // from A and the trigger would refuse first, which proves nothing about the policy).
-      const versionId = ctx.attack ? parentOf(ctx.scope, "version", A) : parentOf(ctx.scope, "version", co);
-      const unitId = ctx.attack ? parentOf(ctx.scope, "spare-unit", co) : parentOf(ctx.scope, "unit", co);
-      await tx.insert(coefficientValues).values({ versionId, unitId, copropertyId: co, value: "0.500000" });
-      return sql`version_id = ${versionId} and unit_id = ${unitId}`;
-    },
-    mutate: sql`value = 0.900000`,
-    cleanup: async (tx, co, scope) => {
-      const version = findParent(scope, "version", co);
-      if (version) {
-        await tx.execute(sql`delete from coefficient_value where version_id = ${version}::uuid`);
-        await tx.execute(sql`delete from coefficient_version where id = ${version}::uuid`);
-      }
-      for (const kind of ["unit", "spare-unit"]) {
-        const unit = findParent(scope, kind, co);
-        if (unit) await tx.execute(sql`delete from unit where id = ${unit}::uuid`);
-      }
-    },
-  },
-  {
-    table: "approval_vote",
-    parents: async (tx, co, scope) => {
-      const id = `cross-appr-${randomUUID().slice(0, 8)}`;
-      await tx.insert(approval).values({
-        id,
-        copropertyId: co,
-        title: "cross",
-        quorum: "double",
-        votesRequired: 1,
-        moduleRef: "M36",
-      });
-      setParent(scope, "approval", co, id);
-    },
-    seedManagementCompany: () => DEV_MC,
-    insert: async (tx, co, ctx) => {
-      const voter = `cross-voter-${randomUUID()}`;
-      await tx.insert(approvalVote).values({
-        copropertyId: co,
-        approvalId: parentOf(ctx.scope, "approval", co),
-        voterUserId: voter,
-      });
-      return sql`voter_user_id = ${voter}`;
-    },
-    mutate: sql`voter_user_id = 'pwned'`,
-    cleanup: async (tx) => {
-      await tx.execute(sql`delete from approval_vote where approval_id like 'cross-appr-%'`);
-      await tx.execute(sql`delete from approval where id like 'cross-appr-%'`);
-    },
-  },
-  {
-    table: "access_audit_log",
-    parents: async () => {},
-    seedManagementCompany: () => DEV_MC,
-    insert: async (tx, co) => {
-      const id = randomUUID();
-      await tx
-        .insert(accessAuditLog)
-        .values({ id, userId: `cross-${randomUUID()}`, copropertyId: co, action: "coproperty.switch", countryCode: "CO" });
-      return sql`id = ${id}`;
-    },
-    mutate: sql`ip_address = '0.0.0.0'`,
-    // No cleanup: the table is append-only, so its rows stay in the test database.
-  },
+	{
+		table: "push_subscription",
+		parents: async (tx, co, scope) => {
+			const userId = `cross-push-${randomUUID()}`;
+			setParent(scope, "user", co, userId);
+			await tx.insert(user).values({
+				id: userId,
+				name: "cross",
+				email: `${userId}@test.local`,
+				emailVerified: false,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			});
+		},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co, ctx) => {
+			const endpoint = `https://push.test/cross/${randomUUID()}`;
+			await tx.insert(pushSubscriptions).values({
+				copropertyId: co,
+				userId: parentOf(ctx.scope, "user", co),
+				endpoint,
+				p256dh: "p256dh",
+				auth: "auth",
+			});
+			return sql`endpoint = ${endpoint}`;
+		},
+		mutate: sql`auth = 'pwned'`,
+		cleanup: async (tx, co, scope) => {
+			await tx.execute(
+				sql`delete from push_subscription where user_id like 'cross-push-%'`,
+			);
+			// The probe's own user goes by id, after its subscriptions. A pattern delete would also remove B's user while
+			// B's subscription still references it.
+			const userId = findParent(scope, "user", co);
+			if (userId)
+				await tx.execute(sql`delete from "user" where id = ${userId}`);
+		},
+	},
+	{
+		table: "coproperty_management",
+		parents: async () => {},
+		// A is linked through the dev management company. B is linked through MC_OTHER. The attack writes a link to B
+		// through A's own management company.
+		seedManagementCompany: (co) => (co === B ? MC_OTHER : DEV_MC),
+		insert: async (tx, co, ctx) => {
+			// The id is generated here, not read back with RETURNING (see affected()).
+			const id = randomUUID();
+			await tx.insert(copropertyManagements).values({
+				id,
+				managementCompanyId: ctx.managementCompanyId,
+				copropertyId: co,
+				status: "TERMINATED",
+				endedAt: new Date(),
+			});
+			if (!ctx.attack) {
+				setParent(ctx.scope, "link", co, id);
+				setParent(ctx.scope, "link-mc", co, ctx.managementCompanyId);
+			}
+			return sql`id = ${id}`;
+		},
+		mutate: sql`status = 'SUSPENDED'`,
+		cleanup: async (tx, co, scope) => {
+			const link = findParent(scope, "link", co);
+			if (!link) return;
+			// The owner write policy of coproperty_management keys on the management company, so set it for the delete.
+			await tx.execute(
+				sql`select set_config('app.management_company_id', ${parentOf(scope, "link-mc", co)}, true)`,
+			);
+			await tx.execute(
+				sql`delete from coproperty_management where id = ${link}::uuid`,
+			);
+		},
+	},
+	{
+		table: "edge_event",
+		parents: async (tx, co, scope) => {
+			const device = await tx
+				.insert(edgeDevices)
+				.values({ copropertyId: co, name: `cross-${randomUUID()}` })
+				.returning({ id: edgeDevices.id });
+			setParent(scope, "device", co, firstId(device));
+		},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co, ctx) => {
+			const eventId = randomUUID();
+			await tx.insert(edgeEvents).values({
+				copropertyId: co,
+				deviceId: parentOf(ctx.scope, "device", co),
+				eventId,
+				kind: "person",
+				label: "cross",
+				score: "0.900",
+				occurredAt: new Date(),
+			});
+			return sql`event_id = ${eventId}`;
+		},
+		mutate: sql`label = 'pwned'`,
+		cleanup: async (tx) => {
+			await tx.execute(sql`delete from edge_event where label = 'cross'`);
+			await tx.execute(sql`delete from edge_device where name like 'cross-%'`);
+		},
+	},
+	{
+		table: "coefficient_value",
+		parents: async (tx, co, scope) => {
+			const version = await tx
+				.insert(coefficientVersions)
+				.values({
+					copropertyId: co,
+					countryCode: "CO",
+					// Unique per coproperty and not reused across runs, since draft versions are kept.
+					version: 1 + Math.floor(Math.random() * 1_000_000_000),
+					validFrom: "2026-01-01",
+					status: "draft",
+				})
+				.returning({ id: coefficientVersions.id });
+			setParent(scope, "version", co, firstId(version));
+			for (const [kind, code] of [
+				["unit", "u"],
+				["spare-unit", "s"],
+			] as const) {
+				const unit = await tx
+					.insert(units)
+					.values({
+						copropertyId: co,
+						countryCode: "CO",
+						unitCode: `cross-${code}-${randomUUID().slice(0, 8)}`,
+						unitType: "apartamento",
+						kindCode: "apartamento",
+					})
+					.returning({ id: units.id });
+				setParent(scope, kind, co, firstId(unit));
+			}
+		},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co, ctx) => {
+			// The attack carries A's draft version, which tenant A can see, with B's coproperty_id and a spare unit of B.
+			// coefficient_value_immutable (RN-3) looks the version up under the caller's RLS, so it passes for A's version.
+			// The refusal therefore comes from this table's WITH CHECK, not from the trigger (a B version would be hidden
+			// from A and the trigger would refuse first, which proves nothing about the policy).
+			const versionId = ctx.attack
+				? parentOf(ctx.scope, "version", A)
+				: parentOf(ctx.scope, "version", co);
+			const unitId = ctx.attack
+				? parentOf(ctx.scope, "spare-unit", co)
+				: parentOf(ctx.scope, "unit", co);
+			await tx
+				.insert(coefficientValues)
+				.values({ versionId, unitId, copropertyId: co, value: "0.500000" });
+			return sql`version_id = ${versionId} and unit_id = ${unitId}`;
+		},
+		mutate: sql`value = 0.900000`,
+		cleanup: async (tx, co, scope) => {
+			const version = findParent(scope, "version", co);
+			if (version) {
+				await tx.execute(
+					sql`delete from coefficient_value where version_id = ${version}::uuid`,
+				);
+				await tx.execute(
+					sql`delete from coefficient_version where id = ${version}::uuid`,
+				);
+			}
+			for (const kind of ["unit", "spare-unit"]) {
+				const unit = findParent(scope, kind, co);
+				if (unit)
+					await tx.execute(sql`delete from unit where id = ${unit}::uuid`);
+			}
+		},
+	},
+	{
+		table: "approval_consumption",
+		parents: async (tx, co, scope) => {
+			const id = `cross-appr-${randomUUID().slice(0, 8)}`;
+			await tx.insert(approval).values({
+				id,
+				copropertyId: co,
+				title: "cross consumption",
+				quorum: "double",
+				votesRequired: 1,
+				moduleRef: "M36",
+				status: "approved",
+				subjectType: "document_asset",
+				subjectId: id,
+			});
+			setParent(scope, "approval", co, id);
+		},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co, ctx) => {
+			const consumer = `cross-consumer-${randomUUID()}`;
+			const approvalId = parentOf(ctx.scope, "approval", co);
+			await tx.execute(sql`
+        insert into approval_consumption (coproperty_id, approval_id, subject_type, subject_id, consumed_by)
+        values (${co}::uuid, ${approvalId}, 'document_asset', ${approvalId}, ${consumer})`);
+			return sql`consumed_by = ${consumer}`;
+		},
+		mutate: sql`consumed_by = 'pwned'`,
+		cleanup: async (tx) => {
+			// Only the consumption rows: the approval itself is deleted by the approval_vote probe, which runs after this one
+			// and first removes the votes that reference it (approval_vote_approval_fk).
+			await tx.execute(
+				sql`delete from approval_consumption where approval_id like 'cross-appr-%'`,
+			);
+		},
+	},
+	{
+		table: "approval_vote",
+		parents: async (tx, co, scope) => {
+			const id = `cross-appr-${randomUUID().slice(0, 8)}`;
+			await tx.insert(approval).values({
+				id,
+				copropertyId: co,
+				title: "cross",
+				quorum: "double",
+				votesRequired: 1,
+				moduleRef: "M36",
+			});
+			setParent(scope, "approval", co, id);
+		},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co, ctx) => {
+			const voter = `cross-voter-${randomUUID()}`;
+			await tx.insert(approvalVote).values({
+				copropertyId: co,
+				approvalId: parentOf(ctx.scope, "approval", co),
+				voterUserId: voter,
+			});
+			return sql`voter_user_id = ${voter}`;
+		},
+		mutate: sql`voter_user_id = 'pwned'`,
+		cleanup: async (tx) => {
+			await tx.execute(
+				sql`delete from approval_vote where approval_id like 'cross-appr-%'`,
+			);
+			await tx.execute(sql`delete from approval where id like 'cross-appr-%'`);
+		},
+	},
+	{
+		table: "access_audit_log",
+		parents: async () => {},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co) => {
+			const id = randomUUID();
+			await tx.insert(accessAuditLog).values({
+				id,
+				userId: `cross-${randomUUID()}`,
+				copropertyId: co,
+				action: "coproperty.switch",
+				countryCode: "CO",
+			});
+			return sql`id = ${id}`;
+		},
+		mutate: sql`ip_address = '0.0.0.0'`,
+		// No cleanup: the table is append-only, so its rows stay in the test database.
+	},
+	{
+		table: "announcement",
+		parents: async () => {},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co) => {
+			const key = `cross-ann-${randomUUID()}`;
+			await tx.insert(announcement).values({
+				copropertyId: co,
+				layer: "informativo",
+				title: "cross",
+				body: "cross",
+				audience: sql`${JSON.stringify({ kind: "conjunto" })}::text::jsonb`,
+				createdBy: `cross-${randomUUID()}`,
+				idempotencyKey: key,
+				requestFingerprint: key,
+			});
+			return sql`idempotency_key = ${key}`;
+		},
+		mutate: sql`title = 'pwned'`,
+		cleanup: async (tx) => {
+			await tx.execute(sql`delete from announcement where title = 'cross'`);
+		},
+	},
+	{
+		table: "processed_event",
+		parents: async () => {},
+		seedManagementCompany: () => DEV_MC,
+		insert: async (tx, co) => {
+			const consumer = `cross-consumer-${randomUUID()}`;
+			await tx
+				.insert(processedEvent)
+				.values({ consumer, eventId: randomUUID(), copropertyId: co });
+			return sql`consumer = ${consumer}`;
+		},
+		mutate: sql`consumer = 'pwned'`,
+		cleanup: async (tx) => {
+			await tx.execute(
+				sql`delete from processed_event where consumer like 'cross-consumer-%'`,
+			);
+		},
+	},
 ];
 
 /**
@@ -262,18 +364,18 @@ const PROBES: Probe[] = [
  * table must be probed (PROBED_TABLES) or be in GENERIC_COVERAGE_ALLOW.
  */
 const SEEDED_TABLES = [
-  "unit",
-  "membership_invitation",
-  "event_store",
-  "push_subscription",
-  "coproperty_management",
-  "edge_event",
-  "edge_device",
-  "coefficient_value",
-  "coefficient_version",
-  "approval_vote",
-  "approval",
-  "access_audit_log",
+	"unit",
+	"membership_invitation",
+	"event_store",
+	"push_subscription",
+	"coproperty_management",
+	"edge_event",
+	"edge_device",
+	"coefficient_value",
+	"coefficient_version",
+	"approval_vote",
+	"approval",
+	"access_audit_log",
 ];
 
 /**
@@ -281,177 +383,276 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
-  agent_mandates: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
-  ai_runs: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
-  approval_requests: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
-  kill_switch: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
-  tool_calls: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
-  platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
+	payment_intents:
+		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100).",
+	document_access_log:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	document_approval_use:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	document_asset:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	document_download_grant:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	document_folder:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	document_publication:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	document_signature_request:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	document_version:
+		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	fraud_assessment:
+		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
+	fraud_audit_event:
+		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
+	fraud_council_consumption:
+		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
+	fraud_hold:
+		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
+	bid_opening_index:
+		"not seeded here. Owner-only by policy (current_user), no app grant; checked in vendor-bid-integrity.test.ts and vendor-bid-integrity-catalog.test.ts (M43 integrity index).",
+	vendor_bid_integrity_alerts:
+		"not seeded here. Written by the integrity job in the owner scope; checked in vendor-bid-integrity.test.ts (M43 alerts), no app grant.",
+	bid_opening_approvals:
+		"not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
+	bid_openings:
+		"not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
+	vendor_bids:
+		"not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 sealed bids), not verified here.",
+	vendor_invitations:
+		"not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
+	platform_support_session:
+		"covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
 };
 
-describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {
-  let unitA = "";
-  let unitB = "";
-  let inviteA = "";
-  let inviteB = "";
-  let streamA = "";
-  let streamB = "";
+describe.skipIf(!DB_TESTS)(
+	"G-TENANT 5: tenant A never reads, writes or moves tenant B",
+	() => {
+		let unitA = "";
+		let unitB = "";
+		let inviteA = "";
+		let inviteB = "";
+		let streamA = "";
+		let streamB = "";
 
-  beforeAll(async () => {
-    await ensureTenantFixtures();
+		beforeAll(async () => {
+			await ensureTenantFixtures();
 
-    // M1: one unit per coproperty.
-    unitA = randomUUID();
-    unitB = randomUUID();
-    await ownerTx(A, (tx) =>
-      tx.insert(units).values({ id: unitA, copropertyId: A, countryCode: "CO", unitCode: `A-${unitA.slice(0, 8)}`, unitType: "apartamento", kindCode: "apartamento" }),
-    );
-    await ownerTx(B, (tx) =>
-      tx.insert(units).values({ id: unitB, copropertyId: B, countryCode: "CO", unitCode: `B-${unitB.slice(0, 8)}`, unitType: "apartamento", kindCode: "apartamento" }),
-    );
+			// M1: one unit per coproperty.
+			unitA = randomUUID();
+			unitB = randomUUID();
+			await ownerTx(A, (tx) =>
+				tx.insert(units).values({
+					id: unitA,
+					copropertyId: A,
+					countryCode: "CO",
+					unitCode: `A-${unitA.slice(0, 8)}`,
+					unitType: "apartamento",
+					kindCode: "apartamento",
+				}),
+			);
+			await ownerTx(B, (tx) =>
+				tx.insert(units).values({
+					id: unitB,
+					copropertyId: B,
+					countryCode: "CO",
+					unitCode: `B-${unitB.slice(0, 8)}`,
+					unitType: "apartamento",
+					kindCode: "apartamento",
+				}),
+			);
 
-    // M2: a pending invitation in each coproperty.
-    for (const co of [A, B]) {
-      const id = randomUUID();
-      await ownerTx(co, (tx) =>
-        tx.insert(membershipInvitations).values({
-          id,
-          copropertyId: co,
-          managementCompanyId: DEV_MC,
-          email: `cross-${id.slice(0, 8)}@test.local`,
-          roles: ["residente"],
-          tokenHash: `cross-${randomUUID()}`,
-          status: "pending",
-          expiresAt: new Date(Date.now() + 86_400_000),
-          createdBy: DEV_USER_ALPHA,
-        }),
-      );
-      if (co === A) inviteA = id;
-      else inviteB = id;
-    }
+			// M2: a pending invitation in each coproperty.
+			for (const co of [A, B]) {
+				const id = randomUUID();
+				await ownerTx(co, (tx) =>
+					tx.insert(membershipInvitations).values({
+						id,
+						copropertyId: co,
+						managementCompanyId: DEV_MC,
+						email: `cross-${id.slice(0, 8)}@test.local`,
+						roles: ["residente"],
+						tokenHash: `cross-${randomUUID()}`,
+						status: "pending",
+						expiresAt: new Date(Date.now() + 86_400_000),
+						createdBy: DEV_USER_ALPHA,
+					}),
+				);
+				if (co === A) inviteA = id;
+				else inviteB = id;
+			}
 
-    // event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
-    streamA = `cross-a-${randomUUID()}`;
-    streamB = `cross-b-${randomUUID()}`;
-    for (const [co, stream] of [
-      [A, streamA],
-      [B, streamB],
-    ] as const) {
-      await ownerTx(co, (tx) =>
-        tx.insert(eventStore).values({
-          copropertyId: co,
-          countryCode: "CO",
-          streamId: stream,
-          streamVersion: 1,
-          type: "test.cross.tenant.v1",
-          payload: { probe: true },
-        }),
-      );
-    }
-  });
+			// event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
+			streamA = `cross-a-${randomUUID()}`;
+			streamB = `cross-b-${randomUUID()}`;
+			for (const [co, stream] of [
+				[A, streamA],
+				[B, streamB],
+			] as const) {
+				await ownerTx(co, (tx) =>
+					tx.insert(eventStore).values({
+						copropertyId: co,
+						countryCode: "CO",
+						streamId: stream,
+						streamVersion: 1,
+						type: "test.cross.tenant.v1",
+						payload: { probe: true },
+					}),
+				);
+			}
+		});
 
-  test("M1 units: tenant A reads, updates and deletes none of B's units", async () => {
-    const seen = await asTenantA((tx) => tx.execute(sql`select id from "unit" where id = ${unitB}`));
-    expect(rowCount(seen)).toBe(0);
+		test("M1 units: tenant A reads, updates and deletes none of B's units", async () => {
+			const seen = await asTenantA((tx) =>
+				tx.execute(sql`select id from "unit" where id = ${unitB}`),
+			);
+			expect(rowCount(seen)).toBe(0);
 
-    const moved = await asTenantA((tx) => tx.execute(sql`update "unit" set unit_code = 'pwned' where id = ${unitB}`));
-    expect(affected(moved)).toBe(0);
-  });
+			const moved = await asTenantA((tx) =>
+				tx.execute(
+					sql`update "unit" set unit_code = 'pwned' where id = ${unitB}`,
+				),
+			);
+			expect(affected(moved)).toBe(0);
+		});
 
-  test("M1 units: tenant A cannot insert a unit into coproperty B", async () => {
-    const attempted = await attempt((tx) =>
-      tx
-        .insert(units)
-        .values({ copropertyId: B, countryCode: "CO", unitCode: `X-${randomUUID().slice(0, 8)}`, unitType: "apartamento", kindCode: "apartamento" }),
-    );
-    expect(attempted.ok).toBe(false);
-    if (attempted.ok) return;
-    expect(isRlsRefusal(attempted.error)).toBe(true);
-  });
+		test("M1 units: tenant A cannot insert a unit into coproperty B", async () => {
+			const attempted = await attempt((tx) =>
+				tx.insert(units).values({
+					copropertyId: B,
+					countryCode: "CO",
+					unitCode: `X-${randomUUID().slice(0, 8)}`,
+					unitType: "apartamento",
+					kindCode: "apartamento",
+				}),
+			);
+			expect(attempted.ok).toBe(false);
+			if (attempted.ok) return;
+			expect(isRlsRefusal(attempted.error)).toBe(true);
+		});
 
-  test("M2 membership_invitation: tenant A cannot read B's invitation by id, and sees its own", async () => {
-    const seenB = await asTenantA((tx) => tx.execute(sql`select id from membership_invitation where id = ${inviteB}`));
-    expect(rowCount(seenB)).toBe(0);
-    const seenA = await asTenantA((tx) => tx.execute(sql`select id from membership_invitation where id = ${inviteA}`));
-    expect(rowCount(seenA)).toBe(1);
-  });
+		test("M2 membership_invitation: tenant A cannot read B's invitation by id, and sees its own", async () => {
+			const seenB = await asTenantA((tx) =>
+				tx.execute(
+					sql`select id from membership_invitation where id = ${inviteB}`,
+				),
+			);
+			expect(rowCount(seenB)).toBe(0);
+			const seenA = await asTenantA((tx) =>
+				tx.execute(
+					sql`select id from membership_invitation where id = ${inviteA}`,
+				),
+			);
+			expect(rowCount(seenA)).toBe(1);
+		});
 
-  test("event_store: tenant A cannot read B's events", async () => {
-    const seen = await asTenantA((tx) =>
-      tx.execute(sql`select stream_id from event_store where stream_id = ${streamB}`),
-    );
-    expect(rowCount(seen)).toBe(0);
-    const own = await asTenantA((tx) =>
-      tx.execute(sql`select stream_id from event_store where stream_id = ${streamA}`),
-    );
-    expect(rowCount(own)).toBe(1);
-  });
+		test("event_store: tenant A cannot read B's events", async () => {
+			const seen = await asTenantA((tx) =>
+				tx.execute(
+					sql`select stream_id from event_store where stream_id = ${streamB}`,
+				),
+			);
+			expect(rowCount(seen)).toBe(0);
+			const own = await asTenantA((tx) =>
+				tx.execute(
+					sql`select stream_id from event_store where stream_id = ${streamA}`,
+				),
+			);
+			expect(rowCount(own)).toBe(1);
+		});
 
-  test("coverage: every tenant table holds rows for A and for B, or is allow-listed with a reason", async () => {
-    const tables = await tenantTables();
-    const uncovered: string[] = [];
-    for (const table of tables) {
-      const reason = GENERIC_COVERAGE_ALLOW[table];
-      if (reason !== undefined) {
-        expect(reason.trim().length).toBeGreaterThan(0);
-        continue;
-      }
-      // A probed table is covered by its probe file, which seeds it and asserts on it there.
-      if (PROBED_TABLES.includes(table)) continue;
-      const a = await ownerRowCount(A, table);
-      const b = await ownerRowCount(B, table);
-      if (a === 0 || b === 0) uncovered.push(`${table} (A=${a}, B=${b})`);
-    }
-    // A stale entry (table no longer in the schema) fails, so the lists do not rot. A table in both lists fails too.
-    const stale = Object.keys(GENERIC_COVERAGE_ALLOW).filter((t) => !tables.includes(t));
-    const staleProbed = PROBED_TABLES.filter((t) => !tables.includes(t));
-    const probedAndAllowed = PROBED_TABLES.filter((t) => GENERIC_COVERAGE_ALLOW[t] !== undefined);
-    const seededMissing = SEEDED_TABLES.filter((t) => !tables.includes(t));
-    expect({ uncovered, stale, staleProbed, probedAndAllowed, seededMissing }).toEqual({
-      uncovered: [],
-      stale: [],
-      staleProbed: [],
-      probedAndAllowed: [],
-      seededMissing: [],
-    });
-  });
+		test("coverage: every tenant table holds rows for A and for B, or is allow-listed with a reason", async () => {
+			const tables = await tenantTables();
+			const uncovered: string[] = [];
+			for (const table of tables) {
+				const reason = GENERIC_COVERAGE_ALLOW[table];
+				if (reason !== undefined) {
+					expect(reason.trim().length).toBeGreaterThan(0);
+					continue;
+				}
+				// A probed table is covered by its probe file, which seeds it and asserts on it there.
+				if (PROBED_TABLES.includes(table)) continue;
+				const a = await ownerRowCount(A, table);
+				const b = await ownerRowCount(B, table);
+				if (a === 0 || b === 0) uncovered.push(`${table} (A=${a}, B=${b})`);
+			}
+			// A stale entry (table no longer in the schema) fails, so the lists do not rot. A table in both lists fails too.
+			const stale = Object.keys(GENERIC_COVERAGE_ALLOW).filter(
+				(t) => !tables.includes(t),
+			);
+			const staleProbed = PROBED_TABLES.filter((t) => !tables.includes(t));
+			const probedAndAllowed = PROBED_TABLES.filter(
+				(t) => GENERIC_COVERAGE_ALLOW[t] !== undefined,
+			);
+			const seededMissing = SEEDED_TABLES.filter((t) => !tables.includes(t));
+			expect({
+				uncovered,
+				stale,
+				staleProbed,
+				probedAndAllowed,
+				seededMissing,
+			}).toEqual({
+				uncovered: [],
+				stale: [],
+				staleProbed: [],
+				probedAndAllowed: [],
+				seededMissing: [],
+			});
+		});
 
-  test("every tenant table: tenant A reads none of B's rows", async () => {
-    const leaks: string[] = [];
-    for (const table of await tenantTables()) {
-      const found = await asTenantA((tx) =>
-        tx.execute(sql`select 1 from ${sql.identifier(table)} where coproperty_id = ${B}::uuid limit 1`),
-      ).catch((err: Error) => {
-        // No SELECT grant at all is also a refusal; a table the app role cannot read is not a leak.
-        if (/permission denied/i.test(err.message)) return [];
-        throw err;
-      });
-      if (rowCount(found) > 0) leaks.push(table);
-    }
-    expect(leaks).toEqual([]);
-  });
+		test("every tenant table: tenant A reads none of B's rows", async () => {
+			const leaks: string[] = [];
+			for (const table of await tenantTables()) {
+				const found = await asTenantA((tx) =>
+					tx.execute(
+						sql`select 1 from ${sql.identifier(table)} where coproperty_id = ${B}::uuid limit 1`,
+					),
+				).catch((err: Error) => {
+					// No SELECT grant at all is also a refusal; a table the app role cannot read is not a leak.
+					// Drizzle wraps the driver error: the Postgres message is on err.cause.
+					const cause = (err as Error & { cause?: unknown }).cause;
+					const causeMessage =
+						cause instanceof Error ? cause.message : String(cause ?? "");
+					if (
+						/permission denied/i.test(err.message) ||
+						/permission denied/i.test(causeMessage)
+					)
+						return [];
+					throw err;
+				});
+				if (rowCount(found) > 0) leaks.push(table);
+			}
+			expect(leaks).toEqual([]);
+		});
 
-  test("every tenant table: tenant A cannot move its rows into coproperty B (WITH CHECK)", async () => {
-    const moved: string[] = [];
-    for (const table of await tenantTables()) {
-      // A refusal (WITH CHECK, grant or FK) leaves the rows in A: it is not a move. Only an accepted UPDATE counts.
-      const outcome = await attempt((tx) =>
-        tx.execute(sql`update ${sql.identifier(table)} set coproperty_id = ${B}::uuid where coproperty_id = ${A}::uuid`),
-      );
-      if (outcome.ok && affected(outcome.value) > 0) moved.push(`${table} (${affected(outcome.value)})`);
-    }
-    expect(moved).toEqual([]);
-  });
+		test("every tenant table: tenant A cannot move its rows into coproperty B (WITH CHECK)", async () => {
+			const moved: string[] = [];
+			for (const table of await tenantTables()) {
+				// A refusal (WITH CHECK, grant or FK) leaves the rows in A: it is not a move. Only an accepted UPDATE counts.
+				const outcome = await attempt((tx) =>
+					tx.execute(
+						sql`update ${sql.identifier(table)} set coproperty_id = ${B}::uuid where coproperty_id = ${A}::uuid`,
+					),
+				);
+				if (outcome.ok && affected(outcome.value) > 0)
+					moved.push(`${table} (${affected(outcome.value)})`);
+			}
+			expect(moved).toEqual([]);
+		});
 
-  // Data-driven probes: one describe per table, seeded and cleaned up by defineProbeSuite for these probes only.
-  defineProbeSuite(PROBES, {
-    tables: [
-      "push_subscription",
-      "coproperty_management",
-      "edge_event",
-      "coefficient_value",
-      "approval_vote",
-      "access_audit_log",
-    ],
-  });
-});
+		// Data-driven probes: one describe per table, seeded and cleaned up by defineProbeSuite for these probes only.
+		defineProbeSuite(PROBES, {
+			tables: [
+				"announcement",
+				"processed_event",
+				"push_subscription",
+				"coproperty_management",
+				"edge_event",
+				"coefficient_value",
+				"approval_vote",
+				"approval_consumption",
+				"access_audit_log",
+			],
+		});
+	},
+);

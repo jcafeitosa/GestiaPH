@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./ai": "./src/ai.ts",
     "./council": "./src/council.ts",
     "./governance": "./src/governance.ts",
     "./intranet": "./src/intranet.ts",
     "./vitrine": "./src/vitrine.ts",
     "./finance": "./src/finance.ts",
+    "./ai": "./src/ai.ts",
     "./operations": "./src/operations.ts",
     "./reservations": "./src/reservations.ts",
     "./workforce": "./src/workforce.ts",

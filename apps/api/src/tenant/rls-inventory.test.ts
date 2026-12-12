@@ -21,6 +21,7 @@ import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/store.ts";
 import { resetOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "./dev-store.ts";
+import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
 import { RLS_APP_ROLE, enterOwnerTenantScope, enterUserContext, type DbTx } from "./rls.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -28,11 +29,6 @@ const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 // Tables that must hold rows in the fixtures, so the fail-closed check cannot pass vacuously.
 const FIXTURE_TABLES = ["pqrs", "reservation", "approval"] as const;
 
-// Tables whose policy deliberately exposes some rows without a tenant context. Only those rows are excluded from the
-// fail-closed counts; the rest of the table must still read as empty. kill_switch: global rows (coproperty_id null,
-// migration 0093) are visible to every tenant by design, and only the gestiaph_platform role writes them. The exclusion
-// applies to the app role without context only; the owner's unscoped check counts every row.
-const GLOBAL_ROW_PREDICATES: Record<string, string> = { kill_switch: "scope = 'global'" };
 
 type InventoryRow = { table_name: string; rls_enabled: boolean; policy_count: number };
 
@@ -51,7 +47,9 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
         join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)`);
-    const unforced = rows.filter((r) => r.forced !== true).map((r) => r.table_name);
+    const unforced = rows
+      .filter((r) => r.forced !== true && !(r.table_name in NO_RLS_TENANT_TABLES))
+      .map((r) => r.table_name);
     if (unforced.length > 0) throw new Error(`tenant tables without FORCE ROW LEVEL SECURITY: ${unforced.join(", ")}`);
     expect(rows.length).toBeGreaterThan(0);
   });
@@ -65,13 +63,26 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
       throw new Error(`tenant tables without RLS or without a policy: ${offenders.join("; ")}`);
     }
   });
+
+  test("tables exempt from RLS (NO_RLS_TENANT_TABLES) exist, have RLS off and no policy", async () => {
+    for (const table of Object.keys(NO_RLS_TENANT_TABLES)) {
+      const [row] = await db.execute<{ rls: boolean; policies: number }>(sql`
+        select c.relrowsecurity as rls,
+               (select count(*)::int from pg_policies p
+                 where p.schemaname = 'public' and p.tablename = c.relname) as policies
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relkind = 'r' and c.relname = ${table}`);
+      expect(row, `${table} is listed in NO_RLS_TENANT_TABLES but does not exist`).toBeDefined();
+      expect(row?.rls, `${table} has RLS enabled; remove it from NO_RLS_TENANT_TABLES`).toBe(false);
+      expect(row?.policies, `${table} has a policy; remove it from NO_RLS_TENANT_TABLES`).toBe(0);
+    }
+  });
 });
 
 // Public tables whose policy is USING (true) or WITH CHECK (true) on purpose. Each entry needs a reason. An entry whose
 // table no longer has such a policy fails (stale), so the list cannot rot.
 const TRUE_POLICY_ALLOW: Record<string, string> = {
-  kill_switch_audit:
-    "append-only audit of the global kill switch, written only by the gestiaph_platform role (migration 0093, policy kill_switch_audit_platform TO gestiaph_platform). No coproperty_id, and no tenant role has a grant on it.",
   jurisdiction_rule:
     "global reference data (jurisdiction rules), no coproperty_id and no tenant rows. gestiaph_app has SELECT only (grant in 0003), and the policy jurisdiction_rule_app_read (0015) is USING (true). No write grant.",
 };
@@ -80,6 +91,13 @@ const TRUE_POLICY_ALLOW: Record<string, string> = {
 // not see them. Migration 0001_tenant_rls.sql enabled RLS on them without FORCE; migration
 // 0084_coproperty_management_link_birth.sql forces them, so the owner is subject to their policies too.
 const ROOT_TENANT_TABLES = ["coproperties", "management_companies"] as const;
+
+// Tenant tables the owner reads without a coproperty scope on purpose. Each entry needs a reason.
+// bid_opening_index: the integrity job's enumeration (CISO review 3, migration 0092). Ids only (coproperty_id, id,
+// created_at); the policy admits the owner by current_user, never by a setting, and the app role has no grant.
+const OWNER_ENUMERATION_ALLOW: Record<string, string> = {
+  bid_opening_index: "owner-readable by design: coproperty ids of openings, nothing else. See migration 0092 and the M43 spec §9.",
+};
 
 describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
   test("every tenant table has a write policy (ALL, INSERT or UPDATE) with a WITH CHECK clause", async () => {
@@ -94,7 +112,9 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)
        order by 1`);
     expect(rows.length).toBeGreaterThan(0);
-    const offenders = rows.filter((r) => Number(r.write_checks) < 1).map((r) => r.table_name);
+    const offenders = rows
+      .filter((r) => Number(r.write_checks) < 1 && !(r.table_name in NO_RLS_TENANT_TABLES))
+      .map((r) => r.table_name);
     if (offenders.length > 0) {
       throw new Error(`tenant tables without a write policy that has WITH CHECK: ${offenders.join(", ")}`);
     }
@@ -175,9 +195,10 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
       console.warn("[G-TENANT] connection role is a superuser: FORCE RLS does not apply to it, unscoped check skipped");
     } else {
       const unscopedOwner = new Map<string, number>();
-      // No global-row exclusion here: the owner (no role switch, no context) must see zero rows in every table.
       for (const table of tables) unscopedOwner.set(table, await countRows(db, table));
-      const ownerLeaks = tables.filter((table) => (unscopedOwner.get(table) ?? 0) !== 0);
+      const ownerLeaks = tables.filter(
+        (table) => (unscopedOwner.get(table) ?? 0) !== 0 && !Object.hasOwn(OWNER_ENUMERATION_ALLOW, table),
+      );
       if (ownerLeaks.length > 0) {
         throw new Error(`rows visible to the owner without tenant scope (FORCE RLS missing): ${ownerLeaks.join(", ")}`);
       }
@@ -204,7 +225,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
           table,
           await db.transaction(async (tx) => {
             await enterUserContext(tx, DEV_USER_ALPHA);
-            return countRows(tx, table, true);
+            return countRows(tx, table);
           }),
         );
       } catch (err) {
@@ -257,6 +278,10 @@ const EXTRA_TENANT_TABLES = ["coproperties"];
 
 // Legitimate raw access. Every entry needs a reason; a stale entry (no longer flagged) fails the test.
 const ALLOWLIST: Record<string, string> = {
+  "modules/procurement/vendor-bid-integrity.ts":
+    "M43 integrity audit (CEO condition 2). Reads bid_openings with vendor_bids.bid_commitment, which gestiaph_app cannot select, so it runs on the owner connection in a transaction that sets the coproperty scope (verifyCoproperty). Run as a CLI or a scheduled job, never from a request handler.",
+  "modules/procurement/vendor-bid-integrity-job.ts":
+    "M43 daily integrity job (CISO review 2 and 3). The owner connection enumerates the coproperties through vendor_bid_integrity_coproperties() (ids only) and persists the divergences into vendor_bid_integrity_alerts inside enterOwnerTenantScope. Never run from a request handler; the job is not started yet (spec M43 §9).",
   "tenant/owner-write.ts":
     "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":
@@ -304,7 +329,7 @@ function schemaImports(source: string): Set<string> {
   const names = new Set<string>();
   const importRe = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*db\/schema(?:\.ts)?["']/g;
   for (const match of source.matchAll(importRe)) {
-    for (const raw of match[1]!.split(",")) {
+    for (const raw of (match[1] ?? "").split(",")) {
       const name = raw.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim();
       if (name) names.add(name);
     }
@@ -330,6 +355,51 @@ function scanForRawTenantAccess(): Finding[] {
   }
   return findings;
 }
+
+describe.skipIf(!DB_TESTS)("G-TENANT 1b: event_store_pending_tenant holds only ids and an identity sequence", () => {
+  // The table has no RLS (NO_RLS_TENANT_TABLES) and so is the one place where a stray column could leak data unnoticed.
+  // Any new column, a timestamp included, must be a deliberate change to this test.
+  test("the columns are exactly coproperty_id and pending_seq (order irrelevant)", async () => {
+    const rows = await db.execute<{ column_name: string }>(sql`
+      select column_name
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'event_store_pending_tenant'`);
+    const names = rows.map((r) => r.column_name).sort();
+    expect(names).toEqual(["coproperty_id", "pending_seq"]);
+  });
+});
+
+describe.skipIf(!DB_TESTS)("G-TENANT 1c: event_store_tenant_lock is owner only", () => {
+  // The lock table has no RLS (NO_RLS_TENANT_TABLES). Its only content is the row lock key, so it must have exactly one
+  // column, and no privilege at all for PUBLIC or the app role (not even SELECT). Otherwise a tenant session could lock
+  // or observe another tenant's row.
+  test("the columns are exactly coproperty_id (order irrelevant)", async () => {
+    const rows = await db.execute<{ column_name: string }>(sql`
+      select column_name
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'event_store_tenant_lock'`);
+    const names = rows.map((r) => r.column_name).sort();
+    expect(names).toEqual(["coproperty_id"]);
+  });
+
+  test(`${RLS_APP_ROLE} and PUBLIC have no privilege on the lock table, of any kind`, async () => {
+    const rows = await db.execute<Record<string, boolean>>(sql`
+      select has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'SELECT') as app_select,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'INSERT') as app_insert,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'UPDATE') as app_update,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'DELETE') as app_delete,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'TRUNCATE') as app_truncate,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'REFERENCES') as app_references,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'TRIGGER') as app_trigger,
+             has_table_privilege('public', 'event_store_tenant_lock', 'SELECT') as pub_select,
+             has_table_privilege('public', 'event_store_tenant_lock', 'UPDATE') as pub_update`);
+    const row = rows[0];
+    expect(row).toBeDefined();
+    for (const [name, granted] of Object.entries(row ?? {})) {
+      expect(granted, `${name} must be false`).toBe(false);
+    }
+  });
+});
 
 describe("G-TENANT 4: static guard against raw db access to tenant tables", () => {
   test("tenant table set is derived from schema.ts and includes the fixture tables", () => {
@@ -374,6 +444,11 @@ describe("G-TENANT 4: static guard against raw db access to tenant tables", () =
 type Queryable = Pick<DbTx, "execute">;
 
 async function tenantTableInventory(): Promise<InventoryRow[]> {
+  const rows = await tenantTableRows();
+  return rows.filter((r) => !(r.table_name in NO_RLS_TENANT_TABLES));
+}
+
+async function tenantTableRows(): Promise<InventoryRow[]> {
   const rows = await db.execute(sql`
     select c.relname as table_name,
            c.relrowsecurity as rls_enabled,
@@ -389,10 +464,8 @@ async function tenantTableInventory(): Promise<InventoryRow[]> {
   return rows as InventoryRow[];
 }
 
-async function countRows(q: Queryable, table: string, excludeGlobal = false): Promise<number> {
-  const predicate = excludeGlobal && GLOBAL_ROW_PREDICATES[table] ? sql.raw(GLOBAL_ROW_PREDICATES[table]) : null;
-  const where = predicate ? sql` where not (${predicate})` : sql``;
-  const [row] = await q.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)}${where}`);
+async function countRows(q: Queryable, table: string): Promise<number> {
+  const [row] = await q.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)}`);
   return row?.n ?? 0;
 }
 
