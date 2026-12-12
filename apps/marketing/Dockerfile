@@ -1,15 +1,21 @@
 FROM oven/bun:1.4.5-alpine AS build
 WORKDIR /repo
-# The Astro config requires the public site origin at build time (canonical URLs).
-ARG PUBLIC_SITE_URL=http://localhost:4321
-ARG PUBLIC_APP_URL=http://localhost:8080
+# The public site origin and app origin are required at build time for production (canonical URLs,
+# sitemap, portal links). No localhost defaults here: a production build without them fails below.
+ARG PUBLIC_SITE_URL=
+ARG PUBLIC_APP_URL=
 ARG PUBLIC_API_URL=
 # `production` enables indexing; anything else serves noindex headers and a Disallow-all robots.txt.
 ARG PUBLIC_ENVIRONMENT=development
+# Self-hosted analytics (Umami). Both empty = no tracker and no extra CSP origin.
+ARG PUBLIC_ANALYTICS_URL=
+ARG PUBLIC_ANALYTICS_WEBSITE_ID=
 ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 ENV PUBLIC_APP_URL=${PUBLIC_APP_URL}
 ENV PUBLIC_API_URL=${PUBLIC_API_URL}
 ENV PUBLIC_ENVIRONMENT=${PUBLIC_ENVIRONMENT}
+ENV PUBLIC_ANALYTICS_URL=${PUBLIC_ANALYTICS_URL}
+ENV PUBLIC_ANALYTICS_WEBSITE_ID=${PUBLIC_ANALYTICS_WEBSITE_ID}
 
 # Workspace manifests first, so the dependency layer caches independently of sources.
 COPY package.json bun.lock ./
@@ -22,16 +28,38 @@ COPY packages/openbot-plugin/package.json packages/openbot-plugin/
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY apps/marketing apps/marketing
-RUN bun run --cwd apps/marketing build
+# Production fails fast when the origins are missing. Other environments fall back to localhost for local builds only.
+RUN set -eu; \
+    if [ "$PUBLIC_ENVIRONMENT" = "production" ]; then \
+      for v in PUBLIC_SITE_URL PUBLIC_APP_URL; do \
+        eval "val=\${$v:-}"; \
+        if [ -z "$val" ]; then echo "$v is required when PUBLIC_ENVIRONMENT=production" >&2; exit 1; fi; \
+      done; \
+    else \
+      export PUBLIC_SITE_URL="${PUBLIC_SITE_URL:-http://localhost:4321}"; \
+      export PUBLIC_APP_URL="${PUBLIC_APP_URL:-http://localhost:8080}"; \
+    fi; \
+    bun run --cwd apps/marketing build
 
-# Render the nginx config: the CSP connect-src allows exactly the API origin (if any), and
+# Hash the exact inline script and style text emitted by Astro before generating the response header.
+RUN bun apps/marketing/scripts/generate-csp-hashes.mjs \
+    /repo/apps/marketing/dist \
+    /repo/apps/marketing/nginx.conf \
+    /repo/nginx.csp.conf
+
+# Render the nginx config: the CSP allows exactly the API origin (if any) and, in production only, the analytics origin; and
 # non-production builds send X-Robots-Tag: noindex. Values are validated before substitution.
 RUN set -eu; \
     api_origin="$(printf '%s' "$PUBLIC_API_URL" | sed -nE 's#^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)(/.*)?$#\1#p')"; \
     if [ -n "$PUBLIC_API_URL" ] && [ -z "$api_origin" ]; then echo "PUBLIC_API_URL is not a valid http(s) URL" >&2; exit 1; fi; \
+    analytics_origin=""; \
+    if [ "$PUBLIC_ENVIRONMENT" = "production" ] && [ -n "$PUBLIC_ANALYTICS_URL" ] && [ -n "$PUBLIC_ANALYTICS_WEBSITE_ID" ]; then \
+      analytics_origin="$(printf '%s' "$PUBLIC_ANALYTICS_URL" | sed -nE 's#^(https://[A-Za-z0-9.-]+(:[0-9]+)?)(/.*)?$#\1#p')"; \
+      if [ -z "$analytics_origin" ]; then echo "PUBLIC_ANALYTICS_URL must be an https URL" >&2; exit 1; fi; \
+    fi; \
     robots=""; [ "$PUBLIC_ENVIRONMENT" = "production" ] || robots='add_header X-Robots-Tag "noindex, nofollow" always;'; \
-    sed -e "s#__API_ORIGIN__#${api_origin}#" -e "s#__ROBOTS_HEADER__#${robots}#" \
-      apps/marketing/nginx.conf > /repo/nginx.rendered.conf
+    sed -e "s#__API_ORIGIN__#${api_origin}#" -e "s#__ROBOTS_HEADER__#${robots}#" -e "s#__ANALYTICS_ORIGIN__#${analytics_origin}#g" \
+      /repo/nginx.csp.conf > /repo/nginx.rendered.conf
 
 FROM nginx:1.30-alpine
 COPY --from=build /repo/nginx.rendered.conf /etc/nginx/conf.d/default.conf

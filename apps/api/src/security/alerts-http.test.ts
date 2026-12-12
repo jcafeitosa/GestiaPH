@@ -73,7 +73,8 @@ describe.skipIf(!enabled)("POST /v1/security/alerts (HTTP, Postgres)", () => {
     // Epsilon and Zeta panic in these tests; wait out any cooldown from an earlier run first.
     await clearPanicCooldown(DEV_USER_EPSILON);
     await clearPanicCooldown(DEV_USER_ZETA);
-  });
+    // The cooldown is up to PANIC_COOLDOWN_SECONDS (30 s), longer than the default 5 s hook timeout.
+  }, PANIC_COOLDOWN_SECONDS * 1000 + 30_000);
 
   test("a panic by any member of the coproperty is 201, with the alert id and kind", async () => {
     const res = await post(alerts, { ...asEpsilon, body: { kind: "panic", location: `Torre 2 ${RUN}` } });
@@ -87,17 +88,17 @@ describe.skipIf(!enabled)("POST /v1/security/alerts (HTTP, Postgres)", () => {
     expect(row?.message).toBeNull();
   });
 
-  test("a second panic by the same user inside the cooldown is 429 panicCooldown", async () => {
+  test("a second panic by the same user inside the cooldown is 429 panic_cooldown", async () => {
     const res = await post(alerts, { ...asEpsilon, body: { kind: "panic" } });
     expect(res.status).toBe(429);
-    expect(((await res.json()) as { error: string }).error).toBe("panicCooldown");
+    expect(((await res.json()) as { error: string }).error).toBe("panic_cooldown");
   });
 
-  test("a resident may press panic (201), but may not broadcast (403 forbiddenRole)", async () => {
+  test("a resident may press panic (201), but may not broadcast (403 forbidden_role)", async () => {
     expect((await post(alerts, { ...asZeta, body: { kind: "panic" } })).status).toBe(201);
     const res = await post(alerts, { ...asZeta, body: { kind: "emergency_broadcast", message: `Evacuar ${RUN}` } });
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe("forbiddenRole");
+    expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
   });
 
   test("a revisor fiscal (not porteria, staff or admin) may not broadcast (403)", async () => {
@@ -114,11 +115,11 @@ describe.skipIf(!enabled)("POST /v1/security/alerts (HTTP, Postgres)", () => {
     expect(row?.message).toBe(`Corte de agua ${RUN}`);
   });
 
-  test("body validation: unknown kind 422, broadcast without message 422 messageRequired, long message 422, bad JSON 400", async () => {
+  test("body validation: unknown kind 422, broadcast without message 422 message_required, long message 422, bad JSON 400", async () => {
     expect((await post(alerts, { ...asDelta, body: { kind: "fire" } })).status).toBe(422);
     const noMsg = await post(alerts, { ...asDelta, body: { kind: "emergency_broadcast", message: "   " } });
     expect(noMsg.status).toBe(422);
-    expect(((await noMsg.json()) as { error: string }).error).toBe("messageRequired");
+    expect(((await noMsg.json()) as { error: string }).error).toBe("message_required");
     const long = await post(alerts, { ...asDelta, body: { kind: "emergency_broadcast", message: "x".repeat(281) } });
     expect(long.status).toBe(422);
     expect((await post(alerts, { ...asDelta, body: { kind: "panic", message: 42 } })).status).toBe(422);

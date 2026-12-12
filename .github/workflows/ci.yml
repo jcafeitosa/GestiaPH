@@ -13,7 +13,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs on PR branches only; main runs always finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   repo-sanity:
@@ -55,23 +56,17 @@ jobs:
     # non-superuser owner, so FORCE RLS is exercised on every route, not only in the Tenant RLS job.
     env:
       NODE_ENV: test
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -82,8 +77,6 @@ jobs:
 
       # The connection string is built in the step, not stored in workflow env, and exported for later steps.
       - name: Export database URLs
-        env:
-          PGPASSWORD_CI: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           url="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
@@ -106,18 +99,28 @@ jobs:
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -193,28 +196,60 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  marketing:
+    name: Marketing build + E2E (Playwright + axe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build marketing
+        env:
+          PUBLIC_SITE_URL: http://127.0.0.1:4175
+          PUBLIC_APP_URL: http://127.0.0.1:8080
+          PUBLIC_API_URL: http://127.0.0.1:8081
+        run: bun run build:marketing
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Test public marketing pages
+        env:
+          CI: "true"
+        run: bun run test:e2e:marketing
+
+      - name: Upload marketing Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketing-playwright-report
+          path: |
+            playwright-marketing-report/
+            test-results/marketing/
+          retention-days: 7
+
   tenant-rls:
     name: Tenant RLS (Postgres)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -227,18 +262,28 @@ jobs:
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -248,32 +293,90 @@ jobs:
         working-directory: apps/api
         env:
           REQUIRE_DB: "1"
-        run: bun test
+          REQUIRE_SUPERUSER_DB: "1"
+        run: |
+          # The superuser URL is set for this step only, so the escalation suites can check that SET ROLE to the owner fails.
+          TEST_SUPERUSER_DATABASE_URL="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph" bun test
+
+  demo-seed:
+    name: Demo seed (Postgres)
+    runs-on: ubuntu-latest
+    # Runs the demo seed twice on a clean database as the non-superuser owner: it must succeed and be idempotent.
+    # Users are only created here; the demo password is random per run, masked, and never stored.
+    env:
+      NODE_ENV: development
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Bootstrap the non-superuser owner
+        run: |
+          set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
+          owner_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: bun run db:migrate
+
+      - name: Seed demo data twice (idempotent)
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          seed_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$seed_pass"
+          export SEED_DEV_PASSWORD="$seed_pass"
+          export WEB_ORIGIN=http://localhost:5173 BETTER_AUTH_URL=http://localhost:3000
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 32)" PUBLIC_SITE_URL=http://localhost:4321 PUBLIC_APP_URL=http://localhost:5173
+          export GMAIL_USER=bot@gmail.test GMAIL_APP_PASSWORD=ci-not-used EMAIL_FROM="GestiaPH <bot@gmail.test>"
+          bun run seed
+          bun run seed
 
   backup-restore-drill:
     name: Backup and restore drill (Postgres)
     runs-on: ubuntu-latest
     # The drill starts an ephemeral Postgres container and waits for it; 30 minutes bounds a stuck run.
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -284,18 +387,28 @@ jobs:
 
       # Same owner bootstrap as the tenant-rls job: the migrations run as the non-superuser owner.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -305,7 +418,6 @@ jobs:
       # The client runs in a postgres:19 container, because pg_dump refuses a server newer than its own major.
       - name: Back up the database
         env:
-          PGPASSWORD_CI: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
           BACKUP_DIR: ${{ runner.temp }}/gestiaph-backups
         run: |
           set -euo pipefail
@@ -394,14 +506,20 @@ jobs:
     name: Docker build
     runs-on: ubuntu-latest
     env:
-      # Build-time placeholders for compose interpolation only; no container from this build is run here.
-      POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-      POSTGRES_OWNER_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-      BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
     steps:
       - uses: actions/checkout@v4
+
+      # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
+      - name: Generate build-only interpolation values
+        run: |
+          set -euo pipefail
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$var=$value" >> "$GITHUB_ENV"
+          done
 
       - name: Build images
         run: docker compose build

@@ -255,13 +255,13 @@ describe("M36 votos (RN-2, T-2, RN-12)", () => {
     expect(codeOf(() => cast(first, "p1"))).toBe("already_voted");
   });
 
-  test("papel fora da lista permitida é 403 forbiddenRole", () => {
-    expect(codeOf(() => cast([], "p1", "secretario_consejo"))).toBe("forbiddenRole");
+  test("papel fora da lista permitida é 403 forbidden_role", () => {
+    expect(codeOf(() => cast([], "p1", "secretario_consejo"))).toBe("forbidden_role");
   });
 
   test("agente não vota (T-9, RN-8)", () => {
-    expect(codeOf(() => cast([], "p1", "consejero", true))).toBe("forbiddenRole");
-    expect(codeOf(() => assertHumanActor(true))).toBe("forbiddenRole");
+    expect(codeOf(() => cast([], "p1", "consejero", true))).toBe("forbidden_role");
+    expect(codeOf(() => assertHumanActor(true))).toBe("forbidden_role");
     expect(() => assertHumanActor(false)).not.toThrow();
   });
 
@@ -340,9 +340,19 @@ describe("M36 votos (RN-2, T-2, RN-12)", () => {
   });
 
   test("ApprovalRequest exige dono (422 owner_required)", () => {
-    expect(codeOf(() => assertApprovalRequestOwner(null))).toBe("owner_required");
-    expect(codeOf(() => assertApprovalRequestOwner("  "))).toBe("owner_required");
-    expect(() => assertApprovalRequestOwner("p9")).not.toThrow();
+    const subject = { subjectType: "asset", subjectId: "a1" };
+    expect(codeOf(() => assertApprovalRequestOwner({ ownerPersonId: null, ...subject }))).toBe("owner_required");
+    expect(codeOf(() => assertApprovalRequestOwner({ ownerPersonId: "  ", ...subject }))).toBe("owner_required");
+    expect(() => assertApprovalRequestOwner({ ownerPersonId: "p9", ...subject })).not.toThrow();
+  });
+
+  test("ApprovalRequest exige sujeito (422 invalid_subject, RN consumo único)", () => {
+    expect(codeOf(() => assertApprovalRequestOwner({ ownerPersonId: "p9", subjectType: "", subjectId: "a1" }))).toBe(
+      "invalid_subject",
+    );
+    expect(codeOf(() => assertApprovalRequestOwner({ ownerPersonId: "p9", subjectType: "asset", subjectId: " " }))).toBe(
+      "invalid_subject",
+    );
   });
 });
 
