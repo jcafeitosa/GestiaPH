@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { ApiError, errorMessage } from "@/api/client.ts";
+import { usePlatformRoles } from "@/auth/session.ts";
 import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { salesControls } from "../sales-access.ts";
 import { LEAD_SOURCES, LEAD_STAGES, PLAN_CODES, createLead, fetchPipeline, moveLead, winLead, type PipelineLead, type LeadStage } from "../sales-api.ts";
 
 const t = plataformaEs.sales;
@@ -25,7 +27,9 @@ export default function SalesPage() {
   const [form, setForm] = useState({ company_name: "", contact_name: "", contact_email: "", contact_phone: "", source: "referral" });
   const [notice, setNotice] = useState<string | null>(null);
 
-  const pipeline = useQuery({ queryKey: ["platform", "sales", "pipeline"], queryFn: fetchPipeline });
+  const roles = usePlatformRoles();
+  const controls = salesControls(roles.data ?? []);
+  const pipeline = useQuery({ queryKey: ["platform", "sales", "pipeline"], queryFn: fetchPipeline, enabled: controls.canViewPipeline });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["platform", "sales"] });
 
   const create = useMutation({
@@ -72,7 +76,8 @@ export default function SalesPage() {
     {
       id: "stage",
       header: t.leads.stage,
-      cell: (row) => (
+      cell: (row) =>
+        !controls.canMoveStage ? t.stages[row.stage] : (
         <Select value={row.stage} onValueChange={(stage) => move.mutate({ id: row.id, stage: stage as LeadStage })}>
           <SelectTrigger className="h-8 w-40" aria-label={t.leads.move}>
             <SelectValue />
@@ -89,7 +94,7 @@ export default function SalesPage() {
       id: "win",
       header: "",
       cell: (row) =>
-        row.stage === "proposal" ? (
+        controls.canWinLead && row.stage === "proposal" ? (
           <div className="flex gap-2">
             {PLAN_CODES.map((plan) => (
               <Button key={plan} size="sm" variant="outline" onClick={() => win.mutate({ id: row.id, plan })}>
@@ -114,6 +119,7 @@ export default function SalesPage() {
         ))}
       </section>
 
+      {controls.canCreateLead ? (
       <form onSubmit={submitLead} className="grid gap-3 rounded-lg border p-4 md:grid-cols-2">
         <div className="md:col-span-2">
           <h2 className="font-medium">{t.create.title}</h2>
@@ -142,10 +148,11 @@ export default function SalesPage() {
         </div>
         {create.error ? <p role="alert" className="text-sm text-destructive md:col-span-2">{salesErrorMessage(create.error)}</p> : null}
       </form>
+      ) : null}
 
       {notice ? <p role="status" className="text-sm">{notice}</p> : null}
-      {move.error ? <p role="alert" className="text-sm text-destructive">{salesErrorMessage(move.error)}</p> : null}
-      {win.error ? <p role="alert" className="text-sm text-destructive">{salesErrorMessage(win.error)}</p> : null}
+      {controls.canMoveStage && move.error ? <p role="alert" className="text-sm text-destructive">{salesErrorMessage(move.error)}</p> : null}
+      {controls.canWinLead && win.error ? <p role="alert" className="text-sm text-destructive">{salesErrorMessage(win.error)}</p> : null}
 
       <DataTable
         title={t.leads.caption}
@@ -154,7 +161,7 @@ export default function SalesPage() {
         rows={pipeline.data?.leads}
         getRowId={(row) => row.id}
         getSearchText={(row) => `${row.company_name} ${row.contact_name}`}
-        isLoading={pipeline.isPending}
+        isLoading={controls.canViewPipeline && pipeline.isPending}
         isError={pipeline.isError}
         onRetry={() => void pipeline.refetch()}
         emptyMessage={t.leads.empty}

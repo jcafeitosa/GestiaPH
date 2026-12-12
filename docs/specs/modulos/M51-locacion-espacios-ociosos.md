@@ -3,7 +3,7 @@
 ID provisório, pendente CEO (D-R1). Não reutilizar IDs existentes: M1–M48 estão em conflito e M41 não existe ([README](README.md)).
 
 Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de locação existe; ver §9).
-Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIGN e decisões D-1 a D-20 pendentes).
+Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIGN e decisões D-1 a D-20 pendentes, exceto D-11, aceita).
 Jurisdição aplicável: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1); ver §8 e [README](README.md), seção «Jurisdição (multi-país)».
 
 Fontes:
@@ -43,7 +43,7 @@ Fronteiras com outros módulos planejados: M49 (concessões e autoatendimento: m
 | G-COMPLIANCE-AUDIT | Auditoria e retenção | `en progreso` | Trilha de auditoria e retenção de dados de contraparte (Ley 1581). | [critico-consolidado.md](../../programa/critico-consolidado.md) L79 |
 | G-MARKETPLACE | Marketplace B2B2C | `abierto` | Só se D-8 aprovar listagem de espaços a terceiros fora da copropiedad. | [critico-consolidado.md](../../programa/critico-consolidado.md) L93 |
 
-Liberação: nenhuma linha de código de locação antes de G-TENANT. Desenvolvimento com dados sintéticos pode começar após D-1, D-2 e D-11.
+Liberação: nenhuma linha de código de locação antes de G-TENANT. Desenvolvimento com dados sintéticos pode começar após D-1 e D-2 (D-11 já `aceita`).
 
 ## 3. Atores e permissões
 
@@ -97,7 +97,7 @@ Regra de papel: contrato de locação e alteração de tarifa exigem aprovação
 
 ## 5. Modelo de dados
 
-Nenhuma tabela de locação existe. `apps/api/src/db/schema.ts` só tem `managementCompanies` (L11), `coproperties` (L29) e `memberships` (L50). As tabelas abaixo são **planejadas**.
+Nenhuma tabela de locação existe. `apps/api/src/db/schema.ts` tem `managementCompanies`, `coproperties`, `memberships` e `unit` (`unitType`, CHECK `unit_type_check`); nenhuma é de locação. As tabelas abaixo são **planejadas**.
 
 Chave de tenant: `coproperty_id uuid not null` em todas as tabelas, com RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code char(2)` (ISO 3166-1 alpha-2; `CO` na primeira implementação) em toda entidade com valor monetário ou regra de jurisdição. O código proposto não contém constante de país.
 
@@ -294,15 +294,15 @@ Jurisdição aplicável: `CO`, única implementação. Brasil fora do sistema (D
 
 Verificação por busca em `apps/api/src`, `apps/api/db/migrations`, `packages/contracts/src` e `apps/web/src` com os termos `vendors|rental|lease|parqueadero|parking|coworking|locacion|locat`, e `unit_type` em `apps/api/src/db/schema.ts`.
 
-- Única ocorrência: `apps/api/src/modules/domain/dev-fixtures.ts:264`, texto de evento de fixture («Intento ingreso sin autorización parqueadero»). Não é modelo de vaga.
+- Ocorrências de `parqueadero` no código: `unit_type` (`apps/api/src/db/schema.ts`, `apps/api/db/migrations/0003_m1_directorio_e0.sql`), validação em `apps/api/src/modules/directorio/onboarding.ts`, telas em `apps/web/src/features/directorio/` e a fixture de evento «Intento ingreso sin autorización parqueadero» em `apps/api/src/modules/operations/store.ts`. Nenhuma é modelo de vaga locável.
 - `apps/api/db/migrations/0000_better_auth_core.sql` e `0001_tenant_rls.sql`: sem tabela de espaço, contrato ou cobrança de locação.
-- `apps/api/src/db/schema.ts`: `managementCompanies` (L11), `coproperties` (L29), `memberships` (L50). Sem `unit_type`.
+- `apps/api/src/db/schema.ts`: `managementCompanies`, `coproperties`, `memberships` e `unit` (`unitType`). Nenhuma tabela de espaço locável ou de locação.
 - `packages/contracts/src`: sem esquema de espaço nem de locação.
 - `apps/web/src`: sem tela de espaço, locação ou coworking.
-- Papéis: `apps/api/src/auth/roles.ts:9–19` (`admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `porteria`, `staff`, `residente`, `copropietario`); `:25–29` (`COUNCIL_SHELL_ROLES`).
-- Unidades: `unit_type` (apartamento, local, parqueadero, deposito) está só em [M1-directorio.md](./M1-directorio.md) L74. Não há tabela de unidad no código.
+- Papéis: símbolo `Role` em `apps/api/src/auth/roles.ts` (13 papéis; os citados aqui são o subconjunto `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `porteria`, `staff`, `residente`, `copropietario`). `COUNCIL_SHELL_ROLES` em `apps/api/src/auth/roles.ts` L42.
+- Unidades: `unit` com `unit_type` (apartamento, local, parqueadero, deposito) existe em `apps/api/db/migrations/0003_m1_directorio_e0.sql` e em `apps/api/src/db/schema.ts`; ver também [M1-directorio.md](./M1-directorio.md). Nenhum espaço locável está vinculado a `unit`.
 - Cobrança: `billing_charges` existe só como proposta em [M8-cartera.md](./M8-cartera.md) L69, com `unit_id`. Não há `counterparty_id`.
-- Reservas: M7 aceita `unit_id` de residente sem vínculo ao caller (T-8 de M7 "hoje passa", [M7-reservas.md](./M7-reservas.md) L180). Sem regra de pertencimento.
+- Reservas: `[PENDENTE] (motivo: comportamento de M7 não conferido no código nesta verificação; ver [M7-reservas.md](./M7-reservas.md) T-8)`.
 
 ## 10. Testes
 
@@ -357,14 +357,14 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 | D-4 | Cobrança a contraparte não residente em M8: `billing_charges` ganha `counterparty_id` além de `unit_id`. | [M8-cartera.md](./M8-cartera.md) L69 (tabela atual só tem `unit_id`) | pendente CEO + CFO |
 | D-5 | Locação por percentual sobre faturamento bruto (hipótese 5%–15%) entra ou não no modelo. | Pedido do usuário; [Análise](../../programa/analise-receitas-condominio.md) L40 | pendente CFO + asesor |
 | D-6 | Tarifas, depósitos, multas de no-show e política de cancelamento de sala e vaga. Fonte única: tabela por espaço. | D-R4 da análise; [M7](./M7-reservas.md) D-1 | pendente CEO + CFO |
-| D-7 | Locação a terceiro não residente exige autorização expressa do consejo ou asamblea. | Análise R3; [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | pendente asesor + CEO |
+| D-7 | Locação a terceiro não residente exige autorização expressa do consejo ou asamblea. | Análise R3; [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: reglamento precisa autorizar (Ley 675 art. 19 par. 2); `pendente CEO` para o padrão de produto ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#locação-de-espaços-ociosos-m51)) |
 | D-8 | Comissão de marketplace de espaços: parte do condomínio ou só GestiaPH. | D-R3 da análise | pendente CEO + CFO + CCO |
 | D-9 | Fachadas e empenas como extensão de M20; M51 não trata publicidade externa. | [Análise](../../programa/analise-receitas-condominio.md) L29–40 (proposta 3, fachadas); [M20](./M20-medios-indoor.md) | pendente CEO + asesor (licencia municipal) |
 | D-10 | Terceiro arrendatário sem login: só recebe contrato e link de pagamento. | Decisão de escopo | pendente CEO + CTO |
 | D-11 | EXCLUDE de período com `btree_gist` e restrição de sobreposição no banco. | Engenharia (padrão de [M7](./M7-reservas.md) EXCLUDE) | aceita (engenharia) |
 | D-12 | Nome do campo monetário: `amount_minor bigint` em todo o domínio de M51; M8 `amount_cents` e M23 `value_ref_minor` ficam para renomear ou mapear. | Pedido (`amount_minor`); [M8](./M8-cartera.md) RN-9; [M23](./M23-patrimonio.md) RN-5 | pendente CTO + CFO |
 | D-13 | Gates com dois estados em `critico-consolidado.md`: G-PAY (L32 vs L87), G-FISC (L31 vs L86), G-LEGAL-ASM (L29 vs L84), G-LEGAL-MKT (L27 vs L82). Qual estado vale para o plano de M51. | [critico-consolidado.md](../../programa/critico-consolidado.md) | pendente CEO |
-| D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../programa/catalogo-modulos.md) L236 | pendente CEO |
+| D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../programa/catalogo-modulos.md) L236 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): estacionamento de visitante fica fora do M51 (M7 ext.): fronteira já definida |
 | D-15 | Vagas ligadas a unidade privada: fora de M51 (RN-1). | Análise R2; RN-1 desta spec | pendente CEO + asesor |
 | D-16 | Seguros coletivos e comissão de seguro (D-R6 da análise): fora de M51; fica em M26. | [Análise](../../programa/analise-receitas-condominio.md) D-R6 | pendente CEO + CFO |
 | D-17 | Texto jurídico do contrato de locação: fora do sistema; GestiaPH não substitui o contrato. | [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | pendente asesor + CEO |
@@ -378,7 +378,7 @@ Conflito de nome: M8 usa `amount_cents`; M23 usa `value_ref_minor`; M51 usa `amo
 
 Conflito de gate: `critico-consolidado.md` mostra dois estados para G-PAY, G-FISC, G-LEGAL-ASM e G-LEGAL-MKT (D-13). Esta spec registra os dois e usa `en progreso` para os gates que bloqueiam M51 até decisão.
 
-Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`apps/api/src/tenant/errors.ts` L32–40); [M8](./M8-cartera.md) usa `{ error: { code, message_es_co } }`. M51 segue M8.
+Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`errorResponse` em `apps/api/src/tenant/errors.ts`); [M8](./M8-cartera.md) usa `{ error: { code, message_es_co } }`. M51 segue M8.
 
 ### Objeções (C-n)
 
@@ -404,7 +404,7 @@ Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`a
 | Q-7 | Tributos sobre arriendo e forma de factura ao arrendatário. | asesor fiscal (CO) + CFO | antes de M51-6 (G-FISC) |
 | Q-8 | Base do percentual sobre faturamento (D-5): relatório auditado, quem verifica e com que periodicidade. | CFO + asesor legal (CO) | antes de M51-5 |
 | Q-9 | Retenção e base legal dos dados de contraparte (Ley 1581 de 2012). | asesor legal (CO) + CSO | antes de M51-3 |
-| Q-10 | M8 aceita cargo por `counterparty_id` (D-4)? Qual o impacto em aging e em `billing_charges` existente? | CTO + CFO | antes de M51-5 |
+| Q-10 | M8 aceita cargo por `counterparty_id` (D-4)? Qual o impacto em aging e em `billing_charges` (proposta em M8, sem `counterparty_id`)? | CTO + CFO | antes de M51-5 |
 | Q-11 | Condições de autorização de terceiro não residente (D-7). | asesor legal (CO) + CEO | antes de M51-7 |
 
 ## 13. Riscos e dependências
@@ -436,7 +436,7 @@ Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`a
 
 | ID | Item | Épica | Gate | Depende de |
 | --- | --- | --- | --- | --- |
-| M51-1 | Decisões D-1, D-2, D-11 e dono de `leasable_spaces` (sem código) | decisão | — | CEO, CTO |
+| M51-1 | Decisões D-1, D-2 e dono de `leasable_spaces` (sem código) | decisão | — | CEO, CTO |
 | M51-2 | `leasable_spaces` e `space_rates` com RLS por `coproperty_id`; `ownership_basis` por `jurisdiction_rule` (T-1, T-9, T-10) | E6 ext. [INFERÊNCIA] | G-TENANT | M51-1; Q-5 |
 | M51-3 | `lease_agreements` com EXCLUDE, estados e aprovação do consejo (T-2, T-3, T-4, T-7) | E6 ext. [INFERÊNCIA] | G-TENANT, G-LEGAL-ESIGN, G-LEGAL-ASM | M51-2; M36; Q-4, Q-6, Q-9 |
 | M51-4 | Tarifa com `source_ref` e aprovação (T-5) | E6 ext. [INFERÊNCIA] | D-6 | M51-2 |

@@ -14,8 +14,8 @@ Fonte de verdade: `docs/programa/critico-consolidado.md`. Linhas citadas são da
 
 | Gate | Dimensão | Estado canônico proposto | Estado na tabela fonte (conflitos) | Dono | Dependência externa |
 | --- | --- | --- | --- | --- | --- |
-| G-TENANT | Segurança multi-tenant (RLS, teste de fuga, prefixo Redis/MQTT) | `abierto` | l.25 `en progreso`; l.80 `abierto`; l.109 `abierto` (diz "falta job CI em repo", contradito por `.github/workflows/ci.yml` job `tenant-rls`); l.127 `abierto`; l.304 veredicto E0 "pool RLS real" pendente. **4 linhas, 2 estados.** | CTO (l.25, 80, 109, 127) | Nenhuma (interna). Revisão CEO do estado. |
-| G-STAGING | Infra (ambiente espelho) | `abierto` | l.26, l.81, l.128, l.328: todas `abierto`. Sem conflito. Dono CTO / Ops (l.26, 81). | CTO / Ops | Provedor/hospedagem de staging: decisão CEO + Ops. |
+| G-TENANT | Segurança multi-tenant (RLS, teste de fuga, prefixo Redis/MQTT) | `cumplido` (CEO, 2026-12-11, com assinatura do CISO sobre a main 8d9152ed; ver ADR-036 "Fechamento do gate"). Ressalvas: fallback do migrate no compose; senhas distintas e rotação em produção no runbook do SRE. B' segue como gate de go-live. | l.25 `en progreso`; l.80 `abierto`; l.109 `abierto` (diz "falta job CI em repo", contradito por `.github/workflows/ci.yml` job `tenant-rls`); l.127 `abierto`; l.304 veredicto E0 "pool RLS real" pendente. **4 linhas, 2 estados.** | CTO (l.25, 80, 109, 127) | Nenhuma (interna). Revisão CEO do estado. |
+| G-STAGING | Infra (ambiente espelho) | `decidido` (definição, 2026-12-10) | l.26, l.81, l.128, l.328: todas `abierto`. Sem conflito. Dono CTO / Ops (l.26, 81). | CTO / Ops | Provedor/hospedagem de staging: decisão CEO + Ops. |
 | G-PATTERN-CATALOG | Engenharia (padrões, anti-padrões, checklist de PR) | `en progreso` | l.66 `en progreso` apenas. Sem conflito. Catálogo `accepted` (CEO 2026-12-08). Gate continua aberto por falta de lint/import CI. | DP + CTO | Nenhuma. |
 | G-PLATFORM-ADMIN | Console DB-0 `/platform`: roles L0, sessão de suporte, PII | `abierto` | l.63 `abierto`. Sem conflito. Dono CTO + Crítico. | CTO + Crítico | Nenhuma para doc; política de acesso requer decisão CEO e, para PII, Legal/DPO. |
 | G-OBS-DASHBOARD | Auditoria e observabilidade M37 (retenção, mascaramento PII, export OTel) | `abierto` | l.54 `abierto`. Sem conflito. Dono CTO + Crítico. Risco R37 (l.175) bloqueia GA. | CTO + Crítico | ADR OTel (a criar); política de retenção com Legal (ver ADR-020 e M34). |
@@ -188,6 +188,7 @@ Formato: proposta → crítica → decisão, por papel. Papéis do cluster: CTO,
   3. Dev auth ligável por env (`GESTIAPH_E0_DEV_AUTH`).
 
 ### G-STAGING
+- **Decisão (2026-12-10, por delegação do dono ao coordenador):** definição aceita: ambiente `staging` nomeado e isolado de dev, dev auth desligada (`GESTIAPH_E0_DEV_AUTH=0` com teste de boot, PLAT-9), tags fixadas (PLAT-8), backup e restore testados (PLAT-10), segredos fora do repo, dados sintéticos. Provedor e custo: CTO/Ops e CFO. Provisionamento é tarefa, não bloqueio de documentação.
 - **Critério GO** (tabela l.26): "Staging Compose espelho antes día 45"; l.81: "Staging Compose operativo"; dependência: prod MQTT/auth.
 - **Falta para cumprido:**
   1. Ambiente nomeado (ex.: `staging`) com provedor e dono operacional.

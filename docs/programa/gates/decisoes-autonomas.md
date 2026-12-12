@@ -10,13 +10,13 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 - `en progreso`: artefato documental ou implementação parcial com evidência `path:line`, mas sem critério GO cumprido.
 - `propuesto` / `proposed`: decisão de arquitetura ou de produto pendente de aceite formal.
 - `doc cumplido`: critério documental cumprido. **Não é GO de GA.**
-- `cumplido`: reservado a critério GO cumprido com prova operativa. Nenhum gate atende isso hoje.
+- `cumplido`: gate satisfeito no escopo/etapa declarados; não equivale a GO de produção. Nesta canonização, apenas G-TENANT está `cumplido` na etapa 1/E0.2, conforme decisão de 2026-12-11; a etapa 2/B' continua como gate de go-live.
 
 ## Canonização
 
 | Gate | Estado adotado | Evidência principal | Motivo | CEO |
 |---|---|---|---|---|
-| G-TENANT | `en progreso` | `apps/api/db/migrations/0001_tenant_rls.sql`; job `tenant-rls` em `.github/workflows/ci.yml:63` | RLS e `SET LOCAL` existem; RLS ativo em 21 de 21 tabelas com `coproperty_id`; job `tenant-rls` exigido pela proteção de `main` e verde. Falta: TLS e teste cross-tenant ao vivo no MQTT, teste A→B em M1/M2/`event_store`, padrão único de transação por request. Redis não é usado pelo código. Evidência completa: [pedido-reavaliacao-g-tenant-2026-12-10.md](../pedido-reavaliacao-g-tenant-2026-12-10.md) | sim (decidido pelo CEO em 2026-12-10: `en progreso`) |
+| G-TENANT | `cumplido` (etapa 1/E0.2; não é GO de produção) | PR #49, merge `1a3804f`; [ata E0.2 de 2026-12-08](../acta-gate-4-e0-codigo.md) (registro histórico “em progresso”); [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md), seção “Fechamento do gate G-TENANT” | A decisão [DECIDIDO-CEO 2026-12-11, revogável], assinada pelo CISO sobre a main `8d9152ed`, considera G-TENANT cumprido na etapa 1/E0.2. A etapa 2/B' continua gate de go-live; nenhum tenant em produção antes dela. Não declara cobertura por módulo | sim |
 | G-SCOPE | `abierto` | `cluster-produto-escopo.md` (Rodada 1) | Escopo documentado; fechamento de vendas com a onda não existe | sim (checkbox `debate-cpo.md` L378) |
 | G-COVERAGE | `doc cumplido` com ressalva | `cluster-produto-escopo.md` (Rodada 3) | Documento completo; demos P0 humanas pendentes | sim (dono e matriz oficial de 27 vs 26 vendors) |
 | G-PAY | `en progreso` | `apps/api/src/payments/wompi-routes.ts:100-156` (valida checksum; persiste idempotente em `wompi_webhook_events`, LF-41 `2392002`) | Mapeo a PaymentIntent/ledger pendiente; GO exige webhook persistente com idempotência, `WOMPI_ENV` obrigatório e PT nomeada | sim (titular Wompi: D1 NIT da copropiedade) |
@@ -29,7 +29,7 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 | G-RH-LABORAL / G-RH-EVAL / G-RH-PAYROLL-EXPORT | sem mudança de estado; critérios GO pendentes | `cluster-rh-talento.md` | Critérios ampliados dependem de CEO | sim |
 | G-COMMS-PLATFORM | `propuesto` | `cluster-plataforma.md` L162; ADR-020 frontmatter `proposed` | ADR-020 com 9 itens não decididos | sim (status do ADR-020) |
 | G-COMMS-EMAIL-SMS | `abierto` | `cluster-plataforma.md` L162 | Sem provedor no stack-catalog nem cliente no código | sim (orçamento) |
-| G-STAGING | `abierto` | `cluster-plataforma.md` L18 | Sem ambiente; `compose.yaml` ativa dev auth por padrão | sim |
+| G-STAGING | `decidido` (definição, 2026-12-10, por delegação do dono ao coordenador) | `cluster-plataforma.md` L18 e seção G-STAGING | Definição: ambiente `staging` nomeado, isolado de dev, com dev auth desligada (`GESTIAPH_E0_DEV_AUTH=0` com teste de boot), tags fixadas, segredos fora do repo, dados sintéticos. Provedor e custo: CTO/Ops e CFO. Provisionamento vira tarefa PLAT-7 a PLAT-10, sem bloquear documentação | não (tarefa de infra) |
 | G-PLATFORM-ADMIN | `abierto` | `cluster-plataforma.md` L20 | Depende de G-TENANT em tabelas de plataforma | não |
 | G-HW-OEM | `abierto` | `cluster-hardware-movel-integraciones.md` L308 | Lab H1-P1 datado antes da aprovação | sim (reemitir datas) |
 | G-BANK-MCP | `abierto` | `cluster-hardware-movel-integraciones.md` L262 | Sem sandbox bancário | sim |
@@ -42,12 +42,12 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 | G-DESKTOP-NIGHTLY-SYNC | `abierto` | `cluster-agentes-integracoes.md` L304 | ADR-014 vs ADR-021 | sim |
 | G-LEGAL-ASM, G-LEGAL-PQRS, G-LEGAL-COBRANZA, G-DPA-BIO-STAFF | `abierto` | `cluster-juridico-privacidade.md` L36 | Sem envio ao asesor | sim |
 | G-LEGAL-MKT | `en progreso` | `cluster-juridico-privacidade.md` L36 | Decisão CEO interina vigente | sim (copy `valid_until` 2026-03-31 vencido) |
-| G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` | `cluster-operacao-soporte.md` L168 | Documentação e código SAC fora de GA; `ceo-orquestracao.md:273` diz `abierto` | sim (único mecanismo L0 e auditor canônico) |
+| G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` | `cluster-operacao-soporte.md` L168 | Plantão do conjunto decidido em 2026-12-10 (configuração do tenant, M52-14). Drill P0 e acta do SAC-L0 de plataforma seguem abertos; `ceo-orquestracao.md:273` diz `abierto` | sim (drill P0 e equipe de plataforma) |
 | ADR-006 / ADR-008 / ADR-020 / ADR-021 / ADR-007 | manter status do arquivo (`proposed`) até decisão | `cluster-*` | Frontmatter e corpo divergem | sim |
 
 ## Itens que não foram decididos aqui
 
-- Legal: nenhum parecer. Ley 2300, retenção (24 meses / 90 dias), umbrais, copy e DPA ficam para asesor externo.
+- Legal: sem asesor no momento. Resoluções provisórias em [resolucoes-juridicas-provisorias-2026-12-10.md](../resolucoes-juridicas-provisorias-2026-12-10.md), marcadas [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] para revisão futura do Julio.
 - Domínio de código fora de E0 (`apps/api/src` com council, finance, operations, `/v1/obligations`, Wompi, SAC): aceitar, isolar ou remover é decisão CEO.
 - Modelo de credencial do agente (PAT `gpt_*` vs OAuth PKCE vs ambos).
 - Hospedagem de staging, orçamento de e-mail/SMS, sandbox Bancolombia e DIAN.

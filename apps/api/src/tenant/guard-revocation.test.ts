@@ -2,10 +2,11 @@
 // otherwise keep serving it. The flag is read once at module load, so production mode (dev auth off) runs in a
 // child process with real Better Auth sessions and cookies. Gated on TEST_DATABASE_URL like the other DB suites.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { resolve } from "node:path";
 import { db } from "../db/client.ts";
 import { coproperties, managementCompanies, user } from "../db/schema.ts";
+import { ownerInsertManagementCompanies, ownerInsertCoproperties, ownerLinkActive } from "./owner-write.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const authModule = resolve(import.meta.dir, "../auth/auth.ts");
@@ -13,6 +14,7 @@ const guardModule = resolve(import.meta.dir, "./guard.ts");
 const clientModule = resolve(import.meta.dir, "../db/client.ts");
 const schemaModule = resolve(import.meta.dir, "../db/schema.ts");
 const authSchemaModule = resolve(import.meta.dir, "../db/auth-schema.ts");
+const rlsModule = resolve(import.meta.dir, "./rls.ts");
 
 const mcId = crypto.randomUUID();
 const coId = crypto.randomUUID();
@@ -40,7 +42,11 @@ const mcId = ${JSON.stringify(mcId)};
 const created = await auth.api.signUpEmail({ body: { email, password, name: "Revocada" } });
 const userId = created.user.id;
 await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId));
-await db.insert(memberships).values({ userId, copropertyId: coId, managementCompanyId: mcId, roles: ["copropietario"] });
+const { enterOwnerTenantScope } = await import(${JSON.stringify(rlsModule)});
+await db.transaction(async (tx) => {
+  await enterOwnerTenantScope(tx, coId);
+  await tx.insert(memberships).values({ userId, copropertyId: coId, managementCompanyId: mcId, roles: ["copropietario"] });
+});
 
 const signIn = await auth.api.signInEmail({ body: { email, password }, returnHeaders: true });
 const cookie = signIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
@@ -84,20 +90,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tenant guard rejects a revoked 
   let result: CaseResult;
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Revocation test" });
-    await db.insert(coproperties).values({
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Revocation test" });
+    await ownerInsertCoproperties({
       id: coId,
       managementCompanyId: mcId,
       displayName: "Conjunto Revocado",
       countryCode: "EC",
     });
+    // The guard grants the scope only through an ACTIVE link (P0, 0085); the child process inserts the membership.
+    await ownerLinkActive(coId, mcId);
     result = await runRevocationCase();
   });
 
   afterAll(async () => {
     if (result) await db.delete(user).where(eq(user.id, result.userId));
-    await db.delete(coproperties).where(eq(coproperties.id, coId));
-    await db.delete(managementCompanies).where(eq(managementCompanies.id, mcId));
+    // Owner delete under FORCE RLS: both root scopes must be set, or the delete matches no row.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.coproperty_id', ${coId}, true)`);
+      await tx.execute(sql`select set_config('app.management_company_id', ${mcId}, true)`);
+      await tx.delete(coproperties).where(eq(coproperties.id, coId));
+      await tx.delete(managementCompanies).where(eq(managementCompanies.id, mcId));
+    });
   });
 
   test("the session is authorized while it is live", () => {

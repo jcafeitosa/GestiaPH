@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 
-// Mirrors the 13 role ids in apps/api/src/auth/roles.ts.
+// Mirrors the role ids in the API contract (COPROPERTY_ROLE_IDS in @gestiaph/contracts/session).
 export type Role =
   | "platform_operator"
   | "platform_support"
@@ -17,6 +17,7 @@ export type Role =
   | "secretario_consejo"
   | "revisor_fiscal"
   | "porteria"
+  | "supervisor_seguridad"
   | "staff"
   | "residente"
   | "copropietario";
@@ -44,5 +45,7 @@ export type FeatureRoute = {
   path: string;
   load: () => Promise<{ default: ComponentType }>;
   access: "public" | "app";
+  /** "split" renders the page inside AuthSplitLayout instead of AuthLayout. */
+  layout?: "split";
   nav?: FeatureNav;
 };

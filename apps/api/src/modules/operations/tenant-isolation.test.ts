@@ -1,10 +1,10 @@
 // Tenant isolation for the operations tables converted to Postgres. A row created under coproperty A must be
 // listed for A and must not be listed or readable under coproperty B. The raw read goes through the RLS role
 // with B's scope and filters by id only, so only the policy can hide the row. Needs TEST_DATABASE_URL.
+import { ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
-import { db } from "../../db/client.ts";
 import { commonArea, obligation, parcel, sacTicket, visitorLog, workTask } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
@@ -23,6 +23,7 @@ import {
   listParcels,
   listPqrs,
   listReservations,
+  SEED_UNITS,
   listSacTickets,
   listSecurityIncidents,
   listVisitors,
@@ -49,9 +50,10 @@ type Probe = {
 async function createReservationUnderA(): Promise<string> {
   const result = await createReservation(ctxA, {
     area_id: "area-bbq",
-    unit_id: "1204",
-    starts_at: "2026-12-20T10:00:00.000Z",
-    ends_at: "2026-12-20T12:00:00.000Z",
+    unit_id: SEED_UNITS["1204"],
+    // Relative to now so the RN-9 window (24 h to 90 days) never turns this test into a time bomb.
+    starts_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+    ends_at: new Date(Date.now() + 10 * 86_400_000 + 2 * 3_600_000).toISOString(),
     guest_count: 2,
   });
   if (!result.ok) throw new Error(`reservation not created: ${result.code}`);
@@ -65,14 +67,14 @@ const probes: Probe[] = [
     table: "obligation",
     create: async () => {
       const id = "iso-obl";
-      await db.insert(obligation).values({
+      await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(obligation).values({
         id,
         copropertyId: DEV_COPROPERTY_A,
         title: "Iso obligation",
         dueDate: "2026-06-30",
         area: "LEGAL",
         councilSignatureRequired: false,
-      });
+      }));
       return id;
     },
     list: listObligations,
@@ -86,13 +88,13 @@ const probes: Probe[] = [
     table: "common_area",
     create: async () => {
       const id = "iso-area";
-      await db.insert(commonArea).values({
+      await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(commonArea).values({
         id,
         copropertyId: DEV_COPROPERTY_A,
         name: "Iso area",
         maxOccupancy: 10,
         approvalMode: "auto",
-      });
+      }));
       return id;
     },
     list: listCommonAreas,
@@ -106,7 +108,7 @@ const probes: Probe[] = [
     table: "work_task",
     create: async () => {
       const id = "iso-task";
-      await db.insert(workTask).values({
+      await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(workTask).values({
         id,
         copropertyId: DEV_COPROPERTY_A,
         title: "Iso task",
@@ -115,7 +117,7 @@ const probes: Probe[] = [
         sourceType: "manual",
         sourceId: null,
         dueAt: null,
-      });
+      }));
       return id;
     },
     list: listWorkTasks,
@@ -130,13 +132,13 @@ const probes: Probe[] = [
     table: "sac_ticket",
     create: async () => {
       const id = "iso-sac";
-      await db.insert(sacTicket).values({
+      await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(sacTicket).values({
         id,
         copropertyId: DEV_COPROPERTY_A,
         tier: "L2",
         subject: "Iso ticket",
         status: "open",
-      });
+      }));
       return id;
     },
     list: listSacTickets,
@@ -145,12 +147,12 @@ const probes: Probe[] = [
     table: "visitor_log",
     create: async () => {
       const id = "iso-visitor";
-      await db.insert(visitorLog).values({
+      await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(visitorLog).values({
         id,
         copropertyId: DEV_COPROPERTY_A,
         visitorName: "Iso visitor",
         checkedInAt: new Date("2026-12-09T08:00:00.000Z"),
-      });
+      }));
       return id;
     },
     list: listVisitors,
@@ -159,12 +161,12 @@ const probes: Probe[] = [
     table: "parcel",
     create: async () => {
       const id = "iso-parcel";
-      await db.insert(parcel).values({
+      await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(parcel).values({
         id,
         copropertyId: DEV_COPROPERTY_A,
         recipientUnit: "1204",
         receivedAt: new Date("2026-12-09T08:00:00.000Z"),
-      });
+      }));
       return id;
     },
     list: listParcels,
