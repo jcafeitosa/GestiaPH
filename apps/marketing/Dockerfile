@@ -41,6 +41,12 @@ RUN set -eu; \
     fi; \
     bun run --cwd apps/marketing build
 
+# Hash the exact inline script and style text emitted by Astro before generating the response header.
+RUN bun apps/marketing/scripts/generate-csp-hashes.mjs \
+    /repo/apps/marketing/dist \
+    /repo/apps/marketing/nginx.conf \
+    /repo/nginx.csp.conf
+
 # Render the nginx config: the CSP allows exactly the API origin (if any) and, in production only, the analytics origin; and
 # non-production builds send X-Robots-Tag: noindex. Values are validated before substitution.
 RUN set -eu; \
@@ -53,7 +59,7 @@ RUN set -eu; \
     fi; \
     robots=""; [ "$PUBLIC_ENVIRONMENT" = "production" ] || robots='add_header X-Robots-Tag "noindex, nofollow" always;'; \
     sed -e "s#__API_ORIGIN__#${api_origin}#" -e "s#__ROBOTS_HEADER__#${robots}#" -e "s#__ANALYTICS_ORIGIN__#${analytics_origin}#g" \
-      apps/marketing/nginx.conf > /repo/nginx.rendered.conf
+      /repo/nginx.csp.conf > /repo/nginx.rendered.conf
 
 FROM nginx:1.30-alpine
 COPY --from=build /repo/nginx.rendered.conf /etc/nginx/conf.d/default.conf

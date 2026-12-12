@@ -107,7 +107,9 @@ export const retryJobResponseSchema = z.object({
 // ---------------------------------------------------------------------------------------------------------------------
 
 export const ACCOUNT_KINDS = ["management_company", "coproperty"] as const;
-export const ACCOUNT_STATUSES = ["active", "suspended", "closing", "closed"] as const;
+/** Ordered by lifecycle. `provisioning` is set by a won sales lead (M59 RN-2) and cleared by the M62 onboarding run. */
+export const ACCOUNT_STATUSES = ["provisioning", "active", "suspended", "closing", "closed"] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
 /** GET /v1/platform/clients query: status and kind filters, limit 1 to 100 (default 50). */
 export const clientsListQuerySchema = z.object({
@@ -125,6 +127,8 @@ export const clientSchema = z.object({
   country_code: z.string(),
   created_at: z.string(),
 });
+
+export type ClientAccount = z.infer<typeof clientSchema>;
 
 export const clientsListResponseSchema = z.object({
   clients: z.array(clientSchema),
