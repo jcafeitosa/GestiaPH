@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ClipboardList, FilePlus2, ShieldAlert, Siren } from "lucide-react";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable.tsx";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
+import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { StatusBadge } from "@/components/app/StatusBadge.tsx";
@@ -118,12 +118,12 @@ export default function SegurosPage() {
       />
 
       {policies.data && (
-        <KpiGrid>
-          <KpiCard label={t.kpis.vigentes} value={exhausted ? count("vigente") : "–"} icon={ShieldAlert} />
-          <KpiCard label={t.kpis.porVencer} value={exhausted ? count("por_vencer") : "–"} />
-          <KpiCard label={t.kpis.vencidas} value={exhausted ? count("vencida") : "–"} />
-          <KpiCard label={t.kpis.total} value={exhausted ? rows.length : "–"} hint={exhausted ? undefined : segurosEs.common.loadMore} />
-        </KpiGrid>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label={t.kpis.vigentes} value={String(exhausted ? count("vigente") : "–")} />
+          <StatCard label={t.kpis.porVencer} value={String(exhausted ? count("por_vencer") : "–")} />
+          <StatCard label={t.kpis.vencidas} value={String(exhausted ? count("vencida") : "–")} />
+          <StatCard label={t.kpis.total} value={String(exhausted ? rows.length : "–")} hint={exhausted ? undefined : segurosEs.common.loadMore} />
+        </div>
       )}
 
       <div className="min-w-0">
