@@ -53,7 +53,7 @@ export const sacTicketSchema = z.object({
   copropertyId: z.string().uuid(),
   tier: z.literal("L2"),
   subject: z.string(),
-  status: z.enum(["open", "escalated"]),
+  status: z.enum(["nuevo", "en_proceso", "pendiente_cliente", "escalado", "resuelto", "cerrado"]),
 });
 
 export const sacTicketsListSchema = z.object({
