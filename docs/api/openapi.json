@@ -11476,6 +11476,7 @@
             "required": false,
             "schema": {
               "enum": [
+                "provisioning",
                 "active",
                 "suspended",
                 "closing",
@@ -11521,6 +11522,7 @@
                           },
                           "status": {
                             "enum": [
+                              "provisioning",
                               "active",
                               "suspended",
                               "closing",
@@ -11669,6 +11671,7 @@
                         },
                         "status": {
                           "enum": [
+                            "provisioning",
                             "active",
                             "suspended",
                             "closing",
