@@ -144,12 +144,16 @@ function queryParameters(schema: z.ZodType): JsonObject[] {
   const required = new Set((json.required ?? []) as string[]);
   return Object.keys(properties)
     .sort()
-    .map((name) => ({
-      name,
-      in: "query",
-      required: required.has(name),
-      schema: properties[name] ?? {},
-    }));
+    .map((name) => {
+      const { description, ...schema } = properties[name] ?? {};
+      return {
+        name,
+        in: "query",
+        required: required.has(name),
+        ...(typeof description === "string" ? { description } : {}),
+        schema,
+      };
+    });
 }
 
 function headerParameters(headers: readonly RouteHeader[]): JsonObject[] {
@@ -198,8 +202,9 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
     responses["403"] = errorResponse("403");
   }
   if (meta.body || meta.query) {
-    responses["400"] = errorResponse("400");
-    responses["422"] = errorResponse("422");
+    for (const status of meta.validationErrors ?? ["400", "422"]) {
+      responses[status] = errorResponse(status);
+    }
   }
   responses["500"] = errorResponse("500");
 
