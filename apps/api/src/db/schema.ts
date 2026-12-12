@@ -1065,8 +1065,6 @@ export const workTask = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     // Migration 0030. Staff may update only the tasks assigned to it (CEO decision 2026-12-10).
     assigneeUserId: text("assignee_user_id"),
-    // Migration 0104. The case that created the task (D-3); null for every other source.
-    pqrsId: text("pqrs_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -1079,15 +1077,6 @@ export const workTask = pgTable(
       "work_task_source_type_check",
       sql`${t.sourceType} in ('manual', 'pqrs', 'mqtt', 'inspection', 'preventive_plan')`,
     ),
-    foreignKey({
-      name: "work_task_pqrs_fk",
-      columns: [t.copropertyId, t.pqrsId],
-      foreignColumns: [pqrs.copropertyId, pqrs.id],
-    }).onDelete("restrict"),
-    check("work_task_pqrs_link_check", sql`${t.pqrsId} is null or ${t.sourceType} = 'pqrs'`),
-    uniqueIndex("work_task_pqrs_unique")
-      .on(t.copropertyId, t.pqrsId)
-      .where(sql`${t.pqrsId} is not null`),
     copropertyIsolation("work_task_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1252,42 +1241,6 @@ export const wifiCredential = pgTable(
     check("wifi_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check("wifi_credential_hash_check", sql`char_length(${t.passwordHash}) between 20 and 200`),
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
-  ],
-).enableRLS();
-
-// ---- M11 work task history (migration 0104) -------------------------------------------------------
-// Append-only: the trigger refuses UPDATE and DELETE for every role. Written in the same transaction as the
-// task change, by store.ts only (createTaskFromPqrs, changeWorkTaskStatus).
-export const workTaskEvent = pgTable(
-  "work_task_event",
-  {
-    seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
-    copropertyId: uuid("coproperty_id").notNull(),
-    workTaskId: text("work_task_id").notNull(),
-    eventType: text("event_type").notNull(),
-    fromStatus: text("from_status"),
-    toStatus: text("to_status").notNull(),
-    fromAssigneeUserId: text("from_assignee_user_id"),
-    toAssigneeUserId: text("to_assignee_user_id"),
-    actorUserId: text("actor_user_id").notNull(),
-    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => [
-    foreignKey({
-      name: "work_task_event_task_fk",
-      columns: [t.copropertyId, t.workTaskId],
-      foreignColumns: [workTask.copropertyId, workTask.id],
-    }).onDelete("restrict"),
-    check("work_task_event_type_check", sql`${t.eventType} in ('created', 'status_changed')`),
-    check(
-      "work_task_event_to_status_check",
-      sql`${t.toStatus} in ('todo', 'in_progress', 'in_review', 'done', 'blocked')`,
-    ),
-    check(
-      "work_task_event_from_status_check",
-      sql`${t.fromStatus} is null or ${t.fromStatus} in ('todo', 'in_progress', 'in_review', 'done', 'blocked')`,
-    ),
-    copropertyIsolation("work_task_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -2635,7 +2588,7 @@ export const analyticsProjectorDlq = pgTable(
   ],
 ).enableRLS();
 
-// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0102 (queue turn after 0104_m52_staff_core).
+// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0102 (queue turn after 0101_m52_staff_core).
 // Only admin_ph writes events (checked in the API). RSVP is one row per user and event; the API uses the session user only.
 export const intranetEvent = pgTable(
   "intranet_event",
