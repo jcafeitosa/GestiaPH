@@ -10,6 +10,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Specs de código por módulo](specs/README.md)
 - [Índice de ADRs](architecture/adr/README.md)
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md)
+- [Banco de dados — fonte única, fila viva de migrations, RLS/roles, seed](engineering/banco-de-dados/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 - [Graphify](graphify/README.md)
 

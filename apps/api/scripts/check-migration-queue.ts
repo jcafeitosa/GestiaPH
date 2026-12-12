@@ -1,9 +1,10 @@
 // Migration queue guard (CI job `migration-queue`).
 // Compares the PR's drizzle journal with the base branch's journal and fails when a new entry does not take the
-// next slot of the serial queue (docs/programa/migracoes-alocacao.md), or when an entry already in base changed.
+// next slot of the serial queue (docs/engineering/banco-de-dados/fila-migrations.md), or when an entry already
+// in base changed. Also: historical orphan .sql files, live-queue doc vs journal, and rule C (no new TO public).
 // Usage: bun run --cwd apps/api db:check-queue [base-ref]   (base-ref defaults to origin/main)
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export type JournalEntry = {
@@ -15,7 +16,7 @@ export type JournalEntry = {
 };
 export type Journal = { entries: JournalEntry[] };
 
-export const QUEUE_HINT = "renumber at your queue turn, see docs/programa/migracoes-alocacao.md";
+export const QUEUE_HINT = "renumber at your queue turn, see docs/engineering/banco-de-dados/fila-migrations.md";
 
 const pad4 = (n: number) => String(n).padStart(4, "0");
 
@@ -79,6 +80,83 @@ export function checkMigrationQueue(base: Journal, head: Journal, sqlFiles: Read
   return problems;
 }
 
+// Historical orphan: a .sql file at or below the journal head that is not in the journal
+// (e.g. the old 0002_tenant_rls_empty_guc.sql, identical to 0016). A file with a future
+// prefix is a migration waiting for its queue turn and stays out of the journal by design.
+export function checkOrphanSql(head: Journal, sqlFiles: ReadonlySet<string>): string[] {
+  const tags = new Set(head.entries.map((e) => `${e.tag}.sql`));
+  const headMaxIdx = Math.max(-1, ...head.entries.map((e) => e.idx));
+  const problems: string[] = [];
+  for (const file of [...sqlFiles].sort()) {
+    if (tags.has(file)) continue;
+    const prefix = /^(\d{4})_/.exec(file)?.[1];
+    if (prefix === undefined || Number(prefix) <= headMaxIdx) {
+      problems.push(
+        `${file}: .sql file is not in the journal and its prefix is not a future queue slot (head ${pad4(headMaxIdx)}); ` +
+          `remove it or journal it at its turn`,
+      );
+    }
+  }
+  return problems;
+}
+
+// Live queue doc (fila-migrations.md frontmatter) must agree with a journal it can see:
+// the base head (branch cut before the last merge) or the head journal (turn PR updating
+// the queue in the same PR). proximo_slot is always journal_head + 1.
+export function checkQueueDoc(base: Journal, head: Journal, queueDoc: string | null): string[] {
+  if (queueDoc === null) {
+    return ["docs/engineering/banco-de-dados/fila-migrations.md: live queue doc not found"];
+  }
+  const field = (name: string) => {
+    const m = new RegExp(`^${name}:\\s*(\\d+)`, "m").exec(queueDoc);
+    return m ? Number(m[1]) : null;
+  };
+  const journalHead = field("journal_head");
+  const proximoSlot = field("proximo_slot");
+  if (journalHead === null || proximoSlot === null) {
+    return ["fila-migrations.md: frontmatter must declare journal_head and proximo_slot"];
+  }
+  const problems: string[] = [];
+  if (proximoSlot !== journalHead + 1) {
+    problems.push(`fila-migrations.md: proximo_slot ${proximoSlot} must be journal_head + 1 (${journalHead + 1})`);
+  }
+  const baseMaxIdx = Math.max(-1, ...base.entries.map((e) => e.idx));
+  const headMaxIdx = Math.max(-1, ...head.entries.map((e) => e.idx));
+  if (journalHead !== baseMaxIdx && journalHead !== headMaxIdx) {
+    problems.push(
+      `fila-migrations.md: journal_head ${journalHead} matches neither base journal head ${baseMaxIdx} nor head journal head ${headMaxIdx}; update the live queue`,
+    );
+  }
+  return problems;
+}
+
+// Rule C (decision #634): a policy in a NEW migration is born TO gestiaph_app (or
+// TO gestiaph_owner with justification in the PR), never TO public and never without
+// a TO clause (which defaults to public). Global-catalog exception: a line
+// `-- allow-public-policy: <justification>` in the same file, justification required.
+export function checkPublicPolicies(newFiles: ReadonlyMap<string, string>): string[] {
+  const problems: string[] = [];
+  for (const [file, content] of [...newFiles.entries()].sort()) {
+    const allow = /--\s*allow-public-policy:\s*(\S.*)$/m.exec(content);
+    if (allow) continue;
+    for (const stmt of content.split(";")) {
+      if (!/create\s+policy/i.test(stmt)) continue;
+      const name = /create\s+policy\s+(?:"([^"]+)"|(\S+))/i.exec(stmt);
+      const label = name?.[1] ?? name?.[2] ?? "(unnamed)";
+      if (/\bto\s+"?public"?\b/i.test(stmt)) {
+        problems.push(
+          `${file}: CREATE POLICY ${label} TO public violates rule C; use TO gestiaph_app (or add "-- allow-public-policy: <justification>" for a global catalog)`,
+        );
+      } else if (!/\bto\s+"?[a-z_]/i.test(stmt)) {
+        problems.push(
+          `${file}: CREATE POLICY ${label} has no TO clause (defaults to public) and violates rule C; use TO gestiaph_app`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const JOURNAL_REL = "apps/api/db/migrations/meta/_journal.json";
 const journalPath = fileURLToPath(new URL("../db/migrations/meta/_journal.json", import.meta.url));
@@ -97,7 +175,22 @@ function main(argv: string[]): number {
   const headJournal = JSON.parse(readFileSync(journalPath, "utf8")) as Journal;
   const sqlFiles = new Set(readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")));
 
-  const problems = checkMigrationQueue(baseJournal, headJournal, sqlFiles);
+  const queueDocPath = fileURLToPath(
+    new URL("../../../docs/engineering/banco-de-dados/fila-migrations.md", import.meta.url),
+  );
+  const queueDoc = existsSync(queueDocPath) ? readFileSync(queueDocPath, "utf8") : null;
+  const baseTags = new Set(baseJournal.entries.map((e) => e.tag));
+  const newFiles = new Map<string, string>();
+  for (const e of headJournal.entries) {
+    if (baseTags.has(e.tag) || !sqlFiles.has(`${e.tag}.sql`)) continue;
+    newFiles.set(`${e.tag}.sql`, readFileSync(new URL(`../db/migrations/${e.tag}.sql`, import.meta.url), "utf8"));
+  }
+  const problems = [
+    ...checkMigrationQueue(baseJournal, headJournal, sqlFiles),
+    ...checkOrphanSql(headJournal, sqlFiles),
+    ...checkQueueDoc(baseJournal, headJournal, queueDoc),
+    ...checkPublicPolicies(newFiles),
+  ];
   if (problems.length > 0) {
     console.error(`Migration queue check failed against ${base} (${problems.length} problem(s)):`);
     for (const problem of problems) console.error(`  - ${problem}`);
