@@ -21,6 +21,8 @@ export type MockAccount = {
 type Options = {
   /** Account that the sign-in endpoint accepts (with E2E_PASSWORD). Null means nobody can sign in. */
   account: MockAccount | null;
+  /** Starts with a valid Better Auth session when the route under test requires authentication. */
+  authenticated?: boolean;
 };
 
 const GET_SESSION = /\/api\/auth\/get-session(\?.*)?$/;
@@ -41,8 +43,8 @@ function json(route: Route, status: number, body: unknown): Promise<void> {
  * get-session call reports a live session, the same way the real server would.
  * Call before the first navigation.
  */
-export async function mockApi(page: Page, { account }: Options): Promise<{ signedIn: () => boolean }> {
-  let signedIn = false;
+export async function mockApi(page: Page, { account, authenticated = false }: Options): Promise<{ signedIn: () => boolean }> {
+  let signedIn = authenticated;
   const user = {
     id: "00000000-0000-4000-8000-0000000000b1",
     email: E2E_EMAIL,

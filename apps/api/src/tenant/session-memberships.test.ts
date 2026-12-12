@@ -22,7 +22,8 @@ const userOther = crypto.randomUUID();
 const userStatus = crypto.randomUUID();
 const coSuspended = crypto.randomUUID();
 const coEnded = crypto.randomUUID();
-const userIds = [userTwo, userNone, userOther, userStatus];
+const userResidente = crypto.randomUUID();
+const userIds = [userTwo, userNone, userOther, userStatus, userResidente];
 
 type Membership = {
   management_company_id: string;
@@ -37,7 +38,7 @@ type CaseResult = {
 };
 
 async function runProductionCases(): Promise<Record<string, CaseResult>> {
-  const cases = { twoMemberships: userTwo, noMemberships: userNone, statusCases: userStatus, noSession: null };
+  const cases = { twoMemberships: userTwo, noMemberships: userNone, statusCases: userStatus, residente: userResidente, noSession: null };
   const script = `
 const { auth } = await import(${JSON.stringify(authModule)});
 const { createApp } = await import(${JSON.stringify(appModule)});
@@ -105,6 +106,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
       { userId: userTwo, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userTwo, copropertyId: coB, managementCompanyId: mcId, roles: ["admin_ph"] },
       { userId: userOther, copropertyId: coOther, managementCompanyId: mcId, roles: ["copropietario"] },
+      { userId: userResidente, copropertyId: coB, managementCompanyId: mcId, roles: ["residente"] },
     ]) {
       await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
     }
@@ -154,6 +156,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
     const list = results.statusCases?.body.memberships ?? [];
     expect(list.find((m) => m.coproperty_id === coSuspended)).toMatchObject({ status: "SUSPENDED" });
     expect(list.find((m) => m.coproperty_id === coEnded)).toMatchObject({ status: "UNLINKED" });
+  });
+
+  test("a resident sees only their own residente membership, reported ACTIVE on an active link", () => {
+    expect(results.residente?.status).toBe(200);
+    const list = results.residente?.body.memberships ?? [];
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ coproperty_id: coB, status: "ACTIVE", roles: ["residente"] });
   });
 
   test("a user without memberships gets an empty list", () => {
