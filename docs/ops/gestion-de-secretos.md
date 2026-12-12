@@ -1,8 +1,10 @@
 # Gestión de secretos
 
+Índice de seguridad: [docs/seguranca/README.md](../seguranca/README.md).
+
 Reglas para generar, guardar, rotar y recuperar los secretos de GestiaPH. Ningún valor real vive en el repositorio:
 `.env.example` solo trae nombres y valores vacíos o de ejemplo. Relacionado: ADR-033
-(External Secrets en Kubernetes), [runbook de backup](../operacao/runbook-backup-restore.md).
+(External Secrets en Kubernetes), [runbook de backup](runbook-backup-restore.md).
 
 ## Claves maestras de cifrado de documentos (F2)
 

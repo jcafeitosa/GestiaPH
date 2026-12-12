@@ -67,7 +67,7 @@ Restrições que guiam a escolha:
 - Borda: WAF e proteção de DDoS do provedor ou Cloudflare, `limit_req` e IP real do cliente confiável apenas vindo do balanceador (corrige a falsificação de `X-Forwarded-For` apontada na revisão).
 
 ### 5. Backup, DR e observabilidade
-- Postgres: PITR gerenciado (meta RPO ≤ 5 min, a rever contra o NFR de 24 h), cópia entre regiões, **restore testado em staging a cada trimestre**, registrado em `docs/operacao/`. RTO de 4 h mantido como meta até medir.
+- Postgres: PITR gerenciado (meta RPO ≤ 5 min, a rever contra o NFR de 24 h), cópia entre regiões, **restore testado em staging a cada trimestre**, registrado em `docs/ops/`. RTO de 4 h mantido como meta até medir.
 - Volumes por organização: snapshot diário com retenção definida, chave por organização; JetStream com snapshots e plano de restore.
 - Observabilidade: coletor OpenTelemetry (ADR-027) para logs, métricas e traces, com labels `org_id` apenas onde a cardinalidade permitir; SLOs de disponibilidade e latência com alertas de burn rate e plantão técnico definido.
 
@@ -79,7 +79,7 @@ Restrições que guiam a escolha:
 ## Fatias de implementação
 - **I0** OpenTofu base, projeto/conta e rede, cofre de segredos (S1b do ADR-032).
 - **I1** staging com api, web, site, Postgres PITR e Argo CD; deploy por digest.
-- **I2** backup, restore testado e runbooks em `docs/operacao/`.
+- **I2** backup, restore testado e runbooks em `docs/ops/`.
 - **I3** observabilidade (OTel, SLOs, alertas) e status externo.
 - **I4** produção (go-live depende de G-STAGING, G-DOM-PROD e PR #63).
 - **I5** pool `realtime` (LiveKit, MQTT) e pool `agents` com NATS (ADR-032, S4 em diante).
