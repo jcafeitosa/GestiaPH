@@ -264,3 +264,8 @@ Objeções do Crítico (C-n):
 | M35-4 | E4 ext. | Match manual e fila de exceção (RN-3) | M35-3 |
 | M35-5 | E4 ext. | Cierre real, remoção da fixture e reescrita de `p0-p1-routes.test.ts` (RN-5, RN-6, T-4, T-5) | M35-3; M13-2; G-FISC |
 | M35-6 | E4 ext. | Ponte M9 ↔ extrato ↔ M13 (RN-10) | G-FISC; G-PAY |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-tesoreria-caja-menor-fondos.md`: caja menor/arqueos/fondos empleados sem seção clara; spec M35 não cita o arquivo (cobertura 0,17) → M35 §4 novo
