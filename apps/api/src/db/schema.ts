@@ -870,6 +870,92 @@ export const accessAuditLog = pgTable(
   ],
 ).enableRLS();
 
+// M34-1 audit trail (migration 0109): append-only, chained per coproperty, each row authenticated with an
+// HMAC computed by the API (modules/compliance/audit-log.ts); the database holds no key. Triggers, grants and
+// the chain functions live in the migration SQL. Policies are SELECT/INSERT only (rule C: TO gestiaph_app):
+// no UPDATE/DELETE policy exists, and the append-only trigger refuses them for every role.
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    seq: bigint("seq", { mode: "number" }).notNull(),
+    actorType: text("actor_type").notNull(),
+    /** Identifier only, never a name, document or contact. Null for system events. */
+    actorId: text("actor_id"),
+    action: text("action").notNull(),
+    entityRef: text("entity_ref").notNull(),
+    payloadRef: text("payload_ref"),
+    payloadHash: char("payload_hash", { length: 64 }),
+    prevHash: char("prev_hash", { length: 64 }).notNull(),
+    rowHash: char("row_hash", { length: 64 }).notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique("audit_log_chain_unique").on(t.copropertyId, t.seq),
+    index("audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    index("audit_log_action_occurred_idx").on(t.action, t.occurredAt),
+    check("audit_log_seq_check", sql`${t.seq} >= 1`),
+    check("audit_log_actor_type_check", sql`${t.actorType} in ('user', 'agent', 'system')`),
+    check(
+      "audit_log_actor_id_check",
+      sql`${t.actorId} is null or (length(${t.actorId}) between 1 and 128)`,
+    ),
+    check(
+      "audit_log_action_check",
+      sql`${t.action} ~ '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$' AND length(${t.action}) <= 120`,
+    ),
+    check("audit_log_entity_ref_check", sql`length(${t.entityRef}) between 1 and 200`),
+    check(
+      "audit_log_payload_ref_check",
+      sql`${t.payloadRef} is null or length(${t.payloadRef}) between 1 and 200`,
+    ),
+    check(
+      "audit_log_payload_pair_check",
+      sql`(${t.payloadRef} is null) = (${t.payloadHash} is null)`,
+    ),
+    check(
+      "audit_log_payload_hash_check",
+      sql`${t.payloadHash} is null or ${t.payloadHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check("audit_log_prev_hash_check", sql`${t.prevHash} ~ '^[0-9a-f]{64}$'`),
+    check("audit_log_row_hash_check", sql`${t.rowHash} ~ '^[0-9a-f]{64}$'`),
+    pgPolicy("audit_log_tenant_select", {
+      as: "permissive",
+      for: "select",
+      to: "gestiaph_app",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+    }),
+    pgPolicy("audit_log_tenant_insert", {
+      as: "permissive",
+      for: "insert",
+      to: "gestiaph_app",
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
+    }),
+  ],
+).enableRLS();
+
+// Chain head per coproperty: last seq and last row_hash. Its row lock serializes appends (migration 0109).
+export const auditLogHead = pgTable(
+  "audit_log_head",
+  {
+    copropertyId: uuid("coproperty_id")
+      .primaryKey()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    lastSeq: bigint("last_seq", { mode: "number" }).notNull().default(0),
+    lastHash: char("last_hash", { length: 64 })
+      .notNull()
+      .default("0000000000000000000000000000000000000000000000000000000000000000"),
+  },
+  (t) => [
+    check("audit_log_head_last_seq_check", sql`${t.lastSeq} >= 0`),
+    check("audit_log_head_last_hash_check", sql`${t.lastHash} ~ '^[0-9a-f]{64}$'`),
+    copropertyIsolation("audit_log_head_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M36 approvals. votes_cast is not stored: it is the count of approval_vote rows, so the counter and the votes
 // cannot disagree. Ids keep the fixture format (`appr-001`) and are unique per coproperty (same as the operations tables).
 // No FK on coproperty_id: the dev tenant store is the source of truth for copropertyId in dev auth.
@@ -2732,7 +2818,7 @@ export const timeEntries = pgTable(
       columns: [t.copropertyId, t.correctionOf],
       foreignColumns: [t.copropertyId, t.id],
     }).onDelete("restrict"),
-    // Rule C (#634): new policies are born TO gestiaph_app, not via copropertyIsolation (still TO public until #634).
+    // Rule C (#634): born TO gestiaph_app, like copropertyIsolation (helper already emits TO gestiaph_app since 0108).
     pgPolicy("time_entry_tenant_isolation", {
       as: "permissive",
       for: "all",

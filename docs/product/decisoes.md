@@ -131,7 +131,7 @@ salvo as decididas abaixo). Vigentes e vinculantes para todo desenho/spec:
   no M74. Ver [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md).
 - **D19 — Check-points:** **QR é o padrão** mais simples; **NFC também vale**; nos dois
   casos a leitura é **só pelo app da plataforma** (offline, PIN sem email). Leitura fora
-  do app não conta como prova de ronda. Desenho: [check-points](../desenhos/2026-12/blueprint/README.md).
+  do app não conta como prova de ronda. Desenho: [check-points](../desenhos/2026-12/checkpoints/README.md).
 - **D20 — Pagamentos no app:** **apenas pagamentos do condomínio** acontecem no app
   (cuota, fundos, taxas e demais valores devidos ao condomínio). **Serviços de
   terceiros nunca** são pagos pelo app (diarista, profissional classe residente,
