@@ -1,0 +1,34 @@
+import { describe, expect, test } from "bun:test";
+import { DOMAIN_EVENT_PAYLOADS, parseDomainEvent, UNVERIFIED_EVENT_TYPES } from "./events.ts";
+
+const uuid = "11111111-1111-4111-8111-111111111111";
+
+describe("domain event catalog", () => {
+  test("notice payload as emitted by communications/store.ts parses", () => {
+    const parsed = parseDomainEvent("communications.notice.published.v1", {
+      announcement_id: uuid, layer: "informativo", audience_kind: "conjunto",
+      published_at: "2026-12-12T15:00:00.000Z",
+    });
+    expect(parsed.known).toBe(true);
+  });
+
+  test("reservation payload as emitted by operations/store.ts parses (no wifi buffer fields)", () => {
+    const parsed = parseDomainEvent("reservation.booking.confirmed.v1", {
+      reservationId: uuid, commonAreaId: uuid, unitId: uuid, bookerUserId: "user-1",
+      startsAt: "2026-12-12T15:00:00.000Z", endsAt: "2026-12-12T16:00:00.000Z", maxOccupancy: null,
+    });
+    expect(parsed.known).toBe(true);
+  });
+
+  test("known type with invalid payload throws instead of being silently dropped", () => {
+    expect(() => parseDomainEvent("poll.poll.published.v1", { poll_id: "not-a-uuid" })).toThrow();
+  });
+
+  test("unknown future type is forward-compatible", () => {
+    expect(parseDomainEvent("cartera.cuota.vencida.v1", { anything: true }).known).toBe(false);
+  });
+
+  test("verified and unverified catalogs do not overlap", () => {
+    for (const type of UNVERIFIED_EVENT_TYPES) expect(type in DOMAIN_EVENT_PAYLOADS).toBe(false);
+  });
+});
