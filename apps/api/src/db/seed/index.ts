@@ -12,6 +12,7 @@ import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
 import { seedAttendance } from "./modules/attendance.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
+import { seedPatrimonio } from "./modules/patrimonio.ts";
 import { seedPolls } from "./modules/polls.ts";
 import { seedProveedores } from "./modules/proveedores.ts";
 import { seedResidents } from "./modules/residents.ts";
@@ -40,6 +41,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "proveedores", run: ({ users }) => seedProveedores(users) },
 	{ name: "spatial", run: () => seedSpatial() },
 	{ name: "polls", run: () => seedPolls() },
+	{ name: "patrimonio", run: ({ users }) => seedPatrimonio(users) },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{
 		name: "operations",
