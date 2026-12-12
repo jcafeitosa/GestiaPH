@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, inArray, lt, lte, max, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lt, lte, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
@@ -591,8 +591,8 @@ export type WorkTaskUpdateResult =
 
 /**
  * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
- * transition rule runs on the stored status. The update is guarded by that status (the app role has no row lock), so a
- * concurrent change answers "conflict". `scope: "assigned"` (staff) limits both read and write to tasks assigned to
+ * transition rule runs on the stored status. The update is guarded by that status and assignee (the app role has
+ * no row lock), so a concurrent change answers "conflict". `scope: "assigned"` (staff) limits both read and write to tasks assigned to
  * ctx.userId: a task that is not theirs answers "not_found", the same as a missing task. The handler checks who may
  * assign (workTaskScope) before calling this.
  */
@@ -623,6 +623,11 @@ export function changeWorkTaskStatus(
 
     const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
     if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
+    // Guard on the assignee we read too, not only the status: two concurrent assignment-only PATCHes share the
+    // starting status, so a status-only guard lets both through and the second silently overwrites the first
+    // while both write a history event with the same from_assignee.
+    const currentAssigneeGuard =
+      current.assigneeUserId === null ? isNull(workTask.assigneeUserId) : eq(workTask.assigneeUserId, current.assigneeUserId);
     const [row] = await tx
       .update(workTask)
       .set(set)
@@ -631,6 +636,7 @@ export function changeWorkTaskStatus(
           eq(workTask.copropertyId, ctx.copropertyId),
           eq(workTask.id, taskId),
           eq(workTask.status, from),
+          currentAssigneeGuard,
           assigneeFilter,
         ),
       )

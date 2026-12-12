@@ -133,6 +133,13 @@ describe("authentication and body gates on PATCH (no database needed)", () => {
     expect(text).not.toContain("sentinel-str-qq");
   });
 
+  test("a null or array JSON body answers 400, never 500", async () => {
+    for (const raw of ["null", "[]"]) {
+      const res = await app.handle(patchRaw(DEV_USER_ALPHA, "task-002", raw));
+      expect(res.status).toBe(400);
+    }
+  });
+
   test("assignee_user_id of a non-string type answers 400 invalid_payload and does not echo the value", async () => {
     const res = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "todo", assignee_user_id: 424242 }));
     const text = await res.text();
@@ -212,6 +219,16 @@ describe.skipIf(!DB_TESTS)("T-2 and RN-6 through the PATCH route", () => {
     const loserBody = (await loser.json()) as { error: string };
     expect(["conflict", "invalid_transition"]).toContain(loserBody.error);
     expect(await statusOf("task-002")).toBe("in_progress");
+    const statusEvents = (await eventsOf("task-002")).filter((e) => e.eventType === "status_changed");
+    expect(statusEvents).toHaveLength(1);
+  });
+
+  test("two concurrent assignment-only PATCHes: one 200, one 409, one history event", async () => {
+    const [a, b] = await Promise.all([
+      app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "todo", assignee_user_id: DEV_USER_THETA })),
+      app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "todo", assignee_user_id: DEV_USER_IOTA })),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
     const statusEvents = (await eventsOf("task-002")).filter((e) => e.eventType === "status_changed");
     expect(statusEvents).toHaveLength(1);
   });
