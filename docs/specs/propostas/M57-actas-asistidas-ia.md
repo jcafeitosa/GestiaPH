@@ -1,4 +1,14 @@
+---
+modulo: M57
+estado: planejado
+completude: 8
+dono: DB
+prioridade: P2
+---
+
 # M57 Redacción asistida de actas y convocatorias con revisión humana: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 8% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; só produtor de rascunho do M46 com aprovação humana. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes de asesor e CEO.
 Estado de evidência: `spec-only`.

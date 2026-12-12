@@ -11,7 +11,7 @@ Producto: [modulo-control-acceso-hardware.md](../product/modulo-control-acceso-h
 1. **Modelo canónico en inglés** en código (`Device`, `Door`, `AccessCredential`, `AccessEvent`, `SyncJob`) — UI en es-CO.
 2. **Adaptador por fabricante** (`VendorAdapter`); sin lógica de portería en el adaptador.
 3. **Idempotencia** — colas de sincronización con reintentos; deduplicación de eventos por `(device_id, vendor_event_id)`.
-4. **Edge cuando sea obligatorio** — VLAN cerrada habitual en CO; agente **INT-M25** + MQTT **INT-M26** (namespace integraciones main; no confundir con wireframes ops COO M25–M26).
+4. **Edge cuando sea obligatorio** — VLAN cerrada habitual en CO; agente **INT-EDGE** + MQTT **INT-MQTT** (namespace integraciones main; no confundir con wireframes ops COO M25–M26).
 
 ## Matriz OEM — certificado vs best effort
 
@@ -19,8 +19,8 @@ Nivel comercial **Soportado GestiaPH** requiere acta lab + piloto; **best effort
 
 | OEM | Nivel programa | Fase adaptador | Escritura visitante/apertura | Edge típico | Lab / acta | Copy comercial |
 | --- | --- | --- | --- | --- | --- | --- |
-| **ZKTeco** | **Certificado** (ref. #1) | H1 | Tras G-HW-OEM | Agente **INT-M25** frecuente | [acta-lab-h1](../programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
-| **ZKTeco** | **Certificado** (ref. #1 candidato) | H1 | Tras G-HW-OEM | Agente **INT-M25** frecuente | [acta-lab-h1](../programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
+| **ZKTeco** | **Certificado** (ref. #1) | H1 | Tras G-HW-OEM | Agente **INT-EDGE** frecuente | [acta-lab-h1](../programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
+| **ZKTeco** | **Certificado** (ref. #1 candidato) | H1 | Tras G-HW-OEM | Agente **INT-EDGE** frecuente | [acta-lab-h1](../programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
 | **Hikvision** | **Certificado** (ref. #2) | H1 | Tras G-HW-OEM | Agente + ISAPI | acta-lab H1 | idem |
 | **Dahua** | Best effort | H2 | No en GA inicial | Agente | Reutiliza patrones H1 | «En desarrollo» |
 | **Suprema** (BioStar 2) | Best effort | H3 | BioStar on-prem | Servidor cliente | Proyecto | «Por proyecto» |
@@ -42,7 +42,7 @@ Nivel comercial **Soportado GestiaPH** requiere acta lab + piloto; **best effort
 
 > Modelos y firmware concretos se validan por **matriz de compatibilidad** interna (no en este doc); cada adaptador declara `supported_models[]` y `capabilities[]`.
 | **Cloud-direct** | API del fabricante o dispositivo con HTTPS/TLS en DMZ | API GestiaPH → adaptador → IP pública/DNS |
-| **Edge agent (INT-M25)** | VLAN cerrada (habitual en CO) | `gestiaph-access-agent` + Mosquitto local o cloud; adaptadores en el agente |
+| **Edge agent (INT-EDGE)** | VLAN cerrada (habitual en CO) | `gestiaph-access-agent` + Mosquitto local o cloud; adaptadores en el agente |
 | **Híbrido** | Varios edificios administradora | Un agente por `coproperty_id` o por red física |
 
 MQTT del stack: broker en [compose.yaml](../../compose.yaml); tópicos sugeridos:
@@ -62,7 +62,7 @@ Gate único en [critico-consolidado.md](../programa/critico-consolidado.md) (wor
 | --- | --- | --- | --- |
 | G-HW-1 | **Un OEM referencia** en producción (ZKTeco *o* Hikvision) | Acta lab firmada + piloto conjunto | Integrações + CSO |
 | G-HW-2 | Matriz firmware/modelo publicada | Esta sección + changelog | CSO + CTO |
-| G-HW-3 | **mTLS** o cert por edge; ACL **deny-by-default** (**INT-M26**) | ADR-004 + plantilla ACL (ADR-001 sin cambios CSO) | CTO |
+| G-HW-3 | **mTLS** o cert por edge; ACL **deny-by-default** (**INT-MQTT**) | ADR-004 + plantilla ACL (ADR-001 sin cambios CSO) | CTO |
 | G-HW-4 | Pentest lógico: tenant A no subscribe B | Informe interno | CTO |
 | G-HW-5 | Runbook apertura remota + revocación &lt; 60 s visitante | [modulo-seguridad](../product/modulo-seguridad-conjunto.md) | CSO + Ops |
 | G-HW-6 | Sin credenciales factory en lab/prod | Checklist acta lab | Integrações |
@@ -125,7 +125,7 @@ type VendorCapabilities = {
 | Modo | Cuándo | Componentes |
 | --- | --- | --- |
 | **Cloud-direct** | HTTPS/TLS en DMZ | API → adaptador → dispositivo |
-| **Edge agent (INT-M25)** | VLAN cerrada | `gestiaph-access-agent` + MQTT local/cloud |
+| **Edge agent (INT-EDGE)** | VLAN cerrada | `gestiaph-access-agent` + MQTT local/cloud |
 | **Híbrido** | Multi-edificio | Un agente por `coproperty_id` o red física |
 
 MQTT (broker [compose.yaml](../../compose.yaml)):
@@ -137,9 +137,9 @@ gestiaph/{coproperty_id}/access/health/{device_id}
 gestiaph/{coproperty_id}/security/alarm/{device_id}
 ```
 
-ACL MQTT (**INT-M26**): credencial por agente; **nunca** `allow_anonymous` en producción (dev actual es solo scaffold). Política broker multi-tenant: **ADR-001** (CTO).
+ACL MQTT (**INT-MQTT**): credencial por agente; **nunca** `allow_anonymous` en producción (dev actual es solo scaffold). Política broker multi-tenant: **ADR-001** (CTO).
 
-ACL MQTT (**INT-M26**): credencial por agente; **nunca** `allow_anonymous` en producción. Requisitos **M21/M12** documentados aquí; política broker multi-tenant = **ADR-001** (solo CTO, sin edición CSO).
+ACL MQTT (**INT-MQTT**): credencial por agente; **nunca** `allow_anonymous` en producción. Requisitos **M21/M12** documentados aquí; política broker multi-tenant = **ADR-001** (solo CTO, sin edición CSO).
 
 ## Contrato API interno (GestiaPH)
 
@@ -237,10 +237,10 @@ UI es-CO: *«No se pudo sincronizar con el lector de la puerta principal. Reinte
 | `apps/api/src/access/` | Dominio, colas, HTTP |
 | `apps/api/src/access/adapters/zkteco/` | H1 |
 | `apps/api/src/access/adapters/hikvision/` | H1 |
-| `apps/access-agent/` | Edge INT-M25 opcional (contenedor) |
+| `apps/access-agent/` | Edge INT-EDGE opcional (contenedor) |
 
 Hoy: **diseño solamente**; implementación alineada a fase H1 del módulo producto.
-| `apps/access-agent/` | Edge INT-M25 opcional |
+| `apps/access-agent/` | Edge INT-EDGE opcional |
 
 **Hoy:** diseño solamente (mandato CEO).
 

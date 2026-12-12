@@ -1,4 +1,14 @@
+---
+modulo: M6
+estado: parcial
+completude: 35
+dono: SD
+prioridade: P0
+---
+
 # M6 Comunicaciones: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Avisos persistidos + evento + push desconectados; sem entrega por canal (depende M74), recibo ou UI completa. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 

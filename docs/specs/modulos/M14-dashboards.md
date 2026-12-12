@@ -1,4 +1,14 @@
+---
+modulo: M14
+estado: parcial
+completude: 40
+dono: SD
+prioridade: P0
+---
+
 # M14 Dashboards: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Shells web reais agregando APIs; sem registro de widgets/grants/layout; DB-D com widgets `null`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, com M36 vindo do Postgres e widgets M32 `null` até a persistência de rendición (`apps/api/src/modules/council/handlers.ts:15-42`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
 Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-20 abaixo, com dono em §11).

@@ -173,8 +173,8 @@ No son módulos de catálogo **M\***; referencia técnica para edge, PSP y broke
 
 | INT ID | Rol | Código previsto |
 | --- | --- | --- |
-| INT-M25 | Edge agent acceso/asistencia VLAN | `apps/access-agent/` |
-| INT-M26 | ACL MQTT multi-tenant | `infra/mqtt/` + policy ADR-001 |
+| INT-EDGE | Edge agent acceso/asistencia VLAN | `apps/access-agent/` |
+| INT-MQTT | ACL MQTT multi-tenant | `infra/mqtt/` + policy ADR-001 |
 | INT-PAY | Wompi webhooks | `integrations/wompi/` |
 | INT-DIAN | FE / PT adapter | `integrations/dian/` |
 | INT-WA | WhatsApp Baileys | `integrations/whatsapp/` (ADR-010) |

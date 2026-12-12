@@ -1,4 +1,14 @@
+---
+modulo: M22
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M22 Gestión jurídica: spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhum código de expedientes/plazos. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nada de M22 está implementado no repo (seção 9).
 Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 e D-3 a D-14 pendentes, D-2 e D-4 resolvidos; ver seção 2).

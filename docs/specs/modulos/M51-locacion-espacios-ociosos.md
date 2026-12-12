@@ -1,4 +1,14 @@
+---
+modulo: M51
+estado: planejado
+completude: 8
+dono: DB
+prioridade: P2
+---
+
 # M51 Locación de espacios ociosos: especificación técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 8% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Só fundação M7 reservas; provisória pendente de decisão D-R1/D-J. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 ID provisório, pendente CEO (D-R1). Não reutilizar IDs existentes: M1–M48 estão em conflito e M41 não existe ([README](README.md)).
 

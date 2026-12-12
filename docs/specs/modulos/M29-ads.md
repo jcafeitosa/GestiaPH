@@ -1,4 +1,14 @@
+---
+modulo: M29
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M29 Plataforma de publicidad (Ads): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhum código (banner Wi-Fi adjacente é M70). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não há tabela, rota, contrato ou tela de campanha no repo (seção 9).
 Status de preparação: `bloqueado` (G-ADS, G-MARKETPLACE, G-LEGAL-MKT ampliado e G-TENANT em `abierto`; D-3 e D-4 resolvidas por D-O3; D-10 `aceita`; demais D-n pendentes; ver seção 11).

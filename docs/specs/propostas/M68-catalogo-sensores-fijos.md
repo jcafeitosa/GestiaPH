@@ -1,4 +1,14 @@
+---
+modulo: M68
+estado: planejado
+completude: 5
+dono: ARQ
+prioridade: P3
+---
+
 # M68 Catálogo de sensores fixos e integração com os módulos: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Zero código/driver; depende M67/M12/M73/M74. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only` (sem código). Não existe `apps/` de telemetria nem driver de sensor no repo.

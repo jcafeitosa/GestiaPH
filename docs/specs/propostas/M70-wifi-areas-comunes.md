@@ -1,4 +1,15 @@
+---
+modulo: M70
+estado: parcial
+completude: 60
+dono: ARQ
+prioridade: P2
+---
+
 # M70 Gestión de Wi-Fi en áreas comunes (MikroTik y UniFi): especificação técnica (proposta)
+
+> **Estado auditado (2026-12-12):** `parcial` · 60% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Credencial hash, guest diário, NAS cifrado, RADIUS authorize, FreeRADIUS no compose; sem admin UI nem equipamento real evidenciado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate.
 
 Estado de preparação: `documentado` (proposta). Não é `pronto` até o debate de 15 papéis (seção 11) e as decisões `D-n` marcadas abaixo.
 Estado de evidência: `spec-only`. A fatia 1 (seção 13) implementa só o núcleo de credenciais RADIUS, o serviço de senha diária de convidado e o endpoint de widget da portaria.

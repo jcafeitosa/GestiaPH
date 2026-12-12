@@ -1,4 +1,14 @@
+---
+modulo: M56
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
+---
+
 # M56 Tarifa y cobro de parqueadero por tiempo: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; fora do piloto (decisão registrada no plano). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only`.

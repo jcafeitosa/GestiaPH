@@ -1,4 +1,14 @@
+---
+modulo: M59
+estado: parcial
+completude: 65
+dono: ARQ
+prioridade: P1
+---
+
 # M59 Administración de clientes (L0): especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 65% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). `platform_client_account`+history (0035) FORCE RLS, `modules/platform/clients.ts`, ClientsPage; sem seed/contrato. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Existe a tabela `coproperties` (tenant) e a página `/plataforma` da `main` (copropiedades e sessões de suporte, somente leitura); não há ciclo de vida de cliente L0.
 Status de preparação: `bloqueado` (G-PLATFORM-ADMIN, G-TENANT; decisões D-1 a D-6 abaixo).

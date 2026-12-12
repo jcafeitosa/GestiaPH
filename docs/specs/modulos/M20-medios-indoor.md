@@ -1,4 +1,14 @@
+---
+modulo: M20
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M20 Medios indoor: especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhum código de pantallas/playlists/player. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não existe código de pantallas, listas de reprodução, reproductor nem CMS.
 Status de preparação: `bloqueado` (G-MEDIA, G-ADS, G-LEGAL-MKT, G-HW-OEM, G-TENANT; D-1 a D-7, D-10 e D-11 pendentes; ver §2 e §11).

@@ -1,4 +1,14 @@
+---
+modulo: M12
+estado: parcial
+completude: 35
+dono: SD
+prioridade: P1
+---
+
 # M12 — IoT / MQTT (control de acceso hardware y eventos de dispositivos)
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Broker TLS+ACL, unlock enfileirado como evento, edge registry/pairing; sem publicar MQTT nem adaptadores OEM. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 **Estado de evidencia:** `parcial` (PR 1: broker y ACL en `infra/mqtt/`, ruta de apertura en `apps/api/src/access/`; sin tablas, adaptadores ni topics MQTT de acceso; ver §9).
 **Estado de preparación:** `bloqueado` (G-HW-OEM, G-TENANT y G-STAGING abiertos; D5 MQTT sin ratificación de ejecución).
@@ -299,7 +309,7 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 | D-1 | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../programa/judge-avaliacao-decisoes.md) | Política fijada (Judge). Código divergente (`infra/mqtt/mosquitto.conf:2` `allow_anonymous true`) = defeito-código (D-O4); dono CTO |
 | D-2 | Nombre canónico: `access_credential` (integración) vs `Credential` (producto y spec anterior) | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md), [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) | pendente CTO |
 | D-3 | Prioridad de asistencia en M12: P1 (`modulo-control-acceso-hardware.md:58`) vs P2 (`:59-60`) | [modulo-control-acceso-hardware.md:58-60](../../product/modulo-control-acceso-hardware.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): prioridade P1, conforme a linha 58 do documento de hardware: linha mais específica sobre a prioridade do módulo |
-| D-4 | IDs M21–M26: catálogo usa M21–M26 para integraciones (`catalogo-modulos.md:249-256`) y para dominios (`:58,62,63`); docs de hardware usan INT-M25/INT-M26 | [catalogo-modulos.md:58-63,249-256](../../programa/catalogo-modulos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): integrações técnicas em INT-*; IDs M21–M26 ficam para domínios: convenção já fixada na ata G0-1 |
+| D-4 | IDs M21–M26: catálogo usa M21–M26 para integraciones (`catalogo-modulos.md:249-256`) y para dominios (`:58,62,63`); docs de hardware usan INT-EDGE/INT-MQTT | [catalogo-modulos.md:58-63,249-256](../../programa/catalogo-modulos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): integrações técnicas em INT-*; IDs M21–M26 ficam para domínios: convenção já fixada na ata G0-1 |
 | D-5 | Matriz OEM: ZKTeco aparece dos veces como "Certificado" (`integracion-hardware-acceso.md:22-23`) mientras el lab no fue montado (`acta-lab-h1-hardware.md:7`) | [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md:5-9](../../programa/acta-lab-h1-hardware.md) | resolvido: lab `aguardando_lab` (D-O3 §3); corrigir duplicata na matriz (Integraciones) |
 | D-6 | ADR-004 fechado 2026-12-09, posterior a la fecha del programa 2026-12-08 | [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): data da revisão do ADR-004 corrigida para 2026-12-10: corrige a incoerência de datas |
 | D-7 | Política de broker multi-tenant: integración remite a ADR-001 (solo CTO), pero ADR-001 no trata MQTT | [integracion-hardware-acceso.md:65](../../engineering/integracion-hardware-acceso.md), [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | pendente CTO |

@@ -1,4 +1,14 @@
+---
+modulo: M46
+estado: dominio
+completude: 15
+dono: DB
+prioridade: P2
+---
+
 # M46 Secretaría de asamblea (paquete): especificação técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 15% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Shell M10+M16+M38+M36; sem tabela própria nem `/v1/secretaria/*`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico: toda regra de Ley 675, Ley 2300, Ley 527, Ley 1581 e decretos de asamblea virtual fica `[PENDENTE-ASESOR]` até fonte verificada.
 

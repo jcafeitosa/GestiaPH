@@ -1,4 +1,14 @@
+---
+modulo: M48
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
+---
+
 # M48 OCR de facturas de proveedor: especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Provedor OCR não escolhido (decisão pendente, ver plano). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico nem contábil: regra de NIT, IVA, retenção e factura fica `[PENDENTE-ASESOR]` ou `[PENDENTE-CONTADOR]` até fonte verificada.
 

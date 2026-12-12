@@ -1,4 +1,15 @@
+---
+modulo: M21
+estado: parcial
+completude: 35
+dono: INT
+prioridade: P1
+---
+
 # M21 — Seguridad del conjunto (seguridad física y operativa)
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P1 · dono INT — [índice único de módulos](../../modulos/README.md). Incidentes (0013), alertas (0042), regras CCTV; rondas/check-points sem prova digital (ver D19 no índice). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **D19 (Julio, 2026-12-12) check-points de ronda:** QR é o padrão, NFC também vale; leitura só pelo app da plataforma (fora do app não conta como prova), offline, PIN sem email.
 
 Status de preparação: `bloqueado` (D-1 a D-11, D-16 a D-18 pendentes com CEO, CSO ou asesor; gates G-TENANT e G-HW-OEM `abierto` por D-O3(2); G-OPS e G-DPA-BIO abertos ou em progresso).
 Status de evidência: `parcial`. Incidentes persistidos em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `security_incident` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
@@ -7,7 +18,7 @@ Fonte principal: [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-c
 
 ## 1. Escopo
 
-Gestão de **seguridad física y operativa** do conjunto: bitácora de seguridad, incidentes e seguimento, botón de pánico, rondas e checkpoints, referência a CCTV (sem streaming próprio) e planes de emergencia. Integra com portería (M3), personal (M11) e IoT de acceso (M12, edge INT-M25, broker INT-M26).
+Gestão de **seguridad física y operativa** do conjunto: bitácora de seguridad, incidentes e seguimento, botón de pánico, rondas e checkpoints, referência a CCTV (sem streaming próprio) e planes de emergencia. Integra com portería (M3), personal (M11) e IoT de acceso (M12, edge INT-EDGE, broker INT-MQTT).
 
 Fora de escopo deste módulo: despacho automático a Policía, bomberos ou CAI; central de alarmas certificada; gravação e VOD de CCTV em nuvem GestiaPH; biometría activa sem G-DPA-BIO. Detalhe na seção 14.
 
@@ -18,7 +29,7 @@ Objetivos (produto, seção "Objetivos M21"):
 4. Escalar a autoridades con minuta, sin despacho automático.
 5. Exponer KPIs en la web de seguridad y en M14.
 
-Nota de colisão de ID: o catálogo de integrações usa "M21" para Wompi. Neste documento M21 = seguridad (ver D-1). Para edge e MQTT usar INT-M25 e INT-M26.
+Nota de colisão de ID: o catálogo de integrações usa "M21" para Wompi. Neste documento M21 = seguridad (ver D-1). Para edge e MQTT usar INT-EDGE e INT-MQTT.
 
 Jurisdição (multi-país):
 - **Específico CO**: régimen de habeas data (Ley 1581, citada em [debate-legal.md](../../programa/debates/debate-legal.md)); horario de contacto (Ley 2300, G-LEGAL-COMMS-HORARIO); régimen de propiedad horizontal (Ley 675, citada em [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §2 A-11); números de emergencia (123, bomberos, CAI); fuso `America/Bogota`; locale `es-CO`. Todos os valores de regra ficam em `jurisdiction_rule` e no `country_pack` CO, nunca no código. Qualquer prazo, porcentagem ou franja horária sem fonte: `[PENDENTE-ASESOR]` (Q-1, Q-2).
@@ -231,8 +242,8 @@ Envelope e outbox conforme [ADR-020](../../architecture/adr/ADR-020-plataforma-c
 | `security.patrol.missed` | M21 | Supervisor (push) | `patrol_run_id` |
 | `security.escalation.recorded` | M21 | Trilha de auditoria | `escalation_id` |
 | `security.cctv.view_logged` | M21 | Auditoria | `view_log_id` |
-| `security.device.heartbeat_lost` | M12 (INT-M26) | M21 (ticket `equipment_failure`) | `device_id`, `ts` |
-| `security.device.door_forced` | M12 (INT-M26) | M21 (sugestão `intrusion`, US-9) | `device_id`, `ts` |
+| `security.device.heartbeat_lost` | M12 (INT-MQTT) | M21 (ticket `equipment_failure`) | `device_id`, `ts` |
+| `security.device.door_forced` | M12 (INT-MQTT) | M21 (sugestão `intrusion`, US-9) | `device_id`, `ts` |
 
 Os eventos de M12 entram via adaptador ([ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md)). Nenhum evento leva dado de pessoa além de IDs (minimização).
 

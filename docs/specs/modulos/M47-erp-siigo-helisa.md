@@ -1,4 +1,14 @@
+---
+modulo: M47
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
+---
+
 # M47 Integração ERP contábil (Siigo e Helisa): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Só fundação fiscal M13; sem amostra oficial nem sync. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico nem contábil: regra de PUC, NIIF, DIAN e formato de arquivo fica `[PENDENTE-ASESOR]` ou `[PENDENTE-CONTADOR]` até fonte verificada.
 

@@ -1,4 +1,15 @@
+---
+modulo: M42
+estado: parcial
+completude: 28
+dono: SEG
+prioridade: P1
+---
+
 # M42 Agent OS plataforma (GAOS): especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 28% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). MCP/OpenBot + UI mock; sem `AiRun`/fila/worker próprios (drafts #348/#124). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
 Status de evidência: `spec-only`. Não há fila, worker, `AiRun`, `ToolCall`, `ApprovalRequest`, `AgentMandate` nem kill switch em código. Verificação: `grep -rln "AiRun\|ai_run\|bullmq\|redis" apps/api/src packages/contracts/src apps/api/db` vazio. Existem apenas rotas MCP e de tool do canal OpenBot/M19 (ver "## 9"), que não são GAOS.
 Status de preparação: `bloqueado` (G-AGENT-OS aberto; G-IA em progresso ou aberto; G-PLATFORM-ADMIN aberto; G-TENANT em progresso; D-1 a D-7, D-10 e D-11 pendentes).
 Jurisdição aplicável: `CO` (com agnosticismo de país no núcleo). Ver "## Jurisdição (multi-país)".
