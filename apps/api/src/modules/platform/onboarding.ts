@@ -38,6 +38,7 @@ export const TENANT_SHELL_ERRORS: Record<string, string> = {
   "42501": "platform_role_required",
   P0002: "account_not_found",
   "22023": "legal_name_invalid",
+  GP001: "account_kind_unsupported",
 };
 
 /**

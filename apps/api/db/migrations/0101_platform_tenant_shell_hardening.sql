@@ -21,7 +21,7 @@ WITH raw AS (
 ), picked AS (
   SELECT DISTINCT ON (t.account_id) t.account_id, t.lead_id
   FROM typed t
-  JOIN "platform_lead" l ON l.id = t.lead_id
+  JOIN "platform_lead" l ON l.id = t.lead_id AND l.stage = 'won'
   WHERE t.account_id IS NOT NULL
   ORDER BY t.account_id, t.created_at DESC
 )
@@ -55,7 +55,7 @@ BEGIN
     RAISE EXCEPTION 'account not found' USING ERRCODE = 'P0002';
   END IF;
   IF v_kind <> 'management_company' THEN
-    RAISE EXCEPTION 'account is not a management_company' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'account is not a management_company' USING ERRCODE = 'GP001';
   END IF;
   IF v_ref IS NOT NULL THEN
     RETURN v_ref;

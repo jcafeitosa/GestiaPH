@@ -504,9 +504,20 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     });
   });
 
+  test("a coproperty account passed straight to the function raises GP001, not 22023 (P2-2)", async () => {
+    const accountId = await freshAccount("coproperty");
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${"Acme Ltda"})`));
+    } catch (e) {
+      code = errnoOf(e);
+    }
+    expect(code).toBe("GP001");
+  });
+
   test("the SQLSTATE map is pinned: 42501, P0002 and 22023 map to their step codes (P1-3)", async () => {
     // Runtime paths: 42501 and 22023 are raised by the function (tests above). A role that could read the account and
     // lead but lacks operator is not available in the seed, so the step-level 42501 mapping is pinned here instead.
-    expect(TENANT_SHELL_ERRORS).toEqual({ "42501": "platform_role_required", P0002: "account_not_found", "22023": "legal_name_invalid" });
+    expect(TENANT_SHELL_ERRORS).toEqual({ "42501": "platform_role_required", P0002: "account_not_found", "22023": "legal_name_invalid", GP001: "account_kind_unsupported" });
   });
 });
