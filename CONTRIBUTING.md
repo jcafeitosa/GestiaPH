@@ -1,23 +1,3 @@
 # Contribuindo
 
-## Antes de codar
-
-1. Leia [AGENTS.md](AGENTS.md) e [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md).
-2. `bun run brain:bootstrap` se ainda não tiver `brain/` local.
-3. Abra ou vincule uma issue `GPH-*` no GitHub.
-
-## Documentação
-
-- **Versionada:** `docs/` — PRs normais.
-- **OKF local:** `brain/` — **nunca** commitar; use MCP **open-knowledge** quando disponível.
-
-## Pull requests
-
-- Use o [template](.github/pull_request_template.md).
-- Referência `GPH-<n>` no título ou corpo.
-- Rode localmente: `bun run verify` (Graphify + testes API + build Compose).
-- Dependência ou imagem nova: entrada no catálogo + versão latest verificada (ver [SOP](docs/sop/agent-stack-policy.md)).
-
-## Idioma
-
-PT-BR para docs e issues; identificadores de código em inglês quando já estabelecidos.
+Ponteiro: antes de codar, leia [AGENTS.md](AGENTS.md) — entrada única com o fluxo obrigatório (brain, Graphify, docs/index, stack-catalog), as regras de ouro (idiomas, RLS, fila de migrations, seed, squash) e o fluxo de fechamento (doc viva, brain, Graphify, `docs:check`). Time e autonomia: [docs/time/README.md](docs/time/README.md). Pull requests usam o [template](.github/pull_request_template.md).
