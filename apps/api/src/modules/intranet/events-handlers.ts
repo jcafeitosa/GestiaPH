@@ -67,6 +67,7 @@ export async function handleEventIcs(request: Request, id: string): Promise<Resp
     startsAt: row.startsAt,
     endsAt: row.endsAt,
     updatedAt: row.updatedAt,
+    sequence: row.sequence,
   });
   return new Response(ics, {
     headers: {

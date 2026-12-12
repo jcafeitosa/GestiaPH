@@ -9,8 +9,10 @@ CREATE TABLE "intranet_event" (
 	"starts_at" timestamp with time zone NOT NULL,
 	"ends_at" timestamp with time zone NOT NULL,
 	"created_by_user_id" text NOT NULL,
+	"sequence" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "intranet_event_id_coproperty_unique" UNIQUE("id","coproperty_id"),
 	CONSTRAINT "intranet_event_title_check" CHECK (char_length(btrim("intranet_event"."title")) between 1 and 200),
 	CONSTRAINT "intranet_event_description_check" CHECK (char_length("intranet_event"."description") <= 5000),
 	CONSTRAINT "intranet_event_location_check" CHECK ("intranet_event"."location" is null or char_length(btrim("intranet_event"."location")) between 1 and 200),
@@ -34,7 +36,7 @@ CREATE TABLE "intranet_event_rsvp" (
 ALTER TABLE "intranet_event_rsvp" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "intranet_event" ADD CONSTRAINT "intranet_event_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "intranet_event_rsvp" ADD CONSTRAINT "intranet_event_rsvp_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "intranet_event_rsvp" ADD CONSTRAINT "intranet_event_rsvp_event_id_intranet_event_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."intranet_event"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "intranet_event_rsvp" ADD CONSTRAINT "intranet_event_rsvp_event_coproperty_fk" FOREIGN KEY ("event_id","coproperty_id") REFERENCES "public"."intranet_event"("id","coproperty_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "intranet_event_agenda_idx" ON "intranet_event" USING btree ("coproperty_id","status","starts_at","id");--> statement-breakpoint
 CREATE POLICY "intranet_event_tenant_isolation" ON "intranet_event" AS PERMISSIVE FOR ALL TO public USING ("intranet_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("intranet_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "intranet_event_rsvp_tenant_isolation" ON "intranet_event_rsvp" AS PERMISSIVE FOR ALL TO public USING ("intranet_event_rsvp"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("intranet_event_rsvp"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint

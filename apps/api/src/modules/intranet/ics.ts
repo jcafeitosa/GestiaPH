@@ -8,6 +8,7 @@ export type IcsEvent = {
   startsAt: Date;
   endsAt: Date;
   updatedAt: Date;
+  sequence: number;
 };
 
 function stamp(d: Date): string {
@@ -49,6 +50,7 @@ export function renderIcs(e: IcsEvent, domain = "gestiaph.local"): string {
     "BEGIN:VEVENT",
     `UID:${e.id}@${domain}`,
     `DTSTAMP:${stamp(e.updatedAt)}`,
+    `SEQUENCE:${e.sequence}`,
     `DTSTART:${stamp(e.startsAt)}`,
     `DTEND:${stamp(e.endsAt)}`,
     `SUMMARY:${escapeIcsText(e.title)}`,

@@ -1,5 +1,5 @@
 {
-  "id": "eb87e6f8-0dbf-43da-9c23-e2cbc30f1d0e",
+  "id": "67f83ff8-95fb-4f88-9b40-e3772f01ea53",
   "prevId": "d82c2a33-3155-4894-bd2e-bce762bd1635",
   "version": "7",
   "dialect": "postgresql",
@@ -4410,6 +4410,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4476,7 +4483,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "intranet_event_id_coproperty_unique": {
+          "name": "intranet_event_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
       "policies": {
         "intranet_event_tenant_isolation": {
           "name": "intranet_event_tenant_isolation",
@@ -4575,15 +4591,17 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "intranet_event_rsvp_event_id_intranet_event_id_fk": {
-          "name": "intranet_event_rsvp_event_id_intranet_event_id_fk",
+        "intranet_event_rsvp_event_coproperty_fk": {
+          "name": "intranet_event_rsvp_event_coproperty_fk",
           "tableFrom": "intranet_event_rsvp",
           "tableTo": "intranet_event",
           "columnsFrom": [
-            "event_id"
+            "event_id",
+            "coproperty_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "coproperty_id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"

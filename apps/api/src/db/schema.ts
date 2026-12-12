@@ -2443,7 +2443,7 @@ export const paymentIntents = pgTable(
   ],
 ).enableRLS();
 
-// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0102 (renumbered to max+1 after main took 0100 and #524 claims 0101).
+// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0102 (queue turn after 0101_m52_staff_core).
 // Only admin_ph writes events (checked in the API). RSVP is one row per user and event; the API uses the session user only.
 export const intranetEvent = pgTable(
   "intranet_event",
@@ -2460,10 +2460,13 @@ export const intranetEvent = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     createdByUserId: text("created_by_user_id").notNull(),
+    // RFC 5545 SEQUENCE: bumped on every edit/cancellation so calendar clients accept the re-import.
+    sequence: integer("sequence").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    unique("intranet_event_id_coproperty_unique").on(t.id, t.copropertyId),
     index("intranet_event_agenda_idx").on(t.copropertyId, t.status, t.startsAt, t.id),
     check("intranet_event_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
     check("intranet_event_description_check", sql`char_length(${t.description}) <= 5000`),
@@ -2482,15 +2485,19 @@ export const intranetEventRsvp = pgTable(
     copropertyId: uuid("coproperty_id")
       .notNull()
       .references(() => coproperties.id, { onDelete: "restrict" }),
-    eventId: uuid("event_id")
-      .notNull()
-      .references(() => intranetEvent.id, { onDelete: "restrict" }),
+    eventId: uuid("event_id").notNull(),
     userId: text("user_id").notNull(),
     response: text("response").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     unique("intranet_event_rsvp_unique").on(t.eventId, t.userId),
+    // Composite FK: an RSVP can only point at an event of its own coproperty, even if RLS were bypassed.
+    foreignKey({
+      name: "intranet_event_rsvp_event_coproperty_fk",
+      columns: [t.eventId, t.copropertyId],
+      foreignColumns: [intranetEvent.id, intranetEvent.copropertyId],
+    }).onDelete("restrict"),
     check("intranet_event_rsvp_response_check", sql`${t.response} in ('going', 'not_going')`),
     copropertyIsolation("intranet_event_rsvp_tenant_isolation", t.copropertyId),
   ],

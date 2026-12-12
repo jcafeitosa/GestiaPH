@@ -10,6 +10,7 @@ const base = {
   startsAt: new Date("2026-12-20T15:00:00Z"),
   endsAt: new Date("2026-12-20T16:00:00Z"),
   updatedAt: new Date("2026-12-11T12:00:00Z"),
+  sequence: 3,
 };
 
 describe("M69 agenda ICS", () => {
@@ -23,6 +24,7 @@ describe("M69 agenda ICS", () => {
     expect(ics).toContain("DTEND:20261220T160000Z\r\n");
     expect(ics).toContain("SUMMARY:Asamblea\\, ordinaria\\; anual\r\n");
     expect(ics).toContain("STATUS:CONFIRMED\r\n");
+    expect(ics).toContain("SEQUENCE:3\r\n");
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
   });
   test("a cancelled event is marked CANCELLED", () => {

@@ -158,6 +158,7 @@ export function updateEvent(ctx: TenantContext, id: string, patch: EventPatch, n
         ...(patch.status !== undefined ? { status: patch.status } : {}),
         startsAt,
         endsAt,
+        sequence: sql`${intranetEvent.sequence} + 1`,
         updatedAt: sql`now()`,
       })
       .where(and(eq(intranetEvent.id, id), eq(intranetEvent.copropertyId, ctx.copropertyId)))
@@ -178,7 +179,8 @@ export function upsertRsvp(
   return withTenantContext(ctx, async (tx) => {
     const conds = [eq(intranetEvent.id, eventId), eq(intranetEvent.copropertyId, ctx.copropertyId)];
     if (!includeOwnersOnly) conds.push(eq(intranetEvent.audience, "all"));
-    const event = (await tx.select().from(intranetEvent).where(and(...conds)).limit(1))[0];
+    // FOR UPDATE serializes against a concurrent cancellation/edit of the same event (updateEvent locks the row too).
+    const event = (await tx.select().from(intranetEvent).where(and(...conds)).for("update").limit(1))[0];
     if (!event) return null;
     if (event.status === "cancelled" || event.endsAt <= now) throw new EventLockedError();
     const [row] = await tx
