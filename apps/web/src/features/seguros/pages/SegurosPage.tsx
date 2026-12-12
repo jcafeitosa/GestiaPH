@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ClipboardList, FilePlus2, ShieldAlert, Siren } from "lucide-react";
+import { ClipboardList, FilePlus2, Siren } from "lucide-react";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable.tsx";
 import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
