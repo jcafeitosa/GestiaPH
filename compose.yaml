@@ -109,9 +109,11 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       # Server-side calls (RoomService, Egress) reach LiveKit inside the compose network; LIVEKIT_URL stays the browser URL.
       LIVEKIT_SERVER_URL: ${LIVEKIT_SERVER_URL:-http://livekit:7880}
-      # Recording storage: the egress writes to this S3-compatible endpoint (SeaweedFS in dev).
-      RECORDING_S3_ENDPOINT: ${RECORDING_S3_ENDPOINT:-http://seaweedfs:8333}
-      RECORDING_S3_BUCKET: ${RECORDING_S3_BUCKET:-gestiaph-recordings}
+      # Recording storage: the egress writes to this S3-compatible endpoint. Endpoint, bucket and keys default to empty, so the
+      # start route answers 503 recording_storage_not_configured. The development profile with SeaweedFS must set the four
+      # RECORDING_S3_* variables in .env (endpoint http://seaweedfs:8333, bucket gestiaph-recordings). A partial setup fails the start.
+      RECORDING_S3_ENDPOINT: ${RECORDING_S3_ENDPOINT:-}
+      RECORDING_S3_BUCKET: ${RECORDING_S3_BUCKET:-}
       RECORDING_S3_REGION: ${RECORDING_S3_REGION:-us-east-1}
       RECORDING_S3_ACCESS_KEY: ${RECORDING_S3_ACCESS_KEY:-}
       RECORDING_S3_SECRET_KEY: ${RECORDING_S3_SECRET_KEY:-}
