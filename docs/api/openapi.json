@@ -10334,6 +10334,1097 @@
         "x-roles": []
       }
     },
+    "/v1/intranet/events": {
+      "get": {
+        "operationId": "getV1IntranetEvents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "audience": {
+                            "enum": [
+                              "all",
+                              "owners"
+                            ],
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "ends_at": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "my_rsvp": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "going",
+                                  "not_going"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "starts_at": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "scheduled",
+                              "cancelled"
+                            ],
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "description",
+                          "location",
+                          "audience",
+                          "status",
+                          "starts_at",
+                          "ends_at",
+                          "my_rsvp",
+                          "created_at",
+                          "updated_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List upcoming agenda events with the caller's RSVP",
+        "tags": [
+          "intranet"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario",
+          "admin_ph",
+          "staff",
+          "porteria",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1IntranetEvents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "audience": {
+                    "enum": [
+                      "all",
+                      "owners"
+                    ],
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "starts_at",
+                  "ends_at"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "event": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "audience": {
+                          "enum": [
+                            "all",
+                            "owners"
+                          ],
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "ends_at": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "my_rsvp": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "going",
+                                "not_going"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "starts_at": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "scheduled",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "location",
+                        "audience",
+                        "status",
+                        "starts_at",
+                        "ends_at",
+                        "my_rsvp",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "event"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create an agenda event",
+        "tags": [
+          "intranet"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/intranet/events/{id}": {
+      "patch": {
+        "operationId": "patchV1IntranetEventsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "audience": {
+                    "enum": [
+                      "all",
+                      "owners"
+                    ],
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "const": "cancelled",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "event": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "audience": {
+                          "enum": [
+                            "all",
+                            "owners"
+                          ],
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "ends_at": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "my_rsvp": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "going",
+                                "not_going"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "starts_at": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "scheduled",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "location",
+                        "audience",
+                        "status",
+                        "starts_at",
+                        "ends_at",
+                        "my_rsvp",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "event"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Edit or cancel an agenda event before it starts",
+        "tags": [
+          "intranet"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/intranet/events/{id}/ics": {
+      "get": {
+        "operationId": "getV1IntranetEventsByIdIcs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "event": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "audience": {
+                          "enum": [
+                            "all",
+                            "owners"
+                          ],
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "ends_at": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "my_rsvp": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "going",
+                                "not_going"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "starts_at": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "scheduled",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "location",
+                        "audience",
+                        "status",
+                        "starts_at",
+                        "ends_at",
+                        "my_rsvp",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "event"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Download one agenda event as an iCalendar file",
+        "tags": [
+          "intranet"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario",
+          "admin_ph",
+          "staff",
+          "porteria",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/intranet/events/{id}/rsvp": {
+      "put": {
+        "operationId": "putV1IntranetEventsByIdRsvp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "response": {
+                    "enum": [
+                      "going",
+                      "not_going"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "response"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "rsvp": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "event_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "response": {
+                          "enum": [
+                            "going",
+                            "not_going"
+                          ],
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event_id",
+                        "response",
+                        "updated_at"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "rsvp"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Record the caller's RSVP to an agenda event",
+        "tags": [
+          "intranet"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario",
+          "admin_ph",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/intranet/posts": {
       "get": {
         "operationId": "getV1IntranetPosts",
@@ -21834,6 +22925,248 @@
         "x-roles": [
           "admin_ph",
           "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/pqrs/{id}/work-task": {
+      "post": {
+        "operationId": "postV1PqrsByIdWork-task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "priority": {
+                    "enum": [
+                      "routine",
+                      "high",
+                      "emergency"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "priority"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "created": {
+                      "type": "boolean"
+                    },
+                    "task": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "assignee_user_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "copropertyId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "due_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "priority": {
+                          "enum": [
+                            "routine",
+                            "high",
+                            "emergency"
+                          ],
+                          "type": "string"
+                        },
+                        "source_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_type": {
+                          "enum": [
+                            "manual",
+                            "pqrs",
+                            "mqtt",
+                            "inspection",
+                            "preventive_plan"
+                          ],
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "todo",
+                            "in_progress",
+                            "in_review",
+                            "done",
+                            "blocked"
+                          ],
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "copropertyId",
+                        "title",
+                        "status",
+                        "priority",
+                        "source_type",
+                        "source_id",
+                        "due_at",
+                        "assignee_user_id"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "task",
+                    "created"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a work task from a PQRS request",
+        "tags": [
+          "pqrs"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director"
         ],
         "x-tenant-scoped": true
       }

@@ -50,6 +50,7 @@ import {
 import { handleMonthClose } from "./modules/finance/handlers.ts";
 import {
   handleChangePqrsStatus,
+  handleCreateWorkTaskFromPqrs,
   handleCreatePqrs,
   handleGetPqrs,
   handleApproveReservation,
@@ -171,6 +172,13 @@ import {
   handleUpdatePost,
 } from "./modules/intranet/posts-handlers.ts";
 import {
+  handleCreateEvent,
+  handleEventIcs,
+  handleListEvents,
+  handleRsvp,
+  handleUpdateEvent,
+} from "./modules/intranet/events-handlers.ts";
+import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
   handleListOncallContacts,
@@ -253,7 +261,7 @@ const ROUTE_LIST = {
   },
   operations: {
     obligations: "GET /v1/obligations",
-    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
+    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/work-task",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
     parcels: "GET /v1/parcels/pending",
@@ -456,6 +464,9 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .post("/v1/pqrs/:id/work-task", async ({ request, params }) =>
+      runInRequestTx(() => handleCreateWorkTaskFromPqrs(request, params.id)),
+    )
     .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
     .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
@@ -614,6 +625,17 @@ export function createApp() {
     .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
     .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleUpdatePost(request, params.id)),
+    )
+    .get("/v1/intranet/events", async ({ request }) => runInRequestTx(() => handleListEvents(request)))
+    .post("/v1/intranet/events", async ({ request }) => runInRequestTx(() => handleCreateEvent(request)))
+    .patch("/v1/intranet/events/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateEvent(request, params.id)),
+    )
+    .put("/v1/intranet/events/:id/rsvp", async ({ request, params }) =>
+      runInRequestTx(() => handleRsvp(request, params.id)),
+    )
+    .get("/v1/intranet/events/:id/ics", async ({ request, params }) =>
+      runInRequestTx(() => handleEventIcs(request, params.id)),
     )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),

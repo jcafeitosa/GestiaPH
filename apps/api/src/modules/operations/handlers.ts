@@ -17,8 +17,9 @@ import {
   listSacTickets,
   listSecurityIncidents,
   listVisitors,
+  changeWorkTaskStatus,
+  createTaskFromPqrs,
   listWorkTasks,
-  updateWorkTask,
 } from "./store.ts";
 import {
   normalizePqrsTypeCode,
@@ -26,6 +27,12 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import {
+  isWorkTaskStatus,
+  WORK_TASK_PRIORITIES,
+  workTaskScope,
+  type WorkTaskPriority,
+} from "./work-order-policy.ts";
 import { OBLIGATION_READ_ROLES } from "./obligation-rules.ts";
 import { unitsOfUser } from "../directorio/service.ts";
 
@@ -458,16 +465,12 @@ export async function handlePatchWorkTask(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  // CEO decision 2026-12-10: admin_ph and director update any task and assign it. Staff updates the
-  // status of tasks assigned to it (migration 0030), and cannot assign.
-  const manager = hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR]);
-  if (!manager && !hasAnyRole(ctxOrErr.roles, [Role.STAFF])) {
-    return errorResponse("forbiddenRole");
-  }
+  // Role gate first (work-order-policy.ts): porteria, accountant and residentes are refused before the body is read.
+  if (!workTaskScope(ctxOrErr.roles, false).ok) return errorResponse("forbiddenRole");
 
-  let body: { status?: string; assignee_user_id?: string | null };
+  let body: { status?: unknown; assignee_user_id?: unknown };
   try {
-    body = (await request.json()) as { status?: string; assignee_user_id?: string | null };
+    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -481,47 +484,120 @@ export async function handlePatchWorkTask(
     );
   }
 
-  const statuses = [
-    "todo",
-    "in_progress",
-    "in_review",
-    "done",
-    "blocked",
-  ] as const;
-  if (!body.status || !statuses.includes(body.status as (typeof statuses)[number])) {
+  if (!isWorkTaskStatus(body.status)) {
     return Response.json(
       { error: "invalid_status", message: "Estado de tarea inválido." },
       { status: 400 },
     );
   }
 
+  let assigneeUserId: string | null | undefined;
   if (body.assignee_user_id !== undefined) {
-    if (!manager) return errorResponse("forbiddenRole");
+    // Only admin_ph and director assign (CEO decision 2026-12-10); staff gets 403 here.
+    const assign = workTaskScope(ctxOrErr.roles, true);
+    if (!assign.ok) return errorResponse("forbiddenRole");
     if (body.assignee_user_id !== null && typeof body.assignee_user_id !== "string") {
       return Response.json(
         { error: "invalid_payload", message: "Asignado inválido." },
         { status: 400 },
       );
     }
+    assigneeUserId = body.assignee_user_id;
   }
 
-  const row = await updateWorkTask(
+  const scope = workTaskScope(ctxOrErr.roles, assigneeUserId !== undefined);
+  if (!scope.ok) return errorResponse("forbiddenRole");
+
+  const result = await changeWorkTaskStatus(
     ctxOrErr,
     taskId,
-    {
-      status: body.status as (typeof statuses)[number],
-      ...(body.assignee_user_id !== undefined ? { assigneeUserId: body.assignee_user_id } : {}),
-    },
-    { ownOnly: !manager },
+    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}) },
+    scope.scope,
   );
-  if (!row) {
+  if (!result.ok) {
+    if (result.code === "not_found") {
+      return Response.json({ error: "not_found", message: "Tarea no encontrada." }, { status: 404 });
+    }
+    if (result.code === "invalid_transition") {
+      return Response.json(
+        { error: "invalid_transition", message: "La tarea no puede pasar a ese estado desde su estado actual." },
+        { status: 409 },
+      );
+    }
+    if (result.code === "invalid_assignee") {
+      return Response.json(
+        { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
+        { status: 400 },
+      );
+    }
     return Response.json(
-      { error: "not_found", message: "Tarea no encontrada." },
-      { status: 404 },
+      { error: "conflict", message: "La tarea cambió mientras se actualizaba. Recargue e intente de nuevo." },
+      { status: 409 },
     );
   }
 
-  return Response.json({ task: row });
+  return Response.json({ task: result.task });
+}
+
+/**
+ * D-3: POST /v1/pqrs/:id/work-task. Creates the maintenance task of a case routed to M11 (201), or returns the task the
+ * case already has (200, RN-10). Creating and prioritising work is a manager act: the gate is the same as assigning
+ * (workTaskScope with changesAssignee), so admin_ph and director pass and staff, porteria and residents get 403.
+ */
+export async function handleCreateWorkTaskFromPqrs(
+  request: Request,
+  pqrsId: string,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!workTaskScope(ctxOrErr.roles, true).ok) return errorResponse("forbiddenRole");
+
+  let body: { priority?: unknown };
+  try {
+    body = (await request.json()) as { priority?: unknown };
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (!(WORK_TASK_PRIORITIES as readonly unknown[]).includes(body.priority)) {
+    return Response.json(
+      { error: "invalid_priority", message: "Prioridad de tarea inválida." },
+      { status: 400 },
+    );
+  }
+
+  const result = await createTaskFromPqrs(ctxOrErr, pqrsId, {
+    priority: body.priority as WorkTaskPriority,
+  });
+  if (!result.ok) {
+    if (result.code === "pqrs_not_found") return pqrsNotFound();
+    if (result.code === "not_maintenance") {
+      return Response.json(
+        { error: "not_maintenance", message: "La PQRS no está dirigida a mantenimiento." },
+        { status: 422 },
+      );
+    }
+    if (result.code === "pqrs_closed") {
+      return Response.json(
+        { error: "pqrs_closed", message: "La PQRS está cerrada y no puede generar una tarea nueva." },
+        { status: 409 },
+      );
+    }
+    return Response.json(
+      { error: "conflict", message: "La solicitud cambió mientras se procesaba. Recargue e intente de nuevo." },
+      { status: 409 },
+    );
+  }
+  return Response.json({ task: result.task, created: result.created }, { status: result.created ? 201 : 200 });
 }
 
 export async function handleListSecurityIncidents(

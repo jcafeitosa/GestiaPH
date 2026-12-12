@@ -192,11 +192,12 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
   });
 
   test("PATCH /v1/workforce/tasks/:id: an update matches the contract (200); an unknown status is 400", async () => {
-    const body = { status: "done" } as const;
+    // task-002 is seeded as todo; todo -> done is not a legal transition (RN-3), so the 200 path moves it to in_progress.
+    const body = { status: "in_progress" } as const;
     expect(workTaskPatchBodySchema.parse(body)).toBeDefined();
     const res = await call("PATCH", "/v1/workforce/tasks/task-002", { ...asAdmin, body });
     expect(res.status).toBe(200);
-    expect(workTaskResponseSchema.parse(await res.json()).task.status).toBe("done");
+    expect(workTaskResponseSchema.parse(await res.json()).task.status).toBe("in_progress");
     const bad = await call("PATCH", "/v1/workforce/tasks/task-002", { ...asAdmin, body: { status: "archived" } });
     expect(bad.status).toBe(400);
   });
