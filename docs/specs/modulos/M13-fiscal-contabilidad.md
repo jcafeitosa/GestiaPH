@@ -99,6 +99,16 @@ Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant
 | RN-14 | Livro, documentos e resoluções isolados por `coproperty_id`; leitura cruzada proibida. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | RN-15 | Escrita financeira exige `Idempotency-Key`; chave de despacho FE = `coproperty_id` + resolução + número. | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) pipeline |
 | RN-16 | Regras legais, prazos, percentuais e calendários tributários vivem em `jurisdiction_rule` com `source`, `valid_from` e `asesor_legal`; nunca no código. | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §4 |
+| RN-17 | FE é emitida por emissor (plataforma, administradora ou condomínio), cada um com provedor, faixa de numeração e fila próprios; nunca global. Isolamento por tenant com RLS. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §3; CEO 2026-12-11 (revogável) |
+| RN-18 | Provedor `manual-dian`: o sistema gera a pré-fatura com os campos do portal e a põe em `a_emitir`; o operador registra prefixo, consecutivo, CUFE e hashes de XML e PDF. | CEO 2026-12-11 (revogável); F1 pp. 13, 16 |
+| RN-19 | Cobrança só vira `faturada` a partir de `registrada` (registro válido, dentro da faixa do emissor) e com flag de produção ligada. Rejeição volta a `a_emitir` com motivo. | RN-5, RN-6; F3 art. 1 n.º 8 |
+| RN-20 | Número registrado deve estar na faixa autorizada do emissor: prefixo de até 4 alfanuméricos, consecutivo em [from, to] e data até `validUntil`. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F3 art. 11 n.º 4; F1 p. 11 |
+| RN-21 | Contingência tem estado próprio com motivo obrigatório; prazo de transmissão é configuração (48 h pela F3 arts. 3 e 10; art. 37 não lido). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F1 p. 16; F3 art. 21 |
+| RN-22 | Limite de documentos e prazos são configuração por emissor; nenhum valor fixo no código. O "ilimitado" do micrositio (F2) é `[não verificado]`. | F1 (sem limite); F2 |
+| RN-23 | Cuota de administración segue em cuenta de cobro, sem FE. As faturas eletrônicas cobrem renda do condomínio e honorários da administradora. | CFO; CEO 2026-12-11 |
+| RN-24 | Habilitação por emissor: a produção fica travada até o portal mostrar `Aceptado` ou `Habilitado`, com RUT, Solução Gratuita e conjunto de testes (2 facturas, 1 nota débito, 1 nota crédito) registrados. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §2.1; F1 pp. 2, 3, 5, 6, 34 |
+| RN-25 | Notas crédito e débito seguem o mesmo fluxo manual e exigem a factura de origem (prefixo, número, CUFE). O código fiscal da nota é CUDE `[não verificado: Anexo 1.9 §11.4 não lido]`. | F5 §5.2.2; F3 art. 22 n.º 3 |
+| RN-26 | Contingência: a factura é tipo 03 e referencia a factura de talonário (prefixo, número, data). O prazo de transmissão é 48 h, citado a partir do ET art. 616-1 nos considerandos da Res. 165. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F5 FAI01, FAI02, FAI05; F3 considerandos |
 
 ---
 
@@ -275,6 +285,9 @@ Todas as rotas são planejadas, exceto a indicada. Escrita financeira exige `Ide
 | POST | `/v1/accounting/periods/:period/close` | accountant, accountant_reviewer | — | `200` `closed` | `validation` (lançamentos abertos), `conflict` |
 | POST | `/v1/fiscal/documents` | accountant | `source_type`, `source_id`, `document_type` | `202` `pending` | `fiscalFlagOff`, `providerRejected`, `conflict` |
 | POST | `/v1/fiscal/documents/:id/void` | accountant | `reason` | `202` nota de crédito pendente | `providerRejected`, `conflict` |
+| GET | `/v1/fiscal/emisores/:emisorId/fila` | accountant | — | lista `a_emitir` com pré-fatura e checklist (planejado) | `forbiddenRole` |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/registro` | accountant | `prefix`, `consecutive`, `cufe`, `xml_sha256`, `pdf_sha256`, `issued_on`, `contingency` | `200` `registrada` (planejado) | `validation`, `conflict`, `providerRejected` (fora da faixa) |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar` | accountant | — | `200` `faturada` (planejado) | `fiscalFlagOff`, `conflict` |
 | GET | `/v1/fiscal/documents/:id` | accountant, admin_ph, director, revisor_fiscal | — | estado, CUFE, hashes | `forbiddenRole` |
 | GET | `/v1/fiscal/exogena-exports?year=YYYY` | accountant, accountant_reviewer, revisor_fiscal | `year` | `200` arquivo pré-validado | `validation`, `forbiddenRole` |
 | POST | `/v1/accounting/financial-statements/runs` | accountant, accountant_reviewer | `period` | `202` run `draft` (`certified=false`) | `periodClosed` |
@@ -342,17 +355,19 @@ Evidência de código existente (verificada por grep e leitura):
 | Item | Path:line | Observação |
 | --- | --- | --- |
 | Rota month-close | `apps/api/src/app.ts:81`, `:136-138` | Existe |
-| Handler month-close | `apps/api/src/modules/finance/handlers.ts:11-49` | Usa fixture (`getMonthClose`) |
+| Handler month-close | `apps/api/src/modules/finance/handlers.ts` | Valida papel `ACCOUNTANT` (l.25) e responde 501 `not_implemented` (l.31). Sem fixture |
 | Schema do contrato | `packages/contracts/src/finance.ts:3-9` | `monthCloseSchema`: `bank_reconciled`, `wompi_matched`, `ledger_closed` (booleanos) |
 | Cliente web | `apps/web/src/api/finance.ts:4-8` | Existe |
-| Tela do Consejo | `apps/web/src/pages/ConsejoFinanzasPage.tsx:7-12` | Existe |
+| Tela do Consejo | `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx` | Existe; chama `fetchMonthClose` e recebe 501 hoje |
 | Papel `revisor_fiscal` | `apps/api/src/auth/roles.ts:15` | Existe |
 | `FISCAL_OVERSIGHT_ROLES` | `apps/api/src/auth/roles.ts:32-35` | Existe |
 | Uso em council/operations/governance | `apps/api/src/modules/council/handlers.ts:26`; `apps/api/src/modules/operations/handlers.ts:38` | Existe |
 | Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
-| Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts:164-171`, `:351-360` | Fixture (período 2025-11, `ledger_closed: false`) |
-| Obrigação "Informe exógena DIAN" | `apps/api/src/modules/domain/dev-fixtures.ts:186-188` | Fixture; área `DIAN` (:37) |
+| Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts` | **Não existe**: sem `getMonthClose` nem `MonthCloseSnapshot`; o endpoint responde 501 |
+| Obrigação "Informe exógena DIAN" | `apps/api/src/modules/operations/store.ts:436` | Seed em memória; área `DIAN` |
 | Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` | Tablas de tenant, auth y directorio (`0003`); sin tabla fiscal |
+
+Atualização 2026-12-11: o núcleo puro `apps/api/src/modules/fiscal/providers` (port, `manual-dian`, configuração por emissor e fila `a_emitir`) existe nesta branch, sem rotas e sem persistência. Fonte: `docs/fiscal/dian-facturador-gratuito.md`.
 
 **Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
 
@@ -443,6 +458,9 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 | Q-1 | Emissor FE: NIT copropiedad (default) ou NIT administradora (MSA + contador) — validar com asesor. | CEO + asesor | antes de C2 |
 | Q-2 | Regime de documento soporte e tipos DIAN P0/P1. | asesor + contador | antes de C2b |
 | Q-3 | Prazo legal de retenção de XML/PDF/CUFE (10 anos é fonte técnica). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-8 | CUFE: fórmula (SHA-384 ou outra), ordem dos campos e tamanho. Anexo 1.9 lido até a p. 34: a seção 11.2 não está no texto acessível. SHA-384 aparece só na definição do CUDE para ApplicationResponse (§5.2.2). Campos obrigatórios completos também pendentes. | asesor `[PENDENTE-ASESOR]` / CTO | antes de C2 |
+| Q-9 | Contingência: a Res. 165 não reproduz o art. 37; o prazo de 48 h vem do ET art. 616-1 (citado nos considerandos). Anexo 1.9 §12 não está no texto acessível. | asesor `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-10 | CUDE da nota crédito e débito: fórmula e campos (Anexo 1.9 §11.4 não lido). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
 | Q-4 | Calendário tributário e datas de exógena por tenant. | contador + asesor `[PENDENTE-ASESOR]` | antes de C5 |
 | Q-5 | Limiar de saída do piloto ("<5 % movimentos fora do sistema", p. ex.). | CFO | antes de GA E4 |
 | Q-6 | Revisor fiscal obrigatório por tenant. | CEO + asesor | antes de C5c |

@@ -1,8 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { coproperties, memberships } from "../db/schema.ts";
+import { coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
+import { db } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
-import { requireTenantContext } from "./guard.ts";
+import { findDbMembership, requireTenantContext } from "./guard.ts";
 import { withTenantRequest } from "./request-tx.ts";
 import {
   getActiveCoproperty,
@@ -33,6 +34,29 @@ const betterAuthVersion: string = (() => {
 })();
 
 /**
+ * Platform roles and the second factor for the web shell (CEO decision 2026-12-10). The web reads
+ * `platform_roles` instead of probing /v1/platform, so non-operators never hit a 403 on it. The API
+ * still enforces the grant and MFA on every /v1/platform route (modules/platform/guard.ts).
+ */
+async function readPlatformSession(userId: string): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
+  const [account] = await db
+    .select({ twoFactorEnabled: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  const grants = await withUserContext(userId, (tx) =>
+    tx
+      .select({ role: platformRoleGrants.role })
+      .from(platformRoleGrants)
+      .where(eq(platformRoleGrants.userId, userId)),
+  );
+  return {
+    platform_roles: grants.map((g) => g.role),
+    two_factor_enabled: account?.twoFactorEnabled === true,
+  };
+}
+
+/**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
  * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
  * Each coproperty name is read inside its own tenant context, because coproperties_tenant_isolation hides the rest.
@@ -48,6 +72,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
         coproperty_id: m.copropertyId,
         roles: m.roles,
       })),
+      ...(await readPlatformSession(userOrErr)),
     });
   }
 
@@ -91,7 +116,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
       roles: m.roles as CopropertyRole[],
     });
   }
-  return Response.json({ memberships: result });
+  return Response.json({ memberships: result, ...(await readPlatformSession(userId)) });
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {
@@ -131,14 +156,8 @@ async function handleSetActiveCopropertyFromSession(req: Request): Promise<Respo
   if (!parsed.success) return errorResponse("invalidCopropertyId");
   const copropertyId = parsed.data.coproperty_id;
 
-  const rows = await withUserContext(userId, (tx) =>
-    tx
-      .select({ managementCompanyId: memberships.managementCompanyId })
-      .from(memberships)
-      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
-      .limit(1),
-  );
-  const membership = rows[0];
+  // Same scope rule as the tenant guard (P0, 0085): no ACTIVE coproperty_management link, no switch.
+  const membership = await findDbMembership(userId, copropertyId);
   if (!membership) return errorResponse("forbiddenCoproperty");
 
   const switchedAt = new Date();

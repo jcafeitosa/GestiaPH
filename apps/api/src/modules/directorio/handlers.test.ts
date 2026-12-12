@@ -141,7 +141,7 @@ describe("M1 directorio routes: input validation (admin_ph, no DB reached)", () 
 
   test("POST /v1/units rejects a unit_type outside the catalogue", async () => {
     const res = await app.handle(
-      req("POST", "/v1/units", DEV_USER_ALPHA, { unit_code: "101", unit_type: "casa" }),
+      req("POST", "/v1/units", DEV_USER_ALPHA, { unit_code: "101", unit_type: "garaje" }),
     );
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string };
@@ -173,7 +173,7 @@ describe("M1 directorio routes: input validation (admin_ph, no DB reached)", () 
   test("PATCH /v1/units/:id rejects a unit_type outside the catalogue", async () => {
     const id = "6b1f3c2e-9a4d-4e7b-8c1a-2f5d9e0b7a31";
     const res = await app.handle(
-      req("PATCH", `/v1/units/${id}`, DEV_USER_ALPHA, { unit_type: "casa" }),
+      req("PATCH", `/v1/units/${id}`, DEV_USER_ALPHA, { unit_type: "garaje" }),
     );
     expect(res.status).toBe(400);
   });
@@ -222,7 +222,7 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
   });
 
   test("row with a unit_type outside the catalogue gives 422 and names the field", async () => {
-    const res = await onboard(DEV_USER_ALPHA, "unit_code,unit_type\n101,casa\n");
+    const res = await onboard(DEV_USER_ALPHA, "unit_code,unit_type\n101,garaje\n");
     expect(res.status).toBe(422);
     const body = (await res.json()) as { errors: { row: number; field: string }[] };
     expect(body.errors).toEqual([expect.objectContaining({ row: 2, field: "unit_type" })]);
