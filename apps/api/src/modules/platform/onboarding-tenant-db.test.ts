@@ -185,6 +185,18 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     expect(body.step.last_error_code).toBe("account_kind_unsupported");
   });
 
+  test("the audit trail refuses TRUNCATE, even for the table owner (BEFORE TRUNCATE guard)", async () => {
+    let message = "";
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`truncate platform_tenant_creation_audit`);
+      });
+    } catch (e) {
+      message = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
+    }
+    expect(message).toContain("append-only table");
+  });
+
   test("an account without a won lead fails with lead_not_found", async () => {
     const accountNoLead = crypto.randomUUID();
     await asOperator((tx) =>

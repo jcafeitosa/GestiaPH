@@ -144,12 +144,16 @@ function queryParameters(schema: z.ZodType): JsonObject[] {
   const required = new Set((json.required ?? []) as string[]);
   return Object.keys(properties)
     .sort()
-    .map((name) => ({
-      name,
-      in: "query",
-      required: required.has(name),
-      schema: properties[name] ?? {},
-    }));
+    .map((name) => {
+      const { description, ...schema } = properties[name] ?? {};
+      return {
+        name,
+        in: "query",
+        required: required.has(name),
+        ...(typeof description === "string" ? { description } : {}),
+        schema,
+      };
+    });
 }
 
 function headerParameters(headers: readonly RouteHeader[]): JsonObject[] {
@@ -184,18 +188,23 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   const isOpen = meta.access === "public" || meta.access === "delegated";
   const successStatus = String(meta.successStatus ?? 200);
 
-  const responses: JsonObject = {
-    [successStatus]: meta.response
-      ? { description: "Success", content: { "application/json": { schema: toSchema(meta.response, "output") } } }
-      : { description: "Success" },
-  };
+  const isNoContent = meta.successStatus === 204;
+  const successResponse: JsonObject = isNoContent
+    ? { description: "Success" }
+    : meta.response
+      ? { description: "Success", content: { [meta.responseContentType ?? "application/json"]: { schema: toSchema(meta.response, "output") } } }
+      : meta.responseContentType
+        ? { description: "Success", content: { [meta.responseContentType]: { schema: { type: "string", format: "binary" } } } }
+        : { description: "Success" };
+  const responses: JsonObject = { [successStatus]: successResponse };
   if (!isOpen) {
     responses["401"] = errorResponse("401");
     responses["403"] = errorResponse("403");
   }
   if (meta.body || meta.query) {
-    responses["400"] = errorResponse("400");
-    responses["422"] = errorResponse("422");
+    for (const status of meta.validationErrors ?? ["400", "422"]) {
+      responses[status] = errorResponse(status);
+    }
   }
   responses["500"] = errorResponse("500");
 
@@ -217,7 +226,7 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   if (meta.body) {
     operation.requestBody = {
       required: true,
-      content: { "application/json": { schema: toSchema(meta.body, "input") } },
+      content: { [meta.bodyContentType ?? "application/json"]: { schema: toSchema(meta.body, "input") } },
     };
   }
   if (meta.access === "tenant") operation["x-tenant-scoped"] = true;
