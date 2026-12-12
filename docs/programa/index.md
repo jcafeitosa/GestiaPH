@@ -13,6 +13,7 @@ Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye 
 | --- | --- |
 | **Desenho integral** | [desenho-projeto-completo.md](../architecture/desenho-projeto-completo.md) |
 | Revisão técnica do CTO | [../revisao/2026-12-10-cto.md](../revisao/2026-12-10-cto.md) |
+| Revisões de liderança 2026-12-10 (CFO, COO, CISO) | [CFO](../revisao/2026-12-10-cfo.md) · [COO](../revisao/2026-12-10-coo.md) · [CISO](../revisao/2026-12-10-ciso.md) · [privacidade M3](../seguranca/revisao-privacidade-m3-porteria.md) |
 | Alocação de migrações | [migracoes-alocacao.md](migracoes-alocacao.md) |
 | Plano de execução por módulos | [plano-execucao-modulos-2026-12-10.md](plano-execucao-modulos-2026-12-10.md) |
 | Orquestração | [ceo-orquestracao.md](ceo-orquestracao.md) |
@@ -29,6 +30,7 @@ Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye 
 | Gates | [critico-consolidado.md](critico-consolidado.md) · [revisão onda 2 + M37/M38](critico-revisao-onda-2-m37-m38.md) |
 | Anti-fraude (M53) · matriz de ações críticas | [antifraude-matriz-acoes-criticas.md](antifraude-matriz-acoes-criticas.md) |
 | Judge (D1–D5) | [judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md) |
+| Backlog consolidado das revisões de liderança 2026-12-10 (RF-nnn, issues e donos) | [backlog-revisoes-2026-12-10.md](backlog-revisoes-2026-12-10.md) |
 | OMP / JEV / OpenCode Go | [omp-modelos-jev.md](omp-modelos-jev.md) |
 | Integrações (decidido) | [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) |
 | Debates | [debates/README.md](debates/README.md) |

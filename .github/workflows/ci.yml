@@ -477,7 +477,7 @@ jobs:
       - name: Generate build-only interpolation values
         run: |
           set -euo pipefail
-          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD BETTER_AUTH_SECRET; do
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             echo "$var=$value" >> "$GITHUB_ENV"

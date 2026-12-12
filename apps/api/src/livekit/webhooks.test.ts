@@ -11,6 +11,7 @@ import {
 
 const config = {
 	url: "wss://lk.test.invalid",
+	serverUrl: "wss://lk.test.invalid",
 	apiKey: "APItestkey",
 	apiSecret: "test-secret-0123456789abcdefghijklmnop",
 };

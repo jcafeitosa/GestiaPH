@@ -3,7 +3,7 @@
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
 Status de evidência: `parcial`. Há código M16 no HEAD desta branch (`apps/api/src/modules/documents/`, rotas em `apps/api/src/app.ts:525-550`, tabelas em `apps/api/src/db/schema.ts:1786-2018`, migração `apps/api/db/migrations/0098_m16_m53.sql`); testes existem mas não foram executados nesta revisão. Implementação em revisão no PR #224 (`feat(documents): M16`, draft, aberto). Ver seção 9.
-Status de preparação: `bloqueado`. Bloqueiam: G-LEGAL-ESIGN, G-LEGAL-ASM, G-LEGAL-MSA e G-GOOGLE-WORKSPACE abertos; Q-5 (nome do módulo, CEO) sem decisão, que bloqueia M16-1. G-TENANT consta como cumprida por ADR-036 (ver seção 2). Dono: CEO (D-2, D-7, D-15 pendentes; Q-5); asesor (D-5, D-6 provisórios; Q-1 a Q-3, Q-7). D-1, D-3, D-8, D-9, D-16 a D-18 estão `aceita` por delegação do dono ao coordenador (2026-12-10), sem marca CEO (seção 12).
+Status de preparação: `bloqueado`. Bloqueiam: G-LEGAL-ESIGN, G-LEGAL-ASM, G-LEGAL-MSA e G-GOOGLE-WORKSPACE abertos; Q-5 (nome do módulo, CEO) sem decisão, que bloqueia M16-1. G-TENANT foi cumprido somente na etapa 1/E0.2 por ADR-036; isso não declara M16 completo nem GO de produção, e B' segue como gate de go-live. Dono: CEO (D-2, D-7, D-15 pendentes; Q-5); asesor (D-5, D-6 provisórios; Q-1 a Q-3, Q-7). D-1, D-3, D-8, D-9, D-16 a D-18 estão `aceita` por delegação do dono ao coordenador (2026-12-10), sem marca CEO (seção 12).
 Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Países além de CO dependem de pacote próprio (D-7).
 
 Fontes: [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) (draft), [modulo-workflows-aprobacion-firma-electronica](../../product/modulo-workflows-aprobacion-firma-electronica.md) (M36, accepted), [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md), [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../programa/catalogo-modulos.md).
@@ -27,7 +27,7 @@ Sequência de entrega pela fonte de produto (citação, não limite): P1 reposit
 
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-TENANT | **Cumprida por ADR-036** (2026-12-11, `[DECIDIDO-CEO 2026-12-11, revogável]`, seguindo parecer do CISO sobre a main `8d9152ed`; `git show 8d9152ed --stat`: `fix(tenant)`, `DATABASE_URL` passa a ser o login `gestiaph_api`). Registro canônico [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 atualizado para `cumplido` em 2026-12-11 | toda tabela de tenant; RLS por `coproperty_id`; T-12 segue obrigatório | [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md) (seção "Fechamento do gate G-TENANT"); [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 |
+| G-TENANT | **Cumprida na etapa 1/E0.2** por ADR-036 (2026-12-11, `[DECIDIDO-CEO 2026-12-11, revogável]`, seguindo parecer do CISO sobre a main `8d9152ed`). Isso não é GO de produção nem conclusão de M16 | T-12 continua obrigatório como prova do módulo; a etapa 2/B' é gate de go-live | [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md), seção "Fechamento do gate G-TENANT"; [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 |
 | G-LEGAL-ASM | `abierto` (registro canônico) | publicação de actas | [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L43 |
 | G-LEGAL-ESIGN | `abierto` (dono Legal + CPO). Não consta em `decisoes-autonomas.md` | solicitudes de firma e copy de validez | [critico-consolidado](../../programa/critico-consolidado.md) L46; [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
 | G-LEGAL-MSA | `abierto` (não consta em `decisoes-autonomas.md`) | contrato SaaS e anexo 1581 antes do primeiro pagador | [critico-consolidado](../../programa/critico-consolidado.md) L24; [debate-legal](../../programa/debates/debate-legal.md) L147 |
@@ -275,7 +275,7 @@ Debate de simulação (não é decisão do CEO). Posições derivadas das fontes
 | Papel | Posição | Objeção / condição | Fonte |
 | --- | --- | --- | --- |
 | CEO | Custódia e nome do módulo são decisões da CEO (D-1, Q-5). | Sem decisão, M16-1 não começa. | [catalogo-modulos](../../programa/catalogo-modulos.md), linha `| **M16** |` (:35) e linha do nome alternativo "Proveedores y compras" (Q-5) |
-| CTO | RLS por `coproperty_id`; storage tenant-scoped; outbox por ADR-020. | G-TENANT cumprida por ADR-036 (registro canônico atualizado em 2026-12-11): nenhuma tabela de documento sem RLS e teste de fuga. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico L25 |
+| CTO | RLS por `coproperty_id`; storage tenant-scoped; outbox por ADR-020. | G-TENANT cumprido na etapa 1/E0.2 por ADR-036; isso não comprova tabelas ou testes de M16. Cada tabela M16 exige RLS e teste de fuga próprios; B' permanece gate de go-live. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico L25 |
 | SD | Contexto `documents` separado de `governance` e de `finance`. | Evita acoplar aprovação de M36 ao repositório. | [M36](M36-firma-aprobaciones.md) |
 | SA | Adaptador de validade e de storage por interface; M36 e M38 como integrações por evento. | Sem provedor de firma externo (ADR-005). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | DP | Pacote de país como dado; `country_code` em toda entidade com regra; sem constante de país. | Residência de dados é `[PENDENTE-ASESOR]` (D-J5). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
@@ -313,7 +313,7 @@ Decisões:
 | D-10 | Status de ADR-006: `accepted` (`ADR-006-google-workspace-delegation.md` L3). | [ADR-006](../../architecture/adr/ADR-006-google-workspace-delegation.md) | resolvido (accepted, D-O3 §2) |
 | D-11 | Sem notarização nem equivalência notarial. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | aceita (ADR-005, 2026-12-08) |
 | D-12 | Drive: somente metadados e `drive_file_id`. | [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | aceita (ADR-018) |
-| D-13 | RLS por `coproperty_id` em toda tabela de tenant. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | aceita (ADR-001); G-TENANT em execução |
+| D-13 | RLS por `coproperty_id` em toda tabela de tenant. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | aceita (ADR-001); G-TENANT cumprido na etapa 1/E0.2 por ADR-036, não GO de produção; etapa 2/B' segue como gate de go-live |
 | D-14 | Integração com ZapSign ou DocuSign fora do sistema. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | `aceita (ADR-005)` |
 | D-15 | Modelos de contrato jurídico validados por advogado local fora do sistema (G-LEGAL-MSA). Dono: Legal externo; decisão CEO. | Seção 14 desta spec | `pendente CEO` |
 | D-16 | OCR de faturas fora deste módulo (M48). | Seção 14 desta spec | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): OCR de faturas fica fora do M16 (M48): fronteira já definida |
@@ -349,7 +349,7 @@ Aceitas por delegação do dono ao coordenador (2026-12-10), sem marca CEO, pend
 1. Firma sem G-LEGAL-ESIGN: documento tratado como aprovado sem validez comprovada (C-1, C-2). Mitigação: T-4 e T-5.
 2. Retenção referencial: prazos errados geram descarte indevido ou guarda excessiva (C-3). Mitigação: Q-2 antes de M16-1.
 3. Titularidade Google e DPA: arquivos do conjunto em conta do administrador (ADR-018, G-GOOGLE-WORKSPACE). Mitigação: somente metadados (RN-6) e Q-4.
-4. Vazamento entre copropiedades se o RLS falhar: G-TENANT cumprida por ADR-036; registro canônico atualizado no mesmo dia. Mitigação: T-12 como merge blocker.
+4. Vazamento entre copropiedades se o RLS falhar: G-TENANT cumprido na etapa 1/E0.2 por ADR-036, não por conclusão de M16. Mitigação: T-12 segue obrigatório como prova do módulo; B' permanece gate de go-live.
 5. Nome e alcance conflitantes (Q-5, D-9): implementação de escopo errado. Mitigação: decisão CEO antes de M16-1.
 
 ## 14. Fora de escopo

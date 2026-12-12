@@ -3,7 +3,7 @@
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
 Status de evidência: `spec-only`. Sem rotas, tabelas ou motor de tempo laboral na branch principal. Há implementação em andamento em PRs abertos (ver §9).
-Status de preparação: `bloqueado` (G-RH-TIME-ENGINE, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-HW-OEM e G-AGENT-OPS abertos; G-TENANT `cumplido` (ADR-036, 2026-12-11); estados segundo o registro canônico, ver §2).
+Status de preparação: `bloqueado` (G-RH-TIME-ENGINE, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-HW-OEM e G-AGENT-OPS abertos; G-TENANT `cumplido` somente na etapa 1/E0.2 por ADR-036 (2026-12-11), não é GO de produção; B' segue como gate de go-live; estados segundo o registro canônico, ver §2).
 Jurisdição aplicável: `CO` (CST e Ley 2101/2021). Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
@@ -38,11 +38,11 @@ Lacuna (sem D-n): métricas de sucesso do módulo não definidas em nenhuma seç
 
 ## 2. Bloqueios
 
-Estados copiados do registro canônico `docs/programa/gates/decisoes-autonomas.md` (data de referência 2026-12-09). Se esta tabela divergir do registro, vale o registro.
+Estados copiados do registro canônico `docs/programa/gates/decisoes-autonomas.md` (snapshot de 2026-12-09). Para G-TENANT, a decisão posterior de 2026-12-11 em ADR-036 é a referência atual para a etapa 1/E0.2; não é GO de produção, e a ata de 08/12 permanece histórica. B' segue como gate de go-live.
 
 | Gate | Estado | Efeito em M39 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `cumplido` | Isolamento por `coproperty_id` (RLS) das tabelas de M39, incluindo `TimeEntry` | Registro canônico (CEO, 2026-12-10). Commit `8d9152ed` (`fix(tenant)`, P0 G-TENANT); ADR-036 (`accepted`, 2026-12-11). Cumprido em 2026-12-11 por ADR-036 (assinatura do CISO sobre `8d9152ed`); registro canônico atualizado no mesmo dia |
+| G-TENANT | `cumplido` na etapa 1/E0.2; não é GO de produção | M39 segue sem rotas nem tabelas no código (§9); o estado do gate não prova implementação ou isolamento de tabelas M39. Qualquer tabela futura exige RLS e teste de fuga próprios; B' permanece gate de go-live | ADR-036, seção “Fechamento do gate G-TENANT” (2026-12-11, assinatura CISO sobre `8d9152ed`); registro canônico L19 |
 | G-RH-TIME-ENGINE | `abierto` | Bloqueia cálculo de recargos e export. Exige pack CST + Ley 2101 aprovado por Legal e disclaimers "referencial" | `decisoes-autonomas.md` (Canonização); `docs/programa/critico-consolidado.md` (gate e R41) |
 | G-RH-LABORAL | `abierto` | Copy de UI e exports sem promessa de nómina ou PILA substituta | `decisoes-autonomas.md` (sem linha de estado própria; critérios pendentes); `critico-consolidado.md` (linha do gate) |
 | G-RH-PAYROLL-EXPORT | `abierto` | Export só como novedad; sem "nómina certificada"; integração com partner CO desligada até contrato | `decisoes-autonomas.md` (sem linha de estado própria); `critico-consolidado.md` (linha do gate) |

@@ -7,10 +7,12 @@ import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
+import { buildRecordingS3Upload, loadRecordingS3Config } from "./recording-storage.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
 import { decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
 import { copropertyCountryCode } from "../tenant/country.ts";
+import { env as runtimeEnv } from "../env.ts";
 
 const INVALID_BODY = { error: "invalid_body", message: "El cuerpo de la solicitud no es válido." } as const;
 const FORBIDDEN_ROLE = { error: "forbidden_role", message: "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto." } as const;
@@ -116,11 +118,18 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
       { status: 503 },
     );
   }
+  const storage = loadRecordingS3Config(runtimeEnv.RECORDING_S3);
+  if (!storage) {
+    return Response.json(
+      { error: "recording_storage_not_configured", message: "El almacenamiento de grabaciones no está configurado." },
+      { status: 503 },
+    );
+  }
 
   // Participants come from the LiveKit server. Identities are the user ids minted in the join token.
   let participantUserIds: string[];
   try {
-    const roomService = new RoomServiceClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
+    const roomService = new RoomServiceClient(toHttpHost(config.serverUrl), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
     const participants = await roomService.listParticipants(room);
     participantUserIds = participants.map((p) => p.identity);
   } catch {
@@ -148,12 +157,13 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
         return Response.json({ error: decision.reason, message: RECORDING_DENIED_MESSAGES[decision.reason] }, { status: 403 });
       }
 
-      const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
+      const egress = new EgressClient(toHttpHost(config.serverUrl), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
       let egressId: string;
       try {
         const output = new EncodedFileOutput({
           fileType: EncodedFileType.MP4,
           filepath: `${ctxOrErr.copropertyId}/${check.resourceId}/${Date.now()}.mp4`,
+          output: { case: "s3", value: buildRecordingS3Upload(storage) },
         });
         const info = await egress.startRoomCompositeEgress(room, output);
         egressId = info.egressId;
