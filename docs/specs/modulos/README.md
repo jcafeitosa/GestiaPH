@@ -68,11 +68,9 @@ Regra de plataforma: o GestiaPH deve se adequar à legislação de cada país. F
 
 **Decisão de coordenação com a publicação da auditoria de módulos:**
 este registro responde *onde cada módulo mora* (spec × API × contrato ×
-web). Estado/completude por módulo é do índice único
-`docs/modulos/README.md` da publicação da auditoria (plano em preparação,
-ainda não no repo) — **não duplicar tabela de estado aqui**; quando ele
-aterrissar, os dois se linkam. Quem cria módulo novo registra a fronteira
-aqui e o estado lá, no mesmo PR.
+web). Estado/completude por módulo é do [índice único de módulos](../../modulos/README.md)
+(publicação da auditoria 2026-12) — **não duplicar tabela de estado aqui**.
+Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 
 ### Taxonomias reconciliadas (conferido 2026-12-12)
 
@@ -86,9 +84,8 @@ aqui e o estado lá, no mesmo PR.
 | Features web | 15 | `apps/web/src/features/` |
 
 Lacunas de numeração: **M41 não existe** (número aposentado, não reutilizar);
-M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ainda
-não têm spec no repo (M74 notificações é o gargalo da auditoria — spec
-nova é da publicação, não deste registro). Auditoria fala M1–M75 sem M41:
+M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganham spec na publicação da auditoria (M74 notificações é o
+gargalo — spec nova é da publicação, não deste registro). Auditoria fala M1–M75 sem M41:
 74 módulos.
 
 ### Specs vigentes

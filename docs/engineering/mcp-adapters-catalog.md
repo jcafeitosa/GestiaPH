@@ -25,7 +25,7 @@ Catálogo vivo de integraciones que siguen [ADR-017](../architecture/adr/ADR-017
 | INT-DIAN | PT DIAN | domain-adapter | M13 | `dian_emit_invoice`, `dian_poll_status` | `integrations/dian/` | accepted |
 | INT-GOOGLE | Google Workspace | domain-adapter | M38 | `gmail_list_threads`, `calendar_list_events` | `integrations/google/` | accepted |
 | INT-WA | Baileys | domain-adapter | M6 | — (no MCP GA) | `integrations/whatsapp/` | accepted |
-| INT-M25/026 | OEM acceso | domain-adapter | M12 | `access_push_visitor` | ADR-004 | accepted |
+| INT-EDGE/INT-MQTT | OEM acceso | domain-adapter | M12 | `access_push_visitor` | ADR-004 | accepted |
 | **INT-BANK-BCOL** | **Bancolombia** | gestiaph-mcp-adapter | M35 | `bank_list_accounts`, `bank_fetch_movements`, `bank_get_balance` | `packages/mcp-adapters/bancolombia/` | **doc I1** |
 | **INT-BANK-DAV** | **Davivienda** | gestiaph-mcp-adapter | M35 | idem | `packages/mcp-adapters/davivienda/` | **doc I1** |
 | **INT-BANK-BBOG** | **Banco de Bogotá** | gestiaph-mcp-adapter | M35 | idem | `packages/mcp-adapters/banco-bogota/` | **doc I1** |

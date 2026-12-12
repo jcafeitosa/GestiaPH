@@ -21,6 +21,8 @@ programa e revisões são registro de processo — confira a vigência antes de 
 
 ## Módulos e specs
 
+- [Índice único de módulos M1–M75 — estado e completude (auditoria 2026-12)](modulos/README.md)
+
 - [propostas de spec M54 a M58](specs/propostas/README.md)
 - [Módulo personal y colaboradores](product/modulo-personal-colaboradores.md)
 - [Control de asistencia y marcación Colombia M39](product/modulo-control-asistencia-ponto-colombia.md)

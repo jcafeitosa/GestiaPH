@@ -7,7 +7,7 @@ Fonte principal: [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-c
 
 ## 1. Escopo
 
-Gestão de **seguridad física y operativa** do conjunto: bitácora de seguridad, incidentes e seguimento, botón de pánico, rondas e checkpoints, referência a CCTV (sem streaming próprio) e planes de emergencia. Integra com portería (M3), personal (M11) e IoT de acceso (M12, edge INT-M25, broker INT-M26).
+Gestão de **seguridad física y operativa** do conjunto: bitácora de seguridad, incidentes e seguimento, botón de pánico, rondas e checkpoints, referência a CCTV (sem streaming próprio) e planes de emergencia. Integra com portería (M3), personal (M11) e IoT de acceso (M12, edge INT-EDGE, broker INT-MQTT).
 
 Fora de escopo deste módulo: despacho automático a Policía, bomberos ou CAI; central de alarmas certificada; gravação e VOD de CCTV em nuvem GestiaPH; biometría activa sem G-DPA-BIO. Detalhe na seção 14.
 
@@ -18,7 +18,7 @@ Objetivos (produto, seção "Objetivos M21"):
 4. Escalar a autoridades con minuta, sin despacho automático.
 5. Exponer KPIs en la web de seguridad y en M14.
 
-Nota de colisão de ID: o catálogo de integrações usa "M21" para Wompi. Neste documento M21 = seguridad (ver D-1). Para edge e MQTT usar INT-M25 e INT-M26.
+Nota de colisão de ID: o catálogo de integrações usa "M21" para Wompi. Neste documento M21 = seguridad (ver D-1). Para edge e MQTT usar INT-EDGE e INT-MQTT.
 
 Jurisdição (multi-país):
 - **Específico CO**: régimen de habeas data (Ley 1581, citada em [debate-legal.md](../../programa/debates/debate-legal.md)); horario de contacto (Ley 2300, G-LEGAL-COMMS-HORARIO); régimen de propiedad horizontal (Ley 675, citada em [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §2 A-11); números de emergencia (123, bomberos, CAI); fuso `America/Bogota`; locale `es-CO`. Todos os valores de regra ficam em `jurisdiction_rule` e no `country_pack` CO, nunca no código. Qualquer prazo, porcentagem ou franja horária sem fonte: `[PENDENTE-ASESOR]` (Q-1, Q-2).
@@ -231,8 +231,8 @@ Envelope e outbox conforme [ADR-020](../../architecture/adr/ADR-020-plataforma-c
 | `security.patrol.missed` | M21 | Supervisor (push) | `patrol_run_id` |
 | `security.escalation.recorded` | M21 | Trilha de auditoria | `escalation_id` |
 | `security.cctv.view_logged` | M21 | Auditoria | `view_log_id` |
-| `security.device.heartbeat_lost` | M12 (INT-M26) | M21 (ticket `equipment_failure`) | `device_id`, `ts` |
-| `security.device.door_forced` | M12 (INT-M26) | M21 (sugestão `intrusion`, US-9) | `device_id`, `ts` |
+| `security.device.heartbeat_lost` | M12 (INT-MQTT) | M21 (ticket `equipment_failure`) | `device_id`, `ts` |
+| `security.device.door_forced` | M12 (INT-MQTT) | M21 (sugestão `intrusion`, US-9) | `device_id`, `ts` |
 
 Os eventos de M12 entram via adaptador ([ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md)). Nenhum evento leva dado de pessoa além de IDs (minimização).
 
