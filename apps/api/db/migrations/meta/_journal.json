@@ -484,6 +484,13 @@
       "when": 1798003900000,
       "tag": "0101_m52_staff_core",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798004000000,
+      "tag": "0102_fix_rls_policies_to_app_role",
+      "breakpoints": true
     }
   ]
 }
