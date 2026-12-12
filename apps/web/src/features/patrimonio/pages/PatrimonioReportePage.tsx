@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
+import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { useActiveMembership } from "@/auth/session.ts";
@@ -52,12 +52,12 @@ export default function PatrimonioReportePage() {
 
       {data && (
         <>
-          <KpiGrid>
-            <KpiCard label={t.kpi.total} value={total} />
-            <KpiCard label={t.kpi.operational} value={data.byStatus.operational} />
-            <KpiCard label={t.kpi.inMaintenance} value={data.byStatus.in_maintenance} />
-            <KpiCard label={t.kpi.outOfService} value={data.outOfServiceCount} />
-          </KpiGrid>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label={t.kpi.total} value={String(total)} />
+            <StatCard label={t.kpi.operational} value={String(data.byStatus.operational)} />
+            <StatCard label={t.kpi.inMaintenance} value={String(data.byStatus.in_maintenance)} />
+            <StatCard label={t.kpi.outOfService} value={String(data.outOfServiceCount)} />
+          </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>

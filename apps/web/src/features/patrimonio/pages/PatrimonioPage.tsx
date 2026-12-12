@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Download, Plus } from "lucide-react";
 import { errorMessage } from "@/api/client.ts";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable.tsx";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
+import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { useActiveMembership } from "@/auth/session.ts";
@@ -152,12 +152,12 @@ export default function PatrimonioPage() {
       ) : assets.isError ? (
         <StateMessage variant="error" message={t.loadError} retryLabel={t.retry} onRetry={() => assets.refetch()} />
       ) : (
-        <KpiGrid>
-          <KpiCard label={t.kpi.total} value={total} />
-          <KpiCard label={t.kpi.operational} value={count("operational")} />
-          <KpiCard label={t.kpi.inMaintenance} value={count("in_maintenance")} />
-          <KpiCard label={t.kpi.outOfService} value={count("out_of_service")} />
-        </KpiGrid>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label={t.kpi.total} value={String(total)} />
+          <StatCard label={t.kpi.operational} value={String(count("operational"))} />
+          <StatCard label={t.kpi.inMaintenance} value={String(count("in_maintenance"))} />
+          <StatCard label={t.kpi.outOfService} value={String(count("out_of_service"))} />
+        </div>
       )}
       {partial && <p className="text-xs text-muted-foreground">{t.list.partialNote(items.length)}</p>}
 
