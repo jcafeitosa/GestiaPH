@@ -9,3 +9,5 @@ node_modules
 *.md
 docs
 .ok
+# Vendored fork (127 MB): never part of platform images
+apps/agent-runtime
