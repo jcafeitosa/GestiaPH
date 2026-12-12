@@ -168,7 +168,7 @@ function barWithTopHighlight(
 ): ChartOption {
   const top = values.indexOf(Math.max(...values));
   return {
-    ...barOptions(theme, { categories: labels, values, name, horizontal: true }),
+    ...barOptions(theme, { categories: labels, values, name, horizontal: true, integer: true }),
     series: [
       {
         type: "bar",
@@ -226,6 +226,7 @@ function PqrsCharts() {
         categories: charts.weekly.labels,
         series: [{ name: dash.charts.weekly.series, values: charts.weekly.values }],
         area: true,
+        integer: true,
       }),
     [charts],
   );
@@ -252,6 +253,7 @@ function PqrsCharts() {
             description={dash.charts.trend.description}
             points={dailyPoints}
             labels={dash.charts.trend}
+            countSeries
           />
         ) : (
         <ChartCard

@@ -50,7 +50,7 @@ import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
-const SECRET = `contract-radius-secret-${RUN}-0123456789abcdef`;
+
 const MASTER = `contract-guest-master-${RUN}-0000000000`;
 const WIFI_PASSWORD = `contrato-wifi-${RUN}-ok`;
 const WIFI_NEW_PASSWORD = `contrato-nueva-${RUN}-ok`;
@@ -79,7 +79,6 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
   const app = createApp();
   const A = DEV_COPROPERTY_A;
   const B = DEV_COPROPERTY_B;
-  const prevSecret = process.env.RADIUS_REST_SECRET;
   const prevMaster = process.env.WIFI_GUEST_MASTER_KEY;
 
   type Opts = {
@@ -111,7 +110,6 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
   const residentA = { user: DEV_USER_ZETA, copro: A };
 
   beforeAll(async () => {
-    process.env.RADIUS_REST_SECRET = SECRET;
     process.env.WIFI_GUEST_MASTER_KEY = MASTER;
     const now = new Date();
     await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
@@ -136,8 +134,6 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
       await tx.delete(units).where(like(units.unitCode, `T${RUN}%`));
     });
     // Units of coproperty B stay: they back a published coefficient version, whose values are immutable (RN-3).
-    if (prevSecret === undefined) delete process.env.RADIUS_REST_SECRET;
-    else process.env.RADIUS_REST_SECRET = prevSecret;
     if (prevMaster === undefined) delete process.env.WIFI_GUEST_MASTER_KEY;
     else process.env.WIFI_GUEST_MASTER_KEY = prevMaster;
   });
