@@ -1,4 +1,14 @@
+---
+modulo: M10
+estado: dominio
+completude: 15
+dono: SD
+prioridade: P2
+---
+
 # M10 Asambleas (convocatoria, quórum, votación, acta): spec técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 15% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio de quórum/voto + LiveKit; sem tabela/rota/tela de assembleia (G-LEGAL-ASM). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Preparação: `bloqueado` (G-LEGAL-ASM sem dictamen; M1 coeficiente não implementado; M16 poderes não implementado; M34 e M36 dependem deste módulo). Dono: CEO (D-1, D-2, D-3, D-5, D-7, D-8, D-10); asesor e Legal ext. (D-4, D-6, D-11).
 Evidência: nenhuma tabela, rota ou teste de assembleia existe. Só há fixtures de aprovação em memória, rotuladas como fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `:321-331`).

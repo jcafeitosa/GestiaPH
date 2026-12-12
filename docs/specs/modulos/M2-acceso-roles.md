@@ -1,4 +1,14 @@
+---
+modulo: M2
+estado: parcial
+completude: 75
+dono: SD
+prioridade: P0
+---
+
 # M2 Acceso y roles: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 75% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Auth+RBAC+RLS+convites+MFA fortes; falta remover membership, grant L0 por endpoint e flags por plano/tenant. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 **Estado de evidencia:** `parcial`. Auth, roles, guard y RLS existen en el repo; la prueba de RLS depende de `TEST_DATABASE_URL`; el tenant de desarrollo es `fixture`.
 **Estado de preparação:** `bloqueado` (G-TENANT y G-STAGING abiertos; decisiones pendientes: CEO para D-1, D-2 (con CTO) y D-4; CTO para D-3; CPO para D-5; D-7 pendente CEO).

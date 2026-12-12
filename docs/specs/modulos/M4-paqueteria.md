@@ -1,4 +1,14 @@
+---
+modulo: M4
+estado: parcial
+completude: 15
+dono: SD
+prioridade: P1
+---
+
 # M4 Paquetería: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 15% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Só lista `parcel` pendente; sem registrar/notificar/entregar/devolver (draft #220). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Fuente canónica de producto: [modulo-paqueteria-correspondencia.md](../../product/modulo-paqueteria-correspondencia.md) (`status: accepted`, `owner_decision: CEO 2026-12-08`). El duplicado [modulo-paqueteria.md](../../product/modulo-paqueteria.md) no se usa como fuente de estados (ver D-2).
 

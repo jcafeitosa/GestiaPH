@@ -1,4 +1,14 @@
+---
+modulo: M8
+estado: dominio
+completude: 18
+dono: SD
+prioridade: P0
+---
+
 # M8 Cartera: especificação técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 18% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio puro testado (aging, alocação, mora, dunning); zero tabela/rota/tela/seed próprios. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não existe módulo de cartera no código.
 Status de preparação: `bloqueado` (decisões pendentes: D-1 (CEO + contador) e D-2 (CEO + asesor); gates abaixo).
