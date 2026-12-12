@@ -148,7 +148,7 @@ describe.skipIf(!enabled)("M43 integrity audit of the opened bids (CEO condition
     expect(rows[0]!.userId).toBe(INTEGRITY_AUDIT_USER);
     // The audit row names the bid only. The amount, the reference and the commitment never reach the trail or the warning.
     expect(JSON.stringify(rows[0]!.details)).not.toMatch(/250000001|250000000|COT-TAMPER|[0-9a-f]{64}/);
-    const divergenceWarnings = warnings!.filter((args) => args[0] === "vendor_bid_commitment_divergence");
+    const divergenceWarnings = warnings!.filter((args) => JSON.parse(String(args[0])).msg === "vendor_bid_commitment_divergence");
     expect(divergenceWarnings).toHaveLength(1);
     expect(JSON.stringify(divergenceWarnings)).not.toMatch(/250000001|250000000|COT-TAMPER|[0-9a-f]{64}/);
   });
