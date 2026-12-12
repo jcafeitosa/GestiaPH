@@ -171,6 +171,13 @@ import {
   handleUpdatePost,
 } from "./modules/intranet/posts-handlers.ts";
 import {
+  handleCreateEvent,
+  handleEventIcs,
+  handleListEvents,
+  handleRsvp,
+  handleUpdateEvent,
+} from "./modules/intranet/events-handlers.ts";
+import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
   handleListOncallContacts,
@@ -614,6 +621,17 @@ export function createApp() {
     .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
     .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleUpdatePost(request, params.id)),
+    )
+    .get("/v1/intranet/events", async ({ request }) => runInRequestTx(() => handleListEvents(request)))
+    .post("/v1/intranet/events", async ({ request }) => runInRequestTx(() => handleCreateEvent(request)))
+    .patch("/v1/intranet/events/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateEvent(request, params.id)),
+    )
+    .put("/v1/intranet/events/:id/rsvp", async ({ request, params }) =>
+      runInRequestTx(() => handleRsvp(request, params.id)),
+    )
+    .get("/v1/intranet/events/:id/ics", async ({ request, params }) =>
+      runInRequestTx(() => handleEventIcs(request, params.id)),
     )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),

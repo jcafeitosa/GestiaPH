@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { intranetPostCreateBodySchema, intranetPostPageSchema, intranetPostPatchBodySchema } from "./intranet.ts";
+import {
+  intranetEventPatchBodySchema,
+  intranetPostCreateBodySchema,
+  intranetPostPageSchema,
+  intranetPostPatchBodySchema,
+  intranetRsvpBodySchema,
+} from "./intranet.ts";
 
 describe("M69 intranet contracts", () => {
   test("a page parses with a null cursor", () => {
@@ -28,5 +34,17 @@ describe("M69 intranet contracts", () => {
     expect(intranetPostCreateBodySchema.safeParse({ kind: "news", title: "", body: "b" }).success).toBe(false);
     expect(intranetPostPatchBodySchema.safeParse({ status: "archived" }).success).toBe(true);
     expect(intranetPostPatchBodySchema.safeParse({ status: "gone" }).success).toBe(false);
+  });
+});
+
+describe("M69 agenda contracts", () => {
+  test("RSVP body accepts only going or not_going", () => {
+    expect(intranetRsvpBodySchema.safeParse({ response: "going" }).success).toBe(true);
+    expect(intranetRsvpBodySchema.safeParse({ response: "maybe" }).success).toBe(false);
+  });
+  test("an empty PATCH is refused and cancellation is the only status change", () => {
+    expect(intranetEventPatchBodySchema.safeParse({}).success).toBe(false);
+    expect(intranetEventPatchBodySchema.safeParse({ status: "cancelled" }).success).toBe(true);
+    expect(intranetEventPatchBodySchema.safeParse({ status: "scheduled" }).success).toBe(false);
   });
 });
