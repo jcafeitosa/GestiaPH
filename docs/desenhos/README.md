@@ -17,3 +17,8 @@ Specs de desenho que atravessam módulos (blueprint, SAC, cobrança, pessoas, op
 - [Inadimplência (desenho sensível e matriz de partes)](2026-12/inadimplencia/README.md)
 - [Ocupação e vínculos](2026-12/ocupacao/README.md)
 - [Parcerias e permuta](2026-12/parcerias/README.md)
+- [Funcionários e diaristas](2026-12/funcionarios/README.md)
+- [Pontuação de colaboradores](2026-12/pontuacao/README.md)
+- [Faltas e consequências](2026-12/faltas/README.md)
+- [Contestação de pontos e decisões](2026-12/contestacao/README.md)
+- [Autonomia do agente](2026-12/autonomia/README.md)
