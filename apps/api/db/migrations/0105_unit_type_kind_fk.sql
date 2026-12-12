@@ -1,0 +1,2 @@
+ALTER TABLE "unit" DROP CONSTRAINT "unit_type_check";--> statement-breakpoint
+ALTER TABLE "unit" ADD CONSTRAINT "unit_type_kind_fk" FOREIGN KEY ("unit_type") REFERENCES "public"."unit_kind"("code") ON DELETE no action ON UPDATE no action;

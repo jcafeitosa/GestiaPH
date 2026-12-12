@@ -280,10 +280,12 @@ export const units = pgTable(
   (t) => [
     unique("unit_coproperty_code_unique").on(t.copropertyId, t.unitCode),
     unique("unit_id_coproperty_unique").on(t.id, t.copropertyId),
-    check(
-      "unit_type_check",
-      sql`${t.unitType} in ('apartamento', 'casa', 'local', 'parqueadero', 'deposito')`,
-    ),
+    // The legacy unit_type now points at the unit_kind catalog instead of a fixed CHECK list, so new kinds need no code change.
+    foreignKey({
+      name: "unit_type_kind_fk",
+      columns: [t.unitType],
+      foreignColumns: [unitKinds.code],
+    }),
     foreignKey({
       name: "unit_kind_fk",
       columns: [t.kindCode],
