@@ -289,7 +289,7 @@ Sem salário, conta bancária ou dado de saúde nesta tabela. Campos de nómina 
 | `staff_teams` | `coproperty_id`, `team_code` (`operativo`, `administrativo_conjunto`), `name_es` | Grupo de primeira classe |
 | `staff_role_catalog` | `coproperty_id`, `role_code`, `team_code`, `name_es`, `competency_profile_id?` | Catálogo configurável; roles de domínio (seção 3.1) |
 
-Roles iniciais por `team_code` (configuráveis): `operativo` → `vigilancia_porteria`, `aseo`, `mantenimiento`, `jardineria`, `piscina`, `jefe_mantenimiento`, `otros`. `administrativo_conjunto` → `atencion_residente`, `recepcion_secretaria`, `contabilidad_apoyo`, `cartera_apoyo`, `compras_apoyo`.
+Roles iniciais por `team_code` (configuráveis): `operativo` → `portero`, `aseadora`, `mantenimiento`, `jardinero`, `piscinero`, `jefe_mantenimiento`, `otro_operativo`. `administrativo_conjunto` → `atencion_residente`, `recepcion`, `contabilidad_apoyo`, `cartera_apoyo`, `compras_apoyo`.
 
 ### 5.3 `staff_assignments` (planeada)
 
