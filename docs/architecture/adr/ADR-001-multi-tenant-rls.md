@@ -72,3 +72,7 @@ Administradora consolidated reporting: controlled `SECURITY DEFINER` functions o
 - **Risco:** esquecer RLS em nova tabela = vazamento cross-tenant — checklist em PR template.
 - **Evidência:** spike Better Auth + Drizzle RLS ainda não executado.
 - **Veredicto:** seguir; spike obrigatório em E0.
+
+### Delta (2026-12-10)
+
+- Fluxos de autenticação (verificação de email, reset de senha, convite, seleção de copropriedade e bypass de dev restrito) estão em [ADR-025](ADR-025-better-auth-ponta-a-ponta.md). O modelo de memberships com RLS deste ADR não muda.

@@ -237,7 +237,7 @@ Decisões (D-n):
 | D-3 | Revisão obrigatória do rascunho antes do envio à firma: quem revisa (presidente, revisor fiscal ou ambos) e `review_status` em `acta_draft` | Mapa C-9 (`docs/programa/mapa-superficies-fraude.md`) | pendente CEO + asesor |
 | D-4 | Escopo: M46 só convocatória, acta e firma; prestação de contas fora (M32; resumo em M52/M53) | Atribuição do main agent; `docs/programa/catalogo-modulos.md:82` | aceita |
 | D-5 | Envio de convocatoria por agente exige `ApprovalRequest` humano (sem envio autônomo) | ADR-019 §2, §3; M52 RN-15 | pendente CEO + Legal |
-| D-6 | Agenda Google (M38) fora do módulo; reativar só com G-GOOGLE-WORKSPACE e novo D-n | `critico-consolidado.md:55`; M38 | `pendente CEO` |
+| D-6 | Agenda Google (M38) fora do módulo; reativar só com G-GOOGLE-WORKSPACE e novo D-n | `critico-consolidado.md:55`; M38 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): agenda Google fica fora do M46; reativa com G-GOOGLE-WORKSPACE e novo D-n: fronteira já definida |
 | D-7 | Brasil fora do sistema (D-O1) | Jurisdição desta spec; D-O1 | `aceita` |
 
 Objeções do Crítico (C-n):

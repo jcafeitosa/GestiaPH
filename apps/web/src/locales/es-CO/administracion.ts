@@ -179,6 +179,7 @@ export const administracionEs = {
     secretario_consejo: "Secretario del consejo",
     revisor_fiscal: "Revisor fiscal",
     porteria: "Portería",
+    supervisor_seguridad: "Supervisor de seguridad",
     staff: "Personal",
     residente: "Residente",
     copropietario: "Copropietario",

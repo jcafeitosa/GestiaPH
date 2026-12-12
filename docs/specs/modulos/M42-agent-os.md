@@ -53,7 +53,7 @@ Receitas M49–M51: não aplica. Cobrança ou locação ficam em M8 e M51 com ma
 | G-IA | `abierto` (`:90`; `:35` diz `en progreso`) | Bloqueia AOS-03 e AOS-04 (IA-02+) | `critico-consolidado.md:35`, `:90` |
 | G-AGENT-OPS | `en progreso` | Bloqueia cargos e supervisão de agente (RN-1, RN-2) | `critico-consolidado.md:74` |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia painel L0 (AOS-07, M42-7) | `critico-consolidado.md:63` |
-| G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:21`, `:109`, `:127`, `:327` |
+| G-TENANT | `en progreso` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:21`, `:109`, `:127`, `:327` |
 | M52 D-16 | `pendente CEO` + CHRO + Legal + CTO | Modelo "agente como colaborador" é proposta, não accepted | `M52-equipo-operativo.md` (D-16) |
 | M52 D-14 / D-15 / D-17 | pendentes | Dono de `ApprovalRequest`, umbrales, roles de agente | `M52-equipo-operativo.md` (D-14, D-15, D-17) |
 | ADR-021 | `accepted` no front-matter; pendências no corpo | Canal de fork (via B) não pode virar GAOS sem decisão (D-6) | `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` |
@@ -122,6 +122,7 @@ RN-14: Canal existente (`/v1/agents/mcp`, OpenBot tools) não conta como GAOS. N
 RN-15: Limite de custo por plano é obrigatório antes de produção (ADR-013; Crítico: sem limite = NO-GO). Excedido: 429 `ai_quota_exceeded`.
 RN-16: Agente não emite fatura, DIAN nem firma (ADR-019 §3; Legal).
 RN-17: Agente sem marcação de ponto (M52 RN-17). Aplica-se a M39 e a esta spec.
+RN-18: Agente de avaliação preventiva de M53 (`agente-avaliacao-preventiva`) roda como `AiRun` do M42. Mandato restrito a reter ato e abrir `ApprovalRequest`; sem permissão de liberar, aprovar ou reverter. Fail-closed: falha, timeout, cota excedida ou kill switch mantêm o ato retido (M53 RN-29). Decisão do Julio, 2026-12-10.
 
 ## 5. Modelo de dados
 
@@ -161,7 +162,7 @@ RLS por `coproperty_id` ou `management_company_id` (G-TENANT). Tabelas append-on
 ## 6. API e contratos
 
 Existente (canal de integração, não GAOS):
-- `POST|GET /v1/agents/mcp` (`apps/api/src/app.ts:200-201`), servidor `gestiaph-mcp` (`apps/api/src/integrations/agents/constants.ts:14`).
+- `POST|GET /v1/agents/mcp` (`apps/api/src/app.ts:200-201`), servidor `gestiaph-mcp` (`apps/api/src/integrations/agents/constants.ts`, `MCP_SERVER_NAME`).
 - `POST /v1/agents/tool/:toolId` (`app.ts:205`).
 - `POST /v1/agents/oauth/authorize|token|register` (`app.ts:202-204`) respondem `handleOAuthNotReady` (OAuth não pronto).
 - Tools permitidos (`apps/api/src/integrations/openbot/tools.ts:73-79`): `gestiaph_list_coproperties`, `gestiaph_list_pqrs_open`, `gestiaph_portfolio_summary`, `gestiaph_draft_pqrs_reply`, `gestiaph_open_portal_pin`. Coincidem em parte com o doc (`list_pqrs_open`, `draft_pqrs_reply`). Não há `portfolio_delinquency_summary`, `create_communication_draft` nem `trigger_niif_pack`.
@@ -225,6 +226,7 @@ Planejado (não implementado): `ai_run.created.v1`, `ai_run.paused.v1`, `ai_run.
 - T-10 (RN-15): excedido o limite do plano, 429 `ai_quota_exceeded`. Defeito: custo sem teto.
 - T-11 (RN-13): run de tenant A não lê nem escreve dado de tenant B. Defeito: vazamento entre tenants.
 - T-12 (RN-14): tool do canal OpenBot/MCP não recebe mandato de GAOS sem D-6. Defeito: canal tratado como GAOS.
+- T-13 (RN-18, M53 RN-29): `AiRun` do agente de avaliação preventiva sem permissão de liberar recebe 403; com kill switch ativo ou cota excedida, o ato segue retido. Defeito: ato liberado por falha.
 
 ## 11. Debate e decisões
 
@@ -266,6 +268,7 @@ D-n:
 | D-12 | Agente que aprova o que criou (segregação de funções, RN-9) | M53 RN-12 | `aceita` |
 | D-13 | Escrita de agente em base global (RN-13) | mapa §5A (R-A1…R-A6) | `aceita` |
 | D-14 | Decisões fiscais autônomas por agente fora do GAOS | M42 RN-16; ADR-019 §3 | `aceita` |
+| D-15 | Agente de avaliação preventiva de M53 como `AiRun`, só retém, fail-closed (RN-18; M53 RN-29, D-20) | decisão Julio 2026-12-10 | `[DECIDIDO-CEO 2026-12-10, revogável]` |
 
 Objeções do Crítico:
 - C-1: sem limite de custo por plano = NO-GO (RN-15, D-7).
@@ -304,6 +307,7 @@ Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (D-10)
 - M42-7: painel L0 de métricas `AiRun` e custo (RN-15). E5. Depende de G-PLATFORM-ADMIN.
 - M42-8: decisão sobre ADR-021 e sobre o canal OpenBot (D-6, RN-14). Sem gate; decisão CTO e CEO.
 - M42-9: plantillas por departamento (AOS-07, §4), paralelismo por portafólio (AOS-05) e estado compartilhado web e escritório (AOS-06). E5. Depende de G-AGENT-OS, G-AGENT-OPS, M40 (AOS-06) e M52 D-17.
+- M42-10: mandato e plantilla do agente de avaliação preventiva de M53 (RN-18, D-15, T-13). Depende de M42-1, M42-5, M42-6 e M53-12.
 
 ## Jurisdição (multi-país)
 

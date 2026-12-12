@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "@/auth/client.ts";
 import { FormField } from "@/components/app/FormField.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Button } from "@/ui/button.tsx";
+import { ThemeToggle } from "@/components/app/ThemeToggle.tsx";
 import { Input } from "@/ui/input.tsx";
 import { safeNext } from "../safe-next.ts";
+import { signInOutcome } from "../sign-in-outcome.ts";
+import { enabledSocialProviders } from "../social-providers.ts";
 import { authStrings } from "../strings.ts";
 import { verificationCallbackUrl } from "../verification.ts";
 
@@ -17,7 +20,9 @@ type ResendState = "idle" | "pending" | "done" | "error";
 export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const socialProviders = enabledSocialProviders();
   const next = safeNext(params.get("next"));
+  const session = authClient.useSession();
   const verified = params.get("verificado") === "1";
   const linkError = params.get("error");
 
@@ -34,17 +39,28 @@ export default function LoginPage() {
     setUnverified(false);
     setPending(true);
     try {
-      const { error: authError } = await authClient.signIn.email({
+      const result = await authClient.signIn.email({
         email: email.trim(),
         password,
       });
-      if (authError) {
-        // The API answers 403 while the account's email is not verified yet.
-        if (authError.status === 403) setUnverified(true);
-        else setError(t.error);
+      const outcome = signInOutcome(result);
+      if (outcome.kind === "unverified") {
+        setUnverified(true);
+        return;
+      }
+      if (outcome.kind === "error") {
+        setError(t.error);
         return;
       }
       setPassword("");
+      // Accounts with a second factor get a challenge before the session exists.
+      if (outcome.kind === "second-factor") {
+        navigate(`/mfa?next=${encodeURIComponent(next)}`, { replace: true });
+        return;
+      }
+      // Refresh the shared session before navigating: AuthGate reads the same cache, and a stale null
+      // there would bounce the user back to /entrar without `next`.
+      await session.refetch();
       navigate(next, { replace: true });
     } catch {
       setError(t.error);
@@ -68,11 +84,17 @@ export default function LoginPage() {
 
   const showResend = unverified || linkError === "TOKEN_EXPIRED" || linkError === "INVALID_TOKEN";
 
+  // The single sign-in entry: an already signed-in user never sees the form again.
+  if (session.data) return <Navigate to={next} replace />;
+
   return (
     <div className="grid gap-6">
-      <header className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
+      <header className="flex items-start justify-between gap-4">
+        <div className="grid gap-1 text-left">
+          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+          <p className="text-sm text-muted-foreground">{t.subtitle}</p>
+        </div>
+        <ThemeToggle />
       </header>
 
       {verified && (
@@ -162,11 +184,28 @@ export default function LoginPage() {
         </div>
       )}
 
-      <nav className="grid gap-2 text-sm">
-        <Link to="/recuperar" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+      {socialProviders.length > 0 && (
+        <div className="grid gap-3">
+          <div className="flex items-center gap-3 text-xs uppercase text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            {authStrings.signIn.socialSeparator}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <div className="grid gap-2">
+            {socialProviders.map((provider) => (
+              <Button key={provider} type="button" variant="outline" onClick={() => authClient.signIn.social({ provider, callbackURL: next })}>
+                {authStrings.signIn.socialLabel} {provider === "google" ? "Google" : provider === "apple" ? "Apple" : "Microsoft"}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <nav className="grid gap-3 border-t pt-5 text-center text-sm text-muted-foreground">
+        <Link to="/recuperar" className="inline-flex min-h-11 items-center justify-center text-primary underline-offset-4 hover:underline">
           {t.forgot}
         </Link>
-        <Link to="/cadastro" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+        <Link to="/registro" className="inline-flex min-h-11 items-center justify-center text-primary underline-offset-4 hover:underline">
           {t.goSignUp}
         </Link>
       </nav>

@@ -1,8 +1,8 @@
 // M36 approvals persisted in Postgres: derived vote counts, one vote per voter, serialized closing, tenant
 // isolation and the composite FK from approval_vote. Needs TEST_DATABASE_URL (migrations applied).
+import { ownerTx } from "../../tenant/owner-write.ts";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.ts";
 import { approvalVote } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
@@ -65,10 +65,10 @@ describe.skipIf(!DB_TESTS)("M36 approvals in Postgres", () => {
     await castApprovalVote(ctx(DEV_USER_GAMMA), "appr-001");
     expect(await castApprovalVote(ctx(DEV_USER_ALPHA), "appr-001")).toBeNull();
     expect(await castApprovalVote(ctx(DEV_USER_ALPHA), "appr-999")).toBeNull();
-    const rows = await db
+    const rows = await ownerTx(DEV_COPROPERTY_A, (tx) => tx
       .select({ id: approvalVote.id })
       .from(approvalVote)
-      .where(and(eq(approvalVote.copropertyId, DEV_COPROPERTY_A), eq(approvalVote.voterUserId, DEV_USER_ALPHA)));
+      .where(and(eq(approvalVote.copropertyId, DEV_COPROPERTY_A), eq(approvalVote.voterUserId, DEV_USER_ALPHA))));
     expect(rows).toHaveLength(0);
   });
 
@@ -76,10 +76,10 @@ describe.skipIf(!DB_TESTS)("M36 approvals in Postgres", () => {
     const voters = ["v-1", "v-2", "v-3", "v-4", "v-5"];
     const results = await Promise.all(voters.map((v) => castApprovalVote(ctx(v), "appr-001")));
     expect(results.filter((r) => r !== null)).toHaveLength(1);
-    const rows = await db
+    const rows = await ownerTx(DEV_COPROPERTY_A, (tx) => tx
       .select({ id: approvalVote.id })
       .from(approvalVote)
-      .where(and(eq(approvalVote.copropertyId, DEV_COPROPERTY_A), eq(approvalVote.approvalId, "appr-001")));
+      .where(and(eq(approvalVote.copropertyId, DEV_COPROPERTY_A), eq(approvalVote.approvalId, "appr-001"))));
     expect(rows).toHaveLength(2);
     const [after] = (await listApprovals(ctx(DEV_USER_GAMMA))).filter((a) => a.id === "appr-001");
     expect(after).toMatchObject({ votes_cast: 2, status: "approved" });

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { ApiError, errorMessage } from "@/api/client.ts";
+import { usePlatformRoles } from "@/auth/session.ts";
 import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
@@ -9,12 +10,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/ui/input";
 import { Textarea } from "@/ui/textarea";
 import { creditInvoice, fetchInvoices, fetchMrr, issueInvoice, type Invoice } from "../billing-api.ts";
+import { billingCapabilities } from "../billing-access.ts";
+import { formatCopCents } from "../billing-money.ts";
 
 const t = plataformaEs.billing;
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const REASON_MIN = 10;
 const REASON_MAX = 500;
-const currency = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
 const dateFormat = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" });
 
 function currentPeriod(): string {
@@ -29,9 +31,6 @@ function billingErrorMessage(error: unknown): string {
   return errorMessage(error);
 }
 
-/** Amounts come from the API in pesos (the field names keep the `_cents` suffix from M60). */
-const money = (value: number | string) => currency.format(Number(value));
-
 /** M60 billing: MRR, invoices for a period, issue an invoice, and one full credit note per invoice. */
 export default function BillingPage() {
   const queryClient = useQueryClient();
@@ -45,16 +44,18 @@ export default function BillingPage() {
   const [reason, setReason] = useState("");
   const [attempted, setAttempted] = useState(false);
   const periodValid = PERIOD_RE.test(period);
+  const roles = usePlatformRoles();
+  const caps = billingCapabilities(roles.data ?? []);
 
   const invoices = useQuery({
     queryKey: ["platform", "billing", "invoices", period],
     queryFn: () => fetchInvoices(periodValid ? period : ""),
-    enabled: periodValid,
+    enabled: periodValid && caps.canReadInvoices,
   });
   const mrr = useQuery({
     queryKey: ["platform", "billing", "mrr", period],
     queryFn: () => fetchMrr(period),
-    enabled: periodValid,
+    enabled: periodValid && caps.canReadMrr,
   });
 
   const issue = useMutation({
@@ -79,23 +80,24 @@ export default function BillingPage() {
   const reasonLength = reason.trim().length;
   const reasonError = attempted && reasonLength < REASON_MIN ? t.credit.reasonTooShort : undefined;
 
-  const columns: DataColumn<Invoice>[] = [
+  const baseColumns: DataColumn<Invoice>[] = [
     { id: "number", header: t.invoices.number, cell: (row) => <code className="font-mono text-xs">{row.number}</code> },
     { id: "account", header: t.invoices.account, cell: (row) => <code className="font-mono text-xs break-all">{row.account_id}</code> },
     { id: "plan", header: t.invoices.plan, cell: (row) => row.plan_code },
     { id: "country", header: t.invoices.country, cell: (row) => row.country_code },
-    { id: "total", header: t.invoices.total, cell: (row) => money(row.total_cents) },
+    { id: "total", header: t.invoices.total, cell: (row) => formatCopCents(row.total_cents) },
     { id: "issued", header: t.invoices.issued, cell: (row) => dateFormat.format(new Date(row.issued_at)) },
-    {
-      id: "credit",
-      header: "",
-      cell: (row) => (
-        <Button variant="outline" size="sm" onClick={() => { setReason(""); setAttempted(false); setCreditFor(row); }}>
-          {t.invoices.credit}
-        </Button>
-      ),
-    },
   ];
+  const creditColumn: DataColumn<Invoice> = {
+    id: "credit",
+    header: "",
+    cell: (row) => (
+      <Button variant="outline" size="sm" onClick={() => { setReason(""); setAttempted(false); setCreditFor(row); }}>
+        {t.invoices.credit}
+      </Button>
+    ),
+  };
+  const columns: DataColumn<Invoice>[] = caps.canCredit ? [...baseColumns, creditColumn] : baseColumns;
 
   return (
     <div className="flex flex-col gap-6">
@@ -107,13 +109,16 @@ export default function BillingPage() {
           <Input id={periodId} value={period} onChange={(e) => setPeriod(e.target.value)} aria-invalid={!periodValid || undefined} />
           <p className="mt-1 text-xs text-muted-foreground">{periodValid ? t.periodHint : t.invalidPeriod}</p>
         </div>
-        <div className="rounded-lg border p-4 md:col-span-2">
-          <p className="text-sm text-muted-foreground">{t.mrr}</p>
-          <p className="text-2xl font-semibold">{mrr.data ? money(mrr.data.net_cents) : "—"}</p>
-          <p className="text-xs text-muted-foreground">{t.mrrHint(period)}</p>
-        </div>
+        {caps.canReadMrr ? (
+          <div className="rounded-lg border p-4 md:col-span-2">
+            <p className="text-sm text-muted-foreground">{t.mrr}</p>
+            <p className="text-2xl font-semibold">{mrr.data ? formatCopCents(mrr.data.net_cents) : "—"}</p>
+            <p className="text-xs text-muted-foreground">{t.mrrHint(period)}</p>
+          </div>
+        ) : null}
       </section>
 
+      {caps.canIssue ? (
       <form
         className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-end"
         onSubmit={(event) => {
@@ -132,8 +137,9 @@ export default function BillingPage() {
           {issue.isPending ? t.issue.pending : t.issue.submit}
         </Button>
       </form>
-      {issueNotice ? <p role="status" className="text-sm">{issueNotice}</p> : null}
-      {issue.error ? <p role="alert" className="text-sm text-destructive">{billingErrorMessage(issue.error)}</p> : null}
+      ) : null}
+      {caps.canIssue && issueNotice ? <p role="status" className="text-sm">{issueNotice}</p> : null}
+      {caps.canIssue && issue.error ? <p role="alert" className="text-sm text-destructive">{billingErrorMessage(issue.error)}</p> : null}
 
       <DataTable
         title={t.invoices.caption}
@@ -142,13 +148,14 @@ export default function BillingPage() {
         rows={periodValid ? invoices.data : []}
         getRowId={(row) => row.id}
         getSearchText={(row) => `${row.number} ${row.account_id}`}
-        isLoading={invoices.isPending && periodValid}
+        isLoading={caps.canReadInvoices && invoices.isPending && periodValid}
         isError={invoices.isError}
         onRetry={() => void invoices.refetch()}
         emptyMessage={t.invoices.empty}
         pageSize={20}
       />
 
+      {caps.canCredit ? (
       <Dialog open={creditFor !== null} onOpenChange={(open) => { if (!open) setCreditFor(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -175,6 +182,7 @@ export default function BillingPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      ) : null}
     </div>
   );
 }

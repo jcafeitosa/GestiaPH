@@ -5,6 +5,7 @@ import { asc, eq, and, gte, sql } from "drizzle-orm";
 import { eventStore } from "../db/schema.ts";
 import type { DbTx } from "../tenant/rls.ts";
 import { isUniqueViolation } from "../db/pg-errors.ts";
+import { assertNoPiiInPayload } from "./pii-guard.ts";
 
 /** `<contexto>.<agregado>.<fato>.v<n>` (ADR-020 §2). */
 export const EVENT_TYPE_PATTERN = /^[a-z][a-z_]*\.[a-z][a-z_]*\.[a-z][a-z_]*\.v[1-9][0-9]*$/;
@@ -24,6 +25,8 @@ export type AppendInput = {
   /** Version the stream must have before this append. 0 = stream must not exist yet. */
   expectedVersion: number;
   events: NewEvent[];
+  /** Extra payload keys to reject, on top of the default PII list (pii-guard.ts). */
+  extraForbiddenPayloadKeys?: readonly string[];
 };
 
 export type StoredEvent = {
@@ -57,7 +60,59 @@ function assertValidInput(input: AppendInput): void {
   if (input.streamId.length === 0) throw new Error("appendEvents: streamId is empty");
   for (const e of input.events) {
     if (!EVENT_TYPE_PATTERN.test(e.type)) throw new Error(`appendEvents: invalid event type ${e.type}`);
+    assertNoPiiInPayload(e.payload, input.extraForbiddenPayloadKeys);
   }
+}
+
+/**
+ * Current version of one stream in one coproperty (0 when the stream does not exist). Pass the
+ * coproperty explicitly: the query filters on it, so it does not depend on RLS being set.
+ * Use it as `expectedVersion` in appendEvents, inside the same transaction.
+ */
+export async function currentStreamVersion(tx: DbTx, copropertyId: string, streamId: string): Promise<number> {
+  const [row] = await tx
+    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
+    .from(eventStore)
+    .where(and(eq(eventStore.copropertyId, copropertyId), eq(eventStore.streamId, streamId)));
+  return Number(row?.max ?? 0);
+}
+
+/**
+ * Runs `attempt` in a fresh transaction, appends the events it returns, and retries on
+ * StreamVersionConflictError (up to `retries` extra attempts, default 3).
+ *
+ * `attempt` receives the attempt's transaction and the stream version read in it. It makes its
+ * domain writes in that transaction and returns the events describing them, so the state change
+ * and the events commit or roll back together.
+ *
+ * `runInTx` must open a NEW transaction on every call, e.g. `(fn) => withTenantContext(scope, fn)`.
+ * A conflict aborts the transaction, so the failed attempt must roll back entirely; retrying inside
+ * the same transaction would not work. Other errors propagate immediately. When retries run out,
+ * the last StreamVersionConflictError is thrown.
+ */
+export async function appendEventsWithRetry<T>(
+  runInTx: <R>(fn: (tx: DbTx) => Promise<R>) => Promise<R>,
+  target: { copropertyId: string; countryCode: string; streamId: string },
+  attempt: (tx: DbTx, currentVersion: number) => Promise<{ events: NewEvent[]; result: T }>,
+  options: { retries?: number } = {},
+): Promise<T> {
+  const retries = options.retries ?? 3;
+  if (!Number.isInteger(retries) || retries < 0) throw new Error("appendEventsWithRetry: retries must be an integer >= 0");
+  let lastConflict: StreamVersionConflictError | null = null;
+  for (let i = 0; i <= retries; i += 1) {
+    try {
+      return await runInTx(async (tx) => {
+        const currentVersion = await currentStreamVersion(tx, target.copropertyId, target.streamId);
+        const { events, result } = await attempt(tx, currentVersion);
+        await appendEvents(tx, { ...target, expectedVersion: currentVersion, events });
+        return result;
+      });
+    } catch (err) {
+      if (!(err instanceof StreamVersionConflictError)) throw err;
+      lastConflict = err;
+    }
+  }
+  throw lastConflict ?? new Error("appendEventsWithRetry: unreachable");
 }
 
 /**

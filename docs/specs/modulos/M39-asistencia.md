@@ -1,13 +1,15 @@
 # M39 Asistencia laboral (marcación de ponto): especificação técnica
 
-Status de evidência: `spec-only`. Sem rotas, tabelas ou motor de tempo laboral no repo.
-Status de preparação: `bloqueado` (G-RH-TIME-ENGINE em progresso, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF e G-HW-OEM abertos ou em progresso).
+> Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
+
+Status de evidência: `spec-only`. Sem rotas, tabelas ou motor de tempo laboral na branch principal. Há implementação em andamento em PRs abertos (ver §9).
+Status de preparação: `bloqueado` (G-RH-TIME-ENGINE, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-HW-OEM e G-AGENT-OPS abertos; G-TENANT `cumplido` somente na etapa 1/E0.2 por ADR-036 (2026-12-11), não é GO de produção; B' segue como gate de go-live; estados segundo o registro canônico, ver §2).
 Jurisdição aplicável: `CO` (CST e Ley 2101/2021). Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
 - Sem rotas de asistencia em `apps/api/src/app.ts`.
-- `apps/api/src/db/schema.ts` só tem `managementCompanies`, `coproperties` e `memberships`.
-- Wireframes com rotas planejadas (`app://campo/marcacion`, `/admin/asistencia/*`, `/director/asistencia`): `docs/programa/wireframes-texto-m39-asistencia.md`. Sem rota no `apps/web/src/App.tsx:57-71`.
+- `apps/api/src/db/schema.ts` tem 70 ocorrências de `pgTable(` e nenhuma tabela de asistencia.
+- Wireframes com rotas planejadas (`app://campo/marcacion`, `/admin/asistencia/*`, `/director/asistencia`): `docs/programa/wireframes-texto-m39-asistencia.md`. Sem rota no `apps/web/src/App.tsx`.
 
 ## 1. Escopo
 
@@ -24,7 +26,7 @@ Não entra: liquidação de nómina e PILA (D-9); cálculo de jornada certificad
 
 Público: colaborador humano (app de campo); administración (DB-B); director (DB-A/DB-B, leitura).
 
-Épicas: E5 ext. (asistencia UI, `docs/programa/catalogo-modulos.md:76`), E6 (reloj físico, export, conectores).
+Épicas: E5 ext. (asistencia UI, linha `**M39**` da tabela de módulos em `docs/programa/catalogo-modulos.md`), E6 (reloj físico, export, conectores).
 
 Fraude: M39 mexe em pessoal, comissão de horas e prestação de contas. Aplicam-se os controles de [M53](M53-anti-fraude.md) e os pontos do mapa `docs/programa/mapa-superficies-fraude.md`. Principal: C-16 (`OvertimePreApproval` aprovado por papel distinto do registrador). C-12 (M52) vale para alteração de registro e de avaliação.
 
@@ -32,19 +34,26 @@ Base de conhecimento compartilhada: nada é global. Política de turno, recargos
 
 Receitas M49–M51: não aplica.
 
+Lacuna (sem D-n): métricas de sucesso do módulo não definidas em nenhuma seção.
+
 ## 2. Bloqueios
+
+Estados copiados do registro canônico `docs/programa/gates/decisoes-autonomas.md` (snapshot de 2026-12-09). Para G-TENANT, a decisão posterior de 2026-12-11 em ADR-036 é a referência atual para a etapa 1/E0.2; não é GO de produção, e a ata de 08/12 permanece histórica. B' segue como gate de go-live.
 
 | Gate | Estado | Efeito em M39 | Evidência |
 | --- | --- | --- | --- |
-| G-RH-TIME-ENGINE | `en progreso` | Bloqueia cálculo de recargos e export. Exige pack CST + Ley 2101 aprovado por Legal e disclaimers "referencial" | `docs/programa/critico-consolidado.md:61`; ADR-007 (`proposed`); R41 em `:179` |
-| G-RH-LABORAL | `abierto` | Copy de UI e exports sem promessa de nómina ou PILA substituta | `critico-consolidado.md:57`, `:119` |
-| G-RH-PAYROLL-EXPORT | `abierto` | Export só como novedad; sem "nómina certificada"; integração com partner CO desligada até contrato | `critico-consolidado.md:59` |
-| G-DPA-GEO | `abierto` | Geofence só com opt-in do colaborador, turno ativo e default off no tenant | `critico-consolidado.md:60`; debate-chro-detalle-es-co R6 |
-| G-DPA-BIO-STAFF | `en progreso` | Biometria só com política do empregador, finalidade de marcação, enrolamento e retenção de plantilla | `critico-consolidado.md:62`; `docs/product/anexo-biometria-colaborador-habeas.md` |
-| G-HW-OEM | `abierto` (regra D-O3 3; `en progreso` `:34`, `abierto` `:89`) | Reloj físico só após 1 OEM certificado com mTLS | `critico-consolidado.md:34`, `:89`; `docs/engineering/integracion-reloj-biometrico-asistencia.md` |
-| G-AGENT-OPS | `en progreso` | Limites de agente (RN-17 e handoff) dependem de mandato e kill switch | `critico-consolidado.md:74` |
+| G-TENANT | `cumplido` na etapa 1/E0.2; não é GO de produção | M39 segue sem rotas nem tabelas no código (§9); o estado do gate não prova implementação ou isolamento de tabelas M39. Qualquer tabela futura exige RLS e teste de fuga próprios; B' permanece gate de go-live | ADR-036, seção “Fechamento do gate G-TENANT” (2026-12-11, assinatura CISO sobre `8d9152ed`); registro canônico L19 |
+| G-RH-TIME-ENGINE | `abierto` | Bloqueia cálculo de recargos e export. Exige pack CST + Ley 2101 aprovado por Legal e disclaimers "referencial" | `decisoes-autonomas.md` (Canonização); `docs/programa/critico-consolidado.md` (gate e R41) |
+| G-RH-LABORAL | `abierto` | Copy de UI e exports sem promessa de nómina ou PILA substituta | `decisoes-autonomas.md` (sem linha de estado própria; critérios pendentes); `critico-consolidado.md` (linha do gate) |
+| G-RH-PAYROLL-EXPORT | `abierto` | Export só como novedad; sem "nómina certificada"; integração com partner CO desligada até contrato | `decisoes-autonomas.md` (sem linha de estado própria); `critico-consolidado.md` (linha do gate) |
+| G-DPA-GEO | `abierto` | Geofence só com opt-in do colaborador, turno ativo e default off no tenant | Fora do registro canônico; `critico-consolidado.md` (linha do gate); debate-chro-detalle-es-co R6 |
+| G-DPA-BIO-STAFF | `abierto` | Biometria só com política do empregador, finalidade de marcação, enrolamento e retenção de plantilla | `decisoes-autonomas.md` (Canonização); `docs/product/anexo-biometria-colaborador-habeas.md` |
+| G-HW-OEM | `abierto` | Reloj físico só após 1 OEM certificado com mTLS | `decisoes-autonomas.md` (Canonização); `docs/engineering/integracion-reloj-biometrico-asistencia.md` |
+| G-AGENT-OPS | `abierto` | Limites de agente (RN-17 e handoff) dependem de mandato e kill switch; parecer Ley 2300 externo pendente | `decisoes-autonomas.md` (Canonização) |
 
-Liberação: GA do módulo depende de todos os gates acima. Código da Capacidade 1 (marcação QR) pode ser desenvolvido com fixture após D-2 e D-3. Huella (biometria) só após gate 4 (D-12; debate CHRO: "huella após o gate 4").
+Nota ADR-007: o arquivo `docs/architecture/adr/ADR-007-colombian-labor-time-engine.md` está `accepted` (frontmatter e corpo, CEO 2026-12-08). A linha ADR-007 do registro canônico ainda diz `proposed`. Divergência para o líder; esta spec segue o arquivo.
+
+Liberação: GA do módulo depende de todos os gates acima. Código da Capacidade 1 (marcação QR) depende de G-RH-LABORAL e D-7, conforme §15 (M39-1). Huella (biometria) só após gate 4 (D-12; debate CHRO: "huella após o gate 4"). Implementação em andamento nos PRs #514 e #510 (ambos draft, abertos; ver §9). Isso não altera estado de gate nem libera o módulo.
 
 ## 3. Atores e permissões
 
@@ -59,7 +68,7 @@ Liberação: GA do módulo depende de todos os gates acima. Código da Capacidad
 | Vincular dispositivo e mapeamento de pessoa | ✖ | ✔ | ✖ | ✖ |
 | Ativar geofence | ✖ (só opt-in do próprio) | ✔ com aprovação humana | ✖ | ✖ (HUMAN_ONLY) |
 
-RBAC real: sem role de asistencia em `apps/api/src/auth/roles.ts:6-19`. Matriz planejada. Papel de cargo e cadastro de pessoal em M52 (não redefinido aqui). Agente não tem papel em M39 (M52 RN-14/RN-16).
+RBAC real: sem role de asistencia em `apps/api/src/auth/roles.ts` (símbolo `Role`). Matriz planejada. Papel de cargo e cadastro de pessoal em M52 (não redefinido aqui). Agente não tem papel em M39 (M52 RN-14/RN-16).
 
 ## 4. Histórias e regras de negócio
 
@@ -68,12 +77,24 @@ Capacidades (IDs mantidos):
 1. Marcación por QR ou app (M39-A): colaborador marca entrada e saída no app de campo ou em QR do posto. Sem geofence por padrão.
 2. Turno e excepción (M39-A): administração define turno e posto; excepção (atraso, ausência, cambio) registrada com motivo.
 3. Ingestão de reloj biométrico com idempotência (M39-B): ZKTeco e Hikvision via MQTT ou webhook (`CanonicalAttendanceEvent`); idempotente pela chave `(coproperty_id, device_id, vendor_event_id)`.
-4. Motor de tempo com recargos CST (M39-C): cálculo de horas e recargos com percentuais de referência: RN 35%, HED 25%, HEN 75%, DFD 75%, DFN 110%; janela noturna 21:00–06:00 (`America/Bogota`). Tudo "referencial" até G-RH-TIME-ENGINE.
+4. Motor de tempo com recargos CST (M39-C): cálculo de horas e recargos com percentuais de referência: RN 35%, HED 25%, HEN 75%, DFD 75%, DFN 110%; janela noturna 21:00–06:00 (`America/Bogota`). Percentuais e janela são `[PENDENTE-ASESOR]` (sem fonte jurídica validada). Tudo "referencial" até G-RH-TIME-ENGINE.
 5. Export CSV de novedades (M39-C): saída de novedad por colaborador e período, sem liquidação (ver §5).
 6. `TimeLedgerSnapshot` (M39-C): fotografia imutável do período fechado para prestação de contas.
 7. Pré-aprovação de hora extra (M39-D): `OvertimePreApproval` com aprovador de papel distinto do registrador (C-16).
 8. Geofence opt-in (M39-A): default off no tenant; colaborador escolhe; só com turno ativo; G-DPA-GEO.
 9. Conectores de conteúdo Buk e Siigo (M39-E): exportação compatível para ferramenta existente, sem substituição de sistema.
+
+Histórias de usuário (US-n; cada uma ligada a RN existente):
+
+- US-1 (capacidades 1 e 8; RN-1, RN-5): Como colaborador humano, quero marcar minha entrada e saída pelo app de campo ou pelo QR do posto, para que meu registro tenha a hora do servidor.
+- US-2 (capacidade 3; RN-2, RN-3): Como administração, quero que marcações de reloj sejam atribuídas à pessoa certa e não dupliquem registros, para que as horas não sejam contadas erradas nem em dobro.
+- US-3 (capacidade 7; RN-8): Como administração, quero que hora extra só conte após aprovação de outra pessoa, para que o tempo extra não seja autoaprovado.
+- US-4 (capacidades 5 e 6; RN-7, RN-10): Como administração, quero exportar novedades e fechar o período com fotografia imutável, para que a prestação de contas seja auditável sem que o export vire liquidação.
+- US-5 (capacidade 4; RN-4, RN-7): Como administração e director, quero ver recargos marcados como referenciais, para que não leiam promessa de conformidade legal.
+- US-6 (capacidade 8; RN-5): Como colaborador humano, quero escolher se o geofence lê minha localização, para que nenhuma localização seja lida sem meu opt-in.
+- US-7 (capacidade 3 e correções; RN-9): Como administração, quero corrigir uma marcação já fechada por linha nova de correção, para que o histórico original não seja reescrito.
+
+Lacunas de história (sem RN correspondente, sem US criada): capacidade 2 (turno e excepción) e capacidade 9 (conectores Buk e Siigo).
 
 Regras de negócio:
 
@@ -115,6 +136,8 @@ Sem tabela no repo. Modelo planejado.
 
 Índices: `TimeEntry (coproperty_id, staff_member_id, occurred_at)`; único `(coproperty_id, device_id, vendor_event_id)` quando `vendor_event_id` não é nulo (RN-3); `OvertimePreApproval (staff_member_id, period_id)`.
 
+Lacunas do modelo (DoR, item 4): tipos e nulos não declarados nas linhas de `AttendanceException`, `OvertimePreApproval`, `AttendancePeriod`, `TimeLedgerSnapshot`, `NoveltyExportBatch` e `DeviceStaffMapping`. Sem `coproperty_id`: `AttendanceException`, `OvertimePreApproval`, `TimeLedgerSnapshot`, `NoveltyExportBatch`, `DeviceStaffMapping`. Sem `country_code`: `AttendancePeriod`. O índice `OvertimePreApproval (staff_member_id, period_id)` cita `period_id`, coluna que não está na linha da tabela; decidir se a coluna entra ou se o índice muda.
+
 Relação com M52: `staff_member_id` referencia o cadastro de M52 (`staff_members`; cargo e vínculo não são redefinidos aqui). `StaffShift` × `shift_plans` é D-4 de M52.
 
 ## 6. API e contratos
@@ -145,9 +168,11 @@ Idempotência: `POST /v1/attendance/time-entries` e `webhooks` aceitam `Idempote
 
 Sem dado biométrico no payload. Sem localização no payload (RN-5).
 
+Lacuna: modo de entrega (outbox ou MQTT) não declarado para nenhum dos quatro tópicos.
+
 ## 8. Requisitos não funcionais
 
-- Fuso: `America/Bogota` para registro e janelas de recargo. Idioma de UI: `es-CO`.
+- Fuso: `America/Bogota` para registro e janelas de recargo. Idioma de UI: `es-CO`. Lacuna: revisão de textos es-CO sem evidência (só existe `docs/product/disclaimers-m39-asistencia-laboral-ui.md`).
 - Moeda: não aplica (horas e percentuais). Formatos fiscais: export CSV de novedades com campos de CO (NIT do empregador) como variáveis do `country_pack`. Sem PILA.
 - Retenção de `TimeEntry`: mínimo legal ou 5 anos, a validar com Legal (Q-1, anexo de biometria).
 - Auditoria: `audit_log` append-only (M34, `prev_hash`); toda correção gera linha.
@@ -157,8 +182,10 @@ Sem dado biométrico no payload. Sem localização no payload (RN-5).
 
 ## 9. Estado real no repo (evidência)
 
-- Existe: `docs/product/modulo-control-asistencia-ponto-colombia.md`; `docs/product/disclaimers-m39-asistencia-laboral-ui.md`; `docs/engineering/integracion-reloj-biometrico-asistencia.md`; `docs/product/anexo-biometria-colaborador-habeas.md`; `docs/programa/debates/debate-chro-m39-asistencia.md`; ADR-007 (`proposed`, pack `co-labor-2026-01`).
-- Não existe: rotas `/v1/attendance/*` (`apps/api/src/app.ts` sem asistencia); tabelas `TimeEntry` etc. (`apps/api/src/db/schema.ts`); motor de cálculo; conector MQTT de asistencia (`infra/mqtt/mosquitto.conf:2` existe, sem tópico de asistencia).
+- Existe: `docs/product/modulo-control-asistencia-ponto-colombia.md`; `docs/product/disclaimers-m39-asistencia-laboral-ui.md`; `docs/engineering/integracion-reloj-biometrico-asistencia.md`; `docs/product/anexo-biometria-colaborador-habeas.md`; `docs/programa/debates/debate-chro-m39-asistencia.md`; ADR-007 (`accepted`, frontmatter e corpo; pack `co-labor-2026-01`).
+- Não existe na branch principal: rotas `/v1/attendance/*` (`apps/api/src/app.ts` sem asistencia); tabelas de asistencia (`apps/api/src/db/schema.ts`, sem `TimeEntry`); motor de cálculo; conector MQTT de asistencia (`infra/mqtt/mosquitto.conf:2` existe, sem tópico de asistencia).
+- Em andamento, não mergeado: PR #514 (draft, branch `claude/m39-time-entries`, "feat(attendance): M39 time entries table and endpoints") e PR #510 (draft, branch `claude/m39-marcacion-ui`, "feat(web): M39 asistencia console in es-CO"). Mapeamento PR para M39-n não confirmado.
+- Pareceres: não há parecer critic nem qa-spec de M39 em `docs/revisao/` (lacuna do item 9 do DoR).
 - Fixture: nenhuma.
 
 ## 10. Testes
@@ -193,15 +220,15 @@ Debate simulado com os 15 papéis. Não é aprovação do CEO. Fonte principal: 
 | CCO | Sem impacto direto | Conector Buk/Siigo só após contrato de parceiro | [INFERÊNCIA] |
 | CCS | Residente não marca; sem impacto | Sem dado de residente | [INFERÊNCIA] |
 | CSO | Reloj é superfície física; webhook é entrada | Assinatura, mTLS e `unmapped_staff` (RN-2) | ADR-004; M53 C-16 |
-| Legal | CST e Ley 2101 exigem pack aprovado; biometria exige política | RN-4; Q-1 a Q-3; [PENDENTE-ASESOR] | ADR-007 (`proposed`); G-RH-TIME-ENGINE |
+| Legal | CST e Ley 2101 exigem pack aprovado; biometria exige política | RN-4; Q-1 a Q-3; [PENDENTE-ASESOR] | ADR-007 (`accepted` no arquivo); G-RH-TIME-ENGINE |
 | Crítico | Cálculo de recargo sem pack aprovado é promessa de nómina | C-1 a C-4 abaixo | `debate-chro-m39-asistencia.md` |
 
-D-n:
+D-n (lacuna do item 10 do DoR: nenhum D-n pendente tem prazo nem marca `[DECIDIDO-CEO]`; D-7 `pendente CTO` bloqueia M39-1 sem marca):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | M39 não se aplica a agente (`employment = agent`): sem `TimeEntry`, reloj, folha ou jornada | M52 RN-17 | `pendente CEO` + CHRO (M52 D-16) |
-| D-2 | Pack CST + Ley 2101 (`co-labor-2026-01`) aprovado por Legal | ADR-007 (`proposed`); G-RH-TIME-ENGINE | `pendente asesor` |
+| D-2 | Pack CST + Ley 2101 (`co-labor-2026-01`) aprovado por Legal | ADR-007 (`accepted` no arquivo); G-RH-TIME-ENGINE | `pendente asesor` |
 | D-3 | Geofence opt-in, default off no tenant | G-DPA-GEO | `pendente asesor` |
 | D-4 | Retenção de plantilla biométrica e de `TimeEntry` | `anexo-biometria-colaborador-habeas.md` | `pendente asesor` |
 | D-5 | `StaffShift` × `shift_plans` (dono do turno) | M52 D-4 | `pendente CEO` + CTO |
@@ -246,7 +273,7 @@ Objeções do Crítico:
 
 ## 15. Backlog
 
-- M39-1: marcação por QR e app (capacidade 1). E5 ext. Depende de G-RH-LABORAL e D-7.
+- M39-1: marcação por QR e app (capacidade 1). E5 ext. Depende de G-RH-LABORAL e D-7 (pendente CTO, sem marca de decisão).
 - M39-2: turno, posto e excepción (capacidade 2). E5 ext. Depende de D-5 (M52 D-4).
 - M39-3: ingestão de reloj com idempotência e `unmapped_staff` (capacidade 3). E6. Depende de G-HW-OEM e G-DPA-BIO-STAFF.
 - M39-4: motor de tempo e recargos CST (capacidade 4). E6. Depende de G-RH-TIME-ENGINE e D-2.

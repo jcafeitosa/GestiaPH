@@ -173,6 +173,23 @@ Planejados (nenhum existe). Mapeados a US/RN com defeito plausível.
 
 ## 11. Debate e decisões
 
+### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+
+| D-n | Decisão | Dono (fila) | Estado |
+| --- | --- | --- | --- |
+| D-1 | Confirmar identidade do ID M30: catálogo de parceiros ou dashboard integrado | CEO | `pendente CEO` |
+| D-11 | Redes programáticas e ad server fora do sistema (cluster Rodada 4) | CEO+CCO | `pendente CEO` |
+| D-2 | Comissão de marketplace e mídia: parte ao condomínio ou só GestiaPH | CEO+CFO+CCO | `pendente CEO` |
+| D-3 | Critério fiscal para revenue share da Capa C (não existe no repo) | CFO | `pendente` |
+| D-4 | Umbral de adoção: 40% para abrir piloto ou 60% para banner home | CEO+CMO | `pendente CEO` |
+| D-5 | Copy de cupom e frase "Beneficio al conjunto" | asesor+Legal | `pendente asesor` |
+| D-6 | Quem aprova parceiros: admin PH ou consejo por monto/exclusividade | CEO+asesor | `pendente asesor` |
+| D-7 | Identidade de M24 como pré-requisito de G-MARKETPLACE | CEO | `pendente CEO` |
+| D-8 | Change order do asesor para patrocínio, menores, opt-in e contrato de pantalla | CEO | `pendente CEO` |
+| D-9 | Número máximo de ofertas ativas na Capa B (sugestão 10) | CEO+CMO | `pendente CEO` |
+
 Debate é simulação, não decisão do CEO. Papéis sem fonte específica em M30 estão marcados `[INFERÊNCIA]`. Fontes: [debate-cco](../../programa/debates/debate-cco.md), [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md), [debate-legal](../../programa/debates/debate-legal.md), [debate-critic](../../programa/debates/debate-critic.md), [debate-cfo](../../programa/debates/debate-cfo.md), [catálogo de parceiros](../../product/modulo-catalogo-parceiros-app.md).
 
 | Papel | Posição (simulação) | Impacto |

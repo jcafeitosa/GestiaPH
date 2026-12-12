@@ -44,7 +44,7 @@ Estado canônico de [decisoes-autonomas.md](gates/decisoes-autonomas.md) quando 
 
 | Gate | Estado | Fonte do estado | Tipo | O que falta (resumo da fonte) |
 | --- | --- | --- | --- | --- |
-| G-TENANT | en progreso | decisoes-autonomas (CEO 2026-12-10) | TÉCNICO | Teste cross-tenant MQTT, teste A→B em M1/M2/`event_store`, padrão único de transação |
+| G-TENANT | cumplido en ramas, pendiente de merge (PRs #101, #104–#107) | decisoes-autonomas (CEO 2026-12-10) | TÉCNICO | Teste cross-tenant MQTT, teste A→B em M1/M2/`event_store`, padrão único de transação |
 | G-STAGING | abierto | decisoes-autonomas | INFRA | Ambiente espelho; hospedagem é decisão CEO + Ops |
 | G-PLATFORM-ADMIN | abierto | decisoes-autonomas | TÉCNICO (política de acesso L0: NEGÓCIO) | G-TENANT nas tabelas de plataforma |
 | G-OBS-DASHBOARD | abierto | cluster-plataforma.md:21 | TÉCNICO + JURÍDICO (retenção 24 meses) | ADR OTel a criar; retenção e mascaramento com Legal |

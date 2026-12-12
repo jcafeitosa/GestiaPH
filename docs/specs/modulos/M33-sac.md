@@ -47,7 +47,7 @@ Público e atores: `platform_operator` (L0); `director` e `helpdesk_admin` (L1, 
 | G-LEGAL-WHATSAPP | `abierto` (`critico-consolidado.md:51`) | Bloqueia canal WhatsApp (Baileys ou BSP) em SAC-L0, L1 e L2. | Legal |
 | G-LEGAL-PQRS | matriz PQRS em `draft_pending_counsel` | Bloqueia qualquer texto de prazo ou regra de PQRS vinculada ao ticket. | Legal |
 
-Bloqueio de roster P0: a acta de designação on-call (`docs/ops/acta-ops-sac-l0-roster.md`, `ROSTER-SAC-L0-v1`) está em `in_progress`, sem nomes, telefones nem firmas. O runbook determina que, sem acta vigente, SAC-L0 P0 é degradado a P1 (`runbook-sac-l0.md:19`). Itens O1 (nomes e telefones, vencimento 2026-01-25), O2 (firmas Ops e CPO), O3 (drill P0 em 2026-02-15) e O4 (copy SLA comercial revisado por Legal) constam em `acta-ops-sac-l0-roster.md` §5.
+Decisão de plantão (2026-12-10): o plantão de atendimento do conjunto é configurado por cada copropiedade como configuração do tenant (nome, telefone, horário e ordem de escalonamento), com a especificação em M52-14. Não há telefone de plantão no repositório. Para incidentes da própria plataforma GestiaPH, Julio é o plantão provisório até existir equipe. O bloqueio de acta humana deixa de valer para o SAC do conjunto. Continua valendo para o SAC-L0 de plataforma até a equipe existir: a acta de designação (`docs/ops/acta-ops-sac-l0-roster.md`, `ROSTER-SAC-L0-v1`) segue em `in_progress`, e o runbook degrada SAC-L0 P0 a P1 sem acta vigente (`runbook-sac-l0.md:19`). Itens O2 (firmas Ops e CPO), O3 (drill P0) e O4 (copy SLA comercial revisado por Legal) seguem abertos.
 
 Catálogo: `catalogo-modulos.md:70` mostra gate `—` para M33; `catalogo-modulos.md:111` e a tabela de gates vinculam M33 a G-SAC-TIER. Ver D-7.
 
@@ -123,7 +123,7 @@ Auditoria de sessão de suporte L0 pertence a M34 (`support_session_audit`), nã
 
 Real (evidência):
 - `GET /v1/sac/tickets` (`apps/api/src/app.ts:197` → `handleListSacTickets`, `apps/api/src/modules/operations/handlers.ts:394`). Retorna `{ items }` lido de `sac_ticket` sob RLS (`listSacTickets`, `store.ts:362`). Aceita `ADMIN_PH`, `DIRECTOR` e `STAFF`.
-- Cliente web: `apps/web/src/api/operations.ts:57-58` (`fetchSacTickets`, tipo `unknown[]`, sem contrato) e `apps/web/src/pages/AdminPage.tsx:22-25`, `:70-73`.
+- Cliente web: `apps/web/src/api/operations.ts:57-58` (`fetchSacTickets`, tipo `unknown[]`, sem contrato) e `apps/web/src/features/administracion/pages/AdminPage.tsx:22-25`, `:70-73`.
 
 Planejado (não implementado; nenhum contrato em `packages/contracts/src/`):
 
@@ -191,7 +191,7 @@ Evidência verificada (status `fixture`):
 - Tabela: nenhuma (`apps/api/src/db/schema.ts` sem `sac_ticket`).
 - Papéis: `apps/api/src/auth/roles.ts:6-20` sem papéis SAC nem L0/L1 separados (apenas `platform_operator`).
 - Contrato: nenhum em `packages/contracts/src/`.
-- Web: `apps/web/src/api/operations.ts:57-58`, `apps/web/src/pages/AdminPage.tsx:22-25`, `:70-73`.
+- Web: `apps/web/src/api/operations.ts:57-58`, `apps/web/src/features/administracion/pages/AdminPage.tsx:22-25`, `:70-73`.
 - Testes: nenhum teste de SAC nas suítes de `apps/api/src`.
 
 Não implementado: criação de ticket, escalamento, SLA, KB, CSAT, PII mascarada, RLS por escopo para SAC, filas L0 e L1, cadastro de categorias e de políticas.
@@ -239,17 +239,17 @@ Decisões e conflitos de fonte:
 
 | ID | Decisão ou conflito | Estado |
 | --- | --- | --- |
-| D-1 | Modelo de níveis: produto escreve «L0 → L1 → L2 → L3» e tabela com três níveis; esta spec adota L0/L1/L2 com residente como ator de L2. | `pendente CEO` |
+| D-1 | Modelo de níveis: produto escreve «L0 → L1 → L2 → L3» e tabela com três níveis; esta spec adota L0/L1/L2 com residente como ator de L2. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): modelo L0, L1 e L2, com residente como ator de L2: é o modelo da spec e evita um quarto nível |
 | D-2 | SAC separado de PQRS (M5), que permanece em `operations`; vínculo por `linked_pqrs_id`. | decidido por fonte (`critico-revisao-m32-m34.md`, produto) |
-| D-3 | Canal «Chat en vivo» listado no produto (horário comercial L0, L1 e opcional L2); ADR-020 §1 e spec de comunicações excluem chat humano em tempo real. Esta spec exclui chat. | `pendente CEO` |
-| D-4 | SLA: produto (SAC-L0 P1 1 h laboral/8 h; SAC-L0 P3 8 h/72 h; SAC-L1 P1 2 h/24 h; SAC-L2 P1 4 h/48 h) difere do runbook (P1 1 h laboral/8 h; P2 4 h/2 dias laborables; P3 1 dia/5 dias; P0 15 min). Valores vão como dado de `sac_sla_policy`. | `pendente CEO` |
-| D-5 | Nomes de papéis: produto usa `platform_support`, `helpdesk_admin`, `sac_agent`; código tem `platform_operator` e não tem os outros. `support_break_glass` não existe (M34). | `pendente CEO` |
+| D-3 | Canal «Chat en vivo» listado no produto (horário comercial L0, L1 e opcional L2); ADR-020 §1 e spec de comunicações excluem chat humano em tempo real. Esta spec exclui chat. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): chat em tempo real fica fora (ADR-020): coerente com a arquitetura de comunicações |
+| D-4 | SLA: produto (SAC-L0 P1 1 h laboral/8 h; SAC-L0 P3 8 h/72 h; SAC-L1 P1 2 h/24 h; SAC-L2 P1 4 h/48 h) difere do runbook (P1 1 h laboral/8 h; P2 4 h/2 dias laborables; P3 1 dia/5 dias; P0 15 min). Valores vão como dado de `sac_sla_policy`. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): SLA do runbook como padrão, guardado como política configurável em sac_sla_policy: o runbook é o documento operacional |
+| D-5 | Nomes de papéis: produto usa `platform_support`, `helpdesk_admin`, `sac_agent`; código tem `platform_operator` e não tem os outros. `support_break_glass` não existe (M34). | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar platform_support, helpdesk_admin e sac_agent em roles.ts; support_break_glass fica no M34: papéis necessários ao fluxo |
 | D-6 | G-TENANT: `abierto` pela regra D-O3 3 (conflito `en progreso` × `abierto` no critico). | `aceita` (fonte: D-O3 regra 3) |
-| D-7 | Gate de M33: `catalogo-modulos.md:70` mostra `—`; `:111` e `critico-consolidado` mostram G-SAC-TIER. | `pendente CEO` |
-| D-8 | ADR-019 §3 lista como `HUMAN_ONLY` a «respuesta a queja formal» e o «nivel 2 con decisión de política» (G-SAC-TIER); o produto usa «Nivel 2» para SAC-L2. Esta spec trata a decisão de política como humana (RN-10). | `pendente CEO` |
-| D-9 | Calendário de festivos por `coproperty` ou por `management_company` (produto diz ambos). | `pendente CEO` |
+| D-7 | Gate de M33: `catalogo-modulos.md:70` mostra `—`; `:111` e `critico-consolidado` mostram G-SAC-TIER. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): gate do M33 é G-SAC-TIER: o gate citado no critico-consolidado |
+| D-8 | ADR-019 §3 lista como `HUMAN_ONLY` a «respuesta a queja formal» e o «nivel 2 con decisión de política» (G-SAC-TIER); o produto usa «Nivel 2» para SAC-L2. Esta spec trata a decisão de política como humana (RN-10). | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): decisão de política e resposta a queixa formal são humanas (RN-10): alinhado ao HUMAN_ONLY do ADR-019 |
+| D-9 | Calendário de festivos por `coproperty` ou por `management_company` (produto diz ambos). | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): feriados por conjunto, com calendário da administradora como padrão: horário e feriado são locais |
 | D-10 | Retenção Habeas Data por tier (regra jurídica). | `[PENDENTE-ASESOR]` |
-| D-11 | Integração com mesa externa de terceiros fora do sistema. | `pendente CEO` |
+| D-11 | Integração com mesa externa de terceiros fora do sistema. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): mesa externa de terceiros fica fora do sistema: fora de escopo |
 | D-12 | CSAT público só com dictamen Legal antes de exibição. | `[PENDENTE-ASESOR]` |
 | D-13 | Países além de CO fora do produto; Brasil fora do sistema (D-O1). | `aceita` (fonte: decisões do dono D-O1) |
 

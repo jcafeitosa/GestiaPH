@@ -1,7 +1,7 @@
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
-import { hasCouncilShellAccess, Role } from "../../auth/roles.ts";
+import { hasAnyRole, hasCouncilShellAccess, Role } from "../../auth/roles.ts";
 import {
   AreaOutOfRangeError,
   createPerson,
@@ -69,7 +69,18 @@ async function adminContext(request: Request) {
   return ctxOrErr;
 }
 
-type ReadLevel = "admin" | "director" | "consejo";
+/**
+ * Unit writes (CEO decision 2026-12-10, revocable by Julio): director is the administrative operator
+ * and writes units next to admin_ph. Persons, coefficients and their versions stay admin_ph only.
+ */
+async function unitWriteContext(request: Request) {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR])) return errorResponse("forbiddenRole");
+  return ctxOrErr;
+}
+
+type ReadLevel = "admin" | "director" | "consejo" | "staff";
 
 /**
  * Read routes (M1 DC-2). admin_ph reads everything. director reads units, persons and coefficients of the
@@ -84,6 +95,21 @@ async function readContext(request: Request) {
   if (ctxOrErr.roles.includes(Role.DIRECTOR)) return { ...ctxOrErr, level: "director" as ReadLevel };
   if (hasCouncilShellAccess(ctxOrErr.roles)) return { ...ctxOrErr, level: "consejo" as ReadLevel };
   return errorResponse("forbiddenRole");
+}
+
+/**
+ * Units list (CEO decision 2026-12-10): staff reads units, so it has its own read level. Staff is kept
+ * out of persons and coefficients, which use readContext and reject the "staff" level.
+ */
+async function unitsReadContext(request: Request) {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const readsMore =
+    ctxOrErr.roles.includes(Role.ADMIN_PH) ||
+    ctxOrErr.roles.includes(Role.DIRECTOR) ||
+    hasCouncilShellAccess(ctxOrErr.roles);
+  if (!readsMore && ctxOrErr.roles.includes(Role.STAFF)) return { ...ctxOrErr, level: "staff" as ReadLevel };
+  return readContext(request);
 }
 
 /** Contact fields (email, phone) leave the response unless admin_ph. Fields are listed explicitly so new columns stay hidden until allowed. */
@@ -139,7 +165,7 @@ function writeErrorResponse(err: unknown): Response {
 }
 
 export async function handleListUnits(request: Request): Promise<Response> {
-  const ctxOrErr = await readContext(request);
+  const ctxOrErr = await unitsReadContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const page = parsePage(new URL(request.url));
   if (!page) return errorResponse("validationFailed");
@@ -148,7 +174,7 @@ export async function handleListUnits(request: Request): Promise<Response> {
 }
 
 export async function handleCreateUnit(request: Request): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await unitWriteContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const body = await readJson(request);
   if (!body) return errorResponse("validationFailed");
@@ -220,7 +246,7 @@ export async function handleCreatePerson(request: Request): Promise<Response> {
 }
 
 export async function handleUpdateUnit(request: Request, unitId: string): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await unitWriteContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   if (!isUuidV4(unitId)) return errorResponse("validationFailed");
   const body = await readJson(request);
@@ -265,7 +291,7 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
 
 /** POST /v1/onboarding/imports: text/csv body; all rows validated and written in one transaction (RN-5). */
 export async function handleImportUnits(request: Request): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await unitWriteContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const body = await readBoundedText(request, MAX_IMPORT_BYTES);
   if (body === null) return errorResponse("payloadTooLarge");

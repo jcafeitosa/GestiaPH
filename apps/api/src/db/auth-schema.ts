@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index, integer } from "drizzle-orm/pg-core";
+import { bigint, pgTable, text, timestamp, boolean, index, integer, unique } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -74,6 +74,19 @@ export const verification = pgTable(
 );
 
 /** Better Auth twoFactor plugin table (secret and backup codes are stored encrypted by the plugin). */
+/** Better Auth rate-limit counters (storage: "database"), shared across API instances. */
+export const rateLimit = pgTable(
+  "rate_limit",
+  {
+    id: text("id").primaryKey(),
+    key: text("key").notNull(),
+    count: integer("count").notNull(),
+    lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+  },
+  // UNIQUE(key): the M43 public quotas (security/public-rate-limit.ts) upsert on it. Constraint added in 0085.
+  (table) => [unique("rate_limit_key_unique").on(table.key)],
+);
+
 export const twoFactor = pgTable(
   "two_factor",
   {

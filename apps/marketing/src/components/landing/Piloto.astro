@@ -1,0 +1,69 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import Icon from "./Icon.astro";
+import PilotoForm from "./PilotoForm.astro";
+
+interface Props {
+  pilot: string;
+  // Public API base URL (no trailing slash). When set, the section renders the pilot request form instead of the CTA button.
+  apiUrl?: string;
+}
+
+const { pilot, apiUrl } = Astro.props;
+const checkPath = "M5 12l4 4 10-10";
+const arrowPath = "M5 12h14M13 6l6 6-6 6";
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+// [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] G-LEGAL-MKT: this section describes the pilot terms only.
+// It shows no prices or commercial figures; the CTA leads to a pilot request, never to a sign-up form.
+const terms = [
+  { title: "60 días sin costo", desc: "El piloto dura 60 días y no tiene costo para las copropiedades que participen." },
+  { title: "Grupo limitado", desc: "Lo iniciamos con un grupo limitado de copropiedades, para acompañar cada una de cerca." },
+  { title: "Condiciones por escrito", desc: "Las condiciones de conversión se definen por escrito antes de empezar." },
+  { title: "Propuesta a la medida", desc: "Al terminar, conversamos una propuesta ajustada al tamaño de su portafolio." },
+];
+---
+
+<section id="piloto" class="border-b border-border py-20 sm:py-24" aria-labelledby="piloto-title">
+  <div class="mx-auto w-full max-w-6xl px-5 sm:px-8">
+    <div class="reveal max-w-2xl">
+      <p class="text-xs font-semibold tracking-widest text-primary uppercase">Piloto</p>
+      <h2 id="piloto-title" class="mt-3 font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl">Piloto de 60 días</h2>
+      <p class="mt-4 text-base text-muted-foreground">
+        Un período corto para probar GestiaPH en su operación real, con reglas claras desde el primer día.
+      </p>
+    </div>
+
+    <ul class="reveal mt-12 grid gap-6 sm:grid-cols-2">
+      {terms.map((t) => (
+        <li class="glass-card flex gap-4 rounded-2xl p-6 sm:p-8">
+          <Icon d={checkPath} class="mt-1 size-4 shrink-0 text-status-success" />
+          <div>
+            <h3 class="font-display text-base font-semibold">{t.title}</h3>
+            <p class="mt-1.5 text-sm text-muted-foreground">{t.desc}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+
+    {apiUrl ? (
+      <div class="reveal mt-10">
+        <PilotoForm apiUrl={apiUrl} />
+        <p class="mt-4 text-sm text-muted-foreground">Se define en reunión según el tamaño de su portafolio.</p>
+      </div>
+    ) : (
+      <div class="reveal mt-10 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+        {pilot !== "#piloto" && (
+          <a
+            class={cn(buttonVariants({ size: "lg" }), "h-11 transition-transform active:scale-[0.98]", focusRing)}
+            href={pilot}
+          >
+            Solicitar piloto
+            <Icon d={arrowPath} />
+          </a>
+        )}
+        <p class="text-sm text-muted-foreground">Se define en reunión según el tamaño de su portafolio.</p>
+      </div>
+    )}
+  </div>
+</section>

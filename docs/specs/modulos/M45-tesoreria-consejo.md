@@ -20,9 +20,9 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 | D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) (D-R1) |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Conciliação de M45 com M35 exige GA de M35 após piloto de banco | `critico-consolidado.md:45` |
 | G-FISC | `en progreso` (`:31`) | Movimento de fundo com efeito fiscal depende de habilitação | `critico-consolidado.md:31` |
-| G-TENANT | `abierto` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
+| G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
 | G-PAY | `en progreso` (`:32`) | Titular da conta de pagamento do conjunto (C-4) | `critico-consolidado.md:32` |
-| M36 em PostgreSQL | pendente (slice M35/M36) | `ApprovalRecord` real não existe; fixture apenas | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` |
+| M36 em PostgreSQL | pendente (slice M35/M36) | `ApprovalRecord` real não existe; fixture apenas | `apps/api/src/modules/domain/dev-fixtures.ts` |
 
 M45 não tem gate próprio no catálogo (`catalogo-modulos.md:81`); D-6 pede decisão sobre criar um.
 
@@ -91,7 +91,7 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 **Idempotência:** registro e saída com `Idempotency-Key` (seção 6).
 **Restrição:** `amount_cop` nunca editado; correção é reversão (RN-2, RN-3).
 
-**Evidência de existência:** nenhuma tabela. Schema real tem apenas `managementCompanies`, `coproperties`, `memberships` (`apps/api/src/db/schema.ts`). `ApprovalRecord` existe em fixture (`apps/api/src/modules/domain/dev-fixtures.ts:7-18`, `module_ref` M36|M32|M10).
+**Evidência de existência:** nenhuma tabela. Schema real tem apenas `managementCompanies`, `coproperties`, `memberships` (`apps/api/src/db/schema.ts`). `ApprovalRecord` existe em fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `module_ref` M36|M32|M10).
 
 ## 6. API
 
@@ -140,9 +140,9 @@ Payload sem nome de pessoa nem conta bancária.
 | --- | --- | --- |
 | Role `tesorero_consejo` | `apps/api/src/auth/roles.ts:13` | real |
 | `COUNCIL_SHELL_ROLES` (inclui tesorero) | `apps/api/src/auth/roles.ts:25-30` | real |
-| Acesso a month-close | `apps/api/src/modules/finance/handlers.ts:17-19` | real |
-| Página de finanças do consejo | `apps/web/src/pages/ConsejoFinanzasPage.tsx` (só month-close) | real (sem fundos) |
-| `ApprovalRecord` | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` | `fixture` |
+| Acesso a month-close | `apps/api/src/modules/finance/handlers.ts` | real |
+| Página de finanças do consejo | `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx` (só month-close) | real (sem fundos) |
+| `ApprovalRecord` | `apps/api/src/modules/domain/dev-fixtures.ts` | `fixture` |
 | Tabelas de fundos | `apps/api/src/db/schema.ts` | inexistente |
 | Endpoints de fundos | — | inexistente |
 
@@ -188,7 +188,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-3 | Dupla aprovação de saída e reversão: quais papéis do consejo | M53 RN-6, RN-11 | pendente CEO + asesor |
 | D-4 | Titular da conta bancária do fundo é a copropiedade (NIT); não a administradora | M53 §3.2 (C-4, M9 + M31) | pendente CEO + CFO (depende de G-PAY) |
 | D-5 | Conciliação por papel distinto de quem registra | `mapa-superficies-fraude.md` C-8 | pendente CFO |
-| D-6 | Criar gate próprio para M45 no catálogo ou tratar como parte de G-FIN-RECON | `catalogo-modulos.md:81` (gate "—") | pendente CEO |
+| D-6 | Criar gate próprio para M45 no catálogo ou tratar como parte de G-FIN-RECON | `catalogo-modulos.md:81` (gate "—") | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M45 tratado como parte de G-FIN-RECON, sem gate próprio: evita gate duplicado |
 | D-R1 | Escopo de receitas e fundos (análise de receitas) | `analise-receitas-condominio.md` | pendente CEO + CTO |
 | D-R2 | Destino de receita de bem comum e multas | `analise-receitas-condominio.md` | pendente asesor + CFO |
 | D-R5 | Destino de rendimentos de fundos de reserva | `analise-receitas-condominio.md` | pendente asesor + CFO |

@@ -1,0 +1,18 @@
+# Local staging overlay (OrbStack Kubernetes or k3d/kind). Synthetic data only. Not a cloud environment.
+# Usage: scripts/staging-local/up.sh (applies this overlay to the current context after safety checks).
+#
+# Images: built locally by up.sh as gestiaph-api:local and gestiaph-web:local. This is NOT the promotion path.
+# Promotion by digest from GHCR is I1 (ADR-033 section 4). The `local` tag is only for this laptop-only loop.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gestiaph-staging
+resources:
+  - ../../base
+  - db.yaml
+images:
+  - name: ghcr.io/jcafeitosa/gestiaph-api
+    newName: gestiaph-api
+    newTag: local
+  - name: ghcr.io/jcafeitosa/gestiaph-web
+    newName: gestiaph-web
+    newTag: local

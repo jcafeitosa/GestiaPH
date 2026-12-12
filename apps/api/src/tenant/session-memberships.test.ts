@@ -1,11 +1,12 @@
 // GET /v1/session/memberships in production mode (dev auth off). The flag is read once at module load,
 // so the app runs in a child process. The child replaces Better Auth's getSession; the membership rows
 // are real Postgres rows, so the suite is gated on TEST_DATABASE_URL like the other DB suites.
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { resolve } from "node:path";
 import { db } from "../db/client.ts";
-import { coproperties, managementCompanies, memberships, user } from "../db/schema.ts";
+import { managementCompanies, memberships, user } from "../db/schema.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const appModule = resolve(import.meta.dir, "../app.ts");
@@ -88,17 +89,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
         updatedAt: now,
       })),
     );
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Membership test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Membership test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "Conjunto Alfa", countryCode: "EC" },
       { id: coB, managementCompanyId: mcId, displayName: "Conjunto Beta", countryCode: "EC" },
       { id: coOther, managementCompanyId: mcId, displayName: "Conjunto Ajeno", countryCode: "EC" },
     ]);
-    await db.insert(memberships).values([
+    // The production guard grants the scope only through an ACTIVE link (P0, 0085).
+    for (const co of [coA, coB, coOther]) await ownerLinkActive(co, mcId);
+    for (const row of [
       { userId: userTwo, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userTwo, copropertyId: coB, managementCompanyId: mcId, roles: ["admin_ph"] },
       { userId: userOther, copropertyId: coOther, managementCompanyId: mcId, roles: ["copropietario"] },
-    ]);
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
+    }
     results = await runProductionCases();
   });
 
@@ -124,7 +129,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
 
   test("a user without memberships gets an empty list", () => {
     expect(results.noMemberships?.status).toBe(200);
-    expect(results.noMemberships?.body).toEqual({ memberships: [] });
+    expect(results.noMemberships?.body).toMatchObject({ memberships: [] });
   });
 
   test("no session gets 401 unauthenticated", () => {

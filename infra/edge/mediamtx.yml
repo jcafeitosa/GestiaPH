@@ -1,0 +1,17 @@
+# MediaMTX for the edge appliance, local dev (ADR-031 §3, M71 P4). Serves RTSP to Frigate on the internal network and
+# WebRTC on demand to the portería UI. Credentials for real cameras never live here (ADR-031 §8); the fake camera
+# below publishes a test pattern and needs none.
+logLevel: info
+rtsp: yes
+rtspAddress: :8554
+webrtc: yes
+webrtcAddress: :8889
+# Local UDP for ICE host candidates in dev. Production uses TURN shared with LiveKit (M71 §3).
+webrtcLocalUDPAddress: :8189
+webrtcAllowOrigin: "*"
+api: no
+metrics: no
+paths:
+  # Only the sample camera may publish here. Anything else is refused.
+  fake:
+    source: publisher

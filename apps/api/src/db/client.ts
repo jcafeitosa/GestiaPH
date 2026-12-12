@@ -32,6 +32,27 @@ const client = createClient();
 
 export const db = drizzle({ client });
 
+// The relay list connection. It logs in as gestiaph_relay, which can only read event_store_pending_tenant and call
+// outbox_list_tenants_with_pending (migration 0091). Under bun test it uses TEST_RELAY_DATABASE_URL.
+function relayUrl(): string {
+  return isBunTestRuntime() ? env.TEST_RELAY_DATABASE_URL : env.RELAY_DATABASE_URL;
+}
+
+function createRelayClient(): SQL {
+  const url = relayUrl();
+  if (!url) {
+    const missing = () => {
+      throw new Error("RELAY_DATABASE_URL is not set: the relay cannot list pending tenants");
+    };
+    return { unsafe: missing, begin: missing, savepoint: missing, close: async () => {} } as unknown as SQL;
+  }
+  return new SQL({ url, max: 2, idleTimeout: 30 });
+}
+
+const relayClient = createRelayClient();
+
+export const relayDb = drizzle({ client: relayClient });
+
 export async function closePool(): Promise<void> {
-  await client.close();
+  await Promise.all([client.close(), relayClient.close()]);
 }

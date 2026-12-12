@@ -6,7 +6,7 @@ Jurisdição aplicável: `CO`. Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
 - `grep -rln "googleapis\|google-auth\|gmail\|accounts.google" apps packages` (sem `node_modules`) retorna vazio.
-- Rotas `/director/google` e `/admin/google` não existem: `apps/web/src/App.tsx:57-71`.
+- Rotas `/director/google` e `/admin/google` não existem: `apps/web/src/App.tsx`.
 - Sem tabela Google em `apps/api/src/db/schema.ts` (só `managementCompanies`, `coproperties`, `memberships`).
 - Sem role de Google em `apps/api/src/auth/roles.ts:6-19`.
 
@@ -140,7 +140,7 @@ Sem token, sem conteúdo de e-mail e sem nome de remetente no payload.
 
 - Existe: documentação (`docs/product/modulo-google-workspace-conjunto.md`, `docs/engineering/integracion-google-workspace.md`, `docs/programa/wireframes-texto-m38-google-workspace.md`, ADR-006, ADR-018).
 - Não existe: código de OAuth, SDK do Google, rota, tabela, contrato `packages/contracts/src/` para Google, tela `/director/google` ou `/admin/google`.
-- Existe no repo, sem relação com Google: `apps/web/src/App.tsx:57-71` (rotas de shell, sem Google); `apps/api/src/tenant/guard.ts` (`X-Coproperty-Id`).
+- Existe no repo, sem relação com Google: `apps/web/src/App.tsx` (rotas de shell, sem Google); `apps/api/src/tenant/guard.ts` (`X-Coproperty-Id`).
 - Fixture: nenhuma.
 
 ## 10. Testes
@@ -184,11 +184,11 @@ D-n:
 | D-1 | Rota e header de tenant: `/v1/tenants/{id}/google/*` (doc) ou `X-Coproperty-Id` (código) | `integracion-google-workspace.md:43-46`; `apps/api/src/tenant/guard.ts` | `pendente CEO` + CTO |
 | D-2 | Status de ADR-006 (`proposed`) frente a ADR-018 (`accepted`, emenda) | ADR-006; ADR-018 | `pendente CEO` + CTO + Legal |
 | D-3 | GestiaPH não é titular; conjunto é dono da conta | ADR-018 | `aceita` |
-| D-4 | DWD não é usada para conjuntos (L2); L1 enterprise com contrato fica em aberto | ADR-018 (T1/T2/T3) | `aceita` para L2; `pendente CEO` para L1 |
+| D-4 | DWD não é usada para conjuntos (L2); L1 enterprise com contrato fica em aberto | ADR-018 (T1/T2/T3) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): DWD não é usada para conjuntos; L1 enterprise fica fora da v1: delegação ampla exige decisão própria |
 | D-5 | Compra de add-on pago e provisionamento T3 | ADR-018; ADR-019 §3 | `pendente CFO` + CEO |
 | D-6 | Indexação de Gmail sob Ley 1581 e DPA Google | R38; G-GOOGLE-WORKSPACE | `pendente asesor` |
 | D-7 | Escopo `drive.file` como padrão | ADR-018 | `aceita` |
-| D-8 | Quem aprova a conexão L1 (director ou admin PH) | `modulo-google-workspace-conjunto.md`; M52 D-14 | `pendente CEO` |
+| D-8 | Quem aprova a conexão L1 (director ou admin PH) | `modulo-google-workspace-conjunto.md`; M52 D-14 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): conexão L1 aprovada pelo admin PH no conjunto e pelo director na administradora: quem tem o contrato decide |
 | D-9 | OAuth misto (L1 e L2 no mesmo token) fora do sistema; tokens separados por L1 e L2 | RN-9; M38-2 | `pendente CTO` + CEO |
 | D-10 | iframe do Gmail fora do sistema | seção 1 e 14 | `pendente CEO` + CPO |
 | D-11 | Export de correio e IMAP massivo fora do sistema | seção 1 e 14 | `pendente CEO` + Legal |

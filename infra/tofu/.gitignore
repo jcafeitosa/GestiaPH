@@ -1,0 +1,14 @@
+# OpenTofu / Terraform state and local artifacts. Never commit state, provider caches or real variable values.
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl.bak
+crash.log
+crash.*.log
+*.tfvars
+# Variable examples are committed on purpose.
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json

@@ -209,16 +209,16 @@ Decisões (D-n):
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Conteúdo dos programas LEY675-GOV, LEY675-FIN, HABEAS-1581, DIAN-OPS, SST-REF e CONTRATACION (itens e fontes) | modulo-compliance P1 (L19–32); critico L101 | pendente asesor |
-| D-2 | Prazos de retenção (10 anos financeiro e governança; 5 anos operativo) e base legal por categoria | modulo-compliance L43; critico L79 | pendente asesor |
+| D-2 | Prazos de retenção (10 anos financeiro e governança; 5 anos operativo) e base legal por categoria | modulo-compliance L43; critico L79 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 10 anos financeiro e governança, 5 anos operativo ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m34-d-2-retenção-de-compliance-e-auditoria)) |
 | D-3 | Imutabilidade: hash encadeado em Postgres com papel sem UPDATE/DELETE (E2), ou WORM (E5) | modulo-compliance L59–63 (`WORM`); mapa §2.12 | pendente CEO (decisão CTO) |
 | D-4 | Contexto `compliance` separado de `governance`; consome eventos pelo bus | modulo-compliance L595 | aceita (rodada CEO M34) |
 | D-5 | Bloqueio de pontuação por conflito: hard (não participa) ou soft (abstenção registrada) | modulo-compliance L36–38 | pendente CEO |
-| D-6 | Pacote de país (programas por jurisdição) em vez de programas fixos no código | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) D-J1 | pendente CEO |
-| D-7 | Agente `agente-compliance` (proposta): mandato e limites da seção 3 | ADR-019 §2–§4; M52 §4.4 | pendente CEO |
-| D-8 | Limite de export P6 (1 por tenant por hora) | proposta de engenharia (seção 8) | pendente CEO |
-| D-9 | Certificação ISO e selos de conformidade fora do sistema; checklist nunca vira certificado (RN-11). | pendente CEO |
-| D-10 | SIEM enterprise e APM comercial fora do sistema. | pendente CEO |
-| D-11 | Captura de tela e gravação de sessão fora do sistema. | pendente CEO |
+| D-6 | Pacote de país (programas por jurisdição) em vez de programas fixos no código | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) D-J1 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): programas por jurisdição via pacote de país, não no código: regra multi-país |
+| D-7 | Agente `agente-compliance` (proposta): mandato e limites da seção 3 | ADR-019 §2–§4; M52 §4.4 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): agente-compliance só lê e monta checklist; não aprova nada: humano decide |
+| D-8 | Limite de export P6 (1 por tenant por hora) | proposta de engenharia (seção 8) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): limite de export P6 de 1 por tenant por hora: proposta com proteção contra vazamento |
+| D-9 | Certificação ISO e selos de conformidade fora do sistema; checklist nunca vira certificado (RN-11). | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): certificação ISO e selos ficam fora do sistema: fora de escopo |
+| D-10 | SIEM enterprise e APM comercial fora do sistema. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): SIEM e APM comercial ficam fora do sistema: fora de escopo |
+| D-11 | Captura de tela e gravação de sessão fora do sistema. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): captura de tela e gravação de sessão ficam fora do sistema: privacidade |
 
 Objeções do Crítico (C-n):
 - C-1: checklist lido como certificado. Ação: RN-11, T-6, copy revisada.

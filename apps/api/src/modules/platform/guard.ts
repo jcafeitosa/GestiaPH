@@ -1,4 +1,4 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { auth } from "../../auth/auth.ts";
 import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
@@ -38,6 +38,20 @@ export async function runAsPlatformOperator(
   request: Request,
   fn: (tx: DbTx, operator: PlatformOperator) => Promise<Response>,
 ): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_OPERATOR], fn);
+}
+
+/**
+ * Like `runAsPlatformOperator`, for any of the L0 roles listed in `allowedRoles` (PLAT-15).
+ * The grant check is the same: one row in `platform_role_grant` with one of those roles, plus MFA.
+ * Roles outside `allowedRoles` get 403 `forbidden_role`; no role inherits another.
+ */
+export async function runAsPlatformRole(
+  request: Request,
+  allowedRoles: readonly string[],
+  fn: (tx: DbTx, operator: PlatformOperator) => Promise<Response>,
+): Promise<Response> {
+  if (allowedRoles.length === 0) throw new Error("runAsPlatformRole needs at least one role");
   const resolved = await resolveCallerUserId(request);
   if (resolved instanceof Response) return resolved;
   const userId = resolved;
@@ -61,7 +75,7 @@ export async function runAsPlatformOperator(
       .where(
         and(
           eq(platformRoleGrants.userId, userId),
-          eq(platformRoleGrants.role, Role.PLATFORM_OPERATOR),
+          inArray(platformRoleGrants.role, [...allowedRoles]),
         ),
       )
       .limit(1);

@@ -252,12 +252,12 @@ Desempenho: listas paginadas por cursor; hash do paquete calculado na publicaç�
 Verificado com grep e leitura em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
 
 - Fixtures (rotuladas, não produto):
-  - `apps/api/src/modules/domain/dev-fixtures.ts:17-22` (tipo `RendicionPeriod`), `:24-30` (`MonthCloseSnapshot`, M35), `:143-152` (`approvals` com `module_ref: "M32"`), `:155-161` (rendiciones: `2025-Q3`, `status: "open"`, `prestacion_administradora_required: true`).
-  - `apps/api/src/modules/domain/dev-fixtures.ts:334-343` (`getRendicionOpenPeriod`); `:510-513` (`portalTransparenciaNivel`, retorna `"estandar"` só para a copropiedad de fixture).
+  - `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `RendicionPeriod` (l.19) e rendição `2025-Q3` com `prestacion_administradora_required: true` (l.33-38). `approvals` com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:116` (`appr-002`).
+  - `apps/api/src/modules/domain/dev-fixtures.ts`: `getRendicionOpenPeriod` (l.49) e `portalTransparenciaNivel` (l.73, retorna `"estandar"` só para a copropiedade de fixture).
 - Rota real: `apps/api/src/app.ts:133-134` (`GET /v1/governance/rendicion-status`); handler em `apps/api/src/modules/governance/handlers.ts:54-73` (RBAC council, `admin_ph`, `revisor_fiscal`; resposta `{open_period, status, prestacion_administradora_required}`).
 - Widgets: `apps/api/src/modules/council/handlers.ts:28-50` (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`).
 - Contratos: `packages/contracts/src/governance.ts:19-23` (`rendicionStatusSchema`); `packages/contracts/src/council.ts:9-11`.
-- Web: `apps/web/src/pages/ConsejoPage.tsx:39-50`; `apps/web/src/api/governance.ts:19-21`.
+- Web: `apps/web/src/features/consejo/pages/ConsejoRendicionPage.tsx`; `apps/web/src/api/governance.ts` (`fetchApprovals`, `voteApproval`).
 - Stub de M43 (não é M32): `apps/api/src/modules/procurement/handlers.ts:1-21` (`GET /v1/public/vendor-bids/:token`, rota em `apps/api/src/app.ts:174`). O stub responde `coproperty_id` sem sessão e carrega `_note: "Stub E1"`.
 - Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de rendición, licitação, oferta ou avaliação. `country_code`: grep vazio em `apps/api/src/db/schema.ts`. Migrations: `0000_better_auth_core.sql`, `0001_tenant_rls.sql`.
 - Testes: `apps/api/src/modules/p0-p1-routes.test.ts:41` (asserta `rendicion_period_open_m32 === "2025-Q3"`, dado de fixture) e `:89` (token de demo de vendor-bid retorna 200). `apps/api/src/modules/council/council-routes.test.ts` cobre só o shell.
@@ -355,7 +355,7 @@ Conflitos de fonte (sem escolha silenciosa): D-1, D-2, D-4, D-5 e D-6.
 - R-2: Publicação de rendición sem M36 completo ou com campos de borrador. Mitigação: RN-2 no servidor; T-1 e T-8.
 - R-3: Dependências M13, M35, M36, M10, M8 e M24 não implementadas; a rendición não tem dado real para compor o paquete. Mitigação: M32-1 entrega modelo e versão; M32-2 espera M13 e G-FISC.
 - R-4: Umbrales e copy sem dictamen. Mitigação: D-2, D-3 e Q-2; nenhum claim de conformidade (C-3).
-- R-5: Fixtures e stub de M43 expõem dados sem sessão (`procurement/handlers.ts`, `dev-fixtures.ts:510-513` hardcoded). Mitigação: substituir fixture (T-14); M43 remove `coproperty_id` da resposta pública.
+- R-5: Fixture de cotización (`getVendorBidByToken` en `domain/dev-fixtures.ts`, activa solo con `DEV_FIXTURES_ENABLED`) contiene `copropertyId`. El handler público `handlePublicVendorBid` (`procurement/handlers.ts`) hoy responde 404, 410 o 501 y no devuelve datos de la cotización; el riesgo es que lo haga sin revisar la fixture. Mitigación: sustituir fixture (T-14); M43 remove `coproperty_id` de la respuesta pública.
 
 ## 14. Fora de escopo
 

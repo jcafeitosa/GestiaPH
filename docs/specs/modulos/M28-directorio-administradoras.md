@@ -242,6 +242,27 @@ Planejados (nenhum existe). Mapeados a US, RN e aceites. Defeito plausível em c
 
 ## 11. Debate e decisões
 
+### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+
+| D-n | Decisão | Dono (fila) | Estado |
+| --- | --- | --- | --- |
+| D-11 | Definir se o fluxo de M31 fica fora do software (MVP) e prazo | CEO | `pendente CEO` |
+| D-12 | Decidir se listado patrocinado é proibido ou aceito na Capa B | CEO | `pendente CEO` |
+| D-13 | Manter due diligence jurídica e parecer fora do sistema | CEO+Legal | `pendente CEO` |
+| D-14 | Manter intermediação de contrato de administração fora do sistema | CEO+Legal | `pendente CEO` |
+| D-15 | Manter NPS agregado fora de M28 até decisão de produto | CEO+CPO | `pendente CEO` |
+| D-16 | Decidir automação ou manutenção humana da validação de licença | CEO+CCO+asesor | `pendente asesor` |
+| D-2 | Definir ID próprio ou exclusão para ofertas e cupons | CEO | `pendente CEO` |
+| D-3 | Definir se patrocínio pago fica em M28 Capa C ou em M29 | CEO+CMO+Legal | `pendente CEO` |
+| D-4 | Definir rótulo do patrocínio: "Patrocinado" ou "Patrocinio" | CEO+CMO | `pendente CEO` |
+| D-5 | Definir nome do estado de licença: LICENSED ou verified | CEO+asesor | `pendente asesor` |
+| D-6 | Definir público-alvo: autogestionados e consejos ou compradores B2B amplos | CEO+CCO | `pendente CEO` |
+| D-7 | Definir se o perfil público mostra conteo de conjuntos atendidos | CEO+CPO+DP | `pendente CEO` |
+| D-8 | Definir nome "Directorio" frente ao homônimo do M1 | CEO | `pendente CEO` |
+| D-9 | Definir escopo GA de G-MARKETPLACE: M27–M28 ou M27 + M30 | CEO+Critico | `pendente CEO` |
+
 Debate é simulação, não decisão do CEO. Papéis sem fonte marcam [INFERÊNCIA].
 
 | Papel | Posição (simulação) | Impacto |

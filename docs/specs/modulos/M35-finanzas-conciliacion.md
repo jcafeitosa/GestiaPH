@@ -49,7 +49,7 @@ Pendências de gate listadas como fato: G-FIN-RECON está como `doc cumplido`, o
 
 ## 3. Atores e permissões
 
-Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l2` citado no documento de produto não existe no código. Papel de tesouraria real: `tesorero_consejo` (`roles.ts:13`, `COUNCIL_SHELL_ROLES` `:25-30`). Papel `accountant` e `revisor_fiscal` em `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`). Leitura real de `month-close` aceita council shell, fiscal, `admin_ph`, `director` e `accountant` (`apps/api/src/modules/finance/handlers.ts:17-22`).
+Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l2` citado no documento de produto não existe no código. Papel de tesouraria real: `tesorero_consejo` (`roles.ts:13`, `COUNCIL_SHELL_ROLES` `:25-30`). Papel `accountant` e `revisor_fiscal` em `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`). Leitura real de `month-close` aceita council shell, fiscal, `admin_ph`, `director` e `accountant` (`apps/api/src/modules/finance/handlers.ts`).
 
 | Ação | platform_operator | director | admin_ph | accountant | revisor_fiscal | tesorero_consejo | consejo (demais) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Só nomes planejados. Existente hoje: somente o tipo fixture `MonthCloseSnapshot` (`apps/api/src/modules/domain/dev-fixtures.ts:24-30`) e a fixture do período `2025-11` com `bank_reconciled: false` (`dev-fixtures.ts:164-171`).
+Só nomes planejados. Existente hoje: somente o tipo fixture `MonthCloseSnapshot` (`apps/api/src/modules/domain/dev-fixtures.ts`) e a fixture do período `2025-11` com `bank_reconciled: false` (`dev-fixtures.ts:164-171`).
 
 | Tabela | Colunas principais (nome, tipo, nulo, PII) | Chave de tenant | `country_code` | Índices e unicidade |
 | --- | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ Nota: nomes de coluna são planejados. `coproperty_id` é o tenant de L2; L1 usa
 ## 6. API
 
 Existente:
-- `GET /v1/finance/month-close?period=YYYY-MM` (`apps/api/src/app.ts:136-138`; `apps/api/src/modules/finance/handlers.ts:11-49`). Sem snapshot: devolve `bank_reconciled`, `wompi_matched` e `ledger_closed` como `false` (`handlers.ts:31-48`). Com snapshot: devolve a fixture (`handlers.ts:32-39`). Contrato: `packages/contracts/src/finance.ts:3-9` (`monthCloseSchema`).
+- `GET /v1/finance/month-close?period=YYYY-MM` (`apps/api/src/app.ts:136-138`; `apps/api/src/modules/finance/handlers.ts`). Sem snapshot: devolve `bank_reconciled`, `wompi_matched` e `ledger_closed` como `false` (`handlers.ts:31-48`). Com snapshot: devolve a fixture (`handlers.ts:32-39`). Contrato: `packages/contracts/src/finance.ts:3-9` (`monthCloseSchema`).
 - Erro atual: 403 `forbiddenRole` (`errorResponse`, `handlers.ts:24`).
 
 Planejada (sem rota implementada):
@@ -147,16 +147,16 @@ Sem MQTT para dado financeiro.
 
 ## 9. Estado real no repo
 
-- `apps/api/src/modules/domain/dev-fixtures.ts:24-30`: tipo `MonthCloseSnapshot` (fixture).
-- `apps/api/src/modules/domain/dev-fixtures.ts:164-171`: snapshot do período 2025-11 com `bank_reconciled: false` (fixture).
-- `apps/api/src/modules/finance/handlers.ts:11-49`: handler; `:17-22` papéis de leitura; `:31-48` sem snapshot devolve tudo `false`; `:32-39` devolve a fixture.
+- `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `MonthCloseSnapshot` (fixture).
+- `apps/api/src/modules/domain/dev-fixtures.ts`: snapshot do período 2025-11 com `bank_reconciled: false` (fixture).
+- `apps/api/src/modules/finance/handlers.ts`: handler; `:17-22` papéis de leitura; `:31-48` sem snapshot devolve tudo `false`; `:32-39` devolve a fixture.
 - `apps/api/src/app.ts:136-138`: rota `GET /v1/finance/month-close`.
 - `packages/contracts/src/finance.ts:3-9`: contrato `monthCloseSchema` (sem regra de cierre).
-- `apps/web/src/App.tsx:67`: rota `/consejo/finanzas`.
+- `apps/web/src/App.tsx`: rota `/consejo/finanzas`.
 - `apps/web/src/api/finance.ts:4-8`: cliente `fetchMonthClose`.
-- `apps/web/src/pages/ConsejoFinanzasPage.tsx:9`: período padrão `2025-11` (fixture); `:10-13` consulta.
+- `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx:9`: período padrão `2025-11` (fixture); `:10-13` consulta.
 - `apps/api/src/modules/p0-p1-routes.test.ts:96-105`: teste que afirma `wompi_matched === true` vindo da fixture. Este teste valida a fixture, não o match real; deve ser reescrito junto com a remoção da fixture.
-- `apps/api/src/payments/wompi-routes.ts:100-156`: webhook Wompi verifica checksum (`:122-123`) e persiste idempotente (`:137-149`); falta match com cartera/PaymentIntent.
+- `apps/api/src/payments/wompi-routes.ts`: webhook Wompi verifica checksum (`:122-123`) e persiste idempotente (`:137-149`); falta match com cartera/PaymentIntent.
 - Não existe: importação OFX/CSV, adaptador MCP de banco (`packages/mcp-adapters/` não existe; `packages/` tem `contracts` e `openbot-plugin`), motor de match, tabela de movimento, cierre real.
 
 Estado de evidência: `fixture`.
@@ -201,14 +201,14 @@ Decisões (D-n):
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Tolerância padrão de valor (`amount_tolerance_minor`) e de data (`date_tolerance_days`) | modulo-finanzas-conciliacion-multicapa.md (Conciliación) | pendente CEO (dono CFO) |
-| D-2 | Piloto bancário com banco real antes de GA (G-FIN-RECON) | critico L45 | pendente CEO |
-| D-3 | Ordem de bancos no piloto (BCOL, DAV, BBOG) | critico L46; integracion-bancos-colombia-top3-mcp.md | pendente CEO |
+| D-2 | Piloto bancário com banco real antes de GA (G-FIN-RECON) | critico L45 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): piloto com banco real antes do GA (G-FIN-RECON): conciliação sem banco real não prova o fluxo |
+| D-3 | Ordem de bancos no piloto (BCOL, DAV, BBOG) | critico L46; integracion-bancos-colombia-top3-mcp.md | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): BCOL primeiro, depois DAV e BBOG; ordem a confirmar com dado de mercado: ordem de piloto operacional |
 | D-4 | Reabertura de período exige papel distinto do que fechou | M35 RN-6; mapa C-8 | aceita (proposta de regra de segregação) |
-| D-5 | Titular da conta Wompi: NIT da copropiedad ou conta da administradora | mapa C-4 (M9 x M31) | pendente CEO |
+| D-5 | Titular da conta Wompi: NIT da copropiedad ou conta da administradora | mapa C-4 (M9 x M31) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): titular da conta Wompi é a copropiedade (NIT do conjunto); aspectos fiscais e contratuais sujeitos à revisão do asesor |
 | D-6 | Retirar `month-close` de fixture antes de GA | dev-fixtures.ts:164-171; handlers.ts:32-39 | aceita (requisito de GA) |
 | D-7 | Pagamentos salientes (saída de dinheiro) fora do sistema | G-BANK-MCP; RN-9 | pendente CEO (dono CEO + CFO) |
 | D-8 | Inversão de carteira e produtos financeiros fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CFO) |
-| D-9 | Abertura de conta bancária fora do sistema | seção 1 e 14 | pendente CEO |
+| D-9 | Abertura de conta bancária fora do sistema | seção 1 e 14 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): abertura de conta bancária fica fora do sistema: fora de escopo |
 | D-10 | Parecer sobre NIIF ou DIAN fora do escopo deste módulo | Q-2, Q-6 | `[PENDENTE-ASESOR]` |
 
 Objeções do Crítico (C-n):

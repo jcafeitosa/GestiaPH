@@ -135,6 +135,27 @@ Disponibilidad: la ventana de cutover es nocturna (ccs R4, [debate-ccs](../../pr
 
 ## 11. Debate y decisiones
 
+### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+
+| D-n | Decisão | Dono (fila) | Estado |
+| --- | --- | --- | --- |
+| D-1 | Definir identidade do traspaso: catálogo (l.68) ou transferências e conciliação | CEO | `pendente CEO` |
+| D-10 | Retenção de PII e residência de dados no traspaso (Ley 1581) | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
+| D-11 | Modelo e aprovação da acta de corte de saldos | CEO | `pendente CEO` |
+| D-12 | Fusão de conjuntos (troca de coproperty_id) fora do sistema | CEO+CTO | `pendente CEO` |
+| D-13 | Migração entre regiões ou shards fora do sistema | CTO | `pendente` |
+| D-14 | Automação judicial ou notarial do traspaso fora do sistema | CEO+asesor | `pendente asesor` |
+| D-15 | Rollback automático após commit fora do sistema | CTO | `pendente` |
+| D-2 | Nulabilidade de management_company_id: NOT NULL ou nullable em P-AUTO | CEO+CTO | `pendente CEO` |
+| D-3 | Janela de leitura da administradora saliente: 7, 14 ou 30 dias | asesor+CEO | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 7 dias, parâmetro de produto ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
+| D-4 | Nomenclatura dos estados do traspaso (es-CO ou técnico) | CTO | `pendente` |
+| D-5 | Titular da conta Wompi em L1: NIT do conjunto ou da administradora | CEO | `pendente CEO` |
+| D-7 | Webhook Wompi responde 200 sem persistir; autorizar correção antes de E0 | CEO | `pendente CEO` |
+| D-8 | Quórum e forma de aprovação do consejo ou asamblea do traspaso | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
+| D-9 | Emisor fiscal (NIT do conjunto ou administradora) e facturação do corte | CFO+asesor | `pendente asesor` |
+
 Debate simulado con la equipe completa; no es decisión del CEO. Papeles sin fuente sobre M31 están marcados [INFERÊNCIA].
 
 | Papel | Posición | Impacto |

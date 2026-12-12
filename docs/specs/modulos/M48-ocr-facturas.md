@@ -40,7 +40,7 @@ Público: `accountant` (confirma), `admin_ph` (sobe factura e acompanha), `revis
 | GAP-C10 | `cumplido doc` em `critico-consolidado.md:39` | Documento existe; não é implementação. Não libera M48 para build | [M48 atual](../../product/modulo-ocr-facturas-proveedor-m48.md) |
 | G-IA | `en progreso` em `critico-consolidado.md:35` | Bloqueia escolha de provedor de OCR (M48-1) e qualquer uso de LLM sobre dado de factura | `critico-consolidado.md:35` |
 | G-FISC | `en progreso` em `critico-consolidado.md:31`; `abierto` em `:86` | Bloqueia M48-4 (RADIAN) e conferência de NIT contra factura eletrônica | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| G-TENANT | `abierto` em `critico-consolidado.md:21` | Bloqueia M48-2 (`invoice_ingests`) até RLS testado | [schema.ts](../../../apps/api/src/db/schema.ts) |
+| G-TENANT | `en progreso` em `critico-consolidado.md:21` | Bloqueia M48-2 (`invoice_ingests`) até RLS testado | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Bloqueia M48-5 (trilha em M34) | [M34](M34-compliance.md) |
 | M24 | `docs/specs/modulos/M24-proveedores.md` (spec) | Destino da CxP (`invoices` de M24); sem código | [M24](M24-proveedores.md) |
 | D-1, D-2, D-3 | `pendente CEO + CFO`, `pendente CEO + CTO + Legal`, `pendente asesor` (§11) | Limiar de revisão, provedor de OCR e base legal de dado de NIT de pessoa natural | §11 |
@@ -210,7 +210,7 @@ Decisões (D-n):
 | D-3 | Base legal, retenção e acesso a arquivo e payload com NIT de pessoa natural | Ley 1581; M10 Q-9 (padrão) | pendente asesor |
 | D-4 | Limiar de confiança para marcar campo como `needs_review` | Este documento (RN-3) | pendente CFO + asesor |
 | D-5 | Tolerância de duplicidade (diferença de caractere, zero à esquerda no número) | Este documento (RN-6) | pendente CFO |
-| D-6 | Escopo de M48: RADIAN fora deste módulo; conferência em M48-4 só depois de G-FISC (dono: CEO) | `docs/engineering/dian-radian-recepcion-fe.md`; G-FISC | pendente CEO |
+| D-6 | Escopo de M48: RADIAN fora deste módulo; conferência em M48-4 só depois de G-FISC (dono: CEO) | `docs/engineering/dian-radian-recepcion-fe.md`; G-FISC | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): RADIAN fora do M48; conferência só após G-FISC: dependência de gate |
 | D-7 | Confirmação humana obrigatória para criar CxP | M48 atual (capacidade "confirmação humana registrada"); ADR-019 §2 | aceita |
 | D-8 | Brasil fora do sistema (D-O1); GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); D-O1 | aceita |
 

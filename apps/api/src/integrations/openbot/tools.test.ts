@@ -19,8 +19,8 @@ describe("gestiaph_open_portal_pin", () => {
     );
     expect(res).toEqual({
       ok: false,
-      code: "invalid_module",
-      message_es_co: "Módulo del portal inválido.",
+      error: "invalid_module",
+      message: "Módulo del portal inválido.",
     });
   });
 

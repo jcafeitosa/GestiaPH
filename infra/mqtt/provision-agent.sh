@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
-# Cria credencial MQTT para um agente/device com acesso só a gestiaph/<coproperty_id>/#.
-# Uso: infra/mqtt/provision-agent.sh <agent_name> <coproperty_id>
+# Cria credencial MQTT para um agente/device com acesso só a gestiaph/<coproperty_id>/ (ADR-004, M12 RN-1).
+# Uso: infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> [role]
+#
+# role (opcional, default "legacy"):
+#   legacy  readwrite em gestiaph/<coproperty_id>/#. Comportamento anterior, mantido para os chamadores atuais
+#           (job CI mqtt-tenant e runbook). Continua restrito ao prefixo do tenant, mas é mais amplo que os papéis
+#           abaixo: migrar para device/agent quando o edge e a API estiverem ligados.
+#   device  edge device (lector/Frigate). Lê command/# do próprio tenant; publica event/# e health/#.
+#           Não publica em command/ e não lê event/ nem health/.
+#   agent   agente de serviço / API. Publica command/#; lê event/# e health/# do próprio tenant.
+#           Não publica em event/ nem health/.
+#
+# Todas as roles: sem wildcard fora do prefixo, sem anônimo (mosquitto.conf: allow_anonymous false, password_file).
 # A senha é gerada aleatoriamente e impressa uma única vez no stdout; não é gravada em texto claro.
 # Segredos ficam em infra/mqtt/secrets/ (ignorado pelo git).
 set -euo pipefail
 
-if [[ $# -ne 2 ]]; then
-  echo "uso: $0 <agent_name> <coproperty_id>" >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  echo "uso: $0 <agent_name> <coproperty_id> [legacy|device|agent]" >&2
   exit 2
 fi
 
 agent="$1"
 coproperty="$2"
+role="${3-legacy}"  # unset -> legacy; an empty argument stays empty and is refused below
 
 if [[ ! "$agent" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
   echo "agent_name inválido (use [A-Za-z0-9._-], até 64 caracteres)" >&2
@@ -21,6 +33,35 @@ if [[ ! "$coproperty" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-
   echo "coproperty_id deve ser UUID" >&2
   exit 2
 fi
+case "$role" in
+  legacy|device|agent) ;;
+  *)
+    echo "role inválida: $role (use legacy, device ou agent)" >&2
+    exit 2
+    ;;
+esac
+
+# Linhas de ACL por papel. Cada linha é uma grant dentro do prefixo do tenant; nada fora dele.
+prefix="gestiaph/$coproperty"
+case "$role" in
+  legacy)
+    acl_lines=("topic readwrite $prefix/#")
+    ;;
+  device)
+    acl_lines=(
+      "topic read $prefix/command/#"
+      "topic write $prefix/event/#"
+      "topic write $prefix/health/#"
+    )
+    ;;
+  agent)
+    acl_lines=(
+      "topic write $prefix/command/#"
+      "topic read $prefix/event/#"
+      "topic read $prefix/health/#"
+    )
+    ;;
+esac
 
 dir="$(cd "$(dirname "$0")" && pwd)"
 secrets="$dir/secrets"
@@ -45,10 +86,13 @@ fi
 {
   echo ""
   echo "user $agent"
-  echo "topic readwrite gestiaph/$coproperty/#"
+  for line in "${acl_lines[@]}"; do
+    echo "$line"
+  done
 } >> "$secrets/acl"
 chmod 644 "$secrets/acl"
 
 echo "agente: $agent"
 echo "coproperty_id: $coproperty"
+echo "role: $role"
 echo "senha (exibida uma vez): $password"

@@ -14,6 +14,7 @@ import { isDevAuthEnabled } from "./auth-dev.ts";
 import { errorResponse } from "./errors.ts";
 import { requireTenantContext } from "./guard.ts";
 import { withTenantContext } from "./rls.ts";
+import { redactForLog } from "../observability/redact.ts";
 
 // Invitation validity: 7 days from creation.
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -116,7 +117,7 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
           await tx.update(membershipInvitations).set({ status: "expired" }).where(eq(membershipInvitations.id, created.id));
         },
       );
-      console.error("invitation e-mail delivery failed", err);
+      console.error("invitation e-mail delivery failed", redactForLog(err));
       return errorResponse("invitationEmailFailed");
     }
 
@@ -195,6 +196,21 @@ export async function handleAcceptInvitation(req: Request): Promise<Response> {
           managementCompanyId: row.management_company_id,
           roles: accepted.roles,
         });
+
+        // M65 §2: a resident who accepts links to the person row of the same coproperty with the same verified email.
+        // The identity check above (session email == invitation email, verified) makes this link trustworthy.
+        // No person row for that email: nothing is linked, and the resident side of calls stays closed.
+        if (accepted.roles.some((r) => r === "residente" || r === "copropietario")) {
+          await tx.execute(sql`
+            update person set user_id = ${userId}
+             where id = (
+               select id from person
+                where coproperty_id = ${row.coproperty_id}
+                  and lower(email) = ${row.email}
+                  and user_id is null
+                limit 1
+             )`);
+        }
 
         const [co] = await tx
           .select({ countryCode: coproperties.countryCode })

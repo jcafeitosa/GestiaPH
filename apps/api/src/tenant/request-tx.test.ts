@@ -1,5 +1,6 @@
 // Per-request tenant transaction against a real Postgres (TEST_DATABASE_URL, migrations applied).
 // Skipped without TEST_DATABASE_URL.
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -71,13 +72,12 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
     return result;
   };
 
-  const displayNameOf = async (id: string) => {
-    const [row] = await db
-      .select({ name: coproperties.displayName })
-      .from(coproperties)
-      .where(eq(coproperties.id, id));
-    return row?.name;
-  };
+  // Owner read under FORCE RLS: the coproperty's own scope is needed to see its row.
+  const displayNameOf = (id: string) =>
+    ownerTx(id, async (tx) => {
+      const [row] = await tx.select({ name: coproperties.displayName }).from(coproperties).where(eq(coproperties.id, id));
+      return row?.name;
+    });
 
   beforeAll(async () => {
     const a = await signUp(emailA, "Req Tx A");
@@ -87,17 +87,21 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
     cookieA = a.cookie;
     cookieB = b.cookie;
 
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Req Tx test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Req Tx test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
       { id: coW, managementCompanyId: mcId, displayName: "W", countryCode: "CO" },
     ]);
-    await db.insert(memberships).values([
+    // A membership may name the company only under an ACTIVE link (migration 0085, which binds the owner too).
+    for (const co of [coA, coB, coW]) await ownerLinkActive(co, mcId);
+    for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userA, copropertyId: coW, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userB, copropertyId: coB, managementCompanyId: mcId, roles: ["copropietario"] },
-    ]);
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
+    }
   });
 
   afterAll(async () => {

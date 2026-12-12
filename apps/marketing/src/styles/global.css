@@ -1,0 +1,206 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+
+/* Dark theme follows the `.dark` class on <html>, set before first paint by the inline script
+   in index.astro (saved choice in localStorage "gestiaph-theme", otherwise prefers-color-scheme). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+  GestiaPH tokens (shadcn semantic names). Mirror of apps/web/src/styles.css: change both together.
+  Brand blue #1F4E79 / #8DB8E3, cool neutrals. Contrast values are measured there.
+  Marketing only overrides the font families below.
+*/
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1f4e79;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f6;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #e8eff7;
+  --accent-foreground: #173b5c;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #1f4e79;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #1f4e79;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef2f6;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #1f4e79;
+  --status-success: #067647;
+  --status-success-bg: #ecfdf3;
+  --status-warning: #93370d;
+  --status-warning-bg: #fffaeb;
+  --status-danger: #b42318;
+  --status-danger-bg: #fef3f2;
+  --status-info: #1f4e79;
+  --status-info-bg: #eff5fb;
+  --status-neutral: #475569;
+  --status-neutral-bg: #f1f5f9;
+  --glow: 0 0 0 1px rgb(31 78 121 / 0.08), 0 8px 32px -8px rgb(31 78 121 / 0.35);
+  --grid-line: rgb(15 23 42 / 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0b1220;
+  --foreground: #e2e8f0;
+  --card: #111a2b;
+  --card-foreground: #e2e8f0;
+  --popover: #111a2b;
+  --popover-foreground: #e2e8f0;
+  --primary: #8db8e3;
+  --primary-foreground: #0b1a2b;
+  --secondary: #1a2436;
+  --secondary-foreground: #e2e8f0;
+  --muted: #172133;
+  --muted-foreground: #94a3b8;
+  --accent: #1a2a40;
+  --accent-foreground: #dce9f7;
+  --destructive: #f2a7a7;
+  --destructive-foreground: #450a0a;
+  --border: #233047;
+  --input: #2e3b52;
+  --ring: #8db8e3;
+  --sidebar: #0e1626;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #8db8e3;
+  --sidebar-primary-foreground: #0b1a2b;
+  --sidebar-accent: #1a2436;
+  --sidebar-accent-foreground: #e2e8f0;
+  --sidebar-border: #233047;
+  --sidebar-ring: #8db8e3;
+  --status-success: #75e0a7;
+  --status-success-bg: #0e2a1e;
+  --status-warning: #fec84b;
+  --status-warning-bg: #2e2208;
+  --status-danger: #fda29b;
+  --status-danger-bg: #3a1414;
+  --status-info: #8db8e3;
+  --status-info-bg: #12243a;
+  --status-neutral: #cbd5e1;
+  --status-neutral-bg: #1e293b;
+  --glow: 0 0 0 1px rgb(141 184 227 / 0.12), 0 8px 40px -8px rgb(141 184 227 / 0.3);
+  --grid-line: rgb(226 232 240 / 0.06);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-glow: var(--glow);
+  --color-grid-line: var(--grid-line);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-status-success: var(--status-success);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-info: var(--status-info);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-neutral: var(--status-neutral);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* Glass surfaces for cards and the showcase. A translucent card with a hairline edge and a soft blur,
+   readable in both themes; text keeps the card-foreground token (AA checked against the card color). */
+.glass-card {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--glow), 0 24px 48px -32px rgba(2, 6, 23, 0.45);
+  transition: transform 300ms ease, border-color 300ms ease, box-shadow 300ms ease;
+}
+
+@media (hover: hover) {
+  .glass-card:hover {
+    border-color: color-mix(in srgb, var(--ring) 45%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+/* Closing CTA: brand block with a light sweep. Decorative only; the text color is the primary-foreground token. */
+.cta-glass {
+  background-image: radial-gradient(60% 80% at 100% 0%, rgba(141, 184, 227, 0.35), transparent 70%),
+    radial-gradient(50% 70% at 0% 100%, rgba(20, 184, 166, 0.25), transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-card:hover {
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

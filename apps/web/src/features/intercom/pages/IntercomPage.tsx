@@ -1,0 +1,104 @@
+import { useQuery } from "@tanstack/react-query";
+import { LiveKitRoom, RoomAudioRenderer, useLocalParticipant, useConnectionState } from "@livekit/components-react";
+import { ConnectionState } from "livekit-client";
+import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Button } from "@/ui/button.tsx";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/ui/card.tsx";
+import { requestCallToken } from "../api.ts";
+
+// UI copy in es-CO (Colombia). Code stays in English.
+const copy = {
+  title: "Intercomunicador",
+  description: "Conversación de voz con la unidad. El micrófono solo se activa con tu permiso.",
+  connecting: "Conectando…",
+  connected: "Conectado",
+  reconnecting: "Reconectando…",
+  disconnected: "Llamada finalizada",
+  mute: "Silenciar",
+  unmute: "Activar micrófono",
+  leave: "Colgar",
+  error: "No fue posible iniciar la llamada. Intenta de nuevo.",
+  retry: "Reintentar",
+  back: "Volver",
+};
+
+export default function IntercomPage() {
+  const { unitId = "" } = useParams();
+  const navigate = useNavigate();
+  const tokenQuery = useQuery({
+    queryKey: ["intercom", unitId],
+    queryFn: () => requestCallToken(unitId),
+    enabled: unitId.length > 0,
+    // A token lives 10 minutes (M65 §2). Never reuse it after that.
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.title}</CardTitle>
+          <CardDescription>{copy.description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {tokenQuery.isPending && <p className="text-muted-foreground text-sm">{copy.connecting}</p>}
+          {tokenQuery.isError && (
+            <div className="flex flex-col gap-2">
+              <p className="text-destructive text-sm" role="alert">{copy.error}</p>
+              <Button variant="outline" onClick={() => tokenQuery.refetch()}>{copy.retry}</Button>
+            </div>
+          )}
+          {tokenQuery.isSuccess && (
+            <LiveKitRoom
+              serverUrl={tokenQuery.data.url}
+              token={tokenQuery.data.token}
+              connect
+              audio
+              video={false}
+              onDisconnected={() => navigate(-1)}
+            >
+              <RoomAudioRenderer />
+              <IntercomControls onLeave={() => navigate(-1)} />
+            </LiveKitRoom>
+          )}
+        </CardContent>
+        <CardFooter>
+          <Button variant="ghost" onClick={() => navigate(-1)}>{copy.back}</Button>
+        </CardFooter>
+      </Card>
+    </div>
+  );
+}
+
+function IntercomControls({ onLeave }: { onLeave: () => void }) {
+  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const state = useConnectionState();
+  const label =
+    state === ConnectionState.Connected ? copy.connected
+    : state === ConnectionState.Reconnecting ? copy.reconnecting
+    : state === ConnectionState.Disconnected ? copy.disconnected
+    : copy.connecting;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm" aria-live="polite">{label}</p>
+      <div className="flex gap-2">
+        <Button
+          variant="secondary"
+          onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
+          aria-pressed={isMicrophoneEnabled}
+        >
+          {isMicrophoneEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
+          {isMicrophoneEnabled ? copy.mute : copy.unmute}
+        </Button>
+        <Button variant="destructive" onClick={onLeave}>
+          <PhoneOff className="size-4" />
+          {copy.leave}
+        </Button>
+      </div>
+    </div>
+  );
+}

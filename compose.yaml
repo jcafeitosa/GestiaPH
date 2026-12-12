@@ -5,7 +5,10 @@ x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
 
-x-database-url: &database-url ${DATABASE_URL:-postgres://${POSTGRES_USER:-gestiaph}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Migrations run as the table owner (DDL). The API never reads this value.
+x-migrate-database-url: &migrate-database-url ${MIGRATE_DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Runtime API: the login role gestiaph_api (NOINHERIT, no path to the table owner, P0 G-TENANT).
+x-api-database-url: &api-database-url ${DATABASE_URL:-postgres://gestiaph_api:${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -14,8 +17,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}
+      POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}
+      POSTGRES_RELAY_PASSWORD: ${POSTGRES_RELAY_PASSWORD:-}
     volumes:
       - db-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/sql:/opt/gestiaph/sql:ro
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -27,14 +35,41 @@ services:
     networks: [app]
 
   mqtt:
+    profiles: ["realtime"]
     image: eclipse-mosquitto:2
     volumes:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
       - ./infra/mqtt/secrets/acl:/mosquitto/config/acl:ro
+      - ./infra/mqtt/secrets/tls:/mosquitto/config/tls:ro
       - mqtt-data:/mosquitto/data
     ports:
-      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:8883:8883"
+    # TLS check: a TLS handshake against the broker's own CA, then the expected rejection of an anonymous client
+    # (mosquitto_sub exit 5 = "not authorised"). Any other exit (TLS failure, no listener) marks the container unhealthy.
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 8883 --cafile /mosquitto/config/tls/ca.crt -t healthcheck -C 1 -W 2 >/dev/null 2>&1; [ $? -eq 5 ]"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks: [app]
+
+  # M70 fatia 1-2: FreeRADIUS multi-tenant (NAS por copropiedad). Imagem fixada na latest estável 3.2.x (Docker Hub).
+  # Clientes NAS e a leitura de credenciais chegam na fatia 2; aqui só sobe o daemon com a configuração padrão.
+  radius:
+    profiles: ["access"]
+    image: freeradius/freeradius-server:3.2.11-alpine
+    ports:
+      - "127.0.0.1:1812:1812/udp"
+      - "127.0.0.1:1813:1813/udp"
+    # Checagem de configuração: radiusd -C sai 0 quando a configuração carrega. Não toca a rede.
+    healthcheck:
+      test: ["CMD", "radiusd", "-C"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks: [app]
 
   migrate:
@@ -42,7 +77,7 @@ services:
     command: ["bun", "run", "db:migrate"]
     environment:
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      MIGRATE_DATABASE_URL: *migrate-database-url
     depends_on:
       db:
         condition: service_healthy
@@ -51,10 +86,11 @@ services:
 
   api:
     build: *api-build
+    stop_grace_period: 30s
     environment:
       PORT: "3000"
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      DATABASE_URL: *api-database-url
       MQTT_BROKER: ${MQTT_BROKER:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}
@@ -62,11 +98,39 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+      MARKETING_ORIGIN: ${MARKETING_ORIGIN:-http://localhost:4321}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:${WEB_PORT:-8080}}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-3000}}
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      # Server-side calls (RoomService, Egress) reach LiveKit inside the compose network; LIVEKIT_URL stays the browser URL.
+      LIVEKIT_SERVER_URL: ${LIVEKIT_SERVER_URL:-http://livekit:7880}
+      # Recording storage: the egress writes to this S3-compatible endpoint. Endpoint, bucket and keys default to empty, so the
+      # start route answers 503 recording_storage_not_configured. The development profile with SeaweedFS must set the four
+      # RECORDING_S3_* variables in .env (endpoint http://seaweedfs:8333, bucket gestiaph-recordings). A partial setup fails the start.
+      RECORDING_S3_ENDPOINT: ${RECORDING_S3_ENDPOINT:-}
+      RECORDING_S3_BUCKET: ${RECORDING_S3_BUCKET:-}
+      RECORDING_S3_REGION: ${RECORDING_S3_REGION:-us-east-1}
+      RECORDING_S3_ACCESS_KEY: ${RECORDING_S3_ACCESS_KEY:-}
+      RECORDING_S3_SECRET_KEY: ${RECORDING_S3_SECRET_KEY:-}
+      # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
+      PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
+      WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
+      # M34-1 audit chain. The key stays outside the database (gestion-de-secretos.md). The API does not read this key on main yet. With M34-1 (PR #597), a missing key blocks boot only when AUDIT_CHECKPOINT_URL is set.
+      AUDIT_CHAIN_HMAC_KEY: ${AUDIT_CHAIN_HMAC_KEY:-}
+      # Checkpoint scheduler: off unless AUDIT_CHECKPOINT_URL is set. Interval in minutes. The WORM destination is not chosen yet.
+      AUDIT_CHECKPOINT_URL: ${AUDIT_CHECKPOINT_URL:-}
+      AUDIT_CHECKPOINT_INTERVAL_MIN: ${AUDIT_CHECKPOINT_INTERVAL_MIN:-15}
+      # M43 sealed vendor bids. Without these the API cannot see the master key, even when .env sets it.
+      # The dev key is honoured only when APP_ENV is development or test; leave VENDOR_BID_SEAL_ALLOW_DEV_KEY empty in production.
+      VENDOR_BID_SEAL_KEY: ${VENDOR_BID_SEAL_KEY:-}
+      VENDOR_BID_SEAL_KEY_VERSION: ${VENDOR_BID_SEAL_KEY_VERSION:-}
+      VENDOR_BID_SEAL_RETIRED_KEYS: ${VENDOR_BID_SEAL_RETIRED_KEYS:-}
+      VENDOR_BID_SEAL_ALLOW_DEV_KEY: ${VENDOR_BID_SEAL_ALLOW_DEV_KEY:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
@@ -87,6 +151,165 @@ services:
       start_period: 15s
     networks: [app]
 
+  redis:
+    profiles: ["realtime"]
+    # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
+    image: redis:8.12.2
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [app]
+
+  seaweedfs:
+    profiles: ["realtime"]
+    # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
+    # Pin verified before merge: [VERIFICAR] tag (Docker Hub lists 4.57_large_disk as the newest seen on 2026-12-10).
+    image: chrislusf/seaweedfs:4.57
+    command: ["server", "-s3", "-s3.encryptVolumeData", "-dir=/data", "-volume.max=0"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${RECORDING_S3_SECRET_KEY:-}
+    volumes:
+      - seaweedfs-data:/data
+    ports:
+      - "127.0.0.1:8333:8333"   # S3 API, local only
+    networks: [app]
+
+  egress:
+    profiles: ["realtime"]
+    # Recording and streaming worker (M65 slice 4). Pinned to the newest stable tag seen on Docker Hub (2026-09 snapshot, v1.14.1); [VERIFICAR] before merge.
+    image: livekit/egress:v1.14.1
+    depends_on:
+      redis:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      EGRESS_CONFIG_FILE: /etc/egress/egress.yaml
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_WS_URL: ws://livekit:7880
+      AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${RECORDING_S3_SECRET_KEY:-}
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./infra/livekit/egress.yaml:/etc/egress/egress.yaml:ro
+    networks: [app]
+
+  livekit:
+    profiles: ["realtime"]
+    # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
+    image: livekit/livekit-server:v1.14.0
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    environment:
+      # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
+      - "127.0.0.1:7881:7881"   # RTC over TCP fallback
+      - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
+    networks: [app]
+
+  # Edge stack for local dev (ADR-031, M71 P4). Only with `--profile edge`, so default up, CI and build are unchanged.
+  edge-mqtt:
+    profiles: ["edge"]
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./infra/edge/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks: [edge]
+
+  edge-mediamtx:
+    # Pinned to the latest release seen on GitHub (v1.21.3, 2026-10-27 snapshot). [VERIFICAR] before merge.
+    profiles: ["edge"]
+    image: bluenviron/mediamtx:1.21.3
+    volumes:
+      - ./infra/edge/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "127.0.0.1:8889:8889"
+      - "127.0.0.1:8189:8189/udp"
+    networks: [edge]
+
+  edge-camera-sim:
+    # Fake RTSP camera: test pattern with a sine tone, published to edge-mediamtx as path "fake". [VERIFICAR] tag.
+    profiles: ["edge"]
+    image: jrottenberg/ffmpeg:6.1-ubuntu
+    entrypoint: ["ffmpeg"]
+    command:
+      - -re
+      - -f
+      - lavfi
+      - -i
+      - testsrc=size=640x480:rate=5
+      - -f
+      - lavfi
+      - -i
+      - sine=frequency=440
+      - -c:v
+      - libx264
+      - -preset
+      - ultrafast
+      - -tune
+      - zerolatency
+      - -c:a
+      - aac
+      - -f
+      - rtsp
+      - -rtsp_transport
+      - tcp
+      - rtsp://edge-mediamtx:8554/fake
+    depends_on:
+      - edge-mediamtx
+    networks: [edge]
+
+  edge-frigate:
+    # Frigate NVR, pinned to the latest release seen on GitHub (v0.18.3, 2026-11-25 snapshot). [VERIFICAR] before merge.
+    profiles: ["edge"]
+    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    shm_size: "256mb"
+    volumes:
+      - ./infra/edge/frigate.yml:/config/config.yml:ro
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      - edge-mqtt
+      - edge-mediamtx
+      - edge-camera-sim
+    networks: [edge]
+
+  browser-egress:
+    # Egress proxy for the agent runtime browser (OpenBot port, #589). Not livekit/egress.
+    # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
+    # Pinned by digest (ubuntu/squid 6.13, 25.04 base). Bump by digest, never by tag alone.
+    image: ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f0ca6efdac3e98557607dc0f23050037f3885016d5d5bfcf9950501b8
+    # The shared entrypoint rotates both logs every 5 min when either exceeds 50 MiB.
+    user: proxy
+    entrypoint: ["/bin/sh", "/usr/local/sbin/browser-egress"]
+    security_opt:
+      - no-new-privileges:true
+    sysctls:
+      # No IPv6 in the proxy: Squid then only opens IPv4 sockets and cannot reach a private AAAA. [VERIFICAR] starts on Docker/OrbStack.
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
+    volumes:
+      - ./infra/browser-egress/start.sh:/usr/local/sbin/browser-egress:ro
+      - ./infra/browser-egress/squid.conf:/etc/squid/squid.conf:ro
+      - browser-egress-logs:/var/log/squid
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/3128'"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [agents]
+
   web:
     build:
       context: .
@@ -103,10 +326,83 @@ services:
       retries: 3
     networks: [app]
 
+  site:
+    build:
+      context: .
+      dockerfile: apps/marketing/Dockerfile
+      args:
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+        PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+        PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+        PUBLIC_ENVIRONMENT: ${PUBLIC_ENVIRONMENT:-development}
+        PUBLIC_ANALYTICS_URL: ${PUBLIC_ANALYTICS_URL:-}
+        PUBLIC_ANALYTICS_WEBSITE_ID: ${PUBLIC_ANALYTICS_WEBSITE_ID:-}
+    ports:
+      - "127.0.0.1:${SITE_PORT:-4321}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks: [app]
+
+  # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres and network.
+  analytics-db:
+    profiles: ["analytics"]
+    image: postgres:19
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?set ANALYTICS_DB_PASSWORD}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    networks: [analytics]
+
+  analytics:
+    profiles: ["analytics"]
+    # Pinned by tag and digest (multi-arch index). Update both together; see the runbook.
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+    environment:
+      DATABASE_URL: postgresql://umami:${ANALYTICS_DB_PASSWORD:?set ANALYTICS_DB_PASSWORD}@analytics-db:5432/umami
+      APP_SECRET: ${ANALYTICS_APP_SECRET:?set ANALYTICS_APP_SECRET (openssl rand -hex 32)}
+      DISABLE_TELEMETRY: "1"
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ANALYTICS_PORT:-3100}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/heartbeat >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    networks: [analytics]
+
 volumes:
+  analytics-db-data:
+  redis-data:
+  seaweedfs-data:
   db-data:
   mqtt-data:
+  browser-egress-logs:
 
 networks:
   app:
+    driver: bridge
+  agents:
+    driver: bridge
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 10.250.240.0/24
+  edge:
+    driver: bridge
+  analytics:
     driver: bridge
