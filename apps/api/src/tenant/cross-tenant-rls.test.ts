@@ -14,21 +14,23 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
-	accessAuditLog,
-	announcement,
-	approval,
-	approvalVote,
-	coefficientValues,
-	coefficientVersions,
-	copropertyManagements,
-	edgeDevices,
-	edgeEvents,
-	eventStore,
-	membershipInvitations,
-	processedEvent,
-	pushSubscriptions,
-	units,
-	user,
+  accessAuditLog,
+  announcement,
+  processedEvent,
+  approval,
+  approvalVote,
+  coefficientValues,
+  coefficientVersions,
+  copropertyManagements,
+  edgeDevices,
+  edgeEvents,
+  eventStore,
+  membershipInvitations,
+  pushSubscriptions,
+  units,
+  user,
+  workTask,
+  workTaskEvent,
 } from "../db/schema.ts";
 import {
 	A,
@@ -364,18 +366,19 @@ const PROBES: Probe[] = [
  * table must be probed (PROBED_TABLES) or be in GENERIC_COVERAGE_ALLOW.
  */
 const SEEDED_TABLES = [
-	"unit",
-	"membership_invitation",
-	"event_store",
-	"push_subscription",
-	"coproperty_management",
-	"edge_event",
-	"edge_device",
-	"coefficient_value",
-	"coefficient_version",
-	"approval_vote",
-	"approval",
-	"access_audit_log",
+  "unit",
+  "membership_invitation",
+  "event_store",
+  "push_subscription",
+  "coproperty_management",
+  "edge_event",
+  "edge_device",
+  "coefficient_value",
+  "coefficient_version",
+  "approval_vote",
+  "approval",
+  "access_audit_log",
+  "work_task_event",
 ];
 
 /**
@@ -482,25 +485,55 @@ describe.skipIf(!DB_TESTS)(
 				else inviteB = id;
 			}
 
-			// event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
-			streamA = `cross-a-${randomUUID()}`;
-			streamB = `cross-b-${randomUUID()}`;
-			for (const [co, stream] of [
-				[A, streamA],
-				[B, streamB],
-			] as const) {
-				await ownerTx(co, (tx) =>
-					tx.insert(eventStore).values({
-						copropertyId: co,
-						countryCode: "CO",
-						streamId: stream,
-						streamVersion: 1,
-						type: "test.cross.tenant.v1",
-						payload: { probe: true },
-					}),
-				);
-			}
-		});
+    // M11 work task history (0101): one task and its created event per coproperty. The event table is append-only, so
+    // the rows stay in the test database, as event_store does. The composite FK needs the task row first.
+    for (const co of [A, B]) {
+      const taskId = `cross-wt-${randomUUID().slice(0, 8)}`;
+      await ownerTx(co, async (tx) => {
+        await tx.insert(workTask).values({
+          id: taskId,
+          copropertyId: co,
+          title: "cross-tenant probe",
+          status: "todo",
+          priority: "routine",
+          sourceType: "manual",
+          sourceId: null,
+          dueAt: null,
+          assigneeUserId: null,
+          pqrsId: null,
+        });
+        await tx.insert(workTaskEvent).values({
+          copropertyId: co,
+          workTaskId: taskId,
+          eventType: "created",
+          fromStatus: null,
+          toStatus: "todo",
+          fromAssigneeUserId: null,
+          toAssigneeUserId: null,
+          actorUserId: DEV_USER_ALPHA,
+        });
+      });
+    }
+
+    // event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
+    streamA = `cross-a-${randomUUID()}`;
+    streamB = `cross-b-${randomUUID()}`;
+    for (const [co, stream] of [
+      [A, streamA],
+      [B, streamB],
+    ] as const) {
+      await ownerTx(co, (tx) =>
+        tx.insert(eventStore).values({
+          copropertyId: co,
+          countryCode: "CO",
+          streamId: stream,
+          streamVersion: 1,
+          type: "test.cross.tenant.v1",
+          payload: { probe: true },
+        }),
+      );
+    }
+  });
 
 		test("M1 units: tenant A reads, updates and deletes none of B's units", async () => {
 			const seen = await asTenantA((tx) =>
