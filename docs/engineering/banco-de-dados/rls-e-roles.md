@@ -51,6 +51,12 @@ CREATE POLICY <tabela>_tenant_isolation ON <tabela>
 
 Estado: a varredura do #634 mergeou na migration 0108 (#701, 2026-12-12) —
 0 policies `roles={public}` vivas; isso não autoriza policy nova `TO public`.
+Gate B0.3 (CI `migration-queue`, `db:check-queue`): reprova `CREATE POLICY`
+`TO public`/sem `TO` e `ALTER POLICY ... TO public` em qualquer `.sql` fora
+do journal da base (inclusive arquivo aguardando turno na fila) e
+`pgPolicy(...)` sem `to: "gestiaph_app"|"gestiaph_owner"` em
+`apps/api/src/db/schema.ts`. Exceção de catálogo global só com
+`-- allow-public-policy: <justificativa>` no arquivo.
 Jobs/workers: conexão dedicada com contexto por tenant, nunca pool
 compartilhado sem contexto. Relatório consolidado da administradora:
 função `SECURITY DEFINER` estreita ou view agregada, nunca bypass ad hoc.
