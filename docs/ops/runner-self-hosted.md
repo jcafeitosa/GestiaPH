@@ -38,6 +38,6 @@ O script pede um token de remoção, gerado na mesma página de runners. Depois 
 
 ## Riscos
 
-- O runner executa código de PRs no Mac do Julio. Use somente em repositório privado e com PRs de contribuidores confiáveis. Não aponte jobs de PRs de fork para este runner.
+- **Regra dura: nunca job de PR/fork neste runner.** O repositório é público e o runner executa código no Mac do Julio; só `workflow_dispatch` manual (smoke) ou push em `main` podem usá-lo. Nenhum workflow de `pull_request` pode apontar para `self-hosted`.
 - Os segredos ficam no Mac enquanto o job roda. Nenhum segredo de produção deve ser usado aqui.
 - O Mac precisa estar ligado e com a sessão aberta. Se ele dormir, os jobs ficam na fila.
