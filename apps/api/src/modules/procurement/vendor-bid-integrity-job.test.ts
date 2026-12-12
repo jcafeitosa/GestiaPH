@@ -114,7 +114,7 @@ describe("vendor-bid-integrity job alert path (CEO condition B, stub alert sende
       console.error = originalError;
     }
     expect(verified).toEqual(["co-1", "co-2"]);
-    expect(errors.map((args) => args[0])).toEqual(["vendor_bid_integrity_alert_failed", "vendor_bid_integrity_alert_failed"]);
+    expect(errors.map((args) => JSON.parse(String(args[0])).msg)).toEqual(["vendor_bid_integrity_alert_failed", "vendor_bid_integrity_alert_failed"]);
   });
 });
 
@@ -165,7 +165,7 @@ describe("vendor-bid-integrity job persistence (CISO review item 2, stub record)
     }
     expect(verified).toEqual(["co-1", "co-2"]);
     expect(alerts.map((alert) => alert.coproperty_id)).toEqual(["co-1", "co-2"]);
-    expect(errors.map((args) => args[0])).toEqual(["vendor_bid_integrity_record_failed"]);
+    expect(errors.map((args) => JSON.parse(String(args[0])).msg)).toEqual(["vendor_bid_integrity_record_failed"]);
     expect(JSON.stringify(errors)).not.toMatch(/bid-x/);
     expect(thrown).toBeInstanceOf(Error);
     expect((thrown as Error).message).toMatch(/not persisted for 1 coproperties/);

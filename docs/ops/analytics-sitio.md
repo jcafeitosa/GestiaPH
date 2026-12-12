@@ -5,7 +5,7 @@ quedan en infraestructura propia.
 
 ## Qué se despliega
 
-- `compose.analytics.yaml` (opt-in): Umami 3.5.1 (fijado por tag y digest) con **su propio Postgres** y su propia red
+- Servicio `analytics` del perfil `analytics` en `compose.yaml` (opt-in: no está activo por defecto; se activa añadiendo `analytics` a `COMPOSE_PROFILES`): Umami 3.5.1 (fijado por tag y digest) con **su propio Postgres** y su propia red
   `analytics`. No usa la base de datos de tenants ni la red `app`; si se compromete, no alcanza datos de copropiedades.
 - Tracker en el sitio: solo en builds con `PUBLIC_ENVIRONMENT=production` y con `PUBLIC_ANALYTICS_URL` y
   `PUBLIC_ANALYTICS_WEBSITE_ID` definidos. Staging y desarrollo no miden. Atributos: `data-do-not-track="true"`
@@ -17,7 +17,7 @@ quedan en infraestructura propia.
 
 1. `ANALYTICS_DB_PASSWORD` y `ANALYTICS_APP_SECRET` (`openssl rand -hex 32`) en el `.env` o en el gestor de secretos
    (ver [gestión de secretos](gestion-de-secretos.md)). Sin valores en el repositorio.
-2. `docker compose -f compose.yaml -f compose.analytics.yaml up -d analytics`.
+2. `COMPOSE_PROFILES=analytics docker compose up -d analytics` (opt-in: el perfil no está en el `COMPOSE_PROFILES` por defecto). El panel escucha en `127.0.0.1:${ANALYTICS_PORT:-3100}`.
 3. Entrar a `http://127.0.0.1:3100` (usuario inicial `admin`, contraseña `umami`) y **cambiar la contraseña de inmediato**.
    Crear el sitio; copiar su ID a `PUBLIC_ANALYTICS_WEBSITE_ID` (variable de repositorio de GitHub, no es secreta).
 4. Producción: publicar Umami detrás de TLS en un subdominio propio (propuesto `stats.gestiaph.co`, pendiente de ADR-029 y
@@ -38,7 +38,7 @@ quedan en infraestructura propia.
 
 ## Operación
 
-- Actualizar: cambiar tag y digest juntos en `compose.analytics.yaml` (`docker buildx imagetools inspect`), leer notas de
+- Actualizar: cambiar tag y digest juntos en `compose.yaml` (servicio `analytics`) (`docker buildx imagetools inspect`), leer notas de
   versión, probar en local antes de producción.
 - Copia de seguridad: volumen `analytics-db-data`; la pérdida solo borra estadísticas, no datos de clientes.
 - Retención: 14 meses [DECIDIDO-CEO 2026-12-10, revocable]; borrar por rango desde el panel o con rutina programada.

@@ -39,6 +39,22 @@ async function runChild(args: string[], vars: Record<string, string>) {
   ]);
   return { stdout: stdout.trim(), stderr, exitCode };
 }
+function expectRedactedFatalError(stderr: string) {
+  const entry = stderr
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      try {
+        return JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    })
+    .find((record) => record?.msg === "uncaught_exception");
+  expect(entry).toMatchObject({ msg: "uncaught_exception", error_name: "Error" });
+  expect(entry?.error_message).toBeUndefined();
+}
+
 
 function loadEnv(vars: Record<string, string>) {
   return runChild(["-e", `await import(${JSON.stringify(envModule)}); console.log("LOADED");`], vars);
@@ -101,28 +117,28 @@ describe("production boundaries", () => {
     delete vars.WEB_ORIGIN;
     const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("WEB_ORIGIN is required");
+    expectRedactedFatalError(stderr);
   });
 
   test("the HTTP server refuses a localhost public origin in production", async () => {
     const vars = { ...PRODUCTION_VARS, WEB_ORIGIN: "http://localhost:8080" };
     const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("WEB_ORIGIN must use https in production");
+    expectRedactedFatalError(stderr);
   });
 
   test("the HTTP server refuses a BETTER_AUTH_URL with a path in production", async () => {
     const vars = { ...PRODUCTION_VARS, BETTER_AUTH_URL: "https://app.example.test/api/auth" };
     const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("BETTER_AUTH_URL must be an origin without path");
+    expectRedactedFatalError(stderr);
   });
 
   test("the HTTP server refuses a non-URL public origin in production", async () => {
     const vars = { ...PRODUCTION_VARS, PUBLIC_APP_URL: "app.example.test" };
     const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("PUBLIC_APP_URL must be an absolute URL in production");
+    expectRedactedFatalError(stderr);
   });
 
   test("the HTTP server refuses to boot without a document master key in production", async () => {
@@ -131,7 +147,7 @@ describe("production boundaries", () => {
       delete vars[name];
       const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
       expect(exitCode).not.toBe(0);
-      expect(stderr).toContain(`${name} is required in production`);
+      expectRedactedFatalError(stderr);
     }
   });
 
@@ -139,7 +155,7 @@ describe("production boundaries", () => {
     const vars = { ...PRODUCTION_VARS, WORKER_DOC_MASTER_KEY: "too-short-secret" };
     const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("WORKER_DOC_MASTER_KEY must be 32 random bytes");
+    expectRedactedFatalError(stderr);
     expect(stderr).not.toContain("too-short-secret");
   });
 
@@ -148,7 +164,7 @@ describe("production boundaries", () => {
     const vars = { ...PRODUCTION_VARS, PORTERIA_DOC_MASTER_KEY: same, WORKER_DOC_MASTER_KEY: same };
     const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("WORKER_DOC_MASTER_KEY must differ from PORTERIA_DOC_MASTER_KEY");
+    expectRedactedFatalError(stderr);
   });
 
   test("DB tooling loads in production without WEB_ORIGIN or any HTTP variable", async () => {
@@ -166,7 +182,7 @@ describe("M43 sealed bids: the master key is required outside development and te
     const { VENDOR_BID_SEAL_KEY: _omitted, ...withoutKey } = PRODUCTION_VARS;
     const { exitCode, stderr } = await runChild(["src/index.ts"], withoutKey);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("VENDOR_BID_SEAL_KEY is required");
+    expectRedactedFatalError(stderr);
   });
 });
 

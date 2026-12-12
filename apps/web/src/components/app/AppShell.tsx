@@ -223,7 +223,7 @@ function Topbar() {
             {crumbs.map((crumb, index) => {
               const isLast = index === crumbs.length - 1;
               return (
-                <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
+                <li key={`${index}-${crumb.label}`} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
                   {index > 0 && <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
                   {crumb.to && !isLast ? (
                     <Link

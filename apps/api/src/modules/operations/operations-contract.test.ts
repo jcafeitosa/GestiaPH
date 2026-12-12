@@ -44,7 +44,16 @@ const RUN = crypto.randomUUID().slice(0, 8);
 const A = DEV_COPROPERTY_A;
 const LK_KEY = "APIlkcontract";
 const LK_SECRET = "lk-contract-test-secret-0123456789abcdef";
-const ENV_KEYS = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"] as const;
+// Recording storage is required by the start route (503 without it). The fake server never receives an S3 request.
+const ENV_KEYS = [
+  "LIVEKIT_URL",
+  "LIVEKIT_API_KEY",
+  "LIVEKIT_API_SECRET",
+  "RECORDING_S3_ENDPOINT",
+  "RECORDING_S3_BUCKET",
+  "RECORDING_S3_ACCESS_KEY",
+  "RECORDING_S3_SECRET_KEY",
+] as const;
 
 describe.skipIf(!enabled)("operations, calls and security routes: response and body contracts", () => {
   const app = createApp();
@@ -91,6 +100,10 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     process.env.LIVEKIT_URL = `ws://127.0.0.1:${fake.port}`;
     process.env.LIVEKIT_API_KEY = LK_KEY;
     process.env.LIVEKIT_API_SECRET = LK_SECRET;
+    process.env.RECORDING_S3_ENDPOINT = "http://127.0.0.1:9";
+    process.env.RECORDING_S3_BUCKET = "gestiaph-recordings-test";
+    process.env.RECORDING_S3_ACCESS_KEY = "test-access";
+    process.env.RECORDING_S3_SECRET_KEY = "test-secret";
 
     const now = new Date();
     await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });

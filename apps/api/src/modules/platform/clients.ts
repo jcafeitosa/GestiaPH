@@ -5,6 +5,7 @@
  * Platform data only: rows hold ids and status, never tenant fields.
  */
 import { sql } from "drizzle-orm";
+import { ACCOUNT_KINDS, ACCOUNT_STATUSES, type AccountStatus } from "@gestiaph/contracts/platform-ops";
 import { Role } from "../../auth/roles.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import type { DbTx } from "../../tenant/rls.ts";
@@ -16,9 +17,8 @@ const REASON_MIN = 10;
 const REASON_MAX = 500;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const ACCOUNT_KINDS = ["management_company", "coproperty"] as const;
-export const ACCOUNT_STATUSES = ["active", "suspended", "closing", "closed"] as const;
-export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+export { ACCOUNT_KINDS, ACCOUNT_STATUSES };
+export type { AccountStatus };
 
 export const CLIENT_EXPORT_FIELDS = ["id", "kind", "ref_id", "status", "plan_code", "country_code", "created_at"] as const;
 

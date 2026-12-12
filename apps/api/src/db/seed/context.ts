@@ -2,6 +2,10 @@
 // Import order matters: this file runs the guards first, so a refused run never touches the database.
 import { DEV_NODE_ENVS, env } from "../../env.ts";
 import { markDevSeedProcess } from "../../tenant/owner-write.ts";
+import {
+	type PlatformOwnerConfig,
+	resolvePlatformOwner,
+} from "./platform-owner-config.ts";
 
 if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
 	throw new Error(
@@ -19,6 +23,12 @@ markDevSeedProcess();
 
 /** Password for every demo user. Comes from SEED_DEV_PASSWORD only; never written in code. */
 export const DEMO_PASSWORD: string = envPassword;
+
+/** Optional platform owner from PLATFORM_OWNER_EMAIL and PLATFORM_OWNER_PASSWORD. Checked here, before any write, so a partial setup stops the run cleanly. */
+export const PLATFORM_OWNER: PlatformOwnerConfig = resolvePlatformOwner({
+	PLATFORM_OWNER_EMAIL: process.env.PLATFORM_OWNER_EMAIL,
+	PLATFORM_OWNER_PASSWORD: process.env.PLATFORM_OWNER_PASSWORD,
+});
 
 // Stable ids: re-running the seed hits the same rows (idempotent).
 /** Administradora A (tenant A: copropiedades A and B). */

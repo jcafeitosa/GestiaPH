@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["./**/*.ts", "../playwright.config.ts", "../playwright.real.config.ts"]
+  "include": ["./**/*.ts", "../playwright.config.ts", "../playwright.real.config.ts", "../playwright.marketing.config.ts"]
 }

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { rateLimit } from "../db/auth-schema.ts";
+import { logError } from "./../observability/logger.ts";
 
 export type QuotaLimit = { max: number; windowMs: number };
 
@@ -65,7 +66,7 @@ export async function consumePublicQuota(key: string, limit: QuotaLimit, options
   if (random() * PURGE_ONE_IN < 1) {
     // Opportunistic and best effort: a failed purge must not fail the request that triggered it.
     await purgeExpiredQuotas(nowMs - PUBLIC_QUOTA_RETENTION_MS).catch((err: unknown) => {
-      console.error("[rate-limit] purge failed:", err instanceof Error ? err.message : "unknown error");
+      logError("rate_limit_purge_failed", {}, err);
     });
   }
   return admitted;

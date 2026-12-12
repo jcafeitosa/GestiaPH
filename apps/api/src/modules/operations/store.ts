@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lt, max, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, lte, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
@@ -254,9 +254,16 @@ function toParcel(row: typeof parcel.$inferSelect): ParcelPending {
   };
 }
 
-export function listObligations(ctx: TenantContext): Promise<ObligationRecord[]> {
+/** Lists the coproperty's obligations, optionally bounded by due date (inclusive, plain YYYY-MM-DD). */
+export function listObligations(
+  ctx: TenantContext,
+  range: { from: string | null; to: string | null } = { from: null, to: null },
+): Promise<ObligationRecord[]> {
+  const conditions = [eq(obligation.copropertyId, ctx.copropertyId)];
+  if (range.from !== null) conditions.push(gte(obligation.dueDate, range.from));
+  if (range.to !== null) conditions.push(lte(obligation.dueDate, range.to));
   return withTenantContext(ctx, async (tx) =>
-    (await tx.select().from(obligation).where(eq(obligation.copropertyId, ctx.copropertyId)).orderBy(obligation.id)).map(toObligation),
+    (await tx.select().from(obligation).where(and(...conditions)).orderBy(obligation.id)).map(toObligation),
   );
 }
 
