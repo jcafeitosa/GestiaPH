@@ -1523,9 +1523,10 @@ export const vendorBidSealKeys = pgTable(
   ],
 );
 
-// M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
-// SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
-// que se guarda cifrado con AES-256-GCM (radius_secret_enc), nunca en claro.
+// M70 slice 2b (pre-prod): one NAS per row, bound to a coproperty. The FreeRADIUS API key is stored only as a scrypt
+// hash (api_key_hash, format scrypt$<salt>$<hash>) with a random salt per NAS row; the plain key is never persisted and
+// comparisons are constant-time. Documentation-only correction: matches the implementation in nas-crypto.ts. The RADIUS
+// secret must be recoverable by the protocol, so it is stored encrypted with AES-256-GCM (radius_secret_enc), never in plain text.
 export const wifiNasDevice = pgTable(
   "wifi_nas_device",
   {

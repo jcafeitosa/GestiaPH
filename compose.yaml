@@ -134,6 +134,9 @@ services:
       VENDOR_BID_SEAL_KEY_VERSION: ${VENDOR_BID_SEAL_KEY_VERSION:-}
       VENDOR_BID_SEAL_RETIRED_KEYS: ${VENDOR_BID_SEAL_RETIRED_KEYS:-}
       VENDOR_BID_SEAL_ALLOW_DEV_KEY: ${VENDOR_BID_SEAL_ALLOW_DEV_KEY:-}
+      # Wi-Fi NAS RADIUS secrets (M70) are encrypted at rest with this key: 32 random bytes, base64 (openssl rand -base64 32).
+      # Empty = storing a NAS secret fails closed; API-key authentication of the NAS is not affected. Never commit a real value.
+      RADIUS_NAS_SECRET_KEY: ${RADIUS_NAS_SECRET_KEY:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
