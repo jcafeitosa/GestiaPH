@@ -90,6 +90,7 @@ export async function mockApi(page: Page, { account, authenticated = false }: Op
           {
             coproperty_id: E2E_COPROPERTY_ID,
             management_company_id: E2E_MANAGEMENT_ID,
+            status: "ACTIVE",
             roles: account.roles,
             coproperty_name: "Conjunto E2E",
           },
