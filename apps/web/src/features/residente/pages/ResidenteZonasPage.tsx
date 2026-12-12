@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Building2, ShieldCheck } from "lucide-react";
-import { ApiError, errorMessage } from "@/api/client.ts";
+import { ApiError } from "@/api/client.ts";
 import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
 import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
@@ -46,7 +46,7 @@ export default function ResidenteZonasPage() {
       ) : forbidden ? (
         <StateMessage variant="error" message={t.forbidden} />
       ) : query.isError ? (
-        <StateMessage variant="error" message={errorMessage(query.error) || t.error} retryLabel={t.retry} onRetry={() => query.refetch()} />
+        <StateMessage variant="error" error={query.error} retryLabel={t.retry} onRetry={() => query.refetch()} />
       ) : null}
 
       {!unavailable && !forbidden && !query.isError ? (

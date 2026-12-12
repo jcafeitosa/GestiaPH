@@ -74,6 +74,7 @@ export const proveedorStrings = {
       linkLabel: "Enlace para el proveedor",
       linkCopy: "Copiar enlace",
       linkCopied: "Enlace copiado",
+      linkCopyFailed: "No pudimos copiar el enlace. Puedes seleccionarlo y copiarlo manualmente.",
       linkMissing: "La convocatoria se emitió, pero la respuesta no incluye el enlace. Revisa el registro de auditoría antes de reenviarla.",
     },
     offers: {
