@@ -3,7 +3,7 @@ import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { StateMessage } from "@/components/app/StateMessage";
 import type { CoefficientCurrent, Unit } from "@/features/directorio/unidades-api";
-import type { SpaceNode, TypologyId } from "@/features/directorio/configuracion-api";
+import type { ConfigurationValidation, SpaceNode, TypologyId } from "@/features/directorio/configuracion-api";
 import { directorioConfiguracionEs } from "@/locales/es-CO/directorio-configuracion";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades";
 import { esCO } from "@/locales/es-CO";
@@ -126,18 +126,23 @@ export function ValidationStep({
   nodes,
   units,
   coefficients,
+  validation,
 }: {
   nodes: SpaceNode[];
   units: Unit[] | undefined;
   coefficients: CoefficientCurrent | null | undefined;
+  validation: ConfigurationValidation | undefined;
 }) {
   const sum = coefficientSumStatus(coefficients?.sum);
+  // unitNodes and sectorRepresentatives come from the server. Any status the API does not resolve to ok/fail
+  // (including pending_migration and a response that has not arrived yet) is shown as pending.
+  const fromApi = (status: string | undefined): StepStatus => (status === "ok" || status === "fail" ? status : "pending");
   const rows: { label: string; status: StepStatus }[] = [
     { label: t.validation.checks.tree, status: nodes.length > 0 ? "ok" : "fail" },
     { label: t.validation.checks.units, status: (units?.length ?? 0) > 0 ? "ok" : "fail" },
     { label: t.validation.checks.coefficients, status: sum ? (sum.ok ? "ok" : "fail") : "fail" },
-    { label: t.validation.checks.unitNodes, status: "pending" },
-    { label: t.validation.checks.sectorRepresentatives, status: "pending" },
+    { label: t.validation.checks.unitNodes, status: fromApi(validation?.unitNodes.status) },
+    { label: t.validation.checks.sectorRepresentatives, status: fromApi(validation?.sectorRepresentatives.status) },
   ];
   const labelOf: Record<StepStatus, string> = { ok: t.validation.ok, fail: t.validation.fail, pending: t.validation.pending };
   return (
