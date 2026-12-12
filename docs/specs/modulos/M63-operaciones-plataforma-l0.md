@@ -1,23 +1,23 @@
 # M63 Operaciones de plataforma (L0): especificação técnica
 
-Status de evidência: `spec-only`. Há health check em `apps/api/src/health.ts` e métricas em `apps/api/src/observability/`; não há painel operacional L0.
-Status de preparação: `bloqueado` (G-OBS-DASHBOARD, G-TENANT, G-PLATFORM-ADMIN; decisões D-1 a D-5).
+Status de evidência: implementação parcial comprovada no backend e na UI; há operações de escrita para incidentes, flags e retry, mas faltam consultas para incidentes/timeline e catálogo de flags. Não equivale a conclusão do escopo completo.
+Status de preparação: `bloqueado` por G-OBS-DASHBOARD e G-PLATFORM-ADMIN; G-TENANT consta como `cumplido` na matriz canônica (`docs/programa/critico-consolidado.md`, linhas 15 e 21), mas o estado da etapa 1/G-TENANT não equivale a B-prime nem a GO de produção. Isto não declara prontidão nem autorização.
 Jurisdição: `CO`. Contexto: plataforma.
 
 ## 1. Escopo
 
 Entra: saúde da plataforma por serviço (API, banco, MQTT, filas, Wompi), incidentes e status page interna, filas e jobs (retenção, contagens, outbox), gestão de feature flags, janelas de manutenção, orquestração de pagamentos em nível de provedor (não de cota).
 Não entra: métricas técnicas detalhadas e traços (M37); operação diária de conjunto (M3, M11); cobrança (M60).
-Público: `platform_operator` (operação), `platform_support` (leitura de incidentes), `platform_compliance` (leitura de incidentes com dado pessoal).
+Público previsto: `platform_operator` (operação), `platform_support` (leitura de incidentes), `platform_compliance` (leitura de incidentes sem dado pessoal). As permissões de leitura existem na persistência, mas a API/UI atual não oferece consulta de incidentes/timeline.
 Épica: E2 ext.
 
 ## 2. Bloqueios
 
 | Gate | Estado | Efeito |
 | --- | --- | --- |
-| G-OBS-DASHBOARD | `abierto` | Painel com dado técnico pode expor PII em logs. |
-| G-TENANT | `en progreso` | Filas e jobs por tenant precisam de contexto. |
-| G-PLATFORM-ADMIN | `abierto` | Papéis de operação não validados. |
+| G-OBS-DASHBOARD | `abierto` | Gate M37 continua aberto: retenção, mascaramento de PII e export OTel pendentes; ver `docs/programa/critico-consolidado.md`, linha 50. |
+| G-TENANT | `cumplido` | Estado canônico para etapa 1 na matriz de gates; não é B-prime nem GO de produção. Ver `docs/programa/critico-consolidado.md`, linhas 15 e 21. |
+| G-PLATFORM-ADMIN | `abierto` | Gate da console interna permanece aberto; ver `docs/programa/critico-consolidado.md`, linha 59. |
 
 ## 3. Atores e permissões
 
@@ -53,9 +53,10 @@ Público: `platform_operator` (operação), `platform_support` (leitura de incid
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/platform/ops/health` | operador, suporte, compliance | — | estado por serviço | 403 |
-| POST | `/v1/platform/ops/incidents` | operador, suporte | severity, title | incidente | 422 |
-| PATCH | `/v1/platform/ops/flags/:key` | operador | value, reason | flag | 409 (versão) |
-| POST | `/v1/platform/ops/jobs/:code/retry` | operador | — | run | 409 |
+| POST | `/v1/platform/ops/incidents` | operador, suporte | severity, title | incidente aberto | 422 |
+| PATCH | `/v1/platform/ops/incidents/:id` | operador, suporte | status, owner_id?, root_cause? | incidente atualizado | 404, 409, 422 |
+| PATCH | `/v1/platform/ops/flags/:key` | operador | value, reason, expected_version, confirm_global? | flag atualizada | 404, 409, 422 |
+| POST | `/v1/platform/ops/jobs/:code/retry` | operador | — | solicitação de execução `queued` | 404, 409 |
 
 ## 7. Eventos
 
@@ -66,21 +67,20 @@ Público: `platform_operator` (operação), `platform_support` (leitura de incid
 
 ## 8. Requisitos não funcionais
 
-Disponibilidade do painel acima de 99,5% (meta a validar). Métricas com retenção conforme M37. Fuso `America/Bogota`. Textos em es-CO. Sem PII em logs (`observability/redact.ts`).
+Disponibilidade do painel acima de 99,5% é meta a validar; não há evidência de que tenha sido atingida. Métricas com retenção conforme M37. Fuso `America/Bogota`. Textos em es-CO. Sem PII em logs (`observability/redact.ts`).
 
-## 9. Estado real no repo
+## 9. Estado comprovado no repo
 
-- `apps/api/src/health.ts`: health check existente.
-- `apps/api/src/observability/redact.ts`, `red-metrics.ts`: base de métricas e redação (ADR-025).
-- Sem tabela `platform_incident` nem flags no repo.
+- **Backend:** `apps/api/src/app.ts` registra GET somente para health; há POST para abrir incidente, PATCH para atualizá-lo, PATCH de flag e POST de retry. Não existem GET para consultar/listar incidentes ou timeline, nem para listar/consultar o catálogo de flags. `apps/api/src/modules/platform/ops.ts` implementa esses contratos e autorizações. Health reporta API e banco, mas MQTT e Wompi como `unknown`; esses probes não estão ligados.
+- **Persistência:** `apps/api/db/migrations/0044_platform_ops.sql` cria incidentes, timeline, flags, log de mudanças e execuções de jobs, com RLS, políticas por role e log append-only. A migração não prova que foi aplicada em qualquer ambiente.
+- **UI:** `apps/web/src/features/plataforma/pages/OpsPage.tsx` entrega a página L0, mas a atualização de incidente exige que a pessoa informe o ID manualmente; não há lista/detalhe para obtê-lo na própria tela. A mudança de flag também exige chave e versão informadas manualmente; o formulário começa com versão `1`, sem consultar o catálogo ou a versão atual.
+- **Retry e operação:** o endpoint apenas insere um registro `queued` em `platform_job_run` após uma falha; não há evidência neste fluxo de worker que consuma a fila nem de execução efetiva do job. Também não estão demonstradas probes de MQTT/Wompi, integração com pager/status page, janelas de manutenção, bloqueio de deploy de risco ou orquestração de pagamentos. Código não prova migração aplicada, ambiente operacional, operação contínua nem autorização de lançamento.
 
-## 10. Testes
 
-- T-1 (RN-3): payload MQTT não aparece em nenhuma resposta de `/v1/platform/ops/*`.
-- T-2 (RN-2): alterar flag sem `reason` falha com 422.
-- T-3 (RN-1): incidente sem dono é rejeitado ao mudar para `investigating`.
-- T-4 (permissão): `platform_support` tentando alterar flag recebe 403.
-- T-5 (RN-4): deploy com manutenção ativa é bloqueado no pipeline (teste de configuração).
+## 10. Testes encontrados
+
+`apps/api/src/modules/platform/ops-db.test.ts` cobre em Postgres health sem payload, abertura/atualização de incidente e timeline, validações e permissões de flags e a criação/duplicidade da solicitação de retry `queued`; o teste de retry não demonstra consumo por worker ou execução do job. O arquivo é condicional a `TEST_DATABASE_URL` e não foi executado nesta reconciliação. Também existem `ops.test.ts` sem banco e `ops-billing-contract.test.ts` de contratos. T-1 cobre somente health, não todas as respostas das rotas; T-2, T-3 e T-4 têm casos correspondentes; T-5 (manutenção e bloqueio de deploy) não tem teste encontrado.
+
 
 ## 11. Debate e decisões
 
