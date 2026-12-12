@@ -1,6 +1,6 @@
 // HTTP tests for M39 time entries through app.handle: POST and GET /v1/attendance/time-entries. The server decides the
 // kind (entry, then exit), only the staff role may mark, and each person reads only their own entries. Needs
-// TEST_DATABASE_URL and the time_entries table (migration 0097); otherwise the suite is skipped.
+// TEST_DATABASE_URL and the time_entries table (migration 0106); otherwise the suite is skipped.
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";

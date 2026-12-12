@@ -1,5 +1,8 @@
 # QA da PR #228 (M52 staff core) e da PR #514 (M39 time_entries), segunda validação
 
+> **Atualização 2026-12-12 (turno da fila):** migration renumerada para `0106_m39_time_entries` (slot após 0105) e policy `time_entry_tenant_isolation` nasce `TO gestiaph_app` (regra C, decisão #634), no SQL e em `schema.ts`. Os números 0096/0097 abaixo são o registro histórico da revisão.
+
+
 Data: 2026-12-11. #228: head `90cb2df8` em `/tmp/w228`. #514: head `6cad8daa` em `/home/user/gestiaph-m39` (empilhada sobre #228). Nenhum commit nem push. `TEST_DATABASE_URL` não está definido: os testes com banco NÃO foram executados e não afirmo que passam.
 
 ## Veredito

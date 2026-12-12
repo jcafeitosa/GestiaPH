@@ -4,8 +4,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { graphifyOut, root } from "./graphify-env.mjs";
 
-execFileSync(process.execPath, [join(root, "scripts/graphify-doctor.mjs")], { stdio: "inherit" });
-execFileSync(process.execPath, [join(root, "scripts/graphify-index.mjs")], { stdio: "inherit" });
+// Doctor/index already print the actionable message; propagate their exit
+// code instead of dumping a bun stack trace on a fresh clone.
+for (const script of ["graphify-doctor.mjs", "graphify-index.mjs"]) {
+  try {
+    execFileSync(process.execPath, [join(root, "scripts", script)], { stdio: "inherit" });
+  } catch (err) {
+    process.exit(typeof err.status === "number" ? err.status : 1);
+  }
+}
 
 const graphPath = join(graphifyOut, "graph.json");
 if (!existsSync(graphPath)) {
