@@ -54,7 +54,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   // Fake LiveKit: answers ListParticipants and StartRoomCompositeEgress, nothing else.
   let fakeMode: FakeMode = "ok";
   let fakeParticipants: string[] = [];
-  const egressRequests: Array<{ roomName?: string; fileOutputs?: Array<{ filepath?: string }> }> = [];
+  const egressRequests: Array<{ roomName?: string; fileOutputs?: Array<{ filepath?: string; s3?: Record<string, unknown> }> }> = [];
   let fake: ReturnType<typeof Bun.serve>;
   const prevEnv: Record<string, string | undefined> = {};
 
@@ -492,6 +492,14 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
       expect(await started.json()).toEqual({ room, egressId: `EG_${RUN}` });
       const egress = egressRequests.find((r) => r.roomName === room);
       expect(egress?.fileOutputs?.[0]?.filepath?.startsWith(`${A}/`)).toBe(true);
+      // The egress must write to S3 (the configured bucket and endpoint, path-style), not to its local disk.
+      expect(egress?.fileOutputs?.[0]?.s3).toMatchObject({
+        bucket: "gestiaph-recordings-test",
+        endpoint: "http://127.0.0.1:9",
+        accessKey: "test-access",
+        secret: "test-secret",
+        forcePathStyle: true,
+      });
 
       const events = await ownerTx(A, (tx) =>
         tx
