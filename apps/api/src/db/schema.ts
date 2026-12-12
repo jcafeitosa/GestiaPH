@@ -1076,20 +1076,6 @@ export const visitorLog = pgTable(
   ],
 ).enableRLS();
 
-export const parcel = pgTable(
-  "parcel",
-  {
-    id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
-    recipientUnit: text("recipient_unit").notNull(),
-    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.copropertyId, t.id] }),
-    copropertyIsolation("parcel_tenant_isolation", t.copropertyId),
-  ],
-).enableRLS();
-
 export type ManagementCompany = typeof managementCompanies.$inferSelect;
 export type Coproperty = typeof coproperties.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
@@ -1401,5 +1387,94 @@ export const wifiEventCredential = pgTable(
     check("wifi_event_credential_guests_check", sql`${t.maxGuests} between 1 and 5000`),
     check("wifi_event_credential_window_check", sql`${t.validUntil} > ${t.validFrom}`),
     copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M4 paquetería (migration 0068). Custody state lives here; the transition rules are in modules/operations/parcel-policy.ts.
+// unit_id is the composite FK to unit(id, coproperty_id). recipient_unit is the label the portería types.
+// delivered_to_person is personal data: it is never copied into parcel_event or any event payload (RN-9).
+export const parcel = pgTable(
+  "parcel",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    recipientUnit: text("recipient_unit").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    unitId: uuid("unit_id"),
+    carrier: text("carrier"),
+    tracking: text("tracking"),
+    status: text("status").notNull().default("received"),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    deliveredToPerson: text("delivered_to_person"),
+    deliveryProofMethod: text("delivery_proof_method"),
+    signatureRef: text("signature_ref"),
+    otpHash: text("otp_hash"),
+    otpExpiresAt: timestamp("otp_expires_at", { withTimezone: true }),
+    otpAttempts: integer("otp_attempts").notNull().default(0),
+    clientEventId: uuid("client_event_id"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    foreignKey({
+      name: "parcel_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    unique("parcel_client_event_unique").on(t.copropertyId, t.clientEventId),
+    index("parcel_unit_status_idx").on(t.copropertyId, t.unitId, t.status),
+    index("parcel_status_received_idx").on(t.copropertyId, t.status, t.receivedAt),
+    check("parcel_status_check", sql`${t.status} in ('received', 'notified', 'delivered', 'returned')`),
+    check(
+      "parcel_delivery_proof_method_check",
+      sql`${t.deliveryProofMethod} is null or ${t.deliveryProofMethod} in ('otp', 'signature')`,
+    ),
+    check(
+      "parcel_delivered_proof_check",
+      sql`${t.status} <> 'delivered' or (${t.deliveredAt} is not null and ${t.deliveredToPerson} is not null and ${t.deliveryProofMethod} is not null)`,
+    ),
+    check(
+      "parcel_signature_ref_check",
+      sql`(${t.signatureRef} is null or ${t.deliveryProofMethod} = 'signature') and (${t.status} <> 'delivered' or ${t.deliveryProofMethod} <> 'signature' or ${t.signatureRef} is not null)`,
+    ),
+    check("parcel_otp_pair_check", sql`(${t.otpHash} is null) = (${t.otpExpiresAt} is null)`),
+    check("parcel_otp_required_check", sql`${t.status} = 'received' or ${t.otpHash} is not null`),
+    check("parcel_otp_attempts_check", sql`${t.otpAttempts} >= 0`),
+    copropertyIsolation("parcel_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Append-only custody history (migration 0068). UPDATE and DELETE are refused by trigger for every role.
+// No FK to parcel: the ledger outlives its row and a cascade would hit the trigger.
+export const parcelEvent = pgTable(
+  "parcel_event",
+  {
+    seq: bigint("seq", { mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    parcelId: text("parcel_id").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+    clientEventId: uuid("client_event_id"),
+    reason: text("reason"),
+  },
+  (t) => [
+    index("parcel_event_parcel_idx").on(t.copropertyId, t.parcelId, t.seq),
+    unique("parcel_event_client_event_unique").on(t.copropertyId, t.clientEventId),
+    check("parcel_event_to_status_check", sql`${t.toStatus} in ('received', 'notified', 'delivered', 'returned')`),
+    check(
+      "parcel_event_from_status_check",
+      sql`${t.fromStatus} is null or ${t.fromStatus} in ('received', 'notified', 'delivered', 'returned')`,
+    ),
+    check(
+      "parcel_event_reason_check",
+      sql`${t.reason} is null or ${t.reason} in ('plazo_vencido', 'rechazo', 'otro')`,
+    ),
+    check(
+      "parcel_event_return_reason_check",
+      sql`(${t.toStatus} = 'returned') = (${t.reason} is not null)`,
+    ),
+    copropertyIsolation("parcel_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
