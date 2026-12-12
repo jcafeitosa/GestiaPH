@@ -22,7 +22,7 @@ Debates: [debate-integracoes](../programa/debates/debate-integracoes.md); ADR: [
 | Stack | **[Baileys](https://github.com/WhiskeySockets/Baileys)** (`@whiskeysockets/baileys`) |
 | Modelo | Sesión WhatsApp Web por **`coproperty_id`** (QR en M6); pool L1 opcional |
 | Arquitectura | Worker / módulo `integrations/whatsapp/` — cola desde `operations` y `billing` |
-| BSP Meta | **No** canal primario v1 |
+| BSP Meta / API oficial | **Nunca** — decisión D6 (Julio, 2026-12-12): WhatsApp solo vía Baileys no oficial, con número de la administradora/condominio (nunca personal), opt-in Ley 2300/1581, ritmo anti-ban, fallback email/push y abstracción de canal en M74; riesgo de ban asumido |
 
 ## Flujo técnico
 
