@@ -1,0 +1,126 @@
+# API (apps/api). Stateless. Same image and environment contract as the `api` service in compose.yaml.
+#
+# Probes use /health, the only endpoint that exists today (it runs `select 1`).
+# TODO(observability PR): /livez (liveness, process only) and /readyz (readiness, dependencies) arrive with the
+# observability PR. Until then, /health with a database outage returns 503, so liveness will restart pods during a
+# DB outage. That is a known trade-off of I0 and is the reason /livez must exist before any production use.
+#
+# Image: the tag or digest is set by the overlay (images:). Never deploy an untagged or `latest` image.
+# Secrets are referenced by name only (gestiaph-api-secrets). Values are created out of band; see the runbook.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gestiaph-api-config
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: gestiaph
+data:
+  PORT: "3000"
+  # Same mode as the runtime image (apps/api/Dockerfile sets APP_ENV=production). Staging uses synthetic data only.
+  APP_ENV: production
+  GESTIAPH_VERSION: "0.2.1"
+  GESTIAPH_E0_DEV_AUTH: "0"
+  # Origins match the local port-forward of the web service (see runbook-staging-local.md).
+  BETTER_AUTH_URL: http://localhost:8080
+  WEB_ORIGIN: http://localhost:8080
+  PUBLIC_APP_URL: http://localhost:8080
+  PUBLIC_SITE_URL: http://localhost:4321
+  API_PUBLIC_URL: http://localhost:3000
+  WOMPI_ENV: sandbox
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: gestiaph
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api
+        app.kubernetes.io/part-of: gestiaph
+    spec:
+      terminationGracePeriodSeconds: 30
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # The oven/bun image user `bun` is referenced by name in its Dockerfile. Kubernetes cannot verify a
+        # non-numeric user for runAsNonRoot, so the numeric UID is set here. Verify it against the image in I1.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: ghcr.io/jcafeitosa/gestiaph-api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: gestiaph-api-config
+            - secretRef:
+                name: gestiaph-api-secrets
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # /health also checks the database and returns 503 when it degrades; using it for liveness
+          # would restart every pod on a DB blip. TCP until /livez exists (observability PR).
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: gestiaph
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: api
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

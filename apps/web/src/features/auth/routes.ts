@@ -7,7 +7,7 @@ export const routes: FeatureRoute[] = [
     access: "public",
   },
   {
-    path: "/cadastro",
+    path: "/registro",
     load: () => import("./pages/SignUpPage.tsx"),
     access: "public",
   },

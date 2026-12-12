@@ -1,0 +1,125 @@
+import { describe, expect, test } from "bun:test";
+import { HandlerRegistry, type OutboxEvent, type OutboxStore, relayOnce } from "./outbox-relay.ts";
+
+function ev(seq: number, type: string, streamId = "s1", copropertyId = "c1"): OutboxEvent {
+  return {
+    seq: BigInt(seq),
+    eventId: `e${seq}`,
+    copropertyId,
+    countryCode: "CO",
+    streamId,
+    streamVersion: seq,
+    type,
+    payload: {},
+    occurredAt: new Date(0),
+    correlationId: null,
+  };
+}
+
+function memoryStore(events: OutboxEvent[]): OutboxStore & { published: Set<bigint> } {
+  const published = new Set<bigint>();
+  return {
+    published,
+    async fetchUnpublished(limit) {
+      return events.filter((e) => !published.has(e.seq)).slice(0, limit);
+    },
+    async markPublished(seqs) {
+      for (const s of seqs) published.add(s);
+    },
+  };
+}
+
+describe("HandlerRegistry", () => {
+  test("prefix match on segment boundary", () => {
+    const r = new HandlerRegistry();
+    r.register("governance.assembly", "m34", () => {});
+    expect(r.match("governance.assembly.convened.v1")).toHaveLength(1);
+    expect(r.match("governance.assemblyx.convened.v1")).toHaveLength(0);
+    expect(r.match("governance.approval.created.v1")).toHaveLength(0);
+  });
+
+  test("exact type and duplicate registration", () => {
+    const r = new HandlerRegistry();
+    r.register("governance.assembly.convened.v1", "m6", () => {});
+    expect(r.match("governance.assembly.convened.v1")).toHaveLength(1);
+    expect(() => r.register("governance.assembly.convened.v1", "m6", () => {})).toThrow();
+    expect(() => r.register("Bad Prefix", "x", () => {})).toThrow();
+  });
+});
+
+describe("relayOnce", () => {
+  test("delivers to every matching handler and marks published", async () => {
+    const seen: string[] = [];
+    const r = new HandlerRegistry();
+    r.register("governance.assembly", "m34", (e) => void seen.push(`m34:${e.eventId}`));
+    r.register("governance.assembly.convened", "m6", (e) => void seen.push(`m6:${e.eventId}`));
+    const store = memoryStore([ev(1, "governance.assembly.convened.v1")]);
+    const res = await relayOnce(store, r);
+    expect(res.published).toBe(1);
+    expect(seen).toEqual(["m34:e1", "m6:e1"]);
+    expect(store.published.has(1n)).toBe(true);
+  });
+
+  test("failure keeps the event unpublished and holds back the same stream only", async () => {
+    const r = new HandlerRegistry();
+    r.register("a.b", "flaky", (e) => {
+      if (e.eventId === "e1") throw new Error("boom");
+    });
+    const store = memoryStore([
+      ev(1, "a.b.c.v1", "streamX"),
+      ev(2, "a.b.c.v1", "streamX"),
+      ev(3, "a.b.c.v1", "streamY"),
+    ]);
+    const res = await relayOnce(store, r);
+    expect(res.failed).toHaveLength(1);
+    expect(res.failed[0]?.error).toBe("boom");
+    expect(res.heldBack).toBe(1);
+    expect([...store.published]).toEqual([3n]);
+  });
+
+  test("retry after recovery delivers in order", async () => {
+    let fail = true;
+    const order: string[] = [];
+    const r = new HandlerRegistry();
+    r.register("a.b", "h", (e) => {
+      if (fail) throw new Error("down");
+      order.push(e.eventId);
+    });
+    const store = memoryStore([ev(1, "a.b.c.v1"), ev(2, "a.b.c.v1")]);
+    await relayOnce(store, r);
+    expect(store.published.size).toBe(0);
+    fail = false;
+    await relayOnce(store, r);
+    expect(order).toEqual(["e1", "e2"]);
+    expect(store.published.size).toBe(2);
+  });
+
+  test("same stream id in different coproperties is independent", async () => {
+    const r = new HandlerRegistry();
+    r.register("a.b", "h", (e) => {
+      if (e.copropertyId === "c1") throw new Error("only c1");
+    });
+    const store = memoryStore([ev(1, "a.b.c.v1", "s", "c1"), ev(2, "a.b.c.v1", "s", "c2")]);
+    const res = await relayOnce(store, r);
+    expect(res.published).toBe(1);
+    expect(store.published.has(2n)).toBe(true);
+  });
+
+  test("unhandled events are published by default and held when asked", async () => {
+    const r = new HandlerRegistry();
+    const s1 = memoryStore([ev(1, "x.y.z.v1")]);
+    expect((await relayOnce(s1, r)).published).toBe(1);
+    const s2 = memoryStore([ev(1, "x.y.z.v1")]);
+    const res = await relayOnce(s2, r, { unhandled: "hold" });
+    expect(res.published).toBe(0);
+    expect(s2.published.size).toBe(0);
+  });
+
+  test("respects batch size", async () => {
+    const r = new HandlerRegistry();
+    r.register("a.b", "h", () => {});
+    const store = memoryStore([ev(1, "a.b.c.v1", "s1"), ev(2, "a.b.c.v1", "s2"), ev(3, "a.b.c.v1", "s3")]);
+    const res = await relayOnce(store, r, { batchSize: 2 });
+    expect(res.published).toBe(2);
+  });
+});

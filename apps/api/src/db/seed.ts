@@ -4,12 +4,13 @@
 import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { db } from "./client.ts";
-import { coproperties, managementCompanies, memberships, platformRoleGrants, user } from "./schema.ts";
+import { memberships, platformRoleGrants, user } from "./schema.ts";
 import { seedApprovalFixtures } from "../modules/governance/store.ts";
 import { seedOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
 import { DEV_NODE_ENVS, env } from "../env.ts";
 import { enterOwnerTenantScope } from "../tenant/rls.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive } from "../tenant/owner-write.ts";
 
 if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
   throw new Error(`seed.ts solo corre con NODE_ENV=development o test (actual: ${env.NODE_ENV})`);
@@ -34,18 +35,15 @@ async function ensureUser(email: string, name: string, pass: string = password):
   return id;
 }
 
-await db
-  .insert(managementCompanies)
-  .values({ id: MC_ID, legalName: "Administradora Dev S.A.S." })
-  .onConflictDoNothing();
-
-await db
-  .insert(coproperties)
-  .values([
-    { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
-    { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-  ])
-  .onConflictDoNothing();
+// Root rows carry their tenant key as their id: under FORCE RLS (migration 0083) each one is written in its own scope.
+await ownerInsertManagementCompanies({ id: MC_ID, legalName: "Administradora Dev S.A.S." });
+await ownerInsertCoproperties([
+  { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+  { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+]);
+// The management company's scope needs an ACTIVE link to each coproperty (migration 0085); the owner creates it.
+await ownerLinkActive(CO_A, MC_ID);
+await ownerLinkActive(CO_B, MC_ID);
 
 const userA = await ensureUser("dev-a@gestiaph.local", "Dev A");
 const userB = await ensureUser("dev-b@gestiaph.local", "Dev B");
