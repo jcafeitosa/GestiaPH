@@ -1,0 +1,4 @@
+# Semgrep ignore rules for GestiaPH.
+# apps/agent-runtime/upstream/ is vendored OpenBot fork code, updated by sync (see UPSTREAM.md).
+# Its findings are not fixed in place. The CISO reviews fork updates. Adapter code is still scanned.
+apps/agent-runtime/upstream/

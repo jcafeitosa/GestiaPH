@@ -1,0 +1,5 @@
+{
+  "name": "gestiaph-team-webrtc-live-smoke",
+  "private": true,
+  "main": "index.cjs"
+}

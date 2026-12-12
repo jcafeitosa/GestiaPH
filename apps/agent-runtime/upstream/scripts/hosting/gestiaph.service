@@ -1,0 +1,30 @@
+[Unit]
+Description=GestiaPH hosted server
+Wants=network-online.target gestiaph-update-apply.service
+After=network-online.target display-manager.service
+ConditionPathExists=!/run/gestiaph-pre-stop
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+RuntimeDirectory=gestiaph
+RuntimeDirectoryMode=0700
+Environment=XDG_RUNTIME_DIR=/run/gestiaph
+ExecStartPre=-+/opt/GestiaPH/hosted/gestiaph-hosted-update trigger
+ExecStartPre=-+/opt/GestiaPH/hosted/gestiaph-hosted-keyring start
+ExecStart=/opt/GestiaPH/hosted/gestiaph-hosted-server
+ExecStop=/opt/GestiaPH/hosted/gestiaph-hosted-server --stop
+Restart=always
+RestartSec=10
+RestartPreventExitStatus=78
+TimeoutStopSec=120
+MemoryMax=90%
+OOMScoreAdjust=-500
+OOMPolicy=continue
+Delegate=yes
+ManagedOOMSwap=kill
+ManagedOOMMemoryPressure=kill
+ManagedOOMMemoryPressureLimit=60%
+
+[Install]
+WantedBy=multi-user.target lightdm.service

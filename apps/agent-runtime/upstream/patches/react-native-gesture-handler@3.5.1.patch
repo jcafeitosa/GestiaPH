@@ -1,0 +1,28 @@
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+index 2dde59e..a3e95b7 100644
+--- a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+@@ -280,11 +280,13 @@ open class GestureHandler {
+     }
+     var action = event.actionMasked
+     var actionIndex = -1
++    val presentTrackedPointersCount =
++      (0 until event.pointerCount).count { trackedPointerIDs[event.getPointerId(it)] != -1 }
+     if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+       actionIndex = event.actionIndex
+       val actionPointer = event.getPointerId(actionIndex)
+       action = if (trackedPointerIDs[actionPointer] != -1) {
+-        if (trackedPointersIDsCount == 1) {
++        if (presentTrackedPointersCount == 1) {
+           MotionEvent.ACTION_DOWN
+         } else {
+           MotionEvent.ACTION_POINTER_DOWN
+@@ -296,7 +298,7 @@ open class GestureHandler {
+       actionIndex = event.actionIndex
+       val actionPointer = event.getPointerId(actionIndex)
+       action = if (trackedPointerIDs[actionPointer] != -1) {
+-        if (trackedPointersIDsCount == 1) {
++        if (presentTrackedPointersCount == 1) {
+           MotionEvent.ACTION_UP
+         } else {
+           MotionEvent.ACTION_POINTER_UP

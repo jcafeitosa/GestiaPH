@@ -1,0 +1,8 @@
+# CodeQL configuration for GestiaPH.
+# apps/agent-runtime/upstream/ is vendored code from the OpenBot fork and is updated by
+# syncing the fork (see apps/agent-runtime/upstream/UPSTREAM.md). Its alerts are not fixed in
+# place, because that would diverge from the fork. Review of fork updates is owned by the CISO.
+# The adapter code outside this path is still scanned.
+name: gestiaph-codeql
+paths-ignore:
+  - apps/agent-runtime/upstream

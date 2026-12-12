@@ -35,6 +35,7 @@ jobs:
           languages: javascript-typescript
           build-mode: none
           queries: security-and-quality
+          config-file: .github/codeql/codeql-config.yml
 
       # Analyze only writes SARIF here; the upload happens in the upload job below.
       # Analyze can fail AFTER it exported the SARIF, when the installation API rate limit is hit during
@@ -206,3 +207,104 @@ jobs:
           (steps.semgrep-up-1.outcome == 'failure' && steps.semgrep-up-2.outcome != 'success')
         run: |
           echo "::warning title=SARIF upload failed::Code scanning did not receive results after retry. Scanner gates still applied; check the job logs and API rate limits."
+
+  upstream-scan:
+    # Non-blocking visibility for the vendored fork. Findings are published as SARIF and reviewed
+    # by the CISO; they do not gate merges (see apps/agent-runtime/upstream/UPSTREAM.md).
+    name: Upstream scan (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize CodeQL (upstream)
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-and-quality
+          config-file: .github/codeql/codeql-upstream-config.yml
+
+      - name: Analyze CodeQL (upstream)
+        uses: github/codeql-action/analyze@v4
+        continue-on-error: true
+        with:
+          category: upstream-codeql
+
+      - name: Semgrep (upstream, SARIF only)
+        continue-on-error: true
+        container:
+          image: semgrep/semgrep:latest
+        run: |
+          semgrep scan \
+            --config p/typescript \
+            --config p/security-audit \
+            --config p/secrets \
+            --sarif --output semgrep.sarif \
+            --metrics=off \
+            apps/agent-runtime/upstream
+
+      - name: Upload Semgrep SARIF (upstream)
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: upstream-semgrep
+
+  gitleaks-upstream:
+    # Blocking: any change under the vendored fork is scanned for secrets before merge.
+    # Scans only the files this change touches, with the exact-fingerprint allowlist.
+    name: Gitleaks (fork changes, blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks 8.30.1 (checksum verified)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o /tmp/gitleaks.tar.gz "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o /tmp/gitleaks_checksums.txt "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd /tmp && grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" gitleaks_checksums.txt | sha256sum -c -)
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan changed fork files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          path=apps/agent-runtime/upstream
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            changed=$(git ls-files -- "$path")
+          else
+            changed=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- "$path")
+          fi
+          if [ -z "$changed" ]; then
+            echo "No changes under $path"
+            exit 0
+          fi
+          # Copy only the changed files, keeping their paths, so fingerprints match .gitleaksignore.
+          rm -rf /tmp/fork-scan && mkdir -p /tmp/fork-scan
+          while IFS= read -r file; do
+            mkdir -p "/tmp/fork-scan/$(dirname "$file")"
+            cp "$file" "/tmp/fork-scan/$file"
+          done <<< "$changed"
+          # Scan from inside the copy so fingerprints are repo-relative, as in .gitleaksignore.
+          (cd /tmp/fork-scan && gitleaks dir . \
+            --gitleaks-ignore-path "$GITHUB_WORKSPACE/.gitleaksignore" \
+            --redact \
+            --no-banner \
+            --exit-code 1)

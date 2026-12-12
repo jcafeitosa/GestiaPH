@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+[[ ${GESTIAPH_HOSTED_HOST_ID:-} =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "GESTIAPH_HOSTED_HOST_ID is missing." >&2; exit 1; }
+[ -n "${GESTIAPH_HOSTED_CLAIM:-}" ] || { echo "GESTIAPH_HOSTED_CLAIM is missing." >&2; exit 1; }
+[[ $GESTIAPH_HOSTED_CLAIM =~ ^[A-Za-z0-9_-]+$ ]] || { echo "GESTIAPH_HOSTED_CLAIM is not valid." >&2; exit 1; }
+
+directory="$HOME/.config/gestiaph-hosted"
+mkdir -p "$directory"
+chmod 0700 "$directory"
+temporary=$(mktemp "$directory/env.XXXXXX")
+printf 'GESTIAPH_HOSTED_HOST_ID=%s\nGESTIAPH_HOSTED_CLAIM=%s\n' "$GESTIAPH_HOSTED_HOST_ID" "$GESTIAPH_HOSTED_CLAIM" >"$temporary"
+mv -f "$temporary" "$directory/env"

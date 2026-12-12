@@ -1,6 +1,9 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended"],
+  // Vendored fork: updates only via reviewed upstream sync (CISO policy), never by
+  // Renovate bumps on its 19 manifests.
+  ignorePaths: ["**/node_modules/**", "apps/agent-runtime/upstream/**"],
   timezone: "America/Sao_Paulo",
   schedule: ["before 6am on Monday"],
   labels: ["dependencies"],

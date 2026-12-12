@@ -1,0 +1,112 @@
+.chat-action-card :is(button, input, textarea):focus-visible {
+  outline: 0;
+}
+
+.chat-action-card .ui-button:focus-visible {
+  box-shadow: 0 0 0 1px var(--gestiaph-text-muted);
+}
+
+.chat-action-card.conversation-interaction-card {
+  min-width: min(100%, 320px);
+}
+
+.chat-action-card {
+  display: grid;
+  width: fit-content;
+  max-width: min(100%, 520px);
+  gap: var(--gestiaph-space-3);
+}
+
+.chat-action-card-header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--gestiaph-space-2);
+}
+
+.chat-action-card-icon {
+  display: inline-flex;
+  width: var(--gestiaph-control-md);
+  height: var(--gestiaph-control-md);
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--gestiaph-radius-pill);
+  background: var(--gestiaph-accent);
+  color: var(--gestiaph-text-on-accent);
+}
+
+.chat-action-card-icon svg {
+  width: var(--gestiaph-icon-md);
+  height: var(--gestiaph-icon-md);
+}
+
+.chat-action-card-heading {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-action-card-eyebrow {
+  color: var(--gestiaph-text-muted);
+  font-size: var(--gestiaph-text-sm);
+  line-height: var(--gestiaph-leading-sm);
+}
+
+.chat-action-card-title {
+  overflow: hidden;
+  margin: 0;
+  color: var(--gestiaph-text-primary);
+  font-size: var(--gestiaph-text-lg);
+  font-weight: var(--gestiaph-weight-medium);
+  line-height: var(--gestiaph-leading-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-action-card-open svg {
+  width: var(--gestiaph-icon-sm);
+  height: var(--gestiaph-icon-sm);
+}
+
+.chat-action-card-footer {
+  display: flex;
+  min-height: var(--gestiaph-leading-md);
+  align-items: center;
+  color: var(--gestiaph-text-muted);
+  font-size: var(--gestiaph-text-md);
+  line-height: var(--gestiaph-leading-md);
+}
+
+.chat-action-card-footer-empty {
+  min-height: 0;
+  margin-top: calc(-1 * var(--gestiaph-space-3));
+}
+
+.chat-action-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gestiaph-space-1-5);
+}
+
+.chat-action-card-status svg {
+  width: var(--gestiaph-icon-sm);
+  height: var(--gestiaph-icon-sm);
+}
+
+.chat-action-card-footer-action {
+  margin-inline-start: auto;
+}
+
+.chat-action-card-error {
+  color: var(--gestiaph-danger-text);
+}
+
+.chat-action-card-removed .chat-action-card-title {
+  color: var(--gestiaph-text-muted);
+  text-decoration: line-through;
+}
+
+:dir(rtl) .chat-action-card-open svg[class~="lucide-chevron-right"] {
+  transform: scaleX(-1);
+}

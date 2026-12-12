@@ -1,0 +1,9 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": [
+      "run.gestiaph.mobile.notifications.PushKeysModule",
+      "run.gestiaph.mobile.notifications.LiveUpdatesModule"
+    ]
+  }
+}
