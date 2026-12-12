@@ -923,6 +923,20 @@ export const pqrs = pgTable(
     routedTo: text("routed_to").notNull(),
     status: text("status").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    // Snapshots at radicado time (migration 0085). Provisional deadline values: see pqrs-policy.ts.
+    // User ids have no FK (dev-auth users are not in "user"; the history outlives accounts), as in approval_vote.
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    responseDaysBusiness: integer("response_days_business").notNull(),
+    dueAt: date("due_at", { mode: "string" }),
+    requesterUserId: text("requester_user_id"),
+    unitId: uuid("unit_id"),
+    assigneeUserId: text("assignee_user_id"),
+    answerText: text("answer_text"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    answeredByUserId: text("answered_by_user_id"),
+    escalationTarget: text("escalation_target"),
+    escalatedAt: timestamp("escalated_at", { withTimezone: true }),
+    escalatedByUserId: text("escalated_by_user_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -930,6 +944,29 @@ export const pqrs = pgTable(
     check("pqrs_radicado_number_check", sql`${t.radicadoNumber} > 0`),
     check("pqrs_routed_to_check", sql`${t.routedTo} in ('M5', 'M11', 'M21', 'M25', 'M33')`),
     check("pqrs_status_check", sql`${t.status} in ('open', 'in_progress', 'closed')`),
+    check("pqrs_response_days_business_check", sql`${t.responseDaysBusiness} >= 1`),
+    check(
+      "pqrs_answer_text_check",
+      sql`${t.answerText} is null or char_length(${t.answerText}) between 1 and 10000`,
+    ),
+    check(
+      "pqrs_answer_consistency_check",
+      sql`(${t.answerText} is null) = (${t.answeredAt} is null) and (${t.answeredAt} is null) = (${t.answeredByUserId} is null)`,
+    ),
+    check(
+      "pqrs_escalation_target_check",
+      sql`${t.escalationTarget} is null or ${t.escalationTarget} in ('M11', 'M21', 'M25', 'M33')`,
+    ),
+    check(
+      "pqrs_escalation_consistency_check",
+      sql`(${t.escalationTarget} is null) = (${t.escalatedAt} is null) and (${t.escalatedAt} is null) = (${t.escalatedByUserId} is null)`,
+    ),
+    foreignKey({
+      name: "pqrs_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
+    index("pqrs_coproperty_requester_idx").on(t.copropertyId, t.requesterUserId),
     copropertyIsolation("pqrs_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1401,5 +1438,42 @@ export const wifiEventCredential = pgTable(
     check("wifi_event_credential_guests_check", sql`${t.maxGuests} between 1 and 5000`),
     check("wifi_event_credential_window_check", sql`${t.validUntil} > ${t.validFrom}`),
     copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// ---- M5 PQRS history (docs/specs/modulos/M5-pqrs.md, M5-3; migration 0085) -------------------------
+// Append-only: the app role has SELECT and INSERT only, and migration 0085 blocks UPDATE and DELETE for every role.
+// Write rows only through apps/api/src/modules/operations/store.ts inside withTenantContext.
+export const pqrsEvent = pgTable(
+  "pqrs_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    pqrsId: text("pqrs_id").notNull(),
+    kind: text("kind").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status"),
+    actorUserId: text("actor_user_id").notNull(),
+    detail: jsonb("detail").notNull().default({}),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "pqrs_event_pqrs_fk",
+      columns: [t.copropertyId, t.pqrsId],
+      foreignColumns: [pqrs.copropertyId, pqrs.id],
+    }).onDelete("restrict"),
+    index("pqrs_event_case_idx").on(t.copropertyId, t.pqrsId, t.seq),
+    check(
+      "pqrs_event_kind_check",
+      sql`${t.kind} in ('created', 'status_changed', 'assigned', 'escalated', 'answered')`,
+    ),
+    check(
+      "pqrs_event_status_check",
+      sql`(${t.fromStatus} is null or ${t.fromStatus} in ('open', 'in_progress', 'closed')) and (${t.toStatus} is null or ${t.toStatus} in ('open', 'in_progress', 'closed'))`,
+    ),
+    check("pqrs_event_detail_check", sql`jsonb_typeof(${t.detail}) = 'object'`),
+    copropertyIsolation("pqrs_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

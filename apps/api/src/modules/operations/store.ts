@@ -4,9 +4,11 @@ import {
   commonArea,
   coproperties,
   eventStore,
+  memberships,
   obligation,
   parcel,
   pqrs,
+  pqrsEvent,
   reservation,
   sacTicket,
   securityIncident,
@@ -22,6 +24,12 @@ import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenan
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitIdsOfUserIn } from "../directorio/service.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
+import {
+  dueDateForCase,
+  type EscalationTarget,
+  pqrsCaseEscalatedPayload,
+  provisionalResponseDays,
+} from "./pqrs-policy.ts";
 import {
   checkActiveLimit,
   checkAnticipation,
@@ -50,6 +58,25 @@ export type PqrsRecord = {
   routed_to: "M5" | "M11" | "M21" | "M25" | "M33";
   status: PqrsStatus;
   created_at: string;
+  unit_id: string | null;
+  assignee_user_id: string | null;
+  answer_text: string | null;
+  answered_at: string | null;
+  escalation_target: EscalationTarget | null;
+  escalated_at: string | null;
+};
+
+/** Case plus the requester link, for the per-case read rule (canReadPqrs). The requester is never sent to clients. */
+export type PqrsAccessRow = { record: PqrsRecord; requesterUserId: string | null };
+
+export type PqrsEventRecord = {
+  id: string;
+  kind: "created" | "status_changed" | "assigned" | "escalated" | "answered";
+  from_status: PqrsStatus | null;
+  to_status: PqrsStatus | null;
+  actor_user_id: string;
+  detail: Record<string, unknown>;
+  occurred_at: string;
 };
 
 export type CommonArea = {
@@ -174,6 +201,24 @@ function toPqrs(row: typeof pqrs.$inferSelect): PqrsRecord {
     routed_to: row.routedTo as PqrsRecord["routed_to"],
     status: row.status as PqrsRecord["status"],
     created_at: iso(row.createdAt),
+    unit_id: row.unitId,
+    assignee_user_id: row.assigneeUserId,
+    answer_text: row.answerText,
+    answered_at: row.answeredAt ? iso(row.answeredAt) : null,
+    escalation_target: row.escalationTarget as EscalationTarget | null,
+    escalated_at: row.escalatedAt ? iso(row.escalatedAt) : null,
+  };
+}
+
+function toPqrsEvent(row: typeof pqrsEvent.$inferSelect): PqrsEventRecord {
+  return {
+    id: row.id,
+    kind: row.kind as PqrsEventRecord["kind"],
+    from_status: row.fromStatus as PqrsStatus | null,
+    to_status: row.toStatus as PqrsStatus | null,
+    actor_user_id: row.actorUserId,
+    detail: row.detail as Record<string, unknown>,
+    occurred_at: iso(row.occurredAt),
   };
 }
 
@@ -260,18 +305,43 @@ export function listObligations(ctx: TenantContext): Promise<ObligationRecord[]>
   );
 }
 
-export function listPqrs(ctx: TenantContext): Promise<PqrsRecord[]> {
-  return withTenantContext(ctx, async (tx) =>
-    (await tx.select().from(pqrs).where(eq(pqrs.copropertyId, ctx.copropertyId)).orderBy(pqrs.id)).map(toPqrs),
-  );
+export type ListPqrsOptions = {
+  /** Residente and copropietario: only the cases this user radicated (D-4). Omit for the whole coproperty. */
+  requesterUserId?: string;
+};
+
+export function listPqrs(ctx: TenantContext, options: ListPqrsOptions = {}): Promise<PqrsRecord[]> {
+  return withTenantContext(ctx, async (tx) => {
+    const where =
+      options.requesterUserId === undefined
+        ? eq(pqrs.copropertyId, ctx.copropertyId)
+        : and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.requesterUserId, options.requesterUserId));
+    return (await tx.select().from(pqrs).where(where).orderBy(pqrs.id)).map(toPqrs);
+  });
 }
 
+export type CreatePqrsOptions = {
+  requesterUserId?: string | null;
+  unitId?: string | null;
+  /** Instant of radicado. Injected by tests; production passes the request time. */
+  receivedAt?: Date;
+};
+
+/**
+ * Radicates a case under the per-coproperty advisory lock. Snapshots the provisional response days and the business-day
+ * due date (pqrs-policy.ts) and writes the `created` history row in the same transaction.
+ */
 export function createPqrs(
   ctx: TenantContext,
   subject: string,
   typeCode: string,
   routedTo: PqrsRecord["routed_to"],
+  options: CreatePqrsOptions = {},
 ): Promise<PqrsRecord> {
+  const receivedAt = options.receivedAt ?? new Date();
+  const responseDaysBusiness = provisionalResponseDays(typeCode);
+  const due = dueDateForCase({ receivedAt, responseDaysBusiness });
+  const dueAt = due.ok ? due.dueDate : null;
   return withTenantContext(ctx, async (tx) => {
     // Serializes radicado assignment per coproperty; the unique (coproperty_id, radicado_number) is the backstop.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pqrs:${ctx.copropertyId}`}, 0))`);
@@ -282,21 +352,92 @@ export function createPqrs(
     const radicadoNumber = (last?.max ?? 0) + 1;
     const [row] = await tx
       .insert(pqrs)
-      .values({ copropertyId: ctx.copropertyId, radicadoNumber, subject, typeCode, routedTo, status: "open" })
+      .values({
+        copropertyId: ctx.copropertyId,
+        radicadoNumber,
+        subject,
+        typeCode,
+        routedTo,
+        status: "open",
+        receivedAt,
+        responseDaysBusiness,
+        dueAt,
+        requesterUserId: options.requesterUserId ?? null,
+        unitId: options.unitId ?? null,
+      })
       .returning();
     if (!row) throw new Error("insert returned no row");
+    await appendPqrsEvent(tx, {
+      copropertyId: ctx.copropertyId,
+      pqrsId: row.id,
+      kind: "created",
+      actorUserId: ctx.userId,
+      toStatus: "open",
+      detail: { routed_to: routedTo, type_code: typeCode },
+    });
     return toPqrs(row);
   });
 }
 
-export function getPqrs(ctx: TenantContext, id: string): Promise<PqrsRecord | null> {
+/** Reads one case with its requester link, for the handler's per-case rule. */
+export function getPqrsAccess(ctx: TenantContext, id: string): Promise<PqrsAccessRow | null> {
   return withTenantContext(ctx, async (tx) => {
     const [row] = await tx
       .select()
       .from(pqrs)
       .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)));
-    return row ? toPqrs(row) : null;
+    return row ? { record: toPqrs(row), requesterUserId: row.requesterUserId } : null;
   });
+}
+
+export function getPqrs(ctx: TenantContext, id: string): Promise<PqrsRecord | null> {
+  return getPqrsAccess(ctx, id).then((found) => found?.record ?? null);
+}
+
+/** History of one case, oldest first. */
+export function listPqrsEvents(ctx: TenantContext, id: string): Promise<PqrsEventRecord[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(pqrsEvent)
+        .where(and(eq(pqrsEvent.copropertyId, ctx.copropertyId), eq(pqrsEvent.pqrsId, id)))
+        .orderBy(pqrsEvent.seq)
+    ).map(toPqrsEvent),
+  );
+}
+
+async function appendPqrsEvent(
+  tx: DbTx,
+  input: {
+    copropertyId: string;
+    pqrsId: string;
+    kind: PqrsEventRecord["kind"];
+    actorUserId: string;
+    fromStatus?: PqrsStatus | null;
+    toStatus?: PqrsStatus | null;
+    detail?: Record<string, unknown>;
+  },
+): Promise<void> {
+  await tx.insert(pqrsEvent).values({
+    copropertyId: input.copropertyId,
+    pqrsId: input.pqrsId,
+    kind: input.kind,
+    actorUserId: input.actorUserId,
+    fromStatus: input.fromStatus ?? null,
+    toStatus: input.toStatus ?? null,
+    // Cast through text: a bare ::jsonb cast on a bun SQL string parameter stores a JSON scalar, not an object (see event-store.ts).
+    detail: sql`${JSON.stringify(input.detail ?? {})}::text::jsonb`,
+  });
+}
+
+/** Stream version before an append (same rule as the livekit and security handlers). */
+async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
+  const [row] = await tx
+    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
+    .from(eventStore)
+    .where(eq(eventStore.streamId, streamId));
+  return Number(row?.max ?? 0);
 }
 
 export type PqrsStatusChangeResult =
@@ -304,7 +445,7 @@ export type PqrsStatusChangeResult =
   | { ok: false; code: "not_found" }
   | { ok: false; code: "invalid_transition"; from: PqrsStatus };
 
-/** Locks the case row, checks the transition rule, then updates the status in the same transaction. */
+/** Locks the case row, checks the transition rule, then updates the status and writes the history row. */
 export function changePqrsStatus(
   ctx: TenantContext,
   id: string,
@@ -325,6 +466,151 @@ export function changePqrsStatus(
       .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
       .returning();
     if (!row) throw new Error("update returned no row");
+    await appendPqrsEvent(tx, {
+      copropertyId: ctx.copropertyId,
+      pqrsId: id,
+      kind: "status_changed",
+      actorUserId: ctx.userId,
+      fromStatus: from,
+      toStatus,
+    });
+    return { ok: true, pqrs: toPqrs(row) };
+  });
+}
+
+export type PqrsCaseResult =
+  | { ok: true; pqrs: PqrsRecord }
+  | { ok: false; code: "not_found" | "closed" | "already_escalated" | "assignee_not_eligible" };
+
+/** Assigns a case to a staff or admin_ph member of the same coproperty. Closed cases are not reassigned. */
+export function assignPqrs(ctx: TenantContext, id: string, assigneeUserId: string): Promise<PqrsCaseResult> {
+  return withTenantContext(ctx, async (tx): Promise<PqrsCaseResult> => {
+    const [current] = await tx
+      .select()
+      .from(pqrs)
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    if (current.status === "closed") return { ok: false, code: "closed" };
+    const [member] = await tx
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.copropertyId, ctx.copropertyId),
+          eq(memberships.userId, assigneeUserId),
+          sql`${memberships.roles} && array['staff', 'admin_ph']::text[]`,
+        ),
+      );
+    if (!member) return { ok: false, code: "assignee_not_eligible" };
+    const [row] = await tx
+      .update(pqrs)
+      .set({ assigneeUserId })
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    await appendPqrsEvent(tx, {
+      copropertyId: ctx.copropertyId,
+      pqrsId: id,
+      kind: "assigned",
+      actorUserId: ctx.userId,
+      detail: { assignee_user_id: assigneeUserId },
+    });
+    return { ok: true, pqrs: toPqrs(row) };
+  });
+}
+
+/**
+ * Records the final answer and closes the case in one transaction. The caller has already checked the author with
+ * canAuthorFinalResponse (human admin_ph only, D-12).
+ */
+export function answerPqrs(ctx: TenantContext, id: string, answerText: string): Promise<PqrsCaseResult> {
+  return withTenantContext(ctx, async (tx): Promise<PqrsCaseResult> => {
+    const [current] = await tx
+      .select()
+      .from(pqrs)
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    if (!canTransitionPqrs(current.status as PqrsStatus, "closed")) return { ok: false, code: "closed" };
+    const [row] = await tx
+      .update(pqrs)
+      .set({ answerText, answeredAt: new Date(), answeredByUserId: ctx.userId, status: "closed" })
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    await appendPqrsEvent(tx, {
+      copropertyId: ctx.copropertyId,
+      pqrsId: id,
+      kind: "answered",
+      actorUserId: ctx.userId,
+    });
+    await appendPqrsEvent(tx, {
+      copropertyId: ctx.copropertyId,
+      pqrsId: id,
+      kind: "status_changed",
+      actorUserId: ctx.userId,
+      fromStatus: current.status as PqrsStatus,
+      toStatus: "closed",
+    });
+    return { ok: true, pqrs: toPqrs(row) };
+  });
+}
+
+/**
+ * Escalates a case to another module (D-1, D-2: the case keeps its M5 radicado). Writes the history row and the
+ * `pqrs.case.escalated.v1` event into event_store in the same transaction. One escalation per case.
+ */
+export function escalatePqrs(
+  ctx: TenantContext,
+  id: string,
+  target: EscalationTarget,
+  occurredAt: Date = new Date(),
+): Promise<PqrsCaseResult> {
+  return withTenantContext(ctx, async (tx): Promise<PqrsCaseResult> => {
+    const [current] = await tx
+      .select()
+      .from(pqrs)
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    if (current.status === "closed") return { ok: false, code: "closed" };
+    if (current.escalationTarget) return { ok: false, code: "already_escalated" };
+    const [row] = await tx
+      .update(pqrs)
+      .set({ escalationTarget: target, escalatedAt: occurredAt, escalatedByUserId: ctx.userId })
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    await appendPqrsEvent(tx, {
+      copropertyId: ctx.copropertyId,
+      pqrsId: id,
+      kind: "escalated",
+      actorUserId: ctx.userId,
+      detail: { target_module: target },
+    });
+    const streamId = `pqrs:${id}`;
+    await appendEvents(tx, {
+      copropertyId: ctx.copropertyId,
+      // pqrs has no country column; the M5 rules (pqrs-policy.ts) are the Colombian package, as in security/alert-handlers.
+      countryCode: "CO",
+      streamId,
+      expectedVersion: await currentStreamVersion(tx, streamId),
+      events: [
+        {
+          type: "pqrs.case.escalated.v1",
+          payload: pqrsCaseEscalatedPayload({
+            pqrsId: id,
+            copropertyId: ctx.copropertyId,
+            radicadoNumber: current.radicadoNumber,
+            targetModule: target,
+            actorUserId: ctx.userId,
+            occurredAt,
+          }),
+          actorUserId: ctx.userId,
+        },
+      ],
+    });
     return { ok: true, pqrs: toPqrs(row) };
   });
 }
@@ -743,6 +1029,8 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     routedTo: row.route,
     status: row.status,
     createdAt: fixtureSlot(-row.offsetDays, 17, now),
+    receivedAt: fixtureSlot(-row.offsetDays, 17, now),
+    responseDaysBusiness: 15,
   }));
   await tx.insert(pqrs).values(pqrsRows).onConflictDoNothing();
 
@@ -858,14 +1146,19 @@ export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt
 export async function resetOperationsFixtures(): Promise<void> {
   const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
+    // pqrs_event is append-only (migration 0085). The reset is a test fixture, so the trigger is off for this
+    // transaction only; the app role never reaches this code (it has no DELETE grant).
+    await tx.execute(sql`alter table pqrs_event disable trigger pqrs_event_immutable`);
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+    for (const table of [reservation, commonArea, pqrsEvent, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
     // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+    await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await tx.execute(sql`alter table pqrs_event enable trigger pqrs_event_immutable`);
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     // The fixtures keep ids 1..count, so the first free id is count + 1. `is_called` must be true:
     // with false, nextval returns the value just set and hands back an existing fixture id.
