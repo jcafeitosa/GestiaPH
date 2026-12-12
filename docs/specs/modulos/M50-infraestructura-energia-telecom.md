@@ -1,4 +1,14 @@
+---
+modulo: M50
+estado: planejado
+completude: 3
+dono: DB
+prioridade: P3
+---
+
 # M50 Infraestructura, energía y telecom (antenas, eletropostos, solar): spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 3% · P3 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; provisória pendente de decisão D-R1/D-J. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de infraestrutura, energia ou telecom existe no repo (seção 9).
 Status de preparação: `bloqueado` (bloqueado por G-TENANT, G-FISC, G-PAY, G-LEGAL-OPS, D-R1 a D-R3, D-M50-1 a D-M50-9 e pareceres do asesor de Colômbia (Q-1 a Q-8)).

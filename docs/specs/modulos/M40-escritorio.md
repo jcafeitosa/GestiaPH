@@ -1,4 +1,14 @@
+---
+modulo: M40
+estado: planejado
+completude: 3
+dono: SEG
+prioridade: P3
+---
+
 # M40 Cliente de escritorio (GestiaPH Escritorio): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 3% · P3 · dono SEG — [índice único de módulos](../../modulos/README.md). `apps/desktop/` não existe; spec-only. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. `apps/desktop/` não existe (`find apps -iname "*desktop*"` vazio). `apps/` contém `api`, `marketing` e `web`. Sem tela de login desktop: `DesktopLoginPage` não existe em `apps/web/src/pages/`.
 Status de preparação: `bloqueado` (G-DESKTOP-CLIENT, G-DESKTOP-NIGHTLY-SYNC e G-AGENT-OS abertos; G-IA em progresso ou aberto; D-1 a D-7 e D-9 a D-12 pendentes; D-8 aceita).

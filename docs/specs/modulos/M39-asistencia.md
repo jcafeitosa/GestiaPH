@@ -1,4 +1,14 @@
+---
+modulo: M39
+estado: planejado
+completude: 12
+dono: SEG
+prioridade: P1
+---
+
 # M39 Asistencia laboral (marcación de ponto): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 12% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). Auditoria: contrato+regras, sem tabela. Pós-auditoria: migration 0106 (time entries) mergeada; % a re-auditar. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 

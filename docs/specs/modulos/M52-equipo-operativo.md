@@ -1,4 +1,14 @@
+---
+modulo: M52
+estado: parcial
+completude: 30
+dono: DB
+prioridade: P1
+---
+
 # M52 Equipo operativo y administrativo del conjunto: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 30% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Staff core 0101 + seed demo do catálogo; tenant real nasce sem catálogo (backfill #686); sem criar equipes/cargos por API. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
