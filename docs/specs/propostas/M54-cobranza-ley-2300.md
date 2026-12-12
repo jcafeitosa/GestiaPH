@@ -1,4 +1,14 @@
+---
+modulo: M54
+estado: dominio
+completude: 15
+dono: DB
+prioridade: P1
+---
+
 # M54 Cobranza compatible con Ley 2300: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `dominio` · 15% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Domínio de janelas/frequência; sem envio (depende M74) nem registro de contactos ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); decisões D-1 a D-4 de asesor seguem abertas.
 Estado de evidência: `spec-only`.

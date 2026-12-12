@@ -1,4 +1,14 @@
+---
+modulo: M28
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M28 Directorio de administradoras licenciadas: spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhum código. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de directorio existe no repo (seção 9).
 Status de preparação: `bloqueado` (G-MARKETPLACE, G-LEGAL-MSA, G-LEGAL-MKT, G-TENANT e G-ADS em `abierto`; D-1 e D-10 resolvidas por D-O3; demais D-n pendentes).

@@ -1,4 +1,14 @@
+---
+modulo: M63
+estado: parcial
+completude: 60
+dono: ARQ
+prioridade: P1
+---
+
 # M63 Operaciones de plataforma (L0): especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 60% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Incident/flag/change/job_run (0044) FORCE RLS; flags sem consumo evidenciado; sem tela ops. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: implementação parcial comprovada no backend e na UI; há operações de escrita para incidentes, flags e retry, mas faltam consultas para incidentes/timeline e catálogo de flags. Não equivale a conclusão do escopo completo.
 Status de preparação: `bloqueado` por G-OBS-DASHBOARD e G-PLATFORM-ADMIN; G-TENANT consta como `cumplido` na matriz canônica (`docs/programa/critico-consolidado.md`, linhas 15 e 21), mas o estado da etapa 1/G-TENANT não equivale a B-prime nem a GO de produção. Isto não declara prontidão nem autorização.

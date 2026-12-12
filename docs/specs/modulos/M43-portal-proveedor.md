@@ -1,4 +1,14 @@
+---
+modulo: M43
+estado: parcial
+completude: 70
+dono: SEG
+prioridade: P1
+---
+
 # M43 Portal del proveedor: cotizaciones y licitación
+
+> **Estado auditado (2026-12-12):** `parcial` · 70% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). Real: 8 tabelas (0092), selo, RLS restritiva, 6 rotas; telas parciais. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 

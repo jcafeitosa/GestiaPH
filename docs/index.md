@@ -14,7 +14,14 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 - [Graphify](graphify/README.md)
 
+## Por audiência (cliente e implantação)
+
+- [Implantar um cliente](implantacion/README.md) · [Demo: seed e usuários](demo/seed-y-usuarios.md) · [Guion de demo](demo/guion-demo.md)
+- Manuais por persona: [administração](cliente/personas/administracion.md) · [portería](cliente/personas/porteria.md) · [residente](cliente/personas/residente.md) · [consejo](cliente/personas/consejo.md) · [contador/revisor](cliente/personas/contador-revisor.md)
+
 ## Módulos e specs
+
+- [Índice único de módulos M1–M75 — estado e completude (auditoria 2026-12)](modulos/README.md)
 
 - [propostas de spec M54 a M58](specs/propostas/README.md)
 - [Módulo personal y colaboradores](product/modulo-personal-colaboradores.md)

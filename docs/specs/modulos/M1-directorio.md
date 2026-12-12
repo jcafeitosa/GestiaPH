@@ -1,4 +1,14 @@
+---
+modulo: M1
+estado: parcial
+completude: 70
+dono: SD
+prioridade: P0
+---
+
 # M1 Directorio y onboarding: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 70% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Unidades/personas/coeficientes/import reais; falta vínculo persona-unidad por API, export e leitura do próprio copropietario. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 

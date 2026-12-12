@@ -1,4 +1,6 @@
-# Catálogo master de módulos (M1–M53, sem M41)
+# Catálogo master de módulos (M1–M75, sem M41)
+
+> Estado/completude por módulo: [índice único de módulos](../modulos/README.md) (auditoria 2026-12). Este catálogo registra ID, nome e escopo; não duplicar estado aqui.
 
 
 Priorización alinhada à **soma** competitiva ([posicionamento](../product/posicionamento-soma-competidores.md), **U1–U55**) e diferenciais D1–D12. **Cobertura 100 % competidores:** [cobertura-100-concorrentes.md](../product/cobertura-100-concorrentes.md). **Áreas operación conjunto:** [indice-modulos-gestion-conjunto.md](../product/indice-modulos-gestion-conjunto.md).
@@ -78,9 +80,9 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 | **M69** | Intranet del residente por copropiedad | Home autenticada por copropiedad: novedades, utilidades, agenda, transparencia, notificaciones, prestadores verificados, clasificados (área exclusiva de inmuebles e objetos/servicios según reglamento), cursos (LMS-lite con trilhas de afiliados Coursera e Udemy), centro documental y IA con fontes. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M69-intranet-residente.md) | — | P2 | E6 ext. | G-INTRANET, G-REGLAMENTO-REGLAS, G-CLASIFICADOS, G-TENANT, G-MARKETPLACE, G-IA |
 | **M70** | Gestión de Wi-Fi en áreas comunes | Wi-Fi de áreas comunes con MikroTik y UniFi: credenciales de residentes en RADIUS con hash, convidado `gest` con senha diária determinística (rotação à meia-noite local), limites de banda e tempo, SSIDs por área (M67), métricas e privacidade de MAC/IP. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M70-wifi-areas-comunes.md) | — | P2 | E4 ext. | G-WIFI-RADIUS, G-WIFI-CONVIDADO, G-WIFI-LOGS, G-TENANT |
 | **M71** | Seguridad por vídeo y control de acceso en el edge | Frigate + MediaMTX por copropiedad, eventos, snapshots e clipes sob demanda. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M71-seguridad-video-frigate-mediamtx.md) | — | P2 | E5 ext. | G-DPA-VIDEO, G-LPR-LEGAL, G-TENANT |
-| **M72** | Control de trabajadores por unidad | Control de trabajadores (empleados domésticos, contratistas) por unidad. Dona: F2. Spec em preparo. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | — | — | P2 | E1 ext. | G-TENANT |
-| **M73** | Eventos de dominio (event store, relay y registro de eventos) | Catálogo de eventos con nombre de 4 segmentos + `.vN`, relay del outbox con entrega at-least-once, DLQ y contrato para proyectores. **En redacción por el CTO (ADR-034); sin spec aún** | — | — | P1 | E2 ext. | G-TENANT |
-| **M74** | Notificaciones | Entrega de alertas y avisos por canal (push, correo, WhatsApp) sobre el catálogo M73. **En redacción por el CTO (ADR-034); sin spec aún** | — | — | P1 | E5 ext. | G-TENANT |
+| **M72** | Control de trabajadores por unidad | Control de trabajadores (empleados domésticos, contratistas) por unidad. Dona: F2. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)**; stub honesto publicado na auditoria 2026-12 | [spec (stub)](../specs/modulos/M72-trabajadores-por-unidad.md) | — | P2 | E1 ext. | G-TENANT |
+| **M73** | Eventos de dominio (event store, relay y registro de eventos) | Catálogo de eventos con nombre de 4 segmentos + `.vN`, relay del outbox con entrega at-least-once, DLQ y contrato para proyectores. Spec reverse publicada na auditoria 2026-12 (ADR-034 citado inexistente) | [spec](../specs/modulos/M73-eventos-dominio.md) | API/worker | P0 | E2 ext. | G-TENANT |
+| **M74** | Notificaciones | Entrega de alertas y avisos por canal (push, correo, WhatsApp) sobre el catálogo M73. **Gargalo**; WhatsApp via Baileys não oficial (D6, Julio 2026-12-12); spec publicada na auditoria 2026-12 | [spec](../specs/modulos/M74-notificaciones.md) | Todos | P0 | E5 ext. | G-TENANT |
 | **M75** | Visión 360: analytics, benchmarks y predicción | Métricas de todos los módulos con tendencias, comparativo de cartera (administradora), benchmark opt-in, previsiones y alertas tempranas; IA solo narra. Regla D-4: [DoD de eventos analíticos](../sop/dod-modulos-eventos-analiticos.md). **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M75-vision-360-analytics-prediccion.md) | — | P1 | E5 ext. | G-TENANT, G-OBS-DASHBOARD, G-IA, G-DPA-ANALYTICS (nuevo, propuesto) |
 
 **Ecosistema:** [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md) (M27–M30).
@@ -245,8 +247,8 @@ Integrações técnicas usam **INT-\*** (ata [G0-1](acta-g0-1-renumeracion-catal
 | **INT-PAY** | Wompi (titular por copropiedad) e pasarela (checkout y settlement) | D1 | E3 | G-PAY |
 | **INT-DIAN** | Aliado PT DIAN (sandbox→prod) | D2 | E4 | G-FISC |
 | **INT-WA** | WhatsApp / comunicaciones transaccionales | D3 | E1–E2 | G-OPS |
-| **INT-M25** | Edge acceso en conjunto | D4 | E2 | G-HW-OEM |
-| **INT-M26** | MQTT producción — ACL y datos | D5 | E2 | G-HW-OEM |
+| **INT-EDGE** | Edge acceso en conjunto | D4 | E2 | G-HW-OEM |
+| **INT-MQTT** | MQTT producción — ACL y datos | D5 | E2 | G-HW-OEM |
 
 Detalhe técnico futuro: ADR-002 (pagos), ADR-004 (OEM/MQTT) quando versionados no repo principal.
 
@@ -276,3 +278,7 @@ Módulos do contexto **plataforma** (operação da própria GestiaPH). Ecossiste
 | **M61** | Ventas y CRM L0 | Leads B2B, pipeline, propuestas, handoff a onboarding | [spec](../specs/modulos/M61-ventas-crm-l0.md) | `/plataforma/ventas` |
 | **M62** | Onboarding de clientes L0 | Provisionamiento de administradora o conjunto y checklist de go-live | [spec](../specs/modulos/M62-onboarding-clientes-l0.md) | `/plataforma/provisionamiento` |
 | **M63** | Operaciones de plataforma L0 | Salud por servicio, incidentes, feature flags, jobs | [spec](../specs/modulos/M63-operaciones-plataforma-l0.md) | `/plataforma/operaciones` |
+| **M64** | Barramento agentes | Registro/identidade/mandato de agentes sobre M42. **Bloqueado D-1…D-8** | [spec](../specs/modulos/M64-barramento-agentes.md) | — | P2 | E5 | G-AGENT-OS, G-IA |
+| **M65** | LiveKit tempo real | Tokens, salas, walkie, gravação com consentimento, webhooks | [spec](../specs/modulos/M65-comunicacion-tiempo-real-livekit.md) | Web intercom | P1 | E6 ext. | — |
+| **M67** | Tipologias/modelo espacial | Árvore espacial, unit_kind, wizard de configuração (sem alias M62). **Proposta com código mergeado, sem debate/`pronto`** | [proposta](../specs/propostas/M67-tipologias-copropiedad-modelo-flexivel.md) | — | P1 | E1 ext. | — |
+| **M68** | Sensores fixos | Catálogo sensor×módulo via MQTT/edge. **Proposta** | [proposta](../specs/propostas/M68-catalogo-sensores-fijos.md) | — | P3 | E5 ext. | G-DPA-SENSORES |

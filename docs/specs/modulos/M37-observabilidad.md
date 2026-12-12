@@ -1,4 +1,14 @@
+---
+modulo: M37
+estado: parcial
+completude: 30
+dono: SEG
+prioridade: P1
+---
+
 # M37 — Auditoría de uso, observabilidad y dashboards
+
+> **Estado auditado (2026-12-12):** `parcial` · 30% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). RED/health/redação reais; uso de dashboard e shell de observabilidade só spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidência:** `spec-only` (há `GET /health` e log de boot; nenhum evento de uso de dashboard, nenhuma métrica, nenhum shell de observabilidade).
 - **Estado de preparação:** `bloqueado` (G-OBS-DASHBOARD `abierto`; G-PLATFORM-ADMIN `abierto`; D-1, D-3, D-4 e D-6 a D-8 pendentes).

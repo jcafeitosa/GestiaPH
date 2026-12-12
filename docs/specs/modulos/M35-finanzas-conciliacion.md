@@ -1,4 +1,14 @@
+---
+modulo: M35
+estado: dominio
+completude: 22
+dono: SEG
+prioridade: P1
+---
+
 # M35 — Finanzas y conciliación multicapa
+
+> **Estado auditado (2026-12-12):** `dominio` · 22% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). Motor puro testado + rota 501; sem tabela, importação ou match real. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidência:** `fixture` (`GET /v1/finance/month-close` devolve snapshot fixo ou tudo `false`; sem importação, sem match, sem cierre real).
 - **Estado de preparação:** `bloqueado` (G-FISC `abierto`; G-PAY `abierto`; D-1, D-2, D-5 e D-7 a D-10 pendentes).

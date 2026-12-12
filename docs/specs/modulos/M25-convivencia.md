@@ -1,4 +1,15 @@
+---
+modulo: M25
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 Status de evidência: `spec-only`. Nenhum código de convivência (manual, expediente, comparendo, sanção, comité) existe em `apps/` ou `packages/` (ver seção 9). O único vínculo real é o roteamento `PQRS-DEN` → `M25`.
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Só roteamento PQRS-DEN→M25 na main; due-process no draft #232. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
 Status de preparação: `bloqueado` (G-LEGAL-OPS, G-TENANT e G-LEGAL-PQRS `abierto` por D-O3(2); decisões D-1 a D-14 abertas; ver seção 2).
 Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`; `country_code` em toda entidade com regra ou valor de jurisdição. A plataforma deve funcionar em qualquer país da América Latina por pacote de país; Brasil fora do sistema (D-O1).
 Identificador: M25 = Convivencia y sanciones, conforme a [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (aceita pelo CEO em 2026-12-08). O catálogo ainda usa M25 para Edge de acceso no plano de integrações (ver D-1).

@@ -1,4 +1,14 @@
+---
+modulo: M44
+estado: parcial
+completude: 40
+dono: SEG
+prioridade: P2
+---
+
 # M44 Calendario de obligaciones regulatorias
+
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Lista+range reais (`obligation` RLS); CRUD e lembretes (M6/M38) só spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
