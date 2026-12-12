@@ -1,4 +1,15 @@
+---
+modulo: M65
+estado: parcial
+completude: 60
+dono: ARQ
+prioridade: P1
+---
+
 # M65 Comunicación en tiempo real (LiveKit): especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 60% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Tokens/salas/walkie/gravação/webhooks reais; spec diz webhooks/gravação pendentes (já existem); sem push de chamada (M74). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> Push de chamada recebida depende do M74 (FCM/APNs zerados na auditoria).
 
 Status de evidência: `parcial`. Slices 1 y 1b (PRs #128, #130 y el PR de intercom residente): `POST /v1/calls/token` con validación de `kind` y `resource_id`, unidad resuelta bajo RLS, membresía activa de unidad para el lado residente, evento `call.token.issued.v1` en event_store, vínculo `person.user_id` (migración 0033) al aceptar invitación, y página `/intercomunicador/:unitId` con componentes React de LiveKit y shadcn. Webhooks y grabación siguen pendientes.
 Status de preparación: `parcial`. Plataforma decidida en [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md) (`proposed`). Gates de seguridad abajo son obligatorios antes de cualquier merge a producción.

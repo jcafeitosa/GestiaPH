@@ -1,4 +1,15 @@
+---
+modulo: M67
+estado: parcial
+completude: 35
+dono: ARQ
+prioridade: P1
+---
+
 # M67 Tipologias de copropiedad, catálogo, gap analysis y modelo espacial configurable
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). `space_node` (0037), `unit_kind` (0040/0107), `modules/spatial/`; spec diz spec-only; sem wizard/tela; código sem debate/`pronto`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate de 15 papéis/`pronto` (esteira invertida registrada); continua proposta até o debate. M62 = onboarding L0; alias removido.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`. Debate de 15 papéis pendente (seção 11).
 Estado de evidência: `spec-only`.

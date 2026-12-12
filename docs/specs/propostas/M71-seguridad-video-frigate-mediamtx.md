@@ -1,4 +1,15 @@
+---
+modulo: M71
+estado: parcial
+completude: 35
+dono: ARQ
+prioridade: P2
+---
+
 # M71 Seguridad por vídeo y control de acceso en el edge (proposta)
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Pairing/ingest edge + tabelas (0051/0087); sem UI de câmeras, clipes, LPR ou runbook de instalação. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate. Alertas dependem do M74.
 
 Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes e pareceres jurídicos marcados.
 Estado de evidência: `spec-only`. Já existe em `main`: regras de câmera para LiveKit Ingress (`apps/api/src/cctv/camera-rules.ts`, PR #174) e tabela de incidentes M21 (`security_incident`, RLS por `coproperty_id`).
