@@ -2732,7 +2732,7 @@ export const timeEntries = pgTable(
       columns: [t.copropertyId, t.correctionOf],
       foreignColumns: [t.copropertyId, t.id],
     }).onDelete("restrict"),
-    // Rule C (#634): new policies are born TO gestiaph_app, not via copropertyIsolation (still TO public until #634).
+    // Rule C (#634): born TO gestiaph_app, like copropertyIsolation (helper already emits TO gestiaph_app since 0108).
     pgPolicy("time_entry_tenant_isolation", {
       as: "permissive",
       for: "all",

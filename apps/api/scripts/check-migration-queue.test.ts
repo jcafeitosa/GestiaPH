@@ -102,7 +102,7 @@ describe("checkMigrationQueue", () => {
   });
 });
 
-import { checkOrphanSql, checkPublicPolicies, checkQueueDoc } from "./check-migration-queue.ts";
+import { checkOrphanSql, checkPublicPolicies, checkQueueDoc, checkSchemaPolicies } from "./check-migration-queue.ts";
 
 describe("checkOrphanSql", () => {
   test("fails for a historical orphan at or below the journal head", () => {
@@ -149,5 +149,22 @@ describe("checkPublicPolicies (rule C)", () => {
         ]),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("checkPublicPolicies ALTER + checkSchemaPolicies (B0.3 gate)", () => {
+  test("fails for ALTER POLICY ... TO public, passes for ALTER to gestiaph_app", () => {
+    expect(
+      checkPublicPolicies(new Map([["0109_x.sql", "ALTER POLICY p1 ON t TO public;"]])).length,
+    ).toBe(1);
+    expect(
+      checkPublicPolicies(new Map([["0109_x.sql", "ALTER POLICY p1 ON t TO gestiaph_app;"]])),
+    ).toEqual([]);
+  });
+  test("fails for pgPolicy without to: or with to public, passes app/owner", () => {
+    const bad = 'pgPolicy("a", { as: "permissive", for: "all", using: sql`true` });\npgPolicy("b", { to: "public" });';
+    expect(checkSchemaPolicies(bad).length).toBe(2);
+    const ok = 'pgPolicy(name, { to: "gestiaph_app" });\npgPolicy("c", { to: "gestiaph_owner" });';
+    expect(checkSchemaPolicies(ok)).toEqual([]);
   });
 });

@@ -130,28 +130,55 @@ export function checkQueueDoc(base: Journal, head: Journal, queueDoc: string | n
   return problems;
 }
 
-// Rule C (decision #634): a policy in a NEW migration is born TO gestiaph_app (or
-// TO gestiaph_owner with justification in the PR), never TO public and never without
-// a TO clause (which defaults to public). Global-catalog exception: a line
-// `-- allow-public-policy: <justification>` in the same file, justification required.
+// Rule C (decision #634, B0.3 gate): a policy in a NEW migration is born TO
+// gestiaph_app (or TO gestiaph_owner with justification in the PR), never TO
+// public and never without a TO clause (which defaults to public). ALTER POLICY
+// ... TO public is the same violation by another verb. Global-catalog
+// exception: a line `-- allow-public-policy: <justification>` in the same
+// file, justification required.
 export function checkPublicPolicies(newFiles: ReadonlyMap<string, string>): string[] {
   const problems: string[] = [];
   for (const [file, content] of [...newFiles.entries()].sort()) {
     const allow = /--\s*allow-public-policy:\s*(\S.*)$/m.exec(content);
     if (allow) continue;
     for (const stmt of content.split(";")) {
-      if (!/create\s+policy/i.test(stmt)) continue;
-      const name = /create\s+policy\s+(?:"([^"]+)"|(\S+))/i.exec(stmt);
-      const label = name?.[1] ?? name?.[2] ?? "(unnamed)";
+      const create = /create\s+policy\s+(?:"([^"]+)"|(\S+))/i.exec(stmt);
+      const alter = /alter\s+policy\s+(?:"([^"]+)"|(\S+))/i.exec(stmt);
+      if (!create && !alter) continue;
+      const verb = create ? "CREATE" : "ALTER";
+      const label = create?.[1] ?? create?.[2] ?? alter?.[1] ?? alter?.[2] ?? "(unnamed)";
       if (/\bto\s+"?public"?\b/i.test(stmt)) {
         problems.push(
-          `${file}: CREATE POLICY ${label} TO public violates rule C; use TO gestiaph_app (or add "-- allow-public-policy: <justification>" for a global catalog)`,
+          `${file}: ${verb} POLICY ${label} TO public violates rule C; use TO gestiaph_app (or add "-- allow-public-policy: <justification>" for a global catalog)`,
         );
-      } else if (!/\bto\s+"?[a-z_]/i.test(stmt)) {
+      } else if (create && !/\bto\s+"?[a-z_]/i.test(stmt)) {
         problems.push(
           `${file}: CREATE POLICY ${label} has no TO clause (defaults to public) and violates rule C; use TO gestiaph_app`,
         );
       }
+    }
+  }
+  return problems;
+}
+
+// Rule C in the Drizzle schema source: every pgPolicy(...) must declare
+// to: "gestiaph_app" (or "gestiaph_owner" for owner/definer policies).
+// Omitting `to` makes Drizzle emit TO public, so a missing or public `to`
+// fails here before a migration is ever generated from the schema.
+export function checkSchemaPolicies(schemaSource: string): string[] {
+  const problems: string[] = [];
+  for (const match of schemaSource.matchAll(/pgPolicy\(\s*(?:"([^"]+)"|([A-Za-z_$][\w$]*))\s*,/g)) {
+    const label = match[1] ?? match[2] ?? "(unnamed)";
+    const window = schemaSource.slice(match.index, match.index + 400);
+    const to = /\bto:\s*"([^"]+)"/.exec(window);
+    if (!to) {
+      problems.push(
+        `schema.ts: pgPolicy ${label} has no to: (Drizzle defaults to public) and violates rule C; use to: "gestiaph_app"`,
+      );
+    } else if (to[1] !== "gestiaph_app" && to[1] !== "gestiaph_owner") {
+      problems.push(
+        `schema.ts: pgPolicy ${label} to: "${to[1]}" violates rule C; use to: "gestiaph_app" (or "gestiaph_owner" with justification in the PR)`,
+      );
     }
   }
   return problems;
@@ -180,16 +207,22 @@ function main(argv: string[]): number {
   );
   const queueDoc = existsSync(queueDocPath) ? readFileSync(queueDocPath, "utf8") : null;
   const baseTags = new Set(baseJournal.entries.map((e) => e.tag));
+  // Rule C covers every .sql not in the base journal: new journal entries AND
+  // future-slot files still waiting for their queue turn (outside the journal
+  // by design) — a TO public policy must fail when written, not at its turn.
   const newFiles = new Map<string, string>();
-  for (const e of headJournal.entries) {
-    if (baseTags.has(e.tag) || !sqlFiles.has(`${e.tag}.sql`)) continue;
-    newFiles.set(`${e.tag}.sql`, readFileSync(new URL(`../db/migrations/${e.tag}.sql`, import.meta.url), "utf8"));
+  for (const file of sqlFiles) {
+    if (baseTags.has(file.replace(/\.sql$/, ""))) continue;
+    newFiles.set(file, readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8"));
   }
+  const schemaPath = fileURLToPath(new URL("../src/db/schema.ts", import.meta.url));
+  const schemaSource = existsSync(schemaPath) ? readFileSync(schemaPath, "utf8") : "";
   const problems = [
     ...checkMigrationQueue(baseJournal, headJournal, sqlFiles),
     ...checkOrphanSql(headJournal, sqlFiles),
     ...checkQueueDoc(baseJournal, headJournal, queueDoc),
     ...checkPublicPolicies(newFiles),
+    ...checkSchemaPolicies(schemaSource),
   ];
   if (problems.length > 0) {
     console.error(`Migration queue check failed against ${base} (${problems.length} problem(s)):`);
