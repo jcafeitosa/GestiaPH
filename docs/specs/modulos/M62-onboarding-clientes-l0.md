@@ -1,4 +1,14 @@
+---
+modulo: M62
+estado: parcial
+completude: 65
+dono: ARQ
+prioridade: P1
+---
+
 # M62 Onboarding de clientes (L0): especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 65% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Run/step/checklist (0043) + tenant shell (0095); sem wizard/UI; alias espacial da M67 removido (M62 = onboarding L0). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. O fluxo de cadastro de conjunto existe parcialmente em `apps/api` (criação de copropriedade e convite) sem orquestração L0.
 Status de preparação: `bloqueado` (G-TENANT, G-PLATFORM-ADMIN; decisões D-1 a D-5).

@@ -1,10 +1,21 @@
+---
+modulo: M67
+estado: parcial
+completude: 35
+dono: ARQ
+prioridade: P1
+---
+
 # M67 Tipologias de copropiedad, catálogo, gap analysis y modelo espacial configurable
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). `space_node` (0037), `unit_kind` (0040/0107), `modules/spatial/`; spec diz spec-only; sem wizard/tela; código sem debate/`pronto`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate de 15 papéis/`pronto` (esteira invertida registrada); continua proposta até o debate. M62 = onboarding L0; alias removido.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`. Debate de 15 papéis pendente (seção 11).
 Estado de evidência: `spec-only`.
 Decisão de arquitectura associada: [ADR-030](../../architecture/adr/ADR-030-modelo-espacial-configuravel-copropiedad.md).
 Estende: M1 (directorio y onboarding), M2 (acceso y roles), M7 (reservas), M8 (cartera), M13 (fiscal/NIIF), M3 (portería), M56 (parqueadero tarifado), M65 (LiveKit).
-Propõe: config wizard de onboarding, referenciado no backlog como M62, que **não tem arquivo de spec** em `main` (busca em 2026-12-10: nenhum match). Esta M67 absorve o escopo do wizard; M62 fica como alias até decisão do coordenador.
+Propõe: config wizard de configuração espacial. **M62 é onboarding de cliente L0** (spec própria); o alias M62 deste wizard foi removido na reconciliação do catálogo (auditoria 2026-12) — wizard espacial é escopo da M67, pendurado no run de onboarding M62.
 
 Gates:
 - G-TENANT: `aberto`. Toda tabela nova leva `coproperty_id` e FORCE RLS. Teste cross-tenant obrigatório.
@@ -73,7 +84,7 @@ Convenção: jerarquia = nós do modelo espacial (ADR-030). `→` indica conten�
 | G10 | Multi-portería y acceso por nodo (M3) | Visitor_log sin puerta ni nodo | Falta `gate` por nodo; intercom M65 por torre/acceso | Alta (T2, T6, T9) |
 | G11 | Módulos activables por tipología y por sector | No existe configuración por copropiedad | Falta `coproperty_module_config` | Alta |
 | G12 | Parámetros legales por copropiedad | `jurisdiction_rule` es global | Falta override por copropiedad, con fuente | Media |
-| G13 | Wizard de configuración en onboarding (M62) | No existe; M62 sin archivo | Construir, ver sección 4 | Alta |
+| G13 | Wizard de configuración espacial (M67, sobre onboarding M62) | No existe wizard; M62 L0 tem spec própria | Construir, ver sección 4 | Alta |
 | G14 | Régimen legal distinto (PH vs UIC) | No existe | Falta `legal_regime` en copropiedad | Alta (T13) |
 | G15 | NIIF por grupo y facturación por sector (M13) | Sólo draft, Q-8 abierta | Falta grupo y segmentación | Media |
 | G16 | Importación CSV de unidades | Sólo 4 tipos | Extender a nodos y tipos | Media |
@@ -114,7 +125,7 @@ Lo que ya sirve y se conserva: RLS por `coproperty_id`, `coefficient_version` co
 
 - `coproperty.legal_regime` = `ph_ley_675` | `uic` | `otro`, con `jurisdiction_rule` override por copropiedad y fuente citada. Por defecto `ph_ley_675`.
 
-### 3.7 Config wizard (M62 / M67)
+### 3.7 Config wizard (M67, sobre M62)
 
 Pasos (cada uno guarda borrador; publicar es el último paso y congela la versión):
 
@@ -141,7 +152,7 @@ UI: shadcn dashboard-01, español (Colombia), dark/light/system, inspiración li
 
 - S1: árbol de nodos, `unit_kind`, migración de `unit_type`, T1/T2/T3. Gate G-TENANT y G-DATA.
 - S2: `coefficient_set` y sectores. Gate G-COEF.
-- S3: wizard M62/M67. Gate G-UX.
+- S3: wizard M67. Gate G-UX.
 - S4: módulos por sector y multi-portería (M3, M65). Gate G-TENANT en MQTT y LiveKit.
 - S5: federación, etapas avanzadas, UIC.
 
@@ -152,7 +163,7 @@ UI: shadcn dashboard-01, español (Colombia), dark/light/system, inspiración li
 | D-M67-1 | Adoptar el catálogo T1 a T14 como vocabulario oficial de tipologías | aceptada, revocable |
 | D-M67-2 | Árbol espacial con `space_node` y `unit.node_id` (ADR-030) | aceptada, revocable |
 | D-M67-3 | Federación como relación entre tenants, sin filas compartidas | aceptada, revocable |
-| D-M67-4 | Wizard es M67 y M62 queda como alias | aceptada, revocable |
+| D-M67-4 | Wizard es M67; M62 = onboarding L0 (alias removido, auditoria 2026-12) | aceptada |
 | D-M67-5 | Suma de coeficientes exacta a 100%, con tolerancia de ±0.0001 por set (cierra Q-2) | decidida por CEO, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Ley 675), revocable |
 | D-M67-6 | Consejo de administración obligatorio con más de 30 unidades, opcional en otro caso (Ley 675, art. 53) | decidida por CEO, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, revocable |
 | D-M67-7 | Revisor fiscal obligatorio en PH comercial y de uso mixto (art. 56); opcional en residencial salvo decisión de la asamblea | decidida por CEO, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, revocable |

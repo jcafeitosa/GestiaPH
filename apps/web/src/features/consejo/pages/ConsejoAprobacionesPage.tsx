@@ -17,6 +17,7 @@ import { consejoEs } from "@/locales/es-CO/consejo.ts";
 import { consejoSections } from "../sections.ts";
 import { esCO } from "@/locales/es-CO.ts";
 import { VoteProgress } from "../components/VoteProgress.tsx";
+import { canOfferVote } from "../vote-affordance.ts";
 
 import type { Approval } from "../api.ts";
 
@@ -28,7 +29,15 @@ const statusFilter: DataFilter<Approval> = {
   getValue: (row) => row.status,
 };
 
-function ApprovalCard({ row, onVote }: { row: Approval; onVote: (row: Approval) => void }) {
+function ApprovalCard({
+  row,
+  canVote,
+  onVote,
+}: {
+  row: Approval;
+  canVote: boolean;
+  onVote: (row: Approval) => void;
+}) {
   return (
     <article className="flex h-full flex-col gap-4 rounded-xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -50,7 +59,7 @@ function ApprovalCard({ row, onVote }: { row: Approval; onVote: (row: Approval) 
         </div>
       </dl>
       <VoteProgress title={row.title} cast={row.votes_cast} required={row.votes_required} />
-      {row.status === "pending" && (
+      {canOfferVote(row.status, canVote) && (
         <Button variant="outline" size="sm" className="mt-auto min-h-11 self-start sm:min-h-8" onClick={() => onVote(row)}>
           {t.vote}
         </Button>
@@ -96,6 +105,7 @@ export default function ConsejoAprobacionesPage() {
     },
   });
 
+  const canVote = approvals.data?.can_vote === true;
   const columns: DataColumn<Approval>[] = [
     {
       id: "title",
@@ -123,7 +133,7 @@ export default function ConsejoAprobacionesPage() {
       id: "action",
       header: t.colAction,
       cell: (row) =>
-        row.status === "pending" ? (
+        canOfferVote(row.status, canVote) ? (
           <Button variant="outline" size="sm" className="min-h-11 sm:min-h-8" onClick={() => setSelected(row)}>
             {t.vote}
           </Button>
@@ -201,7 +211,7 @@ export default function ConsejoAprobacionesPage() {
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {items.map((row) => (
                 <li key={row.id}>
-                  <ApprovalCard row={row} onVote={setSelected} />
+                  <ApprovalCard row={row} canVote={canVote} onVote={setSelected} />
                 </li>
               ))}
             </ul>

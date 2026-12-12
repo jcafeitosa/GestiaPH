@@ -1,4 +1,14 @@
+---
+modulo: M24
+estado: dominio
+completude: 20
+dono: INT
+prioridade: P2
+---
+
 # M24 Proveedores (terceros, contratos, órdenes de compra, evaluación): spec técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 20% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Domínio puro + portal M43 adjacente (0092); sem tabela/rota própria (draft #583). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Só existe M43 (`GET /v1/public/vendor-bids/:token`, stub com fixture) no repo; nenhuma tabela, rota ou tela de M24 (seção 9).
 Status de preparação: `bloqueado` (decisões D-2 a D-15 pendentes; G-TENANT, G-FISC e G-PAY `abierto` por D-O3(2)).

@@ -1,4 +1,14 @@
+---
+modulo: M23
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M23 Patrimonio y activos (bienes comunes): spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Zero código na main (só `document_asset` do M16); draft #466 completo. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-2 a D-12 pendentes com CEO, CSO, CTO e asesor; G-TENANT `en progreso` (CEO, 2026-12-10) para E5) · Jurisdição: CO (pacote de país inicial) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
 

@@ -1,4 +1,14 @@
+---
+modulo: M13
+estado: dominio
+completude: 25
+dono: SD
+prioridade: P2
+---
+
 # M13 Fiscal completo: contabilidade, DIAN, NIIF: spec técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 25% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio contábil + providers DIAN (manual/fila); sem tabela/rota/tela `/contador`, sem PT assinado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > **Módulo:** M13 · **Épica:** E4 · **Gate:** G-FISC · **Superfícies:** Web `/contador`, `/admin/fiscal`, `/director/fiscal` · **Jurisdição:** pacote `CO`, núcleo neutro.
 > **Evidência:** `spec-only` (sem tabela de diário, fatura ou PUC no repo; ver §9).

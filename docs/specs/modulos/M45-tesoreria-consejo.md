@@ -1,4 +1,14 @@
+---
+modulo: M45
+estado: dominio
+completude: 18
+dono: SEG
+prioridade: P2
+---
+
 # M45 Tesorería del consejo y fondos especiales
+
+> **Estado auditado (2026-12-12):** `dominio` · 18% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio puro rico, nada ligado a tabela/rota/tela. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`
 Preparação: `bloqueado` (D-1 a D-6, D-R1, D-R2 e D-R5 pendentes; G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).

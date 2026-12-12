@@ -1,4 +1,14 @@
+---
+modulo: M17
+estado: parcial
+completude: 55
+dono: INT
+prioridade: P2
+---
+
 # M17 — Encuestas y votación ligera
+
+> **Estado auditado (2026-12-12):** `parcial` · 55% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Backend real: 4 tabelas (0053), 8 rotas, eventos; telas/resultados incompletos. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Estado de preparación: **bloqueado** (G-LEGAL-ASM y G-TENANT abiertos; disclaimer depende de Legal). Dueño: CEO (D-1 a D-9, Q-1, Q-2, Q-8); asesor legal (Q-3 a Q-7); CTO (Q-9).
 > Estado de evidencia: **parcial** (backend implementado: reglas, store, handlers, tablas `poll`/`poll_option`/`poll_vote`/`poll_ballot`, rutas `/v1/polls*` incluida la exportación, y eventos `poll.poll.published.v1` / `poll.poll.closed.v1` en el event store; sin contratos, sin UI web, sin aviso por M6 ni recordatorio 24 h). Detalle en §9.

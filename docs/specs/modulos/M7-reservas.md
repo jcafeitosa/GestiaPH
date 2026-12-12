@@ -1,4 +1,14 @@
+---
+modulo: M7
+estado: parcial
+completude: 65
+dono: SD
+prioridade: P1
+---
+
 # M7 Reservas de zonas comunes: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 65% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Ciclo de reserva completo com EXCLUDE e eventos; sem CRUD de áreas, blackouts, cobro ou check-in. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 

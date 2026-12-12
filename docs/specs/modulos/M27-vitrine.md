@@ -1,4 +1,14 @@
+---
+modulo: M27
+estado: parcial
+completude: 25
+dono: INT
+prioridade: P2
+---
+
 # M27 Vitrine de profesionales: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 25% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Contratos Zod + cliente web; **sem backend** (rotas inexistentes). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nenhuma rota, tabela, contrato ou tela de vitrine existe no repo (seção 9).
 Status de preparação: `bloqueado` (decisões D-2 a D-8, D-10 a D-13, D-15 a D-18 pendentes com CEO; D-14 e o contrato de reseñas e de pedido de contato (seções 6, 6.1 e 7.1) decididos em 2026-12-10 [DECIDIDO-CEO 2026-12-10, revogável]; D-1 e D-9 resolvidas por D-O3, ver seção 11; G-MARKETPLACE aberto; pareceres [PENDENTE-ASESOR] em Q-1 a Q-4 e Q-9; itens legais provisórios marcados [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] na seção 11).

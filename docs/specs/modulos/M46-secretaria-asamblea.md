@@ -1,11 +1,21 @@
+---
+modulo: M46
+estado: dominio
+completude: 15
+dono: DB
+prioridade: P2
+---
+
 # M46 Secretaría de asamblea (paquete): especificação técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 15% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Shell M10+M16+M38+M36; sem tabela própria nem `/v1/secretaria/*`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico: toda regra de Ley 675, Ley 2300, Ley 527, Ley 1581 e decretos de asamblea virtual fica `[PENDENTE-ASESOR]` até fonte verificada.
 
 Estado de evidência (módulo): `spec-only`. Itens existentes:
 - RBAC do consejo: `real`. `apps/api/src/auth/roles.ts:14` (`secretario_consejo`), `:25-30` (`COUNCIL_SHELL_ROLES`), `:45-47` (`hasCouncilShellAccess`).
-- Shell e aprovações: `fixture`. `apps/api/src/modules/council/handlers.ts:19-49` (`handleCouncilDashboardSummary`), `apps/api/src/modules/governance/handlers.ts:13-73` (aprovações, voto e rendición com dados em memória).
-- Entidades de assembleia, convocatoria e acta: não existem. `apps/api/src/db/schema.ts` não tem tabela de assembleia; `apps/api/src/modules/domain/dev-fixtures.ts` não tem assembleia.
+- Shell e aprovações: `parcial` (M36 no Postgres; widgets M32 `null`). `apps/api/src/modules/council/handlers.ts:15-42` (`handleCouncilDashboardSummary`), `apps/api/src/modules/governance/handlers.ts:13-73` (aprovações, voto e rendición com dados em memória).
+- Entidades de assembleia, convocatoria e acta: não existem. `apps/api/src/db/schema.ts` não tem tabela de assembleia; não há fixture de assembleia (`domain/dev-fixtures.ts` foi removida).
 
 Preparação: `bloqueado`. Motivo: G-LEGAL-ASM, G-LEGAL-ESIGN e D-1 a D-3, D-5 e D-6 pendentes.
 
@@ -39,7 +49,7 @@ Público: `secretario_consejo` (principal), `presidente_consejo` (revisão), `co
 | --- | --- | --- | --- |
 | G-LEGAL-ASM | `abierto` (D-O3: `critico-consolidado.md:84`, `:111`, `:331`; `:29` e `:132` dizem `en progreso`, sem dossiê datado) | Bloqueia GA de qualquer acta e de convocatoria com texto final. Bloqueia RN-6 | [critico-consolidado.md:84](../../programa/critico-consolidado.md) |
 | G-LEGAL-ESIGN | `abierto` em `critico-consolidado.md:50` | Bloqueia envio à firma (RN-5, `send-to-signature`) em GA | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| G-COUNCIL-SHELL | `doc cumplido` em `critico-consolidado.md:47`; código só `fixture` (`council/handlers.ts:19-49`) | Shell do consejo pode ser publicado como `doc`; dados reais não | [critico-consolidado.md:47](../../programa/critico-consolidado.md) |
+| G-COUNCIL-SHELL | `doc cumplido` em `critico-consolidado.md:47`; código `parcial` (`council/handlers.ts:15-42`: M36 real, M32 `null`) | Shell do consejo pode ser publicado como `doc`; dados reais não | [critico-consolidado.md:47](../../programa/critico-consolidado.md) |
 | G-TENANT | `abierto` (D-O3: `critico-consolidado.md:21` diz `en progreso`; `:327` `abierto`) | Sem RLS de assembleia e acta, o vazamento entre conjuntos não é testável (T-9) | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Trilha de revisão e envio exige auditoria append-only (RN-7) | [M34](M34-compliance.md) |
 | G-AGENT-OPS | `abierto` (D-O3: `critico-consolidado.md:74` diz `en progreso`; `cluster-agentes-integracoes.md:13` `aberto`) | Agente de preparação exige mandato, kill switch e `AiRun` (RN-9) | [M52](M52-equipo-operativo.md) §4.4 |
@@ -74,7 +84,7 @@ Agente-first (ADR-019): um agente com mandato de `secretaria` (cargo a cadastrar
 ## 4. Histórias e regras de negócio
 
 US-1: Como `secretario_consejo`, vejo o painel de assembleias do meu conjunto com status de convocatoria, rascunho de acta e firma, para acompanhar o ciclo sem abrir o módulo M10.
-- RN-1: o painel mostra apenas dados do `coproperty_id` da sessão. Fonte: `apps/api/src/modules/council/handlers.ts:19-49` (shape atual, fixture); ADR de tenant (G-TENANT).
+- RN-1: o painel mostra apenas dados do `coproperty_id` da sessão. Fonte: `apps/api/src/modules/council/handlers.ts:15-42` (shape atual); ADR de tenant (G-TENANT).
 - RN-8: o painel não exibe cobrança ou dívida individual nem voto individual. Fonte: M10 C-5 (publicar `choice` viola sigilo e Ley 1581); M53 §4.6 (resumo sem nome e sem valor por unidade).
 
 US-2: Como `secretario_consejo`, envio a convocatoria depois que os itens estão cadastrados, para que a convocatoria seja válida.
@@ -180,7 +190,7 @@ Evidência `real` (RBAC):
 Evidência `fixture` (shell e aprovações):
 - `apps/api/src/app.ts:124-126`: `GET /v1/council/dashboard-summary`.
 - `apps/api/src/app.ts:127-135`: `GET /v1/governance/approvals`, `POST /v1/governance/approvals/:id/vote`, `GET /v1/governance/rendicion-status`.
-- `apps/api/src/modules/council/handlers.ts:19-49`: widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` de `dev-fixtures.ts`. Fixture.
+- `apps/api/src/modules/council/handlers.ts:29-41`: widgets `pending_approvals_m36` (Postgres) e os três de M32 em `null` até a persistência de rendición; a fixture `dev-fixtures.ts` foi removida.
 - `apps/api/src/modules/governance/handlers.ts:13-73`: listar aprovações (13-27), voto com `404 approval_not_found` (29-52), status de rendición (54-73). Dados em memória.
 
 Não existe (evidência negativa, com busca em `apps/api/src`, `apps/web/src`, `packages/contracts/src`):
