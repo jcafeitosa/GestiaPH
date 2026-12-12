@@ -104,6 +104,45 @@ Migración: se toma el próximo número libre al abrir el PR, después de verifi
 | D-LK-6 | Lado receptor (residente) del intercom: checagem de membresía de unidad bajo RLS | Coordinador | hecho en el PR de intercom residente |
 | D-LK-7 | Registro de `call.token.issued.v1` en event_store | Coordinador | hecho en slice 1b |
 
+## 8b. Matriz de funcionalidades (escopo completo pedido por Julio, 2026-12-10)
+
+Cada capacidade de LiveKit mapeada a un actor. Estado: `hecho` (en repo), `slice N` (planeado), `[NÃO VERIFICADO]` (dato de imagen o config no confirmado en docs oficiales).
+
+| Capacidad LiveKit | Componente | Actor de GestiaPH | Uso en el conjunto | Estado |
+| --- | --- | --- | --- | --- |
+| Sala 1:1 con audio | livekit-server + SDK React | portería ↔ residente | intercom | hecho (slice 1b–1c) |
+| Video en intercom | livekit-server | portería ↔ residente | videoportero | slice 3 |
+| Token con permisos por rol | server SDK | API | todos | hecho |
+| Webhooks firmados | livekit-server | API → event_store | auditoría de llamadas | verificación hecha (2a); persistencia pendiente D-LK-8 |
+| Egress (grabación de sala a S3) | livekit/egress | secretario de consejo | asambleas, incidentes CCTV | slice 4 (rol + consentimiento primero, MinIO en compose) |
+| Ingress RTMP / WHIP | livekit/ingress | seguridad | cámaras IP que publican a sala | slice 5 |
+| Ingress RTSP (URL) | livekit/ingress | seguridad | CCTV por RTSP | slice 5, verificar en docs de ingress [NÃO VERIFICADO] |
+| SIP inbound/outbound | livekit/sip | portería, residente | visitante llama desde portería física; residente con teléfono | slice 6 (proveedor SIP enchufable; imagen [NÃO VERIFICADO]) |
+| Data channel | SDK | seguridad | estado de pánico, ubicación | slice 5 |
+| Radio de guardias (sala PTT) | SDK | seguridad | push-to-talk | slice 5 |
+| Moderación en salas grandes | SDK server (RoomService) | secretario / presidente | asamblea: silenciar, levantar la mano | slice 7 |
+| Levantar la mano | data channel | asistente | asamblea | slice 7 |
+| Transcripción | LiveKit Agents | secretario | acta (M57) | slice 7 |
+| Agente de voz | LiveKit Agents worker | residente, portería | concierge IA con M64 | slice 8 |
+| Push de llamada entrante | app móvil/desktop + SDK | residente | llamada con app cerrada | slice 9 (G-MOBILE-STORE) |
+| Walkie-talkie: canales PTT por copropiedad | livekit-server + SDK | staff, mantenimiento, aseo, seguridad, portería | radio interna con canales configurables por admin | slice 10 |
+| Presencia y quién habla | data channel + participant events | staff | ver quién está en cada canal y quién transmite | slice 10 |
+| Llamada 1:1 privada | sala `walkie` de dos participantes | staff | comunicación directa entre dos personas | slice 10 |
+| Segundo plano y pantalla bloqueada (móvil) | app nativa + push/CallKit/ConnectionService | staff | recibir y hablar con la app cerrada | slice 10 (G-MOBILE-STORE, `[NÃO VERIFICADO]` en plataforma) |
+| Botón PTT Bluetooth | app nativa | staff | botón físico de radio | slice 10, sujeto a hardware `[NÃO VERIFICADO]` |
+| Grabación opcional por canal con auditoría | egress | secretario o admin | política por canal, activada por admin | slice 10 (depende de slice 4) |
+| Difusión de emergencia a todos los canales | sala de difusión con prioridad | portería, seguridad | anular canales y avisar a todo el personal | slice 10 |
+
+Dependencias de infraestructura (compose local):
+- `redis` (imagen oficial de Redis): obligatorio para egress, ingress y SIP, y recomendado para livekit-server (`redis.address`, con la misma dirección en todos).
+- `minio` (S3 compatible, cifrado en reposo): destino de egress.
+- Egress requiere al menos 4 CPU y 4 GB de memoria por instancia (docs oficiales).
+- Ingress: puertos RTMP 1935, WHIP 8080 y UDP 7885 para sesiones WHIP; `ingress.rtmp_base_url` y `ingress.whip_base_url` en la config del server.
+
+Orden de implementación: 3 (video intercom) → 4 (egress + consentimiento) → 5 (seguridad) → 6 (SIP) → 7 (asamblea) → 8 (agentes) → 9 (push) → 10 (walkie-talkie del staff).
+
+Walkie-talkie (slice 10): cada canal es una sala `walkie:<channel_id>` dentro del namespace de la copropiedad, con `kind` nuevo en `ROOM_KINDS`. Los canales base son general, mantenimiento, aseo, seguridad y portería, y el admin puede crear más. La difusión de emergencia usa una sala aparte que solo portería y seguridad pueden publicar. Cada token de canal se emite solo si el usuario es miembro del canal. Cambiar de canal o grabar queda en auditoría. Cada slice trae sus tests G-LK de aislamiento entre tenants antes de ser activado.
+
 ## 9. Referencias
 
 - [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md)

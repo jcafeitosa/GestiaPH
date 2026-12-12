@@ -19,6 +19,7 @@ Rascunhos de spec para oportunidades que a análise de concorrência de 2026-12 
 | Parqueadero tarifado | M56 | Entra no backlog | 3 |
 | Actas asistidas por IA | M57 | Entra no backlog | 4 |
 | Score de morosidad explicable | M58 | Entra no backlog | 5 |
+| Señales del entorno desde la app de residentes | M66 | Entra como propuesta, revocable por Julio; fase 0 de validación antes de qualquer código | 6 |
 
 A decisão **não** torna nenhuma spec `pronto`. Cada uma ainda precisa do debate de 15 papéis (seção 11) e das decisões `D-n` de asesor e CEO. Os pontos jurídicos, Ley 2300 incluída, seguem `[PENDENTE-ASESOR]`.
 - Texto jurídico (Ley 2300, Ley 675, DIAN) não é parecer. Tudo que depende de interpretação legal está marcado `[PENDENTE-ASESOR]`.
@@ -32,6 +33,10 @@ A decisão **não** torna nenhuma spec `pronto`. Cada uma ainda precisa do debat
 | [M56](M56-parqueadero-tarifado.md) | Tarifa y cobro de parqueadero por tiempo | M3, M8 | G-PAY, G-OPS | Médio | Baixo-médio |
 | [M57](M57-actas-asistidas-ia.md) | Redacción asistida de actas y convocatorias | M10, M46, M19 | G-IA, G-LEGAL-ASM | Médio | Médio |
 | [M58](M58-score-morosidad.md) | Score de morosidad explicable | M8, M14 | G-OBS-DASHBOARD, G-LEGAL-COBRANZA | Médio | Alto (depende de histórico) |
+| [M66](M66-sensores-celular-residentes.md) | Señales del entorno desde la app de residentes | M4, M5, M12, M21 | G-MOBILE-STORE, G-DPA-SENSORES | Alto (evidência de ruído) | Médio-alto |
+| [M68](M68-catalogo-sensores-fijos.md) | Catálogo de sensores fijos e integración con módulos | M3, M7, M8, M9, M11, M13, M14, M21, M64 | G-MQTT-DISPOSITIVOS, G-TENANT, G-SAFETY-LOCAL | Alto | Alto (hardware e integração) |
+| [M71](M71-seguridad-video-frigate-mediamtx.md) | Seguridad por vídeo y control de acceso en el edge (Frigate + MediaMTX) | M21, M12, M65, M3, M7, M2 | G-TENANT, G-DPA-VIDEO, G-LPR-LEGAL, G-HW-OEM | Alto | Alto (hardware e borda) |
+| [M75](M75-vision-360-analytics-prediccion.md) | Visión 360: analytics, benchmarks y predicción ([catálogo de métricas](M75-catalogo-metricas.md)) | M14, M37, M42, M58, M73, M74 | G-TENANT, G-OBS-DASHBOARD, G-IA, G-DPA-ANALYTICS | Alto | Alto (depende de eventos de todos los módulos) |
 
 Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-2026-12.md](../../product/oportunidades-concorrencia-2026-12.md).
 
@@ -42,3 +47,7 @@ Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-20
 - Dinheiro: centavos em inteiro (`bigint`), moeda COP, sem ponto flutuante.
 - Escritas financeiras exigem `Idempotency-Key`.
 - Textos ao usuário em es-CO; identificadores em inglês.
+
+- [M70 Gestión de Wi-Fi en áreas comunes](M70-wifi-areas-comunes.md): RADIUS para residentes, convidado `gest` com senha diária, perfis de banda e privacidade de MAC/IP. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
+- [M69 Intranet del residente por copropiedad](M69-intranet-residente.md): home autenticada com informação, agenda, transparência, cursos (com trilhas de afiliados Coursera e Udemy), centro documental, prestadores, clasificados e IA com fontes. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
+- [M67 Tipologias de copropiedad y modelo espacial configurable](M67-tipologias-copropiedad-modelo-flexivel.md): catálogo T1 a T14, gap analysis y wizard (M62 alias). Rascunho, `documentado`. Decisión en [ADR-030](../../architecture/adr/ADR-030-modelo-espacial-configuravel-copropiedad.md).
