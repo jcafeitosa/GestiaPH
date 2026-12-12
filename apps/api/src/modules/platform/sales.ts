@@ -183,8 +183,8 @@ export function handleWinLead(request: Request, id: string): Promise<Response> {
     `);
     const accountId = randomUUID();
     await tx.execute(sql`
-      insert into platform_client_account (id, kind, ref_id, status, plan_code, country_code)
-      values (${accountId}, 'management_company', null, 'provisioning', ${plan}, ${lead.country_code})
+      insert into platform_client_account (id, kind, ref_id, status, plan_code, country_code, won_lead_id)
+      values (${accountId}, 'management_company', null, 'provisioning', ${plan}, ${lead.country_code}, ${id}::uuid)
     `);
     await tx.execute(sql`
       insert into platform_outbox_event (topic, payload, actor_id)

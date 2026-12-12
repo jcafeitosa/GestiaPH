@@ -1,5 +1,5 @@
 /** Postgres SQLSTATE of err, or undefined. Walks the cause chain (drizzle wraps the driver error) up to 5 levels. */
-function sqlState(err: unknown): string | undefined {
+export function sqlStateOf(err: unknown): string | undefined {
   // The Bun SQL driver reports the SQLSTATE in `errno` (`code` is a generic server-error tag).
   let cur: unknown = err;
   for (let depth = 0; cur && depth < 5; depth++) {
@@ -25,12 +25,12 @@ export function violatedConstraint(err: unknown): string | undefined {
 
 /** True when err (or a cause within 5 levels) is a Postgres unique_violation (SQLSTATE 23505). */
 export function isUniqueViolation(err: unknown): boolean {
-  return sqlState(err) === "23505";
+  return sqlStateOf(err) === "23505";
 }
 
 /** True when err (or a cause within 5 levels) is a Postgres foreign_key_violation (SQLSTATE 23503). */
 export function isForeignKeyViolation(err: unknown): boolean {
-  return sqlState(err) === "23503";
+  return sqlStateOf(err) === "23503";
 }
 
 /** True when err (or a cause within 5 levels) is a Postgres exclusion_violation (SQLSTATE 23P01). */
