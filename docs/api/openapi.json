@@ -8863,6 +8863,9 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "can_vote": {
+                      "type": "boolean"
+                    },
                     "items": {
                       "items": {
                         "additionalProperties": false,
