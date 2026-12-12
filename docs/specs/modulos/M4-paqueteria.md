@@ -46,7 +46,7 @@ Estado de evidencia: **parcial** (tabla `parcel` con RLS, `schema.ts:691`, migra
 | ADR-020 | Outbox y eventos `Parcel*` | `proposed` ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), frontmatter) | ADR-020 | CTO |
 | ADR-001 | RLS por tenant | `accepted`; implementación en curso ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)) | ADR-001 | CTO |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz basada en roles existentes en `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica. «administradora» es rol planeado de la empresa administradora (vista agregada, DB-A).
 
@@ -62,6 +62,17 @@ Matriz basada en roles existentes en `apps/api/src/auth/roles.ts` (`PORTERIA`, `
 | Ver KPIs y reporte > 72 h | ✖ | ✔ | ✖ | ✖ | ✔ |
 
 Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modules/operations/handlers.ts:382-390`); el resto es planeado.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | receber o pacote | ver estado do próprio pacote, ser notificado | retirar em prazo, identificar-se | pacotes da própria unidade | — | — (compra é fora do app, D20) | PQRS/SAC por extravio/atraso |
+| Portería | registrar e entregar sem fila | registrar ingresso, notificar, entregar | bitácora de estado, foto só sem G-DPA-BIO aberto | cola pendente | entrega registrada | — | via admin_ph |
+| Admin_ph | bodega sem acúmulo | devolver, ver KPI >72h (RN-7) | alerta e reporte de atraso | cola e KPIs | devolução | — | — |
+| Administradora | visão agregada por sede | leitura agregada e KPIs (DB-A) | não ver dado pessoal em evento (RN-9) | agregado | política de bodega | assinatura (M60) | via SAC/contrato |
+| Transportadora/entregador | entregar na portería | registro com tracking opcional | identificar-se, não acessar unidades | confirmação de recebimento | — | — | via residente |
+| Plataforma (GestiaPH) | notificação rastreada (M6/M74) | — | sem PII em eventos, offline com outbox (RN-10) | métricas de cola | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

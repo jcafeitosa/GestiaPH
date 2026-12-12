@@ -52,7 +52,7 @@ Não entra (módulo dono; itens fora do sistema estão em §14):
 | G-COMMS-PLATFORM | propuesto | Recordatorios e cancelaciones por M6 exigem envelope de evento (ADR-020). | `critico-consolidado.md` L75; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
 | G-LEGAL-COMMS-HORARIO | abierto | Horario de avisos a residentes (recordatorios). | `critico-consolidado.md` L77 |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado" indica se existe no código ou é planejada.
 
@@ -68,6 +68,19 @@ Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado
 | Blackout e RuleSet por zona | ✔ | ✖ | ✖ | ✖ | ✖ | planejado |
 
 Papéis mencionados no código: `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`, `STAFF` (enum em `apps/api/src/auth/roles.ts` L6–20). Nota: `copropietario` não residente não deve pagar nem reservar como residente (CPO, [debate-cpo.md](../../archive/2026-12/programa/debates/debate-cpo.md) L56–57).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | usar a zona comum sem conflito | reservar/cancelar a própria, ver disponibilidade | aforo, horário e cuidado da zona | zonas e reservas | reserva própria | depósito/multa como cargo do condomínio (M8/D-1), pago no app (D20) | PQRS/SAC por rejeição/multa |
+| Copropietario não residente | direito sobre bem comum | listar zonas/reservas | não reservar/pagar como residente (nota CPO) | zonas e reservas | — | — | via consejo/SAC |
+| Admin_ph | agenda sem solapamento | aprovar/rejeitar, blackout, RuleSet, reservar em nome com motivo | motivo em exceção, regra igual para todos | tudo do conjunto | aprovação e regras da zona | — | — |
+| Portería | controlar uso no dia | listar zonas/reservas | não criar reserva | reservas do dia | admitir conforme reserva | — | via admin_ph |
+| Staff | preparar a zona | listar zonas | — | zonas | — | — | via admin_ph |
+| Consejo | regra de uso do bem comum | leitura de ocupação | aprovar RuleSet com admin_ph | ocupação agregada | política de zonas | — | apontar favoritismo |
+| Convidado do residente | usar a zona com o anfitrião | acesso vinculado à reserva | cumprir regra da zona | — | — | — (terceiro nunca paga pelo app, D20) | via residente |
+| Plataforma (GestiaPH) | validação de aforo/solapamento | — | fechar lacuna de reserva para unidade ajena | métricas de ocupação | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -221,7 +234,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 
 | ID | Tema | Estado | Fontes em conflito |
 | --- | --- | --- | --- |
-| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) e com qual regra de cobro? | CEO 2026-12-10: entra na cartera como cargo; regra de cobro a definir; aceita (delegada, 2026-12-10) (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2" (rótulo de prioridade); `modulo-reservas.md` L24 "fuera MVP, solo flag manual" (rótulo de prioridade; conflito entre as fontes); `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva · **Delegada 2026-12-10:** tipo de cargo próprio na cartera, desligado por padrão, sem tratamento fiscal automático ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) e com qual regra de cobro? | CEO 2026-12-10: entra na cartera como cargo; regra de cobro pendente em D-1 (dono CEO/CFO); aceita (delegada, 2026-12-10) (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2" (rótulo de prioridade); `modulo-reservas.md` L24 "fuera MVP, solo flag manual" (rótulo de prioridade; conflito entre as fontes); `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva · **Delegada 2026-12-10:** tipo de cargo próprio na cartera, desligado por padrão, sem tratamento fiscal automático ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-2 | Limite de 2 reservas activas por unidad | `aceita` (CEO, 2026-12-10): limite parametrizável por copropriedade | Canônico marca "sugerido"; sem fonte legal |
 | D-3 | Aprovação manual por zona sensível | `aceita` (CEO, 2026-12-10): todas as zonas com aprovação automática (a checagem de aforo continua no código) | Canônico: manual para zonas sensíveis; fixture: salón manual, BBQ auto (`dev-fixtures.ts` L205–220); COO: auto ignora aforo |
 | D-4 | Duração máxima 4 h BBQ/salón | `aceita` (CEO, 2026-12-10): duração máxima parametrizável por zona | Só na duplicata (`modulo-reservas.md` L23) |

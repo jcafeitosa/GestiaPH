@@ -52,7 +52,7 @@ Público: porteria (operador de turno), admin PH, residente, vigilancia (lectura
 | ADR-001 | `accepted` | RLS em todas as tabelas de domínio; `coproperty_id` como chave de tenant | [ADR-001-multi-tenant-rls.md](../../architecture/adr/ADR-001-multi-tenant-rls.md) (L39) |
 | ADR-004 | `accepted` (data conflitante, D-10) | Adaptadores OEM, tópicos MQTT por `coproperty_id`, credencial por agente | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Código existente: `apps/api/src/auth/roles.ts:16` (`PORTERIA: "porteria"`). Demais papéis são planejados.
 
@@ -68,6 +68,19 @@ Código existente: `apps/api/src/auth/roles.ts:16` (`PORTERIA: "porteria"`). Dem
 | Biometria de visitante | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
 Evidência parcial: `apps/api/src/modules/operations/handlers.ts:375` permite a listagem só para `PORTERIA` ou `ADMIN_PH`; a matriz acima amplia a leitura ao residente e ao staff. Essas extensões são proposta, não código.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | receber visita sem fricção | autorizar/revogar visita da própria unidade | janela de validade verdadeira | visitas da própria unidade | autorizar, revogar | — | PQRS/SAC sobre negação |
+| Visitante | entrar autorizado | ser registrado com documento, sem biometria | identificar-se na portería | estado da própria autorização | — | — | via residente/SAC |
+| Portería | controlar acesso do turno | check-in/out, walk-in, abertura com motivo | bitácora completa, sem exportar | visitas do conjunto | admitir dentro da autorização | — | via admin_ph |
+| Vigilancia (staff) | segurança do conjunto | listar no turno ativo | não abrir nem revogar | visitas do turno | — | — | via admin_ph |
+| Admin_ph | governar o acesso | revogar com motivo, exportar, abertura com motivo | motivo registrado em toda exceção | tudo do conjunto | revogação e exportação | — | — |
+| Consejo | fiscalização agregada | bitácora agregada | não ver documento de visitante | agregado | — | — | apontar abuso |
+| Administradora | operação padronizada | — (sem acesso direto na matriz) | capacitar portería | KPIs via M14 | política do conjunto com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | QR/NFC lidos só pelo app (D19) | — | expiração automática, isolamento | métricas sem documento | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
