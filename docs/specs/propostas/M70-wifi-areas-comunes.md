@@ -256,6 +256,13 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 - **Splash pós-login**: uma tela curta de até 5 segundos, com botão **Continuar** sempre visível. Nunca bloqueia a conexão: a sessão é liberada antes do splash, e o botão só fecha a tela.
 - Nenhuma superfície aparece no SSID de convidado sem o aviso de privacidade da seção 9 já visível.
 
+### 15.1.1 Seleção do banner (D-12, implementada)
+
+- Entradas permitidas para escolher o banner: copropiedad, área, horário e tipo de credencial (`residente`, `convidado`, `evento`). Não há campo de MAC, IP, unidade nem perfil na assinatura da função.
+- Ordem: (1) comunicado vigente do condomínio, com título e texto, sem rótulo de patrocínio; (2) anúncio do M29, só se o consejo não desligou anúncios e o teto de impressões não foi atingido, sempre com o rótulo `Patrocinado` e o anunciante; (3) nada.
+- Endpoint interno `GET /v1/internal/wifi/portal/:coproperty_id/banner`, autenticado como o authorize (x-radius-nas + API key do NAS). Responde sempre 200 com `{ banner: null }` quando não há conteúdo ou quando uma fonte falha, para nunca atrasar nem bloquear o acesso.
+- As fontes (comunicados e M29) entram por interfaces. Enquanto M29 e o módulo de comunicados não existem no código, as fontes padrão devolvem vazio e o banner fica desligado.
+
 ### 15.2 Segmentação
 
 - Chaves permitidas: copropiedad, área (nó de M67), janela de horário e tipo de credencial (`residente` ou `convidado`). Estas chaves não identificam pessoa.
@@ -298,7 +305,8 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 - [D-5] Segmentação com consentimento individual: **decidido (CEO, 2026-12-10)**: não. Sem segmentação por dado pessoal. Revogável por Julio.
 - [D-6] Percentual da partilha com a copropiedad. Decidido pelo CEO em 2026-12-10, revogável por Julio.
 - [D-7] Quórum de opt-out. Decidido pelo CEO em 2026-12-10, revogável por Julio.
-- [D-8] Anúncios no SSID de convidado: **decidido (CEO, 2026-12-10)**: sem anúncio no SSID de convidado, só no login de residente. Revogável por Julio.
+- [D-8] Anúncios no SSID de convidado: decidido (CEO, 2026-12-10): sem anúncio no SSID de convidado, só no login de residente. **Substituído por D-12** (mesmo dia).
+- [D-12] Banner no portal de visitante: **[DECIDIDO-CEO 2026-12-10, revogável]**. O portal de visitante mostra um banner via M29, sem segmentação por dado pessoal, sem bloquear o acesso e com aviso `Patrocinado`. O comunicado do condomínio tem prioridade sobre o anúncio: havendo comunicado vigente, o slot mostra o comunicado e nenhum anúncio. Valem as demais regras desta seção (opt-out do consejo, teto de impressões, aviso de privacidade visível, falha do serviço cai para tela sem anúncio).
 
 ---
 
@@ -337,15 +345,17 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 
 ---
 
-## 17. Fatia 2 implementada: autorização por rlm_rest
+## 17. Fatia 2 implementada: autorização por rlm_rest, chave por NAS
 
-- **Endpoint interno**: `POST /v1/internal/radius/:coproperty_id/authorize`. O `coproperty_id` vem da URL, que o FreeRADIUS gera a partir da configuração do NAS. O cuerpo não define o tenant.
-- **Autenticação do chamador**: cabeçalho `x-radius-shared-secret`, comparado em tempo constante contra `RADIUS_REST_SECRET` (mínimo 32 caracteres). Sem o segredo, a rota recusa antes de tocar a base.
-- **Verificação**: a senha é conferida contra o hash bcrypt da credencial ativa daquela copropiedad. Usuário inexistente gasta o mesmo tempo de verificação e recebe a mesma recusa.
-- **Resposta**: `200` com `control.Auth-Type = Accept`, ou `401` com `Reject`. A senha nunca entra em log.
-- **Por que sem busca cross-tenant**: a tabela de NAS não é consultada na autorização. O mapeamento NAS → copropiedad fica na configuração gerada pela plataforma (fatia 2b), o que mantém o RLS forçado em toda consulta.
+- **Endpoint interno**: `POST /v1/internal/radius/:coproperty_id/authorize`. O `coproperty_id` vem da URL gerada a partir da configuração do NAS. O cuerpo não define o tenant.
+- **Chave por NAS**: cada NAS tem a sua API key, enviada como `Authorization: Bearer` junto com `x-radius-nas`. A chave é gerada com 32 bytes aleatórios e guardada só como SHA-256 (`api_key_hash`). A busca do NAS roda no contexto da copropiedad da URL, então uma chave de A nunca autentica em B.
+- **Secreto RADIUS por NAS**: o segredo compartilhado entre o NAS e o FreeRADIUS é guardado cifrado com AES-256-GCM (`radius_secret_enc`), com a chave de `RADIUS_NAS_SECRET_KEY`. Não pode ser só hash: o protocolo RADIUS precisa do segredo em claro no servidor para validar os pacotes do NAS. Por isso o item "hashed" do pedido vale para a API key, e o segredo RADIUS é cifrado e rotável.
+- **Rotação**: `POST /v1/wifi/nas-devices/:id/rotate-api-key` e `rotate-radius-secret` (só `admin_ph`). A chave anterior deixa de servir na hora. As credenciais em claro saem uma única vez, na resposta.
+- **Identidade de serviço**: as consultas usam a identidade `radius-service`, com a copropiedad da URL e a management company real, lida dentro do próprio contexto. Não há management company vazia.
+- **Senha do residente**: verificada contra o hash bcrypt da credencial ativa daquela copropiedad. Usuário inexistente gasta o mesmo tempo e recebe a mesma recusa.
+- **Resposta**: `200` com `control.Auth-Type = Accept`, ou `401` com `Reject`. Nenhuma senha, chave ou segredo entra em log.
 
-Limites desta fatia:
-- O daemon FreeRADIUS ainda não está ligado a este endpoint. A configuração `rlm_rest` por NAS é o próximo passo e precisa do perfil `wifi-lab` para validação ponta a ponta.
-- O segredo é único para todos os NAS. Segredo por NAS entra com a configuração de equipamentos.
-- A consulta usa identidade de sistema `radius-system` sem `management_company_id`. Antes de produção, isso deve virar um papel de serviço dedicado, com teste de RLS próprio.
+Pendências antes de produção:
+- **Rede interna**: a rota só deve ser alcançável pela rede do compose ou por um proxy. A regra de borda ainda não está no repositório. Até lá, o acesso depende da chave por NAS, não de isolamento de rede.
+- **mTLS**: não implementado. Fica como alternativa à rede interna se a borda não puder ser restrita.
+- **FreeRADIUS**: ainda não lê o endpoint. A configuração `rlm_rest` por NAS e a validação ponta a ponta vêm com o perfil `wifi-lab`.

@@ -6,6 +6,7 @@ export const esCO = {
     saveError: "No pudimos guardar. Intenta de nuevo.",
     genericError: "No pudimos completar la operación. Intenta de nuevo.",
     dateUnavailable: "Fecha no disponible",
+    retry: "Reintentar",
   },
   auth: {
     sessionLoading: "Verificando tu sesión…",
@@ -186,6 +187,10 @@ export const esCO = {
     account: "Cuenta de la sesión",
     roles: {
       platform_operator: "Operador de plataforma",
+      platform_support: "Soporte de plataforma",
+      platform_finance: "Finanzas de plataforma",
+      platform_compliance: "Cumplimiento de plataforma",
+      platform_sales: "Ventas de plataforma",
       director: "Director",
       admin_ph: "Administrador PH",
       accountant: "Contador",
@@ -195,6 +200,7 @@ export const esCO = {
       secretario_consejo: "Secretario del consejo",
       revisor_fiscal: "Revisor fiscal",
       porteria: "Portería",
+      supervisor_seguridad: "Supervisor de seguridad",
       staff: "Personal",
       residente: "Residente",
       copropietario: "Copropietario",
@@ -230,6 +236,7 @@ export const esCO = {
     light: "Claro",
     dark: "Oscuro",
     system: "Sistema",
+    cycle: "Cambiar a",
   },
   table: {
     all: "Todos",
