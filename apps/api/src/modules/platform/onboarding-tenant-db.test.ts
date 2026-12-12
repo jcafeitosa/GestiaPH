@@ -72,7 +72,9 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
   /** Creates the shell directly through the function (operator) and returns its id. */
   const createShell = async (accountId: string, name: string) => {
     const rows = await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${name}) as id`));
-    return (rows as unknown as { id: string }[])[0]!.id;
+    const row = (rows as unknown as { id: string }[])[0];
+    if (!row) throw new Error("platform_create_tenant_shell returned no row");
+    return row.id;
   };
   const refIdOf = async (accountId: string) => {
     const rows = await asOperator((tx) => tx.execute(sql`select ref_id from platform_client_account where id = ${accountId}`));
