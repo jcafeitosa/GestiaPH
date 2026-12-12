@@ -5,20 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>GestiaPH</title>
-    <script>
-      // Apply the stored theme before first paint to avoid a flash. Keep in sync with src/lib/theme.ts.
-      (function () {
-        try {
-          var choice = localStorage.getItem("gestiaph-theme");
-          var dark =
-            choice === "dark" ||
-            ((choice !== "light") && window.matchMedia("(prefers-color-scheme: dark)").matches);
-          document.documentElement.classList.toggle("dark", dark);
-        } catch (error) {
-          // Storage can be blocked; the default light theme stays in place.
-        }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

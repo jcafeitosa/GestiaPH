@@ -37,6 +37,11 @@ export interface RouteMeta {
   noBody?: true;
   /** Zod schema of the query string, when the route takes one. */
   query?: ZodType;
+  /**
+   * Client-error statuses the handler answers for a bad body or query, documented on the route. Default: 400 and 422
+   * when the route takes a body or a query. Set it when the handler validates in its own code and answers differently.
+   */
+  validationErrors?: readonly ("400" | "422")[];
   /** Zod schema of the 2xx JSON response. */
   response?: ZodType;
   /** Media type of the success body when it is not JSON (e.g. "text/csv"). Default application/json. */
