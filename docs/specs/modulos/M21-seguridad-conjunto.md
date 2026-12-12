@@ -307,7 +307,7 @@ Planejados. Cada teste falha com um defeito plausível.
 | T-6 | US-6, RN-10 | Gerar `view-link` grava `cctv_view_logs` | Reprodução sem log (abuso interno) |
 | T-7 | US-4, RN-08 | Ronda cruza meia-noite em `America/Bogota` e gera `patrol.missed` no horário certo | Cálculo em UTC |
 | T-8 | RN-14 | Criar copropiedad com `country_code = 'BR'` é rejeitada | Guarda de país (D-O1; antes D-J3) |
-| T-10 | US-4, RN-16 | Leitura de QR/NFC fora do app (sem sessão da plataforma) é rejeitada e não gera check-point; leitura offline no app sincroniza uma vez (idempotência) com `scanned_at` original | Prova de ronda forjada ou duplicada |
+| T-11 | US-4, RN-16 | Leitura de QR/NFC fora do app (sem sessão da plataforma) é rejeitada e não gera check-point; leitura offline no app sincroniza uma vez (idempotência) com `scanned_at` original | Prova de ronda forjada ou duplicada |
 | T-9 | US-5, RN-04 | Escalamento grava minuta e não faz chamada externa | Integração de despacho acidental |
 | T-10 | Contrato (seção 5) | `kind` enviado com valor do produto (ex.: `panic_button`) validado contra o schema escolhido | Drift entre schema e produto (D-4) |
 
