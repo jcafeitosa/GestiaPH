@@ -60,6 +60,13 @@ contratos `packages/contracts` (Zod), PostgreSQL, Redis, MQTT. Marca única: **G
   Claude só quando o roteador sair com código 75 ou 1. Credenciais nunca vão
   para o repositório, prompts ou logs.
 
+## Banco de dados e migrations
+
+Fonte única: [docs/engineering/banco-de-dados/](docs/engineering/banco-de-dados/README.md).
+Próximo slot só da [fila viva](docs/engineering/banco-de-dados/fila-migrations.md);
+renumerar só no turno. Policy nova `TO gestiaph_app` (regra C acima).
+PR com migration atualiza a fila e o seed do módulo no mesmo PR.
+
 ## Depois de trabalhar (antes de abrir/atualizar o PR)
 
 1. **Doc viva no mesmo PR:** comportamento mudou ⇒ spec/docs/ADR atualizados
