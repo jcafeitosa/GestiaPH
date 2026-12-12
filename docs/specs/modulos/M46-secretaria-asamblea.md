@@ -4,7 +4,7 @@ Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico: toda regra d
 
 Estado de evidência (módulo): `spec-only`. Itens existentes:
 - RBAC do consejo: `real`. `apps/api/src/auth/roles.ts:14` (`secretario_consejo`), `:25-30` (`COUNCIL_SHELL_ROLES`), `:45-47` (`hasCouncilShellAccess`).
-- Shell e aprovações: `fixture`. `apps/api/src/modules/council/handlers.ts:19-49` (`handleCouncilDashboardSummary`), `apps/api/src/modules/governance/handlers.ts:13-73` (aprovações, voto e rendición com dados em memória).
+- Shell: `parcial`. `apps/api/src/modules/council/handlers.ts:15-41` (`handleCouncilDashboardSummary`; pending approvals from PostgreSQL and M32 widgets `null`); `apps/api/src/modules/governance/handlers.ts:13-73` (aprovações, voto e rendición).
 - Entidades de assembleia, convocatoria e acta: não existem. `apps/api/src/db/schema.ts` não tem tabela de assembleia; `apps/api/src/modules/domain/dev-fixtures.ts` não tem assembleia.
 
 Preparação: `bloqueado`. Motivo: G-LEGAL-ASM, G-LEGAL-ESIGN e D-1 a D-3, D-5 e D-6 pendentes.
@@ -74,7 +74,7 @@ Agente-first (ADR-019): um agente com mandato de `secretaria` (cargo a cadastrar
 ## 4. Histórias e regras de negócio
 
 US-1: Como `secretario_consejo`, vejo o painel de assembleias do meu conjunto com status de convocatoria, rascunho de acta e firma, para acompanhar o ciclo sem abrir o módulo M10.
-- RN-1: o painel mostra apenas dados do `coproperty_id` da sessão. Fonte: `apps/api/src/modules/council/handlers.ts:19-49` (shape atual, fixture); ADR de tenant (G-TENANT).
+- RN-1: o painel mostra apenas dados do `coproperty_id` da sessão. Fonte: `apps/api/src/modules/council/handlers.ts:15-41` (shape atual); ADR de tenant (G-TENANT).
 - RN-8: o painel não exibe cobrança ou dívida individual nem voto individual. Fonte: M10 C-5 (publicar `choice` viola sigilo e Ley 1581); M53 §4.6 (resumo sem nome e sem valor por unidade).
 
 US-2: Como `secretario_consejo`, envio a convocatoria depois que os itens estão cadastrados, para que a convocatoria seja válida.
@@ -177,11 +177,11 @@ Evidência `real` (RBAC):
 - `apps/api/src/auth/roles.ts:25-30`: `COUNCIL_SHELL_ROLES` (presidente, consejero, tesorero, secretario).
 - `apps/api/src/auth/roles.ts:45-47`: `hasCouncilShellAccess`.
 
-Evidência `fixture` (shell e aprovações):
+Evidência `parcial` (shell e aprovações):
 - `apps/api/src/app.ts:124-126`: `GET /v1/council/dashboard-summary`.
 - `apps/api/src/app.ts:127-135`: `GET /v1/governance/approvals`, `POST /v1/governance/approvals/:id/vote`, `GET /v1/governance/rendicion-status`.
-- `apps/api/src/modules/council/handlers.ts:19-49`: widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` de `dev-fixtures.ts`. Fixture.
-- `apps/api/src/modules/governance/handlers.ts:13-73`: listar aprovações (13-27), voto com `404 approval_not_found` (29-52), status de rendición (54-73). Dados em memória.
+- `apps/api/src/modules/council/handlers.ts:15-41`: widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`; approvals from PostgreSQL, M32 widgets `null`.
+- `apps/api/src/modules/governance/handlers.ts:13-73`: listar aprovações (13-27), voto com `404 approval_not_found` (29-52), status de rendición (54-73).
 
 Não existe (evidência negativa, com busca em `apps/api/src`, `apps/web/src`, `packages/contracts/src`):
 - Tabela, rota, serviço ou teste de assembleia, convocatoria ou acta. Único hit em `apps/web/src/locales/es-CO.ts` e `apps/web/src/pages/HomePage.tsx` é texto de tela, não entidade.
