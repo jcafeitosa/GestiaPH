@@ -9,7 +9,13 @@ rtc:
 logging:
   level: info
   json: true
-# Webhooks are wired in slice 2 (signed, mapped to coproperty_id). Not enabled here.
+# Webhooks (M65 §5): signed with the API key below, which must be the key name of LIVEKIT_API_KEY (the secret comes from
+# LIVEKIT_KEYS, never from this file). The API verifies signature and body hash, validates the tenant from the room name
+# we issued, and stores the event as the system actor system:livekit-webhook. In production use the internal API URL.
+webhook:
+  api_key: devkey-placeholder
+  urls:
+    - http://api:3000/v1/livekit/webhook
 # Shared Redis for egress, ingress and SIP (ADR-028 addendum).
 redis:
   address: redis:6379

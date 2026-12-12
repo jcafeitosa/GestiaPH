@@ -122,6 +122,7 @@ RN-14: Canal existente (`/v1/agents/mcp`, OpenBot tools) não conta como GAOS. N
 RN-15: Limite de custo por plano é obrigatório antes de produção (ADR-013; Crítico: sem limite = NO-GO). Excedido: 429 `ai_quota_exceeded`.
 RN-16: Agente não emite fatura, DIAN nem firma (ADR-019 §3; Legal).
 RN-17: Agente sem marcação de ponto (M52 RN-17). Aplica-se a M39 e a esta spec.
+RN-18: Agente de avaliação preventiva de M53 (`agente-avaliacao-preventiva`) roda como `AiRun` do M42. Mandato restrito a reter ato e abrir `ApprovalRequest`; sem permissão de liberar, aprovar ou reverter. Fail-closed: falha, timeout, cota excedida ou kill switch mantêm o ato retido (M53 RN-29). Decisão do Julio, 2026-12-10.
 
 ## 5. Modelo de dados
 
@@ -225,6 +226,7 @@ Planejado (não implementado): `ai_run.created.v1`, `ai_run.paused.v1`, `ai_run.
 - T-10 (RN-15): excedido o limite do plano, 429 `ai_quota_exceeded`. Defeito: custo sem teto.
 - T-11 (RN-13): run de tenant A não lê nem escreve dado de tenant B. Defeito: vazamento entre tenants.
 - T-12 (RN-14): tool do canal OpenBot/MCP não recebe mandato de GAOS sem D-6. Defeito: canal tratado como GAOS.
+- T-13 (RN-18, M53 RN-29): `AiRun` do agente de avaliação preventiva sem permissão de liberar recebe 403; com kill switch ativo ou cota excedida, o ato segue retido. Defeito: ato liberado por falha.
 
 ## 11. Debate e decisões
 
@@ -266,6 +268,7 @@ D-n:
 | D-12 | Agente que aprova o que criou (segregação de funções, RN-9) | M53 RN-12 | `aceita` |
 | D-13 | Escrita de agente em base global (RN-13) | mapa §5A (R-A1…R-A6) | `aceita` |
 | D-14 | Decisões fiscais autônomas por agente fora do GAOS | M42 RN-16; ADR-019 §3 | `aceita` |
+| D-15 | Agente de avaliação preventiva de M53 como `AiRun`, só retém, fail-closed (RN-18; M53 RN-29, D-20) | decisão Julio 2026-12-10 | `[DECIDIDO-CEO 2026-12-10, revogável]` |
 
 Objeções do Crítico:
 - C-1: sem limite de custo por plano = NO-GO (RN-15, D-7).
@@ -304,6 +307,7 @@ Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (D-10)
 - M42-7: painel L0 de métricas `AiRun` e custo (RN-15). E5. Depende de G-PLATFORM-ADMIN.
 - M42-8: decisão sobre ADR-021 e sobre o canal OpenBot (D-6, RN-14). Sem gate; decisão CTO e CEO.
 - M42-9: plantillas por departamento (AOS-07, §4), paralelismo por portafólio (AOS-05) e estado compartilhado web e escritório (AOS-06). E5. Depende de G-AGENT-OS, G-AGENT-OPS, M40 (AOS-06) e M52 D-17.
+- M42-10: mandato e plantilla do agente de avaliação preventiva de M53 (RN-18, D-15, T-13). Depende de M42-1, M42-5, M42-6 e M53-12.
 
 ## Jurisdição (multi-país)
 

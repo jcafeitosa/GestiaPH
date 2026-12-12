@@ -211,9 +211,9 @@ Decisões pendentes:
 | D | Pergunta | Dono |
 |---|----------|------|
 | D-R1 | Aprovar ID M50 e o módulo; ou tratar como extensão de M23 e M8. | CEO + CTO |
-| D-R2 | Destino da receita de bem comum: fundo, caixa ou rateio. | asesor + CFO |
+| D-R2 | Destino da receita de bem comum: fundo, caixa ou rateio. | asesor + CFO; `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: fondo ordinario ou investimento, conforme asamblea ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m50-d-m50-1-e-d-r2-alçada-de-contrato-e-destino-da-receita)) |
 | D-R3 | Comissão de intermediação: parte do conjunto ou só GestiaPH. | CEO + CFO + CCO |
-| D-M50-1 | Alçada de aprovação de contrato (consejo ou administrador). | pendente CEO |
+| D-M50-1 | Alçada de aprovação de contrato (consejo ou administrador). | pendente CEO; parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m50-d-m50-1-e-d-r2-alçada-de-contrato-e-destino-da-receita)) |
 | D-M50-2 | Gate novo G-INFRA-LEGAL para telecom, energia e urbanismo. | pendente CEO |
 | D-M50-3 | Medição automática (AMI, IoT, telemetria de inversor): fora do sistema desta spec. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): medição automática fica fora do sistema: fora de escopo |
 | D-M50-4 | Tarifa, faturamento de kWh ao residente e venda de energia a terceiros: fora do sistema (R-3, Q-4). | pendente CEO + asesor |

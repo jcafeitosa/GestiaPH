@@ -50,7 +50,7 @@ export async function handleMcpPost(request: Request): Promise<Response> {
   try {
     body = await request.json();
   } catch {
-    return new Response(JSON.stringify({ error: "invalid_json" }), {
+    return new Response(JSON.stringify({ error: "invalid_json", message: "El cuerpo de la solicitud no es JSON válido." }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
@@ -58,7 +58,7 @@ export async function handleMcpPost(request: Request): Promise<Response> {
 
   const rpc = parseMcpPostBody(body);
   if (!rpc) {
-    return new Response(JSON.stringify({ error: "invalid_jsonrpc" }), {
+    return new Response(JSON.stringify({ error: "invalid_jsonrpc", message: "La solicitud no es un mensaje JSON-RPC válido." }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
@@ -95,11 +95,9 @@ export async function handleMcpGet(request: Request): Promise<Response> {
   );
 }
 
-function toolError(code: string, message: string, status: number): Response {
-  return Response.json(
-    { code, message_es_co: message, request_id: crypto.randomUUID() },
-    { status },
-  );
+/** Tool-route error body: the common `{ error, message }` format plus a request id for support. */
+function toolError(error: string, message: string, status: number): Response {
+  return Response.json({ error, message, request_id: crypto.randomUUID() }, { status });
 }
 
 export async function handleToolInvoke(
@@ -126,9 +124,9 @@ export async function handleToolInvoke(
   const result = await invokeOpenBotTool(toolId, body, ctxOrErr);
   if (!result.ok) {
     return toolError(
-      result.code,
-      result.message_es_co,
-      result.code === "not_implemented" ? 501 : 422,
+      result.error,
+      result.message,
+      result.error === "not_implemented" ? 501 : 422,
     );
   }
   return Response.json(result.data);

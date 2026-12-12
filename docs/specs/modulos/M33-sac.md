@@ -47,7 +47,7 @@ Público e atores: `platform_operator` (L0); `director` e `helpdesk_admin` (L1, 
 | G-LEGAL-WHATSAPP | `abierto` (`critico-consolidado.md:51`) | Bloqueia canal WhatsApp (Baileys ou BSP) em SAC-L0, L1 e L2. | Legal |
 | G-LEGAL-PQRS | matriz PQRS em `draft_pending_counsel` | Bloqueia qualquer texto de prazo ou regra de PQRS vinculada ao ticket. | Legal |
 
-Bloqueio de roster P0: a acta de designação on-call (`docs/ops/acta-ops-sac-l0-roster.md`, `ROSTER-SAC-L0-v1`) está em `in_progress`, sem nomes, telefones nem firmas. O runbook determina que, sem acta vigente, SAC-L0 P0 é degradado a P1 (`runbook-sac-l0.md:19`). Itens O1 (nomes e telefones, vencimento 2026-01-25), O2 (firmas Ops e CPO), O3 (drill P0 em 2026-02-15) e O4 (copy SLA comercial revisado por Legal) constam em `acta-ops-sac-l0-roster.md` §5.
+Decisão de plantão (2026-12-10): o plantão de atendimento do conjunto é configurado por cada copropiedade como configuração do tenant (nome, telefone, horário e ordem de escalonamento), com a especificação em M52-14. Não há telefone de plantão no repositório. Para incidentes da própria plataforma GestiaPH, Julio é o plantão provisório até existir equipe. O bloqueio de acta humana deixa de valer para o SAC do conjunto. Continua valendo para o SAC-L0 de plataforma até a equipe existir: a acta de designação (`docs/ops/acta-ops-sac-l0-roster.md`, `ROSTER-SAC-L0-v1`) segue em `in_progress`, e o runbook degrada SAC-L0 P0 a P1 sem acta vigente (`runbook-sac-l0.md:19`). Itens O2 (firmas Ops e CPO), O3 (drill P0) e O4 (copy SLA comercial revisado por Legal) seguem abertos.
 
 Catálogo: `catalogo-modulos.md:70` mostra gate `—` para M33; `catalogo-modulos.md:111` e a tabela de gates vinculam M33 a G-SAC-TIER. Ver D-7.
 

@@ -150,7 +150,7 @@ export default function ConsejoAprobacionesPage() {
       )}
 
       {approvals.error instanceof ApiError && approvals.error.status === 403 ? (
-        <StateMessage variant="error" message={errorMessage(approvals.error)} />
+        <StateMessage variant="error" error={approvals.error} />
       ) : (
         <div className="flex flex-col gap-4">
           <div role="group" aria-label={t.viewLabel} className="flex gap-2 self-end">
@@ -191,7 +191,7 @@ export default function ConsejoAprobacionesPage() {
           ) : approvals.isError ? (
             <StateMessage
               variant="error"
-              message={errorMessage(approvals.error)}
+              error={approvals.error}
               retryLabel={esCO.table.retry}
               onRetry={() => void approvals.refetch()}
             />

@@ -161,10 +161,10 @@ Planejado (E2, gated por G-HW-OEM e D5):
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/v1/access/doors/:id/unlock` | `porteria`, `admin_ph` | `reason`, `client_event_id` | `202` comando enviado | `400 reason_required` (RN-3); `503 device_unreachable` |
+| POST | `/v1/access/doors/:id/unlock` | `supervisor_seguridad` (PR 1; `porteria` e `admin_ph` pendentes de decisão, ver M12 Q-3) | `reason`; header `Idempotency-Key` (obrigatório) | `201` `{ command_id, status: "queued" }`; repetição com a mesma chave: `200` com o mesmo corpo | `400 idempotencyKeyRequired`; `400 reasonRequired` (RN-3); `403 forbiddenRole`; `404 doorNotFound` (id que não é UUID); `409 idempotencyKeyReused` (mesma chave, outra porta ou outro motivo). `503 device_unreachable` fica para a PR do broker |
 | POST | `/v1/webhooks/access/:vendor` | fornecedor (assinatura) | evento do OEM | `202` | `401` assinatura inválida; `200` se duplicado (dedupe) |
 
-Nota: a regra do README exige `Idempotency-Key` em escrita financeira. Para escrita de acesso o contrato proposto usa `client_event_id` (debate-coo R5); a escolha entre os dois é D-14.
+Nota: a apertura remota usa `Idempotency-Key` (D-14, aceita: toda escrita de acesso). O comando fica registrado no event store como `access.door_command.requested.v1` (stream `access.door_command:{key}`); nenhuma publicação MQTT nesta PR. `client_event_id` continua valendo para visitas (M3-2) e eventos de hardware.
 
 ## 7. Eventos
 
@@ -266,7 +266,7 @@ Decisões:
 | D-4 | IDs M25/M26: plano de integrações (M25 edge, M26 MQTT), catálogo principal (M25 Convivencia, M26 Seguros), INT-M25/INT-M26 em `integracion-hardware-acceso.md`. | [catalogo-modulos.md](../../programa/catalogo-modulos.md); M12 registra o conflito | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): IDs de integração ficam em INT-M25/INT-M26; M25 e M26 mantêm os IDs do catálogo principal: convenção já fixada na ata G0-1 do catálogo |
 | D-5 | Forma do app da portería: "App Campo nativa + web demo" (catálogo L29) contra "PWA Campo" (catálogo L34) e contra o limite de seis apps nativos (debate-cpo). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) L29, L34 | `pendente CEO` + CPO |
 | D-6 | Biometria de visitante: desligada por padrão (produto, G-DPA-BIO) contra "modo solo registro manual (MVP)" em debate-legal R2 sem decisão. | [debate-legal.md](../../programa/debates/debate-legal.md) R2; [critico-consolidado.md](../../programa/critico-consolidado.md) L71 | `pendente CEO` + asesor |
-| D-7 | Retenção de documento, foto e metadados de visitante. Sem número em fonte. | [debate-cso.md](../../programa/debates/debate-cso.md) R4 (TTL configurável) | `pendente asesor` |
+| D-7 | Retenção de documento, foto e metadados de visitante. Sem número em fonte. | [debate-cso.md](../../programa/debates/debate-cso.md) R4 (TTL configurável) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) |
 | D-8 | SLA de bloqueio de portería: 4 h (debate-ccs) contra escalado em 30 min (runbook P1). Sem cifra aprovada pela operação. | [debate-ccs.md](../../programa/debates/debate-ccs.md) L330; [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | `pendente CEO` + COO |
 | D-9 | Estado de G-DPA-BIO divergente entre seções do Crítico (`abierto` em L71/L92/L123; `en progreso` em L133). | [critico-consolidado.md](../../programa/critico-consolidado.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): G-DPA-BIO como `abierto` até registro datado: regra mais restritiva do D-O3; sem dossiê datado de fechamento |
 | D-10 | ADR-004 com data 2026-12-09, posterior à data de revisão 2026-12-08. | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): data da revisão do ADR-004 corrigida para a data real de 2026-12-10: corrige a incoerência de datas sem alterar conteúdo |

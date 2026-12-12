@@ -31,14 +31,16 @@ export const RECORDING_DEFAULTS: Partial<Record<RoomKind, RecordingDefaults>> = 
   },
   intercom: {
     enabledByDefault: false,
-    requiresPriorConsent: false,
+    // CISO P1: no audio is recorded without each participant's recorded consent, intercom included. The audible
+    // notice stays as an extra, it does not replace consent.
+    requiresPriorConsent: true,
     requiresAudibleNotice: true,
     requiresVisibleIndicator: false,
     requiresIntegrityHash: true,
     retention: { mode: "days", days: 30 },
     provisional: true,
   },
-  // Walkie-talkie channels (M65 slice 10). Same rule as the intercom: off by default, user notice, 30 days.
+  // Walkie-talkie channels (M65 slice 10). Same rule as the intercom: off by default, prior consent plus user notice, 30 days.
   // The kind is not in ROOM_KINDS yet; the entry is here so the rule lives with the other defaults.
 };
 
@@ -69,4 +71,12 @@ export function loadRetentionDefaults(source: RetentionEnvSource = {}): Partial<
     out.assembly = { ...out.assembly!, retention: { mode: "until_acta_signed", maxDays } };
   }
   return out;
+}
+
+/**
+ * Consent gate for any recording, whatever the kind. Fail safe: a kind with no entry (or a future kind) still requires
+ * prior consent, so enabling recording for a new room kind can never skip the recording_consent check.
+ */
+export function recordingRequiresConsent(kind: RoomKind): boolean {
+  return RECORDING_DEFAULTS[kind]?.requiresPriorConsent ?? true;
 }

@@ -33,7 +33,7 @@ Não entra:
 | G-LEGAL-ESIGN | Firma de acta via M36: copy Ley 527, niveles de firma, custodia Ley 1581 | `abierto` ([critico-consolidado.md:50](../../programa/critico-consolidado.md)) | Bloqueia US-7 (envio a firma) em GA | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | G-TENANT | RLS em domínio; teste de fuga cross-tenant como merge blocker | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:21](../../programa/critico-consolidado.md), `abierto` em `:327`) | Bloqueia toda tabela de M10 (RLS por `coproperty_id`) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-COMPLIANCE-AUDIT | Auditoria append-only, retenção Ley 1581 | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:79](../../programa/critico-consolidado.md) vs `abierto` em [cluster-operacao-soporte](../../programa/gates/cluster-operacao-soporte.md)) | Bloqueia M10-7 (trilha exportável) | [M34](M34-compliance.md) |
-| M1 coeficiente | `coefficient_version` com `country_code`, `coefficient_value numeric(10,6)`, versão publicada imutável | módulo `bloqueado` | Sem coeficiente publicado não há quórum | [M1](M1-directorio.md) |
+| M1 coeficiente | `coefficient_version` com `country_code`, `coefficient_value numeric(10,6)`, versão publicada imutável | modelo existe no repo (`coefficient_version`, §9); publicação de coeficiente real segue em M1 | Sem coeficiente publicado não há quórum real; M10 pode usar o modelo existente | [M1](M1-directorio.md) |
 | M16 poderes | Poder de apoderado e actas versionadas | módulo planejado | Sem poder validado, apoderado não vota | [M16](M16-documentos-contratos.md) |
 | M36 | `BOARD_QUORUM` e aprovação/firma de acta | fixture ([M36](M36-firma-aprobaciones.md) l.2) | Consome `quorum_met` e `acta_generated` | [M36](M36-firma-aprobaciones.md) |
 | M34 | Export auditor de trilha de votação | planejado | Consome eventos de auditoria | [M34](M34-compliance.md) |
@@ -206,13 +206,16 @@ Outros RNF:
 ## 9. Estado real no repo
 
 Verificado (`grep` em `/tmp/wt-gates`):
+- Núcleo de domínio existe: `apps/api/src/modules/assembly/domain.ts` (teste em `domain.test.ts`). Contém máquina de estados (`check_quorum`, `open_voting`, `suspend`), quórum por coeficiente em micro-unidades (1e-6, `bigint`; `numeric(10,6)` guardado como string) e regras de voto ponderado por coeficiente.
+- Maiorias e quórum, Ley 675 arts. 45-46 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: maioria ordinária = mais da metade dos coeficientes representados, com abstenções no denominador; maioria qualificada = 70% inclusive; nenhuma maioria acima de 70%, salvo extinção da propiedad horizontal. Quórum = mais da metade dos coeficientes. Segunda convocatória (art. 41) = qualquer número plural de proprietários; o código deixa o tratamento para a fatia M10-2.
+- M1 `coefficient_version` e `jurisdiction_rule` já existem no repo (`apps/api/src/db/schema.ts`). A linha "M1 coeficiente" de §2 estava desatualizada e foi corrigida.
 - Roles de consejo existem: `apps/api/src/auth/roles.ts:6-19`. `Role.PRESIDENTE_CONSEJO`, `CONSEJERO`, `TESORERO_CONSEJO`, `SECRETARIO_CONSEJO`, `ADMIN_PH`, `COPROPIETARIO`, `RESIDENTE`.
 - Fixture de aprovação com `module_ref: "M10"` (tipo): `apps/api/src/modules/domain/dev-fixtures.ts`. Aprovações fixture: `:130` (array), `:321-331` (`castApprovalVote` incrementa `votes_cast` sem identidade, sem dedupe, sem coeficiente).
 - Contrato: `packages/contracts/src/governance.ts:3-13`. `quorum: double|triple|plenary` e `module_ref` com `M10`. Sem coeficiente, sem pessoa.
 - Rotas existentes: `GET /v1/governance/approvals`, `POST /v1/governance/approvals/:id/vote` (`apps/api/src/app.ts:127-130`). Não há `/v1/assemblies*`.
 - Shell do consejo: `apps/web/src/features/consejo/pages/ConsejoPage.tsx` (rota `/consejo`; aba "Asambleas" é planejada no RBAC, não verificada como funcional).
 - Schema: `apps/api/src/db/schema.ts`, `:29-37`, `:50` (management_companies, coproperties, memberships). Sem tabela de assembleia. RLS: `apps/api/db/migrations/0001_tenant_rls.sql:1-8`.
-- Sem teste de assembleia, sem `outbox`, sem `Idempotency-Key`, sem `country_code`, sem `jurisdiction_rule` no código (grep). Estado: `spec-only`.
+- Sem teste de rota de assembleia, sem `outbox`, sem `Idempotency-Key`, sem `country_code` no código (grep). `jurisdiction_rule` existe (ver topo de §9). Estado: `spec-only`.
 
 ## 10. Testes
 
@@ -273,7 +276,7 @@ Decisões (D-n). Nenhuma escolha silenciosa.
 | D-12 | Transmissão de vídeo e sala virtual própria (canal externo; sem integração no módulo). | M10 §1 | pendente CEO | CEO |
 | D-13 | Votação informal e pesquisa (M17; sondagem sem quórum não é assembleia). | M17 l.50; M10 C-3 | pendente CEO | CEO |
 | D-14 | Assinatura eletrônica nativa (M36 / ADR-005). | ADR-005 | aceita (ADR-005) | CEO |
-| D-15 | Pagamento e cobrança de multa de assembleia (M8/M9). | M10 §1 | pendente CEO | CEO |
+| D-15 | M10 só registra a multa aprovada em ata; a cobrança vira cargo do M8 e o pagamento do M9. Valor e legalidade ficam com o asesor. | M10 §1; `docs/programa/decisoes-ceo-2026-12-10.tsv` (M10, D-15) | `[DECIDIDO-CEO 2026-12-10, revogável]` | CEO |
 | D-16 | Hardware de presença física (M12). | M12 §1 | pendente CEO | CTO |
 | D-17 | Outras jurisdições além de CO: pacote de país; demais países só como dado em `jurisdiction_rule`, sem código. | multi-país-núcleo | pendente CEO | CEO |
 

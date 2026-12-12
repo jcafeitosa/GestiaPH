@@ -13,7 +13,20 @@
 1. Commits convencionais em `main` (`feat:`, `fix:`, `chore:`, …).
 2. Workflow **Release Please** abre PR “chore: release …”.
 3. Merge da PR → tag + GitHub Release.
-4. Workflow **container** publica imagens no GHCR.
+4. Ainda no mesmo workflow (`release-please.yml`, job `publish`), quando `release_created` é `true`, chama **Container publish** (`container-publish.yml`, `workflow_call`) com a tag gerada.
+
+### Container publish (fluxo atual)
+
+- **Gatilhos:** `workflow_call` (chamado pelo Release Please) e `workflow_dispatch` (input `tag`, para re-execução ou backfill de uma tag existente). **Não há mais gatilho `release: published`**: com token de App/PAT ele dispararia em paralelo e publicaria duas vezes; com `GITHUB_TOKEN` nunca disparava.
+- **Ordem por imagem (`api`, `web`):** build + push de um candidato `candidate-<sha>` com `provenance: mode=max` e `sbom: true` → scan **Trivy** do candidato (falha em CRITICAL/HIGH com correção disponível, `ignore-unfixed`) → só então promove o mesmo manifest para as tags de release com `docker buildx imagetools create` (sem rebuild).
+- **Tags:** `vX.Y.Z` e `X.Y` apenas para releases estáveis; `latest` apenas para releases estáveis. Tags de pré-release (com `-`) não movem `latest`.
+- O candidato `candidate-<sha>` permanece no GHCR; não é tag de release.
+
+### Token do Release Please
+
+- `secrets.RELEASE_PLEASE_TOKEN` (opcional, recomendado: GitHub App token) é usado quando existe; caso contrário, `GITHUB_TOKEN`.
+- Com `GITHUB_TOKEN`, a PR de release **não dispara CI** (limitação do GitHub). Configure `RELEASE_PLEASE_TOKEN` para que a PR de release rode os checks.
+- Com `GITHUB_TOKEN` a publicação continua funcionando, porque é chamada diretamente pelo workflow.
 
 ## Política latest (agentes)
 
@@ -46,3 +59,7 @@ Este repositório entrega **imagens** e **compose de referência**. Em produçã
 
 - Desenvolvimento: `.env` (gitignored), copiar de `.env.example`.
 - CI/CD: GitHub Actions secrets + OIDC para GHCR (workflow já prevê `GITHUB_TOKEN`).
+### Firma y prueba en seco
+
+- Las imágenes publicadas se firman por digest con cosign keyless (OIDC de GitHub Actions); no requiere secreto. Verificación: `cosign verify <imagen>@<digest> --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/<owner>/<repo>/.github/workflows/'`.
+- Prueba en seco (tras el merge a `main`): `gh workflow run container-publish.yml -f tag=<vX.Y.Z existente> -f dry_run=true`. Construye, sube la etiqueta `candidate-<sha>` y ejecuta Trivy, pero no promueve etiquetas de release ni firma.

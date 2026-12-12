@@ -3,8 +3,8 @@
 import { describe, expect, test, beforeAll } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
-import { coproperties, managementCompanies, spaceNodes, units } from "../db/schema.ts";
-import { ownerTx } from "./owner-write.ts";
+import { spaceNodes, units } from "../db/schema.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
 import { withTenantContext } from "./rls.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -19,8 +19,8 @@ describe.skipIf(!enabled)("M67 space_node RLS (Postgres)", () => {
   const ctxA = { userId: userA, copropertyId: coA, managementCompanyId: mcId };
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "M67 test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "M67 test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
@@ -59,7 +59,7 @@ describe.skipIf(!enabled)("M67 space_node RLS (Postgres)", () => {
         copropertyId: coA,
         countryCode: "CO",
         unitCode: "X1",
-        unitType: "apartamento",
+        unitType: "apartamento", kindCode: "apartamento",
         nodeId: torreB,
       }),
     );

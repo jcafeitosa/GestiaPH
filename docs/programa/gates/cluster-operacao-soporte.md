@@ -4,6 +4,8 @@
 
 **Data de referência:** 2026-12-08 (data do último commit de `/tmp/wt-gates`). As datas da tabela `critico-consolidado.md` dizem 2026-12-09; ver conflitos.
 
+**Decisão de plantão (2026-12-10):** os contatos de plantão são configurados por cada copropiedade, como configuração do tenant (nome, telefone, horário e escalonamento). Especificação em M52-14. Para incidentes da própria plataforma, Julio é o plantão provisório até existir equipe. Nenhum telefone fica no repositório. Isto substitui a exigência de nomes e telefones numa acta humana para o SAC do conjunto. O SAC-L0 de plataforma segue com a acta pendente.
+
 **Natureza:** dossiê documental e debate simulado por papel. Não é decisão do CEO. Nenhum código em `apps/` foi criado ou alterado. Mandato CEO: código só na Épica E0 (ADR-001, `apps/api`); sem GA de E1–E6 até os gates fecharem.
 
 ---

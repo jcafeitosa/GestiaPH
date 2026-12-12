@@ -1,0 +1,121 @@
+# M62 Onboarding de clientes (L0): especificação técnica
+
+Status de evidência: `spec-only`. O fluxo de cadastro de conjunto existe parcialmente em `apps/api` (criação de copropriedade e convite) sem orquestração L0.
+Status de preparação: `bloqueado` (G-TENANT, G-PLATFORM-ADMIN; decisões D-1 a D-5).
+Jurisdição: `CO`. Contexto: plataforma, com passos que criam dados no contexto cliente.
+
+## 1. Escopo
+
+Entra: provisionamento de um cliente novo: criar a conta L0 (M59), criar o tenant (administradora ou conjunto), criar o usuário administrador inicial, importar unidades e coeficientes (M1), configurar sedes, checklist de go-live e marcação de "pronto para operar".
+Não entra: venda (M61); cobrança (M60); operação diária (M3, M11); convite de residentes (M2, contexto cliente).
+Público: `platform_operator` (execução), `platform_support` (acompanha), cliente (preenche dados pelo convite).
+Épica: E1 ext.
+
+## 2. Bloqueios
+
+| Gate | Estado | Efeito |
+| --- | --- | --- |
+| G-TENANT | `en progreso` | Criar dados de tenant exige RLS e contexto de tenant corretos. |
+| G-PLATFORM-ADMIN | `abierto` | Operador L0 precisa de papel validado. |
+| Coeficientes de propiedad horizontal | `[PENDENTE-ASESOR]` | Validação de coeficientes na importação (M1). |
+
+## 3. Atores e permissões
+
+| Ação | platform_operator | platform_support | Administrador do cliente |
+| --- | --- | --- | --- |
+| Iniciar provisionamento | ✔ | ✖ | ✖ |
+| Importar unidades | ✔ | ✖ | ✔ (no próprio tenant, após convite) |
+| Ver checklist | ✔ | ✔ | ✔ |
+| Marcar pronto para operar | ✔ | ✖ | ✖ |
+
+## 4. Histórias e regras de negócio
+
+- US-1: Como operador, quero criar um conjunto novo em um fluxo guiado, para entregar em poucos dias.
+- US-2: Como administrador do cliente, quero receber convite e importar minhas unidades, para começar a operar.
+- RN-1: Provisionamento é uma sequência de passos com estado; cada passo é idempotente.
+- RN-2: Nenhuma unidade é criada sem coeficiente validado (M1).
+- RN-3: "Pronto para operar" exige checklist completo e administrador aceito.
+- RN-4: Provisionamento falho deixa tenant em `provisioning` e não expõe a conta a faturação (M60).
+
+## 5. Modelo de dados
+
+| Tabela | Colunas principais | Tenant | PII | Notas |
+| --- | --- | --- | --- | --- |
+| `platform_onboarding_run` | id, account_id, status, started_by, started_at, finished_at | `platform_id` | não | |
+| `platform_onboarding_step` | id, run_id, step_code, status, attempts, last_error_code | `platform_id` | não | `last_error_code` sem texto livre |
+| `platform_onboarding_checklist` | id, run_id, item_code, done_at, done_by | `platform_id` | não | |
+
+Dados criados no tenant (unidades, usuários) ficam no contexto cliente com `coproperty_id`.
+
+## 6. API
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/v1/platform/onboarding/runs` | operador | `account_id` | run | 409 |
+| POST | `/v1/platform/onboarding/runs/:id/steps/:code/retry` | operador | — | step | 409 |
+| POST | `/v1/platform/onboarding/runs/:id/ready` | operador | — | run | 422 (checklist incompleto) |
+
+`Idempotency-Key` obrigatório em início e retry.
+
+## 7. Eventos
+
+| Tópico | Produtor | Consumidores | Payload | Entrega |
+| --- | --- | --- | --- | --- |
+| `platform.onboarding.ready` | M62 | M59 (ativa), M60 (liberta faturação) | account_id | outbox |
+
+## 8. Requisitos não funcionais
+
+Operações em lote por tenant. Importação de unidades com limite de linhas por arquivo (a definir). Fuso `America/Bogota`. Textos em es-CO. Log de cada passo sem PII.
+
+## 9. Estado real no repo
+
+- Criação de copropiedade e convite de administrador existem em `apps/api` (ver rotas de tenant), sem orquestração L0.
+- Sem tabela `platform_onboarding_run`.
+
+## 10. Testes
+
+- T-1 (RN-1): repetir um passo não duplica unidades.
+- T-2 (RN-2): unidade com coeficiente inválido é rejeitada.
+- T-3 (RN-3): `ready` com checklist incompleto retorna 422.
+- T-4 (RN-4): falha no passo deixa conta em `provisioning` e sem evento `onboarding.ready`.
+- T-5 (isolamento): o administrador do conjunto A não vê o checklist do conjunto B.
+
+## 11. Debate e decisões
+
+Debate simulado com a equipe completa (não são decisões do CEO). CSO: o fluxo deve ser guiado; CTO: passos idempotentes; M1 e Legal: coeficientes `[PENDENTE-ASESOR]`; Crítico: dados de teste importados por engano em produção.
+
+| D-n | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Passos idempotentes e com estado | RN-1 | aceita (CEO delegado) |
+| D-2 | Coeficientes validados antes de criar unidade | RN-2; M1 | aceita (CEO delegado) |
+| D-3 | Pronto para operar exige checklist completo | RN-3 | aceita (CEO delegado) |
+| D-4 | Validação de coeficiente de propiedad horizontal segundo a Ley 675 | M1 | pendente asesor `[PENDENTE-ASESOR]` |
+| D-5 | Limite de 5.000 linhas por arquivo de importação, a revisar com dados reais de operação | Operação | aceita (CEO, 2026-12-10) |
+
+C-1 (Crítico): dados de demonstração em produção. Resposta: ambiente separado por `platform_environment` e teste de bloqueio.
+
+## 12. Perguntas abertas
+
+- Quais coeficientes o asesor exige como mínimo para importar? Dono: asesor.
+- Qual o limite de linhas por importação? Dono: CEO.
+
+## 13. Riscos e dependências
+
+1. Coeficientes errados geram cobrança errada (mitigação: validação e revisão humana).
+2. Dependência de M1 e M59.
+3. Operação manual longa (mitigação: passos retomáveis).
+
+## 14. Fora de escopo
+
+- Venda: M61.
+- Cobrança: M60.
+- Operação diária: M3, M11.
+
+## 15. Backlog
+
+| ID | Item | Épica | Dependência |
+| --- | --- | --- | --- |
+| M62-1 | Tabelas de run, step e checklist | E1 ext. | M59-1 |
+| M62-2 | Passos de criação de tenant e administrador | E1 ext. | G-TENANT |
+| M62-3 | Importação de unidades com validação | E1 ext. | M1, D-4 |
+| M62-4 | Marcação de pronto para operar | E1 ext. | M62-2 |

@@ -1,0 +1,144 @@
+# LOCAL STAGING ONLY. Single-replica PostgreSQL StatefulSet with no HA, no backups and no PITR.
+# In cloud (I1) this is replaced by a managed PostgreSQL with PITR (ADR-033 section 1). Do not reuse it there.
+#
+# Image pinned by tag and digest, verified 2026-12-10 against Docker Hub (library/postgres:19, same tag as compose.yaml).
+# Volume at /var/lib/postgresql matches compose.yaml, which is the layout used by the postgres:19 image.
+#
+# Owner role bootstrap: the ConfigMap gestiaph-db-init (created by up.sh from infra/postgres/init and infra/postgres/sql)
+# is mounted read-only. It creates gestiaph_owner as a non-superuser table owner, so RLS is not bypassed (G-TENANT).
+# Init scripts only run on an empty data directory, as in compose.
+#
+# Secrets: gestiaph-db-secrets with keys POSTGRES_PASSWORD, POSTGRES_OWNER_PASSWORD and POSTGRES_API_PASSWORD (created out of band), and
+# POSTGRES_RELAY_PASSWORD (optional, the relay list login).
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/name: db
+    app.kubernetes.io/part-of: gestiaph
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/name: db
+    app.kubernetes.io/part-of: gestiaph
+spec:
+  serviceName: db
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: db
+        app.kubernetes.io/part-of: gestiaph
+    spec:
+      terminationGracePeriodSeconds: 60
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        # uid/gid 999 is the postgres user in the official Debian-based postgres images. Verify against postgres:19
+        # before relying on it. fsGroup makes the PVC writable for that uid.
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: gestiaph
+            - name: POSTGRES_USER
+              value: gestiaph
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestiaph-db-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestiaph-db-secrets
+                  key: POSTGRES_OWNER_PASSWORD
+            # Optional: without this key the gestiaph_relay role stays NOLOGIN (migration 0091, relay list login).
+            - name: POSTGRES_RELAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestiaph-db-secrets
+                  key: POSTGRES_RELAY_PASSWORD
+                  optional: true
+            - name: POSTGRES_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestiaph-db-secrets
+                  key: POSTGRES_API_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d/10-owner-role.sh
+              subPath: 10-owner-role.sh
+              readOnly: true
+            - name: init
+              mountPath: /opt/gestiaph/sql/owner-bootstrap.sql
+              subPath: owner-bootstrap.sql
+              readOnly: true
+            - name: run
+              mountPath: /var/run/postgresql
+      volumes:
+        - name: init
+          configMap:
+            name: gestiaph-db-init
+            defaultMode: 0555
+        - name: run
+          emptyDir:
+            sizeLimit: 16Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: db
+          app.kubernetes.io/part-of: gestiaph
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi

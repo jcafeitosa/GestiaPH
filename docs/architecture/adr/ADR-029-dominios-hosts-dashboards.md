@@ -149,3 +149,13 @@ Não entra em E0/E1. Fica como gate `G-DOM-CUSTOM` com este desenho proposto:
 
 Decisão **proposta** pelo CEO, revogável por Julio Cezar. Revisão jurídica não se aplica (sem domínio de dados
 novo). Confirmar a escolha de `gestiaph.co` como canônico com Julio antes de comprar ou apontar DNS.
+
+## Adendo 2026-12-10: origem de marketing para o formulário de piloto [DECIDIDO-CEO 2026-12-10, revogável]
+
+A exceção de CORS para a origem de marketing atende apenas o formulário de piloto em `POST /v1/public/pilot-leads` e seu preflight. A política global da API para `WEB_ORIGIN` continua em vigor nas demais rotas.
+
+- O preflight `OPTIONS` do formulário é atendido antes da política global. Quando a origem coincide com `MARKETING_ORIGIN`, a resposta permite apenas `POST, OPTIONS` e o cabeçalho `Content-Type`, com `Access-Control-Max-Age: 600` e `Vary: Origin`. Para uma origem diferente, esse preflight não adiciona permissão de CORS.
+- No POST, a rota acrescenta `Access-Control-Allow-Origin` para a origem de marketing configurada e remove `Access-Control-Allow-Credentials`. O POST ainda passa pelo CORS global, que pode fornecer cabeçalhos de métodos e de cabeçalhos permitidos e responder com `Access-Control-Allow-Origin` para `WEB_ORIGIN`. Esses cabeçalhos devem ser distinguidos das permissões do preflight específico.
+- Se `MARKETING_ORIGIN` efetivo estiver vazio, a rota não acrescenta permissão para a origem de marketing. Em desenvolvimento, o padrão da API é `http://localhost:4321`, mesmo quando a variável não foi fornecida.
+- O formulário é público e não depende de credenciais. A proteção da submissão inclui rate limit, validação dos campos e campo isca.
+- O escopo esperado da exceção é apenas a rota de piloto. A cobertura de contrato para garantir a ausência dessa exceção nas demais rotas permanece pendente.

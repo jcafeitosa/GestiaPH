@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Building2, ShieldCheck } from "lucide-react";
-import { ApiError, errorMessage } from "@/api/client.ts";
+import { ApiError } from "@/api/client.ts";
 import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid.tsx";
+import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { Alert, AlertDescription } from "@/ui/alert";
 import { residenteEs } from "@/locales/es-CO/residente.ts";
@@ -46,15 +46,19 @@ export default function ResidenteZonasPage() {
       ) : forbidden ? (
         <StateMessage variant="error" message={t.forbidden} />
       ) : query.isError ? (
-        <StateMessage variant="error" message={errorMessage(query.error) || t.error} retryLabel={t.retry} onRetry={() => query.refetch()} />
+        <StateMessage variant="error" error={query.error} retryLabel={t.retry} onRetry={() => query.refetch()} />
       ) : null}
 
       {!unavailable && !forbidden && !query.isError ? (
         <>
-          <KpiGrid>
-            <KpiCard label={t.kpi.total} value={areas?.length ?? "—"} icon={Building2} />
-            <KpiCard label={t.kpi.manual} value={manualCount} icon={ShieldCheck} />
-          </KpiGrid>
+          <DashboardGrid>
+            <DashboardItem span={6}>
+              <StatCard label={t.kpi.total} value={String(areas?.length ?? "—")} loading={query.isLoading} />
+            </DashboardItem>
+            <DashboardItem span={6}>
+              <StatCard label={t.kpi.manual} value={String(manualCount)} loading={query.isLoading} />
+            </DashboardItem>
+          </DashboardGrid>
 
           <DataTable
             caption={t.table.caption}

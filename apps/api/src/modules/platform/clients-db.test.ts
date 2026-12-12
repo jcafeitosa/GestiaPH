@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { managementCompanies, platformRoleGrants, user } from "../../db/schema.ts";
+import { platformRoleGrants, user } from "../../db/schema.ts";
+import { ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -35,7 +36,7 @@ describe.skipIf(!enabled)("M59 client accounts (Postgres)", () => {
       { userId: complianceId, role: "platform_compliance" },
       { userId: operatorId, role: "platform_operator" },
     ]);
-    await db.insert(managementCompanies).values({ id: mcRef, legalName: "M59 clients test" });
+    await ownerInsertManagementCompanies({ id: mcRef, legalName: "M59 clients test" });
     // Platform table: seed as the operator, so the insert policy (operator grant) applies.
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
