@@ -43,3 +43,14 @@ export function isExclusionViolation(err: unknown): boolean {
   }
   return false;
 }
+
+/** True when err (or a cause within 5 levels) is a Postgres exclusion_violation (SQLSTATE 23P01). */
+export function isExclusionViolation(err: unknown): boolean {
+  let cur: unknown = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    const e = cur as { code?: unknown; errno?: unknown; cause?: unknown };
+    if ((e.errno ?? e.code) === "23P01") return true;
+    cur = e.cause;
+  }
+  return false;
+}
