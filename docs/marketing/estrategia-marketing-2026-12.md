@@ -9,7 +9,7 @@ updated: 2026-12-10
 
 # Estratégia de marketing — GestiaPH (v1)
 
-**Objetivo deste documento:** dar ao CEO uma base curta para o brainstorm de marketing e servir de ponto de partida para o plano de lançamento. Consolida o que já foi decidido em [GTM Colômbia](../programa/gtm-es-co.md), [marca](../product/marca-gestiaph.md), [mercado inicial](../product/mercado-inicial-colombia.md) e [copy interino](../product/copy-marketing-interino-es-co.md). Não cria decisões novas de preço ou jurídicas.
+**Objetivo deste documento:** dar ao CEO uma base curta para o brainstorm de marketing e servir de ponto de partida para o plano de lançamento. Consolida o que já foi decidido em [GTM Colômbia](../archive/2026-12/programa/gtm-es-co.md), [marca](../product/marca-gestiaph.md), [mercado inicial](../product/mercado-inicial-colombia.md) e [copy interino](../product/copy-marketing-interino-es-co.md). Não cria decisões novas de preço ou jurídicas.
 
 **Regra de ouro:** nenhum dado de mercado sem fonte citada. Onde houver só hipótese, está marcada como **hipótese**.
 
@@ -38,7 +38,7 @@ Fora de foco agora: residente como comprador (a app do residente vai **incluída
 | Conjunto (consejo) | «El consejo deja de enterarse por chat: PQRS con radicado, visitas y paquetes en un solo lugar.» | Trilha de PQRS e relatório para assembleia |
 | Contador aliado | «Exportes y borradores para su trabajo; usted sigue firmando.» | Export de exemplo (sem promessa de cumprimento) |
 
-**Pitch de 30 segundos (administradora)** já está em [gtm-es-co.md](../programa/gtm-es-co.md) e segue válido.
+**Pitch de 30 segundos (administradora)** já está em [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) e segue válido.
 
 ## 4. Canais e ordem de execução
 
@@ -56,7 +56,7 @@ Fora de foco agora: residente como comprador (a app do residente vai **incluída
 - **Sem claims legais ou fiscais garantidos:** nada de «cumplimos la Ley 675», «garantizamos DIAN/NIIF». Vale a lista do [copy interino](../product/copy-marketing-interino-es-co.md) e o gate G-LEGAL-MKT. Como não há assessor jurídico contratado, qualquer claim novo é marcado **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]**.
 - **Comparativas com concorrentes:** só fatos verificáveis, com data e fonte (preço público capturado, funcionalidade documentada). Nenhuma marca de terceiros usada como identidade visual, nome de campanha ou palavra-chave paga sem revisão jurídica.
 - **Sem imitar marcas de terceiros** em logos, cores ou tipografia de campanha.
-- **Preços:** não publicar nenhum número. As faixas em [gtm-es-co.md](../programa/gtm-es-co.md) são hipóteses do debate e exigem decisão do CEO e validação de CFO/Ops.
+- **Preços:** não publicar nenhum número. As faixas em [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) são hipóteses do debate e exigem decisão do CEO e validação de CFO/Ops.
 - **Dados de cliente:** sem logotipos, depoimentos ou números de casos até haver autorização escrita do cliente e piloto concluído.
 - **Estilo visual:** referência principal livekit.com; fontes Space Grotesk e Inter; tema dark, light e system obrigatórios. A coordenação de páginas públicas fica com a thread "Redesenhar páginas públicas com ui-ux-pro-max".
 

@@ -66,4 +66,4 @@ Admin PH o portería autorizada crea reserva ligada a `unit_id` (ej. adulto mayo
 ## Referencias
 
 - [Administrativo](departamento-administrativo-operaciones.md)
-- [Catálogo M7](../programa/catalogo-modulos.md)
+- [Catálogo M7](../archive/2026-12/programa/catalogo-modulos.md)

@@ -187,4 +187,4 @@ Reglas:
 - [M22 gestión jurídica](modulo-gestion-juridica.md)
 - [M24 proveedores y contratos](modulo-proveedores-contratos.md)
 - [Blueprint tenant RLS](../architecture/blueprint-tenant-rls.md)
-- [Playbook onboarding CS](../programa/playbook-onboarding-cliente.md)
+- [Playbook onboarding CS](../implantacion/playbook-onboarding.md)

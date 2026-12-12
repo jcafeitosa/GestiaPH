@@ -15,7 +15,7 @@ Capacidades **DB-B** para empresa administradora: plantillas, SLA portfolio y on
 | **Biblioteca plantillas** | Checklists portería, reglas M7, avisos M6, umbrales M24 |
 | **Biblioteca plantillas** | Checklists portería, reglas M7, avisos M6, umbrales M16 |
 | **Push plantilla → conjunto** | Copia con `template_version`; alerta si conjunto tiene divergencia |
-| **SLA portfolio** | Metas por proceso; ranking sedes ([SLA COO](../programa/modelo-clientes-dashboards-integrados.md)) |
+| **SLA portfolio** | Metas por proceso; ranking sedes ([SLA COO](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)) |
 | **Onboarding operativo** | Wizard post-M1: activar módulos, import activos M23 stub |
 | **Rol `ops_coordinator`** | DPT coordinación; sin edición cartera residente |
 | **SLA portfolio** | Metas por proceso; ranking sedes |

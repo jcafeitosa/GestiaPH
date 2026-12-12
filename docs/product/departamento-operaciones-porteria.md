@@ -16,4 +16,4 @@ locale_producto: es-CO
 | Reservas calendario | M7 | OPS-WF04 |
 | Escalado seguridad | M21 vía | OPS-WF01 |
 
-Debate: [debate-coo](../programa/debates/debate-coo.md). Gates: G-OPS. Hub administrativo: [departamento-administrativo-operaciones.md](departamento-administrativo-operaciones.md).
+Debate: [debate-coo](../archive/2026-12/programa/debates/debate-coo.md). Gates: G-OPS. Hub administrativo: [departamento-administrativo-operaciones.md](departamento-administrativo-operaciones.md).

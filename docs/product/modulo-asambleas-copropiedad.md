@@ -12,7 +12,7 @@ gates: G-LEGAL-ASM
 
 Paridad **U12**, **U24–U27**, competidores PH Fácil, Mi Conjunto, Edifia, SIPHO (asambleas virtuales). **Distinto de M17** (encuestas sin quórum legal).
 
-> Disclaimers asamblea virtual, biometría y plazos: [debate-legal](../programa/debates/debate-legal.md). Firma acta post-voto: [integracion-firma-actas-rendicion-m10-m32.md](integracion-firma-actas-rendicion-m10-m32.md).
+> Disclaimers asamblea virtual, biometría y plazos: [debate-legal](../archive/2026-12/programa/debates/debate-legal.md). Firma acta post-voto: [integracion-firma-actas-rendicion-m10-m32.md](integracion-firma-actas-rendicion-m10-m32.md).
 
 ## Alcance
 

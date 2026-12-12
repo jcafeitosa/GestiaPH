@@ -65,5 +65,5 @@ Cobertura **P0** definida en [runbook-sac-l0.md](runbook-sac-l0.md): caída plat
 
 ## Referencias
 
-- [critico-consolidado.md](../programa/critico-consolidado.md) **G-SAC-TIER**
+- [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md) **G-SAC-TIER**
 - [modulo-atencion-sac-multinivel.md](../product/modulo-atencion-sac-multinivel.md)

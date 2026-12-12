@@ -24,7 +24,7 @@ Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md), [modulo-
 
 Código: `management_company_id` → muchas `coproperty_id`. Un administrador puede trabajar solo un conjunto o **todos** los de su empresa según RBAC.
 
-**Dashboards:** portfolio **DB-A** `/director` vs operación sede **DB-B** `/admin` — ver [modelo clientes y dashboards integrados](../programa/modelo-clientes-dashboards-integrados.md).
+**Dashboards:** portfolio **DB-A** `/director` vs operación sede **DB-B** `/admin` — ver [modelo clientes y dashboards integrados](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md).
 
 **Traspaso de copropiedad:** [M31 cambio de administradora](modulo-cambio-administradora.md) — consentimiento tripartite (conjunto + admin saliente + admin entrante) y migración integral del `coproperty_id` sin cambiar identidad del conjunto ante residentes.
 
@@ -162,7 +162,7 @@ Ver matriz completa **P-ADM / P-COP / P-AUTO / P-CON / P-OTR** en [modelo-depart
 
 ## Onboarding (resumen)
 
-Ver playbook operativo: [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) — track **P-ADM**.
+Ver playbook operativo: [playbook-onboarding-cliente.md](../implantacion/playbook-onboarding.md) — track **P-ADM**.
 
 1. Contrato comercial y plan (copropiedades incluidas / overage).
 2. Usuario owner + roles (operaciones, cartera, soporte).

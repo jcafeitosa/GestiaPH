@@ -45,7 +45,7 @@ stateDiagram-v2
 | `received_by_staff_id` | Sí | Turno portería |
 | `delivered_to_person` | En entrega | Nombre quien recibe; opcional documento |
 
-**SLA default (COO):** notificación ≤ 15 min desde `Recibido`; meta entrega 48 h ([DB-A/DB-B](../programa/modelo-clientes-dashboards-integrados.md)).
+**SLA default (COO):** notificación ≤ 15 min desde `Recibido`; meta entrega 48 h ([DB-A/DB-B](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)).
 
 ## Pantallas (es-CO)
 

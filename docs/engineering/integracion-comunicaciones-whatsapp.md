@@ -8,7 +8,7 @@ adr: ADR-010
 
 # WhatsApp operativo — Baileys
 
-Debates: [debate-integracoes](../programa/debates/debate-integracoes.md); ADR: [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md).
+Debates: [debate-integracoes](../archive/2026-12/programa/debates/debate-integracoes.md); ADR: [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md).
 
 ## Objetivo producto (es-CO)
 

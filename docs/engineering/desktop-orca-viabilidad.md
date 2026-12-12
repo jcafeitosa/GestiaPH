@@ -60,5 +60,5 @@ Auth: token Better Auth / PAT scoped por `management_company_id` (ADR-001).
 
 ## Referências
 
-- [debate Orca vs nightly](../programa/debates/debate-cto-m40-orca-vs-nightly.md)
+- [debate Orca vs nightly](../archive/2026-12/programa/debates/debate-cto-m40-orca-vs-nightly.md)
 - [ADR-012](../architecture/adr/ADR-012-desktop-nightly-openbot.md) (M40)

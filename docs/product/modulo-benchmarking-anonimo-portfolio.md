@@ -40,5 +40,5 @@ Administradora compara KPIs de su portfolio vs **cohorte anónima** GestiaPH (ta
 
 ## Referencias
 
-- [dashboard-plataforma-saas.md](../programa/dashboard-plataforma-saas.md)
+- [dashboard-plataforma-saas.md](../archive/2026-12/programa/dashboard-plataforma-saas.md)
 - [modulo-consolidado-financiero-grupo-administradora.md](modulo-consolidado-financiero-grupo-administradora.md)

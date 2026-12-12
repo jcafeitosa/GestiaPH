@@ -11,7 +11,7 @@ gate: G-LEGAL-ASM, G-LEGAL-ESIGN
 
 Puente normativo-producto entre **M10 asambleas**, **M32 accountability** y motor **M36**. Competencia (Mi Conjunto, SIPHO, Edifia) promete «actas» y «informes»; GestiaPH diferencia **trazabilidad de voto + paquete firmado** sin certificar validez legal del acto.
 
-> Revisión obligatoria abogado CO antes de marketing. Ver [paquete-revision-legal-externa.md](../programa/paquete-revision-legal-externa.md).
+> Revisión obligatoria abogado CO antes de marketing. Ver [paquete-revision-legal-externa.md](../archive/2026-12/programa/paquete-revision-legal-externa.md).
 
 ## Mapa documento → firma
 
@@ -71,8 +71,8 @@ Módulo: **GestiaPH Sign** — [ADR-005](../architecture/adr/ADR-005-firma-elect
 
 ## Wireframes
 
-- [wireframes-texto-m32-m34-governanca.md](../programa/wireframes-texto-m32-m34-governanca.md)
-- [wireframes-texto-m36-aprobaciones-firma.md](../programa/wireframes-texto-m36-aprobaciones-firma.md)
+- [wireframes-texto-m32-m34-governanca.md](../archive/2026-12/programa/wireframes-texto-m32-m34-governanca.md)
+- [wireframes-texto-m36-aprobaciones-firma.md](../archive/2026-12/programa/wireframes-texto-m36-aprobaciones-firma.md)
 
 ## Gates
 
@@ -86,4 +86,4 @@ Módulo: **GestiaPH Sign** — [ADR-005](../architecture/adr/ADR-005-firma-elect
 
 - [modulo-workflows-aprobacion-firma-electronica.md](modulo-workflows-aprobacion-firma-electronica.md)
 - [modulo-rendicion-cuentas-licitaciones.md](modulo-rendicion-cuentas-licitaciones.md)
-- [debate-legal](../programa/debates/debate-legal.md)
+- [debate-legal](../archive/2026-12/programa/debates/debate-legal.md)

@@ -66,7 +66,7 @@ Consultar doc del fabricante **antes** de codificar adaptadores; matriz de compa
 
 ## Frontend (público + SaaS)
 
-Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
+Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../archive/2026-12/programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
 
 | Stack | Papel | Documentação oficial | App |
 | --- | --- | --- | --- |

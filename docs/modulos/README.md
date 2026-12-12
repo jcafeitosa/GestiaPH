@@ -154,7 +154,7 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
   mais simples; NFC também vale; nos dois casos o colaborador escaneia **com o app da
   plataforma** (leitura fora do app não conta como prova de ronda), offline, PIN sem email.
 - **Catálogo reconciliado (esta publicação):** M59–M75 entram no
-  [catálogo de módulos](../programa/catalogo-modulos.md); **M62 = onboarding L0**
+  [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md); **M62 = onboarding L0**
   (o wizard espacial da M67 perde o alias M62); integrações de borda renomeadas
   **INT-EDGE** (antes INT-EDGE) e **INT-MQTT** (antes INT-MQTT) para não colidir com os
   módulos de domínio M25/M26.

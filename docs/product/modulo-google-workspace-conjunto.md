@@ -159,5 +159,5 @@ flowchart TB
 
 - [Integración técnica](../engineering/integracion-google-workspace.md)
 - [ADR-006](../architecture/adr/ADR-006-google-workspace-delegation.md)
-- [Wireframes M38](../programa/wireframes-texto-m38-google-workspace.md)
+- [Wireframes M38](../archive/2026-12/programa/wireframes-texto-m38-google-workspace.md)
 - Paridad rutas: [centro jurídico](modulo-dashboard-asesoria-juridica-cobranza.md)

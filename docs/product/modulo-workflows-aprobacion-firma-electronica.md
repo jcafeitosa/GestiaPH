@@ -117,5 +117,5 @@ Ingeniería: [modulo-firma-electronica-nativa.md](../engineering/modulo-firma-el
 ## Referencias
 
 - [ADR-005 firma electrónica](../architecture/adr/ADR-005-firma-electronica-esign.md)
-- [Wireframes M36](../programa/wireframes-texto-m36-aprobaciones-firma.md)
-- [debate-legal](../programa/debates/debate-legal.md)
+- [Wireframes M36](../archive/2026-12/programa/wireframes-texto-m36-aprobaciones-firma.md)
+- [debate-legal](../archive/2026-12/programa/debates/debate-legal.md)
