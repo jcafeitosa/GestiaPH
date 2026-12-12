@@ -2,7 +2,7 @@
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
-Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:437-447`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, o export e o vínculo persona-unidad.
+Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, o export e o vínculo persona-unidad.
 Status de preparação: `bloqueado` (G-STAGING para a demo; regra de coeficiente `provisório, confirmar con asesor legal`, D-M1-1 a D-M1-4). G-TENANT está `cumplido` (CEO 2026-12-10; cumprido em 2026-12-11 por ADR-036, conforme `docs/programa/gates/decisoes-autonomas.md:19`). D-1 a D-7 estão aceitas ou delegadas (seção 11); as perguntas Q-2 e Q-3 foram decididas em 2026-12-11 como provisórias (D-M1-1 a D-M1-4, seção 11), sem bloquear o desenvolvimento.
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
 
@@ -91,7 +91,7 @@ Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`
 
 ## 6. API e contratos
 
-Rotas **existentes** (`apps/api/src/app.ts:437-447`; handlers em `apps/api/src/modules/directorio/handlers.ts`), exceto o export de directorio e as regras marcadas como pendentes de implementação (M1-7). `packages/contracts/src/` ainda não tem schema de unidad ou persona. Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
+Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/modules/directorio/handlers.ts`), exceto o export de directorio e as regras marcadas como pendentes de implementação (M1-7). `packages/contracts/src/directorio.ts` já tem os schemas de unidad (`unitSchema`) e de persona (`personSchema`, `personCreateBodySchema`). Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
 
 | Método | Rota | Papel | Sucesso | Erros |
 | --- | --- | --- | --- | --- |
@@ -150,7 +150,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Schema de contrato de unidad | presente | `packages/contracts/src/directorio.ts` |
 | Páginas web de directorio | presente | `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion) |
 | Leitura por copropietario (US-4) | ausente | `handlers.ts:90-97` devolve `forbiddenRole` a copropietario |
-| Vínculo persona-unidad (rota de `unit_membership`) | ausente | sem rota em `app.ts:437-447` |
+| Vínculo persona-unidad (rota de `unit_membership`) | ausente | sem rota em `app.ts:439-449` (existem GET e POST de `/v1/units` e `/v1/persons`; falta só o vínculo `unit_membership`) |
 | Rótulo de interface "Unidad" | parcial | `apps/web/src/locales/es-CO.ts:97` |
 | `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/operations/handlers.ts:253` |
 | Membros de teste por papel | fixture | `apps/api/src/tenant/dev-store.ts:14-51` |
