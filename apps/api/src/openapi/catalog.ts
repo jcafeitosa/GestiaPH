@@ -9,7 +9,7 @@ import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contra
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
-import { OBLIGATION_READ_ROLES } from "../modules/operations/handlers.ts";
+import { OBLIGATION_READ_ROLES } from "../modules/operations/obligation-rules.ts";
 import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
@@ -456,6 +456,8 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List legal and regulatory obligations",
     roles: OBLIGATION_READ_ROLES,
     query: obligationListQuerySchema,
+    // The handler checks from/to itself and answers 422 (invalid_date, invalid_range), not 400.
+    validationErrors: ["422"],
     response: obligationsListSchema,
   },
 

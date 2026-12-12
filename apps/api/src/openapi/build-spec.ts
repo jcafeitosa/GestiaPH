@@ -202,8 +202,9 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
     responses["403"] = errorResponse("403");
   }
   if (meta.body || meta.query) {
-    responses["400"] = errorResponse("400");
-    responses["422"] = errorResponse("422");
+    for (const status of meta.validationErrors ?? ["400", "422"]) {
+      responses[status] = errorResponse(status);
+    }
   }
   responses["500"] = errorResponse("500");
 

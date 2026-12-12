@@ -1,11 +1,6 @@
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { errorResponse } from "../../tenant/errors.ts";
-import {
-  hasAnyRole,
-  Role,
-  COUNCIL_SHELL_ROLES,
-  FISCAL_OVERSIGHT_ROLES,
-} from "../../auth/roles.ts";
+import { hasAnyRole, Role } from "../../auth/roles.ts";
 import {
   changePqrsStatus,
   createPqrs,
@@ -31,14 +26,8 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import { OBLIGATION_READ_ROLES } from "./obligation-rules.ts";
 import { unitsOfUser } from "../directorio/service.ts";
-
-export const OBLIGATION_READ_ROLES = [
-  ...COUNCIL_SHELL_ROLES,
-  ...FISCAL_OVERSIGHT_ROLES,
-  Role.ADMIN_PH,
-  Role.DIRECTOR,
-] as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
@@ -97,16 +86,16 @@ export function parseObligationRange(
   params: URLSearchParams,
 ):
   | { ok: true; range: { from: string | null; to: string | null } }
-  | { ok: false; code: "invalid_date" | "invalid_range"; message: string } {
+  | { ok: false; code: "invalid_date" | "invalid_range" } {
   const from = params.get("from");
   const to = params.get("to");
   for (const value of [from, to]) {
     if (value !== null && !isRealIsoDate(value)) {
-      return { ok: false, code: "invalid_date", message: "Fecha inválida: use el formato AAAA-MM-DD." };
+      return { ok: false, code: "invalid_date" };
     }
   }
   if (from !== null && to !== null && from > to) {
-    return { ok: false, code: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio." };
+    return { ok: false, code: "invalid_range" };
   }
   return { ok: true, range: { from, to } };
 }

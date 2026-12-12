@@ -9934,16 +9934,6 @@
             },
             "description": "Success"
           },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Malformed request"
-          },
           "401": {
             "content": {
               "application/json": {
