@@ -37,6 +37,15 @@ M75 já assumem eventos M72 que não existem — contrato antes do código.
   número provisório do draft).
 - Eventos M73 que o M75 consome, definidos antes da implementação.
 
+## Pagamento fora do app (D20, Julio 2026-12-12)
+
+Caso canônico da D20: o serviço do trabalhador por unidade **nunca** é pago
+pelo app. A spec completa (M72-1) inclui: campo de dados de pagamento do
+trabalhador (Nequi, Daviplata, Bre-B, conta ou QR — dado pessoal, Ley 1581,
+visível só para quem o trabalhador autorizar), registro do comprovante pelo
+residente após pagar por fora e confirmação pelo trabalhador. Sem retenção,
+sem comissão sobre o valor e sem promessa de garantia de pagamento.
+
 ## Backlog
 
 M72-1 spec completa (15 seções) a partir do draft #247 revisado; M72-2 código
