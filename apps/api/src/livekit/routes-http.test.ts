@@ -8,7 +8,7 @@ import { eq, and } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
-import { coproperties, eventStore, managementCompanies, recordingConsents, units, walkieChannels } from "../db/schema.ts";
+import { eventStore, recordingConsents, units, walkieChannels } from "../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -21,14 +21,25 @@ import {
   DEV_USER_ZETA,
   findMembership,
 } from "../tenant/dev-store.ts";
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { buildRoomName } from "./rooms.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
 const LK_KEY = "APIlkroutes";
 const LK_SECRET = "lk-routes-test-secret-0123456789abcdef";
-const ENV_KEYS = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"] as const;
+// Recording storage is required by the start route (503 without it). The fake server never receives an S3 request.
+const ENV_KEYS = [
+  "LIVEKIT_URL",
+  "LIVEKIT_API_KEY",
+  "LIVEKIT_API_SECRET",
+  "RECORDING_S3_ENDPOINT",
+  "RECORDING_S3_BUCKET",
+  "RECORDING_S3_ACCESS_KEY",
+  "RECORDING_S3_SECRET_KEY",
+] as const;
+
+const S3_KEYS = ["RECORDING_S3_ENDPOINT", "RECORDING_S3_BUCKET", "RECORDING_S3_ACCESS_KEY", "RECORDING_S3_SECRET_KEY"] as const;
 
 type FakeMode = "ok" | "roomNotFound" | "egressRejected";
 
@@ -92,17 +103,18 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     process.env.LIVEKIT_URL = `ws://127.0.0.1:${fake.port}`;
     process.env.LIVEKIT_API_KEY = LK_KEY;
     process.env.LIVEKIT_API_SECRET = LK_SECRET;
+    process.env.RECORDING_S3_ENDPOINT = "http://127.0.0.1:9";
+    process.env.RECORDING_S3_BUCKET = "gestiaph-recordings-test";
+    process.env.RECORDING_S3_ACCESS_KEY = "test-access";
+    process.env.RECORDING_S3_SECRET_KEY = "test-secret";
 
     // Fixtures: the dev users and coproperties must exist for the foreign keys. Inserts only, nothing is deleted.
     const now = new Date();
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_DELTA, DEV_USER_EPSILON, DEV_USER_GAMMA, DEV_USER_ZETA]) {
       await db
         .insert(user)
@@ -148,14 +160,60 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(claims.video?.roomRecord).toBeFalsy();
   });
 
-  test("token: a walkie token for an own channel is issued (200), and the channel is seeded", async () => {
+  test("walkie: the channel is seeded; a staff user without membership gets 403 until an admin adds them", async () => {
     const list = await call("/v1/calls/walkie/channels", asDelta);
     const channels = ((await list.json()) as { channels: Array<{ id: string; slug: string }> }).channels;
     channelA = channels.find((c) => c.slug === "general")?.id ?? "";
     expect(channelA).not.toBe("");
+
+    const denied = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+    expect(denied.status).toBe(403);
+    expect(((await denied.json()) as { error: string }).error).toBe("not_channel_member");
+
+    const added = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+    expect(added.status).toBe(201);
+    const again = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+    expect(again.status).toBe(200);
+
     const res = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { room: string }).room).toBe(buildRoomName({ copropertyId: A, kind: "walkie", resourceId: channelA }));
+
+    const removed = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
+    expect(removed.status).toBe(204);
+    const afterRemove = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+    expect(afterRemove.status).toBe(403);
+  });
+
+  test("walkie members: only admin_ph manages members; a foreign or unknown channel is 404; a bad userId is 422", async () => {
+    const notAdmin = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_DELTA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(notAdmin.status).toBe(403);
+    const unknown = await post(`/v1/calls/walkie/channels/00000000-0000-4000-8000-0000000000ff/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(unknown.status).toBe(404);
+    expect(channelB).not.toBe("");
+    const foreign = await post(`/v1/calls/walkie/channels/${channelB}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(foreign.status).toBe(404);
+    const bad = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: "" } });
+    expect(bad.status).toBe(422);
+  });
+
+  test("walkie: an admin of coproperty B cannot join, add to or remove from A's channel (404)", async () => {
+    const token = await post("/v1/calls/token", { user: DEV_USER_BETA, copro: B, body: { kind: "walkie", resourceId: channelA } });
+    expect(token.status).toBe(404);
+    const add = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_BETA, copro: B, body: { userId: DEV_USER_ZETA } });
+    expect(add.status).toBe(404);
+    const remove = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_BETA, copro: B, method: "DELETE" });
+    expect(remove.status).toBe(404);
+  });
+
+  test("walkie members: a non-admin cannot remove a member (403)", async () => {
+    const res = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_DELTA, copro: A, method: "DELETE" });
+    expect(res.status).toBe(403);
+  });
+
+  test("walkie: an admin joins any channel without a membership row", async () => {
+    const res = await post("/v1/calls/token", { user: DEV_USER_ALPHA, copro: A, body: { kind: "walkie", resourceId: channelA } });
+    expect(res.status).toBe(200);
   });
 
   test("token: body validation: an unsupported kind is 422, a malformed resourceId is 422, invalid JSON is 400", async () => {
@@ -174,7 +232,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   test("token: wrong role is 403 (a resident may not open a walkie channel, the presidente may not call a unit)", async () => {
     const walkie = await post("/v1/calls/token", { ...asZeta, body: { kind: "walkie", resourceId: channelA } });
     expect(walkie.status).toBe(403);
-    expect(((await walkie.json()) as { error: string }).error).toBe("forbiddenRole");
+    expect(((await walkie.json()) as { error: string }).error).toBe("forbidden_role");
     const intercom = await post("/v1/calls/token", { ...asGamma, body: { kind: "intercom", resourceId: unitA } });
     expect(intercom.status).toBe(403);
   });
@@ -182,7 +240,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   test("token: a resident without an active membership of the unit gets 404, the same as an unknown unit", async () => {
     const res = await post("/v1/calls/token", { ...asZeta, body: { kind: "intercom", resourceId: unitA } });
     expect(res.status).toBe(404);
-    expect(((await res.json()) as { error: string }).error).toBe("unitNotFound");
+    expect(((await res.json()) as { error: string }).error).toBe("unit_not_found");
   });
 
   test("token: a user of coproperty B cannot mint a token for a unit of A (404) or for A's channel (404)", async () => {
@@ -190,7 +248,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(unit.status).toBe(404);
     const channel = await post("/v1/calls/token", { user: DEV_USER_BETA, copro: B, body: { kind: "walkie", resourceId: channelA } });
     expect(channel.status).toBe(404);
-    expect(((await channel.json()) as { error: string }).error).toBe("channelNotFound");
+    expect(((await channel.json()) as { error: string }).error).toBe("channel_not_found");
   });
 
   test("token: a porteria user of A cannot mint a token for a unit or a channel of B (404, RLS hides them)", async () => {
@@ -212,7 +270,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     try {
       const res = await post("/v1/calls/token", { ...asDelta, body: { kind: "intercom", resourceId: unitA } });
       expect(res.status).toBe(503);
-      expect(((await res.json()) as { error: string }).error).toBe("livekitNotConfigured");
+      expect(((await res.json()) as { error: string }).error).toBe("livekit_not_configured");
     } finally {
       for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
     }
@@ -256,16 +314,16 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(rows.map((r) => r.userId)).toEqual([DEV_USER_ZETA]);
   });
 
-  test("consent: body validation: a missing room is 422 invalidRoom, a walkie room is 422 kindNotRecordable, a bad JSON is 400", async () => {
+  test("consent: body validation: a missing room is 422 invalid_room, a walkie room is 422 kind_not_recordable, a bad JSON is 400", async () => {
     const missing = await post("/v1/calls/recording/consent", { ...asZeta, body: {} });
     expect(missing.status).toBe(422);
-    expect(((await missing.json()) as { error: string }).error).toBe("invalidRoom");
+    expect(((await missing.json()) as { error: string }).error).toBe("invalid_room");
     const walkie = await post("/v1/calls/recording/consent", {
       ...asZeta,
       body: { room: buildRoomName({ copropertyId: A, kind: "walkie", resourceId: crypto.randomUUID() }) },
     });
     expect(walkie.status).toBe(422);
-    expect(((await walkie.json()) as { error: string }).error).toBe("kindNotRecordable");
+    expect(((await walkie.json()) as { error: string }).error).toBe("kind_not_recordable");
     expect((await post("/v1/calls/recording/consent", { ...asZeta, raw: "{" })).status).toBe(400);
   });
 
@@ -273,13 +331,13 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect((await post("/v1/calls/recording/consent", { copro: A, body: { room: roomA } })).status).toBe(401);
     const res = await post("/v1/calls/recording/consent", { ...asDelta, body: { room: roomA } });
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe("forbiddenRole");
+    expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
   });
 
-  test("consent: a room of B sent under A is 422 roomOtherCoproperty; a user of B with A's header is 403", async () => {
+  test("consent: a room of B sent under A is 422 room_other_coproperty; a user of B with A's header is 403", async () => {
     const other = await post("/v1/calls/recording/consent", { ...asZeta, body: { room: roomB } });
     expect(other.status).toBe(422);
-    expect(((await other.json()) as { error: string }).error).toBe("roomOtherCoproperty");
+    expect(((await other.json()) as { error: string }).error).toBe("room_other_coproperty");
     const cross = await post("/v1/calls/recording/consent", { user: DEV_USER_BETA, copro: A, body: { room: roomA } });
     expect(cross.status).toBe(403);
   });
@@ -302,7 +360,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect((await post("/v1/calls/recording/start", { ...asGamma, body: {} })).status).toBe(422);
     const other = await post("/v1/calls/recording/start", { ...asGamma, body: { room: roomB } });
     expect(other.status).toBe(422);
-    expect(((await other.json()) as { error: string }).error).toBe("roomOtherCoproperty");
+    expect(((await other.json()) as { error: string }).error).toBe("room_other_coproperty");
     const walkie = await post("/v1/calls/recording/start", {
       ...asGamma,
       body: { room: buildRoomName({ copropertyId: A, kind: "walkie", resourceId: crypto.randomUUID() }) },
@@ -320,6 +378,75 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     }
   });
 
+  // Runs fn with the RECORDING_S3_* variables replaced by `values` (undefined deletes the key), then restores them.
+  async function withRecordingS3Env(values: Partial<Record<(typeof S3_KEYS)[number], string | undefined>>, fn: () => Promise<void>) {
+    const saved = S3_KEYS.map((k) => [k, process.env[k]] as const);
+    for (const k of S3_KEYS) {
+      const v = values[k];
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    try {
+      await fn();
+    } finally {
+      for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
+      else delete process.env[k];
+    }
+  }
+
+  test("start: LiveKit configured and recording storage empty or absent answers 503 recording_storage_not_configured, never an egress", async () => {
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    const egressBefore = egressRequests.length;
+    fakeMode = "ok";
+    fakeParticipants = [DEV_USER_ZETA];
+    // The LiveKit variables stay set, so the 503 comes from the storage gate, not from livekit_not_configured.
+    const emptyValues = { RECORDING_S3_ENDPOINT: "", RECORDING_S3_BUCKET: "", RECORDING_S3_ACCESS_KEY: "", RECORDING_S3_SECRET_KEY: "" };
+    await withRecordingS3Env(emptyValues, async () => {
+      const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+      expect(res.status).toBe(503);
+      expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
+    });
+    // Absent: an empty object deletes all four keys.
+    await withRecordingS3Env({}, async () => {
+      const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+      expect(res.status).toBe(503);
+      expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
+    });
+    expect(egressRequests.length).toBe(egressBefore);
+  });
+
+  test("start: a partial recording storage config (endpoint and bucket, no secret) throws, answers 500, and never falls back to local disk", async () => {
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    const egressBefore = egressRequests.length;
+    fakeMode = "ok";
+    fakeParticipants = [DEV_USER_ZETA];
+    await withRecordingS3Env(
+      { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: undefined },
+      async () => {
+        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+        expect(res.status).toBe(500);
+        expect(((await res.json()) as { error: string }).error).toBe("internal");
+      },
+    );
+    expect(egressRequests.length).toBe(egressBefore);
+  });
+
+  test("start: a complete recording storage config with test values does not answer 503 (the room is not active, so 409)", async () => {
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    fakeMode = "roomNotFound";
+    fakeParticipants = [];
+    await withRecordingS3Env(
+      { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: "test-secret" },
+      async () => {
+        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+        expect(res.status).not.toBe(503);
+        expect(res.status).toBe(409);
+        expect(((await res.json()) as { error: string }).error).toBe("room_not_active");
+      },
+    );
+    fakeMode = "ok";
+  });
+
   test("start: a resident is refused with 403 role_not_allowed (the fake room is live)", async () => {
     fakeMode = "ok";
     fakeParticipants = [DEV_USER_ZETA];
@@ -328,7 +455,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(((await res.json()) as { error: string }).error).toBe("role_not_allowed");
   });
 
-  test("start: a room that is not active is 409 roomNotActive for the secretary", async () => {
+  test("start: a room that is not active is 409 room_not_active for the secretary", async () => {
     const gamma = findMembership(DEV_USER_GAMMA, A);
     if (!gamma) throw new Error("dev fixture missing: Gamma in A");
     const savedRoles = gamma.roles;
@@ -337,7 +464,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
       fakeMode = "roomNotFound";
       const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room: roomA } });
       expect(res.status).toBe(409);
-      expect(((await res.json()) as { error: string }).error).toBe("roomNotActive");
+      expect(((await res.json()) as { error: string }).error).toBe("room_not_active");
     } finally {
       gamma.roles = savedRoles;
     }
@@ -378,7 +505,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     }
   });
 
-  test("start: an egress the server rejects is 502 egressFailed", async () => {
+  test("start: an egress the server rejects is 502 egress_failed", async () => {
     const gamma = findMembership(DEV_USER_GAMMA, A);
     if (!gamma) throw new Error("dev fixture missing: Gamma in A");
     const savedRoles = gamma.roles;
@@ -389,7 +516,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
       fakeParticipants = [];
       const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
       expect(res.status).toBe(502);
-      expect(((await res.json()) as { error: string }).error).toBe("egressFailed");
+      expect(((await res.json()) as { error: string }).error).toBe("egress_failed");
     } finally {
       gamma.roles = savedRoles;
       fakeMode = "ok";

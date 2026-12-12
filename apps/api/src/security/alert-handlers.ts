@@ -6,6 +6,7 @@ import { appendEvents } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { ALERT_RAISED, canRaiseAlert, isPanicInCooldown, validateAlertInput } from "./alert-rules.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
 
 async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
   const [row] = await tx
@@ -23,13 +24,16 @@ export async function handleRaiseSecurityAlert(request: Request): Promise<Respon
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return Response.json({ error: "invalid_body", message: "El cuerpo de la solicitud no es válido." }, { status: 400 });
   }
   const parsed = validateAlertInput(body);
-  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 422 });
+  if (!parsed.ok) return Response.json({ error: parsed.error, message: parsed.message }, { status: 422 });
   const input = parsed.value;
   if (!canRaiseAlert(input.kind, ctxOrErr.roles)) {
-    return Response.json({ error: "forbiddenRole" }, { status: 403 });
+    return Response.json(
+      { error: "forbidden_role", message: "Tu rol no puede emitir esta alerta. Contacta al administrador del conjunto." },
+      { status: 403 },
+    );
   }
 
   return withTenantContext(
@@ -43,7 +47,10 @@ export async function handleRaiseSecurityAlert(request: Request): Promise<Respon
           .orderBy(desc(securityAlerts.createdAt))
           .limit(1);
         if (isPanicInCooldown(last?.createdAt ?? null, new Date())) {
-          return Response.json({ error: "panicCooldown" }, { status: 429 });
+          return Response.json(
+            { error: "panic_cooldown", message: "Ya enviaste una alerta de pánico hace poco. Espera antes de intentarlo de nuevo." },
+            { status: 429 },
+          );
         }
       }
       const [row] = await tx
@@ -56,12 +63,14 @@ export async function handleRaiseSecurityAlert(request: Request): Promise<Respon
           location: input.location,
         })
         .returning({ id: securityAlerts.id, createdAt: securityAlerts.createdAt });
-      if (!row) return Response.json({ error: "alertNotCreated" }, { status: 500 });
+      if (!row) {
+        return Response.json({ error: "alert_not_created", message: "No pudimos registrar la alerta. Intenta de nuevo." }, { status: 500 });
+      }
 
       const streamId = `security_alert:${ctxOrErr.copropertyId}`;
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
         expectedVersion: await currentStreamVersion(tx, streamId),
         events: [

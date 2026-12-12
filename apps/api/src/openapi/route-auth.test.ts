@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { errorBodySchema } from "@gestiaph/contracts/errors";
 import { createApp } from "../app.ts";
 import { OPENBOT_TOOL_IDS } from "../integrations/openbot/tools.ts";
 import {
@@ -44,6 +45,18 @@ const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> =
   "POST /v1/calls/token": { checks: ["403_role"], reason: "validates the room kind (422) before the per-kind role grant; role rule lives in livekit/rooms.ts" },
   "POST /v1/calls/recording/consent": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
   "POST /v1/calls/recording/start": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
+  // Documents: the handler loads the asset (404 for an unknown id) or parses the multipart body (422 for a JSON body)
+  // before its capability check. This suite probes a random id with a JSON body, so the 403 is not reachable here.
+  "POST /v1/documents/assets": { checks: ["403_role"], reason: "parses the multipart body (422) before the category role check; suite sends JSON" },
+  "DELETE /v1/documents/assets/:id": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the archive role check" },
+  "POST /v1/documents/assets/:id/versions": { checks: ["403_role"], reason: "loads the asset (404) and parses the body (422) before the edit role check" },
+  "POST /v1/documents/assets/:id/submit-review": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the edit role check" },
+  "POST /v1/documents/assets/:id/return-draft": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the edit role check" },
+  "POST /v1/documents/assets/:id/approve": { checks: ["403_role"], reason: "loads the asset (404) before the approve role check" },
+  "POST /v1/documents/assets/:id/publish": { checks: ["403_role"], reason: "loads the asset (404) before the publish role check" },
+  "POST /v1/documents/assets/:id/archive": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the archive role check" },
+  "GET /v1/documents/assets/:id/access-log": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the log role check" },
+  "POST /v1/documents/assets/:id/signature-requests": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the admin_ph check" },
 };
 
 function gapFor(key: RouteKey, check: GapCheck): { checks: GapCheck[]; reason: string } | undefined {
@@ -81,17 +94,21 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/oncall-contacts": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "PATCH /v1/oncall-contacts/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "DELETE /v1/oncall-contacts/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/posts": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/posts/manage": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/intranet/posts": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "PATCH /v1/intranet/posts/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/agents/mcp": { checks: ["401"], reason: DB_BEFORE_AUTH },
 };
 
 /** Dev users of coproperty A, in the order tried for role-denial cases. */
 const ROLE_CANDIDATES = [
+  DEV_USER_ETA,
   DEV_USER_ALPHA,
   DEV_USER_GAMMA,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_ZETA,
-  DEV_USER_ETA,
   DEV_USER_THETA,
   DEV_USER_IOTA,
 ] as const;
@@ -103,6 +120,33 @@ function pathFor(key: RouteKey): string {
     if (name === "id" || name === "coproperty_id") return UUID;
     return "placeholder";
   });
+}
+
+/**
+ * MCP endpoints answer 401 with a JSON-RPC error object (-32001). That is the protocol, not the error body format,
+ * so those routes are asserted on their JSON-RPC shape instead.
+ */
+const JSON_RPC_ROUTES: ReadonlySet<string> = new Set(
+  Object.keys(ROUTE_CATALOG).filter((key) => key.endsWith("/mcp")),
+);
+
+async function expectJsonRpcUnauthorized(response: Response): Promise<void> {
+  const body: unknown = await response.json().catch(() => undefined);
+  expect(body, `not a JSON-RPC error (status ${response.status})`).toMatchObject({
+    jsonrpc: "2.0",
+    error: { code: -32001, message: "Unauthorized" },
+    id: null,
+  });
+}
+
+/** Every non-2xx answer carries the common error body: a snake_case code and a Spanish message. */
+async function expectErrorBody(response: Response): Promise<{ error: string; message?: string }> {
+  const body: unknown = await response.json().catch(() => undefined);
+  const parsed = errorBodySchema.safeParse(body);
+  expect(parsed.success, `not the error body format (status ${response.status}): ${JSON.stringify(body)}`).toBe(true);
+  if (!parsed.success) throw new Error("unreachable: the assertion above failed");
+  expect(typeof parsed.data.message, `missing message (status ${response.status})`).toBe("string");
+  return parsed.data as { error: string; message?: string };
 }
 
 function methodFor(key: RouteKey): string {
@@ -150,6 +194,11 @@ describe("route auth: no credentials -> 401", () => {
     test(name, async () => {
       const response = await app.handle(buildRequest(key));
       expect(response.status).toBe(401);
+      if (JSON_RPC_ROUTES.has(key)) {
+        await expectJsonRpcUnauthorized(response);
+        return;
+      }
+      expect((await expectErrorBody(response)).error).toBe("unauthenticated");
     });
   }
 });
@@ -174,10 +223,8 @@ describe("route auth: wrong role in coproperty A -> 403 forbidden_role", () => {
       const response = await app.handle(
         buildRequest(key, { "x-dev-user-id": user.userId, "x-coproperty-id": DEV_COPROPERTY_A }),
       );
-      const body = (await response.json()) as { error?: string; code?: string };
       expect(response.status).toBe(403);
-      // Handlers disagree on the code spelling (forbidden_role vs forbiddenRole): compare normalised.
-      expect((body.error ?? body.code ?? "").replace(/_/g, "").toLowerCase()).toBe("forbiddenrole");
+      expect((await expectErrorBody(response)).error).toBe("forbidden_role");
     });
   }
 });

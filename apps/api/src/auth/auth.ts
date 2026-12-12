@@ -6,6 +6,7 @@ import { db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { env } from "../env.ts";
 import { type EmailSender, resolveEmailSender } from "./email-sender.ts";
+import { logError } from "../observability/logger.ts";
 
 /** TOTP issuer shown in authenticator apps (M2 D-2). */
 export const TWO_FACTOR_ISSUER = "GestiaPH";
@@ -61,9 +62,7 @@ export function createAuth({
             resetUrl: url,
           })
           .catch((error: unknown) => {
-            console.error(
-              JSON.stringify({ event: "auth.password_reset_email_failed", error: error instanceof Error ? error.name : "unknown" }),
-            );
+            logError("auth_password_reset_email_failed", {}, error);
           });
       },
       revokeSessionsOnPasswordReset: true,
