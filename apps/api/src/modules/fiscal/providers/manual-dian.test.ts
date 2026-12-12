@@ -155,6 +155,7 @@ describe("validateEmissionRecord", () => {
     expect(() => validateEmissionRecord(withCufe("c".repeat(95)))).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord(withCufe("C".repeat(96)))).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord(withCufe(""))).toThrow(FiscalProviderError);
+    expect(() => validateEmissionRecord(withCufe("c".repeat(97)))).toThrow(FiscalProviderError);
   });
 
   test("a contingency invoice must reference its paper invoice (Anexo 1.9 type 03, FAI02/FAI05)", () => {

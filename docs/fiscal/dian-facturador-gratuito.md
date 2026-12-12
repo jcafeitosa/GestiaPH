@@ -173,7 +173,7 @@ Consequência para o código: `contingencyReference` (prefixo, número, data) co
 
 Resposta ao prazo de 48 horas: confirmado no Anexo 1.9 (§12.1 e §12.2), além do ET art. 616-1 citado em §5.
 
-### 6.4 Pendências restantes
+### 6.7 Pendências restantes
 
 - P-1 (fechada): tamanho e fórmula do CUFE (§6.1).
 - P-6 (fechada): CUDE das notas (§6.2) e ApplicationResponse (§6.5).

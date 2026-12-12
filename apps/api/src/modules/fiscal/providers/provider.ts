@@ -42,7 +42,7 @@ export interface PreInvoiceLine {
 export interface ReferencedDocument {
   prefix: string;
   consecutive: string;
-  /** Fiscal code of the referenced document: 96 lowercase hex. Size [não verificado: Anexo Técnico 1.9 §11.2 não lido]. */
+  /** Fiscal code of the referenced document: 96 lowercase hex (Anexo 1.9 §11.2, field length 96). */
   cufe: string;
   issuedOn: string;
 }
@@ -52,7 +52,7 @@ export interface PaperReference {
   prefix: string;
   consecutive: string;
   issuedOn: string;
-  /** CUFE of the referenced talonario invoice, 96 hex (Anexo 1.9 FAI03, §11.2). */
+  /** CUFE of the referenced talonario invoice, 96 hex (Anexo 1.9 FAI03). Reading, not a rule: the CUFE of the paper invoice per §11.2; confirm at DIAN habilitação. */
   cufe: string;
 }
 
@@ -136,7 +136,7 @@ export interface EmissionRecord {
   prefix: string;
   /** Consecutive number shown by the portal, digits only. */
   consecutive: string;
-  /** Fiscal code: CUFE for invoices, CUDE for notes. 96 lowercase hex; size [não verificado: Anexo Técnico 1.9 §11.2/§11.4 não lido]. */
+  /** Fiscal code: CUFE for invoices, CUDE for notes. 96 lowercase hex (Anexo 1.9 §11.2 and §11.4, SHA-384). */
   cufe: string;
   xmlSha256: string;
   pdfSha256: string;
