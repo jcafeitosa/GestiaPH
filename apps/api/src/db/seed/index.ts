@@ -34,7 +34,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "residents", run: ({ users }) => seedResidents(users) },
 	{ name: "intranet", run: () => seedIntranet(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
-	{ name: "attendance", run: () => seedAttendance() },
+	{ name: "attendance", run: ({ users }) => seedAttendance(users.staffA) },
 	{ name: "spatial", run: () => seedSpatial() },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{
