@@ -294,6 +294,7 @@
 - [QA — M69 agenda head ac33cebd 2026-12-12](revisao/2026-12-12-m69-agenda-qa-ac33cebd.md)
 - [CISO — M69 agenda head ac33cebd 2026-12-12](revisao/2026-12-12-m69-agenda-ciso-ac33cebd.md)
 - [QA (recheck final) — M69 agenda head 0eced186 2026-12-12](revisao/2026-12-12-m69-agenda-qa-0eced186.md)
+- [QA (delta merge) — M69 agenda head 00af1418 2026-12-12](revisao/2026-12-12-m69-agenda-qa-00af1418.md)
 - [Crítico — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-critico.md)
 - [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Crítico — PR #525 2026-12-11](revisao/2026-12-11-critic-pr525.md)
