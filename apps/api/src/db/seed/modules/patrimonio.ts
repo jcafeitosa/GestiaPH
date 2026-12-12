@@ -14,8 +14,10 @@ function stableUuid(prefix: string, n: number): string {
 	return `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-const assetId = (co: number, slot: number) => stableUuid("ff000001", co * 100 + slot);
-const activityId = (co: number, slot: number) => stableUuid("ff000002", co * 100 + slot);
+const assetId = (co: number, slot: number) =>
+	stableUuid("ff000001", co * 100 + slot);
+const activityId = (co: number, slot: number) =>
+	stableUuid("ff000002", co * 100 + slot);
 
 const ASSET_SLOTS = [
 	{
@@ -76,7 +78,9 @@ export async function seedPatrimonio(users: DemoUsers): Promise<void> {
 			createdBy: users.adminA,
 			idempotencyKey: `seed-asset-${c}-${i + 1}`,
 		}));
-		await ownerTx(copropertyId, (tx) => tx.insert(assets).values(assetRows).onConflictDoNothing());
+		await ownerTx(copropertyId, (tx) =>
+			tx.insert(assets).values(assetRows).onConflictDoNothing(),
+		);
 
 		// One creation row per asset in the append-only history, as the service writes it (US-1).
 		const activityRows = ASSET_SLOTS.map((a, i) => ({
@@ -88,6 +92,8 @@ export async function seedPatrimonio(users: DemoUsers): Promise<void> {
 			changeType: "create",
 			toValue: a.assetCode,
 		}));
-		await ownerTx(copropertyId, (tx) => tx.insert(assetActivity).values(activityRows).onConflictDoNothing());
+		await ownerTx(copropertyId, (tx) =>
+			tx.insert(assetActivity).values(activityRows).onConflictDoNothing(),
+		);
 	}
 }

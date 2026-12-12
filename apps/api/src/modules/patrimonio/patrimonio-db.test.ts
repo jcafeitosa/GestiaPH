@@ -15,15 +15,13 @@ import {
   assetDocumentLinks,
   assetWorkLinks,
   assets,
-  coproperties,
   documentAssets,
   documentFolders,
-  managementCompanies,
   memberships,
   persons,
   workTask,
 } from "../../db/schema.ts";
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -269,15 +267,16 @@ async function eventCount(co: string, streamId: string, type: string): Promise<n
 
 describe.skipIf(!DB_TESTS)("M23 patrimonio y activos (Postgres): service, HTTP, RBAC, state machine, links, RLS", () => {
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
-        { id: CO_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
-        { id: CO_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
-    await db.insert(coproperties).values({ id: MX_CO, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto MX", countryCode: "MX" });
+    // Owner helpers set the RLS GUCs the write policies require; a bare db.insert is refused under FORCE RLS.
+    await ownerInsertManagementCompanies([{ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }]);
+    await ownerInsertCoproperties([
+      { id: CO_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+      { id: CO_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+      { id: MX_CO, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto MX", countryCode: "MX" },
+    ]);
+    // Only A gets the ACTIVE management link: memberships naming the company need it (migration 0085), and linking
+    // B here would make B's coproperty_management row readable from A, breaking the cross-tenant probe's premise.
+    await ownerLinkActive(CO_A, DEV_MANAGEMENT_COMPANY_ID);
   });
 
   afterAll(async () => {
