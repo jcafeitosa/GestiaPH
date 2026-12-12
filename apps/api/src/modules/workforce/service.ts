@@ -33,6 +33,7 @@ import {
   type StaffDocumentType,
   type StaffMemberInput,
 } from "./validate.ts";
+import { provisionWorkforceCatalogTx } from "./catalog.ts";
 
 /** Domain refusals. The key is a tenantErrors key, so the handler answers with errorResponse(err.key). */
 export type StaffErrorKey = Extract<
@@ -247,9 +248,14 @@ async function findMember(tx: DbTx, copropertyId: string, id: string): Promise<S
   return row;
 }
 
-/** Teams and the role catalog, flat, each row carrying copropertyId. Readable by admin_ph and portería (handler decides). */
+/**
+ * Teams and the role catalog, flat, each row carrying copropertyId. Readable by admin_ph and portería (handler decides).
+ * First use provisions the closed spec catalog in this transaction (see catalog.ts: no production coproperty
+ * creation entry point exists yet), so a new tenant never meets an empty catalog.
+ */
 export function listStaffTeams(ctx: TenantContext): Promise<StaffCatalogRows> {
   return withTenantContext(ctx, async (tx) => {
+    await provisionWorkforceCatalogTx(tx, ctx.copropertyId);
     const teams = await tx
       .select()
       .from(staffTeams)
@@ -392,6 +398,8 @@ async function insertAssignment(
   const staffId = member.id;
   if (!member.active) throw new StaffDomainError("staffMemberInactive");
 
+  // Same ensure-on-first-use as listStaffTeams: a tenant that never opened the catalog still assigns.
+  await provisionWorkforceCatalogTx(tx, ctx.copropertyId);
   const [role] = await tx
     .select()
     .from(staffRoleCatalog)

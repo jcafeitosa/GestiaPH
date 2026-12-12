@@ -165,11 +165,15 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
   });
 
   test("teams and roles are listed per coproperty", async () => {
+    // First catalog read provisions the closed spec catalog (2 teams, 12 roles) for that coproperty.
     const catalogA = await listStaffTeams(ctxA);
-    expect(catalogA.teams.map((t) => t.teamCode)).toEqual(["operativo"]);
-    expect(catalogA.roles.map((r) => r.roleCode)).toEqual(["aseadora"]);
+    expect(catalogA.teams.map((t) => t.teamCode)).toEqual(["administrativo_conjunto", "operativo"]);
+    expect(catalogA.roles).toHaveLength(12);
+    expect(catalogA.roles.map((r) => r.roleCode)).toContain("aseadora");
     expect(catalogA.roles.every((r) => r.copropertyId === DEV_COPROPERTY_A)).toBe(true);
-    expect((await listStaffTeams(ctxB)).teams.map((t) => t.teamCode)).toEqual(["operativo"]);
+    const catalogB = await listStaffTeams(ctxB);
+    expect(catalogB.teams.map((t) => t.teamCode)).toEqual(["administrativo_conjunto", "operativo"]);
+    expect(catalogB.roles.every((r) => r.copropertyId === DEV_COPROPERTY_B)).toBe(true);
   });
 
   test("B cannot assign or end a role on A's member (the row is invisible to B)", async () => {
@@ -201,7 +205,7 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
   test("a role outside the catalog is refused with role_not_in_catalog", async () => {
     const created = await createMember(ctxA, member);
     await expect(
-      createStaffAssignment(ctxA, created.id, { ...assignment, roleCode: "portero" }),
+      createStaffAssignment(ctxA, created.id, { ...assignment, roleCode: "vigilante" }),
     ).rejects.toMatchObject({ key: "roleNotInCatalog" });
   });
 
@@ -245,7 +249,7 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
   test("a failed assignment write leaves neither a row, a log entry nor an event", async () => {
     const created = await createMember(ctxA, member);
     await expect(
-      createStaffAssignment(ctxA, created.id, { ...assignment, roleCode: "portero" }),
+      createStaffAssignment(ctxA, created.id, { ...assignment, roleCode: "vigilante" }),
     ).rejects.toBeInstanceOf(StaffDomainError);
     expect(await withTenantContext(ctxA, (tx) => tx.select().from(staffAssignments))).toEqual([]);
     expect(await withTenantContext(ctxA, (tx) => tx.select().from(staffChangeLog).where(eq(staffChangeLog.action, "assign")))).toEqual([]);
@@ -396,7 +400,7 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
 
   test("a refused assignment inside the create rolls back the member as well", async () => {
     await expect(
-      createStaffMember(ctxA, { ...member, assignment: { teamCode: "operativo", roleCode: "portero", supervisorStaffId: null, validFrom: "2026-01-15", validTo: null } }),
+      createStaffMember(ctxA, { ...member, assignment: { teamCode: "operativo", roleCode: "vigilante", supervisorStaffId: null, validFrom: "2026-01-15", validTo: null } }),
     ).rejects.toMatchObject({ key: "roleNotInCatalog" });
     expect(await withTenantContext(ctxA, (tx) => tx.select().from(staffMembers))).toEqual([]);
     expect(await withTenantContext(ctxA, (tx) => tx.select().from(staffChangeLog))).toEqual([]);

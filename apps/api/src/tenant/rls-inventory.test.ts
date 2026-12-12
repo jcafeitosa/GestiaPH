@@ -290,6 +290,8 @@ const ALLOWLIST: Record<string, string> = {
     "resetOperationsFixtures: dev and test reset on the owner connection (the app role has no DELETE grant). Not imported by any request handler; the only callers are tests.",
   "modules/governance/store.ts":
     "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
+  "modules/workforce/catalog.ts":
+    "M52 catalog provisioning/backfill. provisionWorkforceCatalog runs on the owner connection in a transaction that sets the coproperty scope (enterOwnerTenantScope), for the operator backfill CLI only; the request path uses provisionWorkforceCatalogTx inside withTenantContext. Inserts only the closed spec catalog rows for the scoped coproperty.",
 };
 
 // Open findings: real raw access to tenant tables outside withTenantContext / withTenantRequest. Not fixed here.
