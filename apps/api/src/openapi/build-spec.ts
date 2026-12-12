@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ROUTE_CATALOG } from "./catalog.ts";
-import type { RouteAccess, RouteMeta } from "./types.ts";
+import type { RouteAccess, RouteHeader, RouteMeta } from "./types.ts";
 
 // Builds the committed OpenAPI 3.1 document. The output depends only on the route catalog and the routes the app
 // registers, never on the environment: callers run it under the test preload (see cli.ts).
@@ -50,12 +50,24 @@ const SECURITY_SCHEMES: JsonObject = {
 
 const ERROR_SCHEMA: JsonObject = {
   type: "object",
-  required: ["message"],
+  required: ["error"],
   properties: {
-    error: { type: "string", description: "Machine-readable error class, e.g. internal." },
-    code: { type: "string", description: "Stable error code, when the route defines one." },
-    message: { type: "string", description: "Human-readable message (Spanish)." },
+    error: {
+      type: "string",
+      pattern: "^[a-z][a-z0-9_]*$",
+      description: "Stable snake_case machine code, e.g. forbidden_role.",
+    },
+    message: { type: "string", description: "Human-readable message (Spanish, Colombia)." },
+    request_id: {
+      type: "string",
+      description: "Present on 500 responses: the same id as the X-Request-Id header and the server log line, to quote to support.",
+    },
   },
+};
+
+const REQUEST_ID_HEADER: JsonObject = {
+  description: "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+  schema: { type: "string" },
 };
 
 const ERROR_REF: JsonObject = { $ref: "#/components/schemas/Error" };
@@ -141,12 +153,26 @@ function queryParameters(schema: z.ZodType): JsonObject[] {
   const required = new Set((json.required ?? []) as string[]);
   return Object.keys(properties)
     .sort()
-    .map((name) => ({
-      name,
-      in: "query",
-      required: required.has(name),
-      schema: properties[name] ?? {},
-    }));
+    .map((name) => {
+      const { description, ...schema } = properties[name] ?? {};
+      return {
+        name,
+        in: "query",
+        required: required.has(name),
+        ...(typeof description === "string" ? { description } : {}),
+        schema,
+      };
+    });
+}
+
+function headerParameters(headers: readonly RouteHeader[]): JsonObject[] {
+  return headers.map((header) => ({
+    name: header.name,
+    in: "header",
+    required: header.required,
+    description: header.description,
+    schema: { type: "string" },
+  }));
 }
 
 function pathParamsFromPath(path: string): JsonObject[] {
@@ -164,30 +190,48 @@ function fallbackOperationId(method: string, path: string): string {
 
 function errorResponse(status: string): JsonObject {
   const description = ERROR_DESCRIPTIONS[status] ?? "Error";
-  return { description, content: { "application/json": { schema: ERROR_REF } } };
+  return {
+    description,
+    headers: { "X-Request-Id": REQUEST_ID_HEADER },
+    content: { "application/json": { schema: ERROR_REF } },
+  };
 }
 
 function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonObject[]): JsonObject {
   const isOpen = meta.access === "public" || meta.access === "delegated";
   const successStatus = String(meta.successStatus ?? 200);
 
-  const successResponse: JsonObject = meta.response
-    ? { description: "Success", content: { "application/json": { schema: toSchema(meta.response, "output") } } }
-    : meta.responseContentType
-      ? { description: "Success", content: { [meta.responseContentType]: { schema: { type: "string", format: "binary" } } } }
-      : { description: "Success" };
+  const isNoContent = meta.successStatus === 204;
+  const successResponse: JsonObject = isNoContent
+    ? { description: "Success" }
+    : meta.response
+      ? { description: "Success", content: { [meta.responseContentType ?? "application/json"]: { schema: toSchema(meta.response, "output") } } }
+      : meta.responseContentType
+        ? { description: "Success", content: { [meta.responseContentType]: { schema: { type: "string", format: "binary" } } } }
+        : { description: "Success" };
   const responses: JsonObject = { [successStatus]: successResponse };
   if (!isOpen) {
     responses["401"] = errorResponse("401");
     responses["403"] = errorResponse("403");
   }
   if (meta.body || meta.query) {
-    responses["400"] = errorResponse("400");
-    responses["422"] = errorResponse("422");
+    for (const status of meta.validationErrors ?? ["400", "422"]) {
+      responses[status] = errorResponse(status);
+    }
   }
   responses["500"] = errorResponse("500");
+  // Every response carries X-Request-Id at runtime (set in onRequest), so route-specific 4xx and 5xx responses document it too.
+  for (const [status, response] of Object.entries(responses)) {
+    if (Number(status) < 400 || typeof response !== "object" || response === null) continue;
+    const documented = response as JsonObject;
+    documented.headers = { "X-Request-Id": REQUEST_ID_HEADER, ...((documented.headers as JsonObject | undefined) ?? {}) };
+  }
 
-  const parameters = [...pathParams, ...(meta.query ? queryParameters(meta.query) : [])];
+  const parameters = [
+    ...pathParams,
+    ...(meta.query ? queryParameters(meta.query) : []),
+    ...headerParameters(meta.headers ?? []),
+  ];
   const operation: JsonObject = {
     operationId,
     summary: meta.summary,
