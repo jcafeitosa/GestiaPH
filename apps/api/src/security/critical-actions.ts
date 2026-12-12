@@ -1443,6 +1443,48 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		reason:
 			"Updates a task's status or assignment; admin and director assign, staff update their own tasks; no money, access or data effect.",
 	},
+	{
+		method: "POST",
+		path: "/v1/workforce/staff",
+		module: "M52",
+		action: "workforce.staff.create",
+		classification: "critical",
+		risk: "high",
+		signals: ["controlled_record_access", "privilege_change"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Creates a staff record with personal data (name and encrypted document) that later gates access and time records.",
+	},
+	{
+		method: "POST",
+		path: "/v1/workforce/staff/:id/assignments",
+		module: "M52",
+		action: "workforce.staff.assignment.create",
+		classification: "critical",
+		risk: "high",
+		signals: ["privilege_change", "controlled_record_access"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Assigns a team and role to a staff member, which changes what that person can see and do in the coproperty.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/workforce/staff/:id/assignments/:aid",
+		module: "M52",
+		action: "workforce.staff.assignment.update",
+		classification: "critical",
+		risk: "high",
+		signals: ["privilege_change", "controlled_record_access"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Changes or ends an existing team or role assignment, which changes what the staff member can see and do.",
+	},
 ];
 
 /** Looks up the classification of a mutable route. Returns undefined when the route is not in CRITICAL_ACTIONS. */

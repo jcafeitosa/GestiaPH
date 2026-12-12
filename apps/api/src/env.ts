@@ -22,14 +22,20 @@
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
+// STAFF_PII_KEY (production: required, 32 bytes in standard base64) -> security/field-crypto.ts (AES-GCM, keyId k1)
+// STAFF_PII_INDEX_KEY (production: required, 32 bytes in standard base64; separate from STAFF_PII_KEY) -> security/field-crypto.ts (blind index)
+// STAFF_PII_ALLOW_DEV_KEY (unset or 0; 1 = use the fixed dev keys outside production; refused in production) -> both keys above
 //
 // Boot checks, run when this module loads:
 // - APP_ENV, when set, must be development or production. "test" is accepted only with NODE_ENV=test (bun test).
 // - APP_ENV and NODE_ENV must agree. One exception: NODE_ENV=test with APP_ENV=development, because bun test sets
 //   NODE_ENV=test and must not fail under a development .env.
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
+// - STAFF_PII_KEY and STAFF_PII_INDEX_KEY, when set, must be 32 bytes in standard base64 and differ (checked here, not at use).
+// - The fixed dev keys are used only under NODE_ENV=test or with STAFF_PII_ALLOW_DEV_KEY=1; never with NODE_ENV=production.
 // DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
 // The HTTP server (src/index.ts) calls assertServerEnv() to require its production variables.
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -93,6 +99,60 @@ if (DEV_AUTH && !IS_DEV) {
 	throw new Error(
 		`GESTIAPH_E0_DEV_AUTH=1 requires NODE_ENV=development or test (got NODE_ENV=${NODE_ENV})`,
 	);
+}
+
+/**
+ * STAFF_PII_KEY / STAFF_PII_INDEX_KEY: 32 random bytes in standard base64 (openssl rand -base64 32). Strict: the decoded
+ * length must be 32 and re-encoding must give the same string. The value is never echoed in the error.
+ */
+export function assertStaffPiiKeyFormat(value: string, name = "STAFF_PII_KEY"): void {
+  const bytes = Buffer.from(value, "base64");
+  if (bytes.length !== 32 || bytes.toString("base64") !== value) {
+    throw new Error(`${name} must be 32 bytes in standard base64 (generate with: openssl rand -base64 32)`);
+  }
+}
+
+/**
+ * Dev keys: fixed, so local data and tests are reproducible. Two different keys, so the index key never equals the
+ * encryption key. They are used only under NODE_ENV=test or with STAFF_PII_ALLOW_DEV_KEY=1 (explicit), never in production.
+ */
+const DEV_STAFF_PII_KEY = createHash("sha256").update("gestiaph-dev-only:staff-pii-key:v1").digest("base64");
+const DEV_STAFF_PII_INDEX_KEY = createHash("sha256").update("gestiaph-dev-only:staff-pii-index-key:v1").digest("base64");
+
+const ALLOW_DEV_KEY_RAW = optional("STAFF_PII_ALLOW_DEV_KEY");
+if (ALLOW_DEV_KEY_RAW !== undefined && ALLOW_DEV_KEY_RAW !== "0" && ALLOW_DEV_KEY_RAW !== "1") {
+  throw new Error(`STAFF_PII_ALLOW_DEV_KEY must be 1 or 0 (got STAFF_PII_ALLOW_DEV_KEY=${ALLOW_DEV_KEY_RAW})`);
+}
+const ALLOW_DEV_KEY = ALLOW_DEV_KEY_RAW === "1";
+if (ALLOW_DEV_KEY && NODE_ENV === "production") {
+  throw new Error("STAFF_PII_ALLOW_DEV_KEY=1 is refused in production: the fixed dev keys never encrypt production data");
+}
+const DEV_KEYS_ALLOWED = NODE_ENV === "test" || ALLOW_DEV_KEY;
+
+const STAFF_PII_KEY_AT_LOAD = optional("STAFF_PII_KEY");
+const STAFF_PII_INDEX_KEY_AT_LOAD = optional("STAFF_PII_INDEX_KEY");
+if (STAFF_PII_KEY_AT_LOAD !== undefined) assertStaffPiiKeyFormat(STAFF_PII_KEY_AT_LOAD, "STAFF_PII_KEY");
+if (STAFF_PII_INDEX_KEY_AT_LOAD !== undefined) assertStaffPiiKeyFormat(STAFF_PII_INDEX_KEY_AT_LOAD, "STAFF_PII_INDEX_KEY");
+if (STAFF_PII_KEY_AT_LOAD !== undefined && STAFF_PII_KEY_AT_LOAD === STAFF_PII_INDEX_KEY_AT_LOAD) {
+  throw new Error("STAFF_PII_INDEX_KEY must differ from STAFF_PII_KEY (the index key is separate by design)");
+}
+
+/**
+ * The key value for one staff PII variable: the configured value (format checked), or the dev key when dev keys are
+ * allowed, or a refusal that says what to set. The refusal never echoes a value.
+ */
+function resolveStaffPiiKey(name: "STAFF_PII_KEY" | "STAFF_PII_INDEX_KEY", devValue: string): string {
+  const value = optional(name);
+  if (value !== undefined) {
+    assertStaffPiiKeyFormat(value, name);
+    return value;
+  }
+  if (DEV_KEYS_ALLOWED) return devValue;
+  const hint =
+    NODE_ENV === "production"
+      ? ""
+      : " For local development set STAFF_PII_ALLOW_DEV_KEY=1 (fixed dev key, never in production)";
+  throw new Error(`${name} is required (generate with: openssl rand -base64 32).${hint}`);
 }
 
 const SERVER_REQUIRED = [
@@ -205,6 +265,9 @@ export function assertServerEnv(): void {
 	assertDocMasterKeys(process.env, true);
 	for (const name of SERVER_REQUIRED) required(name);
 	assertPublicOriginsForProduction(process.env);
+  // Staff PII keys are checked in every environment, dev included: a missing key fails at boot with its reason.
+  resolveStaffPiiKey("STAFF_PII_KEY", DEV_STAFF_PII_KEY);
+  resolveStaffPiiKey("STAFF_PII_INDEX_KEY", DEV_STAFF_PII_INDEX_KEY);
 }
 
 export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
@@ -332,6 +395,14 @@ export const env = {
 			WOMPI_INTEGRITY_SECRET: process.env.WOMPI_INTEGRITY_SECRET,
 			WOMPI_EVENTS_SECRET: process.env.WOMPI_EVENTS_SECRET,
 		};
+	},
+	/** Base64 of the 32-byte key that encrypts staff personal data (M52, AES-GCM). Required; the dev key only when allowed. */
+	get STAFF_PII_KEY(): string {
+		return resolveStaffPiiKey("STAFF_PII_KEY", DEV_STAFF_PII_KEY);
+	},
+	/** Base64 of the 32-byte key of the blind index (M52). Separate from STAFF_PII_KEY, so rotating that one keeps the index. */
+	get STAFF_PII_INDEX_KEY(): string {
+		return resolveStaffPiiKey("STAFF_PII_INDEX_KEY", DEV_STAFF_PII_INDEX_KEY);
 	},
 	PORT: Number(process.env.PORT ?? 3000),
 	get SHUTDOWN_TIMEOUT_MS(): number {
