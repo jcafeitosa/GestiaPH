@@ -119,15 +119,17 @@ async function ensureUser(
 	pass: string,
 ): Promise<string> {
 	const [existing] = await db
-		.select({ id: user.id })
+		.select({ id: user.id, emailVerified: user.emailVerified })
 		.from(user)
 		.where(eq(user.email, email));
 	const id =
 		existing?.id ??
 		(await auth.api.signUpEmail({ body: { email, password: pass, name } })).user
 			.id;
-	// Sign-up leaves the account unverified (RN-7 / D-3); the demo seed verifies its own users.
-	await db.update(user).set({ emailVerified: true }).where(eq(user.id, id));
+	// Sign-up leaves the account unverified (RN-7 / D-3); only update existing accounts when verification is needed.
+	if (!existing?.emailVerified) {
+		await db.update(user).set({ emailVerified: true }).where(eq(user.id, id));
+	}
 	return id;
 }
 
