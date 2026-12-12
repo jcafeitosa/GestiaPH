@@ -150,13 +150,12 @@ Não entra em E0/E1. Fica como gate `G-DOM-CUSTOM` com este desenho proposto:
 Decisão **proposta** pelo CEO, revogável por Julio Cezar. Revisão jurídica não se aplica (sem domínio de dados
 novo). Confirmar a escolha de `gestiaph.co` como canônico com Julio antes de comprar ou apontar DNS.
 
-## Adendo 2026-12-10: CORS só para o formulário de piloto [DECIDIDO-CEO 2026-12-10, revogável]
+## Adendo 2026-12-10: origem de marketing para o formulário de piloto [DECIDIDO-CEO 2026-12-10, revogável]
 
-O formulário de piloto do site de marketing (`apps/marketing`, origem diferente da API) precisa chamar `POST /v1/public/pilot-leads` direto do browser. Exceção decidida pelo CEO, estreita e sem herdar nada do resto da API:
+A exceção de CORS para a origem de marketing atende apenas o formulário de piloto em `POST /v1/public/pilot-leads` e seu preflight. A política global da API para `WEB_ORIGIN` continua em vigor nas demais rotas.
 
-- Só a rota `POST /v1/public/pilot-leads` (e o preflight `OPTIONS` dela). Nenhuma outra rota recebe CORS aberto; a política de `origin: WEB_ORIGIN, credentials: true` continua para o resto.
-- `Access-Control-Allow-Origin` é exatamente a origem configurada em `MARKETING_ORIGIN` (variável de ambiente, uma origem, nunca `*` nem refletir o `Origin` recebido). Sem a variável definida, a rota não envia cabeçalhos CORS.
-- Sem `credentials`: nenhuma cookie nem `Authorization` cruza a origem. `Access-Control-Allow-Credentials` nunca é enviado para essa rota.
-- Preflight mínimo: `Access-Control-Allow-Methods: POST, OPTIONS`; `Access-Control-Allow-Headers: Content-Type`; `Access-Control-Max-Age` curto (600 s); `Vary: Origin`.
-- A rota segue protegida por rate limit, validação de corpo e anti-abuso (campo isca, limite de tamanho). CORS não é controle de acesso: a proteção real é o contrato da rota.
-- Teste de contrato: origem diferente de `MARKETING_ORIGIN` não recebe `Access-Control-Allow-Origin`; nenhuma outra rota `/v1/*` responde CORS para `MARKETING_ORIGIN`.
+- O preflight `OPTIONS` do formulário é atendido antes da política global. Quando a origem coincide com `MARKETING_ORIGIN`, a resposta permite apenas `POST, OPTIONS` e o cabeçalho `Content-Type`, com `Access-Control-Max-Age: 600` e `Vary: Origin`. Para uma origem diferente, esse preflight não adiciona permissão de CORS.
+- No POST, a rota acrescenta `Access-Control-Allow-Origin` para a origem de marketing configurada e remove `Access-Control-Allow-Credentials`. O POST ainda passa pelo CORS global, que pode fornecer cabeçalhos de métodos e de cabeçalhos permitidos e responder com `Access-Control-Allow-Origin` para `WEB_ORIGIN`. Esses cabeçalhos devem ser distinguidos das permissões do preflight específico.
+- Se `MARKETING_ORIGIN` efetivo estiver vazio, a rota não acrescenta permissão para a origem de marketing. Em desenvolvimento, o padrão da API é `http://localhost:4321`, mesmo quando a variável não foi fornecida.
+- O formulário é público e não depende de credenciais. A proteção da submissão inclui rate limit, validação dos campos e campo isca.
+- O escopo esperado da exceção é apenas a rota de piloto. A cobertura de contrato para garantir a ausência dessa exceção nas demais rotas permanece pendente.
