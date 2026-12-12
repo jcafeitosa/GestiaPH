@@ -14,7 +14,7 @@ Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de inf
 Status de preparação: `bloqueado` (bloqueado por G-TENANT, G-FISC, G-PAY, G-LEGAL-OPS, D-R1 a D-R3, D-M50-1 a D-M50-9 e pareceres do asesor de Colômbia (Q-1 a Q-8)).
 ID provisório, pendente CEO (D-R1). Não reutilizar IDs M1–M48.
 Jurisdição: CO (primeira implementação), núcleo neutro. Regulação de telecom, energia e urbanismo é adaptador por país (seção 8).
-Origem: [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) lacuna R11 (energia, telecom, painéis solares). Pedido do usuário: antenas 5G, eletropostos e geração solar como fontes de receita extra.
+Origem: [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md) lacuna R11 (energia, telecom, painéis solares). Pedido do usuário: antenas 5G, eletropostos e geração solar como fontes de receita extra.
 Produtos relacionados: [modulo-gestion-energia-utilities.md](../../product/modulo-gestion-energia-utilities.md) (GAP-20, leitura de medidores de áreas comuns); [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (M23).
 
 ---
@@ -47,13 +47,13 @@ Público: administrador PH (cadastro e contrato), consejo (aprovação e relató
 
 | ID | Bloqueio | Efeito em M50 | Fonte | Estado |
 |----|----------|---------------|-------|--------|
-| G-TENANT | RLS por `coproperty_id` em tabelas de domínio não implementado; teste de vazamento entre tenants pendente | Bloqueia criação de `infra_sites`, contratos e medições; GA | [critico-consolidado.md](../../programa/critico-consolidado.md) (linha 25) | `en progreso` |
-| G-FISC | DIAN e NIIF: lançamento de receita e tratamento de imposto (IVA sobre aluguel, retenção) em M13 | Bloqueia títulos de receita e conciliação com contabilidade | [critico-consolidado.md](../../programa/critico-consolidado.md) (linha 31) | `en progreso` |
-| G-PAY | PSP e cobrança eletrônica de receita de terceiro (operador paga ao conjunto) | Bloqueia cobrança online de contrato; cobrança manual não bloqueada | [critico-consolidado.md](../../programa/critico-consolidado.md) (linha 32) | `en progreso` |
-| G-LEGAL-OPS | Regimento de bem comum e destino de receita sem parecer | Bloqueia cadastro de contrato de uso de bem comum | [critico-consolidado.md](../../programa/critico-consolidado.md) (linha 43) | `abierto` |
-| D-R1 | Aprovação do ID M50 e do módulo | Bloqueia numeração e backlog | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) | pendente CEO |
-| D-R2 | Destino da receita de bem comum (fundo, caixa ou rateio) | Bloqueia lançamento e relatório | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) | pendente asesor + CFO |
-| D-R3 | Comissão de marketplace ou intermediação | Bloqueia qualquer comissão sobre contrato | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) | pendente CEO + CFO + CCO |
+| G-TENANT | RLS por `coproperty_id` em tabelas de domínio não implementado; teste de vazamento entre tenants pendente | Bloqueia criação de `infra_sites`, contratos e medições; GA | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (linha 25) | `en progreso` |
+| G-FISC | DIAN e NIIF: lançamento de receita e tratamento de imposto (IVA sobre aluguel, retenção) em M13 | Bloqueia títulos de receita e conciliação com contabilidade | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (linha 31) | `en progreso` |
+| G-PAY | PSP e cobrança eletrônica de receita de terceiro (operador paga ao conjunto) | Bloqueia cobrança online de contrato; cobrança manual não bloqueada | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (linha 32) | `en progreso` |
+| G-LEGAL-OPS | Regimento de bem comum e destino de receita sem parecer | Bloqueia cadastro de contrato de uso de bem comum | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (linha 43) | `abierto` |
+| D-R1 | Aprovação do ID M50 e do módulo | Bloqueia numeração e backlog | [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md) | pendente CEO |
+| D-R2 | Destino da receita de bem comum (fundo, caixa ou rateio) | Bloqueia lançamento e relatório | [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md) | pendente asesor + CFO |
+| D-R3 | Comissão de marketplace ou intermediação | Bloqueia qualquer comissão sobre contrato | [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md) | pendente CEO + CFO + CCO |
 
 Gates de telecom, energia e urbanismo não existem no catálogo. Registrar como gate novo após D-R1: G-INFRA-LEGAL (ver seção 11).
 
@@ -177,7 +177,7 @@ Confirmado por busca (`antena`, `telecom`, `solar`, `energy`, `charg`, `lease`, 
 - Nenhum resultado de domínio. Único hit de `current_setting` é RLS em `apps/api/src/db/schema.ts` (linhas 7–9), de `coproperty_id` e `management_company_id`.
 - `apps/api/src/db/schema.ts` tem `managementCompanies` (linha 11), `coproperties` (linha 29) e `memberships` (linha 50). Não há campo `country_code`.
 - Migrações: `0000_better_auth_core.sql` e `0001_tenant_rls.sql`. Nenhuma tabela de infraestrutura.
-- `apps/api/src/integrations` contém só `agents` e `openbot`. Não há `packages/mcp-adapters`; INT-MCP-REG está registrado em [acta-g0-1-renumeracion-catalogo.md](../../programa/acta-g0-1-renumeracion-catalogo.md) sem código.
+- `apps/api/src/integrations` contém só `agents` e `openbot`. Não há `packages/mcp-adapters`; INT-MCP-REG está registrado em [acta-g0-1-renumeracion-catalogo.md](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) sem código.
 - Medição de energia de áreas comuns existe só como produto ([modulo-gestion-energia-utilities.md](../../product/modulo-gestion-energia-utilities.md)); sem código.
 
 ---
@@ -221,9 +221,9 @@ Decisões pendentes:
 | D | Pergunta | Dono |
 |---|----------|------|
 | D-R1 | Aprovar ID M50 e o módulo; ou tratar como extensão de M23 e M8. | CEO + CTO |
-| D-R2 | Destino da receita de bem comum: fundo, caixa ou rateio. | asesor + CFO; `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: fondo ordinario ou investimento, conforme asamblea ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m50-d-m50-1-e-d-r2-alçada-de-contrato-e-destino-da-receita)) |
+| D-R2 | Destino da receita de bem comum: fundo, caixa ou rateio. | asesor + CFO; `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: fondo ordinario ou investimento, conforme asamblea ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m50-d-m50-1-e-d-r2-alçada-de-contrato-e-destino-da-receita)) |
 | D-R3 | Comissão de intermediação: parte do conjunto ou só GestiaPH. | CEO + CFO + CCO |
-| D-M50-1 | Alçada de aprovação de contrato (consejo ou administrador). | pendente CEO; parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m50-d-m50-1-e-d-r2-alçada-de-contrato-e-destino-da-receita)) |
+| D-M50-1 | Alçada de aprovação de contrato (consejo ou administrador). | pendente CEO; parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m50-d-m50-1-e-d-r2-alçada-de-contrato-e-destino-da-receita)) |
 | D-M50-2 | Gate novo G-INFRA-LEGAL para telecom, energia e urbanismo. | pendente CEO |
 | D-M50-3 | Medição automática (AMI, IoT, telemetria de inversor): fora do sistema desta spec. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): medição automática fica fora do sistema: fora de escopo |
 | D-M50-4 | Tarifa, faturamento de kWh ao residente e venda de energia a terceiros: fora do sistema (R-3, Q-4). | pendente CEO + asesor |

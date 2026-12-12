@@ -1,3 +1,4 @@
-# Parecer CISO (delta) — M69 agenda, PR #576, head 85e89c53
+<!-- redirect: docs/archive/2026-12/revisao/2026-12-11-m69-agenda-ciso-85e89c53-delta.md -->
+# 2026-12-11-m69-agenda-ciso-85e89c53-delta (arquivado)
 
-Não houve revisão CISO do delta. O delta b3c34483 -> 85e89c53 não toca código de segurança, RLS, autorização, migração executável nem frontend: restaura um snapshot idêntico ao de main, troca um comentário de teste de 0098 para 0102 e acrescenta pareceres. Os achados de segurança de b3c34483 seguem valendo, em `docs/revisao/2026-12-11-m69-agenda-ciso-b3c34483.md`.
+Documento histórico arquivado em 2026-12: [docs/archive/2026-12/revisao/2026-12-11-m69-agenda-ciso-85e89c53-delta.md](../archive/2026-12/revisao/2026-12-11-m69-agenda-ciso-85e89c53-delta.md).

@@ -14,7 +14,7 @@ prioridade: P2
 
 Status de evidência: `parcial`. Listagem de obrigações persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `obligation` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Preparação: `bloqueado` (G-TENANT, G-LEGAL-COMMS-HORARIO, G-OBS-DASHBOARD; D-1 e D-7 pendentes CEO, D-4 aceita (2026-12-10); D-3, D-6 e Q-1 pendentes asesor).
-Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 80) · Prioridade: P2
+Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 80) · Prioridade: P2
 Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../product/modulo-calendario-obligaciones-regulatorias.md)
 
 ## 1. Escopo
@@ -182,11 +182,11 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | --- | --- | --- | --- |
 | D-1 | Quem fecha obrigação: admin_ph; consejo quando assinatura | `modulo-calendario-obligaciones-regulatorias.md` | `aceita` (CEO, 2026-12-10): `admin_ph` e consejo (quando a obrigação exige assinatura) |
 | D-2 | Calendário não substitui inspeção SST nem revisor fiscal | `modulo-calendario-obligaciones-regulatorias.md` | aceita |
-| D-3 | Lembrete antes do vencimento com número de dias por asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | pendente asesor · **Delegada 2026-12-10:** lista configurável de dias por tipo; padrão um aviso 7 dias antes (padrão do sistema, não exigência legal verificada) ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-3 | Lembrete antes do vencimento com número de dias por asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | pendente asesor · **Delegada 2026-12-10:** lista configurável de dias por tipo; padrão um aviso 7 dias antes (padrão do sistema, não exigência legal verificada) ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-4 | Leitura por `from`/`to` e inclusão de `director` no papel | doc vs `operations/handlers.ts` | `aceita` (CEO, 2026-12-10): filtro `from`/`to` e papel `director`; implementado em M44-2 (PR #529) |
 | D-5 | Estados `pendiente`, `vencida`, `cumplida` (doc aceito; a tabela `obligation` não tem status) | doc vs `apps/api/src/db/schema.ts:527` | aceita (M44-5 alinha) |
-| D-6 | Cálculo automático de prazos legais fora do sistema (RN-4) | `modulo-calendario-obligaciones-regulatorias.md`; C-1 | `pendente asesor` (Q-1) · **Delegada 2026-12-10:** o sistema só registra a data informada e não calcula prazo legal; mostra aviso de que não substitui assessoria ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
-| D-7 | Emissão e envio de documentos fiscais fora deste módulo (M13) | §1; G-FISC | CEO 2026-12-10: emissão e envio de documentos fiscais entram no M44; aceita (delegada, 2026-12-10) · **Delegada 2026-12-10:** o M44 acompanha e aciona; a emissão fiscal é do M13 ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-6 | Cálculo automático de prazos legais fora do sistema (RN-4) | `modulo-calendario-obligaciones-regulatorias.md`; C-1 | `pendente asesor` (Q-1) · **Delegada 2026-12-10:** o sistema só registra a data informada e não calcula prazo legal; mostra aviso de que não substitui assessoria ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-7 | Emissão e envio de documentos fiscais fora deste módulo (M13) | §1; G-FISC | CEO 2026-12-10: emissão e envio de documentos fiscais entram no M44; aceita (delegada, 2026-12-10) · **Delegada 2026-12-10:** o M44 acompanha e aciona; a emissão fiscal é do M13 ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-8 | Brasil fora do sistema (D-O1); demais países somente por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |
 
 ## 12. Perguntas abertas

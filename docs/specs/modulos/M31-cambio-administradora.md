@@ -14,7 +14,7 @@ Status: `bloqueado` (G-MIGRATION-ADMIN aberto; decisões D-1 a D-15 pendentes). 
 Jurisdição: **CO**. Entidades com regra ou valor de jurisdição carregam `country_code`; regras legais ficam como dado em `jurisdiction_rule`; nenhuma constante de país no código proposto. Brasil fora do sistema (D-O1).
 Regra de jurisdição: integração de pagamento (Wompi), fiscal (DIAN) e documento seguem [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
-Fontes principais: [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md); [catalogo-modulos](../../programa/catalogo-modulos.md) (linha 68 define M31 = cambio de administradora; linhas 220 e 284 definem M31 = transferencias y conciliación, ver D-1); [critico-consolidado](../../programa/critico-consolidado.md) (G-MIGRATION-ADMIN, linhas 69 e 122); [blueprint-tenant-rls](../../architecture/blueprint-tenant-rls.md); [modulo-cambio-contador-abogado](../../product/modulo-cambio-contador-abogado.md) (G-CAMBIO-VINCULOS, outro tema).
+Fontes principais: [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md); [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (linha 68 define M31 = cambio de administradora; linhas 220 e 284 definem M31 = transferencias y conciliación, ver D-1); [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) (G-MIGRATION-ADMIN, linhas 69 e 122); [blueprint-tenant-rls](../../architecture/blueprint-tenant-rls.md); [modulo-cambio-contador-abogado](../../product/modulo-cambio-contador-abogado.md) (G-CAMBIO-VINCULOS, outro tema).
 
 ## 1. Escopo
 
@@ -28,10 +28,10 @@ Público: P-ADM (copropiedad), administradora saliente, administradora entrante 
 
 | Bloqueio | Dono | Fonte | Estado |
 | --- | --- | --- | --- |
-| G-MIGRATION-ADMIN: triple consentimiento, acta adjunta, corte contable, playbook de soporte | Legal + CTO + CFO | [critico-consolidado](../../programa/critico-consolidado.md) l.69 (`en progreso`) e l.122 (`abierto`) → `abierto` (regra D-O3 3) | Bloqueia GA M31. Dictamen de asesor externo L1–L4 pendiente ([brief](../../programa/debates/brief-revision-asesor-legal-co.md) l.12) |
-| G-FISC: corte fiscal e emisor de facturación | CFO + CTO | [critico-consolidado](../../programa/critico-consolidado.md) l.31 | Bloqueia M31-5 |
-| G-PAY / titular Wompi: contrato y KYC del NIT de la copropiedad | CFO + CTO | [critico-consolidado](../../programa/critico-consolidado.md) l.32; [judge-avaliacao-decisoes](../../programa/judge-avaliacao-decisoes.md) D1 | Bloquea M31-6 (D-5) |
-| G-LEGAL-OPS: plazo de lectura post-corte y promesa «cero pérdida de datos» | Legal | [critico-consolidado](../../programa/critico-consolidado.md) l.43 (`abierto`) | Bloquea textos de copy y cutover (D-3) |
+| G-MIGRATION-ADMIN: triple consentimiento, acta adjunta, corte contable, playbook de soporte | Legal + CTO + CFO | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.69 (`en progreso`) e l.122 (`abierto`) → `abierto` (regra D-O3 3) | Bloqueia GA M31. Dictamen de asesor externo L1–L4 pendiente ([brief](../../archive/2026-12/programa/debates/brief-revision-asesor-legal-co.md) l.12) |
+| G-FISC: corte fiscal e emisor de facturación | CFO + CTO | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.31 | Bloqueia M31-5 |
+| G-PAY / titular Wompi: contrato y KYC del NIT de la copropiedad | CFO + CTO | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.32; [judge-avaliacao-decisoes](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) D1 | Bloquea M31-6 (D-5) |
+| G-LEGAL-OPS: plazo de lectura post-corte y promesa «cero pérdida de datos» | Legal | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.43 (`abierto`) | Bloquea textos de copy y cutover (D-3) |
 | Dependencias de módulos: M1, M8, M12, M28, M36, M38 | CTO | [M1](./M1-directorio.md), [M8](./M8-cartera.md), [M12](./M12-iot-mqtt.md), [M28](./M28-directorio-administradoras.md), [M36](./M36-firma-aprobaciones.md), [M38](./M38-google-workspace.md) | Nenhuma implementada |
 
 ## 3. Atores y permisos
@@ -58,7 +58,7 @@ Reglas:
 - RN-3: el corte es transacción lógica única: actualizar `coproperty.management_company_id`, revocar memberships de la saliente, activar la entrante, pasar la saliente a lectura.
 - RN-4: `coproperty_id` y `unit_id` no cambian.
 - RN-5: la saliente no escribe tras el corte; la ventana de lectura tiene plazo en D-3 y `[PENDENTE-ASESOR]`.
-- RN-6: tras el commit no hay rollback automático; se aplica playbook manual (CCS es dueño de comunicación, CTO es dueño de rollback; [cluster-financeiro-fiscal-pagos](../../programa/gates/cluster-financeiro-fiscal-pagos.md) l.171).
+- RN-6: tras el commit no hay rollback automático; se aplica playbook manual (CCS es dueño de comunicación, CTO es dueño de rollback; [cluster-financeiro-fiscal-pagos](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) l.171).
 
 Estados (planeado): técnicos `DRAFT → BLOCKED_CONSENT → DATA_EXPORT → FISCAL_CUT → PAYMENT_HANDOFF → RLS_SWITCH → ACTIVE` (+ `DISPUTE`), según [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md). Etiquetas es-CO: `borrador`, `pendiente_saliente`, `pendiente_entrante`, `pendiente_conjunto`, `programado`, `en_migración`, `completado`, `rechazado`, `cancelado`. Nomenclatura pendiente D-4.
 
@@ -117,7 +117,7 @@ Reaproveitable LATAM:
 - Reglas de jurisdicción solo en `jurisdiction_rule`.
 - Webhook Wompi idempotente según [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) (`unique(provider, provider_event_id)`).
 
-Disponibilidad: la ventana de cutover es nocturna (ccs R4, [debate-ccs](../../programa/debates/debate-ccs.md) l.188); war room de 24 h en `RLS_SWITCH` (CTO).
+Disponibilidad: la ventana de cutover es nocturna (ccs R4, [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md) l.188); war room de 24 h en `RLS_SWITCH` (CTO).
 
 ## 9. Estado real en el repo (evidencia)
 
@@ -126,7 +126,7 @@ Disponibilidad: la ventana de cutover es nocturna (ccs R4, [debate-ccs](../../pr
 - `apps/api/src/tenant/rls.ts:31-46`: `withTenantContext`; `:41` define `app.management_company_id`.
 - `apps/api/src/tenant/dev-store.ts:4` (`DEV_MANAGEMENT_COMPANY_ID`) y `:17-47`: fixture con una sola administradora (datos de prueba).
 - `apps/api/src/auth/roles.ts:6-19`: papeles sin administradora saliente ni entrante.
-- `apps/api/src/wompi/webhook.ts:29` (`wompiEventChecksum`) y `:44` (`verifyWompiEventChecksum`): verifica checksum; no hay persistencia ni idempotencia visible. [critico-consolidado](../../programa/gates/cluster-financeiro-fiscal-pagos.md) cita `wompi-routes.ts:99–115`, que no existe en este worktree; las rutas Wompi están en `apps/api/src/app.ts:99` y `:179`. D-7.
+- `apps/api/src/wompi/webhook.ts:29` (`wompiEventChecksum`) y `:44` (`verifyWompiEventChecksum`): verifica checksum; no hay persistencia ni idempotencia visible. [critico-consolidado](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) cita `wompi-routes.ts:99–115`, que no existe en este worktree; las rutas Wompi están en `apps/api/src/app.ts:99` y `:179`. D-7.
 - `apps/api/src/app.ts:179`: `GET /v1/payments/wompi/merchant-config`; sin ruta de cambio de titular.
 
 ## 10. Pruebas
@@ -147,23 +147,23 @@ Disponibilidad: la ventana de cutover es nocturna (ccs R4, [debate-ccs](../../pr
 
 ### Decisões pendentes (D-n) — índice da fila de 2026-12-10
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
 
 | D-n | Decisão | Dono (fila) | Estado |
 | --- | --- | --- | --- |
 | D-1 | Definir identidade do traspaso: catálogo (l.68) ou transferências e conciliação | CEO | `pendente CEO` |
-| D-10 | Retenção de PII e residência de dados no traspaso (Ley 1581) | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
+| D-10 | Retenção de PII e residência de dados no traspaso (Ley 1581) | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
 | D-11 | Modelo e aprovação da acta de corte de saldos | CEO | `pendente CEO` |
 | D-12 | Fusão de conjuntos (troca de coproperty_id) fora do sistema | CEO+CTO | `pendente CEO` |
 | D-13 | Migração entre regiões ou shards fora do sistema | CTO | `pendente` |
 | D-14 | Automação judicial ou notarial do traspaso fora do sistema | CEO+asesor | `pendente asesor` |
 | D-15 | Rollback automático após commit fora do sistema | CTO | `pendente` |
 | D-2 | Nulabilidade de management_company_id: NOT NULL ou nullable em P-AUTO | CEO+CTO | `pendente CEO` |
-| D-3 | Janela de leitura da administradora saliente: 7, 14 ou 30 dias | asesor+CEO | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 7 dias, parâmetro de produto ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
+| D-3 | Janela de leitura da administradora saliente: 7, 14 ou 30 dias | asesor+CEO | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 7 dias, parâmetro de produto ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
 | D-4 | Nomenclatura dos estados do traspaso (es-CO ou técnico) | CTO | `pendente` |
 | D-5 | Titular da conta Wompi em L1: NIT do conjunto ou da administradora | CEO | `pendente CEO` |
 | D-7 | Webhook Wompi responde 200 sem persistir; autorizar correção antes de E0 | CEO | `pendente CEO` |
-| D-8 | Quórum e forma de aprovação do consejo ou asamblea do traspaso | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
+| D-8 | Quórum e forma de aprovação do consejo ou asamblea do traspaso | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
 | D-9 | Emisor fiscal (NIT do conjunto ou administradora) e facturação do corte | CFO+asesor | `pendente asesor` |
 
 Debate simulado con la equipe completa; no es decisión del CEO. Papeles sin fuente sobre M31 están marcados [INFERÊNCIA].
@@ -171,20 +171,20 @@ Debate simulado con la equipe completa; no es decisión del CEO. Papeles sin fue
 | Papel | Posición | Impacto |
 | --- | --- | --- |
 | CEO | Decide D-1, D-2, D-3, D-5, D-6, D-11 | Alto |
-| CTO | RLS con `SET LOCAL` falla en job sin contexto ([debate-cto](../../programa/debates/debate-cto.md) l.17, l.26); cutover atómico; D-2 y D-4 | Alto |
-| SD | M31 atraviesa todos los contextos; riesgo big-bang; orquestación en `transfer` ([debate-sd](../../programa/debates/debate-sd.md) l.26–28) | Alto |
-| SA | Sin cutover fiscal documentado; bloqueo CFO; flujo tripartito en solution flow ([debate-sa](../../programa/debates/debate-sa.md) l.40–42) | Alto |
-| DP | `coproperty_id` solo desde header validado, nunca desde body ([debate-dp](../../programa/debates/debate-dp.md) l.41) | Medio |
-| CPO | Vista multi-copropiedad separada de vista de una copropiedad ([debate-cpo](../../programa/debates/debate-cpo.md) l.120); vistas de saliente y entrante [INFERÊNCIA] | Medio |
-| CFO | Responsables humanos firman estados; acta de saldos firmada antes de `FISCAL_CUT`; emisor fiscal sin definir ([debate-cfo](../../programa/debates/debate-cfo.md) l.5, l.75) | Alto |
-| COO | Sin tabletop de administradora; flujo administradora ↔ sede ([debate-coo](../../programa/debates/debate-coo.md) l.146) | Medio |
-| CMO | Venta por portabilidad y elección del proveedor; tripartita con el consejo ([debate-cmo](../../programa/debates/debate-cmo.md) l.38–39); sin claim de traspaso antes de G-MIGRATION-ADMIN | Medio |
-| CHRO | Empleador legal `employment_type` (`management_company`) no migra solo con el traspaso ([debate-chro](../../programa/debates/debate-chro.md) l.59–61) [INFERÊNCIA] | Medio |
-| CCO | Sin impacto directo en M31; M28 es B2B y no entra en el corte ([debate-cco](../../programa/debates/debate-cco.md) l.29) | Bajo |
-| CCS | Dueño del caso; co-visibilidad saliente máx. 7 días read-only; export con hash, import en staging, expediente `migration_admin_request`; GO tripartito + ventana read-only ([debate-ccs](../../programa/debates/debate-ccs.md) l.223–245; detalle en [debate-ccs-detalle-es-co](../../programa/debates/debate-ccs-detalle-es-co.md)) | Alto |
-| CSO | Sin impacto directo en M31; ADR-001 sin cambios ([debate-cso](../../programa/debates/debate-cso.md) l.188); revocación de tokens y auditoría pendientes de M34 [INFERÊNCIA] | Bajo |
-| Legal | M31 → G-MIGRATION-ADMIN + G-LEGAL-OPS; sin garantía de validez contractual externa ([debate-legal](../../programa/debates/debate-legal.md) l.204–215); dictamen pendiente | Alto |
-| Crítico | Sin trilha de consentimiento en el repo (`cluster-financeiro-fiscal-pagos.md` l.202–203); titular Wompi divergente (l.174); G-MIGRATION-ADMIN sigue `en progreso` ([debate-critic](../../programa/debates/debate-critic.md) l.454–463) | Alto |
+| CTO | RLS con `SET LOCAL` falla en job sin contexto ([debate-cto](../../archive/2026-12/programa/debates/debate-cto.md) l.17, l.26); cutover atómico; D-2 y D-4 | Alto |
+| SD | M31 atraviesa todos los contextos; riesgo big-bang; orquestación en `transfer` ([debate-sd](../../archive/2026-12/programa/debates/debate-sd.md) l.26–28) | Alto |
+| SA | Sin cutover fiscal documentado; bloqueo CFO; flujo tripartito en solution flow ([debate-sa](../../archive/2026-12/programa/debates/debate-sa.md) l.40–42) | Alto |
+| DP | `coproperty_id` solo desde header validado, nunca desde body ([debate-dp](../../archive/2026-12/programa/debates/debate-dp.md) l.41) | Medio |
+| CPO | Vista multi-copropiedad separada de vista de una copropiedad ([debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md) l.120); vistas de saliente y entrante [INFERÊNCIA] | Medio |
+| CFO | Responsables humanos firman estados; acta de saldos firmada antes de `FISCAL_CUT`; emisor fiscal sin definir ([debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md) l.5, l.75) | Alto |
+| COO | Sin tabletop de administradora; flujo administradora ↔ sede ([debate-coo](../../archive/2026-12/programa/debates/debate-coo.md) l.146) | Medio |
+| CMO | Venta por portabilidad y elección del proveedor; tripartita con el consejo ([debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md) l.38–39); sin claim de traspaso antes de G-MIGRATION-ADMIN | Medio |
+| CHRO | Empleador legal `employment_type` (`management_company`) no migra solo con el traspaso ([debate-chro](../../archive/2026-12/programa/debates/debate-chro.md) l.59–61) [INFERÊNCIA] | Medio |
+| CCO | Sin impacto directo en M31; M28 es B2B y no entra en el corte ([debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.29) | Bajo |
+| CCS | Dueño del caso; co-visibilidad saliente máx. 7 días read-only; export con hash, import en staging, expediente `migration_admin_request`; GO tripartito + ventana read-only ([debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md) l.223–245; detalle en [debate-ccs-detalle-es-co](../../archive/2026-12/programa/debates/debate-ccs-detalle-es-co.md)) | Alto |
+| CSO | Sin impacto directo en M31; ADR-001 sin cambios ([debate-cso](../../archive/2026-12/programa/debates/debate-cso.md) l.188); revocación de tokens y auditoría pendientes de M34 [INFERÊNCIA] | Bajo |
+| Legal | M31 → G-MIGRATION-ADMIN + G-LEGAL-OPS; sin garantía de validez contractual externa ([debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) l.204–215); dictamen pendiente | Alto |
+| Crítico | Sin trilha de consentimiento en el repo (`cluster-financeiro-fiscal-pagos.md` l.202–203); titular Wompi divergente (l.174); G-MIGRATION-ADMIN sigue `en progreso` ([debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) l.454–463) | Alto |
 
 Decisiones (D-n):
 - D-1: identidad de M31 (traspaso en catálogo l.68 vs transferencias y conciliación en l.220/284). Pendente CEO.
@@ -209,7 +209,7 @@ Conflictos de fuente: D-1, D-2, D-3, D-4, D-5, D-6, D-7. Ninguna elección silen
 
 - Q-1 (asesor legal CO): quórum y forma de aprobación del traspaso por consejo o asamblea (Ley 675). Dueño: asesor.
 - Q-2 (asesor legal CO): plazos de comunicación, revocación de acceso de la saliente y SLA de la entrante. Dueño: asesor.
-- Q-3 (asesor legal CO): validez del acta tipo tripartita (L1–L4) ([acta-tipo-traspaso-administradora](../../programa/acta-tipo-traspaso-administradora.md)). Dueño: asesor.
+- Q-3 (asesor legal CO): validez del acta tipo tripartita (L1–L4) ([acta-tipo-traspaso-administradora](../../archive/2026-12/programa/acta-tipo-traspaso-administradora.md)). Dueño: asesor.
 - Q-4 (asesor + CFO): emisor fiscal del corte y obligación de facturación. Dueño: CFO.
 - Q-5 (asesor legal CO): retención y transferencia de datos personales en el traspaso. Dueño: asesor.
 - Q-6 (CEO): D-1 identidad del módulo. Dueño: CEO.

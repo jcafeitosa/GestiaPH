@@ -31,7 +31,7 @@ Garantizar que cada **copropiedad** (y el portfolio administradora) ejecute serv
 | OPS-WF05 | M11 + M15 | OT + ficha activo |
 | OPS-WF06 | M16 | OC + contratos |
 
-Detalle: [wireframes-texto-ops-wf.md](../programa/wireframes-texto-ops-wf.md).
+Detalle: [wireframes-texto-ops-wf.md](../archive/2026-12/programa/wireframes-texto-ops-wf.md).
 
 ## Flujo día típico (DB-A)
 
@@ -47,7 +47,7 @@ flowchart TD
 
 ## Flujo administradora (DB-B)
 
-1. Director revisa dashboard SLA ([modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md)).
+1. Director revisa dashboard SLA ([modelo-clientes-dashboards-integrados.md](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)).
 2. Coordinador aplica plantilla checklist nueva torre (M17).
 3. Admin sede ejecuta sin perder autonomía local documentada.
 
@@ -150,14 +150,14 @@ Vista **Administrativo** en `/admin`:
 | G-OPS-03 | OT emergencia agua/eléctrico | DPT-09 | Prioridad `emergency` M11 |
 | G-OPS-04 | Paquetes > 72 h en bodega | DPT-02 | Reporte M4 + aviso M6 |
 
-Mapa **OPS-WF01–06:** [wireframes-texto-ops-wf.md](../programa/wireframes-texto-ops-wf.md). Portfolio plantillas: [modulo-operacion-multi-sede.md](modulo-operacion-multi-sede.md).
+Mapa **OPS-WF01–06:** [wireframes-texto-ops-wf.md](../archive/2026-12/programa/wireframes-texto-ops-wf.md). Portfolio plantillas: [modulo-operacion-multi-sede.md](modulo-operacion-multi-sede.md).
 
 
 ## Referencias
 
 - [Empresa administradora](modulo-empresa-administradora.md)
-- [Jornadas J1–J10](../programa/jornadas-usuario.md)
-- [debate-coo-detalle-es-co](../programa/debates/debate-coo-detalle-es-co.md)
+- [Jornadas J1–J10](../archive/2026-12/programa/jornadas-usuario.md)
+- [debate-coo-detalle-es-co](../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md)
 
 ---
 

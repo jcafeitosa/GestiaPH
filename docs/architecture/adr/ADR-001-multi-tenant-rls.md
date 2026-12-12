@@ -3,7 +3,7 @@
 ## ADR-001: Multi-tenant authentication and Row Level Security
 
 **Status:** accepted (decision locked) — implementação condicionada a E0 + CI (acta-adr-aceite-documental)  
-**Implementation:** in progress (gate 4 autorizado 2026-12-08) — [acta-gate-4-e0-codigo.md](../../programa/acta-gate-4-e0-codigo.md)  
+**Implementation:** in progress (gate 4 autorizado 2026-12-08) — [acta-gate-4-e0-codigo.md](../../archive/2026-12/programa/acta-gate-4-e0-codigo.md)  
 **Date:** 2026-12-08  
 **Deciders:** CTO debate, CEO program
 
@@ -11,7 +11,7 @@
 
 GestiaPH is **administradora-first** multi-tenant SaaS (Colombia): each **copropiedad** is a tenant (`coproperty_id`). A **management company** (`management_company_id`) may operate many copropiedades. Cross-tenant data leakage is unacceptable.
 
-Debate: [debate-cto.md](../../programa/debates/debate-cto.md) round 1. Stack: Better Auth + Elysia + Drizzle + PostgreSQL ([stack-catalog](../../engineering/stack-catalog.md)).
+Debate: [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) round 1. Stack: Better Auth + Elysia + Drizzle + PostgreSQL ([stack-catalog](../../engineering/stack-catalog.md)).
 
 ### Decision
 
@@ -66,7 +66,7 @@ Administradora consolidated reporting: controlled `SECURITY DEFINER` functions o
 
 - [overview.md](../overview.md)
 - [blueprint-desenvolvimento.md](../blueprint-desenvolvimento.md)
-- [critico-consolidado.md](../../programa/critico-consolidado.md) — spike evidence still required in E0
+- [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) — spike evidence still required in E0
 ### Revisão crítica (rodada 5)
 
 - **Risco:** esquecer RLS em nova tabela = vazamento cross-tenant — checklist em PR template.

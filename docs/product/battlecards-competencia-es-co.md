@@ -143,4 +143,4 @@ parent: auditoria-recompetencia-2026-12-08.md
 | **GestiaPH** | **D10** app residente en plan B2B administradora |
 | **Checklist** | [GAP-C10](checklist-demo-gap-c10-fintech-hw.md) |
 
-Disclaimers obligatorios: [debate-legal](../programa/debates/debate-legal.md) rodada 5.
+Disclaimers obligatorios: [debate-legal](../archive/2026-12/programa/debates/debate-legal.md) rodada 5.

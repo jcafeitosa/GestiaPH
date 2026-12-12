@@ -10,7 +10,7 @@ prioridade: P2
 
 > **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Zero código na main (só `document_asset` do M16); draft #466 completo. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-2 a D-12 pendentes com CEO, CSO, CTO e asesor; G-TENANT `en progreso` (CEO, 2026-12-10) para E5) · Jurisdição: CO (pacote de país inicial) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
+Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-2 a D-12 pendentes com CEO, CSO, CTO e asesor; G-TENANT `en progreso` (CEO, 2026-12-10) para E5) · Jurisdição: CO (pacote de país inicial) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
 
 Convención: "planeado" = no existe en código. Valores sin fuente citada = `[PENDENTE-ASESOR]` o D-n/Q-n. Textos de producto en es-CO; identificadores en inglés.
 
@@ -37,7 +37,7 @@ Convención: "planeado" = no existe en código. Valores sin fuente citada = `[PE
 
 **Público:** administrador PH (CRUD), jefe de mantenimiento (historial y órdenes), contador (lectura para M13), consejo (reportes). Fuente: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) líneas 59–63.
 
-**Épica:** E5 ext. ([catalogo-modulos.md](../../programa/catalogo-modulos.md) línea 60; línea 107 agrupa M21 y M23 en E5 ext.).
+**Épica:** E5 ext. ([catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) línea 60; línea 107 agrupa M21 y M23 en E5 ext.).
 
 ---
 
@@ -45,14 +45,14 @@ Convención: "planeado" = no existe en código. Valores sin fuente citada = `[PE
 
 | ID | Bloqueo | Efecto en M23 | Fuente | Estado |
 |----|---------|---------------|--------|--------|
-| G-TENANT | RLS por `coproperty_id` en tablas de dominio no implementado; test de fuga cross-tenant pendiente | Bloquea creación de `assets` y GA de E1–E6 | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:25`, `:109`, `:327`) | `abierto` (`:327`); `en progreso` (`:25`, `:109`) sem dossiê datado (D-O3(2)) |
-| G-OPS | Reglas de operación y soporte (runbook, SLA) | Bloquea rutas de OT desde eventos (M11) que consumen `asset_id` | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:33`) | `en progreso` |
-| G-FISC | DIAN / NIIF: alta contable y depreciación en M13 | Bloquea M23-5 (alta contable) | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:31`, `:86`, `:333`) | `abierto` (`:86`, `:333`); `en progreso` (`:31`) sem dossiê datado (D-O3(2)) |
-| G-DPA-BIO | Biometría y datos de visitantes (listado en E5 ext.) | Sin relación funcional con activos; no bloquea M23 salvo que el catálogo lo confirme (Q-1) | [catalogo-modulos.md](../../programa/catalogo-modulos.md) (`:107`); [critico-consolidado.md](../../programa/critico-consolidado.md) (`:71`) | `abierto` |
+| G-TENANT | RLS por `coproperty_id` en tablas de dominio no implementado; test de fuga cross-tenant pendiente | Bloquea creación de `assets` y GA de E1–E6 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (`:25`, `:109`, `:327`) | `abierto` (`:327`); `en progreso` (`:25`, `:109`) sem dossiê datado (D-O3(2)) |
+| G-OPS | Reglas de operación y soporte (runbook, SLA) | Bloquea rutas de OT desde eventos (M11) que consumen `asset_id` | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (`:33`) | `en progreso` |
+| G-FISC | DIAN / NIIF: alta contable y depreciación en M13 | Bloquea M23-5 (alta contable) | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (`:31`, `:86`, `:333`) | `abierto` (`:86`, `:333`); `en progreso` (`:31`) sem dossiê datado (D-O3(2)) |
+| G-DPA-BIO | Biometría y datos de visitantes (listado en E5 ext.) | Sin relación funcional con activos; no bloquea M23 salvo que el catálogo lo confirme (Q-1) | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (`:107`); [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (`:71`) | `abierto` |
 | D-1 | ID canónico: M23 (acta G0-1, `accepted`, 2026-12-08, §2: «M15 patrimonio» corregido a M23). Pendiente alinear `module_id` del producto (línea 129) y `debate-coo.md:103`. | Sección 11.2 | `resuelto (acta G0-1)`; alineamiento de producto `pendente CEO` |
 | D-4 | Valor referencial vs valor de adquisición, vida útil y depreciación | Bloquea el modelo de la ficha (`value_ref_minor`) | Sección 11.2 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): valor de aquisição e vida útil como campos; depreciação automática fica com a contabilidade (M13): evita duplicar cálculo fiscal no M23 |
 
-Sin gate propio de patrimonio: la fila canónica tiene `—` en la columna de gate ([catalogo-modulos.md](../../programa/catalogo-modulos.md) línea 60).
+Sin gate propio de patrimonio: la fila canónica tiene `—` en la columna de gate ([catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) línea 60).
 
 ---
 
@@ -90,7 +90,7 @@ RBAC real por rol en M23: **no implementado**. Depende de G-TENANT.
 
 | ID | Regla | Fuente | Estado |
 |----|-------|--------|--------|
-| RN-1 | Toda lectura y escritura de `assets` filtra por `coproperty_id` del contexto y se protege con RLS. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [critico-consolidado.md](../../programa/critico-consolidado.md) `:25` | planeado (G-TENANT) |
+| RN-1 | Toda lectura y escritura de `assets` filtra por `coproperty_id` del contexto y se protege con RLS. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) `:25` | planeado (G-TENANT) |
 | RN-2 | Solo `admin_ph` crea y edita activos; `accountant`, `presidente_consejo` y `consejero` solo leen. | `roles.ts:9-12`; criterio original 5 | planeado |
 | RN-3 | Un activo en `Baja` no aparece como candidato en nuevas órdenes de M11. | `debate-coo-detalle-es-co.md` `:124-127`; criterio original 2 | planeado |
 | RN-4 | Toda OT correctiva sobre activo catalogado referencia `asset_id`; si falta, la OT queda `asset_id` nulo y entra en el reporte mensual de huecos. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:34`, `:100`; `debate-coo-detalle-es-co.md` `:124` (D-6 registra la contradicción) | planeado (D-6) |
@@ -187,7 +187,7 @@ Consumidores escriben solo en sus tablas y en `processed_event`; dedupe por `eve
 - Ley 675 de 2001 (propiedad horizontal): los activos son de la copropiedad ([modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) línea 7). Reglas de baja y aprobación por consejo o asamblea: `[PENDENTE-ASESOR]` (Q-5).
 - Certificación o inspección de ascensor y equipos de uso común: el producto indica "verificar requisito" (línea 79). `[PENDENTE-ASESOR]` (Q-4).
 - Alta contable y depreciación conforme a NIIF y PUC Colombia: en M13, con `[PENDENTE-ASESOR]` (Q-3).
-- Ley 1581 de 2012 (Habeas Data): responsable interno y proveedor son PII indirecta; retención `[PENDENTE-ASESOR]` (Q-6); referencia [debate-legal.md](../../programa/debates/debate-legal.md).
+- Ley 1581 de 2012 (Habeas Data): responsable interno y proveedor son PII indirecta; retención `[PENDENTE-ASESOR]` (Q-6); referencia [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md).
 - Zona horaria `America/Bogota`; locale `es-CO` para textos de UI; moneda COP solo como implementación de CO.
 
 ### 8.2 Reaprovechable en otros países de LATAM
@@ -200,7 +200,7 @@ Consumidores escriben solo en sus tablas y en `processed_event`; dedupe por `eve
 
 ### 8.3 Operación
 
-- Disponibilidad, latencia y RPO/RTO: se heredan de M11 §8.3 (propuesta SD, [debate-sd.md](../../programa/debates/debate-sd.md) `:40`); no hay NFR propio de M23 aprobado.
+- Disponibilidad, latencia y RPO/RTO: se heredan de M11 §8.3 (propuesta SD, [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) `:40`); no hay NFR propio de M23 aprobado.
 - Sin PII en logs; trazas con `X-Request-Id`.
 - Auditoría: `asset_activity` append-only (sección 5.2).
 - Límite de página y tamaño de documento adjunto: Q-8.
@@ -248,33 +248,33 @@ Debate de simulación con la equipo completa. Cada papel registra posición o "s
 
 | Papel | Posición sobre M23 | Fuente | Impacto |
 |---|---|---|---|
-| CEO | Decide D-2 a D-10. D-1 ya está resuelto por la acta G0-1 (M23); queda alinear el producto. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:217`; [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §2 | Alto |
-| CTO | RLS por `coproperty_id` como control primario; test de fuga en CI; G-TENANT antes de crear `assets`. Decidir rol `maintenance_lead` (D-9). | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [debate-cto.md](../../programa/debates/debate-cto.md) | Alto |
-| SD | NFR heredados de M11 (disponibilidad, latencia, RPO/RTO, sin PII en logs). | [debate-sd.md](../../programa/debates/debate-sd.md) `:40` | Bajo |
+| CEO | Decide D-2 a D-10. D-1 ya está resuelto por la acta G0-1 (M23); queda alinear el producto. | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) `:217`; [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) §2 | Alto |
+| CTO | RLS por `coproperty_id` como control primario; test de fuga en CI; G-TENANT antes de crear `assets`. Decidir rol `maintenance_lead` (D-9). | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) | Alto |
+| SD | NFR heredados de M11 (disponibilidad, latencia, RPO/RTO, sin PII en logs). | [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) `:40` | Bajo |
 | SA | Eventos `asset.*` por outbox con consumidor idempotente (`processed_event`). M11 es el consumidor principal. | [plataforma…eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) `:42`, `:105` | Medio |
-| DP | Responsable interno y proveedor son PII indirecta. Sin posición específica de M23 en [debate-dp.md](../../programa/debates/debate-dp.md). Q-6. | `debate-dp.md` (sin entrada de activos) | Medio |
+| DP | Responsable interno y proveedor son PII indirecta. Sin posición específica de M23 en [debate-dp.md](../../archive/2026-12/programa/debates/debate-dp.md). Q-6. | `debate-dp.md` (sin entrada de activos) | Medio |
 | CPO | Ficha y 3 pantallas admin (inventario, ficha, alertas) con categorías configurables. Validar categorías antes de cerrar (Q-7). | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:37-41`, `:71` | Alto |
-| CFO | M23 no calcula depreciación ni registra asientos; la alta contable pasa a M13 con G-FISC abierto. Valor de activo es dato de inventario, no contable. | [departamento-financiero-contabilidad.md](../../product/departamento-financiero-contabilidad.md) `:40`; [critico-consolidado.md](../../programa/critico-consolidado.md) `:31` | Alto |
-| COO | Inventario de activos; OT M11 con `asset_id` en correctivos (nullable con reporte mensual); sin depreciación en M23; baja por `admin_ph` con consejo opcional. | [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:108-127` | Alto |
-| CMO | Sin impacto: M23 no tiene copy de marketing ni vitrine. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:60` | Bajo |
+| CFO | M23 no calcula depreciación ni registra asientos; la alta contable pasa a M13 con G-FISC abierto. Valor de activo es dato de inventario, no contable. | [departamento-financiero-contabilidad.md](../../product/departamento-financiero-contabilidad.md) `:40`; [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) `:31` | Alto |
+| COO | Inventario de activos; OT M11 con `asset_id` en correctivos (nullable con reporte mensual); sin depreciación en M23; baja por `admin_ph` con consejo opcional. | [debate-coo-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) `:108-127` | Alto |
+| CMO | Sin impacto: M23 no tiene copy de marketing ni vitrine. | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) `:60` | Bajo |
 | CHRO | `responsible_staff_id` referencia a un colaborador; no crea datos de desempeño. Sin posición propia en M23. | [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) `:332-334` | Bajo |
-| CCO | Sin impacto comercial; `vendor_id` apunta a proveedor de M24 sin marketplace. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:61` | Bajo |
+| CCO | Sin impacto comercial; `vendor_id` apunta a proveedor de M24 sin marketplace. | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) `:61` | Bajo |
 | CCS | Sin impacto directo en tickets SAC: el reporte al consejo no es ticket de residente. | [modelo-departamentos-perfil-cliente.md](../../product/modelo-departamentos-perfil-cliente.md) `:106` | Bajo |
-| CSO | CCTV como activo solo con ubicación y contrato; sin grabaciones ni acceso judicial. M21 guarda bookmark. | [debate-cso.md](../../programa/debates/debate-cso.md) `:268-274`; [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:45-48` | Medio |
-| Legal | Ley 675 (bienes comunes), inspección de ascensores, baja de bien común y retención de PII: `[PENDENTE-ASESOR]`. Sin parecer en esta spec. | [debate-legal.md](../../programa/debates/debate-legal.md) | Alto |
-| Crítico | C-1 a C-5 (sección 11.4). Sin gate propio; ID en conflicto. | [debate-critic.md](../../programa/debates/debate-critic.md) | Alto |
+| CSO | CCTV como activo solo con ubicación y contrato; sin grabaciones ni acceso judicial. M21 guarda bookmark. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) `:268-274`; [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:45-48` | Medio |
+| Legal | Ley 675 (bienes comunes), inspección de ascensores, baja de bien común y retención de PII: `[PENDENTE-ASESOR]`. Sin parecer en esta spec. | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) | Alto |
+| Crítico | C-1 a C-5 (sección 11.4). Sin gate propio; ID en conflicto. | [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) | Alto |
 
 ### 11.2 Decisiones D-n
 
 | ID | Decisión | Fuente(s) | Estado |
 |----|----------|-----------|--------|
-| D-1 | ID del módulo: M23. Resuelto por acta G0-1 (`accepted`, 2026-12-08, §2). Conflicto residual: `module_id` M15 en el producto (`:129`), el debate antiguo (`debate-coo.md:103`) y el catálogo legado (`:267`). | [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §2; [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:60`, `:267`; [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:129`; [debate-coo.md](../../programa/debates/debate-coo.md) `:103`; [M11 D-4](M11-mantenimiento.md); [M15 D-1](M15-citofonia-voip.md) | `resuelto (acta G0-1)`; alineamiento de producto y catálogo `pendente CEO` |
-| D-2 | Duplicidade no catálogo: M23 aparece como "Aliado PT DIAN" no plano de integrações (`catalogo-modulos.md:253`), colisão com a regra de namespaces (acta G0-1 §1: integrações em INT-*). M16 (`:53`, `:268`) e M24 (`:61`; WhatsApp `:273`) seguem como colisão no catálogo. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:53`, `:61`, `:253`, `:268`, `:273`; [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §1–2 | `resolvido` (D-O3(1) e (4): integrações em INT-*); correção do catálogo fora do lote |
-| D-3 | Regla de baja: `admin_ph` decide; confirmación del consejo opcional y registrada. Propuesta COO, no aceptada. | [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:127` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): admin_ph decide a baixa; confirmação do conselho opcional e registrada: proposta do COO adotada |
-| D-4 | Valor en la ficha: el producto dice "valor referencial (no depreciación NIIF automática)" (línea 21), pero también "valor de adquisición y vida útil estimada" (línea 73) y "depreciación mensual (fase C)" (línea 89). Conflicto de fuentes; no se escoge. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:21`, `:73`, `:89`; [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:125` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): valor de aquisição e vida útil como campos; depreciação automática fica com a contabilidade (M13): evita duplicar cálculo fiscal no M23 |
+| D-1 | ID del módulo: M23. Resuelto por acta G0-1 (`accepted`, 2026-12-08, §2). Conflicto residual: `module_id` M15 en el producto (`:129`), el debate antiguo (`debate-coo.md:103`) y el catálogo legado (`:267`). | [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) §2; [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) `:60`, `:267`; [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:129`; [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) `:103`; [M11 D-4](M11-mantenimiento.md); [M15 D-1](M15-citofonia-voip.md) | `resuelto (acta G0-1)`; alineamiento de producto y catálogo `pendente CEO` |
+| D-2 | Duplicidade no catálogo: M23 aparece como "Aliado PT DIAN" no plano de integrações (`catalogo-modulos.md:253`), colisão com a regra de namespaces (acta G0-1 §1: integrações em INT-*). M16 (`:53`, `:268`) e M24 (`:61`; WhatsApp `:273`) seguem como colisão no catálogo. | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) `:53`, `:61`, `:253`, `:268`, `:273`; [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) §1–2 | `resolvido` (D-O3(1) e (4): integrações em INT-*); correção do catálogo fora do lote |
+| D-3 | Regla de baja: `admin_ph` decide; confirmación del consejo opcional y registrada. Propuesta COO, no aceptada. | [debate-coo-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) `:127` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): admin_ph decide a baixa; confirmação do conselho opcional e registrada: proposta do COO adotada |
+| D-4 | Valor en la ficha: el producto dice "valor referencial (no depreciación NIIF automática)" (línea 21), pero también "valor de adquisición y vida útil estimada" (línea 73) y "depreciación mensual (fase C)" (línea 89). Conflicto de fuentes; no se escoge. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:21`, `:73`, `:89`; [debate-coo-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) `:125` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): valor de aquisição e vida útil como campos; depreciação automática fica com a contabilidade (M13): evita duplicar cálculo fiscal no M23 |
 | D-5 | Alta contable y depreciación en M13, no en M23. Parámetros NIIF/PUC CO: `[PENDENTE-ASESOR]`. | `debate-coo-detalle-es-co.md` `:125`; [departamento-financiero-contabilidad.md](../../product/departamento-financiero-contabilidad.md) `:40` | `pendente CEO`; parámetros `pendente asesor` |
 | D-6 | Vínculo de OT correctiva: "debe referenciar `asset_id`" (línea 34) vs "nullable con reporte mensual de huecos" (línea 100; COO). Conflicto de fuentes; no se escoge. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:34`, `:100`; `debate-coo-detalle-es-co.md` `:124` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): vínculo de OT corretiva é opcional, com relatório mensal de lacunas: não bloqueia abertura de OT |
-| D-7 | CCTV: M23 es dueño del registro del activo (metadatos); M21 solo guarda bookmark sin video. | [M21-seguridad-conjunto.md](M21-seguridad-conjunto.md) `:36`; [debate-cso.md](../../programa/debates/debate-cso.md) `:274` | `pendente CEO` + CSO |
+| D-7 | CCTV: M23 es dueño del registro del activo (metadatos); M21 solo guarda bookmark sin video. | [M21-seguridad-conjunto.md](M21-seguridad-conjunto.md) `:36`; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) `:274` | `pendente CEO` + CSO |
 | D-8 | Estados: `En mantenimiento` (`:22`) vs `En reparación` (`:73`) en el mismo producto. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:22`, `:73` | `pendente CEO` + COO |
 | D-9 | Rol de jefe de mantenimiento: `maintenance_lead` (producto DPT-09) no existe en `roles.ts` (`:9-18`); hoy el acceso iría por `staff`. | [modelo-departamentos-perfil-cliente.md](../../product/modelo-departamentos-perfil-cliente.md) `:25`; `roles.ts` | `pendente CEO` + CTO |
 | D-10 | Umbral N de alerta de activo en mantenimiento y antelación de alerta de garantía. Sin fuente. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:41` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): alerta de manutenção com 3 ocorrências em 12 meses; garantia com alerta 60 dias antes, configurável: valores padrão sem fonte, marcados como configuráveis |
@@ -292,10 +292,10 @@ Debate de simulación con la equipo completa. Cada papel registra posición o "s
 
 | ID | Hallazgo | Fuente | Acción |
 |----|----------|--------|--------|
-| C-1 | ID del módulo: resuelto por acta G0-1 (M23); falta alinear producto (`:129`) y debate antiguo (`debate-coo.md:103`) antes de nombrar tablas en el producto. | D-1; [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §2 | Alinear producto antes de crear `assets` |
+| C-1 | ID del módulo: resuelto por acta G0-1 (M23); falta alinear producto (`:129`) y debate antiguo (`debate-coo.md:103`) antes de nombrar tablas en el producto. | D-1; [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) §2 | Alinear producto antes de crear `assets` |
 | C-2 | El producto mezcla valor referencial con vida útil y depreciación; riesgo de depreciación de hecho en M23. | D-4 | Decisión CEO + asesor contable |
-| C-3 | Inventario vacío genera OT huérfanas: correctivos sin `asset_id`. | [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:118` | D-6 y reporte de huecos |
-| C-4 | Sin gate propio; E5 ext. usa gates de visitantes (G-DPA-BIO) que no tocan activos. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:60`, `:107` | Confirmar gates (Q-1) |
+| C-3 | Inventario vacío genera OT huérfanas: correctivos sin `asset_id`. | [debate-coo-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) `:118` | D-6 y reporte de huecos |
+| C-4 | Sin gate propio; E5 ext. usa gates de visitantes (G-DPA-BIO) que no tocan activos. | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) `:60`, `:107` | Confirmar gates (Q-1) |
 | C-5 | Estado de G-TENANT inconsistente dentro de `critico-consolidado.md` (`en progreso` vs `abierto`). | `critico-consolidado.md` `:25`, `:109`, `:327` | Corregir en el gate, no en M23 |
 
 ---

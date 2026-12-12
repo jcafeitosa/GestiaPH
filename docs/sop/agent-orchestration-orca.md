@@ -19,12 +19,12 @@ Regra **orchestration:** após `worker-start`, **encerrar o turno** do coordenad
 
 ## Fluxo CEO (programa doc-only)
 
-1. Mandato em [ceo-orquestracao.md](../programa/ceo-orquestracao.md) — sem `apps/` até gate 4.
-2. Spec do worker em [docs/programa/workers/spec-&lt;role&gt;.md](../programa/workers/).
+1. Mandato em [ceo-orquestracao.md](../archive/2026-12/programa/ceo-orquestracao.md) — sem `apps/` até gate 4.
+2. Spec do worker em [docs/programa/workers/spec-&lt;role&gt;.md](../archive/2026-12/programa/workers).
 3. `orca orchestration run-use` (run vigente, ex. `run_977cafea0571`).
 4. `orca orchestration worker-start --environment local --run &lt;runId&gt; --spec-file docs/programa/workers/spec-coo.md --agent omp --worktree new-child --name gestiaph-coo-&lt;sufixo&gt; --task-title "..."`
 5. Até **~4 workers** por comando shell paralelo (ver `references/parallel-start.md` na skill).
-6. Ao acordar: `worker-show` → merge `docs/` na **main** → atualizar [ceo-orquestracao.md](../programa/ceo-orquestracao.md) registro dispatch.
+6. Ao acordar: `worker-show` → merge `docs/` na **main** → atualizar [ceo-orquestracao.md](../archive/2026-12/programa/ceo-orquestracao.md) registro dispatch.
 7. `orca orchestration worker-release --dispatch &lt;id&gt;` quando reclaimable.
 
 ## Gates projeto (outras skills / SOP)
@@ -43,5 +43,5 @@ Regra **orchestration:** após `worker-start`, **encerrar o turno** do coordenad
 
 ## Referências
 
-- [equipe-contratada.md](../programa/equipe-contratada.md)
-- [roadmap-programa-continuidade.md](../programa/roadmap-programa-continuidade.md)
+- [equipe-contratada.md](../archive/2026-12/programa/equipe-contratada.md)
+- [roadmap-programa-continuidade.md](../archive/2026-12/programa/roadmap-programa-continuidade.md)

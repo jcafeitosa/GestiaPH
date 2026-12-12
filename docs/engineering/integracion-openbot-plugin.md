@@ -12,7 +12,7 @@ package: packages/openbot-plugin
 GestiaPH **does not ship OpenBot**. We ship a **plugin** that OpenBot (primary: [nightly-labs/openbot](https://github.com/nightly-labs/openbot)) loads from Marketplace or sideload.
 
 **Official upstream synthesis:** [openbot-doc-oficial-resumo.md](openbot-doc-oficial-resumo.md)  
-**E5 plan:** [plano-integracao-openbot-plugin-e5.md](../programa/plano-integracao-openbot-plugin-e5.md)
+**E5 plan:** [plano-integracao-openbot-plugin-e5.md](../archive/2026-12/programa/plano-integracao-openbot-plugin-e5.md)
 
 ## Monorepo layout (E5 in progress)
 

@@ -69,4 +69,4 @@ Texto visible en landing (2026-12-07):
 ## Referencias
 
 - [Competencia PH — Colombia](competencia-ph-colombia.md)
-- [Debate legal — rodada 5](../programa/debates/debate-legal.md)
+- [Debate legal — rodada 5](../archive/2026-12/programa/debates/debate-legal.md)

@@ -19,8 +19,8 @@ Nivel comercial **Soportado GestiaPH** requiere acta lab + piloto; **best effort
 
 | OEM | Nivel programa | Fase adaptador | Escritura visitante/apertura | Edge típico | Lab / acta | Copy comercial |
 | --- | --- | --- | --- | --- | --- | --- |
-| **ZKTeco** | **Certificado** (ref. #1) | H1 | Tras G-HW-OEM | Agente **INT-EDGE** frecuente | [acta-lab-h1](../programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
-| **ZKTeco** | **Certificado** (ref. #1 candidato) | H1 | Tras G-HW-OEM | Agente **INT-EDGE** frecuente | [acta-lab-h1](../programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
+| **ZKTeco** | **Certificado** (ref. #1) | H1 | Tras G-HW-OEM | Agente **INT-EDGE** frecuente | [acta-lab-h1](../archive/2026-12/programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
+| **ZKTeco** | **Certificado** (ref. #1 candidato) | H1 | Tras G-HW-OEM | Agente **INT-EDGE** frecuente | [acta-lab-h1](../archive/2026-12/programa/acta-lab-h1-hardware.md) obligatoria | «Soportado» solo post-acta |
 | **Hikvision** | **Certificado** (ref. #2) | H1 | Tras G-HW-OEM | Agente + ISAPI | acta-lab H1 | idem |
 | **Dahua** | Best effort | H2 | No en GA inicial | Agente | Reutiliza patrones H1 | «En desarrollo» |
 | **Suprema** (BioStar 2) | Best effort | H3 | BioStar on-prem | Servidor cliente | Proyecto | «Por proyecto» |
@@ -54,9 +54,9 @@ MQTT del stack: broker en [compose.yaml](../../compose.yaml); tópicos sugeridos
 
 ## Gates G-HW-OEM (checklist documental)
 
-Gate único en [critico-consolidado.md](../programa/critico-consolidado.md). CSO no añade gate nuevo; extiende criterios operativos:
+Gate único en [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md). CSO no añade gate nuevo; extiende criterios operativos:
 
-Gate único en [critico-consolidado.md](../programa/critico-consolidado.md) (worktree Crítico / merge CEO). CSO no añade gate nuevo; extiende criterios operativos:
+Gate único en [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md) (worktree Crítico / merge CEO). CSO no añade gate nuevo; extiende criterios operativos:
 
 | # | Criterio | Evidencia | Owner |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ Gate único en [critico-consolidado.md](../programa/critico-consolidado.md) (wor
 | G-HW-4 | Pentest lógico: tenant A no subscribe B | Informe interno | CTO |
 | G-HW-5 | Runbook apertura remota + revocación &lt; 60 s visitante | [modulo-seguridad](../product/modulo-seguridad-conjunto.md) | CSO + Ops |
 | G-HW-6 | Sin credenciales factory en lab/prod | Checklist acta lab | Integrações |
-| G-HW-7 | Comercial sin «5 OEM listos» | [debate-cso-detalle](../programa/debates/debate-cso-detalle-es-co.md) R3 | CMO |
+| G-HW-7 | Comercial sin «5 OEM listos» | [debate-cso-detalle](../archive/2026-12/programa/debates/debate-cso-detalle-es-co.md) R3 | CMO |
 
 **NO-GO GA E2 escritura** hasta G-HW-1 … G-HW-4 cumplidos (debate Crítico R5).
 | G-HW-7 | Comercial sin «5 OEM listos» | debate-cso R3 | CMO |
@@ -247,15 +247,15 @@ Hoy: **diseño solamente**; implementación alineada a fase H1 del módulo produ
 ## Referencias
 
 - [ADR-004](../architecture/adr/ADR-004-access-oem-adapters.md)
-- [Acta lab H1](../programa/acta-lab-h1-hardware.md)
-- [Debate CSO detalle](../programa/debates/debate-cso-detalle-es-co.md)
+- [Acta lab H1](../archive/2026-12/programa/acta-lab-h1-hardware.md)
+- [Debate CSO detalle](../archive/2026-12/programa/debates/debate-cso-detalle-es-co.md)
 - [Módulo producto](../product/modulo-control-acceso-hardware.md)
 - [MQTT Mosquitto](../../infra/mqtt/mosquitto.conf)
 - [Arquitectura](../architecture/overview.md)
 
 - [ADR-004](../architecture/adr/ADR-004-access-oem-adapters.md)
-- [Acta lab H1](../programa/acta-lab-h1-hardware.md)
-- [Debate CSO](../programa/debates/debate-cso.md)
+- [Acta lab H1](../archive/2026-12/programa/acta-lab-h1-hardware.md)
+- [Debate CSO](../archive/2026-12/programa/debates/debate-cso.md)
 - [Módulo producto](../product/modulo-control-acceso-hardware.md)
 
 ### Suprema BioStar 2 (H3 best effort)

@@ -14,7 +14,7 @@ Status de evidência: `spec-only`. Não há tabela, rota, fixture ou teste de pa
 Status de preparação: `bloqueado` (D-1 identidade do ID, D-2 comissão, D-7 pré-requisito M24; G-MARKETPLACE e G-ADS `abierto`).
 Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais, umbrales e limites entram como dado (`jurisdiction_rule`, `country_code`).
 
-Fontes: [modulo-catalogo-parceiros-app](../../product/modulo-catalogo-parceiros-app.md) (draft), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M30 linha 67; linha 283 em seção marcada como obsoleta), [ceo-orquestracao](../../programa/ceo-orquestracao.md) (decisão 2026-12-08, M30 = catálogo de parceiros), [critico-consolidado](../../programa/critico-consolidado.md), [análise de receitas](../../programa/analise-receitas-condominio.md) (R5, D-R3), [cluster comercial-marketplace-ads-media](../../programa/gates/cluster-comercial-marketplace-ads-media.md), [debate-cco](../../programa/debates/debate-cco.md) (rodada 4 e rodada 5), [debate-legal](../../programa/debates/debate-legal.md), [debate-critic](../../programa/debates/debate-critic.md), [debate-cfo](../../programa/debates/debate-cfo.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+Fontes: [modulo-catalogo-parceiros-app](../../product/modulo-catalogo-parceiros-app.md) (draft), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (M30 linha 67; linha 283 em seção marcada como obsoleta), [ceo-orquestracao](../../archive/2026-12/programa/ceo-orquestracao.md) (decisão 2026-12-08, M30 = catálogo de parceiros), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [análise de receitas](../../archive/2026-12/programa/analise-receitas-condominio.md) (R5, D-R3), [cluster comercial-marketplace-ads-media](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) (rodada 4 e rodada 5), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 1. Escopo
 
@@ -25,13 +25,13 @@ Entra (planejado):
 - Gestão pelo conjunto nas abas Activos, Pendientes, Vencidos e Rechazados.
 - Expiração automática no fim da vigência; renovação automática desligada por padrão.
 - Suspensão por queixas repetidas, com vínculo opcional a M25.
-- Modelo Capa B (catálogo moderado, sem revenue share, máximo N ofertas ativas; sugestão de N = 10 em [debate-cco](../../programa/debates/debate-cco.md), D-9).
+- Modelo Capa B (catálogo moderado, sem revenue share, máximo N ofertas ativas; sugestão de N = 10 em [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), D-9).
 
 Não entra nesta spec:
 - Revenue share (Capa C): depende de D-2 e D-3 (criterio fiscal do CFO).
 - Banner home antes de adoção de 60 % (meta CMO, salvo waiver registrado; D-4).
 - Patrocínio pago e publicidade de terceiros (M29, G-ADS).
-- Redes programáticas e ad server (vedadas pelo [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md) Rodada 4; D-11).
+- Redes programáticas e ad server (vedadas pelo [cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md) Rodada 4; D-11).
 - Vitrine de profissionais (M27) e administradoras licenciadas (M28), exceto ligação por ficha.
 
 Público: P-RES lê somente o catálogo aprovado do próprio `coproperty_id`; P-ADM modera e gera relatórios. Shell: App Residente e DB-B (`/admin`).
@@ -40,15 +40,15 @@ Público: P-RES lê somente o catálogo aprovado do próprio `coproperty_id`; P-
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-MARKETPLACE | `abierto` (critico-consolidado l.67) | GA de listados M30 | [critico-consolidado](../../programa/critico-consolidado.md) |
-| G-ADS | `abierto` (l.68) | banner patrocinado, M29, patrocínio pago | [critico-consolidado](../../programa/critico-consolidado.md) |
-| G-LEGAL-MKT | `abierto` (regra D-O3 3; conflito C-2 com cluster l.27 `en progreso`) | copy de cupom, patrocínio rotulado, dados de menores, opt-in Habeas Data | [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md) |
-| G-LEGAL-OPS | `abierto` (l.43) | contrato-tipo de listing | [critico-consolidado](../../programa/critico-consolidado.md) |
-| G-LEGAL-MSA | `abierto` (l.28) | cobrança de cota convenida e revenue share (anexo ao MSA) | [critico-consolidado](../../programa/critico-consolidado.md) |
+| G-MARKETPLACE | `abierto` (critico-consolidado l.67) | GA de listados M30 | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-ADS | `abierto` (l.68) | banner patrocinado, M29, patrocínio pago | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-LEGAL-MKT | `abierto` (regra D-O3 3; conflito C-2 com cluster l.27 `en progreso`) | copy de cupom, patrocínio rotulado, dados de menores, opt-in Habeas Data | [cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md) |
+| G-LEGAL-OPS | `abierto` (l.43) | contrato-tipo de listing | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-LEGAL-MSA | `abierto` (l.28) | cobrança de cota convenida e revenue share (anexo ao MSA) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
 | G-TENANT | `abierto` (regra D-O3 3; conflito C-1 com critico l.25 `en progreso`) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| Identidade do ID M30 | conflito (D-1) | planejamento de épica E6 | [catalogo-modulos](../../programa/catalogo-modulos.md) l.67 × l.283 |
-| Pré-requisito M24 Capa B | identidade de M24 em aberto (D-7) | G-MARKETPLACE (critério "M24 Capa B") | [debate-cco](../../programa/debates/debate-cco.md) l.147 |
-| Comissão e destino da receita | `pendente CEO + CFO + CCO` (D-R3) | Capa C e prestação de contas M32 | [análise de receitas](../../programa/analise-receitas-condominio.md) l.45 |
+| Identidade do ID M30 | conflito (D-1) | planejamento de épica E6 | [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) l.67 × l.283 |
+| Pré-requisito M24 Capa B | identidade de M24 em aberto (D-7) | G-MARKETPLACE (critério "M24 Capa B") | [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.147 |
+| Comissão e destino da receita | `pendente CEO + CFO + CCO` (D-R3) | Capa C e prestação de contas M32 | [análise de receitas](../../archive/2026-12/programa/analise-receitas-condominio.md) l.45 |
 
 ## 3. Atores e permissões
 
@@ -76,10 +76,10 @@ Regras (RN):
 - RN-6: Banner home só é exibido com adoção ≥ 60 % de unidades ativas, salvo waiver registrado (D-4). Enquanto não houver waiver, a flag fica `false`.
 - RN-7: Residente lê apenas listings com o próprio `coproperty_id` (RLS).
 - RN-8: Cupom e patrocínio aparecem com rótulo "Patrocinado" e com a frase de benefício ao conjunto somente após D-5 e revisão do asesor.
-- RN-9: Listing com "verificado" só existe com documento anexado (`verified_doc`); sem documento, a etiqueta não aparece ([cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md) Rodada 3).
+- RN-9: Listing com "verificado" só existe com documento anexado (`verified_doc`); sem documento, a etiqueta não aparece ([cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md) Rodada 3).
 - RN-10: Menor de idade como parceiro ou público-alvo não é publicável (vitrine e campanhas; [modulo-vitrine-profissionais](../../product/modulo-vitrine-profissionais.md)).
 - RN-11: Revogação de consentimento Habeas Data remove o listing do catálogo e guarda timestamp e versão do texto (depende de G-LEGAL-MKT, D-8).
-- RN-12: Profissional de M27 pode vincular oferta em M30 somente após moderação ([debate-cco](../../programa/debates/debate-cco.md) rodada 4).
+- RN-12: Profissional de M27 pode vincular oferta em M30 somente após moderação ([debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) rodada 4).
 
 ## 5. Modelo de dados
 
@@ -102,7 +102,7 @@ Sem tabela no repo. Modelo planejado (nomes em inglês; sem migration):
 
 Índices planejados: `(coproperty_id, status, valid_to)` em `partner_listing`; `(listing_id, decided_at)` em `partner_moderation_decision`.
 
-Regra jurídica como dado: limite de ofertas ativas (N, D-9), limiar de queixas (Q-5) e prazo de moderação (5 dias úteis, interno, [debate-cco](../../programa/debates/debate-cco.md)) entram em `jurisdiction_rule` ou em parâmetro de conjunto, não como constante no código.
+Regra jurídica como dado: limite de ofertas ativas (N, D-9), limiar de queixas (Q-5) e prazo de moderação (5 dias úteis, interno, [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md)) entram em `jurisdiction_rule` ou em parâmetro de conjunto, não como constante no código.
 
 ## 6. API
 
@@ -185,7 +185,7 @@ Planejados (nenhum existe). Mapeados a US/RN com defeito plausível.
 
 ### Decisões pendentes (D-n) — índice da fila de 2026-12-10
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
 
 | D-n | Decisão | Dono (fila) | Estado |
 | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ Planejados (nenhum existe). Mapeados a US/RN com defeito plausível.
 | D-8 | Change order do asesor para patrocínio, menores, opt-in e contrato de pantalla | CEO | `pendente CEO` |
 | D-9 | Número máximo de ofertas ativas na Capa B (sugestão 10) | CEO+CMO | `pendente CEO` |
 
-Debate é simulação, não decisão do CEO. Papéis sem fonte específica em M30 estão marcados `[INFERÊNCIA]`. Fontes: [debate-cco](../../programa/debates/debate-cco.md), [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md), [debate-legal](../../programa/debates/debate-legal.md), [debate-critic](../../programa/debates/debate-critic.md), [debate-cfo](../../programa/debates/debate-cfo.md), [catálogo de parceiros](../../product/modulo-catalogo-parceiros-app.md).
+Debate é simulação, não decisão do CEO. Papéis sem fonte específica em M30 estão marcados `[INFERÊNCIA]`. Fontes: [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [catálogo de parceiros](../../product/modulo-catalogo-parceiros-app.md).
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
@@ -210,31 +210,31 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte específica em M3
 | SA | M30 é entidade de L2 (conjunto); L1 vê só agregado, fora desta spec [INFERÊNCIA]. | Impacto médio (tenant). |
 | DP | Dados de contato de parceiro e de resgate de cupom mínimos; consentimento Habeas Data com versão do texto (cluster, CCO-5). | Impacto alto (Q-2). |
 | CPO | Banner home só após D-4; badge "verificado" só com documento (cluster, Rodada 3, dono CPO). | Impacto médio. |
-| CFO | Revenue share sem criterio fiscal fica fora de escopo até D-3; [debate-cfo](../../programa/debates/debate-cfo.md) não traz regra específica de revenue share (cluster). | Impacto alto. |
-| COO | Moderação em conjunto sem pessoal fica sem SLA real; "moderación voluntaria colapsa" ([debate-cco](../../programa/debates/debate-cco.md) riscos) [INFERÊNCIA]. | Impacto médio. |
+| CFO | Revenue share sem criterio fiscal fica fora de escopo até D-3; [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md) não traz regra específica de revenue share (cluster). | Impacto alto. |
+| COO | Moderação em conjunto sem pessoal fica sem SLA real; "moderación voluntaria colapsa" ([debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) riscos) [INFERÊNCIA]. | Impacto médio. |
 | CMO | Meta de adoção ≥ 60 % para banner home; banner que compete com PQRS gera churn (catálogo de parceiros; debate-cco l.131). | Impacto alto (RN-6). |
 | CHRO | Sem impacto: M30 não cria papel interno nem personal; moderação usa `admin_ph` existente. | Motivo: sem papel novo. |
-| CCO | Proponente do modelo: Capa B moderado sem revenue share; Capa C com revenue share; G-MARKETPLACE depende de M24 Capa B e moderador nomeado ([debate-cco](../../programa/debates/debate-cco.md) rodadas 4 e 5). | Impacto alto (dono de G-MARKETPLACE). |
+| CCO | Proponente do modelo: Capa B moderado sem revenue share; Capa C com revenue share; G-MARKETPLACE depende de M24 Capa B e moderador nomeado ([debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) rodadas 4 e 5). | Impacto alto (dono de G-MARKETPLACE). |
 | CCS | Sem fonte específica; educação do residente sobre "Patrocinado" e cupom [INFERÊNCIA]. | Impacto baixo. |
 | CSO | Sem fonte específica; segurança por RLS e log append-only (G-COMPLIANCE-AUDIT, M34) [INFERÊNCIA]. | Impacto médio. |
-| Legal | Copy de cupom, patrocínio e dados de menores dependem de change order do asesor (cluster, Rodada 2); M29–M30 exige G-ADS e G-MARKETPLACE ([debate-legal](../../programa/debates/debate-legal.md) l.214). | Impacto alto (Q-1 a Q-3). |
-| Crítico | C-1 "riesgo reputacional bajo" (debate-cco l.169) deve ser alto; C-2 ID M30 conflita (catálogo l.283); C-3 limiares 40 % e 60 % sem base de cálculo; C-4 badge "verificado" sem processo humano; C-5 revenue share sem criterio CFO; C-6 suspensão sem limiar ([debate-critic](../../programa/debates/debate-critic.md)). | Impacto alto. |
+| Legal | Copy de cupom, patrocínio e dados de menores dependem de change order do asesor (cluster, Rodada 2); M29–M30 exige G-ADS e G-MARKETPLACE ([debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) l.214). | Impacto alto (Q-1 a Q-3). |
+| Crítico | C-1 "riesgo reputacional bajo" (debate-cco l.169) deve ser alto; C-2 ID M30 conflita (catálogo l.283); C-3 limiares 40 % e 60 % sem base de cálculo; C-4 badge "verificado" sem processo humano; C-5 revenue share sem criterio CFO; C-6 suspensão sem limiar ([debate-critic](../../archive/2026-12/programa/debates/debate-critic.md)). | Impacto alto. |
 
 Decisões (D-n; nenhuma escolhida silenciosamente):
-- D-1: Identidade do ID M30. Fontes conflitam: M30 = Catálogo de parceiros ([catalogo-modulos](../../programa/catalogo-modulos.md) l.67; decisão CEO 2026-12-08 em [ceo-orquestracao](../../programa/ceo-orquestracao.md) l.211) × M30 = Dashboard integrado Admin (catálogo l.283, seção marcada obsoleta). Estado: `pendente CEO` (retirar l.283 ou renumerar o dashboard).
+- D-1: Identidade do ID M30. Fontes conflitam: M30 = Catálogo de parceiros ([catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) l.67; decisão CEO 2026-12-08 em [ceo-orquestracao](../../archive/2026-12/programa/ceo-orquestracao.md) l.211) × M30 = Dashboard integrado Admin (catálogo l.283, seção marcada obsoleta). Estado: `pendente CEO` (retirar l.283 ou renumerar o dashboard).
 - D-2: Comissão de marketplace e de mídia: parte do condomínio ou só GestiaPH; como aparece na prestação de contas M32 (D-R3). Dono: CEO + CFO + CCO. Estado: `pendente CEO`.
 - D-3: Criterio fiscal para revenue share Capa C (catálogo de parceiros l.44 exige; não existe no repo). Dono: CFO. Estado: `pendente CFO`.
-- D-4: Umbral de adoção: 40 % para abrir piloto ([debate-cco](../../programa/debates/debate-cco.md) l.147, l.193) × 60 % para banner home (debate-cco l.135; catálogo de parceiros l.40). Base de cálculo: unidades ativas. Estado: `pendente CEO` + CMO.
+- D-4: Umbral de adoção: 40 % para abrir piloto ([debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.147, l.193) × 60 % para banner home (debate-cco l.135; catálogo de parceiros l.40). Base de cálculo: unidades ativas. Estado: `pendente CEO` + CMO.
 - D-5: Copy de cupom e frase "Beneficio al conjunto" (transparência de patrocínio). Estado: `pendente asesor` + Legal (G-LEGAL-MKT).
 - D-6: Quem aprova: `admin_ph` (padrão, debate-cco R4) ou consejo por monto ou exclusividade (proposta de produto, opcional). Estado: `pendente CEO` + asesor (Ley 675).
 - D-7: Identidade de M24 como pré-requisito de G-MARKETPLACE (comunicaciones ou Proveedores; cluster C-6). Estado: `pendente CEO`.
 - D-8: Change order do asesor CO para patrocínio pago, menores, opt-in Habeas Data e contrato de pantalla (cluster, Rodada 2). Estado: `pendente CEO`.
-- D-9: Número máximo de ofertas ativas em Capa B (sugestão 10, [debate-cco](../../programa/debates/debate-cco.md) e catálogo de parceiros l.28). Estado: `pendente CEO` + CMO.
+- D-9: Número máximo de ofertas ativas em Capa B (sugestão 10, [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) e catálogo de parceiros l.28). Estado: `pendente CEO` + CMO.
 - D-10: Estado canônico de G-TENANT (`en progreso` × `abierto`) e de G-LEGAL-MKT (`en progreso` × `abierto`) (cluster C-1 e C-2). Estado: `abierto` por D-O3 regra 3 (sem dossiê datado vale o mais restritivo).
 - D-11: redes programáticas e ad server fora do sistema, vedadas pelo cluster Rodada 4. Dono: CEO + CCO. Estado: `pendente CEO`.
 
 Objeções (C-n, do Crítico):
-- C-1: "riesgo reputacional bajo" em [debate-cco](../../programa/debates/debate-cco.md) l.169 é erro de redação; exposição cross-tenant é alta. Resposta: corrigir após autorização do CEO (debate aceito); T-1 é bloqueante.
+- C-1: "riesgo reputacional bajo" em [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.169 é erro de redação; exposição cross-tenant é alta. Resposta: corrigir após autorização do CEO (debate aceito); T-1 é bloqueante.
 - C-2: ID M30 em duas fontes. Resposta: D-1.
 - C-3: 40 % e 60 % sem base de cálculo. Resposta: D-4 e T-4.
 - C-4: badge "verificado" sem processo humano. Resposta: RN-9 e T-7.

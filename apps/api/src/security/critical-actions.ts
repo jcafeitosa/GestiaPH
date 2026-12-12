@@ -8,7 +8,7 @@ export type ActionClassification = "critical" | "routine";
 export type ActionRisk = "low" | "medium" | "high" | "critical";
 
 /**
- * When M53 may hold an action (see docs/programa/antifraude-matriz-acoes-criticas.md, section 5):
+ * When M53 may hold an action (see docs/archive/2026-12/programa/antifraude-matriz-acoes-criticas.md, section 5):
  * - "before": evaluated and held before it takes effect. Always paired with holdRecommended true.
  * - "never": never held. Incident response, revocation (reduces privilege) or a PSP event that must be applied.
  * - "after": the effect happens first and M53 evaluates it afterwards (incident response only).
@@ -1550,6 +1550,60 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: true,
 		reason:
 			"Changes or ends an existing team or role assignment, which changes what the staff member can see and do.",
+	},
+	{
+		method: "POST",
+		path: "/v1/coproperties/:coproperty_id/vendors",
+		module: "M24",
+		action: "vendor.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Creates a supplier record with a validated tax id; no money moves and no access is granted.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/coproperties/:coproperty_id/vendors/:vendor_id",
+		module: "M24",
+		action: "vendor.update",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Edits contact data, or blocks an active vendor (a restriction). Reactivating a blocked vendor is a separate critical route.",
+	},
+	{
+		method: "POST",
+		path: "/v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock",
+		module: "M24",
+		action: "vendor.unblock",
+		classification: "critical",
+		risk: "high",
+		signals: ["status_reversal", "admin_override"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Reverses a compliance block on a supplier; admin_ph only, reason mandatory and audited. Not held yet: CEO decision 2026-12-11 defers the anti-fraud hold to M53.",
+	},
+	{
+		method: "POST",
+		path: "/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts",
+		module: "M24",
+		action: "vendor.contract.create",
+		classification: "critical",
+		risk: "medium",
+		signals: ["amount_outlier", "new_counterparty"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Records a contract commitment with amount_minor and currency, so it moves money in future payments. Not held yet: the hold rule is open for M53.",
 	},
 ];
 

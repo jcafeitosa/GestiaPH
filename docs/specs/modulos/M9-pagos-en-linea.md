@@ -25,7 +25,7 @@ Fuentes:
 - [../../architecture/adr/ADR-002-wompi-payment-flow.md](../../architecture/adr/ADR-002-wompi-payment-flow.md)
 - [../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md)
 - [../../integrations/checklist-onboarding-wompi-coproperty.md](../../integrations/checklist-onboarding-wompi-coproperty.md)
-- [../../programa/catalogo-modulos.md](../../programa/catalogo-modulos.md) (M9, épica E3; duplicado en L43 "App nativa" y L46 "PWA"; ID M21 colisiona, ver sección 11)
+- [../../programa/catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (M9, épica E3; duplicado en L43 "App nativa" y L46 "PWA"; ID M21 colisiona, ver sección 11)
 - Referencia externa: [Wompi, Eventos](https://docs.wompi.co/docs/colombia/eventos/) (cuerpo del evento, reintentos, checksum).
 
 ## 1. Escopo

@@ -9,7 +9,7 @@
  * Decision markers:
  * - [DECIDIDO-CEO 2026-12-10, revogável]: the spec gives a recommendation; it is
  *   followed here.
- * - [DECIDIDO-CEO 2026-12-10, revogável]: the spec leaves the point open; the rule written here is a
+ * - [PROVISÓRIO, decisão pendente]: the spec leaves the point open; the rule written here is a
  *   provisional default and must be decided before the migration.
  * - [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: legal point; no number or
  *   rule is invented for it.
@@ -31,6 +31,7 @@ export type ProveedoresErrorCode =
   | "INVALID_INPUT"
   | "INVALID_TRANSITION"
   | "REASON_REQUIRED"
+  | "UNBLOCK_REASON_REQUIRED"
   | "QUANTITY_EXCEEDS_ORDERED"
   | "INVALID_THRESHOLDS"
   | "TAX_ID_TYPE_NOT_ALLOWED"
@@ -42,7 +43,7 @@ const TAX_ID = /^[A-Za-z0-9.-]+$/;
 const BPS_DENOMINATOR = 10_000n;
 
 /** Parses YYYY-MM-DD and rejects calendar-invalid dates such as 2026-02-31. */
-function parseIsoDate(value: string): number {
+export function parseIsoDate(value: string): number {
   const match = ISO_DATE.exec(value);
   if (!match) {
     throw new ProveedoresRuleError("INVALID_INPUT", `invalid date: ${value}`);
@@ -117,10 +118,13 @@ const VENDOR_TRANSITIONS: Readonly<Record<VendorStatus, readonly VendorStatus[]>
   pending_review: ["active", "draft"],
   active: ["suspended", "blocked"],
   suspended: ["active", "blocked"],
-  // [DECIDIDO-CEO 2026-12-10, revogável] The spec has no rule for reactivating a blocked vendor
-  // (RN-9 only forbids new purchase orders). Terminal until decided.
+  // [DECIDIDO-CEO 2026-12-11, revogável] blocked -> active is the only exit from blocked. It is not in this table:
+  // it runs only through planVendorUnblock (role admin_ph, mandatory reason), never through planVendorStatusChange.
   blocked: [],
 };
+
+/** Maximum length of the reason written with an unblock (CEO 2026-12-11). */
+export const UNBLOCK_REASON_MAX_LENGTH = 500;
 
 /** RN-9: suspension and blocking require a reason and produce an audited event. */
 const VENDOR_STATUSES_REQUIRING_REASON: readonly VendorStatus[] = ["suspended", "blocked"];
@@ -142,6 +146,10 @@ export function planVendorStatusChange(input: {
   }
   const from = input.from;
   const to = input.to;
+  if (from === VENDOR_STATUS.BLOCKED) {
+    // The only exit from blocked is the unblock route (planVendorUnblock), which carries the role and reason rules.
+    throw new ProveedoresRuleError("INVALID_TRANSITION", "a blocked vendor leaves blocked only through unblock");
+  }
   if (!VENDOR_TRANSITIONS[from].includes(to)) {
     throw new ProveedoresRuleError("INVALID_TRANSITION", `vendor ${from} -> ${to} not allowed`);
   }
@@ -153,6 +161,37 @@ export function planVendorStatusChange(input: {
     return { status: to, reason };
   }
   return { status: to, reason: null };
+}
+
+export interface VendorUnblockPlan {
+  status: typeof VENDOR_STATUS.ACTIVE;
+  /** Trimmed, non-empty reason, at most UNBLOCK_REASON_MAX_LENGTH characters. */
+  reason: string;
+}
+
+/**
+ * blocked -> active, the only allowed exit from blocked (CEO 2026-12-11, revogável). The caller must already have
+ * checked the role (admin_ph); this planner checks the state and the mandatory reason. M53 anti-fraud review of
+ * unblocks is not built yet and will read the `vendor.status.unblocked.v1` events this planner feeds.
+ */
+export function planVendorUnblock(input: { from: string; reason: string | null | undefined }): VendorUnblockPlan {
+  if (!isOneOf(VENDOR_STATUSES, input.from)) {
+    throw new ProveedoresRuleError("INVALID_INPUT", "unknown vendor status");
+  }
+  if (input.from !== VENDOR_STATUS.BLOCKED) {
+    throw new ProveedoresRuleError("INVALID_TRANSITION", `only a blocked vendor can be unblocked, not ${input.from}`);
+  }
+  const reason = (input.reason ?? "").trim();
+  if (reason.length === 0) {
+    throw new ProveedoresRuleError("UNBLOCK_REASON_REQUIRED", "a reason is required to unblock a vendor");
+  }
+  if (reason.length > UNBLOCK_REASON_MAX_LENGTH) {
+    throw new ProveedoresRuleError(
+      "INVALID_INPUT",
+      `reason is longer than ${UNBLOCK_REASON_MAX_LENGTH} characters`,
+    );
+  }
+  return { status: VENDOR_STATUS.ACTIVE, reason };
 }
 
 /** Tax identity is `tax_id_type` + `tax_id`, with the type restricted to the country pack (RN-2). */

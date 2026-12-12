@@ -53,7 +53,7 @@ Marco Colombia: **Ley 527 de 1999**; copy y clasificación de niveles de firma v
 
 ## Estado implementación
 
-Auth gated E0; núcleo M36 en **E4/E5 ext.** (ver [catalogo-modulos](../../programa/catalogo-modulos.md)).
+Auth gated E0; núcleo M36 en **E4/E5 ext.** (ver [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md)).
 
 ## Referencias
 

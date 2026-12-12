@@ -47,9 +47,9 @@ Público: `secretario_consejo` (principal), `presidente_consejo` (revisão), `co
 
 | Gate | Estado | Efeito | Evidência |
 | --- | --- | --- | --- |
-| G-LEGAL-ASM | `abierto` (D-O3: `critico-consolidado.md:84`, `:111`, `:331`; `:29` e `:132` dizem `en progreso`, sem dossiê datado) | Bloqueia GA de qualquer acta e de convocatoria com texto final. Bloqueia RN-6 | [critico-consolidado.md:84](../../programa/critico-consolidado.md) |
+| G-LEGAL-ASM | `abierto` (D-O3: `critico-consolidado.md:84`, `:111`, `:331`; `:29` e `:132` dizem `en progreso`, sem dossiê datado) | Bloqueia GA de qualquer acta e de convocatoria com texto final. Bloqueia RN-6 | [critico-consolidado.md:84](../../archive/2026-12/programa/critico-consolidado.md) |
 | G-LEGAL-ESIGN | `abierto` em `critico-consolidado.md:50` | Bloqueia envio à firma (RN-5, `send-to-signature`) em GA | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| G-COUNCIL-SHELL | `doc cumplido` em `critico-consolidado.md:47`; código `parcial` (`council/handlers.ts:15-42`: M36 real, M32 `null`) | Shell do consejo pode ser publicado como `doc`; dados reais não | [critico-consolidado.md:47](../../programa/critico-consolidado.md) |
+| G-COUNCIL-SHELL | `doc cumplido` em `critico-consolidado.md:47`; código `parcial` (`council/handlers.ts:15-42`: M36 real, M32 `null`) | Shell do consejo pode ser publicado como `doc`; dados reais não | [critico-consolidado.md:47](../../archive/2026-12/programa/critico-consolidado.md) |
 | G-TENANT | `abierto` (D-O3: `critico-consolidado.md:21` diz `en progreso`; `:327` `abierto`) | Sem RLS de assembleia e acta, o vazamento entre conjuntos não é testável (T-9) | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Trilha de revisão e envio exige auditoria append-only (RN-7) | [M34](M34-compliance.md) |
 | G-AGENT-OPS | `abierto` (D-O3: `critico-consolidado.md:74` diz `en progreso`; `cluster-agentes-integracoes.md:13` `aberto`) | Agente de preparação exige mandato, kill switch e `AiRun` (RN-9) | [M52](M52-equipo-operativo.md) §4.4 |
@@ -242,7 +242,7 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Matriz `secretario_consejo` × `presidente_consejo`: secretario não tem voto de consejo; voto só como copropietário (M10 matriz permite voto como própria unidade; conflito) | M10 §3 (`Votar`); M46 atual (`secretario` não vota) | pendente CEO + CPO; recomendação CPO: voto por unidade ([R-1](../../programa/decisoes-cpo-2026-12-09.md)) |
+| D-1 | Matriz `secretario_consejo` × `presidente_consejo`: secretario não tem voto de consejo; voto só como copropietário (M10 matriz permite voto como própria unidade; conflito) | M10 §3 (`Votar`); M46 atual (`secretario` não vota) | pendente CEO + CPO; recomendação CPO: voto por unidade ([R-1](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) |
 | D-2 | Disclaimer e texto final de acta e convocatoria (RN-6, RN-18 de M10) | G-LEGAL-ASM; M10 RN-18 | pendente asesor |
 | D-3 | Revisão obrigatória do rascunho antes do envio à firma: quem revisa (presidente, revisor fiscal ou ambos) e `review_status` em `acta_draft` | Mapa C-9 (`docs/programa/mapa-superficies-fraude.md`) | pendente CEO + asesor |
 | D-4 | Escopo: M46 só convocatória, acta e firma; prestação de contas fora (M32; resumo em M52/M53) | Atribuição do main agent; `docs/programa/catalogo-modulos.md:82` | aceita |
@@ -296,3 +296,8 @@ Objeções do Crítico (C-n):
 | M46-2 | E6 ext. | Painel `/v1/secretaria/overview` (§6) sobre M10 `assembly`, `acta_draft`; DB-D | M10-1; G-TENANT; G-COUNCIL-SHELL; Q-4 |
 | M46-3 | E6 ext. | Fluxo convocatoria → rascunho → revisão (`review_status`, D-3) → firma via M36 | M10-6; D-2; D-3; G-LEGAL-ASM; G-LEGAL-ESIGN |
 | M46-4 | E5 ext. | Agenda M38 (D-6) | G-GOOGLE-WORKSPACE; D-6 |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-capacitacion-consejeros-microlearning.md`: formação consejo/staff; candidatos M46/M52/M69 — sem spec destino

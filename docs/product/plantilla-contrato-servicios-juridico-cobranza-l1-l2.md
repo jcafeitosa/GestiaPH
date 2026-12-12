@@ -74,4 +74,4 @@ Tratamiento de morosos y expedientes conforme Ley 1581; encargados y finalidades
 ## Referencias
 
 - [modulo-dashboard-asesoria-juridica-cobranza.md](modulo-dashboard-asesoria-juridica-cobranza.md)
-- [critico-consolidado.md](../programa/critico-consolidado.md) G-LEGAL-COBRANZA
+- [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md) G-LEGAL-COBRANZA

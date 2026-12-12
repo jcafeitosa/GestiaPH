@@ -159,3 +159,8 @@ Esta matriz consolida casos de teste, não autoriza operação nem substitui e22
 - **Política jurídica (e2302):** designar advogado/asesor legal com identidade e escopo verificáveis; aprovar evidências, gatilhos e critérios de revalidação, finalidade e retenção/descarte. Sem designação e aprovação não há valores padrão, prazos fixos nem operação real dependente de prova; cada revisão deve criar versão auditável.
 - **Auditoria/idempotência:** escolher storage, pseudonimização, retenção e TTL da chave; não usar `access_audit_log` como registro raiz L1. A retenção da trilha também depende da política jurídica aprovada, sem número presumido.
 - **Rótulos:** aprovar nomes es-CO canônicos dos doze cargos antes de persistir.
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-personal-colaboradores.md`: 25,3 KB, maior do lote: App Campo, taskboard, agenda, financeiro colaborador, RH → conferir contra spec 104 KB §4/§15; título diz M11 (alias velho)

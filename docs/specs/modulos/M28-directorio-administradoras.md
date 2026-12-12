@@ -19,13 +19,13 @@ Fontes:
 - [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md)
 - [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md) (M31)
 - [modulo-plataforma-publicidad-ads](../../product/modulo-plataforma-publicidad-ads.md) (M29)
-- [catálogo de módulos](../../programa/catalogo-modulos.md) (M28: l.65; "Ofertas y cupons": l.300; M31: l.68 canônico, l.303 duplicata)
-- [crítico consolidado](../../programa/critico-consolidado.md)
+- [catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (M28: l.65; "Ofertas y cupons": l.300; M31: l.68 canônico, l.303 duplicata)
+- [crítico consolidado](../../archive/2026-12/programa/critico-consolidado.md)
 - [blueprint tenant RLS](../../architecture/blueprint-tenant-rls.md)
 - [ADR-001 multi-tenant RLS](../../architecture/adr/ADR-001-multi-tenant-rls.md)
 - [ADR-020 comunicações e eventos](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md)
 - [multi-país: núcleo e adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md)
-- Debates: [CCO](../../programa/debates/debate-cco.md) (rodadas 1 e 3), [CCO detalle](../../programa/debates/debate-cco-detalle-es-co.md), [CCS](../../programa/debates/debate-ccs.md), [CCS detalle](../../programa/debates/debate-ccs-detalle-es-co.md), [Legal](../../programa/debates/debate-legal.md), [SA](../../programa/debates/debate-sa.md), [Crítico](../../programa/debates/debate-critic.md)
+- Debates: [CCO](../../archive/2026-12/programa/debates/debate-cco.md) (rodadas 1 e 3), [CCO detalle](../../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md), [CCS](../../archive/2026-12/programa/debates/debate-ccs.md), [CCS detalle](../../archive/2026-12/programa/debates/debate-ccs-detalle-es-co.md), [Legal](../../archive/2026-12/programa/debates/debate-legal.md), [SA](../../archive/2026-12/programa/debates/debate-sa.md), [Crítico](../../archive/2026-12/programa/debates/debate-critic.md)
 - Modelo de referência: [M8 cartera](M8-cartera.md), [M24 proveedores](M24-proveedores.md)
 
 ## 1. Escopo
@@ -53,10 +53,10 @@ Conflitos de ID e de nome (ver seção 11):
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-MARKETPLACE | `abierto` (`critico-consolidado.md:67, :93, :120`) | GA de M27–M28; listado público | [crítico](../../programa/critico-consolidado.md). Conflito: l.67 diz "GA M27–M28"; l.93 diz "GA comercial M27 + M30 listados" (D-9) |
-| G-LEGAL-MSA | `abierto` (l.28, l.83, l.130) | venda B2B; MSA e anexo 1581 não revisados | [crítico](../../programa/critico-consolidado.md) |
-| G-LEGAL-MKT | `abierto` (critico-consolidado l.82, l.110; `en progreso` em l.27 e l.129 sem dossiê datado, D-O3(2)) | marketing público; Capa C "Partner verificado" | [crítico](../../programa/critico-consolidado.md) |
-| G-ADS | `abierto` (l.68, l.94, l.121); R-CCO-3 (l.199) | rótulo e venda de patrocínio (M28-4) | [crítico](../../programa/critico-consolidado.md); [debate CCO](../../programa/debates/debate-cco.md) |
+| G-MARKETPLACE | `abierto` (`critico-consolidado.md:67, :93, :120`) | GA de M27–M28; listado público | [crítico](../../archive/2026-12/programa/critico-consolidado.md). Conflito: l.67 diz "GA M27–M28"; l.93 diz "GA comercial M27 + M30 listados" (D-9) |
+| G-LEGAL-MSA | `abierto` (l.28, l.83, l.130) | venda B2B; MSA e anexo 1581 não revisados | [crítico](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-LEGAL-MKT | `abierto` (critico-consolidado l.82, l.110; `en progreso` em l.27 e l.129 sem dossiê datado, D-O3(2)) | marketing público; Capa C "Partner verificado" | [crítico](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-ADS | `abierto` (l.68, l.94, l.121); R-CCO-3 (l.199) | rótulo e venda de patrocínio (M28-4) | [crítico](../../archive/2026-12/programa/critico-consolidado.md); [debate CCO](../../archive/2026-12/programa/debates/debate-cco.md) |
 | G-TENANT | `abierto` (critico-consolidado l.327; `en progreso` em l.25, l.80, l.109, l.127 sem dossiê datado, D-O3(2)) | toda tabela com `management_company_id`; RLS | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [blueprint](../../architecture/blueprint-tenant-rls.md). Resolve Q-6 |
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_code`, `jurisdiction_rule`, `directory_copy` | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
 | M31 | não implementado | caso de traspaso (M28-5) | [M31](M31-cambio-administradora.md). ID resolvido por catálogo l.68 (D-10) |
@@ -254,7 +254,7 @@ Planejados (nenhum existe). Mapeados a US, RN e aceites. Defeito plausível em c
 
 ### Decisões pendentes (D-n) — índice da fila de 2026-12-10
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
 
 | D-n | Decisão | Dono (fila) | Estado |
 | --- | --- | --- | --- |
@@ -329,7 +329,7 @@ Objeções (Crítico, resposta):
 | Q-5 | Reativação de `SUSPENDED` exige nova revisão? | CEO + Crítico | antes de M28-1 |
 | Q-6 | G-TENANT: `abierto` por D-O3(2); `en progreso` não tem dossiê datado. Pergunta resolvida. | CTO | antes de M28-1 |
 | Q-7 | Residência de dados e validador de licença por país na expansão LATAM. | Asesor local por país `[PENDENTE-ASESOR]` | antes do segundo país |
-| Q-8 | Quem envia intenção: `admin_ph`, `presidente_consejo`, ou ambos? | CEO + CPO | antes de M28-4; recomendação CPO: ambos ([R-2](../../programa/decisoes-cpo-2026-12-09.md)) |
+| Q-8 | Quem envia intenção: `admin_ph`, `presidente_consejo`, ou ambos? | CEO + CPO | antes de M28-4; recomendação CPO: ambos ([R-2](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) |
 
 ## 13. Riscos
 
