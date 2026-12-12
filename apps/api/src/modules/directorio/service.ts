@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { coefficientValues, coefficientVersions, coproperties, persons, units } from "../../db/schema.ts";
-import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
+import { coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
+import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
 import { MAX_AREA_M2 } from "./onboarding.ts";
 
 export type UnitRow = typeof units.$inferSelect;
@@ -56,7 +56,7 @@ function uniqueViolationConstraint(err: unknown): string | null {
   return null;
 }
 
-async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
+export async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
@@ -393,4 +393,36 @@ export function publishCoefficientVersion(
       .returning();
     return row ?? null;
   });
+}
+
+/**
+ * Units the user holds in a coproperty through an active unit_membership (copropietario or residente) of a person linked to
+ * the user (M1 user link, person.user_id). Runs inside the caller's tenant transaction.
+ */
+export async function unitIdsOfUserIn(tx: DbTx, userId: string, copropertyId: string): Promise<string[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = await tx
+    .select({ unitId: unitMemberships.unitId })
+    .from(unitMemberships)
+    .innerJoin(
+      persons,
+      and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)),
+    )
+    .where(
+      and(
+        eq(unitMemberships.copropertyId, copropertyId),
+        eq(persons.userId, userId),
+        inArray(unitMemberships.role, ["copropietario", "residente"]),
+        sql`${unitMemberships.validFrom} <= ${today}::date`,
+        sql`(${unitMemberships.validTo} is null or ${unitMemberships.validTo} >= ${today}::date)`,
+      ),
+    );
+  return [...new Set(rows.map((r) => r.unitId))];
+}
+
+/** Unit ids of a user in a coproperty (own transaction). Used by the reservation handlers. */
+export function unitsOfUser(userId: string, copropertyId: string): Promise<string[]> {
+  return withTenantContext({ userId, copropertyId, managementCompanyId: "" }, (tx) =>
+    unitIdsOfUserIn(tx, userId, copropertyId),
+  );
 }

@@ -1,11 +1,4 @@
 export const authStrings = {
-  theme: {
-    label: "Tema",
-    system: "Sistema",
-    light: "Claro",
-    dark: "Oscuro",
-    cycle: "Cambiar a",
-  },
   signIn: {
     title: "Entrar",
     subtitle: "Accede a tu copropiedad.",
@@ -16,6 +9,8 @@ export const authStrings = {
     error: "No pudimos iniciar sesión. Revisa tu correo y contraseña.",
     unverified: "Verifica tu correo para continuar.",
     forgot: "¿Olvidaste tu contraseña?",
+    socialSeparator: "O continúa con",
+    socialLabel: "Continuar con",
     goSignUp: "¿No tienes cuenta? Regístrate",
     verified: "Correo verificado. Ya puedes entrar.",
     linkExpired: "El enlace de verificación venció. Pide uno nuevo.",
@@ -61,6 +56,18 @@ export const authStrings = {
     invalidToken: "El enlace no es válido o venció.",
     requestNew: "Pedir un enlace nuevo",
     error: "No pudimos guardar la contraseña. Intenta de nuevo.",
+  },
+  mfa: {
+    title: "Verificación en dos pasos",
+    subtitle: "Escribe el código de 6 dígitos de tu aplicación de autenticación.",
+    label: "Código de verificación",
+    submit: "Verificar",
+    pending: "Verificando…",
+    error: "El código no es válido o venció. Inténtalo de nuevo.",
+    goSignIn: "Volver a entrar",
+    useBackup: "Usar un código de respaldo",
+    useApp: "Usar el código de mi app",
+    backupLabel: "Código de respaldo",
   },
   invitation: {
     title: "Invitación a copropiedad",

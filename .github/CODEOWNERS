@@ -4,3 +4,5 @@
 /docs/engineering/ @jcafeitosa
 /compose.yaml @jcafeitosa
 /.github/ @jcafeitosa
+# New RLS exemptions (no RLS on a tenant table) need owner review.
+/apps/api/src/tenant/no-rls-tables.ts @jcafeitosa

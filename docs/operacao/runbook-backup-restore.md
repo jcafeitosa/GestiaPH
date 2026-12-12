@@ -119,6 +119,8 @@ Pasos:
      'exec psql -X -v ON_ERROR_STOP=1 -v owner_password="$DRILL_OWNER_PASSWORD" -U postgres -d gestiaph -f -' \
      < infra/postgres/sql/owner-bootstrap.sql
    ```
+
+El script `scripts/backup/pg-restore-drill.sh` también genera `DRILL_RELAY_PASSWORD` y crea `gestiaph_relay` con login, para ejercitar el relay.
 6. **Restaurar** (el dump se copia dentro del contenedor):
    ```bash
    docker cp gestiaph-AAAAMMDDTHHMMSSZ.dump gestiaph-restore-AAAAMMDD:/tmp/restore.dump

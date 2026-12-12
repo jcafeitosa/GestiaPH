@@ -1,9 +1,10 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
-import { Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AuthGate } from "./auth/AuthGate.tsx";
 import { AppShell } from "./components/app/AppShell.tsx";
 import { AuthLayout } from "./components/app/AuthLayout.tsx";
+import { AuthSplitLayout } from "./components/app/AuthSplitLayout.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { Skeleton } from "./ui/skeleton.tsx";
 import { featureRoutes } from "./features/registry.ts";
@@ -11,6 +12,12 @@ import NotFoundPage from "./features/not-found/NotFoundPage.tsx";
 
 // One lazy component per registry route; built once at module load.
 const pages = featureRoutes.map((route) => ({ route, Page: lazy(route.load) }));
+
+/** `/cadastro` was renamed to `/registro`; keep old links and bookmarks working, query string included. */
+function LegacySignUpRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/registro", search }} replace />;
+}
 
 function RouteSkeleton() {
   return (
@@ -21,34 +28,46 @@ function RouteSkeleton() {
   );
 }
 
+function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
+}
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ErrorBoundary>
         <Suspense fallback={<RouteSkeleton />}>
           <Routes>
+            <Route
+              path="/cadastro"
+              element={<RouteErrorBoundary><LegacySignUpRedirect /></RouteErrorBoundary>}
+            />
             {pages
               .filter(({ route }) => route.access === "public")
-              .map(({ route, Page }) => (
-                <Route
-                  key={route.path}
-                  path={route.path}
-                  element={
-                    <AuthLayout>
-                      <Page />
-                    </AuthLayout>
-                  }
-                />
-              ))}
+              .map(({ route, Page }) => {
+                const Layout = route.layout === "split" ? AuthSplitLayout : AuthLayout;
+                return (
+                  <Route
+                    key={route.path}
+                    path={route.path}
+                    element={
+                      <Layout>
+                        <RouteErrorBoundary>
+                          <Page />
+                        </RouteErrorBoundary>
+                      </Layout>
+                    }
+                  />
+                );
+              })}
             <Route
               element={
                 <AuthGate>
                   <AppShell>
-                    <ErrorBoundary>
-                      <Suspense fallback={<RouteSkeleton />}>
-                        <Outlet />
-                      </Suspense>
-                    </ErrorBoundary>
+                    <Suspense fallback={<RouteSkeleton />}>
+                      <Outlet />
+                    </Suspense>
                   </AppShell>
                 </AuthGate>
               }
@@ -56,9 +75,16 @@ export function App() {
               {pages
                 .filter(({ route }) => route.access === "app")
                 .map(({ route, Page }) => (
-                  <Route key={route.path} path={route.path} element={<Page />} />
+                  <Route
+                    key={route.path}
+                    path={route.path}
+                    element={<RouteErrorBoundary><Page /></RouteErrorBoundary>}
+                  />
                 ))}
-              <Route path="*" element={<NotFoundPage />} />
+              <Route
+                path="*"
+                element={<RouteErrorBoundary><NotFoundPage /></RouteErrorBoundary>}
+              />
             </Route>
           </Routes>
         </Suspense>

@@ -4,11 +4,15 @@ import { authClient } from "@/auth/client.ts";
 import { FormField } from "@/components/app/FormField.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
+import { Button } from "@/ui/button.tsx";
 import { Input } from "@/ui/input.tsx";
 import { authStrings } from "../strings.ts";
+import { enabledSocialProviders } from "../social-providers.ts";
+import { safeNext } from "../safe-next.ts";
 import { verificationCallbackUrl } from "../verification.ts";
 
 const t = authStrings.signUp;
+const socialProviders = enabledSocialProviders();
 
 export default function SignUpPage() {
   const [params] = useSearchParams();
@@ -61,7 +65,7 @@ export default function SignUpPage() {
 
   return (
     <div className="grid gap-6">
-      <header className="grid gap-1">
+      <header className="grid gap-1 text-left">
         <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
         <p className="text-sm text-muted-foreground">{t.subtitle}</p>
       </header>
@@ -121,8 +125,25 @@ export default function SignUpPage() {
         </SubmitButton>
       </form>
 
-      <nav className="text-sm">
-        <Link to={signInHref} className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+      {socialProviders.length > 0 && (
+        <div className="grid gap-3">
+          <div className="flex items-center gap-3 text-xs uppercase text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            {authStrings.signIn.socialSeparator}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <div className="grid gap-2">
+            {socialProviders.map((provider) => (
+              <Button key={provider} type="button" variant="outline" onClick={() => authClient.signIn.social({ provider, callbackURL: safeNext(next) })}>
+                {authStrings.signIn.socialLabel} {provider === "google" ? "Google" : provider === "apple" ? "Apple" : "Microsoft"}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <nav className="border-t pt-5 text-center text-sm text-muted-foreground">
+        <Link to={signInHref} className="inline-flex min-h-11 items-center justify-center text-primary underline-offset-4 hover:underline">
           {t.goSignIn}
         </Link>
       </nav>

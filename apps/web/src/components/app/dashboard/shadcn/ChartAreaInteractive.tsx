@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/ui/chart.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select.tsx";
@@ -31,17 +31,23 @@ export function filterRange(points: readonly DailyPoint[], range: TimeRangeKey):
   return points.filter((point) => new Date(`${point.date}T00:00:00Z`).getTime() >= start);
 }
 
-/** Area chart with a time-range switch, in the shadcn dashboard-01 interactive layout. */
+/**
+ * Area chart with a time-range switch, in the shadcn dashboard-01 interactive layout.
+ * `countSeries` is for whole-number counts: the curve is monotone, so it never dips below the
+ * zero baseline between points, and the visible value axis starts at 0 with whole-number steps.
+ */
 export function ChartAreaInteractive({
   title,
   description,
   points,
   labels,
+  countSeries = false,
 }: {
   title: string;
   description: string;
   points: readonly DailyPoint[];
   labels: ChartAreaLabels;
+  countSeries?: boolean;
 }) {
   const [range, setRange] = useState<TimeRangeKey>("90d");
   const data = useMemo(() => filterRange(points, range), [points, range]);
@@ -111,7 +117,23 @@ export function ChartAreaInteractive({
                 />
               }
             />
-            <Area dataKey="value" type="natural" fill="url(#fillValue)" stroke="var(--color-value)" stackId="a" />
+            {countSeries ? (
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                width={32}
+                allowDecimals={false}
+                domain={[0, "auto"]}
+              />
+            ) : null}
+            <Area
+              dataKey="value"
+              type={countSeries ? "monotoneX" : "natural"}
+              fill="url(#fillValue)"
+              stroke="var(--color-value)"
+              stackId="a"
+            />
           </AreaChart>
         </ChartContainer>
       </CardContent>

@@ -4,6 +4,8 @@
 // (spec M36 §4, §12: Q-1 a Q-5; decisões D-2, D-4, D-5, D-6).
 // Códigos de erro seguem a spec M36 §6 quando ela os define; os demais estão marcados no próprio código.
 
+import { assertSubjectRef } from "./consumption.ts";
+
 export class DomainError extends Error {
   constructor(
     readonly code: string,
@@ -175,17 +177,17 @@ export type VotingPolicy = {
   allowNoDrafter?: boolean;
 };
 
-/** Agente não vota, não firma e não corrige voto (RN-8, ADR-019, T-9). Mapeia para 403 forbiddenRole. */
+/** Agente não vota, não firma e não corrige voto (RN-8, ADR-019, T-9). Mapeia para 403 forbidden_role. */
 export function assertHumanActor(isAgent: boolean): void {
   if (isAgent) {
-    throw new DomainError("forbiddenRole", "Agente não pode votar nem firmar");
+    throw new DomainError("forbidden_role", "Agente não pode votar nem firmar");
   }
 }
 
 /**
  * Registra um voto. Lança:
  * - 409 approval_closed se o fluxo não está pendente;
- * - 403 forbiddenRole se o papel não está na lista permitida;
+ * - 403 forbidden_role se o papel não está na lista permitida;
  * - 400 drafter_required se drafterPersonId é null sem allowNoDrafter: true;
  * - 409 drafter_cannot_vote, 403 voter_not_eligible (modos BOARD_*);
  * - 409 already_voted se a mesma pessoa já votou (RN-2, T-2). Voto não é corrigido (spec §3).
@@ -211,7 +213,7 @@ export function recordApprovalVote(params: {
   }
   assertHumanActor(candidate.isAgent);
   if (!policy.allowedRoles.includes(candidate.role)) {
-    throw new DomainError("forbiddenRole", "Papel sem direito de voto neste fluxo");
+    throw new DomainError("forbidden_role", "Papel sem direito de voto neste fluxo");
   }
   if (policy.drafterPersonId !== null && policy.drafterPersonId === candidate.personId) {
     throw new DomainError("drafter_cannot_vote", "Quem redigiu o fluxo não vota nele");
@@ -621,9 +623,19 @@ export function assertM36Completed(completed: boolean): void {
   }
 }
 
-/** ApprovalRequest de exceção de agente exige dono (422 owner_required, spec §6; RN-8). */
-export function assertApprovalRequestOwner(ownerPersonId: string | null | undefined): void {
+/**
+ * Criação de ApprovalRequest: exige dono (422 owner_required, spec §6; RN-8) e sujeito
+ * (subject_type + subject_id, via assertSubjectRef; 422 invalid_subject). Aprovação é consumida
+ * uma única vez pelo ato que autoriza (consumption.ts).
+ */
+export function assertApprovalRequestOwner(input: {
+  ownerPersonId: string | null | undefined;
+  subjectType: string;
+  subjectId: string;
+}): void {
+  const { ownerPersonId } = input;
   if (ownerPersonId === null || ownerPersonId === undefined || ownerPersonId.trim() === "") {
     throw new DomainError("owner_required", "Solicitação de aprovação exige dono");
   }
+  assertSubjectRef({ subjectType: input.subjectType, subjectId: input.subjectId });
 }

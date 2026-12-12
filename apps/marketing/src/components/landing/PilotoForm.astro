@@ -2,6 +2,7 @@
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import Icon from "./Icon.astro";
+import { PILOT_CONSENT_TEXT, PILOT_CONSENT_VERSION } from "@/lib/pilot-consent";
 
 interface Props {
   apiUrl: string;
@@ -17,12 +18,7 @@ const inputClass = cn(
 const labelClass = "text-sm font-medium";
 const errorClass = "text-sm text-status-danger";
 const hintClass = "text-xs text-muted-foreground";
-// [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] G-LEGAL-MKT: consent text is provisional.
-// It is shown and sent exactly as written here (data-consent-text on the form). Replace it with a link to the
-// data treatment policy once that policy exists. Do not invent a contact email, company name, NIT or policy URL.
-const consentVersion = "provisional-2026-12-10";
-const consentText =
-  "Autorizo a GestiaPH a tratar mis datos personales para contactarme sobre el piloto, conforme a la Ley 1581 de 2012. Puedo consultar, actualizar o solicitar la supresión de mis datos escribiendo al canal de atención que se informará en la política de tratamiento de datos.";
+
 ---
 
 <div class="max-w-3xl">
@@ -33,8 +29,7 @@ const consentText =
     novalidate
     hidden
     data-api-url={apiUrl}
-    data-consent-text={consentText}
-    data-consent-version={consentVersion}
+    data-consent-version={PILOT_CONSENT_VERSION}
   >
     <p class="text-sm text-muted-foreground">Todos los campos son obligatorios.</p>
 
@@ -110,7 +105,7 @@ const consentText =
             required
             class={cn("mt-1 size-4 shrink-0 accent-primary", focusRing)}
           />
-          <label for="piloto-consentimiento" class="text-sm leading-relaxed text-muted-foreground">{consentText}</label>
+          <label for="piloto-consentimiento" class="text-sm leading-relaxed text-muted-foreground">{PILOT_CONSENT_TEXT}</label>
         </div>
         <p id="piloto-consentimiento-error" class={errorClass} hidden></p>
       </div>
@@ -148,7 +143,6 @@ const consentText =
 
   if (form && success && statusEl && submitBtn) {
     const apiUrl = form.dataset.apiUrl ?? "";
-    const consentText = form.dataset.consentText ?? "";
     const consentVersion = form.dataset.consentVersion ?? "";
     const sendLabel = submitBtn.textContent?.trim() ?? "Solicitar piloto";
 
@@ -261,7 +255,6 @@ const consentText =
             company: empresa.value.trim(),
             coproperty_count: Number(copropiedades.value),
             consent: true,
-            consent_text: consentText,
             consent_version: consentVersion,
             website: web.value,
           }),

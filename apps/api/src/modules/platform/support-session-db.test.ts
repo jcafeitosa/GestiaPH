@@ -40,11 +40,14 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
     `);
     // The insert policy (migration 0081) needs a platform role on the writer.
     await db.insert(platformRoleGrants).values({ userId: operatorId, role: "platform_operator" }).onConflictDoNothing();
-    await db.execute(sql`
-      insert into coproperties (id, display_name, country_code, management_company_id, created_at)
-      select ${coId}, 'Support DB test', 'CO', mc.id, now() from management_companies mc limit 1
-      on conflict (id) do nothing
-    `).catch(() => undefined);
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.coproperty_id', ${coId}, true)`);
+      await tx.execute(sql`
+        insert into coproperties (id, display_name, country_code, management_company_id, created_at)
+        select ${coId}, 'Support DB test', 'CO', mc.id, now() from management_companies mc limit 1
+        on conflict (id) do nothing
+      `);
+    });
   });
 
   test("TTL longer than 4 hours is rejected by CHECK", async () => {

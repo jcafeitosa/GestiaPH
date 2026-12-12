@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { errorBodySchema } from "@gestiaph/contracts/errors";
 import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -71,9 +72,14 @@ async function call(
     init.body = "{}";
   }
   const res = await app.handle(new Request(`http://localhost${route.path}`, init));
-  // Guard errors use `error`; the OpenBot tool errors use `code`.
-  const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-  return { status: res.status, error: body.error ?? body.code };
+  const body: unknown = await res.json().catch(() => undefined);
+  if (res.status >= 400) {
+    // Every non-2xx answer of a tenant route is the common error body, with a Spanish message.
+    const parsed = errorBodySchema.safeParse(body);
+    expect(parsed.success, `not the error body format (${route.key}, status ${res.status}): ${JSON.stringify(body)}`).toBe(true);
+    expect(typeof (body as { message?: unknown }).message, `missing message (${route.key})`).toBe("string");
+  }
+  return { status: res.status, error: (body as { error?: string } | undefined)?.error };
 }
 
 const FORBIDDEN: Observed = { status: 403, error: "forbidden_coproperty" };

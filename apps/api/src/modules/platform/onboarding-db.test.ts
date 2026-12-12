@@ -83,7 +83,7 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
   });
 
   test("T-4 / RN-4: an unwired step fails and the account stays in provisioning with no ready event", async () => {
-    const res = await post(`/v1/platform/onboarding/runs/${runId}/steps/tenant_created/retry`, operatorId, undefined, `onb-${RUN}-tenant`);
+    const res = await post(`/v1/platform/onboarding/runs/${runId}/steps/admin_invited/retry`, operatorId, undefined, `onb-${RUN}-admin`);
     const body = (await res.json()) as { step: { status: string; last_error_code: string } };
     expect(body.step.status).toBe("failed");
     expect(body.step.last_error_code).toBe("handler_not_wired");

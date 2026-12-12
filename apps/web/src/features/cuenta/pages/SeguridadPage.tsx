@@ -34,16 +34,26 @@ export default function SeguridadPage() {
   const [code, setCode] = useState("");
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [qr, setQr] = useState<string | null>(null);
+  const [qrFailed, setQrFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [regenPassword, setRegenPassword] = useState("");
+  const [regenPending, setRegenPending] = useState(false);
+  const [regenError, setRegenError] = useState<string | null>(null);
+  const [regenCodes, setRegenCodes] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (!enrollment) return;
     let cancelled = false;
-    QRCode.toDataURL(enrollment.totpURI, { margin: 1, width: 220 }).then((url) => {
-      if (!cancelled) setQr(url);
-    });
+    QRCode.toDataURL(enrollment.totpURI, { margin: 1, width: 220 }).then(
+      (url) => {
+        if (!cancelled) setQr(url);
+      },
+      () => {
+        if (!cancelled) setQrFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -52,6 +62,21 @@ export default function SeguridadPage() {
   if (twoFactor.isPending) return <p role="status">{cuentaEs.title}</p>;
 
   const enabled = twoFactor.data === true || done;
+
+  async function regenerate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setRegenPending(true);
+    setRegenError(null);
+    const result = await authClient.twoFactor.generateBackupCodes({ password: regenPassword });
+    setRegenPending(false);
+    const data = result.data;
+    if (result.error || !data || !("backupCodes" in data)) {
+      setRegenError(result.error?.message?.toLowerCase().includes("password") ? cuentaEs.invalidPassword : cuentaEs.genericError);
+      return;
+    }
+    setRegenPassword("");
+    setRegenCodes(data.backupCodes);
+  }
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,6 +90,8 @@ export default function SeguridadPage() {
       return;
     }
     setPassword("");
+    setQr(null);
+    setQrFailed(false);
     setEnrollment({ totpURI: data.totpURI, backupCodes: data.backupCodes });
   }
 
@@ -123,6 +150,45 @@ export default function SeguridadPage() {
         </Card>
       ) : null}
 
+      {enabled ? (
+        <Card className="max-w-lg">
+          <CardHeader>
+            <CardTitle>{cuentaEs.regenerateTitle}</CardTitle>
+            <CardDescription>{cuentaEs.regenerateHint}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {regenCodes ? (
+              <section aria-live="polite" className="flex flex-col gap-2">
+                <p className="text-sm">{cuentaEs.regenerateDone}</p>
+                <ul className="grid grid-cols-2 gap-1 font-mono text-sm">
+                  {regenCodes.map((backup) => (
+                    <li key={backup}>{backup}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <form className="flex flex-col gap-4" onSubmit={regenerate}>
+              <FormField id="cuenta-regen-password" label={cuentaEs.password}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={regenPassword}
+                    onChange={(e) => setRegenPassword(e.target.value)}
+                  />
+                )}
+              </FormField>
+              {regenError ? <StateMessage variant="error" message={regenError} /> : null}
+              <SubmitButton pending={regenPending} done={false} pendingLabel={cuentaEs.regeneratePending} doneLabel={cuentaEs.regenerateSubmit}>
+                {cuentaEs.regenerateSubmit}
+              </SubmitButton>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {!enabled && enrollment ? (
         <Card className="max-w-lg">
           <CardHeader>
@@ -132,6 +198,7 @@ export default function SeguridadPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
+            {qrFailed && <StateMessage variant="error" message={cuentaEs.qrError} />}
             {qr ? <img src={qr} alt={cuentaEs.qrAlt} width={220} height={220} className="self-center" /> : null}
             <section aria-labelledby="backup-title" className="flex flex-col gap-2">
               <h2 id="backup-title" className="text-sm font-medium">{cuentaEs.backupTitle}</h2>

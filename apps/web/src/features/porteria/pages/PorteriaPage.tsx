@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createSecurityIncident, fetchParcels, fetchSecurityIncidents, fetchVisitors, type ParcelPending, type VisitorLog } from "@/api/operations.ts";
-import { ApiError, errorMessage } from "@/api/client.ts";
+import { ApiError } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { EChart } from "@/components/app/charts/EChart";
@@ -400,7 +400,6 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
   });
 
   const summaryError = submitted && summary.trim().length < SUMMARY_MIN ? porteriaEs.summaryTooShort : undefined;
-  const serverError = mutation.isError ? errorMessage(mutation.error) : undefined;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -467,7 +466,7 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
             id={summaryId}
             label={esCO.porteria.newIncident}
             hint={esCO.porteria.incidentHint}
-            error={summaryError ?? serverError}
+            error={summaryError}
           >
             {(control) => (
               <Textarea
@@ -479,6 +478,7 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
               />
             )}
           </FormField>
+          {mutation.isError && <StateMessage variant="error" error={mutation.error} />}
 
           <SubmitButton
             pending={mutation.isPending}
@@ -517,7 +517,7 @@ function Guarded({
           <CardTitle id={id}>{title}</CardTitle>
         </CardHeader>
         <CardContent>
-          <StateMessage variant="error" message={errorMessage(error)} />
+          <StateMessage variant="error" error={error} />
         </CardContent>
       </Card>
     );

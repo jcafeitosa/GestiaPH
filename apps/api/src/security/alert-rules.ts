@@ -23,7 +23,7 @@ export function isPanicInCooldown(lastPanicAt: Date | null, now: Date): boolean 
 
 export type AlertInput = { kind: AlertKind; message: string | null; location: string | null };
 
-export type AlertValidation = { ok: true; value: AlertInput } | { ok: false; error: string };
+export type AlertValidation = { ok: true; value: AlertInput } | { ok: false; error: string; message: string };
 
 /** Whether the caller's roles allow raising this kind of alert. */
 export function canRaiseAlert(kind: AlertKind, roles: readonly string[]): boolean {
@@ -42,16 +42,24 @@ function optionalText(value: unknown, max: number): string | null | undefined {
 
 /** Validates the POST /v1/security/alerts body. Broadcasts require a message; panic accepts an optional one. */
 export function validateAlertInput(body: unknown): AlertValidation {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null) {
+    return { ok: false, error: "invalid_body", message: "El cuerpo de la solicitud no es válido." };
+  }
   const raw = body as Record<string, unknown>;
   if (typeof raw.kind !== "string" || !(ALERT_KINDS as readonly string[]).includes(raw.kind)) {
-    return { ok: false, error: "invalidKind" };
+    return { ok: false, error: "invalid_kind", message: "El tipo de alerta no es válido." };
   }
   const kind = raw.kind as AlertKind;
   const message = optionalText(raw.message, MAX_ALERT_MESSAGE_LENGTH);
-  if (message === undefined) return { ok: false, error: "invalidMessage" };
-  if (kind === "emergency_broadcast" && message === null) return { ok: false, error: "messageRequired" };
+  if (message === undefined) {
+    return { ok: false, error: "invalid_message", message: "El mensaje no es válido. Máximo 280 caracteres." };
+  }
+  if (kind === "emergency_broadcast" && message === null) {
+    return { ok: false, error: "message_required", message: "Escribe un mensaje para la alerta de emergencia." };
+  }
   const location = optionalText(raw.location, MAX_ALERT_LOCATION_LENGTH);
-  if (location === undefined) return { ok: false, error: "invalidLocation" };
+  if (location === undefined) {
+    return { ok: false, error: "invalid_location", message: "La ubicación no es válida. Máximo 120 caracteres." };
+  }
   return { ok: true, value: { kind, message, location } };
 }

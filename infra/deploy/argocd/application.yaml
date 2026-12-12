@@ -1,0 +1,25 @@
+# Argo CD Application for GestiaPH staging (I0 example).
+# I0 points at the local overlay so the manifests can be reviewed. In I1 it must point at a staging overlay that uses a
+# managed PostgreSQL. The local StatefulSet db must not reach a real cluster as the database.
+# prune is off by default: deleting a resource from Git must be a deliberate, reviewed change.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gestiaph-staging
+  namespace: argocd
+spec:
+  project: gestiaph-staging
+  source:
+    repoURL: https://github.com/jcafeitosa/GestiaPH.git
+    targetRevision: main
+    path: infra/deploy/overlays/local-staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gestiaph-staging
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

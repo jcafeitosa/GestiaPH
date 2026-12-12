@@ -166,6 +166,7 @@ export const adminOperacionEs = {
     },
     loadError: "No pudimos cargar las tareas.",
     updateError: "No pudimos actualizar el estado de la tarea.",
+    invalidTransition: "No puedes mover la tarea a ese estado desde su estado actual. Actualiza la lista y elige una transición permitida.",
     forbidden: "Tu rol no tiene acceso a las tareas del conjunto.",
     notImplemented: "Esta función aún no está disponible.",
     readOnly: "Tu rol puede ver las tareas, pero no cambiar su estado.",

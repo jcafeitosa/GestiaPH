@@ -18,7 +18,12 @@ export async function ensureDefaultWalkieChannels(tx: DbTx, copropertyId: string
 export async function handleListWalkieChannels(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
-  if (!grantFor("walkie", ctxOrErr.roles)) return Response.json({ error: "forbiddenRole" }, { status: 403 });
+  if (!grantFor("walkie", ctxOrErr.roles)) {
+    return Response.json(
+      { error: "forbidden_role", message: "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto." },
+      { status: 403 },
+    );
+  }
 
   return withTenantContext(
     { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
@@ -37,13 +42,13 @@ export async function handleListWalkieChannels(request: Request): Promise<Respon
 export async function handleCreateWalkieChannel(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
-  if (!canManageChannels(ctxOrErr.roles)) return Response.json({ error: "forbiddenRole" }, { status: 403 });
+  if (!canManageChannels(ctxOrErr.roles)) return Response.json({ error: "forbidden_role", message: "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto." }, { status: 403 });
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return Response.json({ error: "invalid_body" }, { status: 400 });
   }
   const parsed = validateChannelInput(body);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 422 });
@@ -56,7 +61,7 @@ export async function handleCreateWalkieChannel(request: Request): Promise<Respo
         .values({ copropertyId: ctxOrErr.copropertyId, slug: parsed.value.slug, displayName: parsed.value.displayName })
         .onConflictDoNothing()
         .returning({ id: walkieChannels.id, slug: walkieChannels.slug, displayName: walkieChannels.displayName });
-      if (!row) return Response.json({ error: "slugTaken" }, { status: 409 });
+      if (!row) return Response.json({ error: "slug_taken" }, { status: 409 });
       return Response.json({ channel: row }, { status: 201 });
     },
   );

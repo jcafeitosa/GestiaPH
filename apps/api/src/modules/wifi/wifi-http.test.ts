@@ -6,7 +6,7 @@ import { and, eq, like } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { coproperties, managementCompanies, wifiCredential } from "../../db/schema.ts";
+import { wifiCredential } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -15,7 +15,7 @@ import {
   DEV_USER_DELTA,
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { deriveGuestPassword, localDateKey, DEFAULT_TIME_ZONE } from "./guest-password.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -54,14 +54,11 @@ describe.skipIf(!enabled)("wifi routes (HTTP, Postgres)", () => {
 
   beforeAll(async () => {
     const now = new Date();
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     for (const id of [DEV_USER_ZETA, DEV_USER_DELTA, DEV_USER_BETA]) {
       await db
         .insert(user)
