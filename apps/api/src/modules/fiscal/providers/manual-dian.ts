@@ -159,6 +159,7 @@ function assertPaperReference(ref: PaperReference): void {
   if (!PREFIX.test(ref.prefix)) throw new FiscalProviderError("contingency paper prefix is invalid");
   if (!CONSECUTIVE.test(ref.consecutive)) throw new FiscalProviderError("contingency paper consecutive is invalid");
   assertCalendarDate(ref.issuedOn, "contingency paper issuedOn");
+  if (!FISCAL_CODE.test(ref.cufe)) throw new FiscalProviderError("contingency paper cufe must be 96 lowercase hex characters");
 }
 
 /** Validates the record format only (no range). Used on its own and by {@link manualDianProvider}. */
