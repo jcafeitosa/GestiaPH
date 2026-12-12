@@ -14,8 +14,8 @@ prioridade: P1
 
 Status de evidência: `real` (API, banco e migração 0092; telas web parciais)
 Preparação: `bloqueado` (G-TENANT, G-LEGAL-ESIGN, G-COMPLIANCE-AUDIT; D-1, D-3 e D-7 pendentes).
-Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 79) · Prioridade: P2
-Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modulo-portal-proveedor-cotizaciones.md), [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md)
+Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 79) · Prioridade: P2
+Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modulo-portal-proveedor-cotizaciones.md), [wireframes-texto-m43-portal-proveedor.md](../../archive/2026-12/programa/wireframes-texto-m43-portal-proveedor.md)
 
 ## 1. Escopo
 
@@ -70,8 +70,8 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 - **RN-5** Agente não abre sobres, não aprova propostas e não altera convocatória publicada (ADR-019 §3; M53 RN-12).
 - **RN-6** Validade jurídica de proposta recebida por portal e de prazo de cierre: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-1).
 - **RN-7** Mensagens e datas exibidas em `America/Bogota`, textos em es-CO (seção 8).
-- **RN-8** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Identidade do proveedor: **conta global** (Better Auth, e-mail verificado), **separada de `memberships`**. O proveedor não é membro de copropiedad. A permissão é por proposta, não por copropiedad. O acesso por token continua sendo a entrada inicial. Estado: planejado; sem tabela. `memberships_roles_check` não tem papel de proveedor, por isso não se reaproveita `memberships`. Retenção e base legal dos dados do proveedor: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].
-- **RN-9** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) O login de proveedor e o portal autenticado **entram** no M43, por resposta do CEO. Dependem de RN-8 e de G-TENANT.
+- **RN-8** (delegada 2026-12-10, [detalle](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) Identidade do proveedor: **conta global** (Better Auth, e-mail verificado), **separada de `memberships`**. O proveedor não é membro de copropiedad. A permissão é por proposta, não por copropiedad. O acesso por token continua sendo a entrada inicial. Estado: planejado; sem tabela. `memberships_roles_check` não tem papel de proveedor, por isso não se reaproveita `memberships`. Retenção e base legal dos dados do proveedor: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].
+- **RN-9** (delegada 2026-12-10, [detalle](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) O login de proveedor e o portal autenticado **entram** no M43, por resposta do CEO. Dependem de RN-8 e de G-TENANT.
 
 ## 5. Modelo de dados
 
@@ -298,11 +298,11 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | --- | --- | --- | --- |
 | D-1 | Rota pública: singular ou plural, uma só | `app.ts:174` vs doc | [DECIDIDO-CEO 2026-12-10, revogável]: rota no plural (`vendor-bids`); doc adota plural = código. Token no header `X-Vendor-Token`, não no caminho (B3) |
 | D-2 | Emissão de convocatória: somente admin_ph | `modulo-portal-proveedor-cotizaciones.md` | aceita |
-| D-3 | Apertura: dois papéis distintos do consejo (presidente e secretario) | M32-B; M53 RN-11 | CEO 2026-12-10: abertura por dois papéis distintos do consejo (presidente e secretario); pendente asesor · **Delegada 2026-12-10:** regra de produto de dois papéis distintos mantida; validade legal e ata seguem com o asesor ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)). **[DECIDIDO-CEO 2026-12-10, revogável]:** sobres só abrem depois de `closes_at` (RN-4). |
+| D-3 | Apertura: dois papéis distintos do consejo (presidente e secretario) | M32-B; M53 RN-11 | CEO 2026-12-10: abertura por dois papéis distintos do consejo (presidente e secretario); pendente asesor · **Delegada 2026-12-10:** regra de produto de dois papéis distintos mantida; validade legal e ata seguem com o asesor ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)). **[DECIDIDO-CEO 2026-12-10, revogável]:** sobres só abrem depois de `closes_at` (RN-4). |
 | D-4 | Token 30 dias, uso único | `modulo-portal-proveedor-cotizaciones.md` | aceita |
 | D-5 | Dados bancários fora do portal; cadastro e pagamento separados | `mapa-superficies-fraude.md:214`; M53 RN-1, RN-3 | aceita |
 | D-6 | Proposta aceita gera registro M24 e não pagamento | `modulo-portal-proveedor-cotizaciones.md` (doc exclui pagamento) | aceita |
-| D-7 | Login de proveedor e portal autenticado fora do módulo | `modulo-portal-proveedor-cotizaciones.md`; §1 | `aceita` (CEO, 2026-12-10): login de proveedor e portal autenticado entram no M43 · **Delegada 2026-12-10:** identidade separada: conta global de proveedor com permissão por proposta, fora de `memberships` ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-7 | Login de proveedor e portal autenticado fora do módulo | `modulo-portal-proveedor-cotizaciones.md`; §1 | `aceita` (CEO, 2026-12-10): login de proveedor e portal autenticado entram no M43 · **Delegada 2026-12-10:** identidade separada: conta global de proveedor com permissão por proposta, fora de `memberships` ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-8 | Brasil fora do sistema (D-O1); demais países por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |
 | D-9 | Dinheiro sempre `amount_minor` (bigint, centavos) mais `currency`; nunca `numeric` nem `amount_cop` | CEO (regra) | [DECIDIDO-CEO 2026-12-10, revogável] |
 | D-10 | Repetição de envio com o mesmo token responde 409 `already_submitted`, sem replay do corpo; uso de token também 409. A chave de envio é única por convocatória: a mesma chave em outra convocatória é aceita (fix 7, revisão crítica M43) | Consequência de `vendor_bids_hidden_until_opened` (migração 0092), imposta pela RLS; escopo da chave: revisão crítica | pendente de confirmação do CEO; revogável |
