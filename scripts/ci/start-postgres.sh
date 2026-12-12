@@ -6,12 +6,17 @@
 # Stability: the image is pinned by digest (postgres:19 index, resolved 2026-12-11; bump with the docker manifest),
 # the pull is retried, and the container is only trusted after Docker's own healthcheck reports healthy.
 # A failed attempt dumps the container logs and inspect state, removes the container, and retries with a new password.
+#
+# Cache: the image is saved to PG_IMAGE_TAR (a path the workflow caches, keyed by the digest). A cache hit loads it
+# without a network pull; a miss pulls and writes the tar for the cache to save.
 set -euo pipefail
 
 IMAGE="postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
+RUN_IMAGE="gestiaph-ci-postgres:19"
 NAME="gestiaph-ci-pg"
 ATTEMPTS=3
 HEALTH_TIMEOUT=90
+TAR="${PG_IMAGE_TAR:-${RUNNER_TEMP:-/tmp}/gestiaph-ci-postgres-19.tar}"
 
 pull_with_retry() {
   local attempt
@@ -21,6 +26,18 @@ pull_with_retry() {
     sleep $((attempt * 5))
   done
   return 1
+}
+
+# Makes RUN_IMAGE available locally: from the cached tar when it loads, otherwise from the registry (then saved).
+ensure_image() {
+  if [ -s "$TAR" ] && docker load -i "$TAR" >/dev/null 2>&1 && docker image inspect "$RUN_IMAGE" >/dev/null 2>&1; then
+    echo "Postgres image loaded from cache"
+    return 0
+  fi
+  echo "Postgres image not cached, pulling by digest"
+  pull_with_retry || return 1
+  docker tag "$IMAGE" "$RUN_IMAGE"
+  docker save -o "$TAR" "$RUN_IMAGE" || echo "::warning::could not save the Postgres image to $TAR"
 }
 
 # Returns 0 when Docker's healthcheck reports healthy within HEALTH_TIMEOUT seconds.
@@ -49,7 +66,7 @@ dump_failure() {
   echo "::endgroup::"
 }
 
-pull_with_retry || { echo "::error::could not pull $IMAGE"; exit 1; }
+ensure_image || { echo "::error::could not get $IMAGE"; exit 1; }
 
 for attempt in $(seq "$ATTEMPTS"); do
   password="$(openssl rand -hex 24)"
@@ -57,6 +74,7 @@ for attempt in $(seq "$ATTEMPTS"); do
 
   docker rm -f "$NAME" >/dev/null 2>&1 || true
   docker run -d --name "$NAME" \
+    --pull=never \
     -e POSTGRES_USER=gestiaph \
     -e POSTGRES_PASSWORD="$password" \
     -e POSTGRES_DB=gestiaph \
@@ -65,7 +83,7 @@ for attempt in $(seq "$ATTEMPTS"); do
     --health-interval 2s \
     --health-timeout 5s \
     --health-retries 30 \
-    "$IMAGE" >/dev/null
+    "$RUN_IMAGE" >/dev/null
 
   if wait_healthy; then
     echo "PGPASSWORD_CI=$password" >> "$GITHUB_ENV"
