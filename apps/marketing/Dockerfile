@@ -62,6 +62,7 @@ RUN set -eu; \
       /repo/nginx.csp.conf > /repo/nginx.rendered.conf
 
 FROM nginx:1.30-alpine
+RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
 COPY --from=build /repo/nginx.rendered.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/marketing/dist /usr/share/nginx/html
 EXPOSE 80
