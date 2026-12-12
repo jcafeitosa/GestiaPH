@@ -9,6 +9,7 @@ import { DuplicateRecordError } from "../directorio/service.ts";
 import {
   applySpaceTemplate,
   createSpaceNode,
+  getConfigurationValidation,
   listSpaceNodes,
   SpaceNodeParentNotFoundError,
   SpaceNodeRuleError,
@@ -67,6 +68,14 @@ export async function handleListSpaceNodes(request: Request): Promise<Response> 
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const nodes = await listSpaceNodes(ctxOrErr);
   return Response.json({ nodes });
+}
+
+/** GET /v1/space-nodes/validation: server-side checks of the directorio configuration (read: same roles as the tree). */
+export async function handleGetConfigurationValidation(request: Request): Promise<Response> {
+  const ctxOrErr = await readContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const validation = await getConfigurationValidation(ctxOrErr);
+  return Response.json({ validation });
 }
 
 export async function handleCreateSpaceNode(request: Request): Promise<Response> {

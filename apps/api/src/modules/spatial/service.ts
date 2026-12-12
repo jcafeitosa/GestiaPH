@@ -1,8 +1,8 @@
 // M67 / ADR-030 S3: persistence for the copropiedad spatial tree. Every read and write runs inside
 // withTenantContext, so RLS (FORCE, by coproperty_id) is the enforcement; the WHERE clauses are
 // defence in depth. Rules come from tree.ts; this module only loads, validates and inserts.
-import { and, asc, eq } from "drizzle-orm";
-import { spaceNodes } from "../../db/schema.ts";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { spaceNodes, units } from "../../db/schema.ts";
 import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
 import { writeOrDuplicate } from "../directorio/service.ts";
 import {
@@ -41,6 +41,33 @@ export function listSpaceNodes(scope: TenantScope): Promise<SpaceNodeRow[]> {
       .where(eq(spaceNodes.copropertyId, scope.copropertyId))
       .orderBy(asc(spaceNodes.depth), asc(spaceNodes.sort), asc(spaceNodes.code)),
   );
+}
+
+/** Validation status for the configuración del directorio, computed on the server (no client-side constants).
+ * - unitNodes: every unit of the coproperty is placed in the space tree (unit.node_id set).
+ * - sectorRepresentatives: rule decided by CEO 2026-12-11; needs the sector_representative table (CTO queue), so it is
+ *   reported as pending_migration until that migration lands. */
+export type ConfigurationValidation = {
+  unitNodes: { status: "ok" | "fail"; total: number; withoutNode: number };
+  sectorRepresentatives: { status: "pending_migration" };
+};
+
+export function getConfigurationValidation(scope: TenantScope): Promise<ConfigurationValidation> {
+  return withTenantContext(scope, async (tx) => {
+    const [row] = await tx
+      .select({
+        total: sql<number>`count(*)::int`,
+        withoutNode: sql<number>`count(*) filter (where ${isNull(units.nodeId)})::int`,
+      })
+      .from(units)
+      .where(eq(units.copropertyId, scope.copropertyId));
+    const total = row?.total ?? 0;
+    const withoutNode = row?.withoutNode ?? 0;
+    return {
+      unitNodes: { status: total > 0 && withoutNode === 0 ? "ok" : "fail", total, withoutNode },
+      sectorRepresentatives: { status: "pending_migration" },
+    };
+  });
 }
 
 export function createSpaceNode(scope: TenantScope, input: CreateSpaceNodeInput): Promise<SpaceNodeRow> {
