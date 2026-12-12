@@ -14,6 +14,7 @@ export const approvalRecordSchema = z.object({
 
 export const approvalsListSchema = z.object({
   items: z.array(approvalRecordSchema),
+  can_vote: z.boolean().optional(),
 });
 
 export const rendicionStatusSchema = z.object({

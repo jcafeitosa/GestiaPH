@@ -23,6 +23,13 @@ export function canVoteOnApproval(roles: readonly string[]): boolean {
   return roles.some((r) => VOTING_ROLES.includes(r));
 }
 
+export function approvalsListResponse(
+  items: ApprovalRecord[],
+  roles: readonly string[],
+): Response {
+  return Response.json({ items, can_vote: canVoteOnApproval(roles) });
+}
+
 export async function handleListApprovals(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
@@ -37,7 +44,7 @@ export async function handleListApprovals(request: Request): Promise<Response> {
 
   if (!canRead) return errorResponse("forbiddenRole");
 
-  return Response.json({ items: await listApprovals(ctxOrErr) });
+  return approvalsListResponse(await listApprovals(ctxOrErr), ctxOrErr.roles);
 }
 
 export async function handleVoteApproval(
