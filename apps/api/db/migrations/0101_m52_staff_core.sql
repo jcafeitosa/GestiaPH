@@ -1,4 +1,4 @@
--- M52 staff core (migration 0103; reserved after #524 0101 and #576 0102 per CTO queue; renumber at merge if needed).
+-- M52 staff core (migration 0101 provisional: next free number on main aaca6ac0, journal ends at 0100; renumber if another migration lands first).
 -- Tenant tables: coproperty_id + ENABLE/FORCE RLS + copropertyIsolation policy. No DELETE granted to the app role.
 -- staff_change_log is append-only: only SELECT and INSERT.
 -- oncall_contact.staff_member_id is additive and optional; a null value keeps the external-contact behaviour.
