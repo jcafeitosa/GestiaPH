@@ -29,14 +29,14 @@ Cada arquivo `M<n>-<slug>.md` segue esta estrutura. "Pronto para desenvolvimento
 
 1. **Escopo**: entra / não entra, público, épica.
 2. **Bloqueios**: gates `G-*` e ADRs que impedem a liberação, com estado e link. O estado que a spec escreve é uma **cópia datada**; o estado vigente de cada gate está em [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md). Se os dois divergirem, vale o registro canônico.
-3. **Atores e permissões**: matriz papel × ação (`✔`, `✖`, `✔ própria unidade`).
-4. **Histórias e regras de negócio**: `US-<n>` (quem, quer, para quê) e `RN-<n>` (regra com fonte). Regra jurídica marcada `[PENDENTE-ASESOR]`.
+3. **Atores, permissões e matriz de partes**: matriz papel × ação (`✔`, `✖`, `✔ própria unidade`) **e** matriz de partes do ecossistema (princípio de Julio, 2026-12-12): uma linha por parte envolvida com interesses, direitos, deveres e o que vê/decide/paga/contesta. Nenhuma parte é externa ao desenho; spec sem matriz de partes não está `documentado`.
+4. **Histórias e regras de negócio**: `US-<n>` (quem, quer, para quê), linha **Aceite:** verificável por `US-<n>` e `RN-<n>` (regra com fonte). Regra jurídica marcada `[PENDENTE-ASESOR]`.
 5. **Modelo de dados**: tabelas com colunas (nome, tipo, nulo, PII sim/não), chave de tenant (`coproperty_id` ou `management_company_id`), `country_code` (ISO 3166-1 alpha-2, em toda entidade que carrega regra ou valor de jurisdição), índices, restrições de unicidade e idempotência. Só nomes planejados; evidência de existência com `path:line`.
 6. **API**: método, caminho, papel, corpo de entrada, resposta, erros (código HTTP e código de erro), exigência de `Idempotency-Key` quando houver escrita financeira ou de pagamento.
 7. **Eventos**: nome do tópico, produtor, consumidores, payload mínimo, entrega (outbox ou MQTT).
 8. **Requisitos não funcionais**: retenção, auditoría, fuso (`America/Bogota` na Colômbia; por país no futuro), locale `es-CO` para textos ao usuário, moeda e formatos fiscais por jurisdição, limites de taxa quando houver API pública.
 9. **Estado real no repo**: evidência com `path:line`; `fixture` rotulado como fixture.
-10. **Testes**: `T-<n>` mapeado a `US-`/`RN-`. Cada teste deve falhar com um defeito plausível de consumidor (isolamento de tenant, idempotência, permissão, valor monetário, limite legal).
+10. **Testes**: `T-<n>` mapeado a `US-`/`RN-` e ao Aceite da história. Cada teste deve falhar com um defeito plausível de consumidor (isolamento de tenant, idempotência, permissão, valor monetário, limite legal).
 11. **Debate e decisões**: debate simulado com a **equipe completa** (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Tabela com uma linha por papel (posição e objeção/condição), tabela `D-<n>` (decisão, fonte, estado: `aceita` / `pendente CEO` / `pendente asesor`) e objeções do Crítico `C-<n>`. Papel sem posição no módulo registra "sem impacto" com motivo. Debates aqui não são decisões do CEO.
 12. **Perguntas abertas**: pergunta exata, dono (CEO, asesor, operação, engenharia) e prazo quando existir.
 13. **Riscos e dependências** (máximo 5).
@@ -79,7 +79,7 @@ Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 | Specs de módulo | 62 (M1–M65 + M72–M74, sem M41 e sem M54–M58) | `docs/specs/modulos/M*.md` |
 | Propostas | 13 (M54–M58, M66–M71, M75×2) | `docs/specs/propostas/` |
 | Docs de produto `modulo-*` | 59 | `docs/product/` — fusão nas specs em lotes (SD3..5), não é fonte de estado |
-| Módulos API | 28 pastas | `apps/api/src/modules/` |
+| Módulos API | 29 pastas | `apps/api/src/modules/` |
 | Contratos | 28 arquivos | `packages/contracts/src/` |
 | Features web | 15 | `apps/web/src/features/` |
 
@@ -150,13 +150,14 @@ M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganhar
 | M63 | [M63-operaciones-plataforma-l0.md](M63-operaciones-plataforma-l0.md) |
 | M64 | [M64-barramento-agentes.md](M64-barramento-agentes.md) |
 | M65 | [M65-comunicacion-tiempo-real-livekit.md](M65-comunicacion-tiempo-real-livekit.md) |
+| M54–M58, M66–M71, M75 | propostas em [../propostas/README.md](../propostas/README.md) (estado no índice único) |
 | M72 | [M72-trabajadores-por-unidad.md](M72-trabajadores-por-unidad.md) |
 | M73 | [M73-eventos-dominio.md](M73-eventos-dominio.md) |
 | M74 | [M74-notificaciones.md](M74-notificaciones.md) |
 
 ### Fronteiras de código (inventário, não mapa 1:1)
 
-- API `apps/api/src/modules/`: `approvals-signature`, `assembly`, `attendance`, `audit-trail`, `cartera`, `communications`, `conciliacion`, `council`, `directorio`, `documents`, `domain`, `finance`, `fiscal`, `fraud`, `governance`, `intranet`, `obligations`, `oncall`, `operations`, `pagos`, `platform`, `polls`, `procurement`, `proveedores`, `spatial`, `tesoreria`, `wifi`, `workforce`.
+- API `apps/api/src/modules/`: `approvals-signature`, `assembly`, `attendance`, `audit-trail`, `cartera`, `catalog`, `communications`, `conciliacion`, `council`, `directorio`, `documents`, `domain`, `finance`, `fiscal`, `fraud`, `governance`, `intranet`, `obligations`, `oncall`, `operations`, `pagos`, `platform`, `polls`, `procurement`, `proveedores`, `spatial`, `tesoreria`, `wifi`, `workforce`.
   Nem todo módulo M tem pasta própria e nem toda pasta é um M
   (ex.: `council`/`governance` servem M14/M32/M36; `platform` serve
   M59–M63). Fronteira de código nova se registra aqui no PR que a cria.

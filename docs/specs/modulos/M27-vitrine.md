@@ -37,6 +37,11 @@ Exclusões do sistema (detalhe e D-n na seção 14):
 - Avaliação pública aberta de profissionais e importação de estrelas de terceiros (CCO, rodada 2: "sin estrellas importadas de Google sin permiso").
 - Integrações externas de reputação.
 - Pagamento do destaque: entra só como adaptador de pagamento por país (seção 8).
+- **Fronteira D20 (Julio, 2026-12-12):** pagamento de serviço de terceiro nunca
+  passa pelo app; destaque/assinatura pagos à plataforma são receita SaaS da
+  plataforma, não pagamento ao terceiro. A monetização do marketplace classe
+  residente reconcilia com D20: sem retenção, sem pagamento protegido e sem
+  comissão sobre valor pago ao terceiro — lead fee/assinatura declarados.
 
 Público: prestadores e colaboradores (escrita de perfil), admin PH e consejo (ativação e moderação), residentes (leitura e solicitação de contato), outro conjunto (descoberta sem dados operativos internos).
 

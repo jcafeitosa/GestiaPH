@@ -41,6 +41,14 @@ Entra (planeado):
 
 No entra (módulo dueño o §14): factura electrónica (M13); conciliación bancaria (M35); acuerdos de pago y cartera (M8); comisiones y marketplace (M27–M30).
 
+> **Fronteira D20 (Julio, 2026-12-12):** solo los pagos del condominio ocurren
+> en la app. Un servicio de tercero (trabajador por unidad M72, profesional o
+> proveedor clase residente M27) **nunca** se paga por la app ni por este
+> módulo: la app solo guarda los datos de pago del tercero
+> (Nequi/Daviplata/Bre-B/cuenta/QR), el residente paga por fuera, registra el
+> comprobante y el tercero confirma. Ningún `payment_intent` de M9 puede tener
+> como beneficiario a un tercero por servicio al residente.
+
 Público: residente (App nativa o PWA, D-6), admin PH, contador, administradora (vista consolidada de solo lectura, planeado).
 
 Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D-O1). Expansión LatAm: ver sección 8, "Jurisdicción (CO) y reutilización".

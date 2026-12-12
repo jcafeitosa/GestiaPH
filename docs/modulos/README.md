@@ -153,10 +153,21 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 - **D19 (Julio, 2026-12-12) — Check-points QR/NFC via app (M21/M11):** QR é o padrão
   mais simples; NFC também vale; nos dois casos o colaborador escaneia **com o app da
   plataforma** (leitura fora do app não conta como prova de ronda), offline, PIN sem email.
+- **D20 (Julio, 2026-12-12) — Só pagamentos do condomínio no app (M9/M27/M72):**
+  apenas pagamentos do condomínio acontecem no app; serviço de terceiro nunca é
+  pago pelo app — fica só o campo de dados de pagamento do trabalhador
+  (Nequi, Daviplata, Bre-B, conta ou QR), o residente paga por fora, registra o
+  comprovante e o trabalhador confirma. Marketplace classe residente reconcilia
+  a monetização com esta regra (lead fee/assinatura, sem retenção nem pagamento
+  protegido sobre valor de terceiro).
+- **D21 (Julio, 2026-12-12) — SAC canal único (M33, fronteira M5/M6):** todos os
+  contatos residente↔condomínio e condomínio↔administradora acontecem via SAC
+  no app; todo contato iniciado pelo condomínio gera registro no SAC e todos os
+  diálogos de voz são transcritos com o áudio vinculado (retenção Ley 1581).
 - **Catálogo reconciliado (esta publicação):** M59–M75 entram no
   [catálogo de módulos](../programa/catalogo-modulos.md); **M62 = onboarding L0**
   (o wizard espacial da M67 perde o alias M62); integrações de borda renomeadas
-  **INT-EDGE** (antes INT-EDGE) e **INT-MQTT** (antes INT-MQTT) para não colidir com os
+  **INT-EDGE** (antes INT-M25) e **INT-MQTT** (antes INT-M26) para não colidir com os
   módulos de domínio M25/M26.
 - **Esteira invertida registrada:** M67/M69/M70/M71 (e núcleo M75) têm código mergeado
   sem debate de 15 papéis/`pronto` — marcados `proposta, código mergeado` até o debate;
