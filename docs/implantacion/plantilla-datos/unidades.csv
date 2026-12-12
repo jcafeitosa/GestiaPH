@@ -1,0 +1,6 @@
+unit_code,unit_type,floor,area_m2
+T1-101,apartamento,1,72.50
+T1-102,apartamento,1,68.00
+T1-201,apartamento,2,72.50
+P-01,parqueadero,,
+D-01,deposito,,
