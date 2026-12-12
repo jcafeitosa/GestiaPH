@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
+import { copropertyManagements, coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
 import { db } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
 import { findDbMembership, requireTenantContext } from "./guard.ts";
@@ -15,6 +15,7 @@ import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import type { ActiveCopropertySession, CopropertyRole, TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
+import { MEMBERSHIP_STATUS_IDS } from "@gestiaph/contracts/session";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -61,15 +62,19 @@ async function readPlatformSession(userId: string): Promise<{ platform_roles: st
  * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
  * Each coproperty name is read inside its own tenant context, because coproperties_tenant_isolation hides the rest.
  */
+export type MembershipStatus = (typeof MEMBERSHIP_STATUS_IDS)[number];
+
 export async function handleListMemberships(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) {
     const userOrErr = resolveUserIdFromRequest(req);
     if (userOrErr instanceof Response) return userOrErr;
     const rows = listMembershipsForUser(userOrErr);
     return Response.json({
+      // The dev store has no coproperty_management rows, so every dev membership reports ACTIVE.
       memberships: rows.map((m) => ({
         management_company_id: m.managementCompanyId,
         coproperty_id: m.copropertyId,
+        status: "ACTIVE",
         roles: m.roles,
       })),
       ...(await readPlatformSession(userOrErr)),
@@ -95,24 +100,41 @@ export async function handleListMemberships(req: Request): Promise<Response> {
     management_company_id: string;
     coproperty_id: string;
     coproperty_name: string;
+    status: MembershipStatus;
     roles: CopropertyRole[];
   }[] = [];
   for (const m of rows) {
-    const [co] = await withTenantContext(
-      { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId },
-      (tx) =>
-        tx
-          .select({ displayName: coproperties.displayName })
-          .from(coproperties)
-          .where(eq(coproperties.id, m.copropertyId))
-          .limit(1),
+    const tenant = { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId };
+    const [co] = await withTenantContext(tenant, (tx) =>
+      tx
+        .select({ displayName: coproperties.displayName })
+        .from(coproperties)
+        .where(eq(coproperties.id, m.copropertyId))
+        .limit(1),
     );
     // Deleted after the membership read: the FK cascade removes its membership too.
     if (!co) continue;
+    // The open link between this management company and the coproperty decides the status. No open link means
+    // the membership is still listed but reported as UNLINKED, so the client can show it as not usable.
+    const [link] = await withTenantContext(tenant, (tx) =>
+      tx
+        .select({ status: copropertyManagements.status })
+        .from(copropertyManagements)
+        .where(
+          and(
+            eq(copropertyManagements.copropertyId, m.copropertyId),
+            eq(copropertyManagements.managementCompanyId, m.managementCompanyId),
+            isNull(copropertyManagements.endedAt),
+          ),
+        )
+        .limit(1),
+    );
     result.push({
       management_company_id: m.managementCompanyId,
       coproperty_id: m.copropertyId,
       coproperty_name: co.displayName,
+      // status is text in SQL, constrained by coproperty_management_status_check to the link states listed above.
+      status: (link?.status as MembershipStatus | undefined) ?? "UNLINKED",
       roles: m.roles as CopropertyRole[],
     });
   }
