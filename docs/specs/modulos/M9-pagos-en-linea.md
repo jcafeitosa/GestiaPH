@@ -1,4 +1,14 @@
+---
+modulo: M9
+estado: parcial
+completude: 40
+dono: SD
+prioridade: P0
+---
+
 # M9 Pagos en línea: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Wompi merchant/checkout/webhook + `payment_intents`; sem criar intent por API, settlement ou credencial por copropiedad. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparación: `bloqueado` (decisiones `D-1` a `D-14` pendientes de CEO o asesor legal; `D-15` aceita; ver sección 11).
 Estado de evidencia: `parcial`. Existen rutas reales de configuración de merchant Wompi, firma de checkout y verificación de checksum de webhook. No existe persistencia de `payment_intents`, `payment_settlements` ni asignación a cartera. El webhook responde 200 sin persistir.

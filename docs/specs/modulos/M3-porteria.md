@@ -1,4 +1,14 @@
+---
+modulo: M3
+estado: parcial
+completude: 20
+dono: SD
+prioridade: P0
+---
+
 # M3 Portería: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 20% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Só lista `visitor_log`; sem criar visita, QR, check-in/out, lista negra ou aviso ao residente (draft #219). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem de visitantes persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `visitor_log` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (gates G-TENANT, G-OPS, G-DPA-BIO, G-HW-OEM e decisões D-n pendentes CEO/asesor, listadas na seção 11).
@@ -263,7 +273,7 @@ Decisões:
 | D-1 | Tempo de registro de visitante: ≤ 3 min (COO, por sede) contra < 2 min walk-in (produto). | [debate-coo.md](../../programa/debates/debate-coo.md) L46 vs [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) L135 | `pendente CEO` + operação (COO) |
 | D-2 | Latência evento → UI: 3 s p95 (SD) contra 5 s (produto e M12). Sem lab, nenhum número é medido. | [debate-sd.md](../../programa/debates/debate-sd.md) L40 vs produto L133/L137 | `pendente CEO` + CTO |
 | D-3 | Tópico MQTT de portería: `porteria/{gate_id}/cmd|evt` (debate-cto R4) contra `access/...` (integração). | [debate-cto.md](../../programa/debates/debate-cto.md) R4 vs [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + CTO |
-| D-4 | IDs M25/M26: plano de integrações (M25 edge, M26 MQTT), catálogo principal (M25 Convivencia, M26 Seguros), INT-M25/INT-M26 em `integracion-hardware-acceso.md`. | [catalogo-modulos.md](../../programa/catalogo-modulos.md); M12 registra o conflito | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): IDs de integração ficam em INT-M25/INT-M26; M25 e M26 mantêm os IDs do catálogo principal: convenção já fixada na ata G0-1 do catálogo |
+| D-4 | IDs M25/M26: plano de integrações (M25 edge, M26 MQTT), catálogo principal (M25 Convivencia, M26 Seguros), INT-EDGE/INT-MQTT em `integracion-hardware-acceso.md`. | [catalogo-modulos.md](../../programa/catalogo-modulos.md); M12 registra o conflito | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): IDs de integração ficam em INT-EDGE/INT-MQTT; M25 e M26 mantêm os IDs do catálogo principal: convenção já fixada na ata G0-1 do catálogo |
 | D-5 | Forma do app da portería: "App Campo nativa + web demo" (catálogo L29) contra "PWA Campo" (catálogo L34) e contra o limite de seis apps nativos (debate-cpo). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) L29, L34 | `pendente CEO` + CPO |
 | D-6 | Biometria de visitante: desligada por padrão (produto, G-DPA-BIO) contra "modo solo registro manual (MVP)" em debate-legal R2 sem decisão. | [debate-legal.md](../../programa/debates/debate-legal.md) R2; [critico-consolidado.md](../../programa/critico-consolidado.md) L71 | `pendente CEO` + asesor |
 | D-7 | Retenção de documento, foto e metadados de visitante. Sem número em fonte. | [debate-cso.md](../../programa/debates/debate-cso.md) R4 (TTL configurável) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) |

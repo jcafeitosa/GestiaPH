@@ -1,4 +1,14 @@
+---
+modulo: M36
+estado: parcial
+completude: 45
+dono: SEG
+prioridade: P0
+---
+
 # M36 — Firma y aprobaciones
+
+> **Estado auditado (2026-12-12):** `parcial` · 45% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Voto real persistido; firma/envelope só spec; sem criar aprovação via API. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidência:** `parcial`. Aprovações e votos persistem em Postgres: tabelas `approval` e `approval_vote` com RLS (`apps/api/db/migrations/0017_approval_m36.sql`), FK composta voto→aprovação, um voto por votante, `votes_cast` derivado da contagem de votos e fechamento sob `SELECT … FOR UPDATE` (`apps/api/src/modules/governance/store.ts`; testes em `approval-store.test.ts`, incluindo concorrência e isolamento por tenant; 291 pass em Postgres limpo, 2026-12-09). Nenhum envelope de firma implementado e sem criação de aprovação via API (só seed de desenvolvimento).
 - **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM `abierto`; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).
@@ -87,9 +97,9 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Existente (fixture): `ApprovalRecord` (`apps/api/src/modules/domain/dev-fixtures.ts`); `listApprovals` (`:312-314`); `countPendingApprovals` (`:316-318`); `castApprovalVote` (`:321-332`), que incrementa `votes_cast` sem identidade e sem dedupe; `status` vira `approved` quando `votes_cast >= votes_required`. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
+Existente (Postgres): `ApprovalRecord` (`apps/api/src/modules/governance/store.ts:11`); `listApprovals` (`:42`); `countPendingApprovals` (`:57`); `castApprovalVote` (`:71`). A fixture `domain/dev-fixtures.ts` foi removida. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
 
-Widget: `apps/api/src/modules/council/handlers.ts:35-47` (`pending_approvals_m36`).
+Widget: `apps/api/src/modules/council/handlers.ts:33-35` (`pending_approvals_m36`, de `countPendingApprovals` no Postgres).
 
 Planejado:
 
@@ -160,8 +170,8 @@ Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES`.
 - `apps/api/src/modules/governance/handlers.ts:13-26`: lista de aprovações. `:29-40`: voto (só council shell).
 - `apps/api/src/app.ts:127`: `GET /v1/governance/approvals`. `app.ts:130`: `POST .../vote`.
-- `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `ApprovalRecord`. `:312-314` `listApprovals`. `:316-318` `countPendingApprovals`. `:321-332` `castApprovalVote` (sem identidade, sem dedupe).
-- `apps/api/src/modules/council/handlers.ts:35-47`: widget `pending_approvals_m36`.
+- `apps/api/src/modules/governance/store.ts:11` tipo `ApprovalRecord`; `:42` `listApprovals`; `:57` `countPendingApprovals`; `:71` `castApprovalVote` (Postgres).
+- `apps/api/src/modules/council/handlers.ts:33-35`: widget `pending_approvals_m36`.
 - `packages/contracts/src/governance.ts:3-13`: `approvalRecordSchema` (sem modos de M36).
 - `apps/api/src/signatures/`: não existe.
 - Não existe: envelope, signatário, OTP, selo, pacote de evidência, `approval_flow`, `approval_vote`, `approval_request`.

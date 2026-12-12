@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { MapPin } from "lucide-react";
 import { FormField } from "@/components/app/FormField.tsx";
+import { PqrsSuccessStatus } from "../components/PqrsSuccessStatus.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { Button } from "@/ui/button";
@@ -19,19 +20,19 @@ export default function ResidentePage() {
   const [typeCode, setTypeCode] = useState<PqrsTypeCode>("PQRS-PET");
   const [subject, setSubject] = useState("");
   const [subjectError, setSubjectError] = useState<string | undefined>();
-  const [success, setSuccess] = useState(false);
+  const [successRadicado, setSuccessRadicado] = useState<{ radicadoNumber: number | null } | null>(null);
 
   const mutation = useMutation({
     mutationFn: createResidentePqrs,
-    onSuccess: () => {
+    onSuccess: (radicadoNumber) => {
       setSubject("");
-      setSuccess(true);
+      setSuccessRadicado({ radicadoNumber });
     },
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSuccess(false);
+    setSuccessRadicado(null);
     if (subject.trim().length < 3) {
       setSubjectError(residenteEs.home.pqrs.subjectHint);
       return;
@@ -81,11 +82,7 @@ export default function ResidentePage() {
                 )}
               </FormField>
 
-              {success ? (
-                <p role="status" className="text-sm text-success">
-                  {t.pqrs.success}
-                </p>
-              ) : null}
+              {successRadicado !== null ? <PqrsSuccessStatus radicadoNumber={successRadicado.radicadoNumber} /> : null}
               {mutation.isError && <StateMessage variant="error" error={mutation.error} />}
 
               <div>

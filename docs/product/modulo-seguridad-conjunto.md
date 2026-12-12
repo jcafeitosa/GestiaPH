@@ -8,7 +8,7 @@ Gestión de **seguridad física y operativa** de la copropiedad, integrada con *
 
 Especificación CSO wave C: **incidentes**, **pánico**, **rondas**, **CCTV por referencia** y correlación con **M12** (IoT / acceso OEM).
 
-> **Colisión IDs (G0-1):** **M21** = seguridad OPS (este documento). Catálogo integraciones main usa M21 para Wompi hasta acta CEO — en docs técnicos MQTT/edge usar prefijo **INT-M25**, **INT-M26**.
+> **Colisión IDs (G0-1):** **M21** = seguridad OPS (este documento). Catálogo integraciones main usa M21 para Wompi hasta acta CEO — en docs técnicos MQTT/edge usar prefijo **INT-EDGE**, **INT-MQTT**.
 
 > **COO:** bitácora **M3** y handoff **OPS-WF01** → **M21** `/admin/seguridad/escalar` (COO: `wireframes-texto-ops-wf.md`).
 
@@ -71,7 +71,7 @@ Copy escalamiento: *«Registro de gestión del despacho externo (123). GestiaPH 
 | Alarma perimetral | Cola supervisor |
 | Heartbeat lost | KPI + ticket `equipment_failure` |
 
-Edge (**INT-M25**) y ACL broker (**INT-M26**): ver [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md). ADR-001: sin cambios en este módulo.
+Edge (**INT-EDGE**) y ACL broker (**INT-MQTT**): ver [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md). ADR-001: sin cambios en este módulo.
 
 ## CCTV (M21)
 
@@ -192,7 +192,7 @@ RLS: vigilante solo ve turno y `coproperty_id` activo.
 
 Widgets Admin: incidentes abiertos, rondas hoy, lectores offline, último pánico.
 
-**M12 / edge:** dispositivos y alarmas vía **INT-M25** (agente) y broker **INT-M26** — ver [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md); política MQTT multi-tenant = ADR-001 (CTO).
+**M12 / edge:** dispositivos y alarmas vía **INT-EDGE** (agente) y broker **INT-MQTT** — ver [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md); política MQTT multi-tenant = ADR-001 (CTO).
 
 
 ## Integraciones

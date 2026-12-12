@@ -519,6 +519,20 @@
       "when": 1798004400000,
       "tag": "0106_m39_time_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798004500000,
+      "tag": "0107_unit_type_kind_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798004600000,
+      "tag": "0108_fix_rls_policies_to_app_role",
+      "breakpoints": true
     }
   ]
 }

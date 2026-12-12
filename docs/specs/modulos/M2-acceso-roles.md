@@ -1,4 +1,14 @@
+---
+modulo: M2
+estado: parcial
+completude: 75
+dono: SD
+prioridade: P0
+---
+
 # M2 Acceso y roles: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 75% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Auth+RBAC+RLS+convites+MFA fortes; falta remover membership, grant L0 por endpoint e flags por plano/tenant. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 **Estado de evidencia:** `parcial`. Auth, roles, guard y RLS existen en el repo; la prueba de RLS depende de `TEST_DATABASE_URL`; el tenant de desarrollo es `fixture`.
 **Estado de preparação:** `bloqueado` (G-TENANT y G-STAGING abiertos; decisiones pendientes: CEO para D-1, D-2 (con CTO) y D-4; CTO para D-3; CPO para D-5; D-7 pendente CEO).
@@ -168,7 +178,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - Esquema con RLS: `apps/api/src/db/schema.ts`.
 - Rutas: `apps/api/src/app.ts:55-178`; `apps/api/src/tenant/routes.ts:15-104`.
 - Handler consejo: `apps/api/src/modules/council/handlers.ts:19-31`.
-- Seed: `apps/api/src/db/seed.ts:16-18`, `20-25`, `46-47`; exige `SEED_DEV_PASSWORD` (`seed.ts:9-11`).
+- Seed: entrada `apps/api/src/db/seed.ts:1-3`, registro de etapas `apps/api/src/db/seed/index.ts:25-50`; exige `SEED_DEV_PASSWORD` ≥12 e `NODE_ENV` dev/test (guardas em `seed/context.ts`, importado primeiro em `seed/index.ts:6`).
 
 **Fixture (no es producto):**
 - `apps/api/src/tenant/dev-store.ts:1-91`: IDs DEV (`:4-12`), usuarios ALPHA/BETA/GAMMA/DELTA/EPSILON/ZETA, memberships en memoria (`:14-51`), `activeSessions` (`:53`).

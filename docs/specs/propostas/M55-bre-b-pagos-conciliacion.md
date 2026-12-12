@@ -1,4 +1,14 @@
+---
+modulo: M55
+estado: dominio
+completude: 10
+dono: DB
+prioridade: P1
+---
+
 # M55 Pagos y conciliación por Bre-B: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `dominio` · 10% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Desenho sobre `payment_intents`; processador Bre-B de cobrança não cotado/contratado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); D-4 de asesor resolvida provisoriamente; Q-1 respondida (ver seção 12).
 Estado de evidência: `spec-only`.

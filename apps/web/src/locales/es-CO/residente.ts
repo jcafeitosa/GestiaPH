@@ -23,7 +23,10 @@ export const residenteEs = {
       submit: "Radicar",
       submitPending: "Radicando…",
       submitDone: "PQRS radicada",
-      success: "Tu PQRS fue radicada. La administración la revisará.",
+      success: (radicadoNumber: number | null) =>
+        radicadoNumber === null
+          ? "Tu PQRS fue radicada. El número de radicado no está disponible."
+          : `Tu PQRS quedó radicada con el número de radicado ${radicadoNumber}. La administración la revisará.`,
     },
     shortcuts: {
       title: "Accesos rápidos",

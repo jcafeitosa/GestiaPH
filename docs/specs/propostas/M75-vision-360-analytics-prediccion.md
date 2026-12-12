@@ -1,4 +1,15 @@
+---
+modulo: M75
+estado: parcial
+completude: 30
+dono: ARQ
+prioridade: P1
+---
+
 # M75 Visión 360: analytics, benchmarks y predicción (spec técnica, rascunho)
+
+> **Estado auditado (2026-12-12):** `parcial` · 30% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Core FORCE RLS mergeado (0103); sem projectors/telas/benchmark/predição; alertas dependem M74. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** núcleo mergeado (0103) sem debate/`pronto`; continua proposta até o debate. Fronteira M14×M75 pendente de decisão. Projectors dependem da adesão ao M73; alertas, do M74.
 
 Estado de preparação: `documentado` (rascunho para debate). Estado de evidência: `spec-only`.
 Origem: pedido do Julio em 2026-12-10: "tanto a administradora quanto o condomínio devem contar com o máximo de métricas e informações possíveis, para entender como o condomínio funciona, prever situações, antecipar problemas e gerenciar melhor; o sistema deve ter um olhar 360". Módulo proposto pelo CEO delegado (revogável por Julio).

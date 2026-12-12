@@ -1,4 +1,14 @@
+---
+modulo: M31
+estado: planejado
+completude: 8
+dono: SEG
+prioridade: P2
+---
+
 # M31 Cambio de administradora (traspaso): spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 8% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Só status `TRANSFERRING` no vínculo M1; sem rota/job/tabela de traspaso. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `bloqueado` (G-MIGRATION-ADMIN aberto; decisões D-1 a D-15 pendentes). Evidência: `spec-only`. Não há rota, job, tabela de traspaso, fixture nem teste de M31 no repo (ver seção 9).
 Jurisdição: **CO**. Entidades com regra ou valor de jurisdição carregam `country_code`; regras legais ficam como dado em `jurisdiction_rule`; nenhuma constante de país no código proposto. Brasil fora do sistema (D-O1).

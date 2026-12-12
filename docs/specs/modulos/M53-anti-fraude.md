@@ -1,4 +1,14 @@
+---
+modulo: M53
+estado: parcial
+completude: 40
+dono: DB
+prioridade: P1
+---
+
 # M53 Anti-fraude: prevenção, detecção e controle: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). 4 tabelas `fraud_*` FORCE RLS + 5 rotas + contrato; sem tela de holds/seed/enforcement ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 

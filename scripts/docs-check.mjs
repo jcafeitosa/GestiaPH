@@ -45,8 +45,38 @@ if (staleRefs.length) {
   console.warn(`docs:check warning: ${staleRefs.length} stale code reference(s) in docs/specs`);
   staleRefs.slice(0, 15).forEach((r) => console.warn("  " + r));
 }
-const errs = [...broken.map((b) => `broken link: ${b}`), ...orphans.map((o) => `orphan: ${o}`), ...dups.map((d) => `duplicate catalog row: ${d}`),
+
+// Module index x spec frontmatter (auditoria 2026-12): every row of
+// docs/modulos/README.md must declare a spec link or "sem spec", M41 must be
+// absent, ids unique M1-M75, and linked spec frontmatter must match the row.
+const idx = readFileSync("docs/modulos/README.md", "utf8");
+const rows = [...idx.matchAll(/^\| (M\d+) \| ([^|]+) \| (\w+) \| (\d+) \| (P\d) \| (\w+) \| ([^|]+) \|$/gm)]
+  .map((m) => ({ id: m[1], estado: m[3], completude: m[4], prioridade: m[5], dono: m[6], spec: m[7].trim() }));
+const idxErrs = [];
+if (rows.some((r) => r.id === "M41")) idxErrs.push("module index: M41 must not exist (lacuna deliberada)");
+const seen = new Set();
+for (const r of rows) {
+  if (seen.has(r.id)) idxErrs.push(`module index: duplicate row ${r.id}`);
+  seen.add(r.id);
+  const link = r.spec.match(/\]\(([^)]+)\)/);
+  if (!link) {
+    if (!/sem spec/.test(r.spec)) idxErrs.push(`module index: ${r.id} has neither spec link nor "sem spec"`);
+    continue;
+  }
+  const specPath = normalize(join("docs/modulos", link[1].split("#")[0]));
+  if (!existsSync(specPath)) { idxErrs.push(`module index: ${r.id} spec missing: ${specPath}`); continue; }
+  const fm = readFileSync(specPath, "utf8").match(/^---\n([\s\S]*?)\n---/);
+  if (!fm) { idxErrs.push(`spec frontmatter missing: ${specPath} (${r.id})`); continue; }
+  const get = (k) => (fm[1].match(new RegExp(`^${k}: (.+)$`, "m")) || [])[1]?.trim();
+  for (const [k, v] of [["modulo", r.id], ["estado", r.estado], ["completude", r.completude], ["dono", r.dono], ["prioridade", r.prioridade]])
+    if (get(k) !== v) idxErrs.push(`spec frontmatter mismatch: ${specPath} ${k}=${get(k)} != index ${v} (${r.id})`);
+}
+for (let n = 1; n <= 75; n++)
+  if (n !== 41 && !seen.has(`M${n}`)) idxErrs.push(`module index: missing row M${n}`);
+const nextFree = Math.max(...rows.map((r) => Number(r.id.slice(1)))) + 1;
+
+const errs = [...idxErrs, ...broken.map((b) => `broken link: ${b}`), ...orphans.map((o) => `orphan: ${o}`), ...dups.map((d) => `duplicate catalog row: ${d}`),
   ...(process.env.DOCS_CHECK_STRICT_REFS ? staleRefs.map((r) => `stale ref: ${r}`) : [])];
 errs.forEach((e) => console.error(e));
-console.log(`docs:check ${errs.length ? "FAIL" : "ok"} (${files.length} files, ${ids.length} modules)`);
+console.log(`docs:check ${errs.length ? "FAIL" : "ok"} (${files.length} files, ${ids.length} catalog modules, ${rows.length} index rows, next free M${nextFree})`);
 process.exit(errs.length ? 1 : 0);

@@ -1,3 +1,12 @@
+---
+modulo: M75
+anexo: catalogo-metricas
+estado: parcial
+completude: 30
+dono: ARQ
+prioridade: P1
+---
+
 # M75 Catálogo de métricas e matriz de gaps de emissão (rascunho)
 
 Complementa [M75](M75-vision-360-analytics-prediccion.md). Estado: `documentado`, para debate. Fórmulas são a definição de referência; versão `v1`, mudança cria `v2` sem reescrever histórico.

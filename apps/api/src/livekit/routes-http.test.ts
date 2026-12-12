@@ -24,6 +24,85 @@ import {
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { buildRoomName } from "./rooms.ts";
 
+type CleanupReporter = (error: unknown) => void;
+
+async function withCleanup<T>(
+  run: () => Promise<T>,
+  cleanup: () => Promise<void>,
+  reportCleanupError: CleanupReporter = (error) => {
+    console.error("LiveKit walkie cleanup failed:", error);
+  },
+): Promise<T> {
+  let outcome: { ok: true; value: T } | { ok: false; error: unknown };
+  try {
+    outcome = { ok: true, value: await run() };
+  } catch (error) {
+    outcome = { ok: false, error };
+  }
+
+  let cleanupFailed = false;
+  let cleanupError: unknown;
+  try {
+    await cleanup();
+  } catch (error) {
+    cleanupFailed = true;
+    cleanupError = error;
+    try {
+      reportCleanupError(error);
+    } catch {
+      // A reporting error must not hide the test error or cleanup error.
+    }
+  }
+
+  if (!outcome.ok) throw outcome.error;
+  if (cleanupFailed) throw cleanupError;
+  return outcome.value;
+}
+
+test("cleanup errors are reported without replacing the original test error", async () => {
+  const originalError = new Error("test assertion failed");
+  const cleanupError = new Error("cleanup failed");
+  let reportedError: unknown;
+
+  await expect(
+    withCleanup(
+      async () => {
+        throw originalError;
+      },
+      async () => {
+        throw cleanupError;
+      },
+      (error) => {
+        reportedError = error;
+      },
+    ),
+  ).rejects.toBe(originalError);
+  expect(reportedError).toBe(cleanupError);
+});
+
+test("cleanup failures are reported and rejected after a successful test body", async () => {
+  const cleanupError = new Error("cleanup failed");
+  let runCompleted = false;
+  let reportedError: unknown;
+
+  await expect(
+    withCleanup(
+      async () => {
+        runCompleted = true;
+        return "test succeeded";
+      },
+      async () => {
+        throw cleanupError;
+      },
+      (error) => {
+        reportedError = error;
+      },
+    ),
+  ).rejects.toBe(cleanupError);
+  expect(runCompleted).toBe(true);
+  expect(reportedError).toBe(cleanupError);
+});
+
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
 const LK_KEY = "APIlkroutes";
@@ -166,31 +245,43 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     channelA = channels.find((c) => c.slug === "general")?.id ?? "";
     expect(channelA).not.toBe("");
 
-    // The test DB is shared across runs: a run that failed after adding delta would leave it a member and poison
-    // every later run. Start from a known state, and always remove delta at the end (finally below).
-    await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
+    // Reset delta to a known membership state and guarantee removal if a later assertion fails.
+    await withCleanup(
+      async () => {
+        const prepared = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, {
+          user: DEV_USER_ALPHA,
+          copro: A,
+          method: "DELETE",
+        });
+        expect(prepared.status).toBe(204);
 
-    try {
-    const denied = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
-    expect(denied.status).toBe(403);
-    expect(((await denied.json()) as { error: string }).error).toBe("not_channel_member");
+        const denied = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+        expect(denied.status).toBe(403);
+        expect(((await denied.json()) as { error: string }).error).toBe("not_channel_member");
 
-    const added = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
-    expect(added.status).toBe(201);
-    const again = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
-    expect(again.status).toBe(200);
+        const added = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+        expect(added.status).toBe(201);
+        const again = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+        expect(again.status).toBe(200);
 
-    const res = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { room: string }).room).toBe(buildRoomName({ copropertyId: A, kind: "walkie", resourceId: channelA }));
+        const res = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as { room: string }).room).toBe(buildRoomName({ copropertyId: A, kind: "walkie", resourceId: channelA }));
 
-    const removed = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
-    expect(removed.status).toBe(204);
-    const afterRemove = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
-    expect(afterRemove.status).toBe(403);
-    } finally {
-      await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
-    }
+        const removed = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
+        expect(removed.status).toBe(204);
+        const afterRemove = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+        expect(afterRemove.status).toBe(403);
+      },
+      async () => {
+        const cleanup = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, {
+          user: DEV_USER_ALPHA,
+          copro: A,
+          method: "DELETE",
+        });
+        expect(cleanup.status).toBe(204);
+      },
+    );
   });
 
   test("walkie members: only admin_ph manages members; a foreign or unknown channel is 404; a bad userId is 422", async () => {

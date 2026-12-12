@@ -1,4 +1,14 @@
+---
+modulo: M49
+estado: planejado
+completude: 3
+dono: DB
+prioridade: P3
+---
+
 # M49 Concesiones y autoservicio: especificación técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 3% · P3 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; provisória pendente de decisão D-R1/D-J. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 ID provisório, pendente CEO (D-1, D-R1). Não reutilizar IDs; M1–M48 estão em conflito e M41 não existe.
 

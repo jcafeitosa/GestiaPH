@@ -10,10 +10,18 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Specs de código por módulo](specs/README.md)
 - [Índice de ADRs](architecture/adr/README.md)
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md)
+- [Banco de dados — fonte única, fila viva de migrations, RLS/roles, seed](engineering/banco-de-dados/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 - [Graphify](graphify/README.md)
 
+## Por audiência (cliente e implantação)
+
+- [Implantar um cliente](implantacion/README.md) · [Demo: seed e usuários](demo/seed-y-usuarios.md) · [Guion de demo](demo/guion-demo.md)
+- Manuais por persona: [administração](cliente/personas/administracion.md) · [portería](cliente/personas/porteria.md) · [residente](cliente/personas/residente.md) · [consejo](cliente/personas/consejo.md) · [contador/revisor](cliente/personas/contador-revisor.md)
+
 ## Módulos e specs
+
+- [Índice único de módulos M1–M75 — estado e completude (auditoria 2026-12)](modulos/README.md)
 
 - [propostas de spec M54 a M58](specs/propostas/README.md)
 - [Módulo personal y colaboradores](product/modulo-personal-colaboradores.md)
@@ -182,15 +190,16 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Crisis PH GAP-23](ops/playbook-comunicacion-crisis-ph.md)
 - [runbook SAC-L0](ops/runbook-sac-l0.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
-- [Runbook — staging local (I0, ADR-033)](operacao/runbook-staging-local.md)
+- [Runbook — staging local (I0, ADR-033)](ops/runbook-staging-local.md)
 - [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)
 - [Analytics del sitio público (Umami self-hosted, sin cookies)](ops/analytics-sitio.md)
-- [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
+- [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](ops/runbook-backup-restore.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md)
 - [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md)
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
 - [Cadeia de auditoria (M34-1): chave e checkpoints](ops/audit-chain-custodia.md)
 - [Runner self-hosted (Mac) para a CI](ops/runner-self-hosted.md)
+- [Plan B: runner local efímero de CI (no activo)](ops/plano-b-ci-local.md)
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
 
 ## Time, processo e ferramentas

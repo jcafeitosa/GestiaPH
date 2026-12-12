@@ -1,8 +1,9 @@
 // Contrato en el borde: una respuesta 2xx que no coincide con el schema se registra y falla con estado de error, sin datos parciales.
 import { afterEach, describe, expect, test } from "bun:test";
+import { createServer } from "node:net";
 import { esCO } from "../locales/es-CO.ts";
 import { guestPasswordSchema } from "@gestiaph/contracts/directorio";
-import { apiGet, apiGetParsed, ApiError, errorMessage, errorReference, InvalidResponseError, shouldRetryQuery } from "./client.ts";
+import { apiGet, apiGetParsed, apiPostRaw, ApiError, errorMessage, errorReference, InvalidResponseError, shouldRetryQuery } from "./client.ts";
 
 // Bun has no localStorage; the active-coproperty helper reads it on every request.
 const store = new Map<string, string>();
@@ -94,6 +95,67 @@ describe("API error reference", () => {
     const forbidden = new ApiError(403, undefined, undefined, "header-request-id");
     expect(forbidden.requestId).toBe("header-request-id");
     expect(errorReference(forbidden)).toBeUndefined();
+  });
+});
+
+async function withLoopbackResponse<T>(response: Response, run: (url: string) => Promise<T>): Promise<T> {
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => response,
+  });
+  try {
+    return await run(new URL("/v1/pqrs", server.url).href);
+  } finally {
+    await server.stop(true);
+  }
+}
+
+describe("apiPostRaw loopback response boundary", () => {
+  test("returns a real successful loopback Response without consuming its body", async () => {
+    const payload = { pqrs: { id: "pqrs-synthetic-1", radicado_number: 47 } };
+
+    await withLoopbackResponse(Response.json(payload, { status: 201 }), async (url) => {
+      const response = await apiPostRaw(url, { subject: "Synthetic request" });
+
+      expect(response).toBeInstanceOf(Response);
+      expect(response.status).toBe(201);
+      expect(await response.json()).toEqual(payload);
+    });
+  });
+
+  test("preserves ApiError for a non-2xx loopback response", async () => {
+    await withLoopbackResponse(Response.json({ error: "internal" }, { status: 500 }), async (url) => {
+      const error = await apiPostRaw(url, { subject: "Synthetic request" }).catch((value: unknown) => value);
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status: 500, code: "internal" });
+    });
+  });
+
+  test("reports a real pre-response loopback transport failure", async () => {
+    const server = createServer((socket) => socket.destroy());
+
+    try {
+      const listening = Promise.withResolvers<void>();
+      server.once("error", listening.reject);
+      server.listen(0, "127.0.0.1", listening.resolve);
+      await listening.promise;
+
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Loopback listener has no TCP address");
+      const url = `http://127.0.0.1:${address.port}/v1/pqrs`;
+      const error = await apiPostRaw(url, { subject: "Synthetic request" }).catch((value: unknown) => value);
+
+      expect(error).toBeInstanceOf(TypeError);
+      expect(error).toMatchObject({ name: "NetworkError", message: "network_error" });
+    } finally {
+      if (server.listening) {
+        const closed = Promise.withResolvers<void>();
+        server.close((error) => (error ? closed.reject(error) : closed.resolve()));
+        await closed.promise;
+      }
+    }
   });
 });
 

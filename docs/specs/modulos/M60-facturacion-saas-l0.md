@@ -1,4 +1,14 @@
+---
+modulo: M60
+estado: parcial
+completude: 55
+dono: ARQ
+prioridade: P1
+---
+
 # M60 Facturación y finanzas SaaS (L0): especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 55% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Invoice/line/credit_note (0039) FORCE RLS; preços placeholder no código; sem tela finance nem cobrança real. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não há tabela de assinatura nem de fatura SaaS no repo.
 Status de preparação: `bloqueado` (G-PLATFORM-ADMIN; G-TENANT para agregados; decisões D-1 a D-6).

@@ -35,13 +35,11 @@ contratos `packages/contracts` (Zod), PostgreSQL, Redis, MQTT. Marca única: **G
   es-CO.
 - **RLS (regra C, decisão #634):** toda policy nova já nasce
   `TO gestiaph_app`, nunca `TO public` — na migration SQL **e** em
-  `apps/api/src/db/schema.ts` (`pgPolicy(..., { to: "gestiaph_app" })`). Não
-  usar o helper `copropertyIsolation` (hoje emite `to: "public"`) para policy
-  nova até o #634 corrigi-lo. Exceção: policy owner/definer que compara
-  `current_user`/`relowner` nasce `TO gestiaph_owner`, com justificativa no
-  PR. Policies existentes `TO public` são varridas pelo #634 no slot dele;
-  nenhum PR novo espera a varredura para nascer certo, e PR que cria policy
-  cita esta conferência no corpo. Registro:
+  `apps/api/src/db/schema.ts` (`pgPolicy(..., { to: "gestiaph_app" })`; o
+  helper `copropertyIsolation` já emite `to: "gestiaph_app"` desde a
+  varredura do #634, migration 0108). Exceção: policy owner/definer que
+  compara `current_user`/`relowner` nasce `TO gestiaph_owner`, com
+  justificativa no PR. PR que cria policy cita esta conferência no corpo. Registro:
   [ADR-001](docs/architecture/adr/ADR-001-multi-tenant-rls.md).
 - **Fila de migrations:** um turno por vez, slot confirmado no journal antes
   de renumerar; migration fora do turno fica fora do journal até a vez dela.
@@ -61,6 +59,13 @@ contratos `packages/contracts` (Zod), PostgreSQL, Redis, MQTT. Marca única: **G
   `scripts/ai/route.sh` (ADR-052), nunca `omp`/`codex` direto; subagente
   Claude só quando o roteador sair com código 75 ou 1. Credenciais nunca vão
   para o repositório, prompts ou logs.
+
+## Banco de dados e migrations
+
+Fonte única: [docs/engineering/banco-de-dados/](docs/engineering/banco-de-dados/README.md).
+Próximo slot só da [fila viva](docs/engineering/banco-de-dados/fila-migrations.md);
+renumerar só no turno. Policy nova `TO gestiaph_app` (regra C acima).
+PR com migration atualiza a fila e o seed do módulo no mesmo PR.
 
 ## Depois de trabalhar (antes de abrir/atualizar o PR)
 

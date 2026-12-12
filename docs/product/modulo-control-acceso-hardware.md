@@ -101,7 +101,7 @@ App residente / Portería / Admin / Seguridad
  ZKTeco  Hikvision Dahua    HID      Suprema
  adapter  adapter   adapter  adapter   adapter
            │
-     (opcional) Agente edge INT-M25 + MQTT INT-M26 ↔ cloud
+     (opcional) Agente edge INT-EDGE + MQTT INT-MQTT ↔ cloud
 ```
 
 Detalle de ingeniería: [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md).
