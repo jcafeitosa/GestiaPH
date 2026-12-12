@@ -1,5 +1,5 @@
 {
-  "id": "f0532f30-4030-4dfb-a349-3a450df3f4af",
+  "id": "d82c2a33-3155-4894-bd2e-bce762bd1635",
   "prevId": "f67f931d-a204-44f4-9334-c1340d015711",
   "version": "7",
   "dialect": "postgresql",
@@ -105,7 +105,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"access_audit_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"access_audit_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -250,7 +250,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"announcement\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"announcement\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -375,7 +375,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"approval\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"approval\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -493,7 +493,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"approval_consumption\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"approval_consumption\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -575,7 +575,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"approval_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"approval_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -699,7 +699,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"bid_opening_approvals\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"bid_opening_approvals\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -774,7 +774,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_owner"
+            "public"
           ],
           "using": "current_user = 'gestiaph_owner'",
           "withCheck": "current_user = 'gestiaph_owner'"
@@ -935,7 +935,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"bid_openings\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"bid_openings\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1131,7 +1131,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"camera\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"camera\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1239,7 +1239,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"coefficient_value\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"coefficient_value\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1343,7 +1343,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"coefficient_version\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"coefficient_version\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1410,7 +1410,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"common_area\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"common_area\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1501,7 +1501,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"coproperties\".\"id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"coproperties\".\"id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1511,7 +1511,7 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator')"
         }
@@ -1622,7 +1622,7 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid or \"coproperty_management\".\"management_company_id\" = nullif(current_setting('app.management_company_id', true), '')::uuid"
         },
@@ -1640,7 +1640,7 @@
           "as": "PERMISSIVE",
           "for": "UPDATE",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"coproperty_management\".\"management_company_id\" = nullif(current_setting('app.management_company_id', true), '')::uuid",
           "withCheck": "\"coproperty_management\".\"management_company_id\" = nullif(current_setting('app.management_company_id', true), '')::uuid"
@@ -1650,7 +1650,7 @@
           "as": "PERMISSIVE",
           "for": "UPDATE",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1786,7 +1786,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_access_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_access_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -1891,7 +1891,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -2128,7 +2128,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_asset\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_asset\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -2262,7 +2262,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_download_grant\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_download_grant\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -2356,7 +2356,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_folder\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_folder\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -2528,7 +2528,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_publication\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_publication\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -2639,7 +2639,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_signature_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_signature_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -2850,7 +2850,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"document_version\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"document_version\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -3163,7 +3163,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"edge_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"edge_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -3379,7 +3379,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"edge_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"edge_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -3551,7 +3551,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"event_store\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"event_store\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -3813,7 +3813,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"fraud_assessment\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"fraud_assessment\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -3996,7 +3996,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"fraud_audit_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"fraud_audit_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -4118,7 +4118,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"fraud_council_consumption\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"fraud_council_consumption\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -4312,7 +4312,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"fraud_hold\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"fraud_hold\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -4495,7 +4495,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"intranet_post\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"intranet_post\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -4634,7 +4634,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"intranet_post_audit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"intranet_post_audit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -4740,7 +4740,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"management_companies\".\"id\" = nullif(current_setting('app.management_company_id', true), '')::uuid",
           "withCheck": "\"management_companies\".\"id\" = nullif(current_setting('app.management_company_id', true), '')::uuid"
@@ -4897,7 +4897,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"membership_invitation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"membership_invitation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5019,14 +5019,23 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "memberships_coproperty_user_unique": {
+          "name": "memberships_coproperty_user_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "user_id"
+          ]
+        }
+      },
       "policies": {
         "memberships_self_select": {
           "name": "memberships_self_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"memberships\".\"user_id\" = current_setting('app.user_id', true)"
         },
@@ -5035,7 +5044,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5127,7 +5136,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"obligation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"obligation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5182,6 +5191,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "staff_member_id": {
+          "name": "staff_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5211,6 +5226,21 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "oncall_contact_staff_member_fk": {
+          "name": "oncall_contact_staff_member_fk",
+          "tableFrom": "oncall_contact",
+          "tableTo": "staff_members",
+          "columnsFrom": [
+            "coproperty_id",
+            "staff_member_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5230,7 +5260,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"oncall_contact\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"oncall_contact\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5357,7 +5387,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"oncall_contact_audit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"oncall_contact_audit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5418,7 +5448,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"parcel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"parcel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5530,7 +5560,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5704,7 +5734,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"person\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"person\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -5769,7 +5799,7 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"platform_role_grant\".\"user_id\" = current_setting('app.user_id', true)"
         }
@@ -5923,7 +5953,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"poll\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"poll\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6027,7 +6057,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"poll_ballot\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"poll_ballot\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6123,7 +6153,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"poll_option\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"poll_option\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6210,7 +6240,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"poll_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"poll_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6301,7 +6331,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"pqrs\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"pqrs\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6371,7 +6401,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"processed_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"processed_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6475,7 +6505,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"push_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"push_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6574,7 +6604,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"recording_consent\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"recording_consent\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6720,7 +6750,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"reservation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"reservation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6791,7 +6821,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"sac_ticket\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"sac_ticket\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6923,7 +6953,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"security_alert\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"security_alert\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -6999,7 +7029,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"security_incident\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"security_incident\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -7166,7 +7196,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"space_node\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"space_node\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -7188,6 +7218,725 @@
         "space_node_name_check": {
           "name": "space_node_name_check",
           "value": "char_length(btrim(\"space_node\".\"name\")) between 1 and 200"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.staff_assignments": {
+      "name": "staff_assignments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "staff_id": {
+          "name": "staff_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_code": {
+          "name": "team_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role_code": {
+          "name": "role_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supervisor_staff_id": {
+          "name": "supervisor_staff_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_to": {
+          "name": "valid_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "staff_assignment_open_role_uq": {
+          "name": "staff_assignment_open_role_uq",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "staff_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "role_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"staff_assignments\".\"valid_to\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "staff_assignment_coproperty_staff_valid_idx": {
+          "name": "staff_assignment_coproperty_staff_valid_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "staff_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "valid_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "staff_assignments_coproperty_id_coproperties_id_fk": {
+          "name": "staff_assignments_coproperty_id_coproperties_id_fk",
+          "tableFrom": "staff_assignments",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "staff_assignment_staff_fk": {
+          "name": "staff_assignment_staff_fk",
+          "tableFrom": "staff_assignments",
+          "tableTo": "staff_members",
+          "columnsFrom": [
+            "coproperty_id",
+            "staff_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "staff_assignment_supervisor_fk": {
+          "name": "staff_assignment_supervisor_fk",
+          "tableFrom": "staff_assignments",
+          "tableTo": "staff_members",
+          "columnsFrom": [
+            "coproperty_id",
+            "supervisor_staff_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "staff_assignment_role_fk": {
+          "name": "staff_assignment_role_fk",
+          "tableFrom": "staff_assignments",
+          "tableTo": "staff_role_catalog",
+          "columnsFrom": [
+            "coproperty_id",
+            "role_code",
+            "team_code"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "role_code",
+            "team_code"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "staff_assignment_tenant_isolation": {
+          "name": "staff_assignment_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"staff_assignments\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"staff_assignments\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "staff_assignment_status_check": {
+          "name": "staff_assignment_status_check",
+          "value": "\"staff_assignments\".\"status\" in ('active', 'suspended', 'revoked')"
+        },
+        "staff_assignment_dates_check": {
+          "name": "staff_assignment_dates_check",
+          "value": "\"staff_assignments\".\"valid_to\" is null or \"staff_assignments\".\"valid_to\" >= \"staff_assignments\".\"valid_from\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.staff_change_log": {
+      "name": "staff_change_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "staff_id": {
+          "name": "staff_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "before": {
+          "name": "before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "after": {
+          "name": "after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "staff_change_log_coproperty_staff_created_idx": {
+          "name": "staff_change_log_coproperty_staff_created_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "staff_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "staff_change_log_coproperty_id_coproperties_id_fk": {
+          "name": "staff_change_log_coproperty_id_coproperties_id_fk",
+          "tableFrom": "staff_change_log",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "staff_change_log_tenant_isolation": {
+          "name": "staff_change_log_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"staff_change_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"staff_change_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "staff_change_log_action_check": {
+          "name": "staff_change_log_action_check",
+          "value": "\"staff_change_log\".\"action\" in ('create', 'assign', 'update_assignment', 'end_assignment')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.staff_members": {
+      "name": "staff_members",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employment": {
+          "name": "employment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'direct'"
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "document_type": {
+          "name": "document_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_ciphertext": {
+          "name": "document_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_blind_index": {
+          "name": "document_blind_index",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "staff_member_document_uq": {
+          "name": "staff_member_document_uq",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_blind_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"staff_members\".\"document_blind_index\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "staff_member_user_uq": {
+          "name": "staff_member_user_uq",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"staff_members\".\"user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "staff_members_coproperty_id_coproperties_id_fk": {
+          "name": "staff_members_coproperty_id_coproperties_id_fk",
+          "tableFrom": "staff_members",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "staff_members_user_id_user_id_fk": {
+          "name": "staff_members_user_id_user_id_fk",
+          "tableFrom": "staff_members",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "staff_member_membership_fk": {
+          "name": "staff_member_membership_fk",
+          "tableFrom": "staff_members",
+          "tableTo": "memberships",
+          "columnsFrom": [
+            "coproperty_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "staff_member_coproperty_id_unique": {
+          "name": "staff_member_coproperty_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "staff_member_tenant_isolation": {
+          "name": "staff_member_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"staff_members\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"staff_members\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "staff_member_employment_check": {
+          "name": "staff_member_employment_check",
+          "value": "\"staff_members\".\"employment\" = 'direct'"
+        },
+        "staff_member_document_type_check": {
+          "name": "staff_member_document_type_check",
+          "value": "\"staff_members\".\"document_type\" is null or \"staff_members\".\"document_type\" in ('CC', 'CE', 'PA', 'NIT', 'PEP', 'PPT')"
+        },
+        "staff_member_document_consistency_check": {
+          "name": "staff_member_document_consistency_check",
+          "value": "(\"staff_members\".\"document_type\" is null and \"staff_members\".\"document_ciphertext\" is null and \"staff_members\".\"document_blind_index\" is null)\n        or (\"staff_members\".\"document_type\" is not null and \"staff_members\".\"document_ciphertext\" is not null and \"staff_members\".\"document_blind_index\" is not null)"
+        },
+        "staff_member_name_check": {
+          "name": "staff_member_name_check",
+          "value": "char_length(btrim(\"staff_members\".\"full_name\")) between 1 and 200"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.staff_role_catalog": {
+      "name": "staff_role_catalog",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role_code": {
+          "name": "role_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_code": {
+          "name": "team_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_es": {
+          "name": "name_es",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "staff_role_catalog_coproperty_id_coproperties_id_fk": {
+          "name": "staff_role_catalog_coproperty_id_coproperties_id_fk",
+          "tableFrom": "staff_role_catalog",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "staff_role_catalog_team_fk": {
+          "name": "staff_role_catalog_team_fk",
+          "tableFrom": "staff_role_catalog",
+          "tableTo": "staff_teams",
+          "columnsFrom": [
+            "coproperty_id",
+            "team_code"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "team_code"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "staff_role_catalog_role_unique": {
+          "name": "staff_role_catalog_role_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "role_code"
+          ]
+        },
+        "staff_role_catalog_role_team_unique": {
+          "name": "staff_role_catalog_role_team_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "role_code",
+            "team_code"
+          ]
+        }
+      },
+      "policies": {
+        "staff_role_catalog_tenant_isolation": {
+          "name": "staff_role_catalog_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"staff_role_catalog\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"staff_role_catalog\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.staff_teams": {
+      "name": "staff_teams",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_code": {
+          "name": "team_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_es": {
+          "name": "name_es",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "staff_teams_coproperty_id_coproperties_id_fk": {
+          "name": "staff_teams_coproperty_id_coproperties_id_fk",
+          "tableFrom": "staff_teams",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "staff_team_code_unique": {
+          "name": "staff_team_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "team_code"
+          ]
+        }
+      },
+      "policies": {
+        "staff_team_tenant_isolation": {
+          "name": "staff_team_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"staff_teams\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"staff_teams\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "staff_team_code_check": {
+          "name": "staff_team_code_check",
+          "value": "\"staff_teams\".\"team_code\" in ('operativo', 'administrativo_conjunto')"
         }
       },
       "isRLSEnabled": true
@@ -7373,7 +8122,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"unit_membership\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"unit_membership\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -7530,7 +8279,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"unit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"unit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -7625,7 +8374,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"vendor_accounts\".\"auth_user_id\" = current_setting('app.user_id', true)",
           "withCheck": "\"vendor_accounts\".\"auth_user_id\" = current_setting('app.user_id', true)"
@@ -7717,7 +8466,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"vendor_bid_integrity_alerts\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"vendor_bid_integrity_alerts\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -7932,7 +8681,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"vendor_bids\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"vendor_bids\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -7942,7 +8691,7 @@
           "as": "RESTRICTIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "exists (select 1 from \"bid_openings\" as o where o.bid_id = \"vendor_bids\".\"id\") or \"vendor_bid_countersignable\"(\"vendor_bids\".\"coproperty_id\", \"vendor_bids\".\"id\", (select i.\"closes_at\" from \"vendor_invitations\" as i where i.\"id\" = \"vendor_bids\".\"invitation_id\"))"
         }
@@ -8111,7 +8860,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"vendor_invitations\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"vendor_invitations\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -8121,7 +8870,7 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"vendor_invitations\".\"token_hash\" = nullif(current_setting('app.vendor_invitation_token_hash', true), '')"
         }
@@ -8176,7 +8925,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -8274,7 +9023,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -8353,7 +9102,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"walkie_channel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"walkie_channel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -8477,7 +9226,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"wifi_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"wifi_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -8659,7 +9408,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"wifi_event_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"wifi_event_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -8794,7 +9543,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"wifi_nas_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"wifi_nas_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
@@ -8974,7 +9723,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_app"
+            "public"
           ],
           "using": "\"work_task\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"work_task\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
