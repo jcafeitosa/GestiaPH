@@ -187,6 +187,14 @@ import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
 import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
+import {
+  handleDecideWorkerAuthorization,
+  handleListWorkerAuthorizations,
+  handleRequestWorkerAuthorization,
+  handleRevokeWorkerAuthorization,
+  handleWorkerCheck,
+  handleWorkerGate,
+} from "./modules/operations/worker-authorization-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -230,6 +238,7 @@ const ROUTE_LIST = {
     workforceTasks: "GET /v1/workforce/tasks",
     workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
     securityIncidents: "GET|POST /v1/security/incidents",
+    workerAuthorizations: "GET|POST /v1/worker-authorizations, POST /v1/worker-authorizations/:id/approve|reject|revoke, POST /v1/porteria/worker-check|worker-entries|worker-exits|worker-overrides",
   },
   access: {
     doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
@@ -508,6 +517,22 @@ export function createApp() {
     .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleUpdatePost(request, params.id)),
     )
+    // M72 trabajadores por unidad: residente pide, administración decide, portería valida y registra.
+    .post("/v1/worker-authorizations", async ({ request }) => handleRequestWorkerAuthorization(request))
+    .get("/v1/worker-authorizations", async ({ request }) => handleListWorkerAuthorizations(request))
+    .post("/v1/worker-authorizations/:id/approve", async ({ request, params }) =>
+      handleDecideWorkerAuthorization(request, params.id, "approved"),
+    )
+    .post("/v1/worker-authorizations/:id/reject", async ({ request, params }) =>
+      handleDecideWorkerAuthorization(request, params.id, "rejected"),
+    )
+    .post("/v1/worker-authorizations/:id/revoke", async ({ request, params }) =>
+      handleRevokeWorkerAuthorization(request, params.id),
+    )
+    .post("/v1/porteria/worker-check", async ({ request }) => handleWorkerCheck(request))
+    .post("/v1/porteria/worker-entries", async ({ request }) => handleWorkerGate(request, "entry"))
+    .post("/v1/porteria/worker-exits", async ({ request }) => handleWorkerGate(request, "exit"))
+    .post("/v1/porteria/worker-overrides", async ({ request }) => handleWorkerGate(request, "override"))
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )

@@ -10,6 +10,7 @@ import {
   integer,
   pgSequence,
   numeric,
+  smallint,
   pgPolicy,
   pgTable,
   primaryKey,
@@ -1925,5 +1926,174 @@ export const accessCodes = pgTable(
     check("access_codes_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
     check("access_codes_expiry_check", sql`${t.expiresAt} > ${t.createdAt}`),
     copropertyIsolation("access_codes_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M72 trabajadores por unidad (migración 0086). Documento cifrado + blind index; el log de accesos es append-only.
+// Spec: docs/specs/propostas/M72-trabajadores-por-unidad.md §4. Privacidad: docs/seguranca/revisao-privacidade-m3-porteria.md.
+export const workerSettings = pgTable(
+  "coproperty_worker_settings",
+  {
+    copropertyId: uuid("coproperty_id")
+      .primaryKey()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    approvalMode: text("approval_mode").notNull(),
+    maxValidityDays: integer("max_validity_days").notNull(),
+    exitGraceMinutes: integer("exit_grace_minutes").notNull(),
+    timezone: text("timezone").notNull().default("America/Bogota"),
+  },
+  (t) => [
+    check("coproperty_worker_settings_approval_mode_check", sql`${t.approvalMode} in ('auto', 'admin')`),
+    check("coproperty_worker_settings_max_validity_check", sql`${t.maxValidityDays} between 1 and 365`),
+    check("coproperty_worker_settings_grace_check", sql`${t.exitGraceMinutes} between 0 and 720`),
+    check("coproperty_worker_settings_timezone_check", sql`${t.timezone} = 'America/Bogota'`),
+    copropertyIsolation("coproperty_worker_settings_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const worker = pgTable(
+  "worker",
+  {
+    id: uuid("id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    documentType: text("document_type").notNull(),
+    /** HMAC-SHA256 blind index of the normalized number, keyed per coproperty. Never the clear number. */
+    documentLookupKey: text("document_lookup_key").notNull(),
+    /** "<key_id>:<base64(iv || tag || ciphertext)>", AES-256-GCM, AAD = coproperty_id + id + column. */
+    documentEnc: text("document_enc").notNull(),
+    /** Master key id that sealed documentEnc (the same id is inside the sealed value). Rotation: see keyring. */
+    keyId: text("key_id").notNull(),
+    firstName: text("first_name").notNull(),
+    secondName: text("second_name"),
+    firstSurname: text("first_surname").notNull(),
+    secondSurname: text("second_surname"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    unique("worker_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("worker_document_lookup_unique").on(t.copropertyId, t.documentLookupKey),
+    check("worker_document_type_check", sql`${t.documentType} in ('CC', 'CE', 'PA')`),
+    check("worker_lookup_key_check", sql`char_length(${t.documentLookupKey}) = 64`),
+    check("worker_key_id_check", sql`${t.keyId} ~ '^[a-z0-9]{1,16}$'`),
+    check("worker_first_name_check", sql`char_length(${t.firstName}) between 1 and 60`),
+    check("worker_first_surname_check", sql`char_length(${t.firstSurname}) between 1 and 60`),
+    copropertyIsolation("worker_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const workerAuthorization = pgTable(
+  "worker_authorization",
+  {
+    id: uuid("id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    unitId: uuid("unit_id").notNull(),
+    workerId: uuid("worker_id").notNull(),
+    requestedByUserId: text("requested_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    serviceType: text("service_type").notNull(),
+    validFrom: date("valid_from", { mode: "string" }).notNull(),
+    validTo: date("valid_to", { mode: "string" }).notNull(),
+    weekdays: smallint("weekdays").notNull(),
+    windowStart: smallint("window_start").notNull(),
+    windowEnd: smallint("window_end").notNull(),
+    approvalMode: text("approval_mode").notNull(),
+    status: text("status").notNull(),
+    supplierId: text("supplier_id"),
+    notes: text("notes"),
+    decidedBy: text("decided_by").references(() => user.id, { onDelete: "restrict" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    revokedBy: text("revoked_by").references(() => user.id, { onDelete: "restrict" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokeReason: text("revoke_reason"),
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    unique("worker_authorization_id_coproperty_unique").on(t.id, t.copropertyId),
+    foreignKey({
+      name: "worker_authorization_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    foreignKey({
+      name: "worker_authorization_worker_fk",
+      columns: [t.workerId, t.copropertyId],
+      foreignColumns: [worker.id, worker.copropertyId],
+    }),
+    check(
+      "worker_authorization_service_type_check",
+      sql`${t.serviceType} in ('domestica', 'obrero_reforma', 'tecnico', 'cuidador', 'profesor', 'otro')`,
+    ),
+    check("worker_authorization_period_check", sql`${t.validTo} >= ${t.validFrom}`),
+    check("worker_authorization_weekdays_check", sql`${t.weekdays} between 1 and 127`),
+    check(
+      "worker_authorization_window_check",
+      sql`${t.windowStart} between 0 and 1439 and ${t.windowEnd} between 0 and 1439 and ${t.windowStart} <> ${t.windowEnd}`,
+    ),
+    check("worker_authorization_approval_mode_check", sql`${t.approvalMode} in ('auto', 'admin')`),
+    check(
+      "worker_authorization_status_check",
+      sql`${t.status} in ('requested', 'approved', 'rejected', 'revoked', 'expired')`,
+    ),
+    check(
+      "worker_authorization_decided_check",
+      sql`${t.status} not in ('approved', 'rejected') or ${t.decidedAt} is not null`,
+    ),
+    check("worker_authorization_revoked_check", sql`${t.status} <> 'revoked' or ${t.revokedAt} is not null`),
+    check("worker_authorization_version_check", sql`${t.version} >= 1`),
+    uniqueIndex("worker_authorization_one_active_idx")
+      .on(t.copropertyId, t.workerId, t.unitId)
+      .where(sql`${t.status} in ('requested', 'approved')`),
+    index("worker_authorization_unit_idx").on(t.copropertyId, t.unitId),
+    index("worker_authorization_worker_idx").on(t.copropertyId, t.workerId),
+    copropertyIsolation("worker_authorization_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const workerAccessEvent = pgTable(
+  "worker_access_event",
+  {
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
+    id: uuid("id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    authorizationId: uuid("authorization_id").notNull(),
+    workerId: uuid("worker_id").notNull(),
+    kind: text("kind").notNull(),
+    reason: text("reason"),
+    reader: text("reader"),
+    clientEventId: text("client_event_id"),
+    recordedBy: text("recorded_by"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    unique("worker_access_event_seq_unique").on(t.seq),
+    unique("worker_access_event_client_unique").on(t.copropertyId, t.clientEventId),
+    foreignKey({
+      name: "worker_access_event_authorization_fk",
+      columns: [t.authorizationId, t.copropertyId],
+      foreignColumns: [workerAuthorization.id, workerAuthorization.copropertyId],
+    }),
+    foreignKey({
+      name: "worker_access_event_worker_fk",
+      columns: [t.workerId, t.copropertyId],
+      foreignColumns: [worker.id, worker.copropertyId],
+    }),
+    check("worker_access_event_kind_check", sql`${t.kind} in ('entry', 'exit', 'denied', 'override')`),
+    check(
+      "worker_access_event_reader_check",
+      sql`${t.reader} is null or ${t.reader} in ('pdf417_cedula', 'mrz_td1', 'manual')`,
+    ),
+    index("worker_access_event_authorization_idx").on(t.copropertyId, t.authorizationId, t.seq),
+    copropertyIsolation("worker_access_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

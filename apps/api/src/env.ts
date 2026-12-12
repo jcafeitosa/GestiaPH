@@ -22,6 +22,7 @@
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
+// WORKER_DOC_MASTER_KEY (unset: M72 worker routes answer 503) -> modules/operations/worker-authorization-keys.ts
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -238,6 +239,10 @@ export const env = {
       PORTERIA_DOC_MASTER_KEY: process.env.PORTERIA_DOC_MASTER_KEY,
       WORKER_DOC_MASTER_KEY: process.env.WORKER_DOC_MASTER_KEY,
     };
+  },
+  /** M72 master key (32+ chars): derives the per-tenant document key and blind-index pepper. Unset = worker routes 503. */
+  get WORKER() {
+    return { WORKER_DOC_MASTER_KEY: process.env.WORKER_DOC_MASTER_KEY };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
   get WOMPI() {
