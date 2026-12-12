@@ -124,6 +124,14 @@ atrás de `EmailSender`), janela de contato isolada (`apps/api/src/comms/contact
 **Zero** WhatsApp/Baileys em código, zero FCM/APNs, sem preferências/templates/
 fila/registro de entrega. Daí 25%: canais soltos corretos, serviço inexistente.
 
+**Delta integração (2026-12-12):** primeira fatia do intake sem migration
+(`apps/api/src/events/notification-consumer.ts`): `communications.notice.published.v1`
+e `poll.poll.published/closed.v1` → Web Push, audiência por papel/unidade,
+janela de contato (crisis physical_safety bypassa), idempotência em
+`processed_event`, corpo push genérico es-CO sem título/corpo do aviso.
+Limites honestos: audiência `torre` não resolve (unit sem coluna de torre),
+sem preferências/templates/fila — isso continua no M74-1 com migration.
+
 ## 10. Testes
 
 T-1 opt-out bloqueia envio em todos os canais; T-2 dedupe_key repetida não duplica;

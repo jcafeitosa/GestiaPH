@@ -10,3 +10,5 @@ Specs de desenho que atravessam módulos (blueprint, SAC, cobrança, pessoas, op
 ## Temas publicados
 
 - [Blueprint completo e decisões D1–D21](2026-12/blueprint/README.md)
+- [SAC como canal único (D21)](2026-12/sac/README.md)
+- [Dashboards por contexto e papel](2026-12/dashboards/README.md)
