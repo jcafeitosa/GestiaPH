@@ -51,14 +51,6 @@ como dueño. Las tablas siguen siendo del superusuario.
 
 ## Testes locais: relay (`TEST_RELAY_DATABASE_URL`)
 
-Sem a senha do relay, a suíte da API falha em quatro testes de `outbox relay functions (0091, Postgres)` com `RELAY_DATABASE_URL is not set`. Sob `bun test`, o cliente do relay lê `TEST_RELAY_DATABASE_URL` (`apps/api/src/db/client.ts:38`). A CI faz isso sozinha: gera a senha e exporta a URL.
+`bun run test:api:db` sobe um cluster PostgreSQL Compose descartável, cria o role `gestiaph_relay` somente nesse cluster com uma senha aleatória por execução e remove o volume no encerramento. O role existe apenas para a suíte de teste; nenhum cluster compartilhado é alterado. A conexão do relay aponta para `gestiaph_test` nesse mesmo cluster temporário.
 
-Para rodar localmente, uma vez por base de teste, como superusuário:
-
-```sh
-psql -v ON_ERROR_STOP=1 -v owner_password="$OWNER_PW" -v api_password="$API_PW" \
-  -v relay_password="$RELAY_PW" -d gestiaph_test -f infra/postgres/sql/owner-bootstrap.sql
-export TEST_RELAY_DATABASE_URL="postgres://gestiaph_relay:$RELAY_PW@127.0.0.1:5432/gestiaph_test"
-```
-
-A senha do relay é de teste e não deve ir para o repositório. Sem `relay_password` o bootstrap cria o role como `NOLOGIN`, e os quatro testes continuam falhando. O bootstrap cria o role, então não é preciso criá-lo à mão. Só falta a senha.
+O script também resolve o container e a porta publicados pelo mesmo projeto Compose, evitando misturar instâncias entre `docker exec` e os clientes da API. Não reutilize nem pré-provisione `gestiaph_relay` em desenvolvimento ou produção para executar a suíte.

@@ -99,6 +99,20 @@ export function recordRequest(
   return accessLogLine({ method: request.method, route: label, status, durationMs, requestId });
 }
 
+const requestIds = new WeakMap<Request, string>();
+
+/** The id assigned once per request (see `assignRequestId`). Falls back to a fresh id for a request never assigned. */
+export function requestIdOf(request: Request): string {
+  return requestIds.get(request) ?? requestIdFrom(request.headers.get("x-request-id"));
+}
+
+/** Assigns the request id at the start of the request, so logs, error bodies and the response header share it. */
+export function assignRequestId(request: Request): string {
+  const id = requestIdFrom(request.headers.get("x-request-id"));
+  requestIds.set(request, id);
+  return id;
+}
+
 /** Client request ids are accepted only when they are short and plain; anything else gets a fresh UUID. */
 export function requestIdFrom(header: string | null | undefined): string {
   if (header && /^[A-Za-z0-9-]{8,64}$/.test(header)) return header;

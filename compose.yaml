@@ -25,7 +25,7 @@ services:
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
       - ./infra/postgres/sql:/opt/gestiaph/sql:ro
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
@@ -96,6 +96,9 @@ services:
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${WEB_PORT:-8080}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      STAFF_PII_KEY: ${STAFF_PII_KEY:-}
+      STAFF_PII_INDEX_KEY: ${STAFF_PII_INDEX_KEY:-}
+      STAFF_PII_ALLOW_DEV_KEY: ${STAFF_PII_ALLOW_DEV_KEY:-0}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
       MARKETING_ORIGIN: ${MARKETING_ORIGIN:-http://localhost:4321}
