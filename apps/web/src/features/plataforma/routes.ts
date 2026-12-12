@@ -1,4 +1,4 @@
-import { Headset } from "lucide-react";
+import { Headset, Receipt, TrendingUp, Users } from "lucide-react";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
 import type { FeatureRoute } from "../types.ts";
 
@@ -13,6 +13,42 @@ export const routes: FeatureRoute[] = [
       icon: Headset,
       roles: ["platform_operator"],
       order: 1,
+    },
+  },
+  {
+    path: "/plataforma/clientes",
+    load: () => import("./pages/ClientsPage.tsx"),
+    access: "app",
+    nav: {
+      group: "plataforma",
+      label: plataformaEs.clients.title,
+      icon: Users,
+      roles: ["platform_operator", "platform_support", "platform_finance", "platform_compliance"],
+      order: 2,
+    },
+  },
+  {
+    path: "/plataforma/facturacion",
+    load: () => import("./pages/BillingPage.tsx"),
+    access: "app",
+    nav: {
+      group: "plataforma",
+      label: plataformaEs.billing.title,
+      icon: Receipt,
+      roles: ["platform_finance", "platform_operator", "platform_compliance"],
+      order: 3,
+    },
+  },
+  {
+    path: "/plataforma/ventas",
+    load: () => import("./pages/SalesPage.tsx"),
+    access: "app",
+    nav: {
+      group: "plataforma",
+      label: plataformaEs.sales.title,
+      icon: TrendingUp,
+      roles: ["platform_sales", "platform_operator", "platform_finance"],
+      order: 4,
     },
   },
 ];

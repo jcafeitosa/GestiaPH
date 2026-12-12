@@ -11,8 +11,6 @@ bun run graphify:index
 bun run graphify:check
 ```
 
-O setup instala também os extras de parser SQL e Terraform do Graphify, pois ambos os tipos de arquivo existem neste monorepo.
-
 ## Consultas (CLI)
 
 ```bash
