@@ -1,6 +1,6 @@
 ---
-journal_head: 0108
-proximo_slot: 0109
+journal_head: 0109
+proximo_slot: 0110
 atualizado_em: 2026-12-12
 status: accepted
 owner: Banco de dados C
@@ -13,9 +13,9 @@ a fila mora no repo, revisável, e quem mergeia migration a atualiza no
 mesmo PR. Brain/guards apontam para cá; ninguém mantém cópia.
 
 Conferido em 2026-12-12 contra `apps/api/db/migrations/meta/_journal.json`
-da `main` (`e7e48f63`): head `0108_fix_rls_policies_to_app_role`, próximo
-slot **0109**. Os turnos 0106–0108 já mergearam (recortes #698/#700/#701
-dos PRs originais #514/#659/#634). Quem mergeia atualiza
+da `main`: head `0109_m34_audit_log`, próximo slot **0110**. Os turnos
+0106–0109 já mergearam (recortes #698/#700/#701 e o recorte do #597 dos
+PRs originais #514/#659/#634/#597). Quem mergeia atualiza
 `journal_head`/`proximo_slot` e a linha do seu PR no mesmo PR.
 
 | Slot | PR | Migration | Estado em 2026-12-12 | Bloqueio |
@@ -23,15 +23,15 @@ dos PRs originais #514/#659/#634). Quem mergeia atualiza
 | 0106 | #698 (recorte do #514) | M39 time entries | **mergeado** | — |
 | 0107 | #700 (recorte do #659) | unit_type → catálogo unit_kind | **mergeado** | — |
 | 0108 | #701 (recorte do #634) | varredura `TO public` → `gestiaph_app` | **mergeado** | — |
-| 0109 | #597 | M34 audit_log append-only (P0) | próximo da fila, aguardando turno | revisão Segurança C no turno; renumerar/regenerar snapshot só no turno |
-| — | #583 | M24 vendors/contracts | na fila após #597, sem slot fechado | renumerar só no turno |
+| 0109 | recorte do #597 | M34 audit_log append-only (P0) | **mergeado** (revisão Segurança C no turno: regra C, append-only, residual R-2 registrado na migration) | — |
+| 0110 | #583 | M24 vendors/contracts | próximo da fila, aguardando turno | renumerar/regenerar snapshot só no turno; recorte sobre a main (dirty) |
 | — | #466/#467 | M23 patrimonio / M26 seguros | na fila após #583, sem slot fechado | recortes sobre a main; renumerar só no turno |
 | — | #595 | M13 numeração DIAN | na fila após #466/#467, sem slot fechado | revisão sênior (numeração fiscal) antes do turno |
 | — | #243/#244/#348 | M18 mudanzas / M19 LLM / M42 Agent OS | na fila após #595, sem slot fechado | fronteira M19×M42 antes do turno |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
-Ordem dos próximos turnos (inventário 2026-12-12): #597 → #583 →
-#466/#467 → #595 → #243/#244/#348. Só o próximo slot (0109) está
+Ordem dos próximos turnos (inventário 2026-12-12): #583 →
+#466/#467 → #595 → #243/#244/#348. Só o próximo slot (0110) está
 confirmado; os demais números nascem no turno (regra 1), nunca por reserva.
 
 ## Regras da fila
