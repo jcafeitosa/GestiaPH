@@ -27,10 +27,9 @@ import {
   changeWorkTaskStatus,
   createPqrs,
   createTaskFromPqrs,
-  ensureAssigneeMembersOfA,
   listWorkTasks,
-  resetOperationsFixtures,
 } from "./store.ts";
+import { ensureAssigneeMembersOfA, resetOperationsFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 if (!DB_TESTS && (process.env.CI !== undefined || process.env.REQUIRE_DB !== undefined)) {
