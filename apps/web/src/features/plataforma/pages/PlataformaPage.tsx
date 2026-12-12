@@ -1,12 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Building2, ShieldCheck, Users } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { ApiError, errorMessage } from "@/api/client.ts";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog.tsx";
 import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
 import { FormField } from "@/components/app/FormField.tsx";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid.tsx";
+import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
@@ -115,25 +115,30 @@ export default function PlataformaPage() {
         <StateMessage variant="error" error={list.error} />
       ) : (
         <>
-          <KpiGrid>
-            <KpiCard
-              label={t.kpi.coproperties}
-              value={rows ? rows.length : "—"}
-              icon={Building2}
-            />
-            <KpiCard
-              label={t.kpi.administradoras}
-              value={rows ? new Set(rows.map((row) => row.management_company_id)).size : "—"}
-              hint={t.kpi.administradorasHint}
-              icon={Users}
-            />
-            <KpiCard
-              label={t.kpi.sesiones}
-              value={sessionsThisVisit}
-              hint={t.kpi.sesionesHint}
-              icon={ShieldCheck}
-            />
-          </KpiGrid>
+          <DashboardGrid>
+            <DashboardItem span={4}>
+              <StatCard
+                label={t.kpi.coproperties}
+                value={String(rows?.length ?? "—")}
+                loading={list.isPending}
+              />
+            </DashboardItem>
+            <DashboardItem span={4}>
+              <StatCard
+                label={t.kpi.administradoras}
+                value={String(rows ? new Set(rows.map((row) => row.management_company_id)).size : "—")}
+                hint={t.kpi.administradorasHint}
+                loading={list.isPending}
+              />
+            </DashboardItem>
+            <DashboardItem span={4}>
+              <StatCard
+                label={t.kpi.sesiones}
+                value={String(sessionsThisVisit)}
+                hint={t.kpi.sesionesHint}
+              />
+            </DashboardItem>
+          </DashboardGrid>
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <DataTable
