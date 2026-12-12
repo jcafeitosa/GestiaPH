@@ -66,7 +66,7 @@ Consultar doc del fabricante **antes** de codificar adaptadores; matriz de compa
 
 ## Frontend (público + SaaS)
 
-Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
+Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../archive/2026-12/programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
 
 | Stack | Papel | Documentação oficial | App |
 | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **LiveKit** | Servidor SFU WebRTC (ADR-028, licença Apache-2.0 verificada no repo oficial); SDK server `livekit-server-sdk` 2.20.2 (npm, verificado 2026-12-10); imagem `livekit/livekit-server:v1.13.11` (Docker Hub, snapshot 2026-10-26) | https://docs.livekit.io/ · https://github.com/livekit/livekit · https://docs.livekit.io/reference/server-sdk-js/ |
 | **Web Push (VAPID)** | Notificações push web/PWA, self-hosted, atrás de `PushProvider` (FCM e APNs depois); biblioteca `web-push` 4.0.0 (npm, verificado 2026-12-10) | https://github.com/web-push-libs/web-push · https://developer.mozilla.org/en-US/docs/Web/API/Push_API · RFC 8292 (VAPID): https://www.rfc-editor.org/rfc/rfc8292 |
 | **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
-| ~~WhatsApp Business Platform~~ | **Não usar (D6, Julio 2026-12-12):** canal WhatsApp é Baileys não oficial (ver linha Baileys abaixo e ADR-010), nunca API oficial/BSP | — |
+| **WhatsApp vía Baileys** (no oficial) | Mensajería conjunto — decisión D6 (Julio, 2026-12-12): nunca API oficial/BSP; detalle y versión fijada en la fila Baileys de «Bibliotecas previstas» | https://github.com/WhiskeySockets/Baileys · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
 | **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
 
 Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comunicaciones-whatsapp.md](integracion-comunicaciones-whatsapp.md).
