@@ -1,4 +1,15 @@
+---
+modulo: M21
+estado: parcial
+completude: 35
+dono: INT
+prioridade: P1
+---
+
 # M21 — Seguridad del conjunto (seguridad física y operativa)
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P1 · dono INT — [índice único de módulos](../../modulos/README.md). Incidentes (0013), alertas (0042), regras CCTV; rondas/check-points sem prova digital (ver D19 no índice). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **D19 (Julio, 2026-12-12) check-points de ronda:** QR é o padrão, NFC também vale; leitura só pelo app da plataforma (fora do app não conta como prova), offline, PIN sem email.
 
 Status de preparação: `bloqueado` (D-1 a D-11, D-16 a D-18 pendentes com CEO, CSO ou asesor; gates G-TENANT e G-HW-OEM `abierto` por D-O3(2); G-OPS e G-DPA-BIO abertos ou em progresso).
 Status de evidência: `parcial`. Incidentes persistidos em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `security_incident` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.

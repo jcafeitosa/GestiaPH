@@ -1,4 +1,14 @@
+---
+modulo: M12
+estado: parcial
+completude: 35
+dono: SD
+prioridade: P1
+---
+
 # M12 — IoT / MQTT (control de acceso hardware y eventos de dispositivos)
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Broker TLS+ACL, unlock enfileirado como evento, edge registry/pairing; sem publicar MQTT nem adaptadores OEM. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 **Estado de evidencia:** `parcial` (PR 1: broker y ACL en `infra/mqtt/`, ruta de apertura en `apps/api/src/access/`; sin tablas, adaptadores ni topics MQTT de acceso; ver §9).
 **Estado de preparación:** `bloqueado` (G-HW-OEM, G-TENANT y G-STAGING abiertos; D5 MQTT sin ratificación de ejecución).

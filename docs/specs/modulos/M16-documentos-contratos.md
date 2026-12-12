@@ -1,4 +1,14 @@
+---
+modulo: M16
+estado: parcial
+completude: 75
+dono: INT
+prioridade: P1
+---
+
 # M16 Documentos y contratos: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 75% · P1 · dono INT — [índice único de módulos](../../modulos/README.md). 8 tabelas (0098), 14 rotas, web admin+residente, S3; destrava M23/M26. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 

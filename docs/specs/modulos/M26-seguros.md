@@ -1,4 +1,14 @@
+---
+modulo: M26
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M26 Seguros y riesgos (pólizas, siniestros, renovaciones): spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhuma tabela/rota na main; draft #467 completo. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de M26 existe no repo; só aparece a obligation fixture `obl-001` com `area: SEGURO` (seção 9).
 Status de preparação: `bloqueado` (decisões D-1 a D-11 pendentes; D-2 comissão de corretagem e D-5 gate; Q-2 exigências legais com asesor; G-LEGAL-OPS e G-TENANT abertos).

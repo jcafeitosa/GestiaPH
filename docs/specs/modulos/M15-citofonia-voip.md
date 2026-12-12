@@ -1,4 +1,14 @@
+---
+modulo: M15
+estado: parcial
+completude: 45
+dono: INT
+prioridade: P2
+---
+
 # M15 Citofonía y VoIP: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 45% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). LiveKit token/walkie/gravação/webhook + página intercom (via M65); sem push de chamada (M74) nem app nativa. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não existe no repo nenhuma rota, tabela, contrato, evento, cliente WebRTC, discador ou integração de voz para citofonía. A única peça próxima é a listagem de visitantes de M3, que é `fixture` (ver seção 9).
 Status de preparação: `bloqueado`. Dono: CEO (D-1, D-2, D-3, D-7 a D-9, D-12, D-13, D-14 a D-20); asesor (D-4, D-6); gates da seção 2.

@@ -1,4 +1,14 @@
+---
+modulo: M19
+estado: planejado
+completude: 5
+dono: INT
+prioridade: P2
+---
+
 # M19 IA y canales: spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Só stub OpenBot MCP na main; LlmProvider/orçamento no draft #244. Fronteira com M42. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nenhum código de inbox, IA ou canal existe em `apps/` ou `packages/` (ver seção 9).
 Status de preparação: `bloqueado` (gates G-IA, G-LEGAL-WHATSAPP, G-TENANT, G-LEGAL-MKT abertos). Dono: CEO (D-1, D-2, D-5, D-6, D-9, D-10, D-14); asesor (D-3, D-4, D-11, D-13); ver seção 2.

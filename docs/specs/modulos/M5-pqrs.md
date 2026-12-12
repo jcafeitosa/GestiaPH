@@ -1,4 +1,14 @@
+---
+modulo: M5
+estado: parcial
+completude: 45
+dono: SD
+prioridade: P0
+---
+
 # M5 PQRS: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 45% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Radicar/listar/detalhe/status com radicado; sem solicitante, prazo/SLA, histórico ou resposta ao residente (draft #231). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem e radicação persistidas em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `pqrs` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (gates G-LEGAL-PQRS, G-TENANT, G-IA; decisões pendentes CEO: D-1, D-2, D-3, D-4, D-6, D-10, D-12, D-13, D-14; pendente asesor: D-5).

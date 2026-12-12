@@ -1,4 +1,14 @@
+---
+modulo: M30
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M30 Catálogo de parceiros (app residente): spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhum código. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não há tabela, rota, fixture ou teste de parceiros ou listings no repo (seção 9).
 Status de preparação: `bloqueado` (D-1 identidade do ID, D-2 comissão, D-7 pré-requisito M24; G-MARKETPLACE e G-ADS `abierto`).
