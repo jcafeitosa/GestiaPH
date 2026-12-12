@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROUTE_CATALOG } from "./catalog.ts";
+import { PATH_PARAMETER_DESCRIPTIONS, QUERY_PARAMETER_DESCRIPTIONS, TAG_DESCRIPTIONS } from "./descriptions.ts";
 import type { RouteAccess, RouteHeader, RouteMeta } from "./types.ts";
 
 // Builds the committed OpenAPI 3.1 document. The output depends only on the route catalog and the routes the app
@@ -7,7 +8,11 @@ import type { RouteAccess, RouteHeader, RouteMeta } from "./types.ts";
 
 export const OPENAPI_VERSION = "3.1.0";
 // Fixed on purpose: a release bump must not change the committed spec.
-export const SPEC_INFO = { title: "GestiaPH API", version: "1.0.0" } as const;
+export const SPEC_INFO = {
+  title: "GestiaPH API",
+  version: "1.0.0",
+  description: "HTTP API for GestiaPH coproperty management, platform operations, and integrations.",
+} as const;
 
 /** Anything with Elysia's handle(): the app under test or the generator's app. */
 export interface SpecSource {
@@ -147,14 +152,17 @@ function toSchema(schema: z.ZodType, io: "input" | "output"): JsonObject {
   return json;
 }
 
-function queryParameters(schema: z.ZodType): JsonObject[] {
+function queryParameters(schema: z.ZodType, routeKey: string): JsonObject[] {
   const json = toSchema(schema, "input");
   const properties = (json.properties ?? {}) as Record<string, JsonObject>;
   const required = new Set((json.required ?? []) as string[]);
   return Object.keys(properties)
     .sort()
     .map((name) => {
-      const { description, ...schema } = properties[name] ?? {};
+      const { description: schemaDescription, ...schema } = properties[name] ?? {};
+      const description = typeof schemaDescription === "string"
+        ? schemaDescription
+        : QUERY_PARAMETER_DESCRIPTIONS[routeKey]?.[name];
       return {
         name,
         in: "query",
@@ -182,6 +190,17 @@ function pathParamsFromPath(path: string): JsonObject[] {
     .map((segment) => ({ name: segment.slice(1), in: "path", required: true, schema: { type: "string" } }));
 }
 
+function describePathParameters(path: string, parameters: JsonObject[]): JsonObject[] {
+  if (parameters.length === 0) return parameters;
+  const segments = path.split("/");
+  return parameters.map((parameter) => {
+    if (typeof parameter.description === "string") return parameter;
+    const index = segments.indexOf(`:${parameter.name}`);
+    const description = index === -1 ? undefined : PATH_PARAMETER_DESCRIPTIONS[segments.slice(0, index + 1).join("/")];
+    return description === undefined ? parameter : { ...parameter, description };
+  });
+}
+
 /** Used only for catalog routes the Elysia plugin does not list (it skips every path that contains a dot). */
 function fallbackOperationId(method: string, path: string): string {
   const words = path.split(/[/:{}*.\-_]+/).filter((word) => word.length > 0);
@@ -197,7 +216,7 @@ function errorResponse(status: string): JsonObject {
   };
 }
 
-function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonObject[]): JsonObject {
+function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonObject[], routeKey: string): JsonObject {
   const isOpen = meta.access === "public" || meta.access === "delegated";
   const successStatus = String(meta.successStatus ?? 200);
 
@@ -229,7 +248,7 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
 
   const parameters = [
     ...pathParams,
-    ...(meta.query ? queryParameters(meta.query) : []),
+    ...(meta.query ? queryParameters(meta.query, routeKey) : []),
     ...headerParameters(meta.headers ?? []),
   ];
   const operation: JsonObject = {
@@ -311,7 +330,7 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
           : (baseOperation?.operationId ?? fallbackOperationId(httpMethod, path));
 
       paths[openApiPath] ??= {};
-      paths[openApiPath][httpMethod] = buildOperation(meta, operationId, pathParams);
+      paths[openApiPath][httpMethod] = buildOperation(meta, operationId, describePathParameters(path, pathParams), key);
     }
     tags.add(meta.tag);
   }
@@ -320,7 +339,10 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
     openapi: OPENAPI_VERSION,
     info: { ...SPEC_INFO },
     servers: [],
-    tags: [...tags].sort().map((name) => ({ name })),
+    tags: [...tags].sort().map((name) => {
+      const description = TAG_DESCRIPTIONS[name];
+      return typeof description === "string" ? { name, description } : { name };
+    }),
     paths,
     components: {
       securitySchemes: SECURITY_SCHEMES,
