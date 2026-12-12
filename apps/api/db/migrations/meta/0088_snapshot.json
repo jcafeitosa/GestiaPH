@@ -1,6 +1,6 @@
 {
-  "id": "c735cecf-c9ea-41aa-8645-3e85cdc3042e",
-  "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
+  "id": "4a03ae8c-f81e-4dad-8070-1a3524b8f7cf",
+  "prevId": "856d1802-fb9c-4f21-b3d1-288e1b615165",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -759,675 +759,6 @@
         "common_area_approval_mode_check": {
           "name": "common_area_approval_mode_check",
           "value": "\"common_area\".\"approval_mode\" in ('auto', 'manual')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.convivencia_case": {
-      "name": "convivencia_case",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "country_code": {
-          "name": "country_code",
-          "type": "char(2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "affected_unit_id": {
-          "name": "affected_unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin_ref": {
-          "name": "origin_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "type_code": {
-          "name": "type_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "descargos_business_days": {
-          "name": "descargos_business_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "appeal_business_days": {
-          "name": "appeal_business_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "opened_at": {
-          "name": "opened_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "convivencia_case_coproperty_id_coproperties_id_fk": {
-          "name": "convivencia_case_coproperty_id_coproperties_id_fk",
-          "tableFrom": "convivencia_case",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "convivencia_case_affected_unit_fk": {
-          "name": "convivencia_case_affected_unit_fk",
-          "tableFrom": "convivencia_case",
-          "tableTo": "unit",
-          "columnsFrom": [
-            "affected_unit_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id",
-            "coproperty_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "convivencia_case_pkey": {
-          "name": "convivencia_case_pkey",
-          "columns": [
-            "coproperty_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "convivencia_case_tenant_isolation": {
-          "name": "convivencia_case_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"convivencia_case\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"convivencia_case\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "convivencia_case_origin_check": {
-          "name": "convivencia_case_origin_check",
-          "value": "\"convivencia_case\".\"origin\" in ('pqrs', 'porteria', 'incidente', 'manual', 'reserva')"
-        },
-        "convivencia_case_origin_ref_check": {
-          "name": "convivencia_case_origin_ref_check",
-          "value": "\"convivencia_case\".\"origin\" <> 'pqrs' or \"convivencia_case\".\"origin_ref\" is not null"
-        },
-        "convivencia_case_status_check": {
-          "name": "convivencia_case_status_check",
-          "value": "\"convivencia_case\".\"status\" in ('reported', 'notified', 'committee_review', 'decided', 'appealed', 'closed')"
-        },
-        "convivencia_case_outcome_check": {
-          "name": "convivencia_case_outcome_check",
-          "value": "\"convivencia_case\".\"outcome\" is null or \"convivencia_case\".\"outcome\" in ('sanctioned', 'archived')"
-        },
-        "convivencia_case_outcome_closed_check": {
-          "name": "convivencia_case_outcome_closed_check",
-          "value": "(\"convivencia_case\".\"status\" = 'closed') = (\"convivencia_case\".\"outcome\" is not null)"
-        },
-        "convivencia_case_terms_check": {
-          "name": "convivencia_case_terms_check",
-          "value": "\"convivencia_case\".\"descargos_business_days\" >= 1 and \"convivencia_case\".\"appeal_business_days\" >= 1"
-        },
-        "convivencia_case_version_check": {
-          "name": "convivencia_case_version_check",
-          "value": "\"convivencia_case\".\"version\" >= 1"
-        },
-        "convivencia_case_type_check": {
-          "name": "convivencia_case_type_check",
-          "value": "length(btrim(\"convivencia_case\".\"type_code\")) > 0"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.convivencia_descargo": {
-      "name": "convivencia_descargo",
-      "schema": "",
-      "columns": {
-        "case_id": {
-          "name": "case_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "submitted_at": {
-          "name": "submitted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attachment_refs": {
-          "name": "attachment_refs",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "convivencia_descargo_case_fk": {
-          "name": "convivencia_descargo_case_fk",
-          "tableFrom": "convivencia_descargo",
-          "tableTo": "convivencia_case",
-          "columnsFrom": [
-            "coproperty_id",
-            "case_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "convivencia_descargo_pkey": {
-          "name": "convivencia_descargo_pkey",
-          "columns": [
-            "coproperty_id",
-            "case_id",
-            "seq"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "convivencia_descargo_tenant_isolation": {
-          "name": "convivencia_descargo_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"convivencia_descargo\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"convivencia_descargo\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "convivencia_descargo_seq_check": {
-          "name": "convivencia_descargo_seq_check",
-          "value": "\"convivencia_descargo\".\"seq\" >= 1"
-        },
-        "convivencia_descargo_text_check": {
-          "name": "convivencia_descargo_text_check",
-          "value": "length(btrim(\"convivencia_descargo\".\"text\")) > 0"
-        },
-        "convivencia_descargo_refs_check": {
-          "name": "convivencia_descargo_refs_check",
-          "value": "jsonb_typeof(\"convivencia_descargo\".\"attachment_refs\") = 'array'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.convivencia_event": {
-      "name": "convivencia_event",
-      "schema": "",
-      "columns": {
-        "case_id": {
-          "name": "case_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_status": {
-          "name": "from_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_status": {
-          "name": "to_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor_role": {
-          "name": "actor_role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurred_at": {
-          "name": "occurred_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "convivencia_event_case_fk": {
-          "name": "convivencia_event_case_fk",
-          "tableFrom": "convivencia_event",
-          "tableTo": "convivencia_case",
-          "columnsFrom": [
-            "coproperty_id",
-            "case_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "convivencia_event_pkey": {
-          "name": "convivencia_event_pkey",
-          "columns": [
-            "coproperty_id",
-            "case_id",
-            "seq"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "convivencia_event_tenant_isolation": {
-          "name": "convivencia_event_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"convivencia_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"convivencia_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "convivencia_event_seq_check": {
-          "name": "convivencia_event_seq_check",
-          "value": "\"convivencia_event\".\"seq\" >= 1"
-        },
-        "convivencia_event_action_check": {
-          "name": "convivencia_event_action_check",
-          "value": "\"convivencia_event\".\"action\" in ('open', 'notify', 'submit_descargos', 'record_committee', 'decide', 'appeal', 'resolve_appeal', 'close')"
-        },
-        "convivencia_event_from_status_check": {
-          "name": "convivencia_event_from_status_check",
-          "value": "\"convivencia_event\".\"from_status\" is null or \"convivencia_event\".\"from_status\" in ('reported', 'notified', 'committee_review', 'decided', 'appealed', 'closed')"
-        },
-        "convivencia_event_to_status_check": {
-          "name": "convivencia_event_to_status_check",
-          "value": "\"convivencia_event\".\"to_status\" in ('reported', 'notified', 'committee_review', 'decided', 'appealed', 'closed')"
-        },
-        "convivencia_event_actor_check": {
-          "name": "convivencia_event_actor_check",
-          "value": "\"convivencia_event\".\"actor_role\" in ('admin_ph', 'comite_miembro', 'comite_presidente', 'consejo', 'afectado', 'porteria')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.convivencia_hearing": {
-      "name": "convivencia_hearing",
-      "schema": "",
-      "columns": {
-        "case_id": {
-          "name": "case_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notice_delivered_at": {
-          "name": "notice_delivered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notice_facts": {
-          "name": "notice_facts",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notice_norm": {
-          "name": "notice_norm",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "descargos_deadline": {
-          "name": "descargos_deadline",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "committee_act_id": {
-          "name": "committee_act_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "committee_recorded_at": {
-          "name": "committee_recorded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "committee_recommendation": {
-          "name": "committee_recommendation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "appeal_filed_at": {
-          "name": "appeal_filed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "appeal_grounds": {
-          "name": "appeal_grounds",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "appeal_resolution": {
-          "name": "appeal_resolution",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "convivencia_hearing_case_fk": {
-          "name": "convivencia_hearing_case_fk",
-          "tableFrom": "convivencia_hearing",
-          "tableTo": "convivencia_case",
-          "columnsFrom": [
-            "coproperty_id",
-            "case_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "convivencia_hearing_pkey": {
-          "name": "convivencia_hearing_pkey",
-          "columns": [
-            "coproperty_id",
-            "case_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "convivencia_hearing_tenant_isolation": {
-          "name": "convivencia_hearing_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"convivencia_hearing\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"convivencia_hearing\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "convivencia_hearing_notice_check": {
-          "name": "convivencia_hearing_notice_check",
-          "value": "(\"convivencia_hearing\".\"notice_delivered_at\" is null) = (\"convivencia_hearing\".\"notice_facts\" is null) and (\"convivencia_hearing\".\"notice_delivered_at\" is null) = (\"convivencia_hearing\".\"notice_norm\" is null) and (\"convivencia_hearing\".\"notice_delivered_at\" is null) = (\"convivencia_hearing\".\"descargos_deadline\" is null)"
-        },
-        "convivencia_hearing_committee_check": {
-          "name": "convivencia_hearing_committee_check",
-          "value": "(\"convivencia_hearing\".\"committee_act_id\" is null) = (\"convivencia_hearing\".\"committee_recorded_at\" is null) and (\"convivencia_hearing\".\"committee_act_id\" is null) = (\"convivencia_hearing\".\"committee_recommendation\" is null)"
-        },
-        "convivencia_hearing_recommendation_check": {
-          "name": "convivencia_hearing_recommendation_check",
-          "value": "\"convivencia_hearing\".\"committee_recommendation\" is null or \"convivencia_hearing\".\"committee_recommendation\" in ('amonestacion', 'restriccion', 'multa', 'archive')"
-        },
-        "convivencia_hearing_appeal_check": {
-          "name": "convivencia_hearing_appeal_check",
-          "value": "(\"convivencia_hearing\".\"appeal_filed_at\" is null) = (\"convivencia_hearing\".\"appeal_grounds\" is null)"
-        },
-        "convivencia_hearing_resolution_check": {
-          "name": "convivencia_hearing_resolution_check",
-          "value": "\"convivencia_hearing\".\"appeal_resolution\" is null or \"convivencia_hearing\".\"appeal_resolution\" in ('confirm', 'revoke')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.convivencia_sanction": {
-      "name": "convivencia_sanction",
-      "schema": "",
-      "columns": {
-        "case_id": {
-          "name": "case_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "motivation": {
-          "name": "motivation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notice_delivered_at": {
-          "name": "notice_delivered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "appeal_deadline": {
-          "name": "appeal_deadline",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "asamblea_acta_id": {
-          "name": "asamblea_acta_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount_minor": {
-          "name": "amount_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "monthly_dues_minor": {
-          "name": "monthly_dues_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fine_cap_monthly_dues": {
-          "name": "fine_cap_monthly_dues",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "convivencia_sanction_case_fk": {
-          "name": "convivencia_sanction_case_fk",
-          "tableFrom": "convivencia_sanction",
-          "tableTo": "convivencia_case",
-          "columnsFrom": [
-            "coproperty_id",
-            "case_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "convivencia_sanction_pkey": {
-          "name": "convivencia_sanction_pkey",
-          "columns": [
-            "coproperty_id",
-            "case_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "convivencia_sanction_tenant_isolation": {
-          "name": "convivencia_sanction_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"convivencia_sanction\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"convivencia_sanction\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "convivencia_sanction_kind_check": {
-          "name": "convivencia_sanction_kind_check",
-          "value": "\"convivencia_sanction\".\"kind\" in ('amonestacion', 'restriccion', 'multa', 'archive')"
-        },
-        "convivencia_sanction_motivation_check": {
-          "name": "convivencia_sanction_motivation_check",
-          "value": "length(btrim(\"convivencia_sanction\".\"motivation\")) > 0"
-        },
-        "convivencia_sanction_notice_order_check": {
-          "name": "convivencia_sanction_notice_order_check",
-          "value": "\"convivencia_sanction\".\"notice_delivered_at\" <= \"convivencia_sanction\".\"decided_at\""
-        },
-        "convivencia_sanction_appeal_check": {
-          "name": "convivencia_sanction_appeal_check",
-          "value": "(\"convivencia_sanction\".\"kind\" = 'archive') = (\"convivencia_sanction\".\"appeal_deadline\" is null)"
-        },
-        "convivencia_sanction_fine_check": {
-          "name": "convivencia_sanction_fine_check",
-          "value": "\"convivencia_sanction\".\"kind\" <> 'multa' or (\n        \"convivencia_sanction\".\"asamblea_acta_id\" is not null\n        and length(btrim(\"convivencia_sanction\".\"asamblea_acta_id\")) > 0\n        and \"convivencia_sanction\".\"amount_minor\" > 0\n        and \"convivencia_sanction\".\"monthly_dues_minor\" > 0\n        and \"convivencia_sanction\".\"fine_cap_monthly_dues\" is not null\n        and \"convivencia_sanction\".\"fine_cap_monthly_dues\" >= 1\n        and \"convivencia_sanction\".\"amount_minor\" <= \"convivencia_sanction\".\"fine_cap_monthly_dues\"::bigint * \"convivencia_sanction\".\"monthly_dues_minor\"\n      )"
-        },
-        "convivencia_sanction_non_fine_check": {
-          "name": "convivencia_sanction_non_fine_check",
-          "value": "\"convivencia_sanction\".\"kind\" = 'multa' or (\"convivencia_sanction\".\"amount_minor\" is null and \"convivencia_sanction\".\"monthly_dues_minor\" is null and \"convivencia_sanction\".\"asamblea_acta_id\" is null)"
         }
       },
       "isRLSEnabled": true
@@ -2200,6 +1531,312 @@
         "event_store_type_check": {
           "name": "event_store_type_check",
           "value": "\"event_store\".\"type\" ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*\\.[a-z][a-z_]*\\.v[1-9][0-9]*$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.intranet_post": {
+      "name": "intranet_post",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'all'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "pinned": {
+          "name": "pinned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_user_id": {
+          "name": "author_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "intranet_post_feed_idx": {
+          "name": "intranet_post_feed_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "pinned",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "published_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "intranet_post_coproperty_id_coproperties_id_fk": {
+          "name": "intranet_post_coproperty_id_coproperties_id_fk",
+          "tableFrom": "intranet_post",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "intranet_post_tenant_isolation": {
+          "name": "intranet_post_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"intranet_post\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"intranet_post\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "intranet_post_kind_check": {
+          "name": "intranet_post_kind_check",
+          "value": "\"intranet_post\".\"kind\" in ('news', 'notice', 'utility')"
+        },
+        "intranet_post_audience_check": {
+          "name": "intranet_post_audience_check",
+          "value": "\"intranet_post\".\"audience\" in ('all', 'owners')"
+        },
+        "intranet_post_status_check": {
+          "name": "intranet_post_status_check",
+          "value": "\"intranet_post\".\"status\" in ('draft', 'published', 'archived')"
+        },
+        "intranet_post_title_check": {
+          "name": "intranet_post_title_check",
+          "value": "char_length(btrim(\"intranet_post\".\"title\")) between 1 and 200"
+        },
+        "intranet_post_body_check": {
+          "name": "intranet_post_body_check",
+          "value": "char_length(btrim(\"intranet_post\".\"body\")) between 1 and 20000"
+        },
+        "intranet_post_published_check": {
+          "name": "intranet_post_published_check",
+          "value": "(\"intranet_post\".\"status\" = 'published') = (\"intranet_post\".\"published_at\" is not null) or \"intranet_post\".\"status\" = 'archived'"
+        },
+        "intranet_post_expiry_check": {
+          "name": "intranet_post_expiry_check",
+          "value": "\"intranet_post\".\"expires_at\" is null or \"intranet_post\".\"published_at\" is null or \"intranet_post\".\"expires_at\" > \"intranet_post\".\"published_at\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.intranet_post_audit": {
+      "name": "intranet_post_audit",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "post_id": {
+          "name": "post_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "before": {
+          "name": "before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "after": {
+          "name": "after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "intranet_post_audit_coproperty_occurred_idx": {
+          "name": "intranet_post_audit_coproperty_occurred_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "intranet_post_audit_coproperty_id_coproperties_id_fk": {
+          "name": "intranet_post_audit_coproperty_id_coproperties_id_fk",
+          "tableFrom": "intranet_post_audit",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "intranet_post_audit_tenant_isolation": {
+          "name": "intranet_post_audit_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"intranet_post_audit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"intranet_post_audit\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "intranet_post_audit_action_check": {
+          "name": "intranet_post_audit_action_check",
+          "value": "\"intranet_post_audit\".\"action\" in ('create', 'update', 'publish', 'archive')"
         }
       },
       "isRLSEnabled": true
@@ -3194,6 +2831,443 @@
       },
       "isRLSEnabled": true
     },
+    "public.poll": {
+      "name": "poll",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "opens_at": {
+          "name": "opens_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closes_at": {
+          "name": "closes_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disclaimer_key": {
+          "name": "disclaimer_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "one_vote_per_unit": {
+          "name": "one_vote_per_unit",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "allow_change": {
+          "name": "allow_change",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "anonymous": {
+          "name": "anonymous",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "max_choices": {
+          "name": "max_choices",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "allow_residents": {
+          "name": "allow_residents",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "live_results": {
+          "name": "live_results",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "poll_coproperty_id_unique": {
+          "name": "poll_coproperty_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "poll_tenant_isolation": {
+          "name": "poll_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "poll_kind_check": {
+          "name": "poll_kind_check",
+          "value": "\"poll\".\"kind\" in ('sondeo', 'votacion_simple', 'votacion_multiple', 'likert')"
+        },
+        "poll_status_check": {
+          "name": "poll_status_check",
+          "value": "\"poll\".\"status\" in ('draft', 'published', 'closed')"
+        },
+        "poll_window_check": {
+          "name": "poll_window_check",
+          "value": "\"poll\".\"closes_at\" > \"poll\".\"opens_at\""
+        },
+        "poll_max_choices_check": {
+          "name": "poll_max_choices_check",
+          "value": "\"poll\".\"max_choices\" >= 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.poll_ballot": {
+      "name": "poll_ballot",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receipt_id": {
+          "name": "receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "option_ids": {
+          "name": "option_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "poll_ballot_poll_idx": {
+          "name": "poll_ballot_poll_idx",
+          "columns": [
+            {
+              "expression": "poll_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "poll_ballot_poll_fk": {
+          "name": "poll_ballot_poll_fk",
+          "tableFrom": "poll_ballot",
+          "tableTo": "poll",
+          "columnsFrom": [
+            "coproperty_id",
+            "poll_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "poll_ballot_tenant_isolation": {
+          "name": "poll_ballot_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll_ballot\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll_ballot\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.poll_option": {
+      "name": "poll_option",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "poll_option_poll_idx": {
+          "name": "poll_option_poll_idx",
+          "columns": [
+            {
+              "expression": "poll_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "poll_option_poll_fk": {
+          "name": "poll_option_poll_fk",
+          "tableFrom": "poll_option",
+          "tableTo": "poll",
+          "columnsFrom": [
+            "coproperty_id",
+            "poll_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "poll_option_position_unique": {
+          "name": "poll_option_position_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "poll_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {
+        "poll_option_tenant_isolation": {
+          "name": "poll_option_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll_option\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll_option\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.poll_vote": {
+      "name": "poll_vote",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voter_person_id": {
+          "name": "voter_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "poll_vote_poll_fk": {
+          "name": "poll_vote_poll_fk",
+          "tableFrom": "poll_vote",
+          "tableTo": "poll",
+          "columnsFrom": [
+            "coproperty_id",
+            "poll_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "poll_vote_unit_unique": {
+          "name": "poll_vote_unit_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "poll_id",
+            "unit_id"
+          ]
+        }
+      },
+      "policies": {
+        "poll_vote_tenant_isolation": {
+          "name": "poll_vote_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.pqrs": {
       "name": "pqrs",
       "schema": "",
@@ -3526,7 +3600,7 @@
         },
         "unit_id": {
           "name": "unit_id",
-          "type": "text",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -4685,6 +4759,323 @@
       },
       "isRLSEnabled": true
     },
+    "public.wifi_event_credential": {
+      "name": "wifi_event_credential",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reservation_id": {
+          "name": "reservation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booker_user_id": {
+          "name": "booker_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_event_id": {
+          "name": "source_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_enc": {
+          "name": "password_enc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_guests": {
+          "name": "max_guests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rotated_at": {
+          "name": "rotated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wifi_event_credential_coproperty_id_coproperties_id_fk": {
+          "name": "wifi_event_credential_coproperty_id_coproperties_id_fk",
+          "tableFrom": "wifi_event_credential",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "wifi_event_credential_booker_user_id_user_id_fk": {
+          "name": "wifi_event_credential_booker_user_id_user_id_fk",
+          "tableFrom": "wifi_event_credential",
+          "tableTo": "user",
+          "columnsFrom": [
+            "booker_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wifi_event_credential_username_unique": {
+          "name": "wifi_event_credential_username_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "username"
+          ]
+        },
+        "wifi_event_credential_reservation_unique": {
+          "name": "wifi_event_credential_reservation_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "reservation_id"
+          ]
+        },
+        "wifi_event_credential_source_event_unique": {
+          "name": "wifi_event_credential_source_event_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "source_event_id"
+          ]
+        }
+      },
+      "policies": {
+        "wifi_event_credential_tenant_isolation": {
+          "name": "wifi_event_credential_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"wifi_event_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"wifi_event_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "wifi_event_credential_status_check": {
+          "name": "wifi_event_credential_status_check",
+          "value": "\"wifi_event_credential\".\"status\" in ('active', 'revoked')"
+        },
+        "wifi_event_credential_username_check": {
+          "name": "wifi_event_credential_username_check",
+          "value": "\"wifi_event_credential\".\"username\" ~ '^[a-z0-9._-]{3,32}$'"
+        },
+        "wifi_event_credential_guests_check": {
+          "name": "wifi_event_credential_guests_check",
+          "value": "\"wifi_event_credential\".\"max_guests\" between 1 and 5000"
+        },
+        "wifi_event_credential_window_check": {
+          "name": "wifi_event_credential_window_check",
+          "value": "\"wifi_event_credential\".\"valid_until\" > \"wifi_event_credential\".\"valid_from\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.wifi_nas_device": {
+      "name": "wifi_nas_device",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nas_identifier": {
+          "name": "nas_identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "api_key_hash": {
+          "name": "api_key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "api_key_version": {
+          "name": "api_key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "radius_secret_enc": {
+          "name": "radius_secret_enc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "radius_secret_version": {
+          "name": "radius_secret_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rotated_at": {
+          "name": "rotated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wifi_nas_device_coproperty_id_coproperties_id_fk": {
+          "name": "wifi_nas_device_coproperty_id_coproperties_id_fk",
+          "tableFrom": "wifi_nas_device",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wifi_nas_device_identifier_unique": {
+          "name": "wifi_nas_device_identifier_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "nas_identifier"
+          ]
+        }
+      },
+      "policies": {
+        "wifi_nas_device_tenant_isolation": {
+          "name": "wifi_nas_device_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"wifi_nas_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"wifi_nas_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "wifi_nas_device_model_check": {
+          "name": "wifi_nas_device_model_check",
+          "value": "\"wifi_nas_device\".\"model\" in ('mikrotik', 'unifi')"
+        },
+        "wifi_nas_device_status_check": {
+          "name": "wifi_nas_device_status_check",
+          "value": "\"wifi_nas_device\".\"status\" in ('active', 'disabled')"
+        },
+        "wifi_nas_device_identifier_check": {
+          "name": "wifi_nas_device_identifier_check",
+          "value": "\"wifi_nas_device\".\"nas_identifier\" ~ '^[A-Za-z0-9._-]{1,64}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.wompi_webhook_events": {
       "name": "wompi_webhook_events",
       "schema": "",
@@ -5370,6 +5761,148 @@
         }
       },
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.edge_announce": {
+      "name": "edge_announce",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "device_key": {
+          "name": "device_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poll_token_hash": {
+          "name": "poll_token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bound_coproperty_id": {
+          "name": "bound_coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "edge_announce_code_hash_uq": {
+          "name": "edge_announce_code_hash_uq",
+          "columns": [
+            {
+              "expression": "code_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "edge_announce_poll_token_hash_uq": {
+          "name": "edge_announce_poll_token_hash_uq",
+          "columns": [
+            {
+              "expression": "poll_token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "edge_announce_expires_idx": {
+          "name": "edge_announce_expires_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "edge_announce_bound_coproperty_id_coproperties_id_fk": {
+          "name": "edge_announce_bound_coproperty_id_coproperties_id_fk",
+          "tableFrom": "edge_announce",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "bound_coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "edge_announce_device_id_edge_device_id_fk": {
+          "name": "edge_announce_device_id_edge_device_id_fk",
+          "tableFrom": "edge_announce",
+          "tableTo": "edge_device",
+          "columnsFrom": [
+            "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
