@@ -166,6 +166,11 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     channelA = channels.find((c) => c.slug === "general")?.id ?? "";
     expect(channelA).not.toBe("");
 
+    // The test DB is shared across runs: a run that failed after adding delta would leave it a member and poison
+    // every later run. Start from a known state, and always remove delta at the end (finally below).
+    await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
+
+    try {
     const denied = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
     expect(denied.status).toBe(403);
     expect(((await denied.json()) as { error: string }).error).toBe("not_channel_member");
@@ -183,6 +188,9 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(removed.status).toBe(204);
     const afterRemove = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
     expect(afterRemove.status).toBe(403);
+    } finally {
+      await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
+    }
   });
 
   test("walkie members: only admin_ph manages members; a foreign or unknown channel is 404; a bad userId is 422", async () => {
