@@ -9,6 +9,8 @@
 > estão anotados na coluna Spec e o % só muda com re-auditoria/evidência).
 > **Assinatura:** C Arquiteto de Soluções + C System Designer (coordenação Lume).
 
+Auditoria completa (snapshot imutável): [relatório-mestre + 5 grupos](auditoria-2026-12/README.md).
+
 ## Números crus
 
 ```
