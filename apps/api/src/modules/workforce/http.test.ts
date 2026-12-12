@@ -2,10 +2,10 @@
 // GET /v1/workforce/teams, POST /v1/workforce/staff/:id/assignments, PATCH /v1/workforce/staff/:id/assignments/:aid.
 // Each suite covers the happy path with the right role, a 403 for a residente, a 404 for a row of another coproperty,
 // and a 400 for an invalid body. Responses are parsed with the contract schemas. Needs TEST_DATABASE_URL and the staff
-// tables (migration 0056); otherwise the whole suite is skipped.
+// tables (migration 0101); otherwise the whole suite is skipped.
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { beforeAll, beforeEach, afterAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   createAssignmentResponseSchema,
   createStaffResponseSchema,
@@ -17,6 +17,7 @@ import {
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import {
+  copropertyManagements,
   memberships,
   staffAssignments,
   staffChangeLog,
@@ -143,6 +144,21 @@ describe.skipIf(!enabled)("M52 staff routes (HTTP, Postgres)", () => {
     }
     for (const m of MEMBERSHIPS) {
       await ownerTx(m.copropertyId, (tx) => tx.delete(memberships).where(eq(memberships.userId, m.userId)));
+    }
+    // Remove the A/B links to the dev management company this suite created: the cross-tenant probe
+    // owns B through a different company, and a leftover B link to A's company reads as a leak there.
+    for (const c of COPROPERTIES) {
+      await ownerTx(c, async (tx) => {
+        await tx.execute(sql`select set_config('app.management_company_id', ${DEV_MANAGEMENT_COMPANY_ID}, true)`);
+        await tx
+          .delete(copropertyManagements)
+          .where(
+            and(
+              eq(copropertyManagements.copropertyId, c),
+              eq(copropertyManagements.managementCompanyId, DEV_MANAGEMENT_COMPANY_ID),
+            ),
+          );
+      });
     }
   });
 

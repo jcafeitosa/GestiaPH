@@ -37,6 +37,8 @@ export const PROBED_TABLES: readonly string[] = [
   "work_task",
   "intranet_post",
   "intranet_post_audit",
+  "intranet_event",
+  "intranet_event_rsvp",
   "poll",
   "poll_option",
   "poll_vote",

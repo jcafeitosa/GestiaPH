@@ -1,4 +1,4 @@
--- M52 staff core (migration 0103; reserved after #524 0101 and #576 0102 per CTO queue; renumber at merge if needed).
+-- M52 staff core (migration 0101; first in the migration queue per Julio decision 2026-12-11: #228, then #576 0102, #528 0103, #218 renumbers at its turn).
 -- Tenant tables: coproperty_id + ENABLE/FORCE RLS + copropertyIsolation policy. No DELETE granted to the app role.
 -- staff_change_log is append-only: only SELECT and INSERT.
 -- oncall_contact.staff_member_id is additive and optional; a null value keeps the external-contact behaviour.
@@ -105,5 +105,6 @@ CREATE POLICY "staff_member_tenant_isolation" ON "staff_members" AS PERMISSIVE F
 CREATE POLICY "staff_role_catalog_tenant_isolation" ON "staff_role_catalog" AS PERMISSIVE FOR ALL TO public USING ("staff_role_catalog"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("staff_role_catalog"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "staff_team_tenant_isolation" ON "staff_teams" AS PERMISSIVE FOR ALL TO public USING ("staff_teams"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("staff_teams"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "staff_teams", "staff_role_catalog", "staff_members", "staff_assignments" TO gestiaph_app;--> statement-breakpoint
+GRANT SELECT, INSERT ON "staff_teams", "staff_role_catalog", "staff_members" TO gestiaph_app;--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ("valid_to", "status") ON "staff_assignments" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "staff_change_log" TO gestiaph_app;

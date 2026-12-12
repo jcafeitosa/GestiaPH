@@ -1,7 +1,7 @@
 // M39 time entries (capacidad 1). Every call runs in withTenantContext, so RLS limits rows to the caller's coproperty.
 // The write locks the staff row (FOR UPDATE) so two taps cannot both read the same last kind and both insert an entry.
 // The server clock sets occurred_at (RN-1). The table is append-only: no UPDATE or DELETE is granted.
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { AttendanceSource, CreateTimeEntryBody, TimeEntryDto } from "@gestiaph/contracts/attendance";
 import { staffMembers, timeEntries } from "../../db/schema.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
@@ -41,11 +41,13 @@ export function toTimeEntryDto(row: Row): TimeEntryDto {
 /** Records the caller's own entry or exit. The kind is decided here, never by the client. */
 export function recordTimeEntry(ctx: TenantContext, body: CreateTimeEntryBody): Promise<TimeEntryDto> {
   return withTenantContext(ctx, async (tx) => {
+    // Serialize concurrent marks for the same person. A row lock (FOR UPDATE) would need UPDATE on staff_members,
+    // which the app role does not have (least privilege: only SELECT and INSERT there), so use a transaction advisory lock.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.copropertyId}::text || ':' || ${ctx.userId}::text, 0))`);
     const [member] = await tx
       .select()
       .from(staffMembers)
-      .where(and(eq(staffMembers.copropertyId, ctx.copropertyId), eq(staffMembers.userId, ctx.userId)))
-      .for("update");
+      .where(and(eq(staffMembers.copropertyId, ctx.copropertyId), eq(staffMembers.userId, ctx.userId)));
     if (!member) throw new AttendanceDomainError("staffMemberNotFound");
     if (!member.active) throw new AttendanceDomainError("staffMemberInactive");
     const human = requireHumanEmployment(member.employment);

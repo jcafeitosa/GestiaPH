@@ -98,17 +98,22 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "GET /v1/intranet/posts/manage": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/intranet/posts": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "PATCH /v1/intranet/posts/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/intranet/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "PATCH /v1/intranet/events/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "PUT /v1/intranet/events/:id/rsvp": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/events/:id/ics": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/agents/mcp": { checks: ["401"], reason: DB_BEFORE_AUTH },
 };
 
 /** Dev users of coproperty A, in the order tried for role-denial cases. */
 const ROLE_CANDIDATES = [
+  DEV_USER_ETA,
   DEV_USER_ALPHA,
   DEV_USER_GAMMA,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_ZETA,
-  DEV_USER_ETA,
   DEV_USER_THETA,
   DEV_USER_IOTA,
 ] as const;

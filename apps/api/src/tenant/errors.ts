@@ -191,6 +191,16 @@ export const tenantErrors = {
     message: "La publicación no existe en esta copropiedad.",
     status: 404,
   },
+  intranetEventNotFound: {
+    code: "intranet_event_not_found",
+    message: "El evento no existe en esta copropiedad.",
+    status: 404,
+  },
+  intranetEventLocked: {
+    code: "intranet_event_locked",
+    message: "El evento ya empezó, terminó o fue cancelado y no admite cambios.",
+    status: 409,
+  },
   intranetPostTransitionInvalid: {
     code: "intranet_post_transition_invalid",
     message: "Esa publicación no puede pasar a ese estado.",
@@ -251,6 +261,16 @@ export const tenantErrors = {
     code: "membership_exists",
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
+  },
+  obligationInvalidDate: {
+    code: "invalid_date",
+    message: "Fecha inválida: use el formato AAAA-MM-DD.",
+    status: 422,
+  },
+  obligationInvalidRange: {
+    code: "invalid_range",
+    message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio.",
+    status: 422,
   },
   // M16 documentos y contratos (spec §6). Codes are the spec's error codes in snake_case.
   documentNotFound: {
