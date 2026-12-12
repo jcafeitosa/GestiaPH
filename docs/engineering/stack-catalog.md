@@ -93,6 +93,8 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **class-variance-authority** | Variantes de componentes (`cva`). Versão **0.7.1**, verificada 2026-12-10 | https://cva.style/docs | `apps/web`, `apps/marketing` |
 | **clsx** e **tailwind-merge** | Composição de classes via `cn()` em `src/lib/utils.ts` de cada app (função local, não o pacote npm `cn`). Versões **clsx 2.1.1** e **tailwind-merge 3.7.3**, verificadas 2026-12-10 | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge | `apps/web`, `apps/marketing` |
 | **Apache ECharts** (`echarts`, tree-shaken por `echarts/core`) | Gráficos del dashboard SaaS. Versión **6.1.0** (`npm view echarts version`), verificada 2026-12-10. Sin wrappers de terceros (`echarts-for-react` no adoptado). Carga diferida en chunk propio | https://echarts.apache.org/en/index.html · https://echarts.apache.org/handbook/en/basics/import | `apps/web` |
+| **Playwright Test** | E2E do site público e do SaaS | https://playwright.dev/docs/ci · https://playwright.dev/docs/test-webserver | `@playwright/test` **1.66.0** (latest estável, verificada em 2026-12-11 via `npm view`) |
+| **axe-core Playwright** | Verificações automatizadas WCAG nos testes E2E | https://playwright.dev/docs/accessibility-testing · https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright | `@axe-core/playwright` **4.14.1** (latest estável, verificada em 2026-12-11 via `npm view`) |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 
