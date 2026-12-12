@@ -1,3 +1,4 @@
+import { unitKindsResponseSchema } from "../modules/catalog/unit-kinds.ts";
 import {
   announcementCreateBodySchema,
   announcementCreateResponseSchema,
@@ -388,6 +389,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // Tenant session and memberships
+  "GET /v1/unit-kinds": {
+    access: "session",
+    tag: "directorio",
+    summary: "List the global catalog of unit kinds",
+    response: unitKindsResponseSchema,
+  },
   "GET /v1/me": { access: "session", tag: "tenant", summary: "Return the authenticated user", response: meSchema },
   "GET /v1/session/memberships": {
     access: "session",
