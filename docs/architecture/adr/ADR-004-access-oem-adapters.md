@@ -11,7 +11,7 @@ Requisito: ZKTeco, Hikvision, Dahua, HID, Suprema ([integracion-hardware-acceso.
 
 - Interface `VendorAdapter` por fabricante; modelo canónico `AccessEvent`, `Credential`, `Device`.
 - **H1 certificado:** ZKTeco PUSH + Hikvision ISAPI (tras acta lab).
-- **Edge agent (INT-M25)** container opcional na VLAN quando dispositivos não são cloud-reachable. ACL broker: **INT-M26**; ADR-001 permanece sob CTO (sem mudanças CSO).
+- **Edge agent (INT-EDGE)** container opcional na VLAN quando dispositivos não são cloud-reachable. ACL broker: **INT-MQTT**; ADR-001 permanece sob CTO (sem mudanças CSO).
 - Eventos normalizados em MQTT `gestiaph/{coproperty_id}/access/event/{device_id}` e alarmas `gestiaph/{coproperty_id}/security/alarm/{device_id}`.
 - **MQTT produção (debate R6):** Mosquitto com auth por agente/device; **ACL por `coproperty_id`** nos tópicos `gestiaph/{coproperty_id}/#`; **sem** `allow_anonymous` em prod (data de corte = decisão programa #5 em [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md)).
 - Backend usa client MQTT com credencial de serviço limitada; segredos em vault, não em `.env` plano em prod.

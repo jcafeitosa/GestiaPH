@@ -1,4 +1,6 @@
-# Catálogo master de módulos (M1–M53, sem M41)
+# Catálogo master de módulos (M1–M75, sem M41)
+
+> Estado/completude por módulo: [índice único de módulos](../modulos/README.md) (auditoria 2026-12). Este catálogo registra ID, nome e escopo; não duplicar estado aqui.
 
 
 Priorización alinhada à **soma** competitiva ([posicionamento](../product/posicionamento-soma-competidores.md), **U1–U55**) e diferenciais D1–D12. **Cobertura 100 % competidores:** [cobertura-100-concorrentes.md](../product/cobertura-100-concorrentes.md). **Áreas operación conjunto:** [indice-modulos-gestion-conjunto.md](../product/indice-modulos-gestion-conjunto.md).
@@ -245,8 +247,8 @@ Integrações técnicas usam **INT-\*** (ata [G0-1](acta-g0-1-renumeracion-catal
 | **INT-PAY** | Wompi (titular por copropiedad) e pasarela (checkout y settlement) | D1 | E3 | G-PAY |
 | **INT-DIAN** | Aliado PT DIAN (sandbox→prod) | D2 | E4 | G-FISC |
 | **INT-WA** | WhatsApp / comunicaciones transaccionales | D3 | E1–E2 | G-OPS |
-| **INT-M25** | Edge acceso en conjunto | D4 | E2 | G-HW-OEM |
-| **INT-M26** | MQTT producción — ACL y datos | D5 | E2 | G-HW-OEM |
+| **INT-EDGE** | Edge acceso en conjunto | D4 | E2 | G-HW-OEM |
+| **INT-MQTT** | MQTT producción — ACL y datos | D5 | E2 | G-HW-OEM |
 
 Detalhe técnico futuro: ADR-002 (pagos), ADR-004 (OEM/MQTT) quando versionados no repo principal.
 
@@ -276,3 +278,7 @@ Módulos do contexto **plataforma** (operação da própria GestiaPH). Ecossiste
 | **M61** | Ventas y CRM L0 | Leads B2B, pipeline, propuestas, handoff a onboarding | [spec](../specs/modulos/M61-ventas-crm-l0.md) | `/plataforma/ventas` |
 | **M62** | Onboarding de clientes L0 | Provisionamiento de administradora o conjunto y checklist de go-live | [spec](../specs/modulos/M62-onboarding-clientes-l0.md) | `/plataforma/provisionamiento` |
 | **M63** | Operaciones de plataforma L0 | Salud por servicio, incidentes, feature flags, jobs | [spec](../specs/modulos/M63-operaciones-plataforma-l0.md) | `/plataforma/operaciones` |
+| **M64** | Barramento agentes | Registro/identidade/mandato de agentes sobre M42. **Bloqueado D-1…D-8** | [spec](../specs/modulos/M64-barramento-agentes.md) | — | P2 | E5 | G-AGENT-OS, G-IA |
+| **M65** | LiveKit tempo real | Tokens, salas, walkie, gravação com consentimento, webhooks | [spec](../specs/modulos/M65-comunicacion-tiempo-real-livekit.md) | Web intercom | P1 | E6 ext. | — |
+| **M67** | Tipologias/modelo espacial | Árvore espacial, unit_kind, wizard de configuração (sem alias M62). **Proposta com código mergeado, sem debate/`pronto`** | [proposta](../specs/propostas/M67-tipologias-copropiedad-modelo-flexivel.md) | — | P1 | E1 ext. | — |
+| **M68** | Sensores fixos | Catálogo sensor×módulo via MQTT/edge. **Proposta** | [proposta](../specs/propostas/M68-catalogo-sensores-fijos.md) | — | P3 | E5 ext. | G-DPA-SENSORES |
