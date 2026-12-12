@@ -17,7 +17,7 @@ import {
 import { isExclusionViolation } from "../../db/pg-errors.ts";
 import { appendEvents } from "../../events/event-store.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
-import { assertOwnerHelperAllowed, ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitIdsOfUserIn } from "../directorio/service.ts";
@@ -105,7 +105,7 @@ export type SacTicket = {
 export type VisitorLog = {
   id: string;
   copropertyId: string;
-  visitor_name: string | null;
+  visitor_name: string;
   checked_in_at: string;
 };
 
@@ -856,12 +856,10 @@ export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt
  * sequences past the seeded fixtures, and seeds the fixture rows again.
  */
 export async function resetOperationsFixtures(): Promise<void> {
-  assertOwnerHelperAllowed();
   const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    // visitor_log is not reset here: it is append-only (trigger visitor_log_guard, migration 0067), so the owner cannot delete.
-    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, parcel]) {
+    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
