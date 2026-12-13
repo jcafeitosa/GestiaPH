@@ -575,6 +575,13 @@
       "when": 1798005200000,
       "tag": "0114_m18_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798005300000,
+      "tag": "0115_m19_ai",
+      "breakpoints": true
     }
   ]
 }

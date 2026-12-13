@@ -71,6 +71,7 @@ import {
   handleListWorkTasks,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
+import { handleAiAsk, handleAiUsage } from "./modules/ai/handlers.ts";
 import {
   handleCreateAnnouncement,
   handleListAnnouncements,
@@ -560,6 +561,8 @@ export function createApp() {
     .post("/v1/move-requests/:id/cancel", async ({ request, params }) =>
       runInRequestTx(() => handleCancelMoveRequest(request, params.id)),
     )
+    .post("/v1/ai/ask", async ({ request }) => runInRequestTx(() => handleAiAsk(request)))
+    .get("/v1/ai/usage", async ({ request }) => runInRequestTx(() => handleAiUsage(request)))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
