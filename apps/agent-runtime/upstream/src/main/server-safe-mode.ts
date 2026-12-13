@@ -8,6 +8,7 @@ import { createGestiaPHLogger, toLogValue } from "@gestiaph/logging";
 import { Effect, Exit, Schema, Scope } from "effect";
 import { app, session } from "electron";
 import { createCentralAuthManager } from "./account-service-access";
+import { createPartitionTransport } from "./gestiaph-account-session";
 import { isFinalClientError } from "./central-auth-manager";
 import { readSignalHomeChoice, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
 import { HOSTED_RUNTIME_DIRECTORY, HOSTED_UPDATE_TRIGGER } from "./hosted-update-adapter";
@@ -79,7 +80,7 @@ const open = Effect.fn("ServerSafeMode.open")(function* (options: ServerSafeMode
   );
 
   const centralAuth = yield* Effect.acquireRelease(
-    Effect.sync(() => createCentralAuthManager({ confirmSessionAtStart: false })),
+    Effect.sync(() => createCentralAuthManager({ confirmSessionAtStart: false, partitionTransport: createPartitionTransport() })),
     (manager) => manager.dispose().pipe(Effect.ignore),
   );
   yield* centralAuth.initialize().pipe(Effect.mapError(unavailable));
