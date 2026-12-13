@@ -183,7 +183,7 @@ jobs:
 
       - name: Typecheck mobile
         working-directory: apps/agent-runtime/upstream
-        run: bun run typecheck:mobile
+        run: bun run tsc -p apps/mobile/tsconfig.json --noEmit
 
       - name: Install gitleaks
         run: |
