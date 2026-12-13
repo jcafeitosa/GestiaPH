@@ -47,7 +47,7 @@ Público: L0 operador GestiaPH (`/platform`, DB-0); L1 administradora (`/directo
 
 Liberação: nenhum widget com dado real antes de G-TENANT. Desenvolvimento com dados de fixture rotulados pode continuar em `apps/api` sem gate de produto.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis existentes em código: `apps/api/src/auth/roles.ts:7-19`. Papéis planejados (sem código): `platform_support`, `platform_finance`, `platform_compliance` (ver D-4).
 
@@ -66,6 +66,21 @@ Legenda: ✔ permitido · ✖ negado · ✔ própria unidade · ✔ agregado = s
 | Ver registro de uso de widgets (M37) | ✔ sem conteúdo PII | ✔ portfolio | ✔ copropiedad | ✖ | ✖ | ✖ | ✖ | ✖ |
 
 Fontes: `docs/programa/modelo-clientes-dashboards-integrados.md:150-156`; `docs/product/personas-consejo-roles-rbac.md:14-37`; `apps/api/src/modules/council/handlers.ts:23-30` (admin_ph lê o resumo do DB-D). Linhas de layout e registro de uso são proposta deste spec.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Platform_operator (L0) | saúde da plataforma | shell DB-0, uso de widgets sem PII | suporte a tenant só em sessão auditada (RN-4), break-glass leitura (D16) | agregados L0 | operação L0 | — | — |
+| Director/administradora (L1) | carteira em um olhar | DB-A portfolio, layout portfolio, cobrança agregada | não ver lista nominal de outro cliente | carteira própria | layout L1 | assinatura (M60) | via SAC/contrato |
+| Admin_ph (L2) | operar o conjunto | DB-B, DB-C leitura, DB-D leitura sem voto, layout copropiedad | widget só do próprio escopo | conjunto | layout L2 | — | — |
+| Accountant | fechamento visível | DB-C contabilidade | não editar layout | contabilidade do conjunto | — | — | apontar widget divergente |
+| Consejo | governança transparente | DB-D leitura, cobrança agregada | não votar pelo dashboard | consejo e agregado | — | — | apontar divergência |
+| Revisor_fiscal | fiscalização | DB-D leitura | parecer independente | consejo | parecer | honorários fora do app (D20) | apontar irregularidade |
+| Portería | operação do turno | DB-F portería | só escopo do turno | operação | — | — | via admin_ph |
+| Residente/copropietario | própria unidade clara | widget própria unidade (W-E1) | — | própria unidade | — | cota (M8/M9) | PQRS/SAC |
+| Profissional (advogado/contador do conjunto ou do residente) | carteira de clientes separada | shell da sua classe, identidade única e perfis separados | sigilo entre classes | clientes vinculados | — | honorários fora do app (D20) | via SAC |
+| Plataforma (GestiaPH) | permissão por widget/papel/escopo | — | nenhum widget atravessa tenant | uso sem conteúdo PII (M37) | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

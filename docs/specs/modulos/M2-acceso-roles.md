@@ -51,7 +51,7 @@ prioridade: P0
 
 Gates: [gates/README.md](../../archive/2026-12/programa/gates/README.md). Blueprint: [blueprint-tenant-rls.md](../../architecture/blueprint-tenant-rls.md).
 
-## 3. Atores y permisos
+## 3. Atores, permissões e matriz de partes
 
 Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sobre la propia unidad/membership. Papeles de `roles.ts:6-20`. Estado: **real** = enforcement en código; **planeado** = no existe.
 
@@ -84,6 +84,19 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 - **Usuarios de desarrollo:** `dev-staff@` y `dev-accountant@` en la semilla; `DEV_USER_THETA` (staff) y `DEV_USER_IOTA` (accountant) en el almacén de desarrollo. Sin credenciales reales.
 
 **Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | entrar e ver só o próprio | sessão própria, memberships próprias | credencial pessoal, não compartilhar | própria unidade/membership | trocar copropiedad ativa se membro | — | SAC/PQRS por acesso negado |
+| Admin_ph | conceder/remover acesso do conjunto | convidar/remover membership (planejado) | menor privilégio, revogar na saída | memberships do conjunto | quem entra e com que papel | — | — |
+| Director/administradora | operar vários conjuntos | membership por conjunto | não atravessar tenant sem membership | conjuntos vinculados | — | assinatura (M60) | via SAC/contrato |
+| Consejo/revisor_fiscal | fiscalização | dashboard consejo | não conceder acesso | resumo consejo | — | — | apontar acesso indevido |
+| Portería/staff | operar o turno | login próprio | sessão pessoal, sem conta compartilhada | só o do turno/papel | — | — | via admin_ph |
+| Platform_operator | operar a plataforma | rotas `/v1/platform/*` (planejado) | break-glass somente leitura no piloto (D16), auditado | plataforma, sem PII de residente | operação L0 | — | — |
+| Plataforma (GestiaPH) | sessão segura, RLS por tenant | — | isolamento e expiração de sessão | métricas de autenticação | — | custo da operação | — |
+| Atacante/terceiro sem membership | — | nenhum | — | nada (403) | — | — | — |
 
 ## 4. Historias y reglas de negocio
 

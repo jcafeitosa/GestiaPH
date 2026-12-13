@@ -1,6 +1,6 @@
 ---
-journal_head: 0110
-proximo_slot: 0111
+journal_head: 0111
+proximo_slot: 0112
 atualizado_em: 2026-12-12
 status: accepted
 owner: Banco de dados C
@@ -13,9 +13,9 @@ a fila mora no repo, revisável, e quem mergeia migration a atualiza no
 mesmo PR. Brain/guards apontam para cá; ninguém mantém cópia.
 
 Conferido em 2026-12-12 contra `apps/api/db/migrations/meta/_journal.json`
-da `main`: head `0110_m24_vendors_contracts`, próximo slot **0111**. Os turnos
-0106–0110 já mergearam (recortes #698/#700/#701/#742 e o recorte do #583 dos
-PRs originais #514/#659/#634/#597/#583). Quem mergeia atualiza
+da `main`: head `0111_m23_patrimonio`, próximo slot **0112**. Os turnos
+0106–0111 já mergearam (recortes #698/#700/#701/#742/#749 e o recorte do #466 dos
+PRs originais #514/#659/#634/#597/#583/#466). Quem mergeia atualiza
 `journal_head`/`proximo_slot` e a linha do seu PR no mesmo PR.
 
 | Slot | PR | Migration | Estado em 2026-12-12 | Bloqueio |
@@ -25,13 +25,14 @@ PRs originais #514/#659/#634/#597/#583). Quem mergeia atualiza
 | 0108 | #701 (recorte do #634) | varredura `TO public` → `gestiaph_app` | **mergeado** | — |
 | 0109 | #742 (recorte do #597) | M34 audit_log append-only (P0) | **mergeado** (`e38c29ad`, 17/17) | — |
 | 0110 | recorte do #583 | M24 vendors/contracts | **mergeado** (regra C: policies TO gestiaph_app; snapshot regenerado) | — |
-| 0111 | #466 | M23 patrimonio | próximo da fila, aguardando turno | recorte sobre a main; renumerar/regenerar snapshot só no turno |
+| 0111 | recorte do #466 | M23 patrimonio | **mergeado** (regra C: 5 policies TO gestiaph_app; snapshot regenerado) | — |
+| 0112 | #467 | M26 seguros | próximo da fila, aguardando turno | recorte sobre a main; renumerar/regenerar snapshot só no turno |
 | — | #595 | M13 numeração DIAN | na fila após #466/#467, sem slot fechado | revisão sênior (numeração fiscal) antes do turno |
 | — | #243/#244/#348 | M18 mudanzas / M19 LLM / M42 Agent OS | na fila após #595, sem slot fechado | fronteira M19×M42 antes do turno |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
-Ordem dos próximos turnos (inventário 2026-12-12): #466 →
-#467 → #595 → #243/#244/#348. Só o próximo slot (0111) está
+Ordem dos próximos turnos (inventário 2026-12-12): #467 →
+#595 → #243/#244/#348. Só o próximo slot (0112) está
 confirmado; os demais números nascem no turno (regra 1), nunca por reserva.
 
 ## Regras da fila

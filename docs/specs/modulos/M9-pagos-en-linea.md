@@ -67,7 +67,7 @@ Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D
 | ADR-001 | `accepted` | RLS por tenant en tablas nuevas | `docs/architecture/adr/ADR-001-multi-tenant-rls.md` |
 | Judge D1 | aceptada por Judge, pendiente CEO | Titular NIT de la copropiedad | `docs/programa/judge-avaliacao-decisoes.md:38-62` |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz planeada. `✔` = permitido, `✖` = no permitido, `✔ propia unidad` = solo unidades del propio residente. Columna "Hoy" = estado real en el repo.
 
@@ -82,6 +82,19 @@ Matriz planeada. `✔` = permitido, `✖` = no permitido, `✔ propia unidad` = 
 | Configurar credenciales por copropiedad | ✖ | ✔ (solo cuenta NIT del conjunto) | ✖ | ✖ | ✖ | No existe (`coproperty_wompi_credentials` planeado) |
 
 Roles existentes: `TESORERO_CONSEJO` (`apps/api/src/auth/roles.ts:13`), `ACCOUNTANT` = `accountant` (`apps/api/src/auth/roles.ts:10`). Sin mapeo verificado a la matriz anterior: `[PENDENTE-ASESOR]` si el rol de tesorero del consejo puede iniciar reversos.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | pagar a cota sem ir ao banco | intent só da própria unidad, estado do próprio intent | monto vem do cargo M8 (RN-1), não do cliente | próprio intent | iniciar pagamento do condomínio | cota do condomínio no app (D20) | SAC sobre cargo não baixado |
+| Admin_ph | receber na conta do conjunto | configurar credencial só na conta NIT do conjunto | nunca conta pessoal/administradora para cota | intents do conjunto | credencial Wompi do conjunto | — | — |
+| Contador | settlement conciliável | reverso com motivo e auditoria (RN-10) | `[PENDENTE-ASESOR]` no reverso | intents e settlement | reverso | — | apontar webhook divergente |
+| Administradora | consolidado de arrecadação | consolidado sem detalhe PII | não reter cota (D20: cota nunca ao L0/administradora) | consolidado | — | assinatura própria (M60) | via SAC/contrato |
+| Wompi (pasarela) | processar tarjeta/PSE | webhook com checksum | settlement íntegro, idempotência | transação | aprovar/recusar no meio de pago | repassa ao conjunto | — |
+| Banco do residente | debitar autorizado | — | — | débito autorizado | — | — | chargeback pelo residente |
+| Trabalhador/fornecedor terceiro | receber pelo serviço | campo de dados de pago (Nequi/Daviplata/Bre-B/conta/QR) | confirmar recebimento fora do app | comprovante registrado | confirma | — nunca pelo app (D20) | via SAC |
+| Plataforma (GestiaPH) | webhook idempotente, 200 após commit | — | checksum e persistência antes de responder (RN-4/RN-5) | métricas de intent | — | custo da operação | — |
 
 ## 4. Historias y reglas de negocio
 

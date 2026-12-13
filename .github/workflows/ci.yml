@@ -21,7 +21,7 @@ jobs:
     name: Repo + Graphify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -57,10 +57,10 @@ jobs:
     env:
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore Postgres image cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
           key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
@@ -136,7 +136,7 @@ jobs:
     name: Contracts tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -152,7 +152,7 @@ jobs:
     name: Web typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -171,7 +171,7 @@ jobs:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -200,7 +200,7 @@ jobs:
     name: Marketing build + E2E (Playwright + axe)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -240,10 +240,10 @@ jobs:
     env:
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore Postgres image cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
           key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
@@ -307,10 +307,10 @@ jobs:
       NODE_ENV: development
       APP_ENV: development
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore Postgres image cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
           key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
@@ -367,10 +367,10 @@ jobs:
     env:
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore Postgres image cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
           key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
@@ -438,7 +438,7 @@ jobs:
       COPROPERTY_A: 11111111-1111-4111-8111-111111111111
       COPROPERTY_B: 22222222-2222-4222-8222-222222222222
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -505,11 +505,16 @@ jobs:
   containers:
     name: Docker build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       WOMPI_ENV: sandbox
       APP_ENV: production
+      COMPOSE_PROJECT_NAME: gestiaph
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
       - name: Generate build-only interpolation values
@@ -524,6 +529,26 @@ jobs:
       - name: Build images
         run: docker compose build
 
+      # Reuses the web image this job builds with `docker compose build`; compose.yaml web matches container-publish.yml
+      # (context ., apps/web/Dockerfile, no image: key), so the tag is gestiaph-web:latest. No push, login or signing.
+      - name: Assert x86_64 runner and linux/amd64 web image
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+          test "$(docker image inspect --format '{{.Architecture}}' gestiaph-web:latest)" = "amd64"
+
+      # Image secret scanning is intentionally outside this gate, as in container-publish.yml.
+      - name: Scan web image with Trivy (fails on CRITICAL/HIGH with a fix)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: gestiaph-web:latest
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
   migration-queue:
     name: migration-queue
     # Only PRs and merge queue entries have a base to compare against; a push to main has none.
@@ -531,7 +556,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Full history so the base ref (origin/<base> or the merge group base sha) is available.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 

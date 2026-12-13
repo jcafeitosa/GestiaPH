@@ -49,7 +49,7 @@ Não entra:
 | M34 | Export auditor de trilha de votação | planejado | Consome eventos de auditoria | [M34](M34-compliance.md) |
 | Núcleo multi-país | `jurisdiction_rule` como dado; sem constante de país no código | proposta | Requisito de M10-1 | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis de `apps/api/src/auth/roles.ts:6-19` e RBAC de [personas-consejo-roles-rbac](../../product/personas-consejo-roles-rbac.md). Legenda: ✔ permitido; ✖ negado; ✔ própria unidade (copropietario vota só pela sua unidade e pessoa).
 
@@ -69,6 +69,20 @@ Regras:
 - `admin_ph` não substitui consejo em voto e não recebe voto por delegação (personas-consejo-roles-rbac l.37). Pode operar cadastro e presença, sem voto.
 - Quem vota é copropietario habilitado (product doc). A matriz de personas marca `R*` para consejo votar M10 (personas l.44). Conflito: D-3.
 - Apoderado vota só com poder vigente em M16 (Q-5).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Copropietario habilitado | decidir o destino do conjunto | convocatória no prazo, votar pela própria unidad, resultado após fechamento | quórum e coeficiente (Ley 675) | pauta, presença própria, resultado | voto simples/calificada | cota aprovada em asamblea (M8) | impugnação conforme lei `[PENDENTE-ASESOR]` |
+| Apoderado | representar copropietario | votar só com poder vigente em M16 | poder válido e registrado | item em votação | voto delegado | — | via copropietario |
+| Residente não votante | acompanhar decisões | presença sem voto | não votar por unidade alheia | pauta | — | cota se contrato obriga | PQRS/SAC |
+| Presidente/secretario consejo | asamblea válida e acta fiel | criar, convocar, fechar item, gerar acta a firma | prazo de convocatória de `jurisdiction_rule` | presença, quórum, resultado | condução e fechamento | — | — |
+| Consejo (consejero/tesorero) | fiscalização do ato | presença, quórum, resultado; voto própria unidad | não substituir copropietario | resultado | voto próprio | — | apontar vício de quórum |
+| Admin_ph | operar cadastro/presença | criar assembleia, registrar presença | nunca votar nem receber delegação | cadastro e resultado | operação | — | — |
+| Revisor_fiscal | trilha íntegra | resultado e export de trilha (D-3 pendente) | parecer independente | resultado/trilha | parecer | honorários fora do app (D20) | apontar irregularidade |
+| Administradora | asamblea sem nulidade | acompanhar carteira | convocatória via M6/SAC (D21) | agregado | — | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | voto por coeficiente auditável | — | nenhum voto automático por agente | métricas de quórum | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

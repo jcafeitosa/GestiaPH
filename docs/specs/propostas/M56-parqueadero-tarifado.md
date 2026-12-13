@@ -62,7 +62,7 @@ Jurisdição: `CO`. Moneda COP en centavos. Valores de tarifa são decisão do c
 - US-2: Como admin, quero tarifas por franja, para que el cobro sea claro y justo.
 - US-3: Como residente, quero que el parqueadero de mi visita se cargue a mi unidad si yo lo autorizo.
 - RN-1: Tarifa vigente é a da franja em que a entrada ocorreu; mudança de tarifa não altera estadias já abertas.
-- RN-2: Tolerância de gracia por estadia: `[PENDENTE-CEO]` (valor a definir).
+- RN-2: Tolerância de gracia por estadia: `[PENDENTE-CEO]` (valor pendente de decisão do CEO).
 - RN-3: Isenção exige motivo e fica no log.
 - RN-4: Estadia não fechada em 24 h gera alerta ao admin, não cobro automático.
 - RN-5: Cobro a unidad só ocorre com autorización del residente (registro de autorización).
