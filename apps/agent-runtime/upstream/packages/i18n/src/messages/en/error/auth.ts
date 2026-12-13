@@ -40,6 +40,4 @@ export const messages = defineMessages("error.auth", {
   "error.auth.companySignInProviderUnreachable": "The company sign-in provider did not answer.",
   "error.auth.companySignInDomainTaken": "One of these domains already signs in through another server.",
   "error.auth.companySignInNoServer": "Start this server before you set up company sign-in.",
-  "error.auth.login_method_disabled":
-    "GestiaPH is only signed in through the account service. This desktop login method is disabled.",
 });

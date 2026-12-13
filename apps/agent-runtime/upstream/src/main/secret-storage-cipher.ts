@@ -142,10 +142,10 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
 
   const decrypt = (value: Buffer): string => {
     if (keyFileFallback && value.subarray(0, KEY_FILE_FORMAT.length).equals(KEY_FILE_FORMAT)) {
-        const fileKey = readKey();
-        if (!fileKey) throw new Error("The secret storage key file is missing.");
-        const body = value.subarray(KEY_FILE_FORMAT.length);
-      const decipher = createDecipheriv("aes-256-gcm", fileKey, body.subarray(0, IV_BYTES), { authTagLength: TAG_BYTES });
+      const fileKey = readKey();
+      if (!fileKey) throw new Error("The secret storage key file is missing.");
+      const body = value.subarray(KEY_FILE_FORMAT.length);
+      const decipher = createDecipheriv("aes-256-gcm", fileKey, body.subarray(0, IV_BYTES));
       decipher.setAuthTag(body.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
       return Buffer.concat([decipher.update(body.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString("utf8");
     }

@@ -108,10 +108,8 @@ jobs:
           echo "::add-mask::$relay_pass"
           api_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$api_pass"
-          auth_pass="$(openssl rand -hex 24)"
-          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
@@ -119,14 +117,9 @@ jobs:
           relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$relay_url"
           echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
-          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
-          echo "::add-mask::$auth_url"
-          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
-          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
           echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
-          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
@@ -180,14 +173,6 @@ jobs:
       - name: Test focused suites
         working-directory: apps/agent-runtime
         run: bun test src/runtime-database.test.ts contract-tests adapters/nats adapters/catalog
-
-      # apps/agent-runtime is the bun workspace root and excludes upstream/apps/*, so the installs
-      # above never install apps/mobile deps. Without them, mobile codegen (expo customize via the
-      # with-rocketsim plugin) and the typecheck fail on missing modules. Non-frozen because
-      # upstream/bun.lock is stale (e.g. @types/bun added since it was saved).
-      - name: Install mobile dependencies
-        working-directory: apps/agent-runtime/upstream/apps/mobile
-        run: bun install --ignore-scripts --minimum-release-age=0
 
       - name: Typecheck mobile
         working-directory: apps/agent-runtime/upstream
@@ -327,10 +312,8 @@ jobs:
           echo "::add-mask::$relay_pass"
           api_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$api_pass"
-          auth_pass="$(openssl rand -hex 24)"
-          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
@@ -338,14 +321,9 @@ jobs:
           relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$relay_url"
           echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
-          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
-          echo "::add-mask::$auth_url"
-          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
-          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
           echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
-          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
@@ -398,17 +376,11 @@ jobs:
           echo "::add-mask::$relay_pass"
           api_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$api_pass"
-          auth_pass="$(openssl rand -hex 24)"
-          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
-          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
-          echo "::add-mask::$auth_url"
-          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
-          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
           echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
@@ -465,10 +437,8 @@ jobs:
           echo "::add-mask::$relay_pass"
           api_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$api_pass"
-          auth_pass="$(openssl rand -hex 24)"
-          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
@@ -476,14 +446,9 @@ jobs:
           relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$relay_url"
           echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
-          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
-          echo "::add-mask::$auth_url"
-          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
-          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
           echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
-          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
@@ -596,7 +561,7 @@ jobs:
       - name: Generate build-only interpolation values
         run: |
           set -euo pipefail
-          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD POSTGRES_AUTH_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET; do
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             echo "$var=$value" >> "$GITHUB_ENV"

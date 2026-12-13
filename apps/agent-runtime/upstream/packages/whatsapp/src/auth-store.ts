@@ -275,10 +275,10 @@ export class WhatsAppAuthStore {
     return Buffer.concat([iv, cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
   }
 
-    #openBytes(aad: string, sealed: Uint8Array): Uint8Array {
-      if (sealed.byteLength < IV_BYTES + TAG_BYTES) throw new WhatsAppStoreUnreadable();
-      try {
-      const decipher = createDecipheriv("aes-256-gcm", this.#key, sealed.subarray(0, IV_BYTES), { authTagLength: TAG_BYTES });
+  #openBytes(aad: string, sealed: Uint8Array): Uint8Array {
+    if (sealed.byteLength < IV_BYTES + TAG_BYTES) throw new WhatsAppStoreUnreadable();
+    try {
+      const decipher = createDecipheriv("aes-256-gcm", this.#key, sealed.subarray(0, IV_BYTES));
       decipher.setAAD(Buffer.from(aad, "utf8"));
       decipher.setAuthTag(sealed.subarray(sealed.byteLength - TAG_BYTES));
       return Buffer.concat([
