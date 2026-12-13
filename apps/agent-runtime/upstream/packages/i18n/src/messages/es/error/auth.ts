@@ -31,4 +31,6 @@ export const messages = {
     "La conexión terminó antes de que GestiaPH confirmara la entrega. Comprueba la entrega para evitar enviar otro código.",
   "error.auth.deliveryUnknown":
     "GestiaPH no pudo confirmar si se envió el código de inicio de sesión. Comprueba la entrega antes de enviarlo de nuevo.",
+  "error.auth.login_method_disabled":
+    "GestiaPH solo inicia sesión a través del servicio de cuentas. Este método de inicio de sesión en el escritorio está desactivado.",
 } as const satisfies PartialTranslation<typeof source>;
