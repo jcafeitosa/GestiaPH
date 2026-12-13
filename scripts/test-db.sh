@@ -55,6 +55,6 @@ AUTH_URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "
 API_URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_api"; url.password = process.env.API_PW!; console.log(url.toString())')"
 cd apps/api
 MIGRATE_DATABASE_URL="$URL" bun run db:migrate
-# Always exported here. The identity suites (identity-e2e, guard-dev-auth, guard-mfa-session) throw when
-# TEST_AUTH_DATABASE_URL or TEST_API_DATABASE_URL is missing, so a run outside this script cannot pass silently.
-DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" TEST_RELAY_DATABASE_URL="$RELAY_URL" TEST_AUTH_DATABASE_URL="$AUTH_URL" TEST_API_DATABASE_URL="$API_URL" bun test "$@"
+# Always exported here: the identity suites are skipped when TEST_AUTH_DATABASE_URL or TEST_API_DATABASE_URL is
+# missing, so only this script (and CI) runs them.
+DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" TEST_RELAY_DATABASE_URL="$RELAY_URL" AUTH_DATABASE_URL="$AUTH_URL" TEST_AUTH_DATABASE_URL="$AUTH_URL" TEST_API_DATABASE_URL="$API_URL" bun test "$@"

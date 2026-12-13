@@ -1,7 +1,7 @@
 // Platform guard over a real MFA session, in a production child process. The test process runs as the owner and
 // preloads dev auth, so it cannot reproduce the production path: the child gets gestiaph_api for the business DB and
 // gestiaph_auth for Better Auth, and reaches the guard through HTTP only (sign-in, TOTP enrolment, platform read).
-// Requires TEST_AUTH_DATABASE_URL and TEST_API_DATABASE_URL: throws (fails the file) when either is missing.
+// Skipped (not thrown) when TEST_AUTH_DATABASE_URL or TEST_API_DATABASE_URL is missing; scripts/test-db.sh and CI set both.
 import { afterAll, describe, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { rm } from "node:fs/promises";
@@ -128,11 +128,9 @@ console.log(JSON.stringify({
   return JSON.parse(stdout.trim().split("\n").at(-1) ?? "") as ChildResult;
 }
 
-if (!process.env.TEST_AUTH_DATABASE_URL || !process.env.TEST_API_DATABASE_URL) {
-  throw new Error("TEST_API_DATABASE_URL and TEST_AUTH_DATABASE_URL are required; run this suite through scripts/test-db.sh");
-}
+const enabled = [process.env.TEST_AUTH_DATABASE_URL, process.env.TEST_API_DATABASE_URL].every(Boolean);
 
-describe("platform guard with a real MFA session (production child, gestiaph_api + gestiaph_auth)", () => {
+describe.skipIf(!enabled)("platform guard with a real MFA session (production child, gestiaph_api + gestiaph_auth)", () => {
   {
     const outboxFile = join(tmpdir(), `gestiaph-mfa-guard-${crypto.randomUUID()}.jsonl`);
     const auth = createAuth({ emailSender: createOutboxSender(outboxFile) });

@@ -10,9 +10,16 @@ import { user } from "../db/schema.ts";
 
 const apiDatabaseUrl = process.env.TEST_API_DATABASE_URL;
 const authDatabaseUrl = process.env.TEST_AUTH_DATABASE_URL;
-if (!apiDatabaseUrl || !authDatabaseUrl) {
-  throw new Error("TEST_API_DATABASE_URL and TEST_AUTH_DATABASE_URL are required; run this suite through scripts/test-db.sh");
+// Skipped, not thrown, when either URL is missing (plain `bun test` stays clean); scripts/test-db.sh and CI set both.
+const enabled = [apiDatabaseUrl, authDatabaseUrl].every(Boolean);
+
+function requireTestUrls(): { apiDatabaseUrl: string; authDatabaseUrl: string } {
+  if (!apiDatabaseUrl || !authDatabaseUrl) {
+    throw new Error("TEST_API_DATABASE_URL and TEST_AUTH_DATABASE_URL are required; run this suite through scripts/test-db.sh");
+  }
+  return { apiDatabaseUrl, authDatabaseUrl };
 }
+const urls = enabled ? requireTestUrls() : { apiDatabaseUrl: apiDatabaseUrl ?? "", authDatabaseUrl: authDatabaseUrl ?? "" };
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const routesModule = resolve(apiRoot, "src/tenant/routes.ts");
@@ -45,8 +52,8 @@ console.log(JSON.stringify(out));
       APP_ENV: "development",
       NODE_ENV: "development",
       GESTIAPH_E0_DEV_AUTH: "1",
-      DATABASE_URL: apiDatabaseUrl,
-      AUTH_DATABASE_URL: authDatabaseUrl,
+      DATABASE_URL: urls.apiDatabaseUrl,
+      AUTH_DATABASE_URL: urls.authDatabaseUrl,
       BETTER_AUTH_URL: ORIGIN,
       API_PUBLIC_URL: ORIGIN,
       BETTER_AUTH_SECRET: "development-secret-min-32-characters-long",
@@ -69,7 +76,7 @@ console.log(JSON.stringify(out));
   return JSON.parse(stdout.trim().split("\n").at(-1) ?? "") as ChildResult;
 }
 
-describe("GET /v1/session/memberships under dev auth (gestiaph_api + gestiaph_auth, child process)", () => {
+describe.skipIf(!enabled)("GET /v1/session/memberships under dev auth (gestiaph_api + gestiaph_auth, child process)", () => {
   const userId = crypto.randomUUID();
   const email = `dev-memberships-${userId}@test.local`;
 

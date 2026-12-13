@@ -1,6 +1,6 @@
 // Identity flow over real HTTP on the gestiaph_auth pool: sign-up, verification from the outbox, sign-in,
 // get-session, sign-out (session row removed), rate limit, and 42501 denials outside the auth grants.
-// Requires TEST_AUTH_DATABASE_URL and TEST_API_DATABASE_URL: throws (fails the file) when either is missing.
+// Skipped (not thrown) when TEST_AUTH_DATABASE_URL or TEST_API_DATABASE_URL is missing; scripts/test-db.sh and CI set both.
 import { afterAll, describe, expect, test } from "bun:test";
 import { SQL } from "bun";
 import { eq, sql } from "drizzle-orm";
@@ -14,12 +14,6 @@ import { env } from "../env.ts";
 import { createAuth } from "./auth.ts";
 import { createOutboxSender } from "./email-sender.ts";
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is required (scripts/test-db.sh sets it)`);
-  return value;
-}
-
 /** First row from a drizzle execute() result, whichever driver shape it returns. */
 async function firstRow<T>(query: Promise<unknown>): Promise<T> {
   const result = (await query) as T[] | { rows: T[] };
@@ -27,10 +21,10 @@ async function firstRow<T>(query: Promise<unknown>): Promise<T> {
   return rows[0] as T;
 }
 
-const TEST_API_DATABASE_URL = requireEnv("TEST_API_DATABASE_URL");
-requireEnv("TEST_AUTH_DATABASE_URL");
+const TEST_API_DATABASE_URL = process.env.TEST_API_DATABASE_URL ?? "";
+const enabled = [TEST_API_DATABASE_URL, process.env.TEST_AUTH_DATABASE_URL].every(Boolean);
 
-describe("identity end-to-end over HTTP (gestiaph_auth pool)", () => {
+describe.skipIf(!enabled)("identity end-to-end over HTTP (gestiaph_auth pool)", () => {
   const outboxFile = join(tmpdir(), `gestiaph-identity-e2e-${crypto.randomUUID()}.jsonl`);
   const auth = createAuth({ emailSender: createOutboxSender(outboxFile), rateLimitEnabled: true });
   const origin = new URL(env.BETTER_AUTH_URL).origin;
