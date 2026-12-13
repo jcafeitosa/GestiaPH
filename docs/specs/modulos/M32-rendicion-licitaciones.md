@@ -50,7 +50,7 @@ Premissa de tenant: `coproperty_id` é o limite de dados. A Parte C pertence ao 
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_code`, `jurisdiction_rule`, parâmetros de umbral | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
 | Dependências de dado | M13, M35, M36, M10, M8, M24 com estado `spec-only` ou `fixture` | paquete de rendición e checklist de publicação | seção 9 |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19`. `COUNCIL_SHELL_ROLES` em `apps/api/src/auth/roles.ts:25-30` (`presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`). `FISCAL_OVERSIGHT_ROLES` inclui `revisor_fiscal` e `accountant`.
 
@@ -75,6 +75,18 @@ Matriz planejada (C = criar; E = editar; V = ver; P = publicar após M36 `comple
 | `porteria`, `staff` | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso |
 
 Regras: publicação e adjudicação exigem M36 `completado` (seção 4). `admin_ph` não aprova nem assina a própria rendición. Residente nunca vê borrador, pendiente ou observada.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | saber onde a cota foi parar | portal de transparência no nível aprovado | — | rendición publicada | assembleia: aprovar contas | cota por coeficiente (D20) | PQRS/SAC e assembleia |
+| Admin_ph | prestar contas sem retrabalho | gerar paquetes T-A/T-C, abrir cotização/licitação | sobre cerrado, matriz ponderada, conflito de interesse declarado | tudo do conjunto | abrir processo | — | — |
+| Consejo | fiscalização e adjudicação justa | aprovar nível de transparência e adjudicação | parâmetros UM por acta, não constante de código | paquetes e propostas | adjudicação | — | apontar conflito de interesse |
+| Administradora | provar gestão (Parte C) | rendición T-C ao conjunto | só com `management_company_id` ativo; sem expor outra copropiedad | Parte C própria | — | assinatura (M60) | via SAC/contrato |
+| Proveedor licitante | processo justo | enviar propuesta (M43), ver resultado | sobre cerrado até abertura | próprio processo | propor | recebe fora da retenção de cota (D20) | impugnar adjudicação |
+| Contador/revisor fiscal | números reconciliados | leitura dos paquetes | contabilidade em M13/M35, não aqui | leitura | — | honorário fora do app (D20) | via consejo |
+| Plataforma (GestiaPH) | transparência rastreável | — | sem subasta inversa/e-procurement nesta spec | métricas de rendición | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
