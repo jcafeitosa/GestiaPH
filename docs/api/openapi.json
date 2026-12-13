@@ -23402,7 +23402,7 @@
                   "phone": {
                     "maxLength": 40,
                     "minLength": 1,
-                    "pattern": "^\\+?[0-9 ()\\-]{5,40}$",
+                    "pattern": "^\\+?[0-9 ()-]{5,40}$",
                     "type": "string"
                   },
                   "schedule": {
@@ -23714,7 +23714,7 @@
                   "phone": {
                     "maxLength": 40,
                     "minLength": 1,
-                    "pattern": "^\\+?[0-9 ()\\-]{5,40}$",
+                    "pattern": "^\\+?[0-9 ()-]{5,40}$",
                     "type": "string"
                   },
                   "schedule": {
