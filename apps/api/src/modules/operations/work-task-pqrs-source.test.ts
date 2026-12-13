@@ -20,8 +20,8 @@ import {
   createPqrs,
   createTaskFromPqrs,
   listWorkTasks,
-  resetOperationsFixtures,
 } from "./store.ts";
+import { resetOperationsFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 if (!DB_TESTS && (process.env.CI !== undefined || process.env.REQUIRE_DB !== undefined)) {
