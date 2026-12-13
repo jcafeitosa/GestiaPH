@@ -5,6 +5,7 @@
 // The lote's `announcement` table is seeded by the M6 comunicaciones delivery, not duplicated here.
 // Synthetic es-CO data, stable ids, idempotent: a rerun hits the same rows and changes nothing.
 
+import { and, eq } from "drizzle-orm";
 import { ownerTx } from "../../../tenant/owner-write.ts";
 import {
 	coefficientValues,
@@ -67,20 +68,36 @@ export async function seedCarteraPorteria(users: DemoUsers): Promise<void> {
 					countryCode: "CO",
 					version: 1,
 					validFrom: "2026-01-01",
-					status: "published",
+					// RN-3 trigger: values can only be added to a draft; published below, after the values.
+					status: "draft",
 				})
 				.onConflictDoNothing();
-			await tx
-				.insert(coefficientValues)
-				.values(
+			// Rerun: the version is already published and its values immutable (RN-3), so only
+			// insert values when none exist yet; ON CONFLICT alone would still fire the trigger.
+			const existing = await tx
+				.select({ unitId: coefficientValues.unitId })
+				.from(coefficientValues)
+				.where(eq(coefficientValues.versionId, versionId))
+				.limit(1);
+			if (existing.length === 0) {
+				await tx.insert(coefficientValues).values(
 					COEFFICIENTS.map((value, i) => ({
 						versionId,
 						unitId: unitId(c, i),
 						copropertyId,
 						value,
 					})),
-				)
-				.onConflictDoNothing();
+				);
+			}
+			await tx
+				.update(coefficientVersions)
+				.set({ status: "published" })
+				.where(
+					and(
+						eq(coefficientVersions.id, versionId),
+						eq(coefficientVersions.status, "draft"),
+					),
+				);
 			await tx
 				.insert(paymentIntents)
 				.values([
