@@ -181,9 +181,17 @@ jobs:
         working-directory: apps/agent-runtime
         run: bun test src/runtime-database.test.ts contract-tests adapters/nats adapters/catalog
 
+      # apps/agent-runtime is the bun workspace root and excludes upstream/apps/*, so the installs
+      # above never install apps/mobile deps. Without them, mobile codegen (expo customize via the
+      # with-rocketsim plugin) and the typecheck fail on missing modules. Non-frozen because
+      # upstream/bun.lock is stale (e.g. @types/bun added since it was saved).
+      - name: Install mobile dependencies
+        working-directory: apps/agent-runtime/upstream/apps/mobile
+        run: bun install --ignore-scripts --minimum-release-age=0
+
       - name: Typecheck mobile
         working-directory: apps/agent-runtime/upstream
-        run: bun run tsc -p apps/mobile/tsconfig.json --noEmit
+        run: bun run typecheck:mobile
 
       - name: Install gitleaks
         run: |
