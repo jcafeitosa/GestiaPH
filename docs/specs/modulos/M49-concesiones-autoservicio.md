@@ -105,7 +105,7 @@ Reglas de negocio:
 - RN-5: Liquidación = canon fijo (m² × tarifa vigente) + porcentaje (`bps` × `gross_sales_minor` aprobado). Solo se liquida con relatório aprobado del mismo período. Sin relatório aprobado → 422.
 - RN-6: Redondeo: regla de arredondamento es dado del contrato o del pack (Q-4, D-8). Hasta decisión, fracción de menor unidad → 422. Todos los importes en `bigint` (`*_minor`); sin `float`.
 - RN-7: Liquidación no es documento fiscal. Factura electrónica de la venta es de la operadora; causación tributaria en M13 (G-FISC). M49 solo entrega importes y período.
-- RN-8: Cada liquidación aprobada registra `destination_fund` (`ordinario`, `reserva`, `extraordinario` como dato de pack). Sin destino → 422 (D-2; Q-2).
+- RN-8: Cada liquidación aprobada registra `destination_fund` (`inversion`, `ordinario`, `reserva`, `extraordinario` como dato de pack), con `inversion` (Fondo de inversión y mejoras/FINV) como destino por defecto del 100% líquido de la receita extra, separado de imprevistos; otro destino o split solo con acta de asamblea; no reduce la cuota directo (solo vía presupuesto aprobado) (D24, 2026-12-13; D-2). Sin destino → 422.
 - RN-9: Aprobación de contrato y de alteración exige `approval_act_id` (acta de M10) cuando D-4 elija consejo o asamblea. Sin acta → 409.
 - RN-10: Contrato activo exige vínculo a póliza de responsabilidad civil de la operadora en M26 (`policy_id`), con vigencia que cubra `valid_from`–`valid_to`. Exigencia y mínimos: Q-5. M49 no interpreta cobertura (ver M26 RN-6).
 - RN-11: Estados propuestos (no vienen de fuente; D-6). Concesión: `propuesta` → `aprobada` → `activa` → `suspendida` → `terminada` / `vencida`. Relatório: `enviado` → `aprobado` / `rechazado`, `aprobado` → `reemplazado`. Liquidación: `borrador` → `aprobada` / `anulada`.
@@ -181,7 +181,7 @@ Sin datos personales en payload (RN-13).
 
 | Item | Específico da Colômbia (pacote CO) | Reaproveitável (núcleo LATAM) |
 | --- | --- | --- |
-| Régimen de bienes comunes y destino de receita | Ley 675 de 2001 `[PENDIENTE-ASESOR]` (Q-2, Q-3) | `destination_fund` como enum de pack |
+| Régimen de bienes comunes y destino de receita | Ley 675 de 2001 `[PENDIENTE-ASESOR]` p/ validade (Q-2, Q-3); destino no desenho decidido D24 (2026-12-13) | `destination_fund` como enum de pack, padrão `inversion` (FINV) |
 | Órgano de aprobación de contrato | acta de consejo o asamblea según regla de país `[PENDIENTE-ASESOR]` (D-4) | `approval_act_id` genérico |
 | Seguro de la operadora | mínimos y tipos exigibles `[PENDIENTE-ASESOR]` (Q-5); pólizas en M26 | `policy_id` y vigencia |
 | Dados de pessoa natural (operador PF) | Ley 1581 de 2012 `[PENDIENTE-ASESOR]` | `pii_class` en dado |
@@ -246,7 +246,7 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊ
 
 Decisões:
 - D-1: Aprobar M49 como módulo novo, ID provisório, versus extensión de M7/M8. Fonte: [análise](../../archive/2026-12/programa/analise-receitas-condominio.md) (D-R1). Estado: `pendente CEO` + CTO. Dono: CEO.
-- D-2: Destino da receita de bienes comunes (fondo ordinario, reserva, extraordinario). Fonte: R8, D-R2. Estado: `pendente asesor` + CFO. Dono: asesor + CFO. Bloquea RN-8.
+- D-2: Destino da receita de bienes comunes. Fonte: R8, D-R2. Estado: `decidida` (D24, Julio, 2026-12-13): 100% do líquido ao Fondo de inversión y mejoras (FINV, `inversion` por padrão em RN-8), separado de imprevistos; split/outro destino só com ata de assembleia; não reduz cuota direto.
 - D-3: Modelo económico y porcentaje por categoría; hipótese 5%–15% del pedido. Fonte: pedido; D-R3 (percentual sobre terceros) e D-R4 (tarifas). Estado: `pendente CEO` + CFO + asesor. Dono: CFO. Bloquea RN-3.
 - D-4: Órgano que aprueba contrato y alteración: consejo por acta, asamblea (M10) o director de administradora. Fonte: Ley 675 `[PENDIENTE-ASESOR]`. Estado: `pendente asesor` + CEO. Dono: asesor. Bloquea RN-9.
 - D-5: Cobrança à operadora: M8 modela cargos por unidad; sujeito não unidade (operadora) exige modelo próprio ou extensão de M8. Fonte: M8 (`billing_charges` com `unit_id`). Estado: `pendente CEO` + CFO. Dono: CFO. Bloquea `receivable_ref`.
@@ -272,7 +272,7 @@ Objeções do Crítico:
 | ID | Pergunta | Dono | Prazo |
 | --- | --- | --- | --- |
 | Q-1 | ¿Qué modelo económico (canon fijo por m², porcentaje sobre ventas brutas o mixto) y qué porcentaje aplican por categoría, y es válida la faixa 5%–15% del pedido para Colombia? (D-3) | CFO + asesor legal CO | antes de M49-3 |
-| Q-2 | ¿Las receitas de bienes comunes entran al fondo ordinario y pueden reducir la cuota de administración, conforme Ley 675 de 2001? (D-2) | asesor legal CO | antes de M49-3 |
+| Q-2 | ¿Las receitas de bienes comunes entran al fondo ordinario y pueden reducir la cuota de administración, conforme Ley 675 de 2001? (D-2) — respondida no desenho por D24 (2026-12-13): padrão 100% FINV, sem redução direta da cuota (só via presupuesto aprovado), split só com ata. | asesor legal CO p/ validade Ley 675 | D-2 decidida D24 |
 | Q-3 | ¿Qué órgano aprueba un contrato de concesión y su alteración: consejo por acta, asamblea o director de administradora? (D-4) | asesor legal CO + CEO | antes de M49-1 |
 | Q-4 | ¿Qué regla de arredondamento y de moneda de menor unidad aplica a COP en liquidaciones? (D-8) | CFO + revisor fiscal | antes de M49-3 |
 | Q-5 | ¿Qué seguro de responsabilidad civil debe mantener la operadora, con qué mínimos y con qué vigencia? (D-10) | asesor legal CO + CCS | antes del piloto |

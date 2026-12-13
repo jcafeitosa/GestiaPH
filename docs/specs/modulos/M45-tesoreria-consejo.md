@@ -11,7 +11,7 @@ prioridade: P2
 > **Estado auditado (2026-12-12):** `dominio` · 18% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio puro rico, nada ligado a tabela/rota/tela. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`
-Preparação: `bloqueado` (D-1 a D-6, D-R1, D-R2 e D-R5 pendentes; G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).
+Preparação: `bloqueado` (D-1 a D-6, D-R1 e D-R5 pendentes; D-R2 decidida (D24, 2026-12-13); G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).
 Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
 Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md)
 
@@ -82,7 +82,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 - **RN-6** Movimento em espécie ou cheque ao portador é bloqueado (M53 RN-7; S-18 `fund_movements`).
 - **RN-7** Pagamento de saída a fornecedor ou pessoa: conta de destino consta no cadastro (M53 RN-2); a conta bancária do conjunto não é da administradora (C-4; D-4).
 - **RN-8** Tesorero de uma copropiedade não vê o sub-ledger de outra (isolamento por tenant; G-TENANT).
-- **RN-9** Destino de rendimentos e de receita de bem comum ou multas `[PENDENTE-ASESOR]` (D-R2, D-R5 da análise de receitas; Q-1).
+- **RN-9** Destino da receita extra de bem comum (D24, 2026-12-13; fecha D-R2): 100% do líquido ao Fondo de inversión y mejoras (`inversion`/FINV), separado do fundo legal de imprevistos; divisão (split) só com ata de assembleia; nunca para imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado). Multas/juros não são receita extra orçada. Rendimentos de fundos de reserva seguem D-R5/Q-1 `[PENDENTE-ASESOR]`.
 - **RN-10** Agente pode propor retenção de movimento suspeito (M53 RN-13), mas não aprova, reverte nem concilia (M53 RN-12).
 
 ## 5. Modelo de dados
@@ -93,7 +93,7 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `funds` | `id` | uuid | não | não | | | |
 | | `coproperty_id` | uuid | não | não | sim | | |
-| | `kind` | enum `imprevistos`, `extraordinario` | não | não | | | fundos de reserva fora (D-1) |
+| | `kind` | enum `imprevistos`, `extraordinario`, `inversion` | não | não | | | `inversion` = Fondo de inversión y mejoras (FINV), destino padrão da receita extra (D24, 2026-12-13), separado de `imprevistos`; fundos de reserva fora (D-1) |
 | | `currency` | char(3) | não | não | | | `COP` em CO; variável por país |
 | | `status` | enum `abierto`, `cerrado` | não | não | | | |
 | | `country_code` | char(2) | não | não | | sim | `CO` |
@@ -199,7 +199,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | CCO | Sem impacto na cobrança de cotas ordinárias | Motivo: cobrança é M8/M9 |
 | CCS | Tesorero precisa de explicação do saldo | Condição: histórico por movimento |
 | CSO | Movimento em espécie e reversão sem rastro são risco | Condição: RN-6 e RN-3 |
-| Legal | Destino de fundos e rendimentos sem parecer | Condição: Q-1, D-R2, D-R5 `[PENDENTE-ASESOR]` |
+| Legal | Destino de fundos e rendimentos sem parecer (destino da receita extra decidido D24, 2026-12-13) | Condição: Q-1, D-R5 `[PENDENTE-ASESOR]` |
 | Crítico | Módulo sem gate próprio e com lacuna de receitas (R8) | C-1: fundos de reserva e rendimentos sem módulo (lacuna R8 da análise de receitas); C-2: titular da conta do conjunto (mapa C-4); C-3: tesorero registra e concilia (mapa C-8) |
 
 **Decisões**
@@ -213,7 +213,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-5 | Conciliação por papel distinto de quem registra | `mapa-superficies-fraude.md` C-8 | pendente CFO |
 | D-6 | Criar gate próprio para M45 no catálogo ou tratar como parte de G-FIN-RECON | `catalogo-modulos.md:81` (gate "—") | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M45 tratado como parte de G-FIN-RECON, sem gate próprio: evita gate duplicado |
 | D-R1 | Escopo de receitas e fundos (análise de receitas) | `analise-receitas-condominio.md` | pendente CEO + CTO |
-| D-R2 | Destino de receita de bem comum e multas | `analise-receitas-condominio.md` | pendente asesor + CFO |
+| D-R2 | Destino de receita de bem comum e multas | `analise-receitas-condominio.md` | `decidida` (D24, Julio, 2026-12-13): receita extra 100% líquida ao Fondo de inversión y mejoras (FINV), separado de imprevistos; split só com ata de assembleia; não reduz cuota direto; multas/juros fora do orçamento de receita extra (RN-9) |
 | D-R5 | Destino de rendimentos de fundos de reserva | `analise-receitas-condominio.md` | pendente asesor + CFO |
 | D-7 | Brasil fora do sistema (D-O1); demais países por pacote de país (ADR-017) | Jurisdição desta spec; D-O1 | `aceita` |
 
