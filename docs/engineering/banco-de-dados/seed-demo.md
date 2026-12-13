@@ -60,20 +60,22 @@ fiscal, proveedores, polls, plataforma, intranet) mas a regra do
 AGENTS.md segue violada nos módulos abaixo.
 
 Com seed direto: approval, approval_vote, asset_activity, assets,
-common_area, contracts, fiscal_emission_number, fiscal_numbering_range,
+coefficient_value, coefficient_version, common_area, contracts,
+fiscal_emission_number, fiscal_numbering_range,
 insurance_claim, insurance_policy, insurance_risk_item, intranet_event,
 intranet_post, memberships, obligation, parcel, person,
+oncall_contact, oncall_contact_audit, payment_intents,
 platform_role_grant, poll, poll_option, pqrs, reservation, sac_ticket,
 security_incident, space_node, staff_members, staff_role_catalog,
 staff_teams, time_entries, unit, unit_membership, vendors, visitor_log,
 work_task, work_task_event.
 
-Sem insert direto (71; agrupado por dono/lote de backfill, P0 primeiro):
+Sem insert direto (66 após o lote 12.1; agrupado por dono/lote de backfill, P0 primeiro):
 
 | Lote | Tabelas | Dono C | Nota |
 |---|---|---|---|
-| 12.1 dinheiro/portaria P0 | payment_intents, coefficient_version, coefficient_value, announcement, oncall_contact, oncall_contact_audit | Banco de Dados | M9/M8/M6; coeficiente fecha 100 (Ley 675) |
-| 12.2 documentos M16 | document_folder, document_asset, document_version, document_publication, document_access_log, document_signature_request, document_approval_use, document_download_grant | Segurança | esperar draft #761 (dono da spec M16) |
+| 12.1 dinheiro/portaria P0 | ~~payment_intents, coefficient_version, coefficient_value, oncall_contact, oncall_contact_audit~~ feitos (`seed/modules/cartera-porteria.ts`, coeficiente fecha 100, Ley 675); resta announcement | Banco de Dados | announcement semeado na entrega M6 comunicações (branch local, push aguardando aprovação nova); não duplicar aqui |
+| 12.2 documentos M16 | document_folder, document_asset, document_version, document_publication, document_access_log, document_signature_request, document_approval_use, document_download_grant | Segurança | liberado: #761 mergeado e matriz M16 fecha 63/63; próximo lote |
 | 12.3 governança/auditoria | audit_log, audit_log_head, access_audit_log, approval_consumption, jurisdiction_rule, membership_invitation | Segurança | audit_log seed só via fluxo real, nunca forjado |
 | 12.4 marketplace/licitação | vendor_accounts, vendor_invitations, vendor_bids, bid_openings, bid_opening_index, bid_opening_approvals, vendor_bid_integrity_alerts, vendor_bid_seal_keys | Integrações/API | M43 sobre cerrado demo |
 | 12.5 operação/campo | staff_assignments, staff_change_log, poll_vote, poll_ballot, intranet_post_audit, intranet_event_rsvp, asset_work_link, asset_document_link, asset_decommission_approval_use, insurance_policy_asset, insurance_policy_alert, insurance_claim_document, insurance_claim_payment, insurance_approval_use | Banco de Dados | completar módulos já semeados |
@@ -91,8 +93,7 @@ demo; nenhum dado de terceiro real entra).
 Aceite de cada lote: arquivo em `seed/modules/` registrado em
 `SEED_STEPS`, IDs estáveis, idempotente (CI 2×), es-CO, teste
 cross-tenant do módulo verde e esta tabela atualizada no mesmo PR.
-Bloqueio atual do registro: drafts #729/#760 tocam `seed/index.ts` e
-`seed/modules/pqrs.ts` (um dono por arquivo) — lotes só registram step
-novo quando um deles mergear/fechar; inventário e desenho dos lotes não
-dependem disso. Próximo lote executável sem colidir: 12.1 desenhado,
-registro aguardando o dono de `seed/index.ts`.
+Registro liberado: #796 mergeado deixou `seed/index.ts` livre; lote 12.1
+registrado como step `cartera-porteria` (42/106 no inventário base:
+37 + 5 tabelas; `announcement` entra com a entrega M6). Arquivo quente:
+um lote por PR, branch fresca da main e merge imediato no verde.

@@ -12,6 +12,7 @@ import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
 import { seedAgentOs } from "./modules/agent-os.ts";
 import { seedAi } from "./modules/ai.ts";
 import { seedAttendance } from "./modules/attendance.ts";
+import { seedCarteraPorteria } from "./modules/cartera-porteria.ts";
 import { seedFiscal } from "./modules/fiscal.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
@@ -42,6 +43,7 @@ const SEED_STEPS: SeedStep[] = [
 	},
 	{ name: "memberships", run: ({ users }) => seedMemberships(users) },
 	{ name: "residents", run: ({ users }) => seedResidents(users) },
+	{ name: "cartera-porteria", run: ({ users }) => seedCarteraPorteria(users) },
 	{ name: "intranet", run: () => seedIntranet(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
 	{ name: "attendance", run: ({ users }) => seedAttendance(users.staffA) },
