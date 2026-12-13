@@ -2,6 +2,7 @@
 // (Colombia). Idempotent: every id is stable and every insert is onConflictDoNothing, so a rerun changes nothing.
 // Dates are fixed in UTC; Bogotá is UTC-5 with no daylight saving.
 
+import { sql } from "drizzle-orm";
 import { ownerTx } from "../../../tenant/owner-write.ts";
 import { announcement, intranetEvent, intranetPost } from "../../schema.ts";
 import { CO_A, CO_B, CO_C } from "../context.ts";
@@ -159,7 +160,8 @@ export async function seedIntranet(ids: DemoUsers): Promise<void> {
 						layer: a.layer,
 						title: a.title,
 						body: a.body,
-						audience: a.audience,
+						// jsonb as text cast: a bare object is stored as a JSON string scalar by the bun driver (see communications/store.ts).
+						audience: sql`${JSON.stringify(a.audience)}::text::jsonb`,
 						createdBy: authorUserId,
 						publishedAt: new Date(a.publishedAt),
 						createdAt: new Date(a.publishedAt),
