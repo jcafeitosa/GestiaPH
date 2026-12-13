@@ -46,4 +46,9 @@ export const PROBED_TABLES: readonly string[] = [
   "poll_ballot",
   "vendors",
   "contracts",
+  "assets",
+  "asset_activity",
+  "asset_work_link",
+  "asset_document_link",
+  "asset_decommission_approval_use",
 ];

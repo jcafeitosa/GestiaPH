@@ -58,7 +58,7 @@ Público: administrador PH (DB-B), director L1 (DB-A), consejo (lectura de exped
 
 Regra: M22-4 e M22-6 não entram em desenvolvimento antes de dictamen do asesor externo (`docs/programa/debates/brief-revision-asesor-legal-co.md`).
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Roles reais no símbolo `Role` em `apps/api/src/auth/roles.ts` (13 valores): `platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`. Nenhum role jurídico existe.
 
@@ -76,6 +76,19 @@ Roles planejados no produto (não existem no código, D-6): `legal_ops_l1` (suge
 | `platform_operator` | Sem acesso a conteúdo (proposta, D-12) | Sem acesso | Não | Não | Operação de plataforma |
 
 Regra RLS: em modo A, a equipe L1 vê `coproperty_id` apenas com `legal_service_contract` ativo (`dashboard…md:177`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Copropietario/residente parte | devido processo e prazo claro | ser notificado, apresentar defesa | cumprir decisão/acordo | próprio expediente via SAC (D21) | acordo | dívida/honorários fora do app quando terceiro (D20) | contestar no expediente/juízo |
+| Admin_ph | expediente do conjunto em dia | escrita do conjunto, criar consulta, export ZIP | historial imutável, prazos com alerta 90/60/30 (não são prazos legais, D-8) | expedientes do conjunto | condução operacional | — | — |
+| Director/legal_ops_l1 (planejado) | carteira jurídica L1 | escrita multi-sede do portfolio contratado | sigilo entre conjuntos | portfolio contratado | estratégia com advogado | assinatura (M60) | via SAC/contrato |
+| Consejo | aprovar judicial e contrato L1→L2 | leitura sensível, aprovação por acta | não conduzir caso | expedientes sensíveis | aprovação judicial | — | apontar conflito de interesse |
+| Accountant | quantia de cobrança clara | leitura de cobranza/cargos M8 | não editar expediente | cobranza | — | — | apontar quantia divergente |
+| Advogado externo (legal_external planejado) | atuar no caso asignado | leitura/comentário só do asignado | sigilo profissional | expediente asignado | estratégia jurídica | honorários fora do app (D20) | — |
+| Contraparte/juízo | processo válido | citação e defesa | prazos legais | autos | decisão judicial | custas conforme juízo | recurso |
+| Plataforma (GestiaPH) | radicado e historial íntegros | — | nenhum parecer jurídico automático | métricas de prazo | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

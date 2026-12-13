@@ -40,7 +40,7 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 
 G-PAY não bloqueia o escopo: depósito é registro manual (D-6; seção 14).
 
-## 3. Atores y permisos
+## 3. Atores, permissões e matriz de partes
 
 Os papéis existem em `apps/api/src/auth/roles.ts` (`:9,11-13,16,18-19`). As permissões de M18 são planejadas.
 
@@ -51,6 +51,19 @@ Os papéis existem em `apps/api/src/auth/roles.ts` (`:9,11-13,16,18-19`). As per
 | Consejo (`presidente_consejo`, `consejero`, `tesorero_consejo`) | Lê política de cupos. | Sem dado pessoal de censo (T-5). |
 | Portería (`porteria`) | Check-in e check-out por QR. | Não altera solicitud; só registra ingreso e salida. |
 | Plataforma (`platform_operator`) | Sem acesso a dado de censo. | Fora de escopo de tenant. |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario (entra/sai) | mudar sem bloqueio arbitrário | solicitar com janela, censo da própria unidad | cupo/blackout da copropiedad, paz y salvo se política exige | própria solicitud | solicitar | depósito/taxa de mudanza só se é cargo do condomínio aprovado (D20) | PQRS/SAC por rechazo |
+| Admin_ph | mudanza ordenada | aprovar/rejeitar com comentário, `move_policy`, ler censo | motivo no rechazo, RLS do conjunto | solicitudes e censo | aprovação e política | — | — |
+| Consejo | cupo justo | ler política de cupos | sem dado pessoal de censo (T-5) | política agregada | política com admin_ph | — | apontar favoritismo |
+| Portería | validar caminhão | check-in/out por QR (M3) | não alterar solicitud | QR e janela | admitir conforme aprovação | — | via admin_ph |
+| Empresa de mudanza/transportador | entrar no horário | QR de ingreso vinculado | cumprir janela e cuidado de zonas comuns | confirmação | — | recebe do residente fora do app (D20) | via residente |
+| Arrendador/arrendatário | vínculo correto na entrada/saída | censo atualizado | contrato verdadeiro | própria unidad | — | arriendo fora do app (D20) | via SAC |
+| Platform_operator | — | sem acesso a censo | break-glass leitura não alcança censo (D16) | nada de tenant | — | — | — |
+| Plataforma (GestiaPH) | QR validado só pelo app (D19) | — | censo com minimização de dados | métricas de mudanza | — | custo da operação | — |
 
 ## 4. Histórias y reglas
 

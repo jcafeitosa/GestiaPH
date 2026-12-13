@@ -46,7 +46,7 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 | G-COMMS-RETENCION | sem fonte verificada | retenção de `inbox_message`, `ai_run`, `delivery_attempt` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) Consequências |
 | Pacote de país (D-J1, D-J5) | proposta; residência de dados `[PENDENTE-ASESOR]` | `jurisdiction_rule` de IA e adaptadores de provedor | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais (`apps/api/src/auth/roles.ts:6-19`, mesma referência de [M16](M16-documentos-contratos.md) seção 3): `platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`.
 
@@ -65,6 +65,20 @@ Matriz planejada (A = ação; V = ver; C = configurar; vazio = sem acesso):
 | `platform_operator` (L0) | — | — | — | V (metadados) | C (provedor, região, DPA) | — | break-glass, auditado |
 
 Regras: `platform_operator` configura provedor e não lê conteúdo de conversa L2 sem break-glass (fonte de produto). `porteria` não autoriza entrada (RN-8). Papel `staff` sem ação de aprovação de PQRS (M5).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | resposta rápida e humana quando importa | ver só a própria thread; conversa no SAC (D21) | opt-in por canal | própria thread | aceitar encaminhamento | — | PQRS/SAC; pedir humano |
+| Visitante (Portero IA) | ser anunciado | resposta e encaminhamento à portería (M3) | identificar-se | estado do anúncio | — | — | via portería |
+| Admin_ph/staff | inbox sem perder caso | sugestão só com aceitação humana | nunca enviar sugestão sem aceitar; registrar no SAC | inbox do conjunto/canal asignado | aceitar/rejeitar sugestão | — | — |
+| Director/administradora | quotas e kill switch | configurar quotas, ver `ai_run` | WhatsApp só Baileys, número da administradora (D6) | metadados e quotas | kill switch | assinatura (M60); custo IA conforme plano | via SAC/contrato |
+| Consejo | PQRS escalada sob controle | ver escaladas, aceitar sugestão PQRS | não ler conversa alheia | PQRS escaladas | — | — | apontar resposta indevida |
+| Revisor_fiscal | trilha de IA auditável | metadados de `ai_run`/`ai_tool_call` | parecer independente | metadados | parecer | honorários fora do app (D20) | apontar uso indevido |
+| Platform_operator | provedor/região/DPA corretos | configurar provedor | não ler conteúdo; break-glass auditado, somente leitura no piloto (D16) | metadados | provedor | — | — |
+| Provedor LLM/canal | processar inferência/transporte | — | DPA, sem treinar com dado do tenant `[PENDENTE-ASESOR]` | prompt asignado | — | — | via plataforma |
+| Plataforma (GestiaPH) | RAG só de documento publicado (M16) | — | fonte citada, sem inventar regra | métricas de sugestão | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

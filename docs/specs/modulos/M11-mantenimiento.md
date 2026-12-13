@@ -46,7 +46,7 @@ Fuente de alcance: [modulo-personal-colaboradores.md](../../product/modulo-perso
 
 ---
 
-## 3. Atores y permisos
+## 3. Atores, permissões e matriz de partes
 
 Matriz según código actual (`apps/api/src/modules/operations/handlers.ts:420-562`, `work-order-policy.ts:47-57` `workTaskScope`) y planeado. Roles en `apps/api/src/auth/roles.ts:6-20`.
 
@@ -63,6 +63,18 @@ Matriz según código actual (`apps/api/src/modules/operations/handlers.ts:420-5
 Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `director` cambian el estado de cualquier tarea y pueden asignarla; `staff` solo cambia el estado de tareas asignadas a sí mismo y no asigna (migración 0030). RBAC por colaborador (solo tareas asignadas): **implementado para `staff`**; RBAC para proveedor: planeado (D-8).
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | defeito reparado | criar PQRS de manutenção e acompanhar pelo SAC (D21) | descrever e permitir acesso combinado | próprio caso | — | cota que financia manutenção (D20) | reabrir PQRS/SAC |
+| Admin_ph/director | OT concluída no prazo | listar, asignar, mudar estado, criar tarefa de PQRS (explícito, D-3) | máquina de estados RN-6, sem criação automática | tarefas do conjunto/carteira | asignação e prioridade | — | — |
+| Staff de manutenção | tarefa clara e segura | mudar estado só da tarefa asignada a si | registrar avanço; check-point QR/NFC pelo app (D19) | tarefas próprias | execução | — | via admin_ph (pontuação/faltas com devido processo) |
+| Portería | saber quem entra para reparar | leitura de tarefas | não mudar estado nem asignar | tarefas (leitura) | admitir conforme OT | — | via admin_ph |
+| Consejo/contador/revisor | gasto de manutenção fiscalizado | — sem acesso direto hoje (403) | fiscalização via M35/M14 | agregado financeiro | — | — | apontar gasto sem OT |
+| Proveedor/vendor | executar serviço contratado | sem acesso na v1 (D-8); OT planeado | contrato e garantia | OT asignada (planeado) | execução | recebe do condomínio via M24, nunca cota retida (D20) | via administradora/SAC |
+| Plataforma (GestiaPH) | PQRS roteada a M11 rastreável | — | `routed_to` explícito, sem automação silenciosa | métricas de OT | — | custo da operação | — |
 
 ## 4. Historias y reglas de negocio
 

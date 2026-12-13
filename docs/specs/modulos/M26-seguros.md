@@ -52,7 +52,7 @@ Shell: não atribuído em `catalogo-modulos.md`; pergunta em Q-6.
 
 Gates de M26 próprio: nenhum (catálogo M26 coluna Gate `—`, linha 63). Conflito de fonte registrado em D-5.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de seguros. `COUNCIL_SHELL_ROLES` em `:25`; `FISCAL_OVERSIGHT_ROLES` em `:32`.
 
@@ -67,6 +67,20 @@ Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accou
 | Ver comisiones de corretagem | No | Sí | Sí | Sí, por acta | Sí | No | Bloqueado por D-2 |
 
 Nota: `director` = director de administradora (`modulo-seguros-riesgos.md:23`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Conjunto/copropietarios | bem comum segurado | cobertura vigente conhecida via consejo | pagar prima pela cota | resumo de cobertura | asamblea aprova extraordinária se preciso | prima do condomínio (D20) | PQRS/SAC/asamblea |
+| Admin_ph/director | póliza sem vencer | criar/editar póliza, abrir siniestro, matriz de riscos | alerta 90/60/30, renovação como novo registro | pólizas e vencimentos | abertura de siniestro | — | — |
+| Consejo | renovação/troca aprovada por acta (D-3) | ver pólizas, matriz e comissões por acta | revisão anual da matriz | pólizas e matriz | aprovação de renovação | — | vetar troca |
+| Accountant/revisor_fiscal | prima e comissão conferidas | leitura, primas em M13, comissões | comissão bloqueada por D-2 até decisão | pólizas/comissões | parecer | honorários fora do app (D20) | apontar comissão oculta |
+| Aseguradora | risco precificado | emitir póliza, avaliar siniestro | pagar indenização conforme cobertura | siniestro asignado | aceitar/recusar siniestro | indenização ao conjunto | via admin_ph/juízo |
+| Corretor/broker | intermediar renovação | proposta de renovação | comissão declarada ao consejo, nunca oculta | proposta própria | — | comissão declarada fora da cota retida | via administradora |
+| Proveedor/activo vinculado (M23/M24) | cobertura do activo/serviço | leitura de estado | manter activo conforme póliza | estado da póliza | — | — | via admin_ph |
+| Residente | siniestro da unidade atendido | reportar via SAC | franquia conforme póliza/manual | próprio caso | — | deducible conforme regra aprovada | contestar recusa via SAC |
+| Plataforma (GestiaPH) | vencimento nunca silencioso | — | histórico de renovação preservado | métricas de vencimento | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

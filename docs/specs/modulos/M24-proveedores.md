@@ -46,7 +46,7 @@ Premissa de tenant: `coproperty_id` é o limite de dados. Um mesmo proveedor fí
 
 Sem gate próprio para M24 (catálogo, linha 61, coluna Gate `—`). Pergunta de escopo: ver D-1 e Q-5.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel `purchasing` no código; a fonte de produto usa "Director / purchasing" (D-3).
 
@@ -68,6 +68,19 @@ Matriz planejada (C = criar; E = editar; V = ver; A1/A2 = aprovar OC até umbral
 **Desvio registrado (fatia 1):** a matriz acima dá E (editar) em contratos a `admin_ph` e `director`, mas nesta fatia não existe rota de edição de contrato (nem PATCH): o contrato é gravado uma vez e `gestiaph_app` não tem UPDATE em `contracts`. Pendente, não construído.
 
 Regras: a aprovação acima do umbral 2 é de consejo via M36 (`BOARD_MAJORITY`), nunca de `admin_ph` (ver [M36](M36-firma-aprobaciones.md)). `residente` e `copropietario` não veem proveedores; a vitrine é M27, com opt-in.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Proveedor/fornecedor | contrato e OC claros, pago em dia | cadastro com identificação fiscal, avaliação contestável | SLA, documento fiscal válido | próprio contrato/OC via administradora | aceitar OC | recebe do condomínio (M9/M35), nunca cota retida (D20) | via SAC/administradora |
+| Admin_ph | comprar sem burocracia nem fraude | vendor, contrato, OC até umbral 1, suspender/bloquear | umbral e acta quando exige | tudo do conjunto | OC umbral 1 | — | — |
+| Director/administradora | compra padronizada L1 | contrato, OC até umbral 2, avaliação | não aprovar acima do umbral sem consejo | portfolio | OC umbral 2 | assinatura (M60) | via SAC/contrato |
+| Consejo (presidente/secretario) | gasto alto autorizado | OC acima umbral 2 com acta, avaliação | acta registrada | OC e log | aprovação com acta | — | vetar OC |
+| Tesorero/accountant/revisor | pago conferido | leitura de vendor/contrato/OC/log | segregação de quem aprova e quem paga | leitura/log | — | — | apontar OC sem respaldo |
+| Residente/copropietario | gasto do conjunto transparente | resumo via consejo | pagar cota | resumo | — | cota que financia OC (D20) | PQRS/SAC |
+| Portería/staff | receber entrega da OC | — sem acesso ao módulo | conferir entrega física | — | — | — | via admin_ph |
+| Plataforma (GestiaPH) | avaliação periódica rastreável | — | marketplace fornecedor liga licitação→OC→CxP sem pago a terceiro no app além do condomínio | métricas de OC | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
