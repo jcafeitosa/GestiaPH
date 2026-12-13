@@ -1,6 +1,6 @@
 ---
-journal_head: 0115
-proximo_slot: 0116
+journal_head: 0116
+proximo_slot: 0117
 atualizado_em: 2026-12-12
 status: accepted
 owner: Banco de dados C
@@ -30,10 +30,10 @@ PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244). Quem mergeia a
 | 0113 | recorte do #595 | M13 numeração DIAN | **mergeado** (revisão sênior final no turno; regra C: 2 policies TO gestiaph_app; snapshot regenerado) | — |
 | 0114 | recorte do #243 | M18 mudanzas | **mergeado** (regra C: 2 policies TO gestiaph_app; snapshot regenerado) | — |
 | 0115 | recorte do #244 | M19 LlmProvider/orçamento | **mergeado** (regra C: 3 policies TO gestiaph_app; snapshot regenerado; fronteira M19×M42 D-17/RN-17) | — |
-| 0116 | #348 | M42 Agent OS | próximo da fila, aguardando turno | namespace modules/agent-os, sem colidir com M19 |
+| 0116 | identidade gestiaph_auth (grants e policies do pool de auth) | `auth_grants_policies` | **no turno** (PR de identidade; regra C: policies TO gestiaph_auth; snapshot regenerado do schema da `main` a partir de 0115) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
-Ordem dos próximos turnos (inventário 2026-12-12): #348 →
+Ordem dos próximos turnos (inventário 2026-12-12): #348 (sem slot; entra no próximo turno, regra 4) →
 plano mestre (ondas). Só o próximo slot (0116) está
 confirmado; os demais números nascem no turno (regra 1), nunca por reserva.
 

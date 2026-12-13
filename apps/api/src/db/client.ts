@@ -2,6 +2,7 @@ import { SQL } from "bun";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { env } from "../env.ts";
 import { isBunTestRuntime } from "./runtime.ts";
+import { resolveAuthDatabaseUrl } from "./auth-url.ts";
 
 // Target: DATABASE_URL, always. The only exception is the bun test runtime (flag set by test/preload.ts), which uses
 // TEST_DATABASE_URL. NODE_ENV never changes the target.
@@ -53,6 +54,29 @@ const relayClient = createRelayClient();
 
 export const relayDb = drizzle({ client: relayClient });
 
+// Identity pool (gestiaph_auth). Resolved lazily: a missing URL fails on first use with the resolver's message, and
+// never falls back to DATABASE_URL.
+function createAuthClient(): SQL {
+  let url: string;
+  try {
+    url = resolveAuthDatabaseUrl({
+      testRuntime: isBunTestRuntime(),
+      authUrl: env.AUTH_DATABASE_URL,
+      testAuthUrl: env.TEST_AUTH_DATABASE_URL,
+    });
+  } catch (error) {
+    const missing = () => {
+      throw error;
+    };
+    return { unsafe: missing, begin: missing, savepoint: missing, close: async () => {} } as unknown as SQL;
+  }
+  return new SQL({ url, max: 10, idleTimeout: 30 });
+}
+
+const authClient = createAuthClient();
+
+export const authDb = drizzle({ client: authClient });
+
 export async function closePool(): Promise<void> {
-  await Promise.all([client.close(), relayClient.close()]);
+  await Promise.all([client.close(), relayClient.close(), authClient.close()]);
 }

@@ -6,8 +6,9 @@ import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { authDb, db } from "../db/client.ts";
 import { user } from "../db/schema.ts";
+import { twoFactor, verification } from "../db/auth-schema.ts";
 import { env } from "../env.ts";
 import { createAuth, TWO_FACTOR_ISSUER } from "./auth.ts";
 import { createOutboxSender, type PasswordResetEmail } from "./email-sender.ts";
@@ -75,12 +76,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     const email = `auth-${crypto.randomUUID()}@test.local`;
     emails.push(email);
     await auth.api.signUpEmail({ body: { email, password, name: "Prueba" } });
-    await db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
+    await authDb.update(user).set({ emailVerified: true }).where(eq(user.email, email));
     return email;
   }
 
+  /** Rows in two_factor for the user: the plugin's secret store, separate from the user flag. */
+  async function twoFactorRowCount(email: string): Promise<number> {
+    const rows = await authDb
+      .select({ id: twoFactor.id })
+      .from(twoFactor)
+      .innerJoin(user, eq(user.id, twoFactor.userId))
+      .where(eq(user.email, email));
+    return rows.length;
+  }
+
   async function twoFactorEnabled(email: string): Promise<boolean | null> {
-    const [row] = await db.select({ on: user.twoFactorEnabled }).from(user).where(eq(user.email, email));
+    const [row] = await authDb.select({ on: user.twoFactorEnabled }).from(user).where(eq(user.email, email));
     return row?.on ?? null;
   }
 
@@ -130,6 +141,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     expect(reused.text).not.toContain(token);
   });
 
+  test("password reset consumes its verification row: one row before the reset, none after", async () => {
+    const oldPassword = "clave-anterior-789";
+    const newPassword = "clave-nueva-987654";
+    const email = await verifiedUser(oldPassword);
+
+    expect((await call("/request-password-reset", { email, redirectTo: `${env.WEB_ORIGIN}/restablecer` })).status).toBe(200);
+    const mail = await resetMailFor(email);
+    const token = new URL(mail.resetUrl).pathname.split("/").pop() ?? "";
+
+    // Better Auth stores the reset token as a verification row keyed by `reset-password:<token>`.
+    const identifier = `reset-password:${token}`;
+    const rowsFor = async () =>
+      (await db.select({ id: verification.id }).from(verification).where(eq(verification.identifier, identifier))).length;
+    expect(await rowsFor()).toBe(1);
+
+    expect((await call("/reset-password", { newPassword, token })).status).toBe(200);
+    expect(await rowsFor()).toBe(0);
+  });
+
   test("password reset for an unknown e-mail answers like a known one and sends nothing", async () => {
     const email = `nadie-${crypto.randomUUID()}@test.local`;
     const res = await call("/request-password-reset", { email, redirectTo: `${env.WEB_ORIGIN}/restablecer` });
@@ -167,6 +197,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     const confirmed = await call("/two-factor/verify-totp", { code: totp(secret) }, session);
     expect(confirmed.status).toBe(200);
     expect(await twoFactorEnabled(email)).toBe(true);
+    expect(await twoFactorRowCount(email)).toBe(1);
 
     // Second factor via TOTP.
     const pending = await call("/sign-in/email", { email, password });
@@ -192,6 +223,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     const disabled = await call("/two-factor/disable", { password }, viaTotp.setCookie);
     expect(disabled.status).toBe(200);
     expect(await twoFactorEnabled(email)).toBe(false);
+    expect(await twoFactorRowCount(email)).toBe(0);
     const plain = await call("/sign-in/email", { email, password });
     expect(plain.json.twoFactorRedirect).toBeUndefined();
     expect(plain.json.token).toBeString();

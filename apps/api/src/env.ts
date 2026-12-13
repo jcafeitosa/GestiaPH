@@ -425,6 +425,10 @@ export const env = {
 		};
 	},
 	TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
+	// Identity pool (gestiaph_auth; NOLOGIN until the operator sets its password). Required in production: auth fails
+	// explicitly when missing and never falls back to DATABASE_URL.
+	AUTH_DATABASE_URL: process.env.AUTH_DATABASE_URL?.trim() ?? "",
+	TEST_AUTH_DATABASE_URL: process.env.TEST_AUTH_DATABASE_URL?.trim() ?? "",
 	GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
 	GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD?.trim() ?? "",
 	EMAIL_FROM: process.env.EMAIL_FROM?.trim() ?? "",
