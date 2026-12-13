@@ -47,7 +47,7 @@ Sequência de entrega pela fonte de produto (citação, não limite): P1 reposit
 | ADR-020 | `proposed` | outbox e envelope de eventos | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (campo `status`) |
 | Pacote de país (D-J1) | proposta; ADR-022 não existe em `docs/architecture/adr/` | `jurisdiction_rule` e adaptadores de firma/validade | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais (`Role` em `apps/api/src/auth/roles.ts:6`): `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`, `platform_sales`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `supervisor_seguridad`, `staff`, `residente`, `copropietario`. O papel `legal_external` citado na fonte de M36 não existe em `roles.ts` (D-8).
 
@@ -67,6 +67,29 @@ Matriz planejada (V = ver; E = editar draft; A = aprovar via M36; P = publicar; 
 | `residente`, `copropietario` | V somente `published` | sem acesso | sem acesso | nenhuma |
 
 Regra: apenas o consejo aprova conforme quórum de M36. `admin_ph` não firma como consejo.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | consultar actas, reglamento e documentos publicados do conjunto | ver e baixar só `published` do próprio tenant (RN-10) | não redistribuir documento interno obtido por outro canal | publicados (exceto LEG/FIN) | — | cuota que financia o repositório (M8/M9) | SAC/PQRS sobre documento ausente, desatualizado ou publicação indevida |
+| Admin_ph (administradora) | repositório ordenado por categoria, prova de publicação | subir, editar draft, publicar aprovado, arquivar | nunca aprovar/firmar como consejo; LEG só com delegação (Q-8); hash e categoria corretos (RN-1/RN-4) | GOV/REG/PRV/INS/SST/FIN; LEG se delegado | publicação e arquivamento dentro da máquina de estados (RN-2) | — (honorários da administradora fora de M16) | — |
+| Director | visão completa e trilha de acesso | ver todas as categorias, publicar, arquivar, ver log | não editar draft (fronteira provada no #761); não aprovar sem quórum M36 | todas as categorias + `document_access_log` | publicação/arquivamento | — | apontar acesso indevido pelo log |
+| Consejo (presidente/consejero/tesorero/secretario) | governança documental e actas fiéis | aprovar via M36 conforme quórum; secretario publica actas e edita draft | aprovação só pelo fluxo M36 (RN-7), nunca edição manual de status | GOV/REG/LEG; FIN conforme papel (§3) | aprovação (A) | — | impugnar acta/documento pelo canal de governança (M10/M46) |
+| Accountant | suporte documental financeiro | ver GOV/REG/PRV/INS/SST, editar draft FIN | sem acesso a LEG; FIN íntegro para rendição (M32) | FIN + categorias gerais | draft FIN | — | — |
+| Revisor_fiscal | fiscalizar sem alterar | ver categorias gerais e FIN, ver log de acesso | somente leitura; sem LEG | GOV/REG/PRV/INS/SST/FIN + log | — | — | observação de revisoría sobre documento ausente/inconsistente |
+| Portería/staff/supervisor_seguridad | — | sem acesso ao repositório | não solicitar documento interno por fora do sistema | nada | — | — | SAC interno se documento operacional faltar |
+| Profissional externo (advogado/contador do conjunto ou do residente) | documento do caso que atende | acesso só por concessão registrada (`document_download_grant`) e limitada ao documento | uso restrito à finalidade; sem papel `legal_external` no código (D-8) | só o documento concedido | — | honorários fora do app (regra de pagamentos: terceiro nunca pelo app) | SAC sobre concessão negada/expirada |
+| Plataforma (GestiaPH) | isolamento tenant, retenção e prova de acesso | — | RLS por `coproperty_id`, `storage_ref` tenant-scoped (RN-5), log append-only na leitura (RN-11), retenção por `jurisdiction_rule` (RN-9), sem copy de validez legal sem dictamen (RN-8, G-LEGAL-ESIGN) | metadados operacionais, sem conteúdo de tenant (D16: suporte somente leitura auditado) | — | custo de storage/operação | — |
+| Google Drive do conjunto (M38) | não duplicar arquivos | — | ponte só metadados + `drive_file_id`, bytes não copiados (RN-6, ADR-018); sem produção até DPA (G-GOOGLE-WORKSPACE) | metadados vinculados | — | conta do conjunto, fora da plataforma | — |
+
+Aceite da matriz: nenhum papel fora da tabela §3 ganha acesso por esta
+matriz; `published` é o único estado visível ao residente; aprovação
+continua exclusiva do consejo via M36; toda leitura de conteúdo grava
+log (RN-11). Testes que provam as fronteiras: suíte de regras de
+documentos (`apps/api/src/modules/documents/rules.test.ts`, incl. a
+negativa de edição de draft pelo director do #761) e testes
+cross-tenant do módulo.
 
 ## 4. Histórias e regras
 
