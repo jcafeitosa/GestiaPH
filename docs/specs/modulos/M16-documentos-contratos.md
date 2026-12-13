@@ -56,7 +56,7 @@ Matriz planejada (V = ver; E = editar draft; A = aprovar via M36; P = publicar; 
 | Papel | GOV / REG / PRV / INS / SST | LEG | FIN | Ações |
 | --- | --- | --- | --- | --- |
 | `admin_ph` | V, E | V se delegado (Q-8) | V | E, P, X |
-| `director` | V | V | V | E, P, X, L |
+| `director` | V | V | V | P, X, L |
 | `accountant` | V | sem acesso | V, E | E em FIN |
 | `presidente_consejo` | V | V | V | A |
 | `consejero` | V | V | sem acesso | A |
