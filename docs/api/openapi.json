@@ -51,6 +51,10 @@
   },
   "info": {
     "description": "HTTP API for GestiaPH coproperty management, platform operations, and integrations.",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/gestiaph/gestiaph/blob/main/LICENSE"
+    },
     "title": "GestiaPH API",
     "version": "1.0.0"
   },
@@ -52547,6 +52551,7 @@
       "name": "agents"
     },
     {
+      "description": "Inteligência artificial e provedores de LLM",
       "name": "ai"
     },
     {
@@ -52594,6 +52599,7 @@
       "name": "governance"
     },
     {
+      "description": "Apólices e sinistros de seguros",
       "name": "insurance"
     },
     {
@@ -52601,6 +52607,7 @@
       "name": "intranet"
     },
     {
+      "description": "Solicitações de mudança de unidade",
       "name": "moves"
     },
     {
@@ -52620,6 +52627,7 @@
       "name": "parcels"
     },
     {
+      "description": "Bemessação e gestão de patrimônio",
       "name": "patrimonio"
     },
     {
@@ -52675,6 +52683,7 @@
       "name": "procurement"
     },
     {
+      "description": "Fornecedores e convênios",
       "name": "proveedores"
     },
     {

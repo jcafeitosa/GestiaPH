@@ -12,6 +12,10 @@ export const SPEC_INFO = {
   title: "GestiaPH API",
   version: "1.0.0",
   description: "HTTP API for GestiaPH coproperty management, platform operations, and integrations.",
+  license: {
+    name: "MIT",
+    url: "https://github.com/gestiaph/gestiaph/blob/main/LICENSE",
+  },
 } as const;
 
 /** Anything with Elysia's handle(): the app under test or the generator's app. */
