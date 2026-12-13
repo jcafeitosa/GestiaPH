@@ -46,6 +46,19 @@ visível só para quem o trabalhador autorizar), registro do comprovante pelo
 residente após pagar por fora e confirmação pelo trabalhador. Sem retenção,
 sem comissão sobre o valor e sem promessa de garantia de pagamento.
 
+## Matriz de partes e aceite (temáticos 6–10/11)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Trabalhador por unidade (empregada/cuidador/prestador) | entrar sem fricção e receber pelo serviço | autorização vigente, documento protegido (Ley 1581), confirmar comprovante | dados verdadeiros; dado de pagamento só p/ quem autorizar | própria autorização e comprovantes | confirmar recebimento | recebe do residente fora do app (D20: Nequi/Daviplata/Bre-B/conta/QR) | contestar revogação/pagamento via SAC |
+| Copropietario/arrendatario autorizante | trabalhador da unidade cadastrado | autorizar/revogar com vigência | responder pela autorização | trabalhadores da unidade | autorizar/revogar | paga por fora e registra comprovante (D20) | via admin_ph/SAC |
+| Portería | entrada rápida e segura | ver autorização vigente na entrada (sobre M3) | sem reter documento além do permitido | autorizações do turno | liberar/negar entrada | — | via supervisor |
+| Admin_ph/consejo | controle sem virar empregador do trabalhador | agregado e revogação por regra do conjunto | trabalhador da unidade não é staff do condomínio (≠M52) | agregado | política com consejo | — | apontar autorização indevida |
+| Administradora | padrão da carteira | agregado | capacitar portería | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | autorização rastreável, eventos p/ M75 definidos antes do código | — | sem retenção/comissão/garantia de pagamento (D20); slot próprio na fila, não reusar número do draft #247 | métricas de autorização | — | custo da operação | — |
+
+Aceite da spec completa (M72-1): quem autoriza/revoga, vigência/renovação, documento e retenção definidos com asesor; fronteira M3/M52/M2 fechada; eventos M73 nomeados. Testes numerados planejados: T-M72-1 autorização vencida/revogada nega entrada na portería; T-M72-2 cross-tenant (trabalhador de um conjunto não aparece em outro, RLS regra C); T-M72-3 dado de pagamento visível só a quem o trabalhador autorizou; T-M72-4 comprovante registrado pelo residente só vira confirmado com confirmação do trabalhador; T-M72-5 seed es-CO com trabalhadora autorizada e revogada.
+
 ## Backlog
 
 M72-1 spec completa (15 seções) a partir do draft #247 revisado; M72-2 código

@@ -87,7 +87,7 @@ Sem gate próprio para a cobertura planejada: depende de G-TENANT e de D-4 (inte
 
 ---
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 ### 3.1 Matriz (planeada)
 
@@ -164,6 +164,18 @@ Proposta de ADR "Agentes como colaboradores" (D-16, não accepted). Até decisã
 | Histórico | `AiRun` e `ToolCall` (seção 4.4) e métricas de execução; revisão humana periódica pelo supervisor (RN-18) |
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Colaborador humano (direct/management_company/terceirizado) | vínculo claro, pontuação justa | ver própria ficha/pontuação, contestar falta nos 4 níveis | função e turno; sanção legal nunca automática, só com avaliação/assinatura do responsável | própria ficha | contestar | salário fora do app (D20) | contestação com devido processo/SAC |
+| Admin_ph | equipe completa e coberta | cadastrar equipes/cargos, avaliar | catálogo base sem apagar histórico | equipe do conjunto | atribuir/avaliar | — | via administradora |
+| Administradora | padrão de equipe da carteira | colaborador management_company em vários conjuntos | traspaso não derruba residente nem equipe do conjunto | carteira agregada | política com consejo | assinatura (M60) | via SAC/contrato |
+| Consejo | custo e cobertura transparentes | agregado de equipe/pontuação | não ver dado pessoal nominal sem necessidade | agregado | orçamento | — | apontar avaliação injusta |
+| Residente | serviço prestado e avaliável | avaliar qualidade quando atendido | avaliação verdadeira | cobertura publicada | avaliar | cota que financia equipe (D20) | PQRS/SAC |
+| Agente (employment=agent) | cargo e supervisor como humano | mandato M42/M64 | sem TimeEntry/folha; registro AiRun/ToolCall | mandato | dentro do mandato | orçamento LLM | supervisor revisa |
+| Plataforma (GestiaPH) | catálogo base em todo tenant novo | — | tenant real não nasce sem catálogo (backfill) | métricas de equipe | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

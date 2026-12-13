@@ -59,7 +59,7 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | ADR-026 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10; emenda do mesmo dia) | O fork roda como runtime por usuário em contêiner, com armazenamento próprio e integração só por API, SSO e eventos. O ciclo de vida do contêiner, a camada de adaptação (§11) e a suíte de contrato contra a versão fixada do fork são pré-requisitos. |
 | D-1 a D-8 | pendentes (§14) | Nenhuma tabela ou endpoint de M64 é criado antes delas. |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | Agente de app (dentro do mandato) | Agente de plataforma (L0) | Humano responsável | Admin de conjunto |
 | --- | --- | --- | --- | --- |
@@ -69,6 +69,18 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | Enviar mensagem a agente de outro tenant | ✖ (403) | ✖ (403) | ✖ | ✖ |
 | Enviar mensagem de agente L0 a agente de app | ✖ por padrão; só via sessão de suporte (§10) | ✖ por padrão | ✔ | ✔ |
 | Suspender ou revogar agente | ✖ | ✔ (kill switch de plataforma) | ✔ | ✔ (do próprio conjunto) |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | agente útil sem vazar dado | escalamento humano, registro no SAC (D21) | — | resultado | pedir humano | cota (D20) | SAC/PQRS |
+| Agente de app/conjunto | delegação com limite explícito | identidade/cargo/supervisor em M52, descoberta por registro | permissão = interseção, nunca amplia; injeção recusada e registrada | escopo do mandato | dentro do limite (2 saltos/15 min padrão) | orçamento LLM do tenant | supervisor revisa |
+| Agente L0 de plataforma | suportar sem entrar no tenant | falar com agente de app só em sessão de suporte | break-glass somente leitura (D16) | sessão de suporte auditada | — | custo da plataforma | — |
+| Supervisor humano | kill switch efetivo em até 60 s | parar agente, ver cadeia correlation_id | aprovar ato HUMAN_ONLY | trilha completa | kill/aprovar | — | via consejo/administradora |
+| Admin_ph/administradora | barramento por tenant isolado | configurar escopo | nenhuma mensagem atravessa tenant (RLS FORCE) | agregado do âmbito | escopo | assinatura (M60) | via SAC/contrato |
+| Runtime/fork terceiro | contrato de runtime estável | suíte contra pin na CI | sem credencial nem rede p/ Postgres da plataforma | mensagens do barramento | — | — | via contrato; licença #124 fora |
+| Plataforma (GestiaPH) | registro único de agentes | — | só depois de M42 decidir runtime; G-AGENT-OS/G-TENANT | métricas do barramento | — | custo da operação | — |
 
 ## 4. Regras de negócio
 
@@ -172,15 +184,16 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 13. Testes e critérios de aceite
 
-- Teste cross-tenant: nenhuma mensagem atravessa tenant, com RLS FORCE ativo (G-TENANT).
-- Teste de delegação: permissão efetiva é a interseção de §4 (RN-3), e delegação não amplia (RN-7).
-- Teste de injeção (§8): conjunto de mensagens maliciosas recusadas e registradas.
-- Teste de kill switch: efeito em até 60 s (RN-12).
-- Teste de auditoria: cadeia de `correlation_id` completa para um fluxo com três saltos.
-- Teste de contrato do runtime: suíte contra a versão fixada do fork, na CI, a cada mudança de pin ou de `@gestiaph/agent-contracts` (ADR-026 §9).
-- Teste de isolamento de dados: o runtime não tem credencial nem rede para o Postgres da plataforma.
-- Teste de paridade: lista de funções do fork no pin atual, cada uma com teste verde.
-- Nenhum teste de M64 entra em produção sem G-AGENT-OS e G-TENANT fechados.
+- T-M64-1 Teste cross-tenant: nenhuma mensagem atravessa tenant, com RLS FORCE ativo (G-TENANT).
+- T-M64-2 Teste de delegação: permissão efetiva é a interseção de §4 (RN-3), e delegação não amplia (RN-7).
+- T-M64-3 Teste de injeção (§8): conjunto de mensagens maliciosas recusadas e registradas.
+- T-M64-4 Teste de kill switch: efeito em até 60 s (RN-12).
+- T-M64-5 Teste de auditoria: cadeia de `correlation_id` completa para um fluxo com três saltos.
+- T-M64-6 Teste de contrato do runtime: suíte contra a versão fixada do fork, na CI, a cada mudança de pin ou de `@gestiaph/agent-contracts` (ADR-026 §9).
+- T-M64-7 Teste de isolamento de dados: o runtime não tem credencial nem rede para o Postgres da plataforma.
+- T-M64-8 Teste de paridade: lista de funções do fork no pin atual, cada uma com teste verde.
+- T-M64-9 Matriz de partes: agente L0 sem sessão de suporte não alcança agente de app; residente pede humano e o fluxo para.
+- Aceite: nenhum teste de M64 entra em produção sem G-AGENT-OS e G-TENANT fechados; seed es-CO com dois agentes e um supervisor demo.
 
 ## 14. Decisões pendentes
 
