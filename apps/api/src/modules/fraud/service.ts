@@ -486,6 +486,64 @@ export async function listHolds(
 	);
 }
 
+/** Hold joined with its assessment: the read model of the consejo console (M53 holds UI, frente C). */
+export type HoldDetail = { hold: HoldRow; assessment: AssessmentRow };
+
+export async function listHoldDetails(
+	ctx: TenantContext,
+	status?: HoldRow["status"],
+): Promise<HoldDetail[]> {
+	return withTenantContext(ctx, (tx) =>
+		tx
+			.select({ hold: fraudHold, assessment: fraudAssessment })
+			.from(fraudHold)
+			.innerJoin(
+				fraudAssessment,
+				and(
+					eq(fraudAssessment.id, fraudHold.assessmentId),
+					eq(fraudAssessment.copropertyId, fraudHold.copropertyId),
+				),
+			)
+			.where(
+				status
+					? and(
+							eq(fraudHold.copropertyId, ctx.copropertyId),
+							eq(fraudHold.status, status),
+						)
+					: eq(fraudHold.copropertyId, ctx.copropertyId),
+			)
+			.orderBy(desc(fraudHold.createdAt))
+			.limit(100),
+	);
+}
+
+export async function getHoldDetail(
+	ctx: TenantContext,
+	holdId: string,
+): Promise<HoldDetail> {
+	return withTenantContext(ctx, async (tx) => {
+		const [row] = await tx
+			.select({ hold: fraudHold, assessment: fraudAssessment })
+			.from(fraudHold)
+			.innerJoin(
+				fraudAssessment,
+				and(
+					eq(fraudAssessment.id, fraudHold.assessmentId),
+					eq(fraudAssessment.copropertyId, fraudHold.copropertyId),
+				),
+			)
+			.where(
+				and(
+					eq(fraudHold.id, holdId),
+					eq(fraudHold.copropertyId, ctx.copropertyId),
+				),
+			)
+			.limit(1);
+		if (!row) throw new FraudNotFoundError("hold");
+		return row;
+	});
+}
+
 export async function getHold(
 	ctx: TenantContext,
 	holdId: string,

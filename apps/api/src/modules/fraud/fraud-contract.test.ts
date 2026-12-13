@@ -109,6 +109,22 @@ describe("request and response schemas", () => {
 			hold: {
 				id: "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7f",
 				assessment_id: "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7e",
+				assessment: {
+					act_type: "vendor.bank_changed",
+					subject_type: "vendor",
+					subject_id: "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7c",
+					amount_cop: null,
+					rule_outcome: "hold",
+					rules: [
+						{ code: "FR-01", outcome: "hold", summary: "Cambio de cuenta." },
+					],
+					ai: {
+						status: "ai_unavailable",
+						score: null,
+						severity: null,
+						reasons: [],
+					},
+				},
 				status: "open",
 				council_approval_id: null,
 				decided_at: null,

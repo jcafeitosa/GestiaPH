@@ -1,8 +1,10 @@
 // M53 HTTP layer (docs/specs/modulos/M53-anti-fraude.md §6). Authenticate, check the role policy, validate the body, call the
 // service and map its errors to the error catalog. Business rules live in rules.ts and decision.ts; persistence in service.ts.
 import {
+	fraudAiSchema,
 	type FraudAssessmentResponse,
 	type FraudHold,
+	fraudRuleSchema,
 	fraudAssessmentBodySchema,
 	fraudHoldRejectBodySchema,
 	fraudHoldReleaseBodySchema,
@@ -22,9 +24,11 @@ import {
 	FraudHoldNotOpenError,
 	FraudIdempotencyConflictError,
 	FraudNotFoundError,
-	getHold,
+	type AssessmentRow,
+	getHoldDetail,
+	type HoldDetail,
 	type HoldRow,
-	listHolds,
+	listHoldDetails,
 	rejectHold,
 	releaseHold,
 } from "./service.ts";
@@ -53,10 +57,40 @@ function iso(value: Date | string | null): string | null {
 	return new Date(value).toISOString();
 }
 
-export function holdView(hold: HoldRow): FraudHold {
+function assessmentSummary(assessment: AssessmentRow): FraudHold["assessment"] {
+	const rules = fraudRuleSchema.array().safeParse(assessment.rules);
+	const ai =
+		assessment.aiStatus === "ok"
+			? fraudAiSchema.safeParse({
+					status: "ok",
+					...(assessment.aiOutcome as Record<string, unknown> | null),
+				})
+			: fraudAiSchema.safeParse({
+					status: assessment.aiStatus,
+					score: null,
+					severity: null,
+					reasons: [],
+				});
+	return {
+		act_type: assessment.actType as FraudHold["assessment"]["act_type"],
+		subject_type:
+			assessment.subjectType as FraudHold["assessment"]["subject_type"],
+		subject_id: assessment.subjectId,
+		amount_cop: assessment.amountCop ?? null,
+		rule_outcome:
+			assessment.ruleOutcome as FraudHold["assessment"]["rule_outcome"],
+		rules: rules.success ? rules.data : [],
+		ai: ai.success
+			? ai.data
+			: { status: "ai_unavailable", score: null, severity: null, reasons: [] },
+	};
+}
+
+export function holdView(hold: HoldRow, assessment: AssessmentRow): FraudHold {
 	return {
 		id: hold.id,
 		assessment_id: hold.assessmentId,
+		assessment: assessmentSummary(assessment),
 		status: hold.status as FraudHold["status"],
 		council_approval_id: hold.councilApprovalId ?? null,
 		decided_at: iso(hold.decidedAt),
@@ -91,7 +125,7 @@ export function assessmentView(result: AssessResult): FraudAssessmentResponse {
 						reasons: ai.output.reasons,
 					}
 				: { status: ai.status, score: null, severity: null, reasons: [] },
-		hold: result.hold ? holdView(result.hold) : null,
+		hold: result.hold ? holdView(result.hold, assessment) : null,
 		replayed: result.replayed,
 		created_at: iso(assessment.createdAt) ?? new Date(0).toISOString(),
 	};
@@ -157,8 +191,10 @@ export async function handleListHolds(request: Request): Promise<Response> {
 	if (!query.success)
 		return errorResponse("validationFailed", { field: "status" });
 
-	const rows = await listHolds(ctx, query.data.status);
-	return Response.json({ items: rows.map(holdView) });
+	const rows: HoldDetail[] = await listHoldDetails(ctx, query.data.status);
+	return Response.json({
+		items: rows.map((row) => holdView(row.hold, row.assessment)),
+	});
 }
 
 export async function handleGetHold(
@@ -169,7 +205,8 @@ export async function handleGetHold(
 	if (ctx instanceof Response) return ctx;
 	if (!UUID_RE.test(id)) return errorResponse("fraudHoldNotFound");
 	try {
-		return Response.json(holdView(await getHold(ctx, id)));
+				const row = await getHoldDetail(ctx, id);
+		return Response.json(holdView(row.hold, row.assessment));
 	} catch (err) {
 		return mapError(err);
 	}
@@ -192,9 +229,9 @@ export async function handleReleaseHold(
 		return errorResponse("validationFailed", { field: "council_approval_id" });
 
 	try {
-		return Response.json(
-			holdView(await releaseHold(ctx, id, parsed.data.council_approval_id)),
-		);
+		await releaseHold(ctx, id, parsed.data.council_approval_id);
+		const row = await getHoldDetail(ctx, id);
+		return Response.json(holdView(row.hold, row.assessment));
 	} catch (err) {
 		return mapError(err);
 	}
@@ -214,9 +251,9 @@ export async function handleRejectHold(
 		return errorResponse("validationFailed", { field: "reason" });
 
 	try {
-		return Response.json(
-			holdView(await rejectHold(ctx, id, parsed.data.reason)),
-		);
+		await rejectHold(ctx, id, parsed.data.reason);
+		const row = await getHoldDetail(ctx, id);
+		return Response.json(holdView(row.hold, row.assessment));
 	} catch (err) {
 		return mapError(err);
 	}

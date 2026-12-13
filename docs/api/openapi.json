@@ -10525,6 +10525,166 @@
                         {
                           "additionalProperties": false,
                           "properties": {
+                            "assessment": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "act_type": {
+                                  "enum": [
+                                    "vendor.bank_changed",
+                                    "payment.outgoing",
+                                    "payment.reversal",
+                                    "membership.role_changed",
+                                    "membership.invitation_create",
+                                    "billing.charge_waived",
+                                    "fund.movement"
+                                  ],
+                                  "type": "string"
+                                },
+                                "ai": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "reasons": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "code": {
+                                            "maxLength": 64,
+                                            "type": "string"
+                                          },
+                                          "summary": {
+                                            "maxLength": 240,
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "code",
+                                          "summary"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 5,
+                                      "type": "array"
+                                    },
+                                    "score": {
+                                      "anyOf": [
+                                        {
+                                          "maximum": 1,
+                                          "minimum": 0,
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "severity": {
+                                      "anyOf": [
+                                        {
+                                          "enum": [
+                                            "low",
+                                            "medium",
+                                            "high"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "ok",
+                                        "ai_unavailable",
+                                        "timeout",
+                                        "invalid_output",
+                                        "ai_quota_exceeded"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "status",
+                                    "score",
+                                    "severity",
+                                    "reasons"
+                                  ],
+                                  "type": "object"
+                                },
+                                "amount_cop": {
+                                  "anyOf": [
+                                    {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "rule_outcome": {
+                                  "enum": [
+                                    "hold",
+                                    "allow"
+                                  ],
+                                  "type": "string"
+                                },
+                                "rules": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "code": {
+                                        "type": "string"
+                                      },
+                                      "outcome": {
+                                        "enum": [
+                                          "hold",
+                                          "allow",
+                                          "not_applicable"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "summary": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "outcome",
+                                      "summary"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "subject_id": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "subject_type": {
+                                  "enum": [
+                                    "vendor",
+                                    "payment_intent",
+                                    "membership",
+                                    "billing_charge",
+                                    "fund_movement"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "act_type",
+                                "subject_type",
+                                "subject_id",
+                                "amount_cop",
+                                "rule_outcome",
+                                "rules",
+                                "ai"
+                              ],
+                              "type": "object"
+                            },
                             "assessment_id": {
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -10568,6 +10728,7 @@
                           "required": [
                             "id",
                             "assessment_id",
+                            "assessment",
                             "status",
                             "council_approval_id",
                             "decided_at",
@@ -10803,6 +10964,166 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "assessment": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "act_type": {
+                                "enum": [
+                                  "vendor.bank_changed",
+                                  "payment.outgoing",
+                                  "payment.reversal",
+                                  "membership.role_changed",
+                                  "membership.invitation_create",
+                                  "billing.charge_waived",
+                                  "fund.movement"
+                                ],
+                                "type": "string"
+                              },
+                              "ai": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "reasons": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "code": {
+                                          "maxLength": 64,
+                                          "type": "string"
+                                        },
+                                        "summary": {
+                                          "maxLength": 240,
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "summary"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
+                                  },
+                                  "score": {
+                                    "anyOf": [
+                                      {
+                                        "maximum": 1,
+                                        "minimum": 0,
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "severity": {
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "low",
+                                          "medium",
+                                          "high"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "ok",
+                                      "ai_unavailable",
+                                      "timeout",
+                                      "invalid_output",
+                                      "ai_quota_exceeded"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "score",
+                                  "severity",
+                                  "reasons"
+                                ],
+                                "type": "object"
+                              },
+                              "amount_cop": {
+                                "anyOf": [
+                                  {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "rule_outcome": {
+                                "enum": [
+                                  "hold",
+                                  "allow"
+                                ],
+                                "type": "string"
+                              },
+                              "rules": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "outcome": {
+                                      "enum": [
+                                        "hold",
+                                        "allow",
+                                        "not_applicable"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "summary": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "outcome",
+                                    "summary"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "subject_id": {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string"
+                              },
+                              "subject_type": {
+                                "enum": [
+                                  "vendor",
+                                  "payment_intent",
+                                  "membership",
+                                  "billing_charge",
+                                  "fund_movement"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "act_type",
+                              "subject_type",
+                              "subject_id",
+                              "amount_cop",
+                              "rule_outcome",
+                              "rules",
+                              "ai"
+                            ],
+                            "type": "object"
+                          },
                           "assessment_id": {
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -10846,6 +11167,7 @@
                         "required": [
                           "id",
                           "assessment_id",
+                          "assessment",
                           "status",
                           "council_approval_id",
                           "decided_at",
@@ -11004,6 +11326,166 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "assessment": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "act_type": {
+                          "enum": [
+                            "vendor.bank_changed",
+                            "payment.outgoing",
+                            "payment.reversal",
+                            "membership.role_changed",
+                            "membership.invitation_create",
+                            "billing.charge_waived",
+                            "fund.movement"
+                          ],
+                          "type": "string"
+                        },
+                        "ai": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "reasons": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "code": {
+                                    "maxLength": 64,
+                                    "type": "string"
+                                  },
+                                  "summary": {
+                                    "maxLength": 240,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "summary"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
+                            },
+                            "score": {
+                              "anyOf": [
+                                {
+                                  "maximum": 1,
+                                  "minimum": 0,
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "severity": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "low",
+                                    "medium",
+                                    "high"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "enum": [
+                                "ok",
+                                "ai_unavailable",
+                                "timeout",
+                                "invalid_output",
+                                "ai_quota_exceeded"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "score",
+                            "severity",
+                            "reasons"
+                          ],
+                          "type": "object"
+                        },
+                        "amount_cop": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rule_outcome": {
+                          "enum": [
+                            "hold",
+                            "allow"
+                          ],
+                          "type": "string"
+                        },
+                        "rules": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "enum": [
+                                  "hold",
+                                  "allow",
+                                  "not_applicable"
+                                ],
+                                "type": "string"
+                              },
+                              "summary": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "outcome",
+                              "summary"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "subject_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "subject_type": {
+                          "enum": [
+                            "vendor",
+                            "payment_intent",
+                            "membership",
+                            "billing_charge",
+                            "fund_movement"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "act_type",
+                        "subject_type",
+                        "subject_id",
+                        "amount_cop",
+                        "rule_outcome",
+                        "rules",
+                        "ai"
+                      ],
+                      "type": "object"
+                    },
                     "assessment_id": {
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -11047,6 +11529,7 @@
                   "required": [
                     "id",
                     "assessment_id",
+                    "assessment",
                     "status",
                     "council_approval_id",
                     "decided_at",
@@ -11182,6 +11665,166 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "assessment": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "act_type": {
+                          "enum": [
+                            "vendor.bank_changed",
+                            "payment.outgoing",
+                            "payment.reversal",
+                            "membership.role_changed",
+                            "membership.invitation_create",
+                            "billing.charge_waived",
+                            "fund.movement"
+                          ],
+                          "type": "string"
+                        },
+                        "ai": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "reasons": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "code": {
+                                    "maxLength": 64,
+                                    "type": "string"
+                                  },
+                                  "summary": {
+                                    "maxLength": 240,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "summary"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
+                            },
+                            "score": {
+                              "anyOf": [
+                                {
+                                  "maximum": 1,
+                                  "minimum": 0,
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "severity": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "low",
+                                    "medium",
+                                    "high"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "enum": [
+                                "ok",
+                                "ai_unavailable",
+                                "timeout",
+                                "invalid_output",
+                                "ai_quota_exceeded"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "score",
+                            "severity",
+                            "reasons"
+                          ],
+                          "type": "object"
+                        },
+                        "amount_cop": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rule_outcome": {
+                          "enum": [
+                            "hold",
+                            "allow"
+                          ],
+                          "type": "string"
+                        },
+                        "rules": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "enum": [
+                                  "hold",
+                                  "allow",
+                                  "not_applicable"
+                                ],
+                                "type": "string"
+                              },
+                              "summary": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "outcome",
+                              "summary"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "subject_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "subject_type": {
+                          "enum": [
+                            "vendor",
+                            "payment_intent",
+                            "membership",
+                            "billing_charge",
+                            "fund_movement"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "act_type",
+                        "subject_type",
+                        "subject_id",
+                        "amount_cop",
+                        "rule_outcome",
+                        "rules",
+                        "ai"
+                      ],
+                      "type": "object"
+                    },
                     "assessment_id": {
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -11225,6 +11868,7 @@
                   "required": [
                     "id",
                     "assessment_id",
+                    "assessment",
                     "status",
                     "council_approval_id",
                     "decided_at",
@@ -11391,6 +12035,166 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "assessment": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "act_type": {
+                          "enum": [
+                            "vendor.bank_changed",
+                            "payment.outgoing",
+                            "payment.reversal",
+                            "membership.role_changed",
+                            "membership.invitation_create",
+                            "billing.charge_waived",
+                            "fund.movement"
+                          ],
+                          "type": "string"
+                        },
+                        "ai": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "reasons": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "code": {
+                                    "maxLength": 64,
+                                    "type": "string"
+                                  },
+                                  "summary": {
+                                    "maxLength": 240,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "summary"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
+                            },
+                            "score": {
+                              "anyOf": [
+                                {
+                                  "maximum": 1,
+                                  "minimum": 0,
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "severity": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "low",
+                                    "medium",
+                                    "high"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "enum": [
+                                "ok",
+                                "ai_unavailable",
+                                "timeout",
+                                "invalid_output",
+                                "ai_quota_exceeded"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "score",
+                            "severity",
+                            "reasons"
+                          ],
+                          "type": "object"
+                        },
+                        "amount_cop": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rule_outcome": {
+                          "enum": [
+                            "hold",
+                            "allow"
+                          ],
+                          "type": "string"
+                        },
+                        "rules": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "enum": [
+                                  "hold",
+                                  "allow",
+                                  "not_applicable"
+                                ],
+                                "type": "string"
+                              },
+                              "summary": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "outcome",
+                              "summary"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "subject_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "subject_type": {
+                          "enum": [
+                            "vendor",
+                            "payment_intent",
+                            "membership",
+                            "billing_charge",
+                            "fund_movement"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "act_type",
+                        "subject_type",
+                        "subject_id",
+                        "amount_cop",
+                        "rule_outcome",
+                        "rules",
+                        "ai"
+                      ],
+                      "type": "object"
+                    },
                     "assessment_id": {
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -11434,6 +12238,7 @@
                   "required": [
                     "id",
                     "assessment_id",
+                    "assessment",
                     "status",
                     "council_approval_id",
                     "decided_at",

@@ -61,9 +61,21 @@ export const fraudAiSchema = z.object({
   reasons: z.array(fraudAiReasonSchema).max(5),
 });
 
+/** Assessment summary carried by every hold view, so the consejo console (M53) decides without a second lookup. */
+export const fraudHoldAssessmentSchema = z.object({
+  act_type: fraudActTypeSchema,
+  subject_type: fraudSubjectTypeSchema,
+  subject_id: z.uuid(),
+  amount_cop: z.number().int().nonnegative().nullable(),
+  rule_outcome: z.enum(FRAUD_FINAL_DECISIONS),
+  rules: z.array(fraudRuleSchema),
+  ai: fraudAiSchema,
+});
+
 export const fraudHoldSchema = z.object({
   id: z.uuid(),
   assessment_id: z.uuid(),
+  assessment: fraudHoldAssessmentSchema,
   status: fraudHoldStatusSchema,
   council_approval_id: z.string().nullable(),
   decided_at: z.string().nullable(),
@@ -107,3 +119,4 @@ export const fraudHoldRejectBodySchema = z
 export type FraudAssessmentBody = z.infer<typeof fraudAssessmentBodySchema>;
 export type FraudAssessmentResponse = z.infer<typeof fraudAssessmentResponseSchema>;
 export type FraudHold = z.infer<typeof fraudHoldSchema>;
+export type FraudHoldAssessment = z.infer<typeof fraudHoldAssessmentSchema>;
