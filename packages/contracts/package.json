@@ -34,6 +34,7 @@
     "./moves": "./src/moves.ts",
     "./communications": "./src/communications.ts",
     "./ai": "./src/ai.ts",
+    "./agent-os": "./src/agent-os.ts",
     "./access": "./src/access.ts",
     "./proveedores": "./src/proveedores.ts",
     "./polls": "./src/polls.ts",
