@@ -15727,19 +15727,19 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_platform"
+            "gestiaph_app"
           ],
-          "using": "\"gaos_ai_runs\".\"status\" in ('queued', 'running', 'awaiting_approval', 'paused', 'killed')"
+          "using": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_ai_runs\".\"status\" in ('queued', 'running', 'awaiting_approval', 'paused', 'killed')"
         },
         "ai_runs_platform_kill_write": {
           "name": "ai_runs_platform_kill_write",
           "as": "PERMISSIVE",
           "for": "UPDATE",
           "to": [
-            "gestiaph_platform"
+            "gestiaph_app"
           ],
-          "using": "\"gaos_ai_runs\".\"status\" in ('queued', 'running', 'awaiting_approval', 'paused')",
-          "withCheck": "\"gaos_ai_runs\".\"status\" = 'killed'"
+          "using": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_ai_runs\".\"status\" in ('queued', 'running', 'awaiting_approval', 'paused')",
+          "withCheck": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_ai_runs\".\"status\" = 'killed'"
         }
       },
       "checkConstraints": {
@@ -16031,19 +16031,19 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_platform"
+            "gestiaph_app"
           ],
-          "using": "\"gaos_approval_requests\".\"status\" in ('pending', 'expired')"
+          "using": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_approval_requests\".\"status\" in ('pending', 'expired')"
         },
         "approval_requests_platform_expire_write": {
           "name": "approval_requests_platform_expire_write",
           "as": "PERMISSIVE",
           "for": "UPDATE",
           "to": [
-            "gestiaph_platform"
+            "gestiaph_app"
           ],
-          "using": "\"gaos_approval_requests\".\"status\" = 'pending'",
-          "withCheck": "\"gaos_approval_requests\".\"status\" = 'expired'"
+          "using": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_approval_requests\".\"status\" = 'pending'",
+          "withCheck": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_approval_requests\".\"status\" = 'expired'"
         }
       },
       "checkConstraints": {
@@ -16297,10 +16297,10 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "gestiaph_platform"
+            "gestiaph_app"
           ],
-          "using": "\"gaos_kill_switch\".\"scope\" = 'global'",
-          "withCheck": "\"gaos_kill_switch\".\"scope\" = 'global'"
+          "using": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_kill_switch\".\"scope\" = 'global'",
+          "withCheck": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and \"gaos_kill_switch\".\"scope\" = 'global'"
         }
       },
       "checkConstraints": {
@@ -16429,18 +16429,18 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
-            "gestiaph_platform"
+            "gestiaph_app"
           ],
-          "using": "true"
+          "using": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator')"
         },
         "kill_switch_audit_platform_insert": {
           "name": "kill_switch_audit_platform_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
           "to": [
-            "gestiaph_platform"
+            "gestiaph_app"
           ],
-          "withCheck": "true"
+          "withCheck": "exists (select 1 from \"platform_role_grant\" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator')"
         }
       },
       "checkConstraints": {

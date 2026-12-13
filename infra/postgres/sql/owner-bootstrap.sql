@@ -62,9 +62,11 @@ GRANT gestiaph_app TO gestiaph_api WITH INHERIT FALSE, SET TRUE;
 ALTER DATABASE :"dbname" OWNER TO gestiaph_owner;
 ALTER SCHEMA public OWNER TO gestiaph_owner;
 
--- 5. Platform role for global kill_switch writes (M42, migration 0116). NOLOGIN.
--- The owner gets it with INHERIT FALSE, so it must SET ROLE explicitly; a plain owner connection does not write
--- global rows. gestiaph_app is not a member.
+-- 5. Platform role (M42, migrations 0117/0118): EXECUTE holder for gaos_platform_usage only. The seven global
+-- kill-switch policies are TO gestiaph_app plus the platform-operator predicate (rule C conversion); no policy
+-- grants this role table access. NOLOGIN. The owner gets it with INHERIT FALSE, so it must SET ROLE explicitly
+-- to call the aggregate; gestiaph_app is not a member.
+
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_platform') AS platform_missing \gset
 \if :platform_missing
 CREATE ROLE gestiaph_platform NOLOGIN;

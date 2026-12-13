@@ -3756,15 +3756,15 @@ export const aiRuns = pgTable(
     pgPolicy("ai_runs_platform_kill_read", {
       as: "permissive",
       for: "select",
-      to: "gestiaph_platform",
-      using: sql`${t.status} in ('queued', 'running', 'awaiting_approval', 'paused', 'killed')`,
+      to: "gestiaph_app",
+      using: sql`${isPlatformOperator} and ${t.status} in ('queued', 'running', 'awaiting_approval', 'paused', 'killed')`,
     }),
     pgPolicy("ai_runs_platform_kill_write", {
       as: "permissive",
       for: "update",
-      to: "gestiaph_platform",
-      using: sql`${t.status} in ('queued', 'running', 'awaiting_approval', 'paused')`,
-      withCheck: sql`${t.status} = 'killed'`,
+      to: "gestiaph_app",
+      using: sql`${isPlatformOperator} and ${t.status} in ('queued', 'running', 'awaiting_approval', 'paused')`,
+      withCheck: sql`${isPlatformOperator} and ${t.status} = 'killed'`,
     }),
   ],
 ).enableRLS();
@@ -3891,15 +3891,15 @@ export const approvalRequests = pgTable(
     pgPolicy("approval_requests_platform_expire_read", {
       as: "permissive",
       for: "select",
-      to: "gestiaph_platform",
-      using: sql`${t.status} in ('pending', 'expired')`,
+      to: "gestiaph_app",
+      using: sql`${isPlatformOperator} and ${t.status} in ('pending', 'expired')`,
     }),
     pgPolicy("approval_requests_platform_expire_write", {
       as: "permissive",
       for: "update",
-      to: "gestiaph_platform",
-      using: sql`${t.status} = 'pending'`,
-      withCheck: sql`${t.status} = 'expired'`,
+      to: "gestiaph_app",
+      using: sql`${isPlatformOperator} and ${t.status} = 'pending'`,
+      withCheck: sql`${isPlatformOperator} and ${t.status} = 'expired'`,
     }),
   ],
 ).enableRLS();
@@ -3907,7 +3907,7 @@ export const approvalRequests = pgTable(
 // Kill switch. Vocabulary: state 'active' (M53 "on") or 'released' (M53 "off"). Scope is global (coproperty_id null),
 // tenant, module or agent. Only active -> released is allowed (trigger kill_switch_guard), and it needs an approved
 // ApprovalRequest of the same coproperty (composite FK). Global rows are readable by every tenant and written only by
-// the gestiaph_platform role; a global switch cannot be released yet (see the migration header).
+// a platform operator through gestiaph_app (operator predicate); a global switch cannot be released yet (see the migration header).
 export const killSwitch = pgTable(
   "gaos_kill_switch",
   {
@@ -3976,14 +3976,14 @@ export const killSwitch = pgTable(
     pgPolicy("kill_switch_platform_write", {
       as: "permissive",
       for: "all",
-      to: "gestiaph_platform",
-      using: sql`${t.scope} = 'global'`,
-      withCheck: sql`${t.scope} = 'global'`,
+      to: "gestiaph_app",
+      using: sql`${isPlatformOperator} and ${t.scope} = 'global'`,
+      withCheck: sql`${isPlatformOperator} and ${t.scope} = 'global'`,
     }),
   ],
 ).enableRLS();
 
-// Audit of the global kill switch (no tenant): written only by gestiaph_platform, append-only (migration 0093).
+// Audit of the global kill switch (no tenant): written only by a platform operator through gestiaph_app, append-only.
 export const killSwitchAudit = pgTable(
   "gaos_kill_switch_audit",
   {
@@ -4009,14 +4009,14 @@ export const killSwitchAudit = pgTable(
     pgPolicy("kill_switch_audit_platform_read", {
       as: "permissive",
       for: "select",
-      to: "gestiaph_platform",
-      using: sql`true`,
+      to: "gestiaph_app",
+      using: isPlatformOperator,
     }),
     pgPolicy("kill_switch_audit_platform_insert", {
       as: "permissive",
       for: "insert",
-      to: "gestiaph_platform",
-      withCheck: sql`true`,
+      to: "gestiaph_app",
+      withCheck: isPlatformOperator,
     }),
   ],
 ).enableRLS();

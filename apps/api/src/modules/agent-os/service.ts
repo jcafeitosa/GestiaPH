@@ -1368,7 +1368,8 @@ export async function listKillSwitches(ctx: TenantContext): Promise<KillSwitchDt
  * Engages the global kill switch. Runs on the platform transaction of runAsPlatformOperator (the caller has already
  * checked platform_operator and MFA). Steps, in one transaction:
  * 1. exclusive lock of the global key (every guard of every tenant waits for it);
- * 2. the switch row, written as gestiaph_platform (the only role allowed to write global rows);
+ * 2. the switch row, written through gestiaph_app under the platform-operator policy (app.user_id is the operator);
+
  * 3. gaos_kill_active_runs_global(): kills the active runs of every tenant and expires their pending approvals;
  * 4. one audit row in kill_switch_audit (no tenant);
  * 5. one ai.run.state_changed.v1 per killed run, appended to that run's tenant stream.
@@ -1378,7 +1379,6 @@ export async function engageGlobalKillSwitch(
   operatorUserId: string,
   body: EngageKillSwitchBody,
 ): Promise<KillSwitchDto> {
-  await tx.execute(sql`SET LOCAL ROLE gestiaph_platform`);
   await lockKillScopeExclusive(tx, GLOBAL_KILL_LOCK);
   let inserted: KillRow | undefined;
   try {

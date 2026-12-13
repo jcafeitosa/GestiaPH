@@ -1,13 +1,14 @@
 // M42 service functions on real Postgres (no HTTP). Gated on TEST_DATABASE_URL. Covers what the routes cannot show
 // directly: two tool calls racing on one run keep a single hash chain (the run row lock), an approval that passes its
+
 // due date expires and cancels the run, a tenant switch of A does not stop an agent of B (C-4, RN-10), and the global
-// switch is writable only by the platform role (migration 0116). Writes that must not persist run in a transaction
+// switch is writable only by a platform operator (migration 0117). Writes that must not persist run in a transaction
 // that is rolled back.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
-import { killSwitch, eventStore } from "../../db/schema.ts";
+import { killSwitch, eventStore, platformRoleGrants, user } from "../../db/schema.ts";
 import { AI_EVENT_TYPES, aiApprovalDecidedPayloadSchema, aiKillSwitchChangedPayloadSchema, aiRunStateChangedPayloadSchema } from "@gestiaph/contracts/agent-os";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_USER_ALPHA, DEV_USER_ETA } from "../../tenant/dev-store.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
@@ -42,6 +43,9 @@ import {
 } from "./service.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+/** Dedicated platform operator for the global-switch test. Never DEV_USER_ALPHA: granting a dev tenant user the
+ *  operator predicate would make cross-tenant operator policies visible inside ordinary tenant contexts. */
+const OPERATOR_ID = randomUUID();
 
 function actorOf(mandate: Awaited<ReturnType<typeof seedMandate>>): AgentActor {
   return {
@@ -90,6 +94,12 @@ describe.skipIf(!DB_TESTS)("M42 service on Postgres", () => {
   beforeAll(async () => {
     await ensureTenantRows();
     await cancelLeftoverActiveRuns();
+    const now = new Date();
+    await db
+      .insert(user)
+      .values({ id: OPERATOR_ID, name: "M42 Operator", email: `${OPERATOR_ID}@test.local`, createdAt: now, updatedAt: now })
+      .onConflictDoNothing();
+    await db.insert(platformRoleGrants).values({ userId: OPERATOR_ID, role: "platform_operator" }).onConflictDoNothing();
   });
 
   test("two tool calls racing on one run keep one hash chain: seq 1 and 2, no gap, no fork", async () => {
@@ -205,8 +215,13 @@ describe.skipIf(!DB_TESTS)("M42 service on Postgres", () => {
 
   test("an active tenant switch refuses a new run of its agent: openAiRun throws killSwitchActive (RN-10)", async () => {
     const mandateA = await seedMandate(DEV_COPROPERTY_A);
-    await engageKillSwitch(tenantCtx(DEV_COPROPERTY_A), { scope: "tenant", target_id: DEV_COPROPERTY_A, reason_code: "suspicious_activity" });
-    await expect(openRunFor(mandateA)).rejects.toMatchObject({ key: "killSwitchActive" });
+    const ks = await engageKillSwitch(tenantCtx(DEV_COPROPERTY_A), { scope: "tenant", target_id: DEV_COPROPERTY_A, reason_code: "suspicious_activity" });
+    try {
+      await expect(openRunFor(mandateA)).rejects.toMatchObject({ key: "killSwitchActive" });
+    } finally {
+      // Release even on failure: an active tenant switch left behind here refuses every later suite's runs in A.
+      await releaseFromNewApproval(ks.id);
+    }
   });
 
   test("the kill switch event matches its contract and carries no free text", async () => {
@@ -230,9 +245,10 @@ describe.skipIf(!DB_TESTS)("M42 service on Postgres", () => {
     ).rejects.toThrow();
   });
 
-  test("the global switch is written by the platform role (rolled back here, so no suite sees it)", async () => {
+  test("the global switch is written by a platform operator (rolled back here, so no suite sees it)", async () => {
     await rolledBack(async (tx) => {
-      const row = await engageGlobalKillSwitch(tx, DEV_USER_ALPHA, {
+      await tx.execute(sql`select set_config('app.user_id', ${OPERATOR_ID}, true)`);
+      const row = await engageGlobalKillSwitch(tx, OPERATOR_ID, {
         scope: "global",
         target_id: null,
         reason_code: "suspicious_activity",

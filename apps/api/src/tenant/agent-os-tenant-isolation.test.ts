@@ -35,6 +35,8 @@ const ctxFor = (copropertyId: string): TenantContext => ({
 });
 const ctxA = ctxFor(DEV_COPROPERTY_A);
 const ctxB = ctxFor(DEV_COPROPERTY_B);
+/** Dedicated platform operator for the global-switch tests. DEV_USER_ALPHA/ETA stay grant-less tenant users. */
+const OPERATOR_ID = randomUUID();
 
 const HASH_A = "a".repeat(64);
 const HASH_B = "b".repeat(64);
@@ -176,6 +178,11 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
         { id: DEV_USER_ETA, name: "Prueba M42 director", email: `${DEV_USER_ETA}@test.local`, createdAt: now, updatedAt: now },
       ])
       .onConflictDoNothing();
+    await db
+      .insert(user)
+      .values({ id: OPERATOR_ID, name: "M42 Operator", email: `${OPERATOR_ID}@test.local`, createdAt: now, updatedAt: now })
+      .onConflictDoNothing();
+    await db.insert(platformRoleGrants).values({ userId: OPERATOR_ID, role: Role.PLATFORM_OPERATOR }).onConflictDoNothing();
   });
 
   test("a mandate created in A is listed for A and invisible to B", async () => {
@@ -446,13 +453,18 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
     );
   });
 
-  test("the global kill function (SECURITY INVOKER) is refused to a tenant role: EXECUTE is gestiaph_platform only", async () => {
-    // The function runs with the caller's rights. A tenant (gestiaph_app) has no EXECUTE, so no tenant can widen its
-    // reach through it; the platform role sees only the platform policies (active runs, pending approvals).
-    await expectRejects(
-      withTenantContext(ctxA, (tx) => tx.execute(sql`select * from gaos_kill_active_runs_global()`)),
-      /permission denied/,
-    );
+  test("the global kill function (SECURITY INVOKER) kills nothing for a non-operator app session", async () => {
+    // EXECUTE is granted to gestiaph_app, so a tenant session can call it; fail-closed comes from the converted
+    // operator policies: without a platform_operator app.user_id (and with no tenant scope) it sees no runs.
+    const { run } = await seedRun(ctxA);
+    const rows = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${DEV_USER_ALPHA}, true)`);
+      await tx.execute(sql`select set_config('app.coproperty_id', '00000000-0000-0000-0000-000000000000', true)`);
+      return tx.execute(sql`select * from gaos_kill_active_runs_global()`);
+    });
+    expect(rows).toEqual([]);
+    const after = await withTenantContext(ctxA, (tx) => tx.select({ status: aiRuns.status }).from(aiRuns).where(eq(aiRuns.id, run.id)));
+    expect(after[0]?.status).toBe("queued");
   });
 
   test("only one active mandate per agent and coproperty; a suspended one may coexist", async () => {
@@ -485,7 +497,8 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
 
   test("a global kill switch is visible to every tenant (rolled back: no global row is left)", async () => {
     await rolledBack(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE gestiaph_platform`);
+      await tx.execute(sql`select set_config('app.user_id', ${OPERATOR_ID}, true)`);
+      await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
       const [row] = await tx
         .insert(killSwitch)
         .values({ scope: "global", reasonCode: "incidente_prueba", activatedBy: DEV_USER_ALPHA })
@@ -502,20 +515,21 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
 
   test("the app role cannot insert a global kill switch, nor update one (rolled back)", async () => {
     await expectRejects(
-      withTenantContext(ctxA, (tx) =>
-        tx.insert(killSwitch).values({ scope: "global", reasonCode: "intento_app", activatedBy: DEV_USER_ALPHA }),
+      withTenantContext({ ...ctxA, userId: DEV_USER_ETA }, (tx) =>
+        tx.insert(killSwitch).values({ scope: "global", reasonCode: "intento_app", activatedBy: DEV_USER_ETA }),
       ),
       /row-level security/,
     );
     await rolledBack(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE gestiaph_platform`);
+      await tx.execute(sql`select set_config('app.user_id', ${OPERATOR_ID}, true)`);
+      await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
       const [row] = await tx
         .insert(killSwitch)
         .values({ scope: "global", reasonCode: "incidente_prueba", activatedBy: DEV_USER_ALPHA })
         .returning();
       await tx.execute(sql`RESET ROLE`);
-      await enterUserContext(tx, DEV_USER_ALPHA);
-      await enterTenantContext(tx, { userId: DEV_USER_ALPHA, copropertyId: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID });
+      await enterUserContext(tx, DEV_USER_ETA);
+      await enterTenantContext(tx, { userId: DEV_USER_ETA, copropertyId: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID });
       // The write policy hides the global row from a tenant: the UPDATE matches nothing and raises no error.
       const touched = await tx
         .update(killSwitch)
@@ -616,9 +630,10 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
     await db.transaction(async (tx) =>
  {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
-      await tx.execute(sql`SET LOCAL ROLE gestiaph_platform`);
+      await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
       const rows = await tx.select({ id: aiRuns.id }).from(aiRuns).where(eq(aiRuns.id, run.id));
       expect(rows).toHaveLength(0);
+      await tx.execute(sql`SET LOCAL ROLE gestiaph_platform`);
       const agg = await tx.execute(
         sql`select total_runs, total_cost_micro_usd, runs_by_status from gaos_platform_usage(now() - interval '1 day', now() + interval '1 day')`,
       );
