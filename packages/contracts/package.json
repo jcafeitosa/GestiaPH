@@ -20,6 +20,7 @@
     "./procurement": "./src/procurement.ts",
     "./tenant": "./src/tenant.ts",
     "./documents": "./src/documents.ts",
+    "./patrimonio": "./src/patrimonio.ts",
     "./wifi-nas": "./src/wifi-nas.ts",
     "./fraud": "./src/fraud.ts",
     "./platform-sales": "./src/platform-sales.ts",
