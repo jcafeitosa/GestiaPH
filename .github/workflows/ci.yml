@@ -145,6 +145,25 @@ jobs:
       - name: Test contracts
         run: bun run test:contracts
 
+  agent-runtime-contract-tests:
+    name: Agent runtime contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      # apps/agent-runtime is a standalone Bun project, outside the root workspaces, so it has its own lockfile.
+      - name: Install agent runtime dependencies
+        working-directory: apps/agent-runtime
+        run: bun install --frozen-lockfile
+
+      # Run from the repo root so the path filter matches the test directory.
+      - name: Test agent runtime contracts
+        run: bun test apps/agent-runtime/contract-tests
+
   web-typecheck:
     name: Web typecheck
     runs-on: ubuntu-latest
