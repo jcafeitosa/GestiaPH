@@ -184,3 +184,27 @@ Objeções do Crítico: C-1 (ver seção 11, linha Crítico).
 | M54-4 | Motor de envio com fail closed (T-1, T-2) | E3 | G-LEGAL-COBRANZA |
 | M54-5 | Plantillas com aprovação e versão (T-5, T-6) | E6 | G-LEGAL-COBRANZA |
 | M54-6 | Relatório de evidência para conselho e asesor | E6 | G-OBS-DASHBOARD |
+
+## Matriz de partes, aceite e testes (frente C, 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente deudor | não ser fustigado; pagar/acordar | janela Ley 2300, opt-out quando a lei permitir, histórico próprio, acordo suspende envio | pagar ou acordar; informar reclamo | próprio histórico de contatos | acordo de pago, reclamo | cuota do condomínio no app (D20) | SAC (D21)/PQRS/SIC |
+| Residente em dia | não subsidiar mora alheia | cobrança eficaz e legal | cuota em dia | agregado de cartera, sem nome de deudor | assembleia (política) | cuota (D20) | SAC/assembleia |
+| Admin PH / administradora | recuperar cartera sem risco legal | enviar dentro da janela com plantilla aprovada | fail closed sem regra; log append-only; nunca copy livre | registro da própria cartera | envio dentro da regra | custo da operação | apontar regra/plantilla vencida |
+| Asesor jurídico | defesa ante queja/SIC | aprovar regras e plantillas; evidência completa | parecer G-LEGAL-COBRANZA antes de envio automático | registro completo | regras, plantillas, valores da janela | — (honorário via condomínio) | — |
+| Consejo | evidência sem exposição de deudor | relatório de evidência agregado | não expor nomes | relatório agregado | política com asesor | — | assembleia |
+| Plataforma (GestiaPH) | motor reutilizável por país | — | D6 Baileys com opt-in/ritmo/fallback se WhatsApp; D21 registro no SAC; voz transcrita | métricas sem PII | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M54-1 admin envia cobro só dentro da janela vigente. **Aceite:** fora da janela, sem regra ou com acordo/reclamo vigente, nenhum envio sai e a tentativa fica registrada com motivo; plantilla sem aprovação vigente nunca é usada.
+
+- T-M54-1 fora da janela bloqueado mesmo com Idempotency-Key nova (= T-1 da §10).
+- T-M54-2 sem regra vigente, fail closed (= T-2).
+- T-M54-3 log append-only: UPDATE/DELETE negado pelo banco (= T-3).
+- T-M54-4 acordo vigente suspende envio; cross-tenant não vaza suspensão (= T-4).
+- T-M54-5 plantilla `draft` não envia; termo proibido retorna 422 (= T-5/T-6).
+- T-M54-6 cross-tenant no registro retorna 404 (= T-7); seed es-CO: regra CO em modo `pendiente` e contato demo sem PII real.

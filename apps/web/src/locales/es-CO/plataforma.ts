@@ -54,6 +54,18 @@ export const plataformaEs = {
     readOnlyNote: "La sesión es de solo lectura y vence a las 4 horas; no se puede extender ni cerrar antes. Cumplimiento revisa el registro completo en Cumplimiento.",
     forbidden: "Tu rol no puede usar sesiones de soporte. Soporte es para operación y soporte de la plataforma; Cumplimiento revisa la auditoría.",
   },
+  cumplimiento: {
+    title: "Cumplimiento",
+    description: "Registro de auditoría de sesiones de soporte: quién accedió a qué copropiedad, con qué motivo y hasta cuándo. Solo lectura.",
+    logTitle: "Sesiones de soporte registradas",
+    logCaption: "Registro completo de sesiones de soporte de la plataforma",
+    logEmpty: "No hay sesiones de soporte registradas.",
+    columns: { coproperty: "Copropiedad", operator: "Operador", reason: "Motivo", started: "Inicio", expires: "Vence", status: "Estado" },
+    statusActive: "Vigente",
+    statusExpired: "Vencida",
+    segregationNote: "Segregación de funciones: quien abre una sesión de soporte no lee este registro, y Cumplimiento no abre sesiones. La sesión es de solo lectura en el piloto (D16) y vence a las 4 horas.",
+    forbidden: "Tu rol no puede leer el registro de auditoría. Cumplimiento es solo para el rol de cumplimiento de la plataforma.",
+  },
   loading: "Cargando…",
   clients: {
     title: "Clientes",

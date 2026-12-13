@@ -338,3 +338,24 @@ Base legal verificada em fontes oficiais (Función Pública e Cancillería, 2026
 Recomendação: começar a fase 3 em paralelo à fase 1. Sensor fixo é o que entrega dados confiáveis; o celular entrega evidência e cobertura.
 
 Estado: `documentado`. Não entra em desenvolvimento por agentes até o debate de 15 papéis e o parecer do asesor.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente sensor | conjunto mais seguro sem vigilância | opt-in por sensor, revogar, mapa de calor anonimizado por zona | consentimento informado; sem sensor sem G-DPA-SENSORES | próprio consentimento e agregado | ligar/desligar sensor | cota (D20) | SAC/habeas data |
+| Residente vizinho (não sensor) | não ser identificado por sinal alheio | anonimização por zona, minimização | — | agregado | — | cota (D20) | PQRS/SAC |
+| Admin_ph/consejo | evidência de ruído/vibração/inundação | agregado e evento sentinela | uso em PQRS só com base legal (G-LEGAL-PQRS) | agregado por zona | política com consejo | — | apontar uso indevido |
+| Plataforma (GestiaPH) | sinal útil sem dado bruto | — | retenção curta, precisão/frequência mínimas, loja de app (G-MOBILE-STORE) | métricas anonimizadas | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M66-1 residente ativa sentinela de ruído opt-in. **Aceite:** sem consentimento por sensor nenhum dado sai do celular; agregado nunca identifica unidade; revogar para a coleta na hora.
+
+- T-M66-1 sem opt-in, zero ingestão (defeito: coleta por padrão).
+- T-M66-2 cross-tenant: sinal de um conjunto não aparece em outro (RLS).
+- T-M66-3 anonimização: zona com poucos sensores suprime o agregado.
+- T-M66-4 retenção: dado bruto expira no prazo da política.
+- T-M66-5 seed es-CO: evento sentinela demo anonimizado, sem geolocalização real.

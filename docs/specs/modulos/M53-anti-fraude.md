@@ -8,7 +8,7 @@ prioridade: P1
 
 # M53 Anti-fraude: prevenção, detecção e controle: especificação técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 40% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). 4 tabelas `fraud_*` FORCE RLS + 5 rotas + contrato; sem tela de holds/seed/enforcement ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). 4 tabelas `fraud_*` FORCE RLS + 5 rotas + contrato + tela de holds `/consejo/retenciones` (frente C, 2026-12-12: lista com resumo da avaliação no contrato, release com voto do consejo, reject com motivo; matriz §3.1/N-9); sem seed de holds (lote 12.1 bloqueado por donos de `seed/index.ts`) nem enforcement ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
@@ -590,6 +590,8 @@ Estado: a fatia núcleo existe em `apps/api/src/modules/fraud` (regras puras, po
 - **N-14 Eventos.** Os tópicos de §7 (`fraud.alert.opened.v1` e demais) não são emitidos nesta fatia; a trilha é a tabela. O integrador liga o outbox.
 - **N-15 Retenção e anonimização [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].** Retenção e anonimização dos registros de M53 (`fraud_assessment`, `fraud_hold`, `fraud_audit_event`, `fraud_council_consumption`) pertencem ao titular dos dados (data owner da copropriedade), não a este módulo. A regra é provisória até a revisão jurídica. O gatilho append-only (N-12) não muda nesta fatia: nenhuma purga ou anonimização é feita aqui, e os prazos por tipo de registro seguem pendentes.
 - **N-16 Consumo do voto do consejo (em 0096).** A liberação grava `fraud_council_consumption` na mesma transação da troca de estado para `released`. Sua chave única (copropriedade, votação) recusa um segundo consumo da mesma votação, sem depender só do índice de `fraud_hold`. Se a troca de estado falhar, o consumo é desfeito e a votação continua não consumida. Um trigger em `fraud_hold` (`fraud_hold_guard`) recusa `released` sem a linha de consumo correspondente; o trigger e a inserção foram acrescentados após o parecer do crítico.
+
+Tela de holds (frente C, 2026-12-12): `/consejo/retenciones` consome `GET /v1/fraud/holds` (resumo da avaliação embutido no contrato `fraudHoldSchema.assessment`: ato, sujeito, valor, regras que retiveram e avaliação de risco), libera com o `council_approval_id` já aberto (voto em `/consejo/aprobaciones`, RN-12) e rejeita com motivo; papéis espelham `policy.ts` (N-9) com testes de lógica em `apps/web/src/features/antifraude/logic.test.ts`. Seed de holds segue no lote 12.1 (um dono por arquivo: `seed/index.ts` com #729/#760 abertos).
 
 Lacunas desta fatia (não entram no núcleo): kill switch (§4.4, RN-14); painel do proprietário e resumo para assembleia (§4.6); base compartilhada e agregados (§5A); cruzamentos por agente (§4.3, M53-5); papel de agente (D-9), portanto `human_only_action` ainda não é alcançável; registro de dispositivo e de rede (hoje informados pelo chamador); verificação de fornecedor (D-10); paginação de `GET /v1/fraud/holds` (limite de 100).
 

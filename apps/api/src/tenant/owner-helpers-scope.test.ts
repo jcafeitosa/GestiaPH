@@ -22,7 +22,9 @@ const ALLOWED = new Set([
   "db/seed/modules/patrimonio.ts",
   "db/seed/modules/seguros.ts",
   "db/seed/modules/fiscal.ts",
-  "modules/operations/store.ts",
+  "db/seed/modules/moves.ts",
+  "db/seed/modules/ai.ts",
+  "modules/operations/fixture-store.ts",
   "modules/operations/resident-fixture.ts",
   "tenant/cross-tenant-probe.ts",
 ]);

@@ -1,4 +1,5 @@
 import type { FeatureRoute } from "./types.ts";
+import { routes as antifraude } from "./antifraude/routes.ts";
 import { routes as administracion } from "./administracion/routes.ts";
 import { routes as asistencia } from "./asistencia/routes.ts";
 import { routes as agentes } from "./agentes/routes.ts";
@@ -12,6 +13,7 @@ import { routes as patrimonio } from "./patrimonio/routes.ts";
 import { routes as inicio } from "./inicio/routes.ts";
 import { routes as intercom } from "./intercom/routes.ts";
 import { routes as intranet } from "./intranet/routes.ts";
+import { routes as mudanzas } from "./mudanzas/routes.ts";
 import { routes as porteria } from "./porteria/routes.ts";
 import { routes as plataforma } from "./plataforma/routes.ts";
 import { routes as proveedor } from "./proveedor/routes.ts";
@@ -22,6 +24,7 @@ import { routes as seguros } from "./seguros/routes.ts";
 export const featureRoutes: FeatureRoute[] = [
   ...inicio,
   ...consejo,
+  ...antifraude,
   ...administracion,
   ...asistencia,
   ...agentes,
@@ -33,6 +36,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...intercom,
   ...residente,
   ...encuestas,
+  ...mudanzas,
   ...intranet,
   ...plataforma,
   ...cuenta,

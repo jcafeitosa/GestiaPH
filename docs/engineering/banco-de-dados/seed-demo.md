@@ -46,3 +46,53 @@ módulo (`apps/api/src/db/seed/modules/`, registro em `seed/index.ts`) no
 mesmo PR: dados es-CO, IDs estáveis, idempotente, sem credencial real
 (AGENTS.md). Cobertura hoje é parcial por módulo — módulo sem seed demo é
 lacuna registrada na auditoria de módulos, não estado aceitável silencioso.
+
+## Inventário módulo × tabela × seed (temático 12, auditoria A-07, 2026-12-12)
+
+Método: `pgTable` em `apps/api/src/db/schema.ts` (106 tabelas na main
+`6477b4cf`, journal 0113) × `insert(<tabela>)` nos 14 arquivos de
+`seed/modules/` + fixtures operations/governance. Resultado cru:
+**35/106 tabelas com insert direto no seed** (+ `management_companies` e
+`coproperties` via owner helpers = 37/106), 16 steps em `SEED_STEPS`
+(14 módulos + operations + governance). A auditoria A-07 media 10 steps
+para 87 tabelas; o backfill avançou (attendance, patrimonio, seguros,
+fiscal, proveedores, polls, plataforma, intranet) mas a regra do
+AGENTS.md segue violada nos módulos abaixo.
+
+Com seed direto: approval, approval_vote, asset_activity, assets,
+common_area, contracts, fiscal_emission_number, fiscal_numbering_range,
+insurance_claim, insurance_policy, insurance_risk_item, intranet_event,
+intranet_post, memberships, obligation, parcel, person,
+platform_role_grant, poll, poll_option, pqrs, reservation, sac_ticket,
+security_incident, space_node, staff_members, staff_role_catalog,
+staff_teams, time_entries, unit, unit_membership, vendors, visitor_log,
+work_task, work_task_event.
+
+Sem insert direto (71; agrupado por dono/lote de backfill, P0 primeiro):
+
+| Lote | Tabelas | Dono C | Nota |
+|---|---|---|---|
+| 12.1 dinheiro/portaria P0 | payment_intents, coefficient_version, coefficient_value, announcement, oncall_contact, oncall_contact_audit | Banco de Dados | M9/M8/M6; coeficiente fecha 100 (Ley 675) |
+| 12.2 documentos M16 | document_folder, document_asset, document_version, document_publication, document_access_log, document_signature_request, document_approval_use, document_download_grant | Segurança | esperar draft #761 (dono da spec M16) |
+| 12.3 governança/auditoria | audit_log, audit_log_head, access_audit_log, approval_consumption, jurisdiction_rule, membership_invitation | Segurança | audit_log seed só via fluxo real, nunca forjado |
+| 12.4 marketplace/licitação | vendor_accounts, vendor_invitations, vendor_bids, bid_openings, bid_opening_index, bid_opening_approvals, vendor_bid_integrity_alerts, vendor_bid_seal_keys | Integrações/API | M43 sobre cerrado demo |
+| 12.5 operação/campo | staff_assignments, staff_change_log, poll_vote, poll_ballot, intranet_post_audit, intranet_event_rsvp, asset_work_link, asset_document_link, asset_decommission_approval_use, insurance_policy_asset, insurance_policy_alert, insurance_claim_document, insurance_claim_payment, insurance_approval_use | Banco de Dados | completar módulos já semeados |
+| 12.6 fraude/analytics | fraud_assessment, fraud_hold, fraud_audit_event, fraud_council_consumption, analytics_metric_def, analytics_fact_daily, analytics_metric_latest, analytics_applied_event, analytics_coverage, analytics_projector_dlq | Banco de Dados | M53/M75; hold demo com devido processo |
+| 12.7 canais/edge | push_subscription, processed_event, event_store, recording_consent, walkie_channel, walkie_channel_member, security_alert, edge_device, camera, edge_event, edge_announce, wifi_credential, wifi_event_credential, wifi_nas_device, wompi_webhook_events, unit_kind, coproperty_management | Integrações/API | M65/M70/M71/M73/M74; sem credencial/telefone real |
+
+Matriz de partes do seed demo: residente demo (vê dado es-CO fictício,
+contesta via SAC), administradora demo A/B e consejo (login por persona
+em `docs/demo/`), FDE (roteiro de demonstração), Banco de Dados C (dono
+do inventário e dos lotes), plataforma (CI `demo-seed` roda 2× e prova
+idempotência; seed recusa production). Nenhuma parte paga: seed é dado
+fictício, sem credencial real e sem pagamento (D20 não se aplica a dado
+demo; nenhum dado de terceiro real entra).
+
+Aceite de cada lote: arquivo em `seed/modules/` registrado em
+`SEED_STEPS`, IDs estáveis, idempotente (CI 2×), es-CO, teste
+cross-tenant do módulo verde e esta tabela atualizada no mesmo PR.
+Bloqueio atual do registro: drafts #729/#760 tocam `seed/index.ts` e
+`seed/modules/pqrs.ts` (um dono por arquivo) — lotes só registram step
+novo quando um deles mergear/fechar; inventário e desenho dos lotes não
+dependem disso. Próximo lote executável sem colidir: 12.1 desenhado,
+registro aguardando o dono de `seed/index.ts`.

@@ -205,3 +205,27 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 - ADR-031 (esta fase).
 - Esta spec.
 - Pendente de implementação: sequência P1–P12 (seção 1.1), depois do merge desta proposta e de G-TENANT verde para MQTT.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | segurança sem vigilância excessiva | vídeo de área comum só se reglamento/assembleia liberar; habeas data de placa/vídeo | — | câmeras liberadas | assembleia libera câmera | cota (D20) | PQRS/SAC |
+| Portería/vigilancia | ver entrada e incidente com snapshot | live sob demanda com token curto, incidente M21 | sem streaming/VOD próprio fora da regra; retenção definida | câmeras do turno | ver/escalar | — | via supervisor |
+| Admin_ph/consejo | edge enrolado e cancela fail-safe | enrolamento zero-touch, regra LPR por unidade/visitante, auditoria de abertura | fail-safe fechado; G-DPA-VIDEO/G-LPR-LEGAL antes de GA | tudo do conjunto | configurar regra | orçamento do conjunto | apontar abertura indevida |
+| Visitante com placa | entrar sem fricção indevida | regra temporária de placa | placa só p/ abertura autorizada | próprio acesso | — | — | via portería/SAC |
+| Instalador/hardware terceiro | instalar appliance de borda | acesso ao equipamento contratado | certificado de cliente e rotação; runbook G-OPS | só o equipamento | — | recebe fora da retenção de cota (D20) | via contrato |
+| Plataforma (GestiaPH) | evento de borda isolado por tenant | — | MQTT ACL por tenant; alerta depende M74; break-glass leitura (D16) | métricas de edge | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M71-1 portería recebe incidente com snapshot e vê a entrada ao vivo. **Aceite:** abertura LPR só com regra vigente e auditoria; sem rede, cancela fica fechada (fail-safe); vídeo de residente só com liberação registrada.
+
+- T-M71-1 cross-tenant: evento/câmera de um conjunto invisível a outro (MQTT ACL+RLS).
+- T-M71-2 LPR sem regra vigente não abre; abertura gera auditoria.
+- T-M71-3 fail-safe: queda de rede/relé mantém cancela fechada.
+- T-M71-4 token de live expira e não serve p/ outra câmera.
+- T-M71-5 retenção de clipe/placa expira no prazo (Ley 1581).
+- T-M71-6 seed es-CO: câmera demo de entrada sem vídeo real.

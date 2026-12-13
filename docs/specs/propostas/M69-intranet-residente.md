@@ -336,3 +336,24 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 - M69-13: trilhas por copropiedad mistas (cursos próprios e externos) com curadoria e divulgação.
 - M69-14: relatório de cliques e conversões agregados por copropiedad, sob RLS.
 - M69-9: testes cross-tenant e de vazamento para cada superfície nova.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | home do conjunto útil e moderada | posts, agenda/RSVP, documentos publicados, clasificados | regras do reglamento; venda entre residentes paga fora do app (D20) | intranet do próprio conjunto | publicar/anunciar | paga terceiro/vizinho por fora; curso/afiliado fora do app | denúncia/moderação SAC |
+| Admin_ph/consejo | comunicação oficial separada da intranet | publicar comunicado, moderar, transparência com estado de publicação | fronteira M6×M69: aviso oficial é M6/SAC (D21), intranet não substitui | tudo do conjunto | moderar/publicar | — | apontar conteúdo indevido |
+| Prestador/afiliado terceiro (M27, Coursera/Udemy) | alcance com divulgação | catálogo com comissão divulgada | G-AFILIADOS/G-CURSOS; sem comissão oculta | próprio anúncio | anunciar | comissão declarada fora da cota (D20) | via SAC/contrato |
+| Plataforma (GestiaPH) | engajamento sem cruzar tenant | — | RLS por copropiedad; IA só sobre dado do conjunto | métricas agregadas | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M69-1 residente vê novidades, agenda e transparência do conjunto. **Aceite:** nada cruza copropiedad; transparência só com estado publicado/aprovado e sem dado pessoal alheio; clasificado nunca é pago pelo app.
+
+- T-M69-1 cross-tenant: post/agenda de um conjunto invisível a outro.
+- T-M69-2 moderação: conteúdo denunciado sai da vista até decisão registrada.
+- T-M69-3 transparência em borrador não aparece ao residente.
+- T-M69-4 afiliado sem divulgação de comissão não publica.
+- T-M69-5 seed es-CO: post, evento e clasificado demo.

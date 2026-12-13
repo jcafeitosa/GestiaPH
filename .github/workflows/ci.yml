@@ -63,7 +63,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
-          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
@@ -246,7 +246,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
-          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
@@ -313,7 +313,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
-          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
@@ -373,7 +373,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
-          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
