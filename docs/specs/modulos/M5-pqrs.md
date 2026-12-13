@@ -292,6 +292,19 @@ Objeções do Crítico (C-n):
 - Respostas de fundo assistidas por IA sem aprovação humana registrada. Dono: CEO. Estado: `pendente CEO` (D-12).
 - Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-15).
 
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-4): residente/admin da copropiedad A não lista nem lê PQRS de B (`GET /v1/pqrs[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `pqrs`/`pqrs_event`.
+- [ ] Cross-role 403 (RN-5): residente/copropietario não listam casos de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-5); consejero só leitura (US-4), sem atribuir/responder.
+- [ ] US-1/RN-1/T-1: `subject` com <3 caracteres após `trim()` → 400 `invalid_subject` sem criar linha; radicado válido é único por copropiedad e nunca reutilizado (RN-10/T-10, sob concorrência).
+- [ ] RN-2/RN-3/T-2: `PQRS-DEN` roteia a M25 (US-5, expediente), demais tipos a M5; código desconhecido não some em fallback silencioso sem registro (D-10).
+- [ ] RN-4/T-3: assunto de manutenção (ascensor/filtración/fuga…) gera vínculo a M11 sem perder o radicado M5 nem sobrescrever denúncia M25.
+- [ ] US-3/RN-6/T-6: atribuir/mudar estado grava `pqrs_event` + evento na mesma transação; transição inválida (`closed → open` sem motivo) → 409; reroteamento preserva histórico.
+- [ ] US-6/RN-7/T-7: `response_days_business` vem da matriz do tenant com snapshot na criação (alterar a regra não muda casos radicados), nunca hardcoded; RN-9: UI não promete prazo legal e usa o texto fixo aprovado.
+- [ ] RN-8/T-8 + T-9: nenhuma resposta de fundo gerada por IA sai sem aprovação humana registrada; `POST` repetido com mesma `Idempotency-Key` não cria segundo radicado (corpo diferente → 409).
+- [ ] D21: PQRS/SAC é o canal único residente↔condomínio e condomínio↔administradora — contato iniciado pelo condomínio gera registro no SAC e diálogo de voz fica transcrito com áudio vinculado; D6: WhatsApp, se houver, só Baileys não oficial via M74, nunca API oficial.
+- [ ] Seed demo es-CO: radicados de «petición», «queja por ruido», «reclamo de cartera» e denúncia de convivencia em conjunto bogotano fictício, com prazos da matriz, um caso roteado a M11 e outro a M25; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
+
 ## 15. Backlog
 
 - M5-1: tabela `pqrs` com RLS, `radicado_number` e migration. Épica E1. Depende de G-TENANT.

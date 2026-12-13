@@ -249,3 +249,17 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | M45-3 | E4 ext. | Entrada por acta M10 e aprovação por `ApprovalRecord` em PostgreSQL | M36 em PostgreSQL, D-3 |
 | M45-4 | E4 ext. | Vista do sub-ledger para tesorero e consejo | M45-2 |
 | M45-5 | E4 ext. | Conciliação por papel distinto (M35) | G-FIN-RECON, D-5 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-2/RN-1 (T-1):** cotização extraordinária sem acta aprovada (M10 ou `ApprovalRecord` M36 com `module_ref` M10) é rejeitada com 409 `source_required`; com acta, entra uma única vez no sub-ledger do fundo indicado.
+- [ ] **US-1/US-5, RN-2/RN-5 (T-2/T-4):** o saldo exibido é sempre a soma assinada dos movimentos (sem campo editável); entrada, saída aprovada e reversão reconciliam ao centavo e retiro acima do saldo retorna 422 `insufficient_balance`.
+- [ ] **US-4/RN-3 (T-3):** correção só por reversão com motivo obrigatório e dupla aprovação de papel distinto do emissor; reversão sem motivo (422) ou pelo mesmo papel (409 `dual_approval_required`) não altera o movimento original.
+- [ ] **US-3/RN-4/RN-10 (T-5/T-8):** quem registra não concilia — `tesorero_consejo` registra, `revisor_fiscal`/`accountant` concilia com M35, `presidente_consejo`/`secretario_consejo`/`consejero` aprovam saída em dupla; agente só propõe retenção e recebe 403 `human_only_action` ao aprovar, reverter ou conciliar.
+- [ ] **RN-6/RN-7 (T-7):** movimento em espécie ou cheque ao portador é bloqueado; saída só para conta de destino cadastrada, da copropiedade (não da administradora), e nenhum papel altera o destino sem o fluxo antifraude de M53.
+- [ ] **Cross-role:** `admin_ph` registra a extraordinária com acta mas não vê o sub-ledger nem move o fundo; `residente`/`copropietario`, `staff` e `porteria` veem no máximo o resumo publicado do fundo e recebem 403 no sub-ledger e nos movimentos.
+- [ ] **RLS regra C (RN-8/T-6):** toda tabela nova nasce com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`), isolada pelo GUC do tenant; `tesorero_consejo` da copropiedade A recebe 404 para fundo/movimento da copropiedade B, inclusive via API e job.
+- [ ] **Seed demo es-CO:** conjunto fictício colombiano com fundo `Fondo de imprevistos` e `Cuota extraordinaria`, acta de assembleia, usuários distintos `tesorero_consejo`, `presidente_consejo` e `revisor_fiscal`, e movimentos de entrada, saída aprovada e reversão com textos em es-CO e valores em COP, sem dado real.
+- [ ] **Verificação D20:** a cota extraordinária é cargo do condomínio e pode ser cobrada no app (M8/M9); honorários de `revisor_fiscal`/`accountant` ficam fora do app, sem retenção sobre pagamento de terceiro nem desvio do fundo para conta de terceiro.
+
+> **Nota D21/D6:** contestação do residente sobre o fundo entra pelo SAC, canal único residente↔condomínio e condomínio↔administradora (D21) — todo contato de saída do condomínio gera registro no SAC e voz é transcrita com áudio vinculado. Se houver aviso por WhatsApp (ex.: extraordinária aprovada), é só via Baileys pela abstração de canal do M74, com número da administradora, opt-in e fallback (D6), nunca pela API oficial e sem expor saldo detalhado do fundo.

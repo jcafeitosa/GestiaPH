@@ -282,6 +282,19 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 - Reserva por linguagem natural (IA-06): dono CEO. Estado: `aceita` (D-7).
 - App residente nativa, marketplace e sincronização com calendários externos: dono CEO. Estado: `pendente CEO` (D-8).
 
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (US-1/RN-1/T-1): `GET /v1/common-areas` e reservas com header de outra copropiedad não vazam zonas nem reservas; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em zonas/reservas/blackouts.
+- [ ] Cross-role 403 (US-3/RN-4b/T-10): residente que tenta `PATCH` para `confirmed`/`rejected` recebe 403 `forbidden_role`; só `admin_ph` aprova/rejeita `pending`.
+- [ ] US-2/RN-2/T-2,T-4,T-13: solapamento na mesma zona (inclusive `Z` vs `-05:00` e dois `POST` simultâneos via EXCLUDE) gera um só 201; o outro é recusado.
+- [ ] RN-3/T-5,T-6 + T-3: `guest_count` > `max_occupancy`, ≤0 ou `ends_at` ≤ `starts_at` são recusados sem criar reserva.
+- [ ] RN-4/T-7: zona `auto` confirma na criação; zona `manual` nasce `pending` até decisão do admin (US-3).
+- [ ] US-4/RN-5/T-14: cancelar libera o horário para nova reserva; reserva `cancelled` nunca bloqueia solapamento.
+- [ ] US-5/RN-6/T-12 + T-8: reserva em nome de terceiro só por admin, com `created_by_user_id`, motivo em es-CO e notificação ao titular; residente com `unit_id` alheio é recusado.
+- [ ] US-6/RN-7/T-11 + RN-9/RN-10/T-9: blackout (manutenção/OT M11) impede criar/confirmar no intervalo; antecipação e reservas ativas por unidad seguem parâmetros da zona.
+- [ ] US-7/RN-8 + D20/D21: confirmação/recordatorio via M6/M74 (WhatsApp só Baileys não oficial, D6, nunca oficial); depósito/multa de reserva, se aprovado, é cargo do condomínio em M8 — nenhum pagamento a terceiro no app; contestação via SAC.
+- [ ] Seed demo es-CO: salón social, BBQ, cancha y piscina de conjunto fictício em Medellín com aforos, uma reserva `confirmed`, uma `pending`, um blackout de mantenimiento e horários em `America/Bogota`; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
+
 ## 15. Backlog
 
 | ID | Item | Depende de |

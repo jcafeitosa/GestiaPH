@@ -421,3 +421,16 @@ Estado de evidência: `parcial` (backend, migração 0057, UI e testes entregues
 - Download: URL de uso único (`document_download_grant`), amarrada a ativo, versão, ator e copropiedad, vida de 120 s, consumida de forma atômica na rota de arquivo [DECIDIDO-CEO 2026-12-10, revogável].
 - Armazenamento: adaptador S3 (`S3DocumentStorage`, SeaweedFS do compose) quando `DOCUMENT_S3_BUCKET` está definido; o adaptador de sistema de arquivos fica só para dev e testes. Testado contra SeaweedFS 4.57 local.
 - Aprovação M36 consumida uma vez (`document_approval_use`), criada depois da versão; residente lê a publicação ativa e nunca metadados de rascunho.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-12): `GET /v1/documents/assets/:id` de outro `coproperty_id` retorna 404 e listagens não vazam metadados; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em pastas/documentos/versões/publicações/log, com `storage_ref` tenant-scoped (RN-5).
+- [ ] Cross-role 403: `porteria`/`staff` sem acesso documental; residente/copropietario só veem `published` (US-3/RN-10/T-1) e categorias LEG/FIN fora da matriz da §3 retornam 403 `forbidden_role`; `admin_ph` não firma como consejo.
+- [ ] US-1/RN-1/RN-4/T-2: upload exige categoria GOV/REG/LEG/FIN/PRV/INS/SST e SHA-256 calculado no servidor; hash divergente → 422 sem gravar versão.
+- [ ] RN-2/T-3: transição fora de `draft → in_review → approved → published → superseded → archived` → 409 sem mudar status; publicação só de `approved` (US-2: acta aprovada publicada para residentes).
+- [ ] US-4/RN-7/T-4,T-5: `approved` só via evento M36 `document.signing.completed`, nunca edição manual; `declined` não aprova e gate de firma fechado não cria envelope; RN-8: nenhum copy afirma equivalência notarial sem dictamen.
+- [ ] US-5/RN-11/T-9: todo download grava `document_access_log` na mesma transação — se o log falha, o download falha; director consulta o log (auditoria M34).
+- [ ] US-6/RN-6/T-7: ponte M38/Drive guarda só metadados e `drive_file_id`, sem copiar bytes nem gravar `storage_ref`.
+- [ ] RN-3/RN-9/T-6,T-8,T-13: soft-delete de 30 dias oculta sem apagar versões; retenção por categoria vem de `jurisdiction_rule` (país sem regra → 422, sem usar valor de CO).
+- [ ] T-10/T-11 + D20/D21: mesmo `POST` com mesma `Idempotency-Key` retorna a mesma versão (corpo diferente → 409) e `publish` sem commit não emite evento; contrato com terceiro nunca é pago no app (só dados de pagamento fora do app, D20) e pedido/contestação documental vai pelo SAC único (D21, saída registrada e voz transcrita).
+- [ ] Seed demo es-CO: reglamento de propiedad horizontal publicado, acta de asamblea aprobada, contrato de vigilancia PRV em revisão, póliza INS vigente e documento FIN restrito, em conjunto fictício de Bogotá; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
