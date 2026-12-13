@@ -314,6 +314,7 @@ import {
   moveRequestCreateBodySchema,
   moveRequestCreateResponseSchema,
   moveRequestDecisionResponseSchema,
+  moveHeldUnitsResponseSchema,
   moveRequestListResponseSchema,
   moveRequestRejectBodySchema,
   movePolicyPutBodySchema,
@@ -2319,6 +2320,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List move requests (admins see all, residents see their own unit)",
     roles: MOVE_READ_ROLES,
     response: moveRequestListResponseSchema,
+  },
+  "GET /v1/move-requests/units": {
+    access: "tenant",
+    tag: "moves",
+    summary: "List the units the caller actively holds (create form picker)",
+    roles: MOVE_REQUEST_ROLES,
+    response: moveHeldUnitsResponseSchema,
   },
   "POST /v1/move-requests": {
     access: "tenant",

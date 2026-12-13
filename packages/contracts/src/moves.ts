@@ -60,6 +60,17 @@ export const moveRequestListResponseSchema = z.object({
   items: z.array(moveRequestRecordSchema),
 });
 
+/** GET /v1/move-requests/units. Units the caller actively holds; the create form picks from these. */
+export const moveHeldUnitSchema = z.object({
+  unit_id: z.string().uuid(),
+  unit_code: z.string(),
+  role: z.string(),
+});
+export const moveHeldUnitsResponseSchema = z.object({ items: z.array(moveHeldUnitSchema) });
+export type MoveHeldUnit = z.infer<typeof moveHeldUnitSchema>;
+export type MoveRequestRecord = z.infer<typeof moveRequestRecordSchema>;
+export type MovePolicy = z.infer<typeof movePolicySchema>;
+
 /** POST /v1/move-requests/:id/reject. The reason is required and capped at 500 characters. */
 export const moveRequestRejectBodySchema = z.object({
   reason: z.string().trim().min(1).max(500),
