@@ -31,6 +31,7 @@ import {
   handleTenantPing,
   authHandler,
 } from "./tenant/routes.ts";
+import { requireTenantContext } from "./tenant/guard.ts";
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
@@ -954,6 +955,26 @@ export function createApp() {
     .post("/v1/agents/oauth/authorize", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/register", () => runInRequestTx(() => handleOAuthNotReady()))
+    // GET /v1/agents — gated by requireTenantContext (401 no session, 403 no org)
+    .get("/v1/agents", async ({ request }) => {
+      const ctxOrErr = await requireTenantContext(request);
+      if (ctxOrErr instanceof Response) {
+        return ctxOrErr;
+      }
+      // Authenticated valid tenant: placeholder until the agents listing is implemented.
+      return new Response(
+        JSON.stringify({
+          mockWarning:
+            "Endpoint /v1/agents sin implementar con autenticación completa. " +
+            "Use el portal o el agente tool endpoint /v1/agents/tool/:toolId.",
+          status: "mock",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    })
     .post("/v1/agents/tool/:toolId", async ({ request, params }) =>
       handleToolInvoke(request, params.toolId),
     )

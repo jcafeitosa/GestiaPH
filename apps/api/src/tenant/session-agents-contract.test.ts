@@ -39,6 +39,7 @@ import {
   wompiWebhookResponseSchema,
 } from "@gestiaph/contracts/agents";
 import { handleWompiCheckoutSignature, handleWompiMerchantConfig, handleWompiWebhook } from "../payments/wompi-routes.ts";
+import { resetOperationsFixtures } from "../modules/operations/fixture-store.ts";
 import type { WompiConfig } from "../wompi/config.ts";
 import { wompiEventChecksum } from "../wompi/webhook.ts";
 import type { WompiEventStore } from "../payments/wompi-events.ts";
@@ -302,10 +303,25 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
         expect(toolInvokeBodySchema.safeParse({ module: "bogus" }).success).toBe(false);
       });
 
-      test(`${prefix}/gestiaph_list_pqrs_open answers 501 not_implemented`, async () => {
+      test(`${prefix}/gestiaph_list_pqrs_open lists the seeded open cases for an authorized role`, async () => {
+        await resetOperationsFixtures();
         const res = await call(`${prefix}/gestiaph_list_pqrs_open`, { user: DEV_USER_ALPHA, copro: A, body: {} });
-        expect(res.status).toBe(501);
-        expect(await res.json()).toMatchObject({ error: "not_implemented" });
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as { items?: unknown };
+        expect(Array.isArray(body.items)).toBe(true);
+        const items = body.items as Array<Record<string, unknown>>;
+        expect(items.length).toBeGreaterThan(0);
+        for (const item of items) {
+          expect(Object.keys(item).sort()).toEqual(["created_at", "id", "radicado_number", "status", "type_code"]);
+          expect(typeof item.radicado_number).toBe("string");
+          expect(item.status === "open" || item.status === "in_progress").toBe(true);
+        }
+      });
+
+      test(`${prefix}/gestiaph_list_pqrs_open answers 403 forbidden_role for a resident`, async () => {
+        const res = await call(`${prefix}/gestiaph_list_pqrs_open`, { user: DEV_USER_ZETA, copro: A, body: {} });
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ error: "forbidden_role" });
       });
 
       test(`${prefix}/<unknown> answers 404`, async () => {
