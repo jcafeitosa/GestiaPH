@@ -1,0 +1,35 @@
+# GestiaPH — runtime headless do agente (opt-in). Não entra no `docker compose up` padrão.
+# Uso: docker compose -f compose.yaml -f compose.runtime.yaml up agent-runtime
+# Exige a pasta do closure verificado (GESTIAPH_RUNTIME_CLOSURE_DIR) e o escopo do chamador.
+services:
+  agent-runtime:
+    build:
+      context: .
+      dockerfile: apps/agent-runtime/Dockerfile
+      additional_contexts:
+        runtime-closure: ${GESTIAPH_RUNTIME_CLOSURE_DIR:?set to the verified runtime closure directory}
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3100"
+      GESTIAPH_DATA_DIR: /app/data
+      GESTIAPH_ORGANIZATION_ID: ${GESTIAPH_ORGANIZATION_ID:?set the caller organization scope}
+      GESTIAPH_USER_ID: ${GESTIAPH_USER_ID:?set the caller user scope}
+    volumes:
+      - agent-runtime-data:/app/data
+    expose:
+      - "3100"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3100/health').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks: [agent-runtime]
+
+volumes:
+  agent-runtime-data:
+
+networks:
+  agent-runtime:
+    driver: bridge

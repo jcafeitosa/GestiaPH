@@ -155,6 +155,55 @@ jobs:
       - name: Test contracts
         run: bun run test:contracts
 
+  agent-runtime:
+    name: Agent runtime
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install agent runtime dependencies
+        working-directory: apps/agent-runtime
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install desktop fork dependencies
+        working-directory: apps/agent-runtime/upstream
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck node
+        working-directory: apps/agent-runtime/upstream
+        run: bun run typecheck:node
+
+      - name: Test focused suites
+        working-directory: apps/agent-runtime
+        run: bun test src/runtime-database.test.ts contract-tests adapters/nats adapters/catalog
+
+      # apps/agent-runtime is the bun workspace root and excludes upstream/apps/*, so the installs
+      # above never install apps/mobile deps. Without them, mobile codegen (expo customize via the
+      # with-rocketsim plugin) and the typecheck fail on missing modules. Non-frozen because
+      # upstream/bun.lock is stale (e.g. @types/bun added since it was saved).
+      - name: Install mobile dependencies
+        working-directory: apps/agent-runtime/upstream/apps/mobile
+        run: bun install --ignore-scripts --minimum-release-age=0
+
+      - name: Typecheck mobile
+        working-directory: apps/agent-runtime/upstream
+        run: bun run typecheck:mobile
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+
+      - name: Scan agent runtime for secrets
+        working-directory: apps/agent-runtime
+        run: gitleaks dir . --config ../../.gitleaks.toml --redact
+
   web-typecheck:
     name: Web typecheck
     runs-on: ubuntu-latest

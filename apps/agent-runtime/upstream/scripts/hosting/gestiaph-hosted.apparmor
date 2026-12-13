@@ -1,0 +1,7 @@
+abi <abi/4.0>,
+include <tunables/global>
+
+profile gestiaph-hosted /opt/GestiaPH/app/gestiaph flags=(unconfined) {
+  userns,
+  network,
+}

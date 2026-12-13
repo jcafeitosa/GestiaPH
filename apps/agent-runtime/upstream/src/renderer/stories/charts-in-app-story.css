@@ -1,0 +1,5 @@
+.charts-in-app-figure {
+  width: 100%;
+  min-width: min(520px, 45vw);
+  margin-block: var(--gestiaph-space-2) var(--gestiaph-space-1);
+}

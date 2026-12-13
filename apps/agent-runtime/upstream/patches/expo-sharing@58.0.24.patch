@@ -1,0 +1,17 @@
+diff --git a/ios/SharingModule.swift b/ios/SharingModule.swift
+index f7bd1e1..eb8ca6e 100644
+--- a/ios/SharingModule.swift
++++ b/ios/SharingModule.swift
+@@ -115,8 +115,10 @@ public final class SharingModule: Module {
+       )
+     )
+ 
+-    // Popovers are a regular-width behavior, not an iPad one.
+-    guard viewController.traitCollection.horizontalSizeClass == .regular else {
++    // Popovers need regular width; an iPad window in Split View may report compact on its controller, so check the window too.
++    let regularWidth = viewController.traitCollection.horizontalSizeClass == .regular
++      || viewController.view.window?.traitCollection.horizontalSizeClass == .regular
++    guard regularWidth || UIDevice.current.userInterfaceIdiom == .pad else {
+       return
+     }
+     activityController.modalPresentationStyle = .pageSheet
