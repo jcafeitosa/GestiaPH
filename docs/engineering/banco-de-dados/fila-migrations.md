@@ -1,6 +1,6 @@
 ---
-journal_head: 0115
-proximo_slot: 0116
+journal_head: 0116
+proximo_slot: 0117
 atualizado_em: 2026-12-12
 status: accepted
 owner: Banco de dados C
@@ -13,9 +13,9 @@ a fila mora no repo, revisável, e quem mergeia migration a atualiza no
 mesmo PR. Brain/guards apontam para cá; ninguém mantém cópia.
 
 Conferido em 2026-12-12 contra `apps/api/db/migrations/meta/_journal.json`
-da `main`: head `0115_m19_ai`, próximo slot **0116**. Os turnos
-0106–0115 já mergearam (recortes #698/#700/#701/#742/#749/#756/#774/#780/#782 e o recorte do #244 dos
-PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244). Quem mergeia atualiza
+da `main`: head `0116_m42_agent_os_core`, próximo slot **0117**. Os turnos
+0106–0116 já mergearam (recortes #698/#700/#701/#742/#749/#756/#774/#780/#782 e os recortes do #244/#348 dos
+PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244/#348). Quem mergeia atualiza
 `journal_head`/`proximo_slot` e a linha do seu PR no mesmo PR.
 
 | Slot | PR | Migration | Estado em 2026-12-12 | Bloqueio |
@@ -30,12 +30,13 @@ PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244). Quem mergeia a
 | 0113 | recorte do #595 | M13 numeração DIAN | **mergeado** (revisão sênior final no turno; regra C: 2 policies TO gestiaph_app; snapshot regenerado) | — |
 | 0114 | recorte do #243 | M18 mudanzas | **mergeado** (regra C: 2 policies TO gestiaph_app; snapshot regenerado) | — |
 | 0115 | recorte do #244 | M19 LlmProvider/orçamento | **mergeado** (regra C: 3 policies TO gestiaph_app; snapshot regenerado; fronteira M19×M42 D-17/RN-17) | — |
-| 0116 | #348 | M42 Agent OS | próximo da fila, aguardando turno | namespace modules/agent-os, sem colidir com M19 |
+| 0116 | recorte do #348 | M42 Agent OS | **mergeado** (regra C: 12 policies (6 TO gestiaph_app, 6 TO gestiaph_platform), 0 TO public; snapshot regenerado; namespace modules/agent-os, sem colidir com M19) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
-Ordem dos próximos turnos (inventário 2026-12-12): #348 →
-plano mestre (ondas). Só o próximo slot (0116) está
-confirmado; os demais números nascem no turno (regra 1), nunca por reserva.
+Ordem dos próximos turnos (inventário 2026-12-12): plano mestre
+(ondas; próximo candidato B0.5 vínculos preparado pela frente C, e #625
+jwks entre os PRs com migration sem slot). Só o próximo slot (0117) está
+confirmado; quem ele é nasce no turno (regra 1), nunca por reserva.
 
 ## Regras da fila
 
