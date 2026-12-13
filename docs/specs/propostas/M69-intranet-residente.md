@@ -194,7 +194,7 @@ Princípio: a copropiedad decide as regras, a plataforma aplica como dado. Nenhu
 
 Modelo:
 - Tabela `reglamento_rule` (por `coproperty_id`): `rule_key`, `scope` (`classifieds`, `marketplace`, `news`, `events`, `reviews`), `value` (booleano, lista ou limite), `source_clause` (referência ao artigo do reglamento), `approved_by_acta_id` (ancorada em acta aprovada por M36/M10), `vigente_desde`, `vigente_hasta`.
-- Regras aplicadas em três camadas: (1) **pré-publicação** (lista de palavras e categorias proibidas, dados pessoais detectados, limites de frequência); (2) **fila de revisão humana** para categorias sensíveis, reseñas com nota baixa e denúncias; (3) **revisão pós-publicação** por denúncia de residente, com prazo interno de resposta (SLA a definir, sem prazo legal, PA-26).
+- Regras aplicadas em três camadas: (1) **pré-publicação** (lista de palavras e categorias proibidas, dados pessoais detectados, limites de frequência); (2) **fila de revisão humana** para categorias sensíveis, reseñas com nota baixa e denúncias; (3) **revisão pós-publicação** por denúncia de residente, com prazo interno de resposta (SLA pendente em PA-26, sem prazo legal).
 - **Denúncia** por qualquer residente, com motivo em lista fechada. Denúncia gera registro em M5 (PA-28) e pode gerar caso em M25.
 - **Sanção** só pelo processo de convivência (M25), com descargos e decisão humana. A intranet nunca oculta conteúdo de forma definitiva sem revisão humana (PA-138). Ocultação preventiva é temporária, com registro e direito de resposta.
 - **Multas** só se o reglamento previr e nos limites da Ley 675 (PA-100: até 2 expensas por multa e 10 no total, art. 59 `[texto lido]`).

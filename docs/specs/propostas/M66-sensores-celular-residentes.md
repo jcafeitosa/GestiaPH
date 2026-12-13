@@ -157,7 +157,7 @@ Princípio: **a tabela de amostras crus não existe no servidor**. O servidor re
 
 Índices e particionamento: `telemetry_buckets` por intervalo de dia; `telemetry_rollups` mensal para histórico.
 
-Armazenamento: decisão de série temporal (P3). Recomendação inicial: **Postgres com particionamento nativo por dia** e rollups, sem novo serviço. Reavaliar TimescaleDB quando o volume passar do limite da seção 10 (a definir na fase 2).
+Armazenamento: decisão de série temporal (P3). Recomendação inicial: **Postgres com particionamento nativo por dia** e rollups, sem novo serviço. Reavaliar TimescaleDB quando o volume passar do limite da seção 10 (limite pendente, dono ARQ).
 
 RLS: todas as tabelas com `coproperty_id` com `FORCE ROW LEVEL SECURITY` (padrão do G-TENANT). Teste cross-tenant obrigatório (ver seção 10).
 

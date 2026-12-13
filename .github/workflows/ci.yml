@@ -505,11 +505,16 @@ jobs:
   containers:
     name: Docker build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       WOMPI_ENV: sandbox
       APP_ENV: production
+      COMPOSE_PROJECT_NAME: gestiaph
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
       - name: Generate build-only interpolation values
@@ -523,6 +528,26 @@ jobs:
 
       - name: Build images
         run: docker compose build
+
+      # Reuses the web image this job builds with `docker compose build`; compose.yaml web matches container-publish.yml
+      # (context ., apps/web/Dockerfile, no image: key), so the tag is gestiaph-web:latest. No push, login or signing.
+      - name: Assert x86_64 runner and linux/amd64 web image
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+          test "$(docker image inspect --format '{{.Architecture}}' gestiaph-web:latest)" = "amd64"
+
+      # Image secret scanning is intentionally outside this gate, as in container-publish.yml.
+      - name: Scan web image with Trivy (fails on CRITICAL/HIGH with a fix)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: gestiaph-web:latest
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
 
   migration-queue:
     name: migration-queue

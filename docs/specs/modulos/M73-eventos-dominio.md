@@ -11,7 +11,7 @@ prioridade: P0
 > **Estado auditado (2026-12-12):** `parcial` · 55% · P0 · dono ARQ —
 > [índice único de módulos](../../modulos/README.md). Spec nova da publicação da
 > auditoria, escrita **a partir do código real** (reverse-spec): o código existe e
-> é forte; faltavam spec, catálogo de eventos e o ADR-034 citado e inexistente.
+> é forte; faltavam spec e catálogo de eventos; o ADR-034 citado e inexistente foi escrito como `proposed` na correção A-17 da auditoria total.
 > Status de preparação: `documentado` (debate de 15 papéis pendente; não é `pronto`).
 > Jurisdição: `CO`; envelope carrega `country_code` quando o fato tem regra fiscal/legal.
 
@@ -28,7 +28,7 @@ detalhe — ADR-020), eventos de UI/telemetria de uso (M37), MQTT de dispositivo
 
 | Item | Estado | Efeito |
 |---|---|---|
-| ADR-034 (eventos) | citado, inexistente | Esta spec ocupa o lugar até o ADR ser escrito/aceito |
+| ADR-034 (eventos) | proposed (escrito 2026-12-12, A-17) | Contrato de catálogo/envelope/consumo; aceite não decide topologia (ADR-020) |
 | ADR-020 | proposed | Topologia NATS/JetStream não decidida; relay atual é Postgres |
 | DLQ do relay | não evidenciada | Falha permanente de consumidor sem destino visível |
 
@@ -85,7 +85,7 @@ observabilidade do relay (lag, falhas) sem payload em log; retenção do event s
 
 Real e bem desenhado: `apps/api/src/events/` (event-store, outbox-relay,
 pii-guard, platform-outbox + testes), migrations 0004/0091, padrão de nome
-validado, `processed_event`. Lacunas: sem spec (esta), sem ADR-034, catálogo de
+validado, `processed_event`. Lacunas: catálogo de
 eventos por módulo não publicado, DLQ/retry policy não evidenciados, adesão dos
 módulos ao DoD de eventos desconhecida (projectors M75 dependem disso).
 
@@ -108,7 +108,7 @@ cross-tenant de consumidor (evento de um tenant nunca projeta em outro).
 
 Debate de 15 papéis pendente. ADR-020 (proposed) desenha outbox+JetStream; o
 código atual é Postgres-only e esta spec descreve o real, não o proposto.
-Decisão pendente: escrever ADR-034 ou aposentar a citação.
+Decisão registrada (A-17): ADR-034 escrito como `proposed` a partir das RN desta spec; aceite segue o processo de ADR.
 
 ## 12. Perguntas abertas
 
@@ -128,5 +128,5 @@ estado dos módulos); streaming externo para clientes.
 ## 15. Backlog
 
 M73-1 catálogo de eventos por módulo publicado + checagem no docs-check;
-M73-2 DLQ + reprocessamento auditado; M73-3 ADR-034 (aceitar ou aposentar citação);
+M73-2 DLQ + reprocessamento auditado; M73-3 ADR-034 (escrito `proposed` em A-17; falta aceite);
 M73-4 adesão DoD por módulo (projectors M75).

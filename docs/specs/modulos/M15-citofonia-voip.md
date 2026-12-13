@@ -47,7 +47,7 @@ Público: portería (`porteria`), residente (`residente`), staff (`staff`), admi
 
 Liberação: nenhuma linha de código de citofonía de produção antes de G-TENANT. Desenvolvimento do Modo D em ambiente de teste com dados sintéticos pode começar depois de D-1, D-2 e D-11 estarem fechadas. Gravação não é liberada em nenhum modo sem D-4 e registro de G-DPA-REC.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz planejada. Não há RBAC de M15 no código (ver seção 9). Papéis existentes: `apps/api/src/auth/roles.ts:6-18`.
 
@@ -62,6 +62,19 @@ Matriz planejada. Não há RBAC de M15 no código (ver seção 9). Papéis exist
 | Ver número real do residente | ✔ próprio | ✖ | ✖ | ✖ | ✖ | ✖ |
 
 Fonte: [modulo-citofonia-voip.md:31-38](../../product/modulo-citofonia-voip.md) (personas); [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) (gravação off); M12 para apertura remota ([M12-iot-mqtt.md](./M12-iot-mqtt.md), `POST /v1/access/doors/:id/unlock`, planejado).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | autorizar sem expor número | aceitar/recusar, modo sem áudio, número real só próprio | responder dentro da janela | histórico da própria unidade | aceitar/recusar visita | — | PQRS/SAC por chamada indevida |
+| Visitante | ser anunciado | chamada via portería | identificar-se (M3) | — | — | — | via residente |
+| Portería | anunciar e registrar intento | iniciar chamada, abrir após aceitação com motivo (M12) | sem ver número do residente, sem gravação (D-4) | histórico sem número | iniciar; apertura com motivo | — | via admin_ph |
+| Admin_ph | política de contato do conjunto | `call_policy`, histórico | janela/tom/modo conforme política | histórico do conjunto | política | — | — |
+| Consejo/administradora | fiscalização agregada | histórico agregado; administradora configura multi-copropiedad sem tocar alheia | não ouvir gravação (off) | agregado | política com admin_ph | assinatura (M60) | apontar abuso |
+| Staff | — | sem acesso | — | nada | — | — | via admin_ph |
+| Provedor VoIP/push | transportar chamada/notificação | — | sem gravar, sem reter número | metadados de intento | — | custo do conjunto/administradora | via admin_ph |
+| Plataforma (GestiaPH) | intento registrado na timeline M3 | — | contato de saída registrado no SAC (D21) | métricas de intento | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

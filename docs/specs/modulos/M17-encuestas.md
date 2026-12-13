@@ -37,7 +37,7 @@ Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-
 
 Ver também [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) e [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 3. Atores
+## 3. Atores, permissões e matriz de partes
 
 | Papel (code id) | Ação permitida em M17 | Observação |
 | --- | --- | --- |
@@ -51,6 +51,19 @@ Ver também [critico-consolidado.md](../../archive/2026-12/programa/critico-cons
 | `platform_operator`, `director` | Sem acesso ao conteúdo de tenant | Suporte apenas via fluxo de auditoria |
 
 Papéis reais: [roles.ts:6-19](../../../apps/api/src/auth/roles.ts).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Copropietario | opinar com voto único por unidad | votar e ver resultado agregado | um voto por unidad (CO) | resultado agregado | voto de encuesta | — | PQRS/SAC sobre resultado |
+| Residente | ser ouvido | votar se política da encuesta permite (Q-2) | — | resultado agregado | voto se habilitado | — | PQRS/SAC |
+| Admin_ph | consultar sem asamblea | criar, publicar, cerrar, exportar | encuesta não substitui M10 nem produz efeito de asamblea (D-6) | respostas agregadas | criação e fechamento | — | — |
+| Presidente_consejo | consultar governança | criar, publicar, ver resultados | idem limite M10 | agregado | criação | — | — |
+| Consejo (consejero/secretario/tesorero) | acompanhar consulta | votar (consejero), ver resultados | não transformar encuesta em decisão legal | agregado | voto próprio | — | apontar uso indevido |
+| Revisor_fiscal/portería/staff | — | sem acesso | — | nada | — | — | — |
+| Director/platform_operator | — | sem acesso ao conteúdo de tenant | suporte só via auditoria, break-glass leitura (D16) | nada de tenant | — | — | — |
+| Plataforma (GestiaPH) | voto único íntegro | — | resultado só agregado, sem voto nominal exposto | métricas de participação | — | custo da operação | — |
 
 ## 4. Requisitos de usuário e regras
 

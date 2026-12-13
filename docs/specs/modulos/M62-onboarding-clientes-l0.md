@@ -86,7 +86,7 @@ Dados criados no tenant (unidades, usuários) ficam no contexto cliente com `cop
 
 ## 8. Requisitos não funcionais
 
-Operações em lote por tenant. Importação de unidades com limite de linhas por arquivo (a definir). Fuso `America/Bogota`. Textos em es-CO. Log de cada passo sem PII.
+Operações em lote por tenant. Importação de unidades com limite de linhas por arquivo (pergunta aberta §12, dono ARQ). Fuso `America/Bogota`. Textos em es-CO. Log de cada passo sem PII.
 
 ## 9. Estado real no repo
 
