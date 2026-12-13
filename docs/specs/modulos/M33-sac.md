@@ -63,7 +63,7 @@ Decisão de plantão (2026-12-10): o plantão de atendimento do conjunto é conf
 
 Catálogo: `catalogo-modulos.md:70` mostra gate `—` para M33; `catalogo-modulos.md:111` e a tabela de gates vinculam M33 a G-SAC-TIER. Ver D-7.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 RBAC real (evidência):
 - `GET /v1/sac/tickets` aceita `ADMIN_PH`, `DIRECTOR` e `STAFF` (`apps/api/src/modules/operations/handlers.ts:361`); outros papéis recebem `forbiddenRole`.
@@ -86,6 +86,18 @@ Regras de isolamento (produto):
 - Agente L2 não lista tickets de outro `coproperty_id`.
 - Agente L1 não vê tickets L0 de outra administradora.
 - Residente não vê tickets L0 nem L1.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | ser ouvido e respondido com SLA | ticket L2, histórico, CSAT, voz transcrita com áudio (D21) | relato verdadeiro; PQRS formal segue M5 | próprios tickets | abrir/avaliar | cota que financia o serviço (D20) | escalamento L2→L1, PQRS |
+| Admin_ph/sac_agent (L2) | fila do conjunto sob controle | atender, escalar com histórico | todo contato de saída registrado no SAC (D21); SLA do tier | tickets do conjunto | resposta/escalamento | — | via administradora |
+| Administradora (L1) | padrão de atendimento da carteira | mesa L1, KB-1, agregado | atender conjunto, escalar só categorias da allowlist | tickets L1 da carteira | escalamento L1→L0 | assinatura (M60) | via SAC-L0/contrato |
+| Consejo | fiscalização do atendimento | agregado e SLA do conjunto | não ver ticket nominal sem necessidade | agregado | política com admin_ph | — | apontar SLA descumprido |
+| Plataforma GestiaPH (L0) | suporte ao cliente SaaS | mesa L0, KB-0 | sem dado de residente fora do escopo L0; break-glass leitura (D16) | tickets L0 | escalamento p/ engenharia | custo da operação | — |
+| Agente/IA (M19) | triagem assistida | sugerir resposta (HUMAN_ONLY p/ ato) | nunca fechar/sancionar sozinho | ticket atribuído | — | — | humano revisa |
+| Terceiro citado no ticket | não ser exposto | habeas data (Ley 1581) | — | — | — | — | via SAC/PQRS |
 
 ## 4. Histórias e regras
 

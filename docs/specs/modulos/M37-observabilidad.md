@@ -48,7 +48,7 @@ Não entra:
 
 Pendência de fato: M37 não tem evento de uso nem métrica. Nenhuma dependência de OpenTelemetry em `apps/api/package.json`.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. Papel de plataforma real: `platform_operator` (documento de produto cita `platform_ops`; divergência registrada na seção 13). Shells por papel:
 
@@ -67,6 +67,18 @@ Regras de papel:
 - Acesso de L0 a dado de conjunto é proibido; L0 vê só agregado (G-PLATFORM-ADMIN).
 - `hasCouncilShellAccess` (`apps/api/src/modules/council/handlers.ts:19-33`) é RBAC do shell do consejo, não RBAC de observabilidade. Não reaproveitar.
 - Agente de monitoramento lê métricas técnicas. Não lê dado de uso por pessoa nem exporta (ADR-019; M53 RN-12).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | app rápido e dado de uso protegido | habeas data sobre dado de uso | — | — | — | cota (D20) | SAC |
+| Admin_ph | uso do conjunto visível | shell DB-B do próprio conjunto | sem PII em log de dashboard | uso do conjunto | — | — | via administradora |
+| Consejo | atividade do consejo auditável | shell DB-D próprio | — | atividade do consejo | — | — | apontar uso indevido |
+| Accountant | trilha de conciliação | shell DB-C próprio | — | trilha própria | — | honorário fora do app (D20) | via consejo |
+| Administradora/director | uso da carteira | shell DB-A da própria carteira | sem misturar conjuntos | carteira agregada | — | assinatura (M60) | via SAC/contrato |
+| Platform_operator | saúde técnica p95/erro/filas | shell L0 sem dado de conjunto | redação de PII; retenção por política | técnico agregado | incidente | custo da operação | — |
+| Agente de monitoramento | alertar cedo | monitorar (ADR-019) | sem gravação de tela nem APM comercial na UI | métricas técnicas | alertar humano | — | humano decide |
 
 ## 4. Histórias e regras de negócio
 
