@@ -13,6 +13,7 @@ import { seedAttendance } from "./modules/attendance.ts";
 import { seedFiscal } from "./modules/fiscal.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
+import { seedMoves } from "./modules/moves.ts";
 import { seedPatrimonio } from "./modules/patrimonio.ts";
 import { seedPlataforma } from "./modules/plataforma.ts";
 import { seedPolls } from "./modules/polls.ts";
@@ -47,6 +48,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "patrimonio", run: ({ users }) => seedPatrimonio(users) },
 	{ name: "seguros", run: ({ users }) => seedSeguros(users) },
 	{ name: "fiscal", run: () => seedFiscal() },
+	{ name: "moves", run: ({ users }) => seedMoves(users) },
 	{ name: "plataforma", run: ({ users }) => seedPlataforma(users) },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{

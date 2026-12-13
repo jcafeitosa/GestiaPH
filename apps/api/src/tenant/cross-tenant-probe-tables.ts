@@ -59,4 +59,6 @@ export const PROBED_TABLES: readonly string[] = [
   "insurance_claim_payment",
   "insurance_risk_item",
   "insurance_approval_use",
+  "move_policy",
+  "move_request",
 ];
