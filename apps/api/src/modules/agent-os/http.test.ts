@@ -5,7 +5,7 @@
 // Every run opened here is cancelled in afterEach, so the parallel-run quota of coproperty A is free for the next test.
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
 import { aiRuns, eventStore, platformRoleGrants, user } from "../../db/schema.ts";
@@ -300,7 +300,11 @@ describe.skipIf(!DB_TESTS)("M42 /v1/ai routes (HTTP, Postgres)", () => {
       const mandate = await seedMandate(DEV_COPROPERTY_A);
       const runId = await startRun(mandate);
       const rows = await ownerTx(DEV_COPROPERTY_A, (tx) =>
-        tx.select().from(eventStore).where(eq(eventStore.streamId, `ai_run:${runId}`)),
+        tx
+          .select()
+          .from(eventStore)
+          .where(eq(eventStore.streamId, `ai_run:${runId}`))
+          .orderBy(asc(eventStore.streamVersion)),
       );
       const types = rows.map((r) => r.type);
       expect(types).toEqual([AI_EVENT_TYPES.runCreated, AI_EVENT_TYPES.runStateChanged]);
