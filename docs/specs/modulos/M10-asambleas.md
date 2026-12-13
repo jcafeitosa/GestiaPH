@@ -348,6 +348,19 @@ Máximo 5.
 - Hardware de presença, M12 (D-16).
 - Outras jurisdições além de CO (D-17).
 
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-7): pessoa de outro `coproperty_id` não lê assembleia, presença, voto nem acta; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em assembleias/itens/presenças/votos/resultados.
+- [ ] Cross-role 403: residente não votante não vota nem cadastra assembleia; só secretario/presidente conduzem (US-1/US-2/US-7) e papéis sem função recebem 403 `forbidden_role` (apoderado sem poder vigente em M16 → 403 `power_not_valid`, RN-6/T-9).
+- [ ] US-1/RN-1/RN-2: `type`/`modality` fora do enum são recusados; `scheduled_at` em `America/Bogota` gravado em `timestamptz`.
+- [ ] US-2/RN-3/RN-4/T-1: convocatória antes do plazo mínimo de `jurisdiction_rule` é recusada; envio via M6 emite `governance.assembly.convened.v1` (WhatsApp só Baileys não oficial D6 via M74, nunca oficial).
+- [ ] US-3/RN-5: uma presença por `(assembly_id, unit_id)`; duplicada é recusada sem sobrescrever a primeira.
+- [ ] US-4/RN-8/RN-9/RN-10/T-2: quórum soma coeficientes das unidades presentes, grava `assembly_quorum_check` append-only e só `quorum_met=true` libera votação; insuficiente → `suspended`.
+- [ ] US-5/RN-11/RN-12/RN-13/T-3,T-4,T-5: um voto por `(item, person)` (repetição 409), voto fora de `voting` recusado e snapshot de coeficiente imune a mudança posterior em M1; evento de voto sem `choice` (T-8).
+- [ ] US-6/RN-15/RN-16: resultado congelado por item após fecho; nenhuma decisão de estatuto é derivada de encuesta M17.
+- [ ] US-7/RN-17/RN-19/T-6,T-10: acta só gera com quórum e itens fechados (senão 422 `quorum_not_met`), com disclaimer aprovado; envio à firma M36 duplicado → 409 `already_sent`.
+- [ ] Seed demo es-CO: assembleia ordinaria híbrida de conjunto fictício em Cali com pauta (presupuesto, cuota extraordinaria), presenças por coeficiente somando quórum, um apoderado com poder M16 e acta em rascunho; contestação via SAC (D21) e docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
+
 ## 15. Backlog
 
 | ID | Épica | Entrega | Gate | Depende de |
