@@ -48,7 +48,7 @@ Premissa de tenant: `coproperty_id` é o limite de dados. Visão de portfólio d
 | Pacote de país CO | `pendente CEO` (D-J1 de multi-país) | `jurisdiction_rule` de categorias restritas e rotulagem | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | Criterio fiscal de receita M29 | Sem decisão (cluster O12; CCO-8) | Fee de serviço, comissão, cobrança | [cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md); [analise-receitas](../../archive/2026-12/programa/analise-receitas-condominio.md) |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis do produto: anunciante (conjunto ou externo, D-8), admin PH, consejo, director de administradora, staff GestiaPH, residente. O RBAC atual não tem papel de campanha (seção 9).
 
@@ -65,6 +65,17 @@ Papéis do produto: anunciante (conjunto ou externo, D-8), admin PH, consejo, di
 | Ver anúncio com rótulo | ✔ | ✔ | ✔ | ✔ | ✖ | ✔ |
 
 Regras de acesso: toda leitura e escrita filtra por `coproperty_id` (RLS fail-closed, `apps/api/src/tenant/rls.ts:11–45`). Acesso cruzado entre conjuntos responde 403.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | anúncio identificado, sem ruído | ver só com rótulo de patrocinado, opt-out quando aplicável | — | anúncio rotulado | opt-out | — (receita ao Fondo de inversión y mejoras) | denúncia/SAC |
+| Anunciante | alcance no conjunto | criar campanha em `Borrador`, relatório agregado próprio | criativo lícito, categoria permitida | próprias campanhas | enviar p/ aprovação | paga à plataforma/conjunto fora da cota; nunca retenção (D20) | rejeição via SAC |
+| Admin_ph | receita sem poluir comunicação | aprovar/rejeitar/pausar com log M34 | aprovação escrita registrada; limite de impressões | campanhas do conjunto | aprovação local | — | — |
+| Consejo | receita extra transparente | aprovar quando a política exigir, relatório | destino da receita em acta | relatório agregado | política de ads | — | apontar campanha inadequada |
+| Administradora/director | agregado da carteira sem misturar conjuntos | relatório por conjunto | não criar em nome do conjunto sem D-8 | agregado | portfólio (D-8) | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | ads sem rede programática | fee declarado | sem RTB/pixel de terceiros; categoria restrita como dado de jurisdição | métricas agregadas | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

@@ -8,7 +8,7 @@ prioridade: P0
 
 # M34 — Compliance y pista de auditoría
 
-> **Estado auditado (2026-12-12):** `dominio` · 25% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio hash-chain + logs parciais; sem `audit_log` append-only ligado (draft #597). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `dominio` · 25% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio hash-chain + logs parciais; `audit_log` append-only entrou na migration 0109 (merge do #597); programas/exportação seguem spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidencia:** `spec-only` (nenhum `audit_log`, nenhuma rota `/v1/compliance*` ou `/v1/audit*`; ver seção 9).
 - **Estado de preparação:** `bloqueado` (G-COMPLIANCE-AUDIT `en progreso`; G-DPA-BIO `abierto`; D-1 a D-3 e D-5 a D-11 pendentes).
@@ -61,7 +61,7 @@ Público:
 
 Riscos de conteúdo registrados: R34 (critico L172) — checklists de M34 precisam de disclaimers e retenção antes de GA.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. Papéis planejados (`platform_ops`, `platform_support`, `director_l1`, `board_member`) não existem no código: o código usa `platform_operator`, `director`, `consejero`. A matriz abaixo é planejada.
 
@@ -79,6 +79,18 @@ Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. Papéis planejados (
 Agentes (ADR-019; M52 §3.3 e §4.4): `agente-compliance` (proposta, D-7) tem supervisor humano (`admin_ph`), mandato escrito e kill switch por tenant. Pode gerar alertas, propor itens, anexar evidência coletada e enviar lembretes. Não marca item crítico como `cumplido`, não declara conflito por pessoa e não altera retenção. Papel de aprovação de agente é proibido (M53 RN-12).
 
 Conflito de segregação: quem declara conflito em um assunto não pontua esse assunto (RN-4). Quem registra movimento não concilia o que registra (mapa C-8 com M35).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/titular de dados | privacidade e governo lícito | derechos Ley 1581, ROPA/consentimento | dados verdadeiros | próprios dados e programas publicados | exercer derechos | cota (D20) | SAC/PQRS e autoridade de dados |
+| Admin_ph | checklist cumprido sem parecer jurídico | programas, declarações, alertas de vencimento | evidência verdadeira; conflito de interesse declarado | conjunto | declarar/cumprir | — | via consejo |
+| Consejo | voto sem conflito oculto | leitura LEY675-GOV, votos com conflito | declarar conflito anual e por evento | leitura | votar (bloqueio por conflito) | — | impugnar voto conflitante |
+| Accountant/revisor fiscal | programas fiscais íntegros | LEY675-FIN/DIAN-OPS, pacote p/ auditor | sem certificar o que não auditou | leitura fiscal | — | honorário fora do app (D20) | via consejo |
+| Administradora/director | semáforo da carteira | agregado por conjunto | não misturar dado entre conjuntos | portfólio agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Auditor externo | evidência exportável | pacote de exportação autorizado | sigilo do pacote | só o pacote | parecer próprio | honorário fora do app (D20) | via consejo |
+| Platform_operator | política sem dado de tenant | agregados; suporte auditado | break-glass somente leitura (D16); audit_log append-only | agregado | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

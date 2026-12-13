@@ -17,6 +17,7 @@ import { seedPlataforma } from "./modules/plataforma.ts";
 import { seedPolls } from "./modules/polls.ts";
 import { seedProveedores } from "./modules/proveedores.ts";
 import { seedResidents } from "./modules/residents.ts";
+import { seedSeguros } from "./modules/seguros.ts";
 import { seedSpatial } from "./modules/spatial.ts";
 import { seedTenants } from "./modules/tenants.ts";
 import { seedWorkforce } from "./modules/workforce.ts";
@@ -43,6 +44,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "spatial", run: () => seedSpatial() },
 	{ name: "polls", run: () => seedPolls() },
 	{ name: "patrimonio", run: ({ users }) => seedPatrimonio(users) },
+	{ name: "seguros", run: ({ users }) => seedSeguros(users) },
 	{ name: "plataforma", run: ({ users }) => seedPlataforma(users) },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{

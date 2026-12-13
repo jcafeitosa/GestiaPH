@@ -65,7 +65,7 @@ Nota ADR-007: o arquivo `docs/architecture/adr/ADR-007-colombian-labor-time-engi
 
 Liberação: GA do módulo depende de todos os gates acima. Código da Capacidade 1 (marcação QR) depende de G-RH-LABORAL e D-7, conforme §15 (M39-1). Huella (biometria) só após gate 4 (D-12; debate CHRO: "huella após o gate 4"). Implementação em andamento nos PRs #514 e #510 (ambos draft, abertos; ver §9). Isso não altera estado de gate nem libera o módulo.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | Colaborador humano | Administración (DB-B) | Director (DB-A/DB-B) | Agente (`employment = agent`) |
 | --- | --- | --- | --- | --- |
@@ -79,6 +79,18 @@ Liberação: GA do módulo depende de todos os gates acima. Código da Capacidad
 | Ativar geofence | ✖ (só opt-in do próprio) | ✔ com aprovação humana | ✖ | ✖ (HUMAN_ONLY) |
 
 RBAC real: sem role de asistencia em `apps/api/src/auth/roles.ts` (símbolo `Role`). Matriz planejada. Papel de cargo e cadastro de pessoal em M52 (não redefinido aqui). Agente não tem papel em M39 (M52 RN-14/RN-16).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Colaborador humano | jornada justa e recargo correto | marcar por QR/app (D19: só app), ver própria marcação | marcação verdadeira; geofence só opt-in | própria jornada | marcar | recebe salário fora do app (D20) | contestar marcação via SAC |
+| Admin_ph | turno coberto e novidade exportável | ver marcações, pré-aprovar hora extra (papel distinto do registrador) | sem liquidação de nómina/PILA aqui | conjunto | pré-aprovação | — | via administradora |
+| Administradora/director | agregado da carteira | leitura DB-A/DB-B | folha própria externa por integração (Buk/Siigo) | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Consejo | custo de pessoal transparente | agregado de horas/recargos | não ver marcação nominal sem necessidade | agregado | orçamento | — | apontar hora extra indevida |
+| Residente | serviço prestado no turno | ver cobertura publicada | — | cobertura | — | cota que financia pessoal (D20) | PQRS/SAC |
+| Agente (employment=agent) | cobertura contínua do posto | handoff com contexto | sem TimeEntry/reloj/folha; registro é AiRun/ToolCall (M42) | posto atribuído | — | — | humano revisa |
+| Plataforma (GestiaPH) | marcação idempotente e auditável | — | biometria só após gate; sem promessa MinTrabajo/UGPP | métricas de marcação | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

@@ -63,7 +63,7 @@ Conflitos de ID e de nome (ver seção 11):
 
 Regra de ecossistema: "Recomendación implícita de administradoras en M28 sin programa legal" é exclusão (`modulo-ecossistema-marketplace.md:94, :100`).
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-20` (`platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`).
 
@@ -84,6 +84,17 @@ Matriz planejada (✔ permitido; ✖ negado; "própria" = só o `management_comp
 | Anônimo (sem login) | ✖ (Q-4) | ✖ (Q-4) | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
 Regras de acesso: a validação nunca é feita pela própria administradora (RN-4). Residente e copropietário não veem o directorio (produto l.60-66 lista só P-COP/P-AUTO, P-ADM e Consejo). `platform_operator` sem acesso de negócio nesta spec [INFERÊNCIA].
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Consejo/conjunto autogestionado | achar administradora licenciada | ver só `LICENSED`, intenção anônima até match | due diligence jurídica própria | listado e perfil público | enviar intenção/contratar | honorário fora do app (D20) | via SAC/contrato |
+| Administradora listada | ser descoberta por conjuntos | perfil opt-in, ver intenções recebidas após match | documento de licença válido e atualizado | próprio perfil | publicar/revogar | assinatura/destaque à plataforma declarados (D20) | validação via SAC |
+| Administradora atual do conjunto | transição ordenada se houver troca | ser notificada no caso M31 | cooperar no traspaso (M31) | caso M31 | consentimento no M31 | — | via M31/SAC |
+| Residente | gestão profissional do conjunto | ver resultado da contratação | — | comunicado do consejo | assembleia quando exigido | cota (D20) | PQRS/SAC |
+| Staff GestiaPH (validação) | diretório confiável | validar documento e mudar estado, auditado | sem recomendação implícita sem programa legal | documentos e métricas | estado `LICENSED` | — | — |
+| Plataforma (GestiaPH) | B2B sem intermediar contrato | — | sem due diligence nem intermediação de contrato | métricas do diretório | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
