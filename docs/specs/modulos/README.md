@@ -76,7 +76,7 @@ Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 
 | Camada | Contagem | Onde |
 | --- | --- | --- |
-| Specs de módulo | 62 (M1–M65 + M72–M74, sem M41 e sem M54–M58) | `docs/specs/modulos/M*.md` |
+| Specs de módulo | 67 (M1–M65 + M72–M74 + M76–M79, sem M41 e sem M54–M58; M52 tem 2 arquivos) | `docs/specs/modulos/M*.md` |
 | Propostas | 13 (M54–M58, M66–M71, M75×2) | `docs/specs/propostas/` |
 | Docs de produto `modulo-*` | 59 | `docs/product/` — fusão nas specs em lotes (SD3..5), não é fonte de estado |
 | Módulos API | 29 pastas | `apps/api/src/modules/` |
@@ -84,8 +84,7 @@ Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 | Features web | 15 | `apps/web/src/features/` |
 
 Lacunas de numeração: **M41 não existe** (número aposentado, não reutilizar);
-M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganharam spec na publicação da auditoria 2026-12 (M74 é o gargalo). Auditoria fala M1–M75 sem M41:
-74 módulos.
+M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganharam spec na publicação da auditoria 2026-12 (M74 é o gargalo) e M76–M79 na verificação de specs de 2026-12-12. Catálogo vigente: M1–M79 sem M41 = 78 módulos; próximo ID livre M80.
 
 ### Specs vigentes
 
@@ -154,6 +153,10 @@ M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganhar
 | M72 | [M72-trabajadores-por-unidad.md](M72-trabajadores-por-unidad.md) |
 | M73 | [M73-eventos-dominio.md](M73-eventos-dominio.md) |
 | M74 | [M74-notificaciones.md](M74-notificaciones.md) |
+| M76 | [M76-sg-sst.md](M76-sg-sst.md) |
+| M77 | [M77-cumplimiento-registral.md](M77-cumplimiento-registral.md) |
+| M78 | [M78-gestion-ambiental.md](M78-gestion-ambiental.md) |
+| M79 | [M79-ocupacion-vinculos.md](M79-ocupacion-vinculos.md) |
 
 ### Fronteiras de código (inventário, não mapa 1:1)
 

@@ -290,3 +290,14 @@ Objeções do Crítico (C-n):
 | M47-3 | E4 ext. | Import com dry-run, validação e aprovação humana | M47-2; D-2; Q-3 |
 | M47-4 | E4 ext. | Export de lançamentos de período fechado, com hash reproduzível | M13-2; G-COMPLIANCE-AUDIT |
 | M47-5 | E4 ext. | Piloto com ERP em conjunto real | M13 sandbox DIAN; G-FISC; D-1 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/RN-1/RN-2 (T-3/T-4):** export só de período `closed` em M13 (aberto → 409 `period_not_closed`); repetir o export do mesmo período, mapeamento e pacote de país gera o mesmo `file_hash`, sem arquivo duplicado (idempotência).
+- [ ] **US-2/RN-3/RN-4 (T-1/T-2):** import de plano de contas é em dois passos — dry-run sem escrita e aplicação só com `ApprovalRequest` aprovada; conta fora da PUC do pacote retorna 422 `invalid_puc_account` e lote com mesmo `file_hash` no tenant retorna 409 `duplicate_batch`, ambos sem escrever nenhuma linha.
+- [ ] **US-3/RN-5 (T-5):** lote com lançamento desbalanceado (débito ≠ crédito) retorna 422 `unbalanced_entry` e é rejeitado em bloco; nenhum lançamento do lote é aplicado parcialmente ao livro de M13.
+- [ ] **US-4/RN-6/RN-7 (T-9):** credencial do ERP vive só no vault por tenant (nunca em repo, log, evento ou spec); agente de contabilidade prepara dry-run/divergência/mapeamento, mas aplicar import ou enviar ao ERP é humano com `AP` — tentativa direta retorna 403 `human_only_action`.
+- [ ] **Cross-role — US-5/RN-8 (T-8):** `accountant` configura adaptador e exporta; `presidente_consejo` aprova o `AP` sem aprovar o que ele mesmo preparou (T-6, 403 `segregation_of_duties`); `admin_ph` vê só metadados (período, hash, status), sem linha de lançamento nem NIT de pessoa natural; `tesorero_consejo`/`revisor_fiscal` só leitura de arquivo/trilha (M34); `residente`/`copropietario` recebem 403 em todo o módulo.
+- [ ] **RLS regra C (RN-9–RN-12/T-7):** `ledger_export_run`, `ledger_import_batch` e `chart_account_map` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy `TO gestiaph_app` (nunca `TO public`) e `country_code` obrigatório; tenant A não lê export, import nem mapeamento do tenant B (404), e nenhum agregado por `tax_id` sai do tenant.
+- [ ] **Seed demo es-CO:** período fechado fictício em COP com plano de contas CO marcado `fixture`, amostras Siigo e Helisa marcadas como fixture (sem credencial real), NIT fictício com dígito de verificação válido no adaptador CO e usuários `accountant`, `presidente_consejo`, `admin_ph` e `revisor_fiscal` com textos de UI em es-CO.
+- [ ] **Verificação D20:** o export/import não movimenta dinheiro — cota do residente segue em M8/M9, honorários de `revisor_fiscal`/`accountant` e a licença do ERP ficam fora do app e fora da cota, sem retenção sobre valor de terceiro.

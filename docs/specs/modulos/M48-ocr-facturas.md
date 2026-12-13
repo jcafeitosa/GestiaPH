@@ -286,3 +286,15 @@ Objeções do Crítico (C-n):
 | M48-3 | E4 ext. | Extração e rascunho de CxP em M24 com confirmação humana | M24; M48-2; D-1; D-4; Q-1; Q-4 |
 | M48-4 | E4 ext. | Conferência com recepção de factura eletrônica e RADIAN | G-FISC; `docs/engineering/dian-radian-recepcion-fe.md`; D-6 |
 | M48-5 | E4 ext. | Trilha de cada etapa em M34 | G-COMPLIANCE-AUDIT; M34 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/RN-1/RN-2 (T-1/T-2):** upload aceita só PDF/JPG/PNG (outro tipo → 422 `unsupported_mime`) e mesmo `file_hash` no conjunto retorna 409 `duplicate_file` sem criar registro; a extração é assíncrona (`extracting`) e notificada, nunca síncrona no upload.
+- [ ] **US-2/RN-3–RN-5 (T-3/T-4):** cada campo extraído (NIT, número, data, total, IVA, itens) carrega confiança; campo obrigatório ausente, confiança baixa, NIT inválido (422 `nit_invalid` com `reason`) ou total acima do limite levam a `needs_review`, e sem limiar configurado a confirmação retorna 422 `threshold_not_configured` em vez de assumir valor.
+- [ ] **RN-6/RN-7 (T-5/T-7):** mesmo NIT do emitente + número já confirmado retorna 409 `duplicate_invoice`; a confirmação humana registra `confirmed_by`/`confirmed_at` e exige o `confirmed_fields_hash` do que foi visto (hash antigo → 409 `fields_changed`), criando uma única CxP draft em M24 com `invoice_ingest_id` de origem (RN-9).
+- [ ] **RN-8 (T-6):** agente de extração lê e propõe campos, mas nunca confirma CxP nem cria fornecedor; tentativa direta retorna 403 `human_only_action` e gera `ApprovalRequest` para humano.
+- [ ] **RN-10 (T-10):** a CxP criada nasce sem aprovação de pagamento e quem confirmou não aprova o pagamento; aprovação segue M24/M9 por `presidente_consejo`/`tesorero_consejo`, com a segregação de M53 RN-1.
+- [ ] **Cross-role:** `admin_ph` sobe a factura e vê a extração em leitura, mas não corrige nem confirma; `accountant` corrige, confirma e anula com motivo (acima do limite, com segunda pessoa/`presidente_consejo` aprovando o `AP`); `revisor_fiscal` só lê extração e trilha M34; `proveedor` e `residente` não acessam extração, arquivo nem payload.
+- [ ] **RLS regra C (RN-9/RN-11/RN-13, T-8/T-9):** `invoice_ingests` nasce com `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy `TO gestiaph_app` (nunca `TO public`), `country_code` obrigatório e isolamento por `coproperty_id`; tenant A não lê factura do tenant B (404), arquivo original só para `accountant` e nenhum evento carrega NIT, nome ou valor.
+- [ ] **Seed demo es-CO:** facturas fictícias de proveedor colombiano (PDF e JPG) marcadas `fixture`, com NIT fictício válido, IVA do pacote CO, uma ingestão `needs_review` por confiança baixa e uma `confirmed` com CxP draft, usuários `accountant`/`admin_ph`/`revisor_fiscal` e textos em es-CO, sem factura nem NIT real.
+- [ ] **Verificação D20:** honorários de `revisor_fiscal` ficam fora do app; a cota do residente que financia a CxP é cargo do condomínio (M8/M9) e o pagamento ao fornecedor é do condomínio via M24/M9 — M48 não cobra serviço de terceiro do residente no app nem retém valor dele.

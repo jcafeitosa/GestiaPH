@@ -1,4 +1,4 @@
-# GestiaPH — Índice único de módulos M1–M75
+# GestiaPH — Índice único de módulos M1–M79
 
 > **Fonte única de estado dos módulos.** Onde cada módulo mora (spec × API × contrato ×
 > web) é o [registro de fronteiras](../specs/modulos/README.md); estado/completude é
@@ -22,7 +22,11 @@ M46–M58  ██░░░░░░░░░░░░░░░░░░ 12%   (D
 M59–M75  ████████░░░░░░░░░░░░ 40%   (ARQ)
 ```
 
-- **74 módulos** (M1–M75, **sem M41** — lacuna deliberada, não reusar; próximo livre **M76**).
+- **78 módulos** (M1–M79, **sem M41** — lacuna deliberada, não reusar; próximo livre **M80**).
+  Catálogo reconciliado em 2026-12-12 (verificação pedida por Julio): M76 SG-SST,
+  M77 cumplimiento registral e M78 gestão ambiental (blueprint, catálogo final 77)
+  e M79 ocupação/vínculos ganharam spec própria; M80 não é módulo — é o próximo
+  ID livre (a cobrança integral é o M8 promovido, absorvendo M54/M58, sem ID novo).
 - **0 completos.** Régua da auditoria: **39 parciais com código próprio na main ·
   10 só domínio/fundação (sem tabela/rota própria) · 25 planejados** (spec/proposta,
   zero código próprio).
@@ -143,6 +147,20 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M74 | Notificaciones | parcial | 25 | P0 | ARQ | [nova — gargalo](../specs/modulos/M74-notificaciones.md) |
 | M75 | Analytics visão 360 | parcial | 30 | P1 | ARQ | [proposta, núcleo mergeado (0103)](../specs/propostas/M75-vision-360-analytics-prediccion.md) |
 
+## M76–M79 — módulos novos do blueprint e ocupação (specs 2026-12-12)
+
+| ID | Módulo | Estado | % | Pri | Dono | Spec |
+|---|---|---|---|---|---|---|
+| M76 | SG-SST y seguridad laboral | planejado | 0 | P2 | SD | [nova](../specs/modulos/M76-sg-sst.md) |
+| M77 | Cumplimiento registral y corporativo PH | planejado | 0 | P2 | SEG | [nova](../specs/modulos/M77-cumplimiento-registral.md) |
+| M78 | Gestión ambiental y residuos | planejado | 0 | P3 | SD | [nova](../specs/modulos/M78-gestion-ambiental.md) |
+| M79 | Ocupación y vínculos (propietarios/inquilinos) | planejado | 0 | P1 | SD | [nova, gate de enquadramento](../specs/modulos/M79-ocupacion-vinculos.md) |
+
+M79 nasce como módulo proposto: a alternativa (expandir M1+M18) e a recomendação
+(M79) estão na spec; a decisão de enquadramento é de Julio e não bloqueia o desenho.
+M72 deixou de ser stub na mesma verificação: spec completa a partir dos desenhos
+de funcionários/diaristas, com D20 como caso canônico.
+
 ## Decisões registradas que afetam os módulos
 
 - **D6 (Julio, 2026-12-12) — WhatsApp via Baileys (M74):** não usar WhatsApp oficial;
@@ -181,6 +199,6 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 - Frontmatter mínimo em cada spec: `modulo`, `estado`, `completude`, `dono`,
   `prioridade`; o docs-check valida índice × frontmatter.
 - % só muda com evidência (tabela/rota/tela/seed/teste), nunca por otimismo de spec.
-- Módulo novo: próximo ID livre **M76**; registrar fronteira no registro SD e estado
+- Módulo novo: próximo ID livre **M80**; registrar fronteira no registro SD e estado
   aqui, no mesmo PR. M41 nunca é reusado.
 
