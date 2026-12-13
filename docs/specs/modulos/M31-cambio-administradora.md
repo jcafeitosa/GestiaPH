@@ -34,7 +34,7 @@ Público: P-ADM (copropiedad), administradora saliente, administradora entrante 
 | G-LEGAL-OPS: plazo de lectura post-corte y promesa «cero pérdida de datos» | Legal | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.43 (`abierto`) | Bloquea textos de copy y cutover (D-3) |
 | Dependencias de módulos: M1, M8, M12, M28, M36, M38 | CTO | [M1](./M1-directorio.md), [M8](./M8-cartera.md), [M12](./M12-iot-mqtt.md), [M28](./M28-directorio-administradoras.md), [M36](./M36-firma-aprobaciones.md), [M38](./M38-google-workspace.md) | Nenhuma implementada |
 
-## 3. Atores y permisos
+## 3. Atores y permisos e matriz de partes
 
 | Parte | Quién inicia | Papel hoy en el código | Papel planeado | Acceso después del corte |
 | --- | --- | --- | --- | --- |
@@ -44,6 +44,17 @@ Público: P-ADM (copropiedad), administradora saliente, administradora entrante 
 | Consejo / revisor | Ratifica (quórum en D-8) | `consejero`, `revisor_fiscal` (`roles.ts:6-19`) | Consulta de acta y de corte | Según rol |
 
 Estado real: RBAC para M31 no existe. RLS usa `app.management_company_id` (`apps/api/src/tenant/rls.ts:41`), pero ninguna rutina altera ese valor.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | continuidade sem perder dados nem acesso | manter vínculo e histórico; aviso pelo SAC (D21) | manter cota em dia no corte | comunicado do traspaso | assembleia/ratificação quando exigido | cota ao conjunto, titular Wompi do NIT da copropiedad (D20) | PQRS/SAC |
+| Consejo | troca legítima e auditável | ratificar com quórum (D-8), ver acta e corte | consentimento do conjunto registrado | acta, inventário, corte | ratificação | — | impugnar ato sem quórum |
+| Administradora saliente | saída ordenada e quitação | confirmar/rejeitar, leitura por janela (D-3) | entregar 7 itens, sem escrita após corte | leitura temporária | consentimento | recebe honorário devido fora da retenção (D20) | via caso M31/SAC |
+| Administradora entrante | assumir sem retrabalho | aceitar convite, revisar inventário/corte | onboarding e corte fiscal em T0 | tudo após corte | aceite | assinatura (M60) | via caso M31 |
+| Admin_ph/contador | corte fiscal limpo | inventário e corte em T0 | sem rollback automático após commit; playbook manual | estado do caso | executar corte | — | via consejo |
+| Plataforma (GestiaPH) | `coproperty_id` estável, zero perda | — | consentimento tripartito; sem promessa de zero perda sem gate | métricas do traspaso | — | custo da operação | — |
 
 ## 4. Historias y reglas
 
