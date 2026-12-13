@@ -82,9 +82,17 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
 
 // Public tables whose policy is USING (true) or WITH CHECK (true) on purpose. Each entry needs a reason. An entry whose
 // table no longer has such a policy fails (stale), so the list cannot rot.
-const TRUE_POLICY_ALLOW: Record<string, string> = {
+const TRUE_POLICY_ALLOW: { [key: string]: string } = {
   jurisdiction_rule:
     "global reference data (jurisdiction rules), no coproperty_id and no tenant rows. gestiaph_app has SELECT only (grant in 0003), and the policy jurisdiction_rule_app_read (0015) is USING (true). No write grant.",
+  // Auth-domain tables (migration 0116): RLS policies TO gestiaph_auth only, USING (true) / WITH CHECK (true).
+  // Isolation comes from the role (only gestiaph_auth holds grants here, column-level) plus the foreign keys,
+  // not from a tenant predicate; gestiaph_api and gestiaph_app get 42501 (see identity-e2e.test.ts).
+  account: "auth lookups TO gestiaph_auth only (migration 0116); column grants to gestiaph_auth, no other role has a grant.",
+  session: "auth lookups TO gestiaph_auth only (migration 0116); session.user_id is enforced by the FK to user(id).",
+  user: "auth lookups TO gestiaph_auth only (migration 0116); UPDATE limited to email_verified, two_factor_enabled, updated_at.",
+  verification:
+    "auth lookups TO gestiaph_auth only (migration 0116); DELETE kept for consumed tokens, no UPDATE grant.",
 };
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does

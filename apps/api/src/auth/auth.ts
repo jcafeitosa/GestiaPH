@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { db } from "../db/client.ts";
+import { authDb } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { env } from "../env.ts";
 import { type EmailSender, resolveEmailSender } from "./email-sender.ts";
@@ -42,7 +42,7 @@ export function createAuth({
 }) {
   return betterAuth({
     appName: TWO_FACTOR_ISSUER,
-    database: drizzleAdapter(db, {
+    database: drizzleAdapter(authDb, {
       provider: "pg",
       schema,
     }),

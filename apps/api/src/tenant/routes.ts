@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { copropertyManagements, coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
-import { db } from "../db/client.ts";
+import { authDb } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
 import { findDbMembership, requireTenantContext } from "./guard.ts";
 import { withTenantRequest } from "./request-tx.ts";
@@ -39,12 +39,10 @@ const betterAuthVersion: string = (() => {
  * `platform_roles` instead of probing /v1/platform, so non-operators never hit a 403 on it. The API
  * still enforces the grant and MFA on every /v1/platform route (modules/platform/guard.ts).
  */
-async function readPlatformSession(userId: string): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
-  const [account] = await db
-    .select({ twoFactorEnabled: user.twoFactorEnabled })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
+async function readPlatformSession(
+  userId: string,
+  twoFactorEnabled: boolean,
+): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
   const grants = await withUserContext(userId, (tx) =>
     tx
       .select({ role: platformRoleGrants.role })
@@ -53,8 +51,18 @@ async function readPlatformSession(userId: string): Promise<{ platform_roles: st
   );
   return {
     platform_roles: grants.map((g) => g.role),
-    two_factor_enabled: account?.twoFactorEnabled === true,
+    two_factor_enabled: twoFactorEnabled,
   };
+}
+
+/** Dev auth only: the header id has no session, so the flag is read from the `user` row on `authDb` (gestiaph_auth). */
+async function devTwoFactorEnabled(userId: string): Promise<boolean> {
+  const [account] = await authDb
+    .select({ twoFactorEnabled: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return account?.twoFactorEnabled === true;
 }
 
 /**
@@ -77,7 +85,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
         status: "ACTIVE",
         roles: m.roles,
       })),
-      ...(await readPlatformSession(userOrErr)),
+      ...(await readPlatformSession(userOrErr, await devTwoFactorEnabled(userOrErr))),
     });
   }
 
@@ -138,7 +146,10 @@ export async function handleListMemberships(req: Request): Promise<Response> {
       roles: m.roles as CopropertyRole[],
     });
   }
-  return Response.json({ memberships: result, ...(await readPlatformSession(userId)) });
+  return Response.json({
+    memberships: result,
+    ...(await readPlatformSession(userId, session.user.twoFactorEnabled === true)),
+  });
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {

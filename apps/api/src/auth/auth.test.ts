@@ -5,7 +5,7 @@ import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { eq, inArray } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { authDb, db } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { env } from "../env.ts";
 import { createAuth } from "./auth.ts";
@@ -112,7 +112,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
     expect(verificationUrl).toContain("/api/auth/verify-email?token=");
 
     await auth.handler(new Request(verificationUrl));
-    const [row] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.email, email));
+    const [row] = await authDb.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.email, email));
     expect(row?.emailVerified).toBe(true);
 
     const session = await auth.api.signInEmail({ body: { email, password } });
@@ -121,7 +121,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
 
   test("password reset mails a restablecer link to an existing account", async () => {
     await auth.api.signUpEmail({ body: { email: resetEmail, password, name: "Recuperación" } });
-    await db.update(user).set({ emailVerified: true }).where(eq(user.email, resetEmail));
+    await authDb.update(user).set({ emailVerified: true }).where(eq(user.email, resetEmail));
 
     knownResetResponse = await auth.api.requestPasswordReset({
       body: { email: resetEmail, redirectTo: `${env.WEB_ORIGIN}/restablecer` },
