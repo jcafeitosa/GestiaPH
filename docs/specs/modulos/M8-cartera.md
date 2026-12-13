@@ -80,6 +80,7 @@ Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95
 - RN-7: contacto de cobranza respeta franjas horarias de Ley 2300/2023 (regra de CO, em `jurisdiction_rule`). Valores en el doc de producto (`modulo-dashboard-asesoria-juridica-cobranza.md:185`) no son validez jurídica: `[PENDENTE-ASESOR]`.
 - RN-8: honorarios por caso (`fee_per_collection_case`) con tope y acta: `[PENDENTE-ASESOR]` (G-LEGAL-COBRANZA).
 - RN-9: los montos se guardan en centavos de la moneda de la jurisdicción (CO: COP) como entero (`bigint`), igual que Wompi (`integracion-wompi.md`, paso 2). Sin `float`.
+- RN-10: receita extra do conjunto (locação, concessões, antenas/energia/telecom e afins) vai 100% líquida ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos (≥1%); split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto — só via presupuesto aprovado; multas/juros ficam fora do orçamento de receita extra (D24, 2026-12-13; destino registrado em M45, lançamento em M13). M8 não compensa receita extra contra cargos da unidad.
 
 ## 5. Modelo de dados
 
@@ -247,7 +248,7 @@ Objeções do Crítico (C-n):
 
 - [ ] Cross-tenant (T-4): residente da unidad A recebe 403/404 no estado de conta de B e o consolidado da administradora (US-4) não mistura copropiedades; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em cargos/`ledger_allocation`/acordos.
 - [ ] Cross-role 403: residente não cria cargo, não aplica pagamento nem reverte; consejero/tesorero só lê cartera/aging; reverso só `accountant` (US-3) — demais papéis 403 `forbidden_role`.
-- [ ] US-1: estado de conta da própria unidad mostra cargos, saldo e período de origem, com cuota fija/variable por coeficiente de copropiedad (Ley 675) e fondo de imprevistos ≥1% separado do Fondo de inversión y mejoras.
+- [ ] US-1: estado de conta da própria unidad mostra cargos, saldo e período de origem, com cuota fija/variable por coeficiente de copropiedad (Ley 675) e fondo de imprevistos ≥1% separado do Fondo de inversión y mejoras (D24, 2026-12-13).
 - [ ] US-2/RN-1/T-1: `transaction.id` aprovado gera uma só `ledger_allocation` e reduz o saldo; reenvio do mesmo id não duplica (idempotência também na API, T-7: escrita financeira sem `Idempotency-Key` → 400).
 - [ ] RN-2/T-2: transação `DECLINED`/`VOIDED`/`ERROR` atualiza o intento sem reduzir saldo; só `APPROVED` aloca.
 - [ ] RN-3/T-3: reverso sem motivo → 400 sem linha nova; com motivo grava usuário, data e vínculo à alocação original (nunca apaga).

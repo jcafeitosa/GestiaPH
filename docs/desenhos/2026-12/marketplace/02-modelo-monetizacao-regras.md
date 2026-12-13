@@ -1,9 +1,9 @@
 # GestiaPH — Marketplace de fornecedores · Frente 2: modelo B2B, monetização e regras
 
-> **Reconciliação D20 (2026-12-12):** D4 não está mais pendente na parte transacional — comissão 10–15%/Wompi com retenção da classe residente supersedidos; 0% sobre CxP da classe condomínio confirmado; monetização classe residente por lead fee/assinatura.
+> **Reconciliação D20 (2026-12-12) + decisão D22/D23 (2026-12-13):** D4 **fechada por inteiro** — comissão 10–15%/Wompi com retenção da classe residente supersedidos e comissão sobre serviço ao residente proibida (lead fee/assinatura fora do app); comissão de insumo classe condomínio só como **fatura declarada plataforma→fornecedor**, declarada ao consejo, **nunca retenção/split/desconto sobre pagamento/CxP**, 0% sobre contrato recorrente, faixa 2–5% "a testar" (D-MKT-1 aberta).
 
 
-> **AUDITORIA-C (2026-12-12):** D20 supersede a parte transacional da classe residente: pagamento a terceiro nunca pelo app (sem retenção/custódia/comissão transacional); só dados de pagamento do recebedor + comprovante + confirmação, monetização por lead fee/assinatura. Comissão de insumo da classe condomínio (pagador = condomínio) é fronteira **pendente de confirmação do Julio** (backlog D20) — não implementar como decidida. Numeração E-MKT-1..6 do §12 colide com E-MKT-1..9 da spec 03 (canônica no backlog); ler §12 como cortes B2B, não como os épicos homônimos da spec 03.
+> **AUDITORIA-C (2026-12-12), atualizada por D22/D23 (2026-12-13):** D20 supersede a parte transacional da classe residente: pagamento a terceiro nunca pelo app (sem retenção/custódia/comissão transacional); só dados de pagamento do recebedor + comprovante + confirmação, monetização por lead fee/assinatura. Comissão de insumo da classe condomínio **decidida (D22)**: fatura declarada plataforma→fornecedor, retenção/split sobre CxP proibidos — implementar só nesse desenho. Numeração E-MKT-1..6 do §12 colide com E-MKT-1..9 da spec 03 (canônica no backlog); ler §12 como cortes B2B, não como os épicos homônimos da spec 03.
 
 
 **Assinatura:** Architect **C** + Security **C** + Integrations/API **C** (coordenação: Lume, centro do círculo)
@@ -15,8 +15,10 @@
 `gestiaph-administradoras-servicos-relatorio.md` (88 serviços).
 **Idioma:** documento pt-BR; rotas/copy de UI em **es-CO**; código/identificadores em inglês.
 **Natureza:** desenho executável local, pronto para virar spec/PR quando a organização definir onde as
-specs vivem. Nenhum PR aberto por esta frente. **Nenhuma decisão do Julio é tomada aqui** — D4 segue
-pendente; onde há recomendação, ela vem com impacto e alternativa.
+specs vivem. Nenhum PR aberto por esta frente. **Nenhuma decisão do Julio é tomada aqui** — as
+recomendações deste desenho foram decididas em D22/D23 (2026-12-13), que fecham a D4; segue aberta
+só a faixa percentual D-MKT-1 (2–5% a testar). Onde há recomendação restante, ela vem com impacto
+e alternativa.
 
 > **Tese (Architect+Security+Integrations C):** empresa fornecedora de insumos e serviços a
 > condomínios **não é uma terceira classe de profissional nem um módulo novo** — é a **classe
@@ -47,7 +49,7 @@ Módulos                           74 (M1–M75 sem M41) · 0 completos · compl
 Serviços de administradora        88 catalogados · 0 completos · 24 parciais operáveis (27%)
 Check-points QR                   95 tipos de ponto · 0% rondas/QR de campo no código
 Manutenção preventiva             ≈10% no código · desenho 16 tabelas, 46 itens de catálogo-template
-Decisão D4 (comissão)             PENDENTE — residente 10–15% proposto; classe condomínio 0% CxP proposto
+Decisão D4 (comissão)             FECHADA D20+D22/D23 — residente sem % (lead/assinatura); insumo só fatura declarada, 0% recorrente
 Catálogo final blueprint          77 módulos (M76 SG-SST, M77 cumplimiento, M78 ambiental; M41 nunca reusar)
 ```
 
@@ -72,10 +74,13 @@ proposta). Ordem de construção no §12 respeita isso: primeiro a cadeia fiduci
 | Transparência ao consejo | **M32** rendición | Toda receita da plataforma declarada (§10.3) |
 | Anti-fraude (fornecedor fantasma, colusão) | **M53** | Score/sinais, humano decide (§3.4, §4.4) |
 
-Se o System Designer preferir um ID próprio para a superfície comercial (vitrine B2B), o próximo livre
-após M78 é **M79** — mas a recomendação dos três C é **não criar**: módulo novo fragmenta dono da
-cadeia OC→CxP, que é uma só. A superfície é uma feature sobre M24/M43, como a vitrine M27 é sobre o
-padrão de catálogo.
+Se o System Designer preferir um ID próprio para a superfície comercial (vitrine B2B), a recomendação
+dos três C é **não criar módulo novo para o marketplace**: fragmenta o dono da cadeia OC→CxP, que é
+uma só. A superfície é uma feature sobre M24/M43, como a vitrine M27 é sobre o padrão de catálogo.
+**[Atualização D25, 2026-12-13:** a recomendação histórica de não criar um M79 foi supersedida para
+**ocupação** — Julio decidiu ocupação como módulo novo **M79** (não expandir M1+M18), fechando
+G-M79-ENQUADRAMENTO/D-M79-1. O M79 é ocupação/vínculos, não marketplace; o marketplace segue sem
+módulo novo.**]**
 
 ### 1.2 As classes, reconciliadas com a expansão
 
@@ -84,16 +89,16 @@ vê*. Empresa fornecedora cai inteira na **classe condomínio (A/C)**:
 
 | Dimensão | Classe condomínio (A/C) — inclui fornecedor-empresa | Classe residente (B/R) |
 |---|---|---|
-| Contratante/pagador | Copropiedad (NIT), admin propõe + consejo aprova por umbral; CxP | Pessoa/unidade; bolso do residente, Wompi com retenção |
+| Contratante/pagador | Copropiedad (NIT), admin propõe + consejo aprova por umbral; CxP integral, sem retenção/split (D22) | Pessoa/unidade; bolso do residente, pagamento fora do app (D20) |
 | Descoberta | RFQ/licitação M43, catálogo B2B, compra coletiva L1 | Vitrine M27 no conjunto |
 | Vínculo | Contrato/OC com vigência, pólizas, SLA | Serviço pontual/recorrente |
 | Dados | Escopado à copropiedad e à função (engagement) | Só o que o residente compartilhar; zero dado da copropiedad |
-| Comissão | **D4 pendente**: proposta vigente = 0% sobre CxP (§9 reconcilia) | **D4 pendente**: proposta = 10–15% serviços + lead fee liberal |
-| Disputa | Contratual; plataforma registra e dá trilha, não arbitra | Mediação + garantia limitada sobre o retido |
+| Comissão | **D22 decidida**: insumo só fatura declarada plataforma→fornecedor; 0% sobre contrato recorrente (§9) | **D23 decidida**: sem comissão transacional sobre serviço ao residente; lead fee/assinatura fora do app |
+| Disputa | Contratual; plataforma registra e dá trilha, não arbitra | Mediação com trilha/comprovante; sem retenção nem garantia sobre valor retido (D20/D23) |
 
 **Mesma empresa nas duas classes: sim**, pelo desenho já decidido (blueprint 05 §5.3): identidade
 única verificada uma vez, perfis/engagements separados por classe, contexto ativo explícito, dados que
-não atravessam, dinheiro separado (CxP × dispersão Wompi, nunca compensar), conflito de interesse
+não atravessam, dinheiro separado (CxP do condomínio × pagamento do residente fora do app, nunca compensar nem reter), conflito de interesse
 declarado e bloqueado onde importa. Empresa de aseo que atende o conjunto e vende limpeza de
 apartamento ao residente é o caso normal, não exceção — proibir gera conta duplicada e WhatsApp.
 
@@ -421,9 +426,10 @@ validado por contador, nunca hardcoded), e vencimento conforme condição pactua
   verificada do fornecedor (§2.2). Nunca da conta de recaudo de cuotas misturada sem segregação
   contábil, nunca por conta pessoal do admin, nunca em espécie acima de caixa menor com suporte.
 - Trilhos: transferência/arquivo bancário, pasarela quando fizer sentido, Bre-B via provedor quando
-  amadurecer (D9: intent agnóstico já). Plataforma **não custodia** dinheiro da copropiedad no modelo
-  classe condomínio — diferente da retenção Wompi da classe residente. Se um dia houver conta
-  escrow/encargo fiduciário, é decisão nova com gate jurídico/financeiro, não evolução silenciosa.
+  amadurecer (D9: intent agnóstico já). Plataforma **não custodia** dinheiro da copropiedad e
+  **não retém nem faz split** de pagamento/CxP do condomínio (D22) — nem na classe residente há
+  retenção Wompi/dispersão a terceiro (D20/D23). Se um dia houver conta escrow/encargo fiduciário,
+  é decisão nova com gate jurídico/financeiro, não evolução silenciosa.
 - Estado do pagamento visível ao fornecedor (causado → aprovado → pago, com comprovante) — fornecedor
   que enxerga quando recebe dá preço melhor e não liga para o admin. Atraso da copropiedad também é
   registrado: reputação é bilateral (§8.2).
@@ -468,16 +474,19 @@ fornecedor com prazo → mediação assistida pela administradora/plataforma (tr
 de impor) → cláusula do contrato (conciliação/arbitraje/justiça). Enquanto disputa sobre um item está
 aberta, retém-se **só o valor disputado** da CxP correspondente — reter fatura inteira por um item é
 abuso que expulsa fornecedor bom. Plataforma não é parte nem árbitro na classe condomínio; na classe
-residente, mediação+garantia limitada sobre o retido segue o desenho do blueprint 05 §5.2.
+residente, mediação com trilha e comprovante, sem valor retido pela plataforma (D20/D23).
 
 ---
 
-## 9. Monetização por categoria — recomendação e impacto (D4 sem decidir pelo Julio)
+## 9. Monetização por categoria — decidida (D22/D23, 2026-12-13; fecha D4)
 
-### 9.1 O que D4 já propõe e onde o B2B tensiona
+### 9.1 O que D4 propunha, onde o B2B tensionava e o que D22/D23 decidiram
 
-D4 (pendente): classe residente 10–15% em serviços + lead fee em liberal; **classe condomínio 0%
-sobre CxP**; garantia limitada. A lógica registrada: % sobre contrato da copropiedad cria incentivo
+D4 (proposta histórica, hoje fechada): classe residente 10–15% em serviços + lead fee em liberal;
+**classe condomínio 0% sobre CxP**; garantia limitada. **Decidido:** D20+D23 eliminam o % e o
+pagamento protegido na classe residente (lead fee/assinatura fora do app); D22 mantém 0% sobre
+contrato recorrente e admite comissão de insumo **só por fatura declarada plataforma→fornecedor**,
+nunca retenção/split sobre pagamento/CxP. A lógica registrada: % sobre contrato da copropiedad cria incentivo
 perverso (plataforma ganha quando o conjunto gasta mais) e o consejo rejeita pedágio sobre a cuota;
 % sobre honorário jurídico/contábil gera resistência ética. Monetizar classe A seria plano de conta
 profissional.
@@ -506,31 +515,32 @@ Conclusão aritmética: **% pequeno em insumo transacional é receita saudável;
 recorrente grande distorce incentivo e confiança.** É a mesma conclusão qualitativa de D4, agora com
 número.
 
-### 9.3 Recomendação por categoria (para o Julio decidir D4 ampliada)
+### 9.3 Modelo por categoria (decidido em D22/D23; percentual D-MKT-1 a testar)
 
-| Categoria | Modelo recomendado | Quem paga | Por quê / impacto se diferente |
+| Categoria | Modelo decidido | Quem paga | Por quê / impacto se diferente |
 |---|---|---|---|
-| **Insumos commodity** (aseo, papel, químicos, EPP) | Comissão baixa sobre venda via catálogo/OC (faixa a testar: 2–5%), declarada ao consejo | Fornecedor | Transacional e comparável; fornecedor já paga canal de distribuição. Comissão alta (>8%) espanta oferta ou infla preço ao conjunto |
-| **Insumos especializados/equipamento** | Comissão menor ou lead fee por RFQ adjudicada | Fornecedor | Ticket alto, margem variável; % alto vira negociação fora da plataforma |
-| **Serviços recorrentes** (vigilância, aseo, jardinagem, piscina) | **0% sobre contrato** (mantém D4) + assinatura de conta verificada do fornecedor | Fornecedor (assinatura) | Preserva confiança do consejo; receita vem de acesso a demanda qualificada e ferramentas (SLA, check-points, CxP visível) |
+| **Insumos commodity** (aseo, papel, químicos, EPP) | Comissão baixa sobre venda via catálogo/OC (faixa a testar: 2–5%), **só por fatura declarada plataforma→fornecedor**, declarada ao consejo; nunca retenção/split sobre CxP | Fornecedor (pela fatura) | Transacional e comparável; fornecedor já paga canal de distribuição. Comissão alta (>8%) espanta oferta ou infla preço ao conjunto |
+| **Insumos especializados/equipamento** | Comissão menor (fatura declarada D22) ou lead fee por RFQ adjudicada | Fornecedor | Ticket alto, margem variável; % alto vira negociação fora da plataforma |
+| **Serviços recorrentes** (vigilância, aseo, jardinagem, piscina) | **0% sobre contrato** (D22) + assinatura de conta verificada do fornecedor | Fornecedor (assinatura) | Preserva confiança do consejo; receita vem de acesso a demanda qualificada e ferramentas (SLA, check-points, CxP visível) |
 | **Serviços técnicos/certificação** (ascensores, bombas, RETIE) | 0% sobre contrato + assinatura; lead fee opcional em emergência | Fornecedor | Categoria regulada e de confiança; % sobre certificação de segurança é indefensável |
 | **Profissionais liberais classe condomínio** (advogado, contador, revisor) | 0% sobre honorários + plano de conta | Profissional | Resistência ética já registrada em D4 |
-| **Emergência/urgência** (cerrajero, plomero do conjunto) | Lead fee fixo ou comissão da classe residente se quem paga é o residente | Fornecedor/residente conforme classe | Urgência paga por velocidade; não misturar com contrato |
+| **Emergência/urgência** (cerrajero, plomero do conjunto) | Lead fee fixo; se quem paga é o residente, sem comissão transacional (D23) — lead fee/assinatura fora do app | Fornecedor (lead/assinatura) | Urgência paga por velocidade; não misturar com contrato nem com serviço ao residente |
 | **Destaque/patrocinado** | Fixo, rotulado "Patrocinado", fora de RFQ selada | Fornecedor | Nunca dentro de licitação formal nem disfarçado de ranking |
 | **Compra coletiva L1** | Mesmo modelo da categoria + eventual taxa de gestão declarada por conjunto participante | Declarado na rendição | Rebate oculto proibido (§5.5); se houver taxa, consejo aprova antes |
 
-Alternativas honestas para o Julio: **(A)** 0% em tudo B2B + só assinatura (mais confiança, receita
-mais lenta, depende de volume de RFQ para a assinatura valer); **(B)** % em tudo incluindo recorrente
-(mais receita por conjunto, risco alto de rejeição do consejo e de desintermediação); **(C) híbrido
-recomendado acima** (comissão só onde é transacional, assinatura onde é contrato). Nenhuma das três
-muda a arquitetura: comissão/lead/assinatura são **dado por categoria** no motor de monetização, não
-constante no código — decidir depois não exige reescrever, exige configurar e comunicar.
+Alternativas consideradas (histórico): **(A)** 0% em tudo B2B + só assinatura (mais confiança,
+receita mais lenta, depende de volume de RFQ para a assinatura valer); **(B)** % em tudo incluindo
+recorrente (mais receita por conjunto, risco alto de rejeição do consejo e de desintermediação);
+**(C) híbrido acima — decidido por Julio em D22/D23 (2026-12-13)** (comissão de insumo só por fatura
+declarada, 0% em contrato recorrente, sem % sobre serviço ao residente). Comissão/lead/assinatura
+são **dado por categoria** no motor de monetização, não constante no código — fixar o percentual da
+faixa 2–5% (D-MKT-1, segue aberta) não exige reescrever, exige configurar e comunicar.
 
 ### 9.4 Regras de cobrança da monetização
 
 - Comissão de insumo é faturada **pela plataforma ao fornecedor** (com seu tratamento tributário
-  validado por contador — gate fiscal do blueprint 07 §C: retenções de comissão marketplace), nunca
-  descontada escondida da CxP da copropiedad. O conjunto paga o preço da OC; o fornecedor paga a
+  validado por contador — gate fiscal do blueprint 07 §C sobre a **fatura declarada**), **nunca**
+  por retenção, split ou desconto — escondido ou não — sobre pagamento/CxP da copropiedad (D22). O conjunto paga o preço da OC; o fornecedor paga a
   comissão do canal. Os dois valores aparecem discriminados para quem tem direito de vê-los: consejo
   vê preço pago e que existe comissão do fornecedor na categoria (transparência §10.3); fornecedor vê
   sua comissão item a item.
@@ -554,7 +564,7 @@ que vale em outros conjuntos, RFQ que traz demanda nova. Medidas proporcionais:
 
 - Onde há comissão (insumo transacional), cláusula de não-circunvenção **limitada** (mesma categoria,
   mesmo conjunto, janela curta após a introdução — ex.: 6–12 meses, a validar com asesor) com
-  consequência proporcional (comissão devida), nunca multa punitiva nem bloqueio de CxP legítima.
+  consequência proporcional (comissão devida pela fatura declarada D22), nunca multa punitiva, retenção/split nem bloqueio de CxP legítima.
 - Onde não há comissão (contrato recorrente), **nenhuma** cláusula anti-contato: a relação é do
   conjunto com seu fornecedor; a plataforma ganha por ser a ferramenta de gestão, não por ser porteiro.
 - Proibido por desenho: ler/raspar WhatsApp alheio para detectar negociação fora, esconder contato após
@@ -566,7 +576,7 @@ que vale em outros conjuntos, RFQ que traz demanda nova. Medidas proporcionais:
 Toda receita da plataforma ligada ao gasto do conjunto aparece na **rendição M32**: categoria, modelo
 (comissão do fornecedor/assinatura/lead), valor agregado do período. Consejo aprova umbrales e
 contratos sabendo como a plataforma ganha. Preço total discriminado antes de aceitar (§3.2); ranking e
-critérios de RFQ publicados (§4.3, §8.2); patrocinado rotulado. Receita declarada e repartida é
+critérios de RFQ publicados (§4.3, §8.2); patrocinado rotulado. Receita declarada é
 princípio já firmado (blueprint 03 P10) — marketplace é onde ele mais importa.
 
 ### 10.3 Conflito de interesse da administradora (e da plataforma)
@@ -644,7 +654,7 @@ fila viva (journal até 0105; 0106 #514 → #659 → #634), um turno por vez.
 | M76 SG-SST | Pré-condição de OT de risco; inspeções de contratista |
 | M77 cumplimiento | Ley 1581/DSAR, SARLAFT triagem, RNBD |
 | M78 ambiental | Resíduo de obra/fumigação com disposição registrada quando aplicável |
-| Plataforma M59–M63 | Fila de verificação, moderação de catálogo, billing de assinatura/comissão do fornecedor |
+| Plataforma M59–M63 | Fila de verificação, moderação de catálogo, billing de assinatura/lead e fatura declarada de comissão de insumo do fornecedor (D22/D23) |
 
 **Estados mínimos** (toda transição auditada e notificada via M74):
 `supplier: registrado → en_verificacion → verificado(V1/V2/V3) → suspendido → verificado`;
@@ -665,7 +675,7 @@ convite só como hash (padrão M43), rate-limit público por IP/token.
 
 ---
 
-## 12. Ordem de construção, aceite e decisões pendentes
+## 12. Ordem de construção, aceite e decisões (D22/D23 decididas; D-MKT-1 aberta)
 
 ### 12.1 Ondas (reconciliado com backlog 06 — sem épico duplicado)
 
@@ -676,7 +686,7 @@ convite só como hash (padrão M43), rate-limit público por IP/token.
 | **E-MKT-3 RFQ comparável** (estende M43/B2.11) | Modo cotação cega, quadro comparativo, avaliação 40/20/15/15/10, adjudicação→contrato/OC, resultado ao fornecedor | E-MKT-1/2, M36 criar aprovação | RFQ com 3 ofertas comparáveis adjudicada com acta; perdedor recebe resultado |
 | **E-MKT-4 Catálogo e compra direta** | Taxonomia, preço lista, cobertura, estoque declarado, compra direta ≤ umbral | E-MKT-1/2 | Insumo comprado do catálogo vira OC/CxP na mesma trilha |
 | **E-MKT-5 SLA/glosa + recorrência** | SLA por categoria, check-points→glosa com contraditório, demanda do plano preventivo e estoque mínimo com teto | B2.4 manutenção, B2.12 check-points | Glosa calculada com evidência e justificativa registrada; OC automática só dentro do teto |
-| **E-MKT-6 Coletiva L1 + monetização** | Compra coletiva opt-in, motor comissão/lead/assinatura por categoria, rendição da receita | B2.10 L1, decisão D4 ampliada | Coletiva com OC/fatura por NIT; receita declarada na rendição M32 |
+| **E-MKT-6 Coletiva L1 + monetização** | Compra coletiva opt-in, motor comissão (fatura declarada D22)/lead/assinatura por categoria, rendição da receita | B2.10 L1, D22/D23, gate fiscal da fatura declarada | Coletiva com OC/fatura por NIT; receita declarada na rendição M32; zero retenção/split sobre CxP |
 
 Marketplace transacional continua **Onda 3** no backlog (B3.1 residente); o B2B aqui antecipa só a
 cadeia que a Onda 2 já precisa (B2.11 profissional-condomínio + M24/M43), sem puxar vitrine antes de
@@ -684,20 +694,19 @@ dinheiro e verificação existirem. Estimativa relativa: E-MKT-1 M, E-MKT-2 L, E
 E-MKT-5 L, E-MKT-6 M — a fatiar em PRs com seed demo e testes cross-tenant/cross-papel no padrão do
 blueprint 05 §3.
 
-### 12.2 Decisões só do Julio (recomendação + impacto, nada decidido aqui)
+### 12.2 Decisões só do Julio (D4/D4-B2B decididas em D22/D23; restantes com recomendação + impacto)
 
 | # | Decisão | Recomendação dos C | Impacto se diferente |
 |---|---|---|---|
-| D4-B2B | Monetização fornecedor-empresa | Híbrido §9.3 (comissão insumo transacional, 0% contrato recorrente + assinatura) | 0% total = receita lenta; % total = rejeição do consejo |
-| D4 (original) | Comissão classe residente 10–15% + lead fee | Manter proposta, decidir junto com D4-B2B para uma política só | Decidir separado gera duas políticas incoerentes |
-| D-MKT-1 | Faixa de comissão de insumo e teto | Testar 2–5% com fornecedores do piloto antes de fixar | Fixar sem testar espanta oferta ou deixa margem |
+| D4-B2B | Monetização fornecedor-empresa | **DECIDIDA por D22 (2026-12-13):** híbrido §9.3 — comissão de insumo só fatura declarada plataforma→fornecedor, nunca retenção/split sobre CxP, 0% contrato recorrente + assinatura | 0% total = receita lenta; % total = rejeição do consejo (alternativas descartadas) |
+| D4 (original) | Comissão classe residente 10–15% + lead fee | **FECHADA por D20+D23 (2026-12-12/13):** sem % sobre serviço ao residente; lead fee/assinatura fora do app | Uma política só com D4-B2B, como recomendado |
+| D-MKT-1 | Faixa de comissão de insumo e teto | **Segue aberta:** testar 2–5% com fornecedores do piloto antes de fixar o percentual | Fixar sem testar espanta oferta ou deixa margem |
 | D-MKT-2 | Assinatura fornecedor: preço e plano gratuito | Gratuito funcional + pago por volume (§9.4) | Paywall cedo mata oferta; tudo grátis não monetiza |
 | D-MKT-3 | Coletiva L1 já no piloto com administradora (D3) | Sim, 1 categoria de insumo, opt-in | Sem coletiva, L1 perde o argumento comercial mais forte |
 
 ### 12.3 Gates de asesor (antes de prometer)
 
-Responsabilidade da plataforma na verificação de fornecedor; retenções/IVA sobre comissão e assinatura
-do fornecedor; eventos RADIAN e aceitação de fatura (prazos); cláusula de não-circunvenção e sua
+Responsabilidade da plataforma na verificação de fornecedor; tratamento fiscal (IVA/retenções aplicáveis) da **fatura declarada** de comissão/assinatura do fornecedor (D22 — retenção/split sobre pagamento/CxP do condomínio são proibidos, não gate); eventos RADIAN e aceitação de fatura (prazos); cláusula de não-circunvenção e sua
 exigibilidade; antecedentes/habeas data de operários; alcance SARLAFT na verificação de empresa;
 licenças setoriais por município/categoria (vigilância, piscina, fumigação). Norma municipal e
 regulamento do conjunto = configuração por copropiedad, nunca regra dura no código sem fonte oficial.

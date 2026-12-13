@@ -154,10 +154,13 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M76 | SG-SST y seguridad laboral | planejado | 0 | P2 | SD | [nova](../specs/modulos/M76-sg-sst.md) |
 | M77 | Cumplimiento registral y corporativo PH | planejado | 0 | P2 | SEG | [nova](../specs/modulos/M77-cumplimiento-registral.md) |
 | M78 | Gestión ambiental y residuos | planejado | 0 | P3 | SD | [nova](../specs/modulos/M78-gestion-ambiental.md) |
-| M79 | Ocupación y vínculos (propietarios/inquilinos) | planejado | 0 | P1 | SD | [nova, gate de enquadramento](../specs/modulos/M79-ocupacion-vinculos.md) |
+| M79 | Ocupación y vínculos (propietarios/inquilinos) | planejado | 0 | P1 | SD | [nova, módulo novo decidido D25](../specs/modulos/M79-ocupacion-vinculos.md) |
 
-M79 nasce como módulo proposto: a alternativa (expandir M1+M18) e a recomendação
-(M79) estão na spec; a decisão de enquadramento é de Julio e não bloqueia o desenho.
+**M79 é módulo novo decidido (D25, Julio 2026-12-13):** ocupação/vínculos
+não expande M1+M18 — o gate G-M79-ENQUADRAMENTO/D-M79-1 está fechado e o
+fechamento vive na spec + neste índice. M79 segue `planejado` · 0% · P1 ·
+SD (não pronto): seguem abertos G-M79-LEGAL-CO, D-M79-REGISTRO e
+D-M79-INTEGRACAO, e a migration segue sem slot.
 M72 deixou de ser stub na mesma verificação: spec completa a partir dos desenhos
 de funcionários/diaristas, com D20 como caso canônico.
 
@@ -182,6 +185,25 @@ de funcionários/diaristas, com D20 como caso canônico.
   contatos residente↔condomínio e condomínio↔administradora acontecem via SAC
   no app; todo contato iniciado pelo condomínio gera registro no SAC e todos os
   diálogos de voz são transcritos com o áudio vinculado (retenção Ley 1581).
+- **D22 (Julio, 2026-12-13) — Comissão de insumo só fatura declarada
+  (marketplace fornecedores/classe condomínio):** comissão de insumo só
+  como fatura declarada plataforma→fornecedor, declarada ao consejo, nunca
+  retenção/split sobre pagamento/CxP do condomínio e 0% sobre contrato
+  recorrente; faixa 2–5% "a testar".
+- **D23 (Julio, 2026-12-13) — Comissão como receita extra só B2B declarada
+  (marketplace classe residente):** nunca comissão sobre serviço ao
+  residente; classe residente sem comissão transacional — monetização por
+  lead fee/assinatura fora do app, pagamento por fora com comprovante +
+  confirmação (D20).
+- **D24 (Julio, 2026-12-13) — Receita extra 100% ao FINV (M8/M45):** 100%
+  do líquido da receita extra ao Fondo de inversión y mejoras, separado do
+  fundo legal de imprevistos; divisão só com ata de assembleia. Multa de
+  convivencia (→ FINV subconta `convivencia`) e juros de mora (→ operativo
+  líquido do custo de cobrança) não são receita extra orçável.
+- **D25 (Julio, 2026-12-13) — Ocupação é módulo novo M79:** fecha o gate
+  G-M79-ENQUADRAMENTO/D-M79-1 (não expandir M1+M18). M79 segue planejado ·
+  0% · P1 · SD, com G-M79-LEGAL-CO, D-M79-REGISTRO e D-M79-INTEGRACAO
+  abertos e migration sem slot.
 - **Catálogo reconciliado (esta publicação):** M59–M75 entram no
   [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md); **M62 = onboarding L0**
   (o wizard espacial da M67 perde o alias M62); integrações de borda renomeadas

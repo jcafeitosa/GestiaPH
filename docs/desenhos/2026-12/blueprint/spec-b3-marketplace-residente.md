@@ -13,5 +13,11 @@ Ver blueprint detalhado referenciado. Fora de escopo: o que o blueprint marca ex
 5. Permissões por papel (34 papéis), testes cross-tenant + cross-papel aplicáveis.
 6. Seed demo realista do módulo, docs/spec/ADR atualizados no mesmo PR.
 
+## Regra de dinheiro (D20/D23, Julio 2026-12-12/2026-12-13)
+Sem pagamento/checkout de terceiro no app e **sem comissão transacional**
+sobre serviço ao residente (D23): fica só o campo de dados de pagamento do
+prestador, o residente paga por fora, registra o comprovante e o prestador
+confirma. Monetização da classe residente = lead fee/assinatura fora do app.
+
 ## Aceite verificável
-e2e solicitar→cotizar→pagar retido→executar→avaliar; disputa congela. Checks verdes, sem policy TO public nova, audit onde move dinheiro/direito.
+e2e solicitar→cotizar→pagar por fora (comprovante + confirmação)→executar→avaliar; disputa registra/media sem custódia (nada retido para congelar). Checks verdes, sem policy TO public nova, audit onde move dinheiro/direito.

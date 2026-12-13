@@ -2,10 +2,10 @@
 
 > **Publicação:** desenho transversal datado (2026-12-12) em `docs/desenhos/2026-12/marketplace/`. Não é fonte de estado de módulo — estado/completude: [índice único](../../../modulos/README.md); spec vigente: `docs/specs/modulos/`; decisões: [registro D-n](../../../product/decisoes.md). Matriz de partes do ecossistema está no corpo/anexos; nenhuma parte é externa ao desenho.
 >
-> **Reconciliação D20/D21:** classe condomínio paga via CxP do condomínio (sem comissão sobre CxP); classe residente nunca paga pelo app — sem Wompi com retenção nem comissão transacional, só dados de pagamento/comprovante/confirmação e monetização por lead fee/assinatura (D20, supersede D4 em parte). Contato condomínio↔administradora/fornecedor institucional registrado conforme D21.
+> **Reconciliação D20/D21 + decisão D22/D23 (2026-12-13):** classe condomínio paga via CxP do condomínio; comissão de insumo só como **fatura declarada plataforma→fornecedor**, declarada ao consejo — **nunca retenção/split/desconto sobre pagamento/CxP** — e **0% sobre contrato recorrente** (faixa 2–5% "a testar", percentual não fixado, D-MKT-1 aberta). Classe residente nunca paga pelo app e **nunca** gera comissão sobre serviço ao residente — sem Wompi com retenção nem comissão transacional, só dados de pagamento/comprovante/confirmação e monetização por lead fee/assinatura fora do app (D20+D23). D4 fechada por inteiro. Contato condomínio↔administradora/fornecedor institucional registrado conforme D21.
 
 
-> **AUDITORIA-C (2026-12-12):** D20: classe residente sem pagamento pelo app nem comissão transacional (lead fee/assinatura); comissão insumo classe condomínio pendente de confirmação do Julio. Ver banners nos anexos 02/03.
+> **AUDITORIA-C (2026-12-12), atualizada por D22/D23 (2026-12-13):** D20: classe residente sem pagamento pelo app nem comissão transacional (lead fee/assinatura); comissão de insumo classe condomínio **decidida** — fatura declarada plataforma→fornecedor, retenção/split sobre CxP proibidos. Ver banners nos anexos 02/03.
 
 
 Ordem do Julio (2026-12-12 13:17 -05): expandir o marketplace para empresas
@@ -82,15 +82,19 @@ contador/revisor/advogado, RESPEL/RCD).
   receita declaradas na rendição. Desconto em vigilância nunca fura a
   tarifa mínima legal.
 
-## Monetização — recomendação, decisão do Julio (D4-B2B)
+## Monetização — decidida por Julio (D22/D23, 2026-12-13; fecha D4/D4-B2B)
 Aritmética: % sobre contrato recorrente grande vira pedágio (vigilância
 COP 30 mi × 2% = 600 mil ≈ 2–3× o SaaS do conjunto) — exatamente o que a
-D4 quer evitar; comissão baixa em insumo transacional é canal normal.
-**Híbrido recomendado**: comissão só em insumo (2–5% a testar), 0% em
-contrato recorrente/técnico/liberal + assinatura do fornecedor, lead fee em
-emergência/RFQ, patrocinado rotulado fora de licitação selada. Alternativas
-0% total e % total com impacto no anexo 02. Motor parametrizado por
-categoria: decidir depois não reescreve. Anti-desintermediação proporcional
+D22 quer evitar; comissão baixa em insumo transacional, por fatura declarada, é canal normal.
+**Híbrido decidido**: comissão só em insumo (2–5% a testar — percentual não
+fixado, D-MKT-1 segue aberta), cobrada **só por fatura declarada
+plataforma→fornecedor**, declarada ao consejo, **nunca** por retenção/split/
+desconto sobre pagamento/CxP do condomínio; 0% em contrato
+recorrente/técnico/liberal + assinatura do fornecedor, lead fee em
+emergência/RFQ, patrocinado rotulado fora de licitação selada; classe residente
+sem comissão transacional (D23). Alternativas 0% total e % total ficam como
+histórico descartado no anexo 02. Motor parametrizado por categoria: fixar o
+percentual depois não reescreve. Anti-desintermediação proporcional
 (valor dentro da plataforma; proibido ler WhatsApp ou reter CxP),
 transparência total ao consejo (quem ganha o quê, conflito/rebate da
 administradora declarado), Ley 1581.
@@ -117,9 +121,11 @@ contrato) com incentivo real: demanda pagadora, rota densa, comissão zero
 temporária. Marketplace vazio: 7 mitigações e métrica de liquidez no
 anexo 01.
 
-## Pendentes do Julio (não travam o corte vendável)
-D4-B2B monetização por categoria · gate fiscal/jurídico antes de retenção
-Wompi na classe residente · normas municipais (ascensor/poda Bogotá) e
+## Pendentes (não travam o corte vendável)
+D-MKT-1 faixa percentual da comissão de insumo (2–5% a testar) · gate
+fiscal/jurídico sobre a **fatura declarada** plataforma→fornecedor (retenção/
+split sobre pagamento/CxP e retenção Wompi na classe residente são proibidos
+por D20/D22/D23, não gate) · normas municipais (ascensor/poda Bogotá) e
 resoluções piscina/RETIE 2026 conferir texto oficial antes de validação
 dura · fronteira conserje×vigilante validar com Segurança antes de listar.
 
