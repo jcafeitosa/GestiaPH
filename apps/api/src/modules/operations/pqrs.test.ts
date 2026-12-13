@@ -15,7 +15,8 @@ import {
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { listPqrs, fixtureSequenceCounts, resetOperationsFixtures } from "./store.ts";
+import { listPqrs } from "./store.ts";
+import { fixtureSequenceCounts, resetOperationsFixtures } from "./fixture-store.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);

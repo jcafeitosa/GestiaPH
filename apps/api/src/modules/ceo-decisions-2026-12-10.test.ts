@@ -16,7 +16,7 @@ import {
 } from "../tenant/dev-store.ts";
 import { db } from "../db/client.ts";
 import { workTask } from "../db/schema.ts";
-import { ensureAssigneeMembersOfA } from "./operations/store.ts";
+import { ensureAssigneeMembersOfA } from "./operations/fixture-store.ts";
 import { enterOwnerTenantScope } from "../tenant/rls.ts";
 
 beforeEach(() => {

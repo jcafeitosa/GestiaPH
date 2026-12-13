@@ -16,7 +16,8 @@ import {
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { createReservation, listReservations, resetOperationsFixtures, SEED_UNITS, transitionReservation } from "./store.ts";
+import { createReservation, listReservations, transitionReservation } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 import { listReservationsForUnits } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
