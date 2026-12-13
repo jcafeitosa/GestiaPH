@@ -51,4 +51,12 @@ export const PROBED_TABLES: readonly string[] = [
   "asset_work_link",
   "asset_document_link",
   "asset_decommission_approval_use",
+  "insurance_policy",
+  "insurance_policy_asset",
+  "insurance_policy_alert",
+  "insurance_claim",
+  "insurance_claim_document",
+  "insurance_claim_payment",
+  "insurance_risk_item",
+  "insurance_approval_use",
 ];

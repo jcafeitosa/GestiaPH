@@ -235,6 +235,8 @@ export const esCO = {
       documentos: "Documentos",
       documentosResidente: "Documentos",
       patrimonio: "Patrimonio",
+      seguros: "Seguros y riesgos",
+      riesgos: "Matriz de riesgos",
     },
   },
   theme: {
