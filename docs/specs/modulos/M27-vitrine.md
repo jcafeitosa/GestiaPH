@@ -49,7 +49,7 @@ Superfície: web admin PH (moderação, `/admin`) e app residente (leitura). She
 
 Épica: E6 ext. (catálogo, linha 64). Prioridade P2.
 
-Conflito de ID (resolvido por D-O3(4)): `catalogo-modulos.md` l.64 (tabela maestra, "Vitrine de profissionais") × l.299 (seção "Marketplace y dashboards (M27–M30)", "Marketplace conjunto"). M27 = Vitrine (catálogo l.7 e l.64). O item "Marketplace conjunto" perde o ID M27 e recebe ID livre a definir no catálogo (registro M27-01). Registrado como D-1.
+Conflito de ID (resolvido por D-O3(4)): `catalogo-modulos.md` l.64 (tabela maestra, "Vitrine de profissionais") × l.299 (seção "Marketplace y dashboards (M27–M30)", "Marketplace conjunto"). M27 = Vitrine (catálogo l.7 e l.64). O item "Marketplace conjunto" perde o ID M27 e recebe ID livre no registro M27-01 (dono SD; próximo livre M76 no índice). Registrado como D-1.
 
 ## 2. Bloqueios
 
@@ -389,7 +389,7 @@ Debate é simulação, não decisão do CEO. Fontes: [debate-cco](../../archive/
 | Crítico | C-1 a C-6 (abaixo). | Alto. |
 
 Decisões:
-- D-1: ID canônico de M27 é Vitrine (tabela maestra, catálogo l.64; catálogo l.7). Resolvido por D-O3(4): "Marketplace conjunto" (catálogo l.299) perde M27; ID novo a definir no catálogo (M27-01). Estado: `aceita`.
+- D-1: ID canônico de M27 é Vitrine (tabela maestra, catálogo l.64; catálogo l.7). Resolvido por D-O3(4): "Marketplace conjunto" (catálogo l.299) perde M27; ID novo pendente no registro M27-01 (dono SD). Estado: `aceita`.
 - D-2: Significado de "M24 operativo" para ativação (Capa B com comunicações transacionais em produção, não stub). Fonte: produto, Activación passo 1; debate-cco rodada 2 e anexo G-MARKETPLACE critério 2. Estado: `pendente CEO`.
 - D-3: Limite de perfis ativos por categoria no listado básico de Capa B (produto: "p. ej. 3 activos", valor a validar). Fonte: produto Pricing; gtm-es-co l.15. Estado: `pendente CEO` (validar com CFO).
 - D-4: Fee mensal do destaque de Capa C em COP (produto: "validar CFO"). Fonte: produto Pricing; gtm-es-co l.116. Estado: `pendente CEO` (validar com CFO).
