@@ -171,18 +171,18 @@ CREATE POLICY "ai_runs_tenant_isolation" ON "gaos_ai_runs" AS PERMISSIVE FOR ALL
 CREATE POLICY "approval_requests_tenant_isolation" ON "gaos_approval_requests" AS PERMISSIVE FOR ALL TO "gestiaph_app" USING ("gaos_approval_requests"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("gaos_approval_requests"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "kill_switch_tenant_isolation" ON "gaos_kill_switch" AS PERMISSIVE FOR ALL TO "gestiaph_app" USING ("gaos_kill_switch"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("gaos_kill_switch"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "kill_switch_global_read" ON "gaos_kill_switch" AS PERMISSIVE FOR SELECT TO "gestiaph_app" USING ("gaos_kill_switch"."scope" = 'global');--> statement-breakpoint
-CREATE POLICY "kill_switch_platform_write" ON "gaos_kill_switch" AS PERMISSIVE FOR ALL TO "gestiaph_platform" USING ("gaos_kill_switch"."scope" = 'global') WITH CHECK ("gaos_kill_switch"."scope" = 'global');--> statement-breakpoint
-CREATE POLICY "kill_switch_audit_platform_read" ON "gaos_kill_switch_audit" AS PERMISSIVE FOR SELECT TO "gestiaph_platform" USING (true);--> statement-breakpoint
-CREATE POLICY "kill_switch_audit_platform_insert" ON "gaos_kill_switch_audit" AS PERMISSIVE FOR INSERT TO "gestiaph_platform" WITH CHECK (true);--> statement-breakpoint
+CREATE POLICY "kill_switch_platform_write" ON "gaos_kill_switch" AS PERMISSIVE FOR ALL TO "gestiaph_app" USING (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_kill_switch"."scope" = 'global') WITH CHECK (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_kill_switch"."scope" = 'global');--> statement-breakpoint
+CREATE POLICY "kill_switch_audit_platform_read" ON "gaos_kill_switch_audit" AS PERMISSIVE FOR SELECT TO "gestiaph_app" USING (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator'));--> statement-breakpoint
+CREATE POLICY "kill_switch_audit_platform_insert" ON "gaos_kill_switch_audit" AS PERMISSIVE FOR INSERT TO "gestiaph_app" WITH CHECK (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator'));--> statement-breakpoint
 CREATE POLICY "tool_calls_tenant_isolation" ON "gaos_tool_calls" AS PERMISSIVE FOR ALL TO "gestiaph_app" USING ("gaos_tool_calls"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("gaos_tool_calls"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
 --> statement-breakpoint
 --> statement-breakpoint
 -- Platform SELECT includes the terminal state its UPDATE writes: PostgreSQL checks the new row of an UPDATE
--- against the SELECT policies too, so a killed run must stay visible to gestiaph_platform or the kill fails RLS.
-CREATE POLICY "ai_runs_platform_kill_read" ON "gaos_ai_runs" AS PERMISSIVE FOR SELECT TO "gestiaph_platform" USING ("gaos_ai_runs"."status" in ('queued', 'running', 'awaiting_approval', 'paused', 'killed'));--> statement-breakpoint
-CREATE POLICY "ai_runs_platform_kill_write" ON "gaos_ai_runs" AS PERMISSIVE FOR UPDATE TO "gestiaph_platform" USING ("gaos_ai_runs"."status" in ('queued', 'running', 'awaiting_approval', 'paused')) WITH CHECK ("gaos_ai_runs"."status" = 'killed');--> statement-breakpoint
-CREATE POLICY "approval_requests_platform_expire_read" ON "gaos_approval_requests" AS PERMISSIVE FOR SELECT TO "gestiaph_platform" USING ("gaos_approval_requests"."status" in ('pending', 'expired'));--> statement-breakpoint
-CREATE POLICY "approval_requests_platform_expire_write" ON "gaos_approval_requests" AS PERMISSIVE FOR UPDATE TO "gestiaph_platform" USING ("gaos_approval_requests"."status" = 'pending') WITH CHECK ("gaos_approval_requests"."status" = 'expired');--> statement-breakpoint
+-- against the SELECT policies too, so a killed run must stay visible to a platform operator session or the kill fails RLS.
+CREATE POLICY "ai_runs_platform_kill_read" ON "gaos_ai_runs" AS PERMISSIVE FOR SELECT TO "gestiaph_app" USING (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_ai_runs"."status" in ('queued', 'running', 'awaiting_approval', 'paused', 'killed'));--> statement-breakpoint
+CREATE POLICY "ai_runs_platform_kill_write" ON "gaos_ai_runs" AS PERMISSIVE FOR UPDATE TO "gestiaph_app" USING (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_ai_runs"."status" in ('queued', 'running', 'awaiting_approval', 'paused')) WITH CHECK (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_ai_runs"."status" = 'killed');--> statement-breakpoint
+CREATE POLICY "approval_requests_platform_expire_read" ON "gaos_approval_requests" AS PERMISSIVE FOR SELECT TO "gestiaph_app" USING (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_approval_requests"."status" in ('pending', 'expired'));--> statement-breakpoint
+CREATE POLICY "approval_requests_platform_expire_write" ON "gaos_approval_requests" AS PERMISSIVE FOR UPDATE TO "gestiaph_app" USING (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_approval_requests"."status" = 'pending') WITH CHECK (exists (select 1 from "platform_role_grant" as g where g.user_id = current_setting('app.user_id', true) and g.role = 'platform_operator') and "gaos_approval_requests"."status" = 'expired');--> statement-breakpoint
 ALTER TABLE "gaos_agent_mandates" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "gaos_ai_runs" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "gaos_tool_calls" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -330,9 +330,10 @@ $$ LANGUAGE plpgsql;--> statement-breakpoint
 CREATE TRIGGER "kill_switch_guard" BEFORE INSERT OR UPDATE ON "gaos_kill_switch"
   FOR EACH ROW EXECUTE FUNCTION "kill_switch_guard"();--> statement-breakpoint
 -- Global kill: ends the active runs of every tenant and expires their pending approvals, in one statement tree.
--- SECURITY INVOKER with a fixed search_path: the caller already runs as gestiaph_platform (the service sets the role
--- first; PostgreSQL refuses SET ROLE inside a SECURITY DEFINER function). The platform policies cover only active runs
--- and pending approvals. EXECUTE is granted to gestiaph_platform only.
+-- SECURITY INVOKER with a fixed search_path: the caller runs as gestiaph_app with a platform operator as
+-- app.user_id, so the platform-operator policies cover only active runs and pending approvals.
+-- EXECUTE is granted to gestiaph_app only.
+
 CREATE OR REPLACE FUNCTION "gaos_kill_active_runs_global"()
 RETURNS TABLE (killed_run_id uuid, killed_coproperty_id uuid, previous_status text, expired_approval_id uuid)
 LANGUAGE plpgsql
@@ -370,17 +371,14 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "gaos_kill_active_runs_global"() FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "gaos_kill_active_runs_global"() TO "gestiaph_platform";--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "gaos_kill_active_runs_global"() TO "gestiaph_app";--> statement-breakpoint
 GRANT SELECT, INSERT ON "gaos_agent_mandates" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("status") ON "gaos_agent_mandates" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "gaos_ai_runs" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("status", "cost_micro_usd", "ended_at") ON "gaos_ai_runs" TO gestiaph_app;--> statement-breakpoint
-GRANT SELECT, UPDATE ("status", "ended_at") ON "gaos_ai_runs" TO gestiaph_platform;--> statement-breakpoint
 GRANT SELECT, INSERT ON "gaos_tool_calls" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "gaos_approval_requests" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("status", "decided_by_user_id", "decided_at", "consumed_by_tool_call_id") ON "gaos_approval_requests" TO gestiaph_app;--> statement-breakpoint
-GRANT SELECT, UPDATE ("status") ON "gaos_approval_requests" TO gestiaph_platform;--> statement-breakpoint
 GRANT SELECT, INSERT ON "gaos_kill_switch" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("state", "released_by", "released_at", "release_approval_request_id") ON "gaos_kill_switch" TO gestiaph_app;--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "gaos_kill_switch" TO gestiaph_platform;--> statement-breakpoint
-GRANT SELECT, INSERT ON "gaos_kill_switch_audit" TO gestiaph_platform;
+GRANT SELECT, INSERT ON "gaos_kill_switch_audit" TO gestiaph_app;
