@@ -18,6 +18,7 @@ import { seedMoves } from "./modules/moves.ts";
 import { seedPatrimonio } from "./modules/patrimonio.ts";
 import { seedPlataforma } from "./modules/plataforma.ts";
 import { seedPolls } from "./modules/polls.ts";
+import { seedPqrs } from "./modules/pqrs.ts";
 import { seedProveedores } from "./modules/proveedores.ts";
 import { seedResidents } from "./modules/residents.ts";
 import { seedSeguros } from "./modules/seguros.ts";
@@ -58,6 +59,7 @@ const SEED_STEPS: SeedStep[] = [
 		run: () =>
 			db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A)),
 	},
+	{ name: "pqrs", run: () => seedPqrs() },
 	{
 		name: "governance",
 		run: () =>
