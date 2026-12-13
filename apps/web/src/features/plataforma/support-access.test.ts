@@ -3,6 +3,7 @@ import {
   isValidSupportReason,
   supportControls,
   supportSessionMinutesLeft,
+  complianceSupportSessionsPath,
 } from "./support-access.ts";
 
 const none = { canStartSession: false, canReadActiveSessions: false, canReadAuditLog: false };
@@ -68,5 +69,12 @@ describe("supportSessionMinutesLeft", () => {
   test("is 0 at and after expiry", () => {
     expect(supportSessionMinutesLeft("2026-12-12T17:00:00Z", now)).toBe(0);
     expect(supportSessionMinutesLeft("2026-12-12T16:00:00Z", now)).toBe(0);
+  });
+});
+
+describe("complianceSupportSessionsPath (B1.2 Cumplimiento)", () => {
+  test("defaults to limit 50 and carries an explicit limit", () => {
+    expect(complianceSupportSessionsPath()).toBe("/v1/platform/compliance/support-sessions?limit=50");
+    expect(complianceSupportSessionsPath(100)).toBe("/v1/platform/compliance/support-sessions?limit=100");
   });
 });

@@ -6,7 +6,7 @@
  * operator/support who opened a session never reads the audit trail (segregation),
  * and compliance never opens a session. Sales and finance have no access.
  * The server stays the authority; this only decides what the UI shows and enables.
- * A session is read-only impersonation (write break-glass is decision D16, pending)
+ * A session is read-only impersonation (decision D16: read-only break-glass in the pilot)
  * and append-only: it closes by expiry (fixed 4h TTL), there is no end action.
  */
 export type SupportControls = {
@@ -40,4 +40,9 @@ export function isValidSupportReason(reason: string): boolean {
 export function supportSessionMinutesLeft(expiresAt: string, now: Date): number {
   const ms = new Date(expiresAt).getTime() - now.getTime();
   return ms <= 0 ? 0 : Math.ceil(ms / 60_000);
+}
+
+/** GET audit log route (compliance.ts); limit is clamped by the handler to 1..100. */
+export function complianceSupportSessionsPath(limit = 50): string {
+  return `/v1/platform/compliance/support-sessions?limit=${limit}`;
 }

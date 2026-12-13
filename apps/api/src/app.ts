@@ -31,6 +31,7 @@ import {
   handleTenantPing,
   authHandler,
 } from "./tenant/routes.ts";
+import { requireTenantContext } from "./tenant/guard.ts";
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
@@ -71,6 +72,7 @@ import {
   handleListWorkTasks,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
+import { handleAiAsk, handleAiUsage } from "./modules/ai/handlers.ts";
 import {
   handleCreateAnnouncement,
   handleListAnnouncements,
@@ -102,6 +104,16 @@ import {
   handlePublishPoll,
   handleVote,
 } from "./modules/polls/handlers.ts";
+import {
+  handleApproveMoveRequest,
+  handleCancelMoveRequest,
+  handleCreateMoveRequest,
+  handleGetMovePolicy,
+  handleListHeldMoveUnits,
+  handleListMoveRequests,
+  handlePutMovePolicy,
+  handleRejectMoveRequest,
+} from "./modules/moves/handlers.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -207,7 +219,29 @@ import {
   handleCreateTimeEntry,
   handleListOwnTimeEntries,
 } from "./modules/attendance/handlers.ts";
-
+import {
+  handleCancelAiRun,
+  handleCompleteRun,
+  handleDecideApproval,
+  handleEngageGlobalKillSwitch,
+  handleEngageKillSwitch,
+  handleGetAiRun,
+  handleListKillSwitches,
+  handleOpenAiRun,
+  handleRecordToolCall,
+  handleReleaseKillSwitch,
+  handlePauseAiRun,
+  handleResumeAiRun,
+  handleConfirmDraft,
+  handleGaosAdminUsage,
+  handleListAiApprovals,
+  handleListAiTasks,
+  handleCreateMandate,
+  handleChangeMandateStatus,
+  handleIssueAgentToken,
+  handleRequestKillSwitchRelease,
+  handleRequestApproval,
+} from "./modules/agent-os/handlers.ts";
 import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
@@ -237,6 +271,42 @@ import {
 } from "./modules/documents/handlers.ts";
 import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
+import {
+  handleAlerts as handlePatrimonioAlerts,
+  handleCreateAsset as handleCreatePatrimonioAsset,
+  handleDecommissionAsset,
+  handleExportInventory,
+  handleGetAsset as handleGetPatrimonioAsset,
+  handleLinkDocument,
+  handleLinkWorkTask,
+  handleListActivity,
+  handleListAssets as handleListPatrimonioAssets,
+  handleListDocumentLinks,
+  handleListWorkLinks,
+  handlePatchAsset,
+  handleSummaryReport,
+  handleUnlinkDocument,
+  handleUnlinkWorkTask,
+} from "./modules/patrimonio/handlers.ts";
+import {
+  handleAttachClaimDocument,
+  handleCancelPolicy,
+  handleChangeClaimPayee,
+  handleChangeClaimStatus,
+  handleCommission,
+  handleCreatePolicy,
+  handleCreateRiskItem,
+  handleGetClaim,
+  handleGetPolicy,
+  handleLinkPolicyAsset,
+  handleListClaims,
+  handleListPolicies,
+  handleListRiskItems,
+  handleOpenClaim,
+  handleRecordClaimPayment,
+  handleRenewPolicy,
+  handleUpdateRiskItem,
+} from "./modules/insurance/handlers.ts";
 import {
   handleEvaluateAct,
   handleGetHold,
@@ -290,6 +360,11 @@ const ROUTE_LIST = {
   },
   access: {
     doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
+  },
+  insurance: {
+    policies: "GET|POST /v1/insurance/policies, GET /v1/insurance/policies/:id (M26; council, admin_ph, director, accountant)",
+    claims: "GET|POST /v1/insurance/claims, GET /v1/insurance/claims/:id (M26)",
+    riskMatrix: "GET|POST /v1/insurance/risk-matrix-items, PUT /v1/insurance/risk-matrix-items/:id (M26)",
   },
   procurement: {
     vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
@@ -497,6 +572,22 @@ export function createApp() {
     .post("/v1/polls/:id/votes", async ({ request, params }) => runInRequestTx(() => handleVote(request, params.id)))
     .get("/v1/polls/:id/results", async ({ request, params }) => runInRequestTx(() => handlePollResults(request, params.id)))
     .get("/v1/polls/:id/export", async ({ request, params }) => runInRequestTx(() => handlePollExport(request, params.id)))
+    .get("/v1/move-policy", async ({ request }) => runInRequestTx(() => handleGetMovePolicy(request)))
+    .put("/v1/move-policy", async ({ request }) => runInRequestTx(() => handlePutMovePolicy(request)))
+    .get("/v1/move-requests", async ({ request }) => runInRequestTx(() => handleListMoveRequests(request)))
+    .get("/v1/move-requests/units", async ({ request }) => runInRequestTx(() => handleListHeldMoveUnits(request)))
+    .post("/v1/move-requests", async ({ request }) => runInRequestTx(() => handleCreateMoveRequest(request)))
+    .post("/v1/move-requests/:id/approve", async ({ request, params }) =>
+      runInRequestTx(() => handleApproveMoveRequest(request, params.id)),
+    )
+    .post("/v1/move-requests/:id/reject", async ({ request, params }) =>
+      runInRequestTx(() => handleRejectMoveRequest(request, params.id)),
+    )
+    .post("/v1/move-requests/:id/cancel", async ({ request, params }) =>
+      runInRequestTx(() => handleCancelMoveRequest(request, params.id)),
+    )
+    .post("/v1/ai/ask", async ({ request }) => runInRequestTx(() => handleAiAsk(request)))
+    .get("/v1/ai/usage", async ({ request }) => runInRequestTx(() => handleAiUsage(request)))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
@@ -618,6 +709,70 @@ export function createApp() {
     .get("/v1/documents/files/:coproperty_id/:grant_id", async ({ request, params }) =>
       handleFile(request, params.coproperty_id, params.grant_id),
     )
+    // M23 patrimonio y activos (docs/specs/modulos/M23-patrimonio.md §6). Capabilities per role live in patrimonio/rules.ts.
+    .get("/v1/patrimonio/assets", async ({ request }) => runInRequestTx(() => handleListPatrimonioAssets(request)))
+    .post("/v1/patrimonio/assets", async ({ request }) => runInRequestTx(() => handleCreatePatrimonioAsset(request)))
+    .get("/v1/patrimonio/assets/:id", async ({ request, params }) => runInRequestTx(() => handleGetPatrimonioAsset(request, params.id)))
+    .patch("/v1/patrimonio/assets/:id", async ({ request, params }) => runInRequestTx(() => handlePatchAsset(request, params.id)))
+    .post("/v1/patrimonio/assets/:id/decommission", async ({ request, params }) =>
+      runInRequestTx(() => handleDecommissionAsset(request, params.id)),
+    )
+    .get("/v1/patrimonio/assets/:id/activity", async ({ request, params }) => runInRequestTx(() => handleListActivity(request, params.id)))
+    .get("/v1/patrimonio/assets/:id/work-orders", async ({ request, params }) =>
+      runInRequestTx(() => handleListWorkLinks(request, params.id)),
+    )
+    .post("/v1/patrimonio/assets/:id/work-orders", async ({ request, params }) =>
+      runInRequestTx(() => handleLinkWorkTask(request, params.id)),
+    )
+    .post("/v1/patrimonio/assets/:id/work-orders/:link_id/unlink", async ({ request, params }) =>
+      runInRequestTx(() => handleUnlinkWorkTask(request, params.id, params.link_id)),
+    )
+    .get("/v1/patrimonio/assets/:id/documents", async ({ request, params }) =>
+      runInRequestTx(() => handleListDocumentLinks(request, params.id)),
+    )
+    .post("/v1/patrimonio/assets/:id/documents", async ({ request, params }) => runInRequestTx(() => handleLinkDocument(request, params.id)))
+    .delete("/v1/patrimonio/assets/:id/documents/:link_id", async ({ request, params }) =>
+      runInRequestTx(() => handleUnlinkDocument(request, params.id, params.link_id)),
+    )
+    .get("/v1/patrimonio/alerts", async ({ request }) => runInRequestTx(() => handlePatrimonioAlerts(request)))
+    .get("/v1/patrimonio/reports/summary", async ({ request }) => runInRequestTx(() => handleSummaryReport(request)))
+    .get("/v1/patrimonio/export/inventory.csv", async ({ request }) => runInRequestTx(() => handleExportInventory(request)))
+    // M26 seguros y riesgos (docs/specs/modulos/M26-seguros.md §6). Every route checks its role cell before loading an entity.
+    .get("/v1/insurance/policies", async ({ request }) => runInRequestTx(() => handleListPolicies(request)))
+    .post("/v1/insurance/policies", async ({ request }) => runInRequestTx(() => handleCreatePolicy(request)))
+    .get("/v1/insurance/policies/:id", async ({ request, params }) => runInRequestTx(() => handleGetPolicy(request, params.id)))
+    .post("/v1/insurance/policies/:id/renewals", async ({ request, params }) =>
+      runInRequestTx(() => handleRenewPolicy(request, params.id)),
+    )
+    .post("/v1/insurance/policies/:id/cancel", async ({ request, params }) =>
+      runInRequestTx(() => handleCancelPolicy(request, params.id)),
+    )
+    .post("/v1/insurance/policies/:id/assets", async ({ request, params }) =>
+      runInRequestTx(() => handleLinkPolicyAsset(request, params.id)),
+    )
+    .post("/v1/insurance/policies/:id/commissions", async ({ request, params }) =>
+      runInRequestTx(() => handleCommission(request, params.id)),
+    )
+    .get("/v1/insurance/claims", async ({ request }) => runInRequestTx(() => handleListClaims(request)))
+    .post("/v1/insurance/claims", async ({ request }) => runInRequestTx(() => handleOpenClaim(request)))
+    .get("/v1/insurance/claims/:id", async ({ request, params }) => runInRequestTx(() => handleGetClaim(request, params.id)))
+    .patch("/v1/insurance/claims/:id/status", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeClaimStatus(request, params.id)),
+    )
+    .patch("/v1/insurance/claims/:id/payee", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeClaimPayee(request, params.id)),
+    )
+    .post("/v1/insurance/claims/:id/payments", async ({ request, params }) =>
+      runInRequestTx(() => handleRecordClaimPayment(request, params.id)),
+    )
+    .post("/v1/insurance/claims/:id/documents", async ({ request, params }) =>
+      runInRequestTx(() => handleAttachClaimDocument(request, params.id)),
+    )
+    .get("/v1/insurance/risk-matrix-items", async ({ request }) => runInRequestTx(() => handleListRiskItems(request)))
+    .post("/v1/insurance/risk-matrix-items", async ({ request }) => runInRequestTx(() => handleCreateRiskItem(request)))
+    .put("/v1/insurance/risk-matrix-items/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateRiskItem(request, params.id)),
+    )
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
@@ -638,6 +793,50 @@ export function createApp() {
     .patch("/v1/workforce/staff/:id/assignments/:aid", async ({ request, params }) =>
       runInRequestTx(() => handleUpdateStaffAssignment(request, params.id, params.aid)),
     )
+    .post("/v1/gaos/runs", async ({ request }) => runInRequestTx(() => handleOpenAiRun(request)))
+    .post("/v1/gaos/runs/:id/tool-calls", async ({ request, params }) =>
+      runInRequestTx(() => handleRecordToolCall(request, params.id)),
+    )
+    .post("/v1/gaos/runs/:id/approval-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleRequestApproval(request, params.id)),
+    )
+    .post("/v1/gaos/runs/:id/complete", async ({ request, params }) =>
+      runInRequestTx(() => handleCompleteRun(request, params.id)),
+    )
+    .get("/v1/gaos/runs/:id", async ({ request, params }) => runInRequestTx(() => handleGetAiRun(request, params.id)))
+    .post("/v1/gaos/runs/:id/cancel", async ({ request, params }) =>
+      runInRequestTx(() => handleCancelAiRun(request, params.id)),
+    )
+    .post("/v1/gaos/approval-requests/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideApproval(request, params.id)),
+    )
+    .post("/v1/gaos/kill-switch", async ({ request }) => runInRequestTx(() => handleEngageKillSwitch(request)))
+    .get("/v1/gaos/kill-switch", async ({ request }) => runInRequestTx(() => handleListKillSwitches(request)))
+    .post("/v1/gaos/kill-switch/:id/release", async ({ request, params }) =>
+      runInRequestTx(() => handleReleaseKillSwitch(request, params.id)),
+    )
+    .post("/v1/gaos/runs/:id/pause", async ({ request, params }) => runInRequestTx(() => handlePauseAiRun(request, params.id)))
+    .post("/v1/gaos/runs/:id/resume", async ({ request, params }) => runInRequestTx(() => handleResumeAiRun(request, params.id)))
+    .get("/v1/gaos/approvals", async ({ request }) => runInRequestTx(() => handleListAiApprovals(request)))
+    .post("/v1/gaos/mandates", async ({ request }) => runInRequestTx(() => handleCreateMandate(request)))
+    .post("/v1/gaos/mandates/:id/suspend", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeMandateStatus(request, params.id, "suspended")),
+    )
+    .post("/v1/gaos/mandates/:id/revoke", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeMandateStatus(request, params.id, "revoked")),
+    )
+    .post("/v1/gaos/mandates/:id/token", async ({ request, params }) =>
+      runInRequestTx(() => handleIssueAgentToken(request, params.id)),
+    )
+    .post("/v1/gaos/kill-switch/:id/release-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleRequestKillSwitchRelease(request, params.id)),
+    )
+    .get("/v1/gaos/tasks", async ({ request }) => runInRequestTx(() => handleListAiTasks(request)))
+    .post("/v1/gaos/drafts/:id/confirm", async ({ request, params }) =>
+      runInRequestTx(() => handleConfirmDraft(request, params.id)),
+    )
+    .get("/v1/gaos/admin/usage", async ({ request }) => handleGaosAdminUsage(request))
+    .post("/v1/platform/ai/kill-switch", async ({ request }) => handleEngageGlobalKillSwitch(request))
     .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
     .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
     .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
@@ -756,6 +955,26 @@ export function createApp() {
     .post("/v1/agents/oauth/authorize", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/register", () => runInRequestTx(() => handleOAuthNotReady()))
+    // GET /v1/agents — gated by requireTenantContext (401 no session, 403 no org)
+    .get("/v1/agents", async ({ request }) => {
+      const ctxOrErr = await requireTenantContext(request);
+      if (ctxOrErr instanceof Response) {
+        return ctxOrErr;
+      }
+      // Authenticated valid tenant: placeholder until the agents listing is implemented.
+      return new Response(
+        JSON.stringify({
+          mockWarning:
+            "Endpoint /v1/agents sin implementar con autenticación completa. " +
+            "Use el portal o el agente tool endpoint /v1/agents/tool/:toolId.",
+          status: "mock",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    })
     .post("/v1/agents/tool/:toolId", async ({ request, params }) =>
       handleToolInvoke(request, params.toolId),
     )

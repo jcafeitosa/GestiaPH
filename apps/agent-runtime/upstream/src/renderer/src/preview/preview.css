@@ -1,0 +1,92 @@
+@import "../styles.css";
+@source "../";
+
+.gestiaph-playground-root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--gestiaph-bg-canvas);
+}
+
+.gestiaph-playground-loading {
+  width: 100%;
+  height: 100%;
+  background: var(--gestiaph-bg-canvas);
+}
+
+.gestiaph-playground-root .unread-messages-banner {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .gestiaph-playground-root .app-frame,
+  .gestiaph-playground-root .app-frame-with-server-rail {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 68px minmax(0, 1fr);
+  }
+
+  .gestiaph-playground-root .server-rail,
+  .gestiaph-playground-root .left-panel-resizer,
+  .gestiaph-playground-root .sidebar-topbar,
+  .gestiaph-playground-root .sidebar-search-wrap,
+  .gestiaph-playground-root .sidebar-list-context-trigger,
+  .gestiaph-playground-root .sidebar-chat-group > header {
+    display: none;
+  }
+
+  .gestiaph-playground-root .sidebar {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--gestiaph-border);
+  }
+
+  .gestiaph-playground-root .agent-list,
+  .gestiaph-playground-root .sidebar-compact .agent-list {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gestiaph-space-1-5);
+    padding: var(--gestiaph-space-2) var(--gestiaph-space-3);
+  }
+
+  .gestiaph-playground-root .agent-list-content,
+  .gestiaph-playground-root .sidebar-chat-group,
+  .gestiaph-playground-root .sidebar-section-collapse,
+  .gestiaph-playground-root .sidebar-section-body {
+    display: flex;
+    align-items: center;
+    gap: var(--gestiaph-space-1-5);
+    margin: 0;
+  }
+
+  .gestiaph-playground-root .agent-row,
+  .gestiaph-playground-root .sidebar-compact .agent-row {
+    --agent-row-avatar-size: 36px;
+    --sidebar-pinned-avatar-size: 36px;
+
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    margin: 0;
+    padding: 6px;
+  }
+
+  .gestiaph-playground-root .sidebar-compact .agent-row-avatar {
+    transform: none;
+  }
+
+  .gestiaph-playground-root .agent-row-copy {
+    display: none;
+  }
+
+  .gestiaph-playground-root .app-frame-panes,
+  .gestiaph-playground-root .conversation-panel,
+  .gestiaph-playground-root .app-frame-with-server-rail .conversation-panel {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}

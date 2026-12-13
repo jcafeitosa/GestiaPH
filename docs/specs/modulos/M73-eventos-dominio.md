@@ -11,7 +11,7 @@ prioridade: P0
 > **Estado auditado (2026-12-12):** `parcial` · 55% · P0 · dono ARQ —
 > [índice único de módulos](../../modulos/README.md). Spec nova da publicação da
 > auditoria, escrita **a partir do código real** (reverse-spec): o código existe e
-> é forte; faltavam spec, catálogo de eventos e o ADR-034 citado e inexistente.
+> é forte; faltavam spec e catálogo de eventos; o ADR-034 citado e inexistente foi escrito como `proposed` na correção A-17 da auditoria total.
 > Status de preparação: `documentado` (debate de 15 papéis pendente; não é `pronto`).
 > Jurisdição: `CO`; envelope carrega `country_code` quando o fato tem regra fiscal/legal.
 
@@ -28,15 +28,26 @@ detalhe — ADR-020), eventos de UI/telemetria de uso (M37), MQTT de dispositivo
 
 | Item | Estado | Efeito |
 |---|---|---|
-| ADR-034 (eventos) | citado, inexistente | Esta spec ocupa o lugar até o ADR ser escrito/aceito |
+| ADR-034 (eventos) | proposed (escrito 2026-12-12, A-17) | Contrato de catálogo/envelope/consumo; aceite não decide topologia (ADR-020) |
 | ADR-020 | proposed | Topologia NATS/JetStream não decidida; relay atual é Postgres |
 | DLQ do relay | não evidenciada | Falha permanente de consumidor sem destino visível |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Produtores: módulos de domínio (mesma transação da mudança de estado).
 Consumidores: M74, M75 projectors, M6, integrações. Operação L0: observar relay,
 reprocessar DLQ (quando existir) com auditoria. Nenhum ator externo publica direto.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | efeito do evento chega certo (notificação/registro) | habeas data: evento sem PII desnecessária | — | efeito no app/SAC | — | cota (D20) | SAC/PQRS |
+| Módulo produtor | publicar sem acoplar consumidor | envelope versionado, catálogo por produtor | guarda de PII; contrato no CI | próprios eventos | emitir | — | via dono ARQ |
+| Consumidor (M74/M75 e demais) | at-least-once sem duplicar efeito | idempotência, DLQ e reprocessamento | evento de um tenant nunca projeta em outro | eventos do âmbito | consumir/reprocessar | — | via dono ARQ |
+| Admin_ph/administradora | trilha do que aconteceu no conjunto/carteira | leitura agregada autorizada | — | agregado do âmbito | — | assinatura (M60) | via SAC/contrato |
+| Agente consumidor | reagir a evento com mandato | consumir dentro do escopo M64 | nunca ato HUMAN_ONLY por evento | eventos atribuídos | dentro do mandato | orçamento LLM | supervisor revisa |
+| Plataforma (GestiaPH) | Postgres como fonte da verdade | — | broker externo não é fonte; ADR-034 proposed | métricas de relay/DLQ | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -85,7 +96,7 @@ observabilidade do relay (lag, falhas) sem payload em log; retenção do event s
 
 Real e bem desenhado: `apps/api/src/events/` (event-store, outbox-relay,
 pii-guard, platform-outbox + testes), migrations 0004/0091, padrão de nome
-validado, `processed_event`. Lacunas: sem spec (esta), sem ADR-034, catálogo de
+validado, `processed_event`. Lacunas: catálogo de
 eventos por módulo não publicado, DLQ/retry policy não evidenciados, adesão dos
 módulos ao DoD de eventos desconhecida (projectors M75 dependem disso).
 
@@ -100,15 +111,20 @@ de deploy) + `RELAY_DATABASE_URL`.
 
 ## 10. Testes
 
-Existentes: event-store/outbox/relay/pii-guard (7 arquivos na auditoria).
-Faltam: DLQ e reprocessamento; contrato de envelope por produtor no CI;
-cross-tenant de consumidor (evento de um tenant nunca projeta em outro).
+Aceite (temático 11): todo produtor com envelope versionado e contrato no CI; consumidor idempotente com DLQ reprocessável; evento sem PII desnecessária. Testes numerados:
+
+- T-M73-1 Existentes: event-store/outbox/relay/pii-guard (7 arquivos na auditoria).
+- T-M73-2 DLQ e reprocessamento sem duplicar efeito no consumidor.
+- T-M73-3 Contrato de envelope por produtor no CI (produtor novo sem catálogo falha).
+- T-M73-4 Cross-tenant de consumidor: evento de um tenant nunca projeta em outro.
+- T-M73-5 Matriz de partes: agente consumidor não executa ato HUMAN_ONLY a partir de evento.
+- T-M73-6 Seed es-CO: eventos demo de PQRS/pagamento sem PII real.
 
 ## 11. Debate e decisões
 
 Debate de 15 papéis pendente. ADR-020 (proposed) desenha outbox+JetStream; o
 código atual é Postgres-only e esta spec descreve o real, não o proposto.
-Decisão pendente: escrever ADR-034 ou aposentar a citação.
+Decisão registrada (A-17): ADR-034 escrito como `proposed` a partir das RN desta spec; aceite segue o processo de ADR.
 
 ## 12. Perguntas abertas
 
@@ -128,5 +144,5 @@ estado dos módulos); streaming externo para clientes.
 ## 15. Backlog
 
 M73-1 catálogo de eventos por módulo publicado + checagem no docs-check;
-M73-2 DLQ + reprocessamento auditado; M73-3 ADR-034 (aceitar ou aposentar citação);
+M73-2 DLQ + reprocessamento auditado; M73-3 ADR-034 (escrito `proposed` em A-17; falta aceite);
 M73-4 adesão DoD por módulo (projectors M75).

@@ -5,17 +5,24 @@
 // module's tables or screens also updates that module's seed file (see AGENTS.md, "Seed de demonstração").
 import "./context.ts"; // guards first: a refused run never touches the database
 import { seedApprovalFixtures } from "../../modules/governance/store.ts";
-import { seedOperationsFixtures } from "../../modules/operations/store.ts";
+import { seedOperationsFixtures } from "../../modules/operations/fixture-store.ts";
 import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 import { db } from "../client.ts";
 import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
+import { seedAgentOs } from "./modules/agent-os.ts";
+import { seedAi } from "./modules/ai.ts";
 import { seedAttendance } from "./modules/attendance.ts";
+import { seedFiscal } from "./modules/fiscal.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
+import { seedMoves } from "./modules/moves.ts";
+import { seedPatrimonio } from "./modules/patrimonio.ts";
 import { seedPlataforma } from "./modules/plataforma.ts";
 import { seedPolls } from "./modules/polls.ts";
+import { seedPqrs } from "./modules/pqrs.ts";
 import { seedProveedores } from "./modules/proveedores.ts";
 import { seedResidents } from "./modules/residents.ts";
+import { seedSeguros } from "./modules/seguros.ts";
 import { seedSpatial } from "./modules/spatial.ts";
 import { seedTenants } from "./modules/tenants.ts";
 import { seedWorkforce } from "./modules/workforce.ts";
@@ -37,10 +44,16 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "residents", run: ({ users }) => seedResidents(users) },
 	{ name: "intranet", run: () => seedIntranet(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
-	{ name: "attendance", run: () => seedAttendance() },
+	{ name: "attendance", run: ({ users }) => seedAttendance(users.staffA) },
 	{ name: "proveedores", run: ({ users }) => seedProveedores(users) },
 	{ name: "spatial", run: () => seedSpatial() },
 	{ name: "polls", run: () => seedPolls() },
+	{ name: "patrimonio", run: ({ users }) => seedPatrimonio(users) },
+	{ name: "seguros", run: ({ users }) => seedSeguros(users) },
+	{ name: "fiscal", run: () => seedFiscal() },
+	{ name: "moves", run: ({ users }) => seedMoves(users) },
+	{ name: "ai", run: () => seedAi() },
+	{ name: "agent-os", run: () => seedAgentOs() },
 	{ name: "plataforma", run: ({ users }) => seedPlataforma(users) },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{
@@ -48,6 +61,7 @@ const SEED_STEPS: SeedStep[] = [
 		run: () =>
 			db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A)),
 	},
+	{ name: "pqrs", run: () => seedPqrs() },
 	{
 		name: "governance",
 		run: () =>

@@ -21,6 +21,47 @@ export const tenantErrors = {
       "No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.",
     status: 403,
   },
+  // M42 Agent OS errors.
+  runNotRunning: {
+    code: "run_not_running",
+    message: "La ejecución del agente no está en curso.",
+    status: 409,
+  },
+  runInvalidTransition: {
+    code: "run_invalid_transition",
+    message: "El cambio de estado de la ejecución no está permitido.",
+    status: 409,
+  },
+  killSwitchActive: {
+    code: "kill_switch_active",
+    message: "Un kill switch activo bloquea la acción del agente.",
+    status: 409,
+  },
+  mandateOutOfScope: {
+    code: "mandate_out_of_scope",
+    message: "El mandato del agente no cubre este conjunto.",
+    status: 403,
+  },
+  toolNotInMandate: {
+    code: "tool_not_in_mandate",
+    message: "La herramienta no está incluida en el mandato del agente.",
+    status: 403,
+  },
+  segregationOfDuties: {
+    code: "segregation_of_duties",
+    message: "Un agente no puede decidir aprobaciones.",
+    status: 403,
+  },
+  approvalRequired: {
+    code: "approval_required",
+    message: "Se requiere una aprobación humana decidida para continuar.",
+    status: 409,
+  },
+  aiQuotaExceeded: {
+    code: "ai_quota_exceeded",
+    message: "Se alcanzó el límite de ejecuciones de agentes del plan.",
+    status: 429,
+  },
   importRowsInvalid: {
     code: "import_rows_invalid",
     message: "El archivo tiene filas con errores. No se importó ninguna fila.",
@@ -373,6 +414,148 @@ export const tenantErrors = {
     code: "edge_rate_limited",
     message: "Demasiados intentos. Espera un momento antes de reintentar.",
     status: 429,
+  },
+  // M23 patrimonio y activos (spec §6). Codes are snake_case, like M16.
+  assetNotFound: {
+    code: "not_found",
+    message: "No encontramos el activo en esta copropiedad.",
+    status: 404,
+  },
+  assetCodeDuplicated: {
+    code: "asset_code_duplicated",
+    message: "Ya existe un activo con ese código en esta copropiedad.",
+    status: 409,
+  },
+  assetInvalidTransition: {
+    code: "invalid_state_transition",
+    message: "El activo no puede pasar a ese estado desde el estado actual.",
+    status: 409,
+  },
+  assetDecommissioned: {
+    code: "asset_decommissioned",
+    message: "El activo está dado de baja. No admite cambios ni nuevas órdenes.",
+    status: 409,
+  },
+  assetCouncilApprovalInvalid: {
+    code: "council_approval_invalid",
+    message: "La confirmación del consejo no existe, no está aprobada o no es de esta copropiedad.",
+    status: 422,
+  },
+  assetWorkTaskNotFound: {
+    code: "work_task_not_found",
+    message: "La orden de trabajo no existe en esta copropiedad.",
+    status: 404,
+  },
+  assetWorkTaskLinked: {
+    code: "work_task_already_linked",
+    message: "La orden de trabajo ya está vinculada a un activo.",
+    status: 409,
+  },
+  assetDocumentNotFound: {
+    code: "document_not_found",
+    message: "El documento no existe en esta copropiedad.",
+    status: 404,
+  },
+  assetDocumentLinked: {
+    code: "document_already_linked",
+    message: "El documento ya está vinculado a este activo.",
+    status: 409,
+  },
+  assetLinkNotFound: {
+    code: "link_not_found",
+    message: "El vínculo no existe en este activo.",
+    status: 404,
+  },
+  assetResponsibleInvalid: {
+    code: "responsible_staff_invalid",
+    message: "El responsable no es un colaborador activo de esta copropiedad.",
+    status: 422,
+  },
+  assetApprovalUsed: {
+    code: "council_approval_already_used",
+    message: "Esta aprobación del consejo ya se usó para dar de baja otro activo.",
+    status: 409,
+  },
+  // M26 seguros y riesgos (docs/specs/modulos/M26-seguros.md §6). Messages never promise coverage or interpret it (RN-6).
+  insurancePolicyNotFound: {
+    code: "policy_not_found",
+    message: "No encontramos la póliza en esta copropiedad.",
+    status: 404,
+  },
+  insuranceClaimNotFound: {
+    code: "claim_not_found",
+    message: "No encontramos el siniestro en esta copropiedad.",
+    status: 404,
+  },
+  insuranceRiskItemNotFound: {
+    code: "risk_item_not_found",
+    message: "No encontramos el riesgo en la matriz de esta copropiedad.",
+    status: 404,
+  },
+  insurancePolicyNotInForce: {
+    code: "policy_not_in_force",
+    message: "No hay una póliza registrada vigente en la fecha del siniestro. Registrar el siniestro no determina si hay cobertura.",
+    status: 409,
+  },
+  insuranceInvalidTransition: {
+    code: "invalid_state_transition",
+    message: "Ese cambio no es válido para el estado actual del registro.",
+    status: 409,
+  },
+  insurancePolicyNotRenewable: {
+    code: "policy_not_renewable",
+    message: "La póliza ya fue renovada o cancelada. Solo una póliza vigente puede renovarse o cancelarse.",
+    status: 409,
+  },
+  insuranceCouncilApprovalRequired: {
+    code: "council_approval_required",
+    message: "Esta acción requiere la aprobación del consejo por acta (M36).",
+    status: 409,
+  },
+  insuranceCouncilApprovalInvalid: {
+    code: "council_approval_invalid",
+    message: "La aprobación del consejo no existe, no está aprobada o ya se usó en otra acción de seguros.",
+    status: 409,
+  },
+  insuranceCommissionBlocked: {
+    code: "commission_blocked",
+    message: "La comisión de corretaje no está disponible hasta que el consejo y la administración definan su régimen.",
+    status: 409,
+  },
+  insurancePaymentInvalid: {
+    code: "payment_invalid",
+    message: "El pago no se puede registrar: el total pagado no puede superar el valor reclamado ni disminuir.",
+    status: 422,
+  },
+  insuranceClaimPaymentRecorded: {
+    code: "claim_payment_recorded",
+    message: "El siniestro ya tiene pagos registrados. El beneficiario del pago no se puede cambiar.",
+    status: 409,
+  },
+  insuranceIncidentNotFound: {
+    code: "incident_not_found",
+    message: "El incidente de seguridad no existe en esta copropiedad.",
+    status: 422,
+  },
+  insuranceAssetNotFound: {
+    code: "asset_not_found",
+    message: "El documento no existe o fue eliminado en esta copropiedad.",
+    status: 422,
+  },
+  insuranceIdempotencyKeyRequired: {
+    code: "idempotency_key_required",
+    message: "Esta operación requiere la cabecera Idempotency-Key (8 a 128 caracteres).",
+    status: 400,
+  },
+  insurancePayeeRequired: {
+    code: "payee_required",
+    message: "Define el tipo de beneficiario del siniestro antes de registrar un pago.",
+    status: 409,
+  },
+  insuranceAssetRefNotFound: {
+    code: "asset_ref_not_found",
+    message: "El activo no existe en esta copropiedad.",
+    status: 422,
   },
 } as const;
 

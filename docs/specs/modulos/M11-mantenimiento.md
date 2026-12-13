@@ -46,7 +46,7 @@ Fuente de alcance: [modulo-personal-colaboradores.md](../../product/modulo-perso
 
 ---
 
-## 3. Atores y permisos
+## 3. Atores, permissões e matriz de partes
 
 Matriz según código actual (`apps/api/src/modules/operations/handlers.ts:420-562`, `work-order-policy.ts:47-57` `workTaskScope`) y planeado. Roles en `apps/api/src/auth/roles.ts:6-20`.
 
@@ -63,6 +63,18 @@ Matriz según código actual (`apps/api/src/modules/operations/handlers.ts:420-5
 Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `director` cambian el estado de cualquier tarea y pueden asignarla; `staff` solo cambia el estado de tareas asignadas a sí mismo y no asigna (migración 0030). RBAC por colaborador (solo tareas asignadas): **implementado para `staff`**; RBAC para proveedor: planeado (D-8).
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | defeito reparado | criar PQRS de manutenção e acompanhar pelo SAC (D21) | descrever e permitir acesso combinado | próprio caso | — | cota que financia manutenção (D20) | reabrir PQRS/SAC |
+| Admin_ph/director | OT concluída no prazo | listar, asignar, mudar estado, criar tarefa de PQRS (explícito, D-3) | máquina de estados RN-6, sem criação automática | tarefas do conjunto/carteira | asignação e prioridade | — | — |
+| Staff de manutenção | tarefa clara e segura | mudar estado só da tarefa asignada a si | registrar avanço; check-point QR/NFC pelo app (D19) | tarefas próprias | execução | — | via admin_ph (pontuação/faltas com devido processo) |
+| Portería | saber quem entra para reparar | leitura de tarefas | não mudar estado nem asignar | tarefas (leitura) | admitir conforme OT | — | via admin_ph |
+| Consejo/contador/revisor | gasto de manutenção fiscalizado | — sem acesso direto hoje (403) | fiscalização via M35/M14 | agregado financeiro | — | — | apontar gasto sem OT |
+| Proveedor/vendor | executar serviço contratado | sem acesso na v1 (D-8); OT planeado | contrato e garantia | OT asignada (planeado) | execução | recebe do condomínio via M24, nunca cota retida (D20) | via administradora/SAC |
+| Plataforma (GestiaPH) | PQRS roteada a M11 rastreável | — | `routed_to` explícito, sem automação silenciosa | métricas de OT | — | custo da operação | — |
 
 ## 4. Historias y reglas de negocio
 
@@ -372,6 +384,19 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 - Cálculo de cumplimiento legal de plazos (`[PENDENTE-ASESOR]`; D-13).
 
 ---
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (RN-5/T-8): leitura/escrita de tarefa de outro `coproperty_id` retorna vazio/404 sem vazar estado; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `work_task`/`work_task_event`/`work_order`.
+- [ ] Cross-role 403 (RN-2/RN-3/T-9): `porteria`/`accountant`/residente não fazem `PATCH` (403 `forbidden_role`); `staff` só muda tarefa asignada a si, tarefa alheia → 404.
+- [ ] US-1/US-2/RN-1/T-1,T-2: listar tarefas do conjunto e mudar estado só com enum válido (`todo|in_progress|in_review|done|blocked`); status inválido → 400 `invalid_status`, id inexistente → 404.
+- [ ] RN-6/T-6: transição fora da matriz `TRANSITIONS` → 409 `invalid_transition` sem mudar linha nem histórico.
+- [ ] US-3/RN-4/RN-10/T-3,T-4,T-5: PQRS de manutenção roteia a M11 e gera no máximo uma tarefa por `POST` explícito (201 `created:true`; repetição/concorrência 200 `created:false`, sem duplicar).
+- [ ] US-5: toda mudança de estado/asignado grava `work_task_event` append-only com ator e instante; rejeição não escreve histórico.
+- [ ] US-4: OT planejada aceita ativo/proveedor/contrato opcionais sem `title` → 400 (T-7); custo/pago de proveedor fica fora de M11 (M24/M16) e nunca é pago a terceiro no app (D20).
+- [ ] D19: QR do ativo é a mesma placa do check-point (NFC também vale), lida só pelo app da plataforma — inclusive offline — abrindo o checklist de manutenção do ativo, sem código paralelo nem app externo de leitura.
+- [ ] D21: residente acompanha o defeito pelo SAC/PQRS de origem (saída registrada, voz transcrita), sem canal paralelo com o técnico; emergência segue RN-8 sem prometer prazo legal de PQRS (RN-9).
+- [ ] Seed demo es-CO: tarefas «Revisión de ascensor Torre A», «Filtración en sótano» e OT preventiva de motobomba com QR de ativo, staff asignado e histórico de estados em conjunto fictício de Bogotá; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 

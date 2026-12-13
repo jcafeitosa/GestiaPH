@@ -371,3 +371,26 @@ Pendências antes de produção:
 - **mTLS**: não implementado. Fica como alternativa à rede interna se a borda não puder ser restrita.
 - **FreeRADIUS**: ainda não lê o endpoint; o `compose.yaml` só injeta `RADIUS_NAS_SECRET_KEY` na API para cifrar segredos armazenados, sem configurar o daemon FreeRADIUS.
 - **Tarefa M70-RADIUS-E2E — integração FreeRADIUS por NAS**. Dono: frente de Wi-Fi (integrações), com apoio do responsável pela API. Critério de aceite: no perfil `wifi-lab`, iniciar o FreeRADIUS configurado com `rlm_rest` e enviar `Access-Request` reais de dois NAS registrados em copropiedades distintas; comprovar que as credenciais válidas de cada NAS resultam em `Access-Accept`, e que chave inválida e chave de NAS A usada no endpoint de B resultam em `Access-Reject`. Anexar como evidência a saída do teste automatizado, incluindo os casos positivos e negativos, sem expor senha, API key ou segredo RADIUS. Esta tarefa e seu critério ainda não foram executados por esta PR.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | Wi-Fi das áreas comuns simples | credencial própria, perfis de banda justos | uso conforme reglamento (M25) | própria credencial | conectar | cota que financia a rede (D20) | SAC/PQRS |
+| Visitante/convidado | acesso temporário | voucher/senha diária limitada | limites do convidado; senha compartilhada é fraqueza registrada | portal cativo | conectar | — | via portería |
+| Admin_ph/portería | rede controlada sem vazar credencial | configuração administrativa, widget de portería, métricas/alertas | credencial só hash; NAS cifrado; logs MAC/IP com retenção (G-WIFI-LOGS) | rede do conjunto | configurar/revogar | — | via administradora |
+| Consejo | custo e publicidade aprovados | aprovar portal/splash (M29 só com G-ADS) | anúncio rotulado | relatório agregado | aprovar publicidade | orçamento do conjunto | apontar uso indevido |
+| Equipamento terceiro (MikroTik/UniFi) | operar hotspot/RADIUS | API do fabricante | RADIUS authorize sem expor segredo | sessões da rede | — | recebe fora da retenção de cota (D20) | via contrato |
+| Plataforma (GestiaPH) | Wi-Fi por tenant isolado | — | nenhum dado cruza copropiedad (RLS) | métricas agregadas | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M70-1 residente conecta nas áreas comuns com credencial própria. **Aceite:** credencial nunca em claro; convidado expira; revogar residente corta a sessão.
+
+- T-M70-1 cross-tenant: credencial de um conjunto não autentica em outro.
+- T-M70-2 senha de convidado expira e rotaciona; voucher individual revogável.
+- T-M70-3 RADIUS authorize nega credencial revogada/expirada.
+- T-M70-4 log MAC/IP respeita retenção e não vaza segredo NAS.
+- T-M70-5 seed es-CO: rede demo piscina/salão sem equipamento real.

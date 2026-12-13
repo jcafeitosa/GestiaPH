@@ -8,7 +8,7 @@ prioridade: P1
 
 # M53 Anti-fraude: prevenção, detecção e controle: especificação técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 40% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). 4 tabelas `fraud_*` FORCE RLS + 5 rotas + contrato; sem tela de holds/seed/enforcement ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). 4 tabelas `fraud_*` FORCE RLS + 5 rotas + contrato + tela de holds `/consejo/retenciones` (frente C, 2026-12-12: lista com resumo da avaliação no contrato, release com voto do consejo, reject com motivo; matriz §3.1/N-9); sem seed de holds (lote 12.1 bloqueado por donos de `seed/index.ts`) nem enforcement ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
@@ -68,7 +68,7 @@ Estado dos gates conforme o registro canônico `docs/programa/gates/decisoes-aut
 
 **Código atual:** existe só a fatia núcleo de M53 (§16), em `apps/api/src/modules/fraud`. Os controles de §4 fora dela (kill switch, alertas, painel, agregados, cruzamentos por agente) não existem. Ver seção 9.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 ### 3.1 Matriz (planejada)
 
@@ -113,6 +113,18 @@ Agentes com cargo, função, supervisor humano e mesmas regras e permissões de 
 | `agente-cruzamento-gobierno` | `admin_ph` de leitura (planejado) | assembleias, cobranças, cotas, prestação de contas (tenant) | alerta do tenant | abrir alerta | bloqueio de emissão de cobrança sem ata (RN-9) | sanção; destituição; convocatória |
 | `agente-cruzamento-rh` | `supervisor` (planejado) | folha, contrato, registro de atividade (tenant; sem biometria) | alerta do tenant | abrir alerta | — | qualquer ação sobre pessoa |
 | `agente-conocimiento` | `auditor` (planejado) | global (tipologias, regras, casos, agregados); tenant apenas da sessão | proposta ao global; nada publicado | consultar; propor | publicação (D-KB-1, D-KB-2) | publicar caso público; escrita no global |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | cota protegida de fraude | ver resultado de controle publicado | denunciar com boa-fé | publicado | assembleia | cota (D20) | PQRS/SAC |
+| Admin_ph | operar sem suspeita | dupla aprovação, holds com motivo | segregação: cadastro de fornecedor ≠ pagamento | alertas do conjunto | executar com dupla aprovação | — | via consejo |
+| Consejo | fiscalização antifraude | ver holds e cruzamentos agregados | declarar conflito (M34) | agregado e holds | liberar hold relevante | — | apontar controle burlado |
+| Administradora | carteira sem fraude sistêmica | agregado por conjunto | não misturar dado entre conjuntos | portfólio agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Colaborador/proveedor sinalizado | devido processo | ser ouvido antes de sanção | cooperar com auditoria | próprio caso | responder | — | contestação; nenhuma sanção automática |
+| Agente de monitoramento | cruzar fonte com módulo dono | alertar e propor hold | nunca debitar/sancionar sozinho | fonte atribuída | alertar humano | — | humano decide |
+| Plataforma (GestiaPH) | enforcement ligado com tela e seed | — | FORCE RLS; log sem PII desnecessária | métricas de fraude | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -579,6 +591,24 @@ Estado: a fatia núcleo existe em `apps/api/src/modules/fraud` (regras puras, po
 - **N-15 Retenção e anonimização [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].** Retenção e anonimização dos registros de M53 (`fraud_assessment`, `fraud_hold`, `fraud_audit_event`, `fraud_council_consumption`) pertencem ao titular dos dados (data owner da copropriedade), não a este módulo. A regra é provisória até a revisão jurídica. O gatilho append-only (N-12) não muda nesta fatia: nenhuma purga ou anonimização é feita aqui, e os prazos por tipo de registro seguem pendentes.
 - **N-16 Consumo do voto do consejo (em 0096).** A liberação grava `fraud_council_consumption` na mesma transação da troca de estado para `released`. Sua chave única (copropriedade, votação) recusa um segundo consumo da mesma votação, sem depender só do índice de `fraud_hold`. Se a troca de estado falhar, o consumo é desfeito e a votação continua não consumida. Um trigger em `fraud_hold` (`fraud_hold_guard`) recusa `released` sem a linha de consumo correspondente; o trigger e a inserção foram acrescentados após o parecer do crítico.
 
+Tela de holds (frente C, 2026-12-12): `/consejo/retenciones` consome `GET /v1/fraud/holds` (resumo da avaliação embutido no contrato `fraudHoldSchema.assessment`: ato, sujeito, valor, regras que retiveram e avaliação de risco), libera com o `council_approval_id` já aberto (voto em `/consejo/aprobaciones`, RN-12) e rejeita com motivo; papéis espelham `policy.ts` (N-9) com testes de lógica em `apps/web/src/features/antifraude/logic.test.ts`. Seed de holds segue no lote 12.1 (um dono por arquivo: `seed/index.ts` com #729/#760 abertos).
+
 Lacunas desta fatia (não entram no núcleo): kill switch (§4.4, RN-14); painel do proprietário e resumo para assembleia (§4.6); base compartilhada e agregados (§5A); cruzamentos por agente (§4.3, M53-5); papel de agente (D-9), portanto `human_only_action` ainda não é alcançável; registro de dispositivo e de rede (hoje informados pelo chamador); verificação de fornecedor (D-10); paginação de `GET /v1/fraud/holds` (limite de 100).
 
 Integração pendente: adaptador real da IA (F6, `claude/m19-ia-pr1`, `apps/api/src/modules/ai/service.ts`, `runDecisionSupport`); consumo do M36 (F4): abrir votação com `module_ref M53`, que hoje só aceita `M36`, `M32` e `M10`, e ler `governance.approval.completed.v1`; número real da migração (N-11).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/US-5 (§4.3):** cada alerta mostra regra, fonte, módulo de origem e tipologia; cruzamentos pagamento×contrato/OC, beneficiário×conflito, conta de destino×titular, relatório×extrato e folha×contrato×atividade abrem alerta ou retenção antes da liberação, com limiar como dado calibrável, nunca constante escondida.
+- [ ] **RN-1–RN-5 (T-1/T-2/T-3):** quem cadastra fornecedor não aprova OC/pagamento dele (403); conta de destino fora do cadastro retém o pagamento (`payment_hold`); alteração de banco/assinatura/e-mail bloqueia o canal novo até confirmação fora de banda por papel distinto; beneficiário vinculado e pagamento sem contrato/OC ativa são bloqueados para revisão humana.
+- [ ] **RN-6/RN-7/RN-9 (T-4/T-11/T-14):** reverso/anulação exigem motivo e papel distinto do emissor; movimento em espécie ou cheque ao portador é bloqueado; cobrança/contrato acima da alçada sem ata tem a emissão bloqueada.
+- [ ] **US-2/RN-11–RN-14 (T-5/T-6):** nenhum papel — humano ou agente — aprova, libera ou concilia a etapa que criou; agente propõe retenção, mas liberação, sanção, denúncia e destituição são humanas com dupla aprovação (`presidente_consejo`/consejo via `AP`), e kill switch por módulo/tenant para os agentes daquele tenant sem apagar o gravado nem parar os demais.
+- [ ] **US-8/RN-28 (T-17):** todo ato sensível é avaliado caso a caso antes de produzir efeito e fica `pending`; risco acima do limiar retém o ato, abre votação do consejo em M36 (`BOARD_MAJORITY`), notifica todos os membros, exclui do voto quem tem vínculo com o ato e, sem quórum no prazo, mantém retido (fail-closed) — liberação só após `governance.approval.completed.v1` aprovado.
+- [ ] **RN-29 (T-18):** a avaliação preventiva por agente de IA só retém e abre o `ApprovalRequest` — nunca libera, aprova ou reverte (403 `human_only_action`); falha, timeout, cota de IA excedida, kill switch ou resposta inválida mantêm o ato retido e o encaminham ao consejo, com `AiRun`/`ToolCall`/justificativa append-only.
+- [ ] **US-3/US-4/US-7, RN-16–RN-19 (T-9/T-10):** toda regra, alerta, retenção, liberação e kill switch grava `audit_log` com `prev_hash`, append-only no banco (`UPDATE`/`DELETE` negados); `revisor_fiscal` e consejo exportam a trilha, e painel do `copropietario`/resumo de assembleia mostram só estado, contagem e tipologia — sem nome de fornecedor, residente ou funcionário nem valor de caso, com disclaimer aprovado por Legal.
+- [ ] **US-6/RN-20–RN-27 (T-7/T-8/T-15/T-16):** agregado global só é publicado com k ≥ 5 tenants e n ≥ 10 transações, sem min/max/valor único, sem `tax_id` nem hash de fornecedor, com atraso mínimo e limite de consultas (429); agente de conhecimento consulta e propõe, mas escrever no global ou publicar caso é humano (403 para o agente).
+- [ ] **Cross-role (T-13/RN-15):** `admin_ph`/`director`/`accountant`/`revisor_fiscal`/consejo veem alertas do tenant conforme a matriz, `copropietario` só o painel agregado da própria unidade, `staff`/`porteria` não veem alertas, regra de controle é criada por `director` e aprovada por consejo/revisor, e alerta é roteado a papel distinto do alvo da regra — nunca a quem gerou o fato.
+- [ ] **RLS regra C (RN-25/T-12):** tabelas do tenant nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`), isoladas por `coproperty_id`/`management_company_id`; agente de cruzamento do tenant A não lê dado do tenant B (404) e tabelas globais não carregam `coproperty_id` nem FK para tenant.
+- [ ] **Seed demo es-CO:** conjunto colombiano fictício com holds semeados — troca de conta bancária de proveedor, pagamento sem orden de compra, movimiento en efectivo e ato aguardando votação do consejo — painel agregado sem nomes/valores e usuários `admin_ph`, `accountant`, `revisor_fiscal` e `presidente_consejo` com textos em es-CO, sem caso real.
+
+> **Nota D20/D21/D6:** a cota do residente protegida pelo controle é cargo do condomínio e nenhum hold debita, retém cota ou sanciona automaticamente (D20) — colaborador/proveedor sinalizado tem devido processo e contestação antes de qualquer sanção; denúncia do residente e contestação entram pelo SAC, canal único (D21), com saída registrada e voz transcrita com áudio vinculado; aviso por WhatsApp ao consejo sobre hold só via Baileys pela abstração do M74, número da administradora e opt-in (D6), nunca pela API oficial e sem nome, valor ou detalhe do caso na mensagem.

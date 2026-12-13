@@ -50,7 +50,7 @@ Premissa de tenant: `coproperty_id` é o limite de dados. A Parte C pertence ao 
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_code`, `jurisdiction_rule`, parâmetros de umbral | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
 | Dependências de dado | M13, M35, M36, M10, M8, M24 com estado `spec-only` ou `fixture` | paquete de rendición e checklist de publicação | seção 9 |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19`. `COUNCIL_SHELL_ROLES` em `apps/api/src/auth/roles.ts:25-30` (`presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`). `FISCAL_OVERSIGHT_ROLES` inclui `revisor_fiscal` e `accountant`.
 
@@ -75,6 +75,18 @@ Matriz planejada (C = criar; E = editar; V = ver; P = publicar após M36 `comple
 | `porteria`, `staff` | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso |
 
 Regras: publicação e adjudicação exigem M36 `completado` (seção 4). `admin_ph` não aprova nem assina a própria rendición. Residente nunca vê borrador, pendiente ou observada.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | saber onde a cota foi parar | portal de transparência no nível aprovado | — | rendición publicada | assembleia: aprovar contas | cota por coeficiente (D20) | PQRS/SAC e assembleia |
+| Admin_ph | prestar contas sem retrabalho | gerar paquetes T-A/T-C, abrir cotização/licitação | sobre cerrado, matriz ponderada, conflito de interesse declarado | tudo do conjunto | abrir processo | — | — |
+| Consejo | fiscalização e adjudicação justa | aprovar nível de transparência e adjudicação | parâmetros UM por acta, não constante de código | paquetes e propostas | adjudicação | — | apontar conflito de interesse |
+| Administradora | provar gestão (Parte C) | rendición T-C ao conjunto | só com `management_company_id` ativo; sem expor outra copropiedad | Parte C própria | — | assinatura (M60) | via SAC/contrato |
+| Proveedor licitante | processo justo | enviar propuesta (M43), ver resultado | sobre cerrado até abertura | próprio processo | propor | recebe fora da retenção de cota (D20) | impugnar adjudicação |
+| Contador/revisor fiscal | números reconciliados | leitura dos paquetes | contabilidade em M13/M35, não aqui | leitura | — | honorário fora do app (D20) | via consejo |
+| Plataforma (GestiaPH) | transparência rastreável | — | sem subasta inversa/e-procurement nesta spec | métricas de rendición | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -119,8 +131,8 @@ Fonte: [analise-receitas-condominio](../../archive/2026-12/programa/analise-rece
 - R3 (locação de bens comuns a terceiros: locais, antenas, terraço, depósitos) é só menção hoje: M32 deve «anexar ingresos arriendo locales comunes» ([modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 40). O contrato é de M22/M16; GestiaPH não substitui o contrato ([mesma fonte](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 49).
 - RN-R1: receita de locação de terceiro entra no paquete (T-A-MEN e T-A-TRI, bloco «ingresos por locación de bienes comunes») só com `contract_id` de contrato vigente. Lançamento sem contrato vigente responde 422.
 - RN-R2: valor, reajuste e cobrança do aluguel ficam fora de M32 (ledger de M8 e M13). M32 não duplica o lançamento.
-- RN-R3: destino da receita (fundo ordinário, caixa geral ou rateio) e limites de multas e juros são D-10 e Q-6 a Q-8. Até D-10 aceita, o destino não aparece como regra fixa; é `jurisdiction_rule` com `source_ref` pendente.
-- RN-R4: comissão de marketplace e de mídia (D-11) não aparece na prestação de contas nem no portal até D-11 aceita. Quando aparecer, tem bloco próprio com origem (condomínio ou GestiaPH).
+- RN-R3: destino da receita extra (D24, 2026-12-13; fecha a parte de destino de D-10): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos; split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado); o paquete mostra esse destino por `destination_rule_key`. Limites de multas e juros seguem Q-7/Q-8 `[PENDENTE-ASESOR]`; multas/juros não são receita extra orçada.
+- RN-R4: comissão de marketplace e de mídia (D-11) não aparece na prestação de contas nem no portal até D-11 aceita. Quando aparecer, tem bloco próprio com origem (condomínio ou GestiaPH) e, por D22/D23 (2026-12-13), só como fatura declarada plataforma→fornecedor (B2B): nunca retenção oculta sobre pagamento/CxP do condomínio nem sobre serviço ao residente; rebate de fornecedor, se houver, é declarado no mesmo bloco, nunca retenção oculta.
 - Contrato de locação de bem comum (forma, registro, prazos): Q-9.
 - Fora deste anexo: R2 (vagas, sem módulo), R5 (rendimentos de fundos, D-R5), R6 e R7 (multas e juros, cobertos por D-10 e Q-7), R8 (fundos).
 
@@ -193,7 +205,7 @@ Estado real: nenhuma tabela de rendición, licitação, oferta ou avaliação (s
 | `contract_id` | uuid (M22/M16) | sim (obrigatório para `locacion_tercero`) | não | — |
 | `amount_minor` | bigint | não | não | — |
 | `currency_code` | char(3) | não | não | — |
-| `destination_rule_key` | text (`jurisdiction_rule`, D-10) | sim | não | — |
+| `destination_rule_key` | text (`jurisdiction_rule`, D-10) | sim | não | padrão FINV/`inversion` (D24, 2026-12-13); outro destino/split só com ata de assembleia (RN-R3) |
 | `period_id` | uuid fk `accountability_period` | sim | não | — |
 
 Consumidos, não criados aqui: `country_pack` e `jurisdiction_rule` ([multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3–4); `approval_thresholds` de M24 (D-6).
@@ -326,7 +338,7 @@ Decisões (D-n):
 - D-7: Papel de membro de comissão de licitação. Não existe em `roles.ts`. Estado: `pendente CEO` + CTO.
 - D-8: Subdomínios `accountability` e `procurement` no mesmo módulo M32. Estado: `aceita` (debate CPO, linha 20; acta de cierre, Parte C).
 - D-9: Subasta inversa e e-procurement (GAP-17) fora de M32; fase P2+ conforme debate CPO. Estado: `aceita` (debate CPO, linha 20).
-- D-10: Destino da receita de locação de bem comum e de multas: fundo ordinário, caixa geral ou rateio; limites legais (D-R2). Estado: `pendente asesor` (Ley 675) + CFO.
+- D-10: Destino da receita de locação de bem comum e de multas; limites legais (D-R2). Estado: destino `decidido` (D24, Julio, 2026-12-13): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado de imprevistos, split só com ata, sem redução direta da cuota (RN-R3); limites de multas/juros seguem `pendente asesor` (Q-7/Q-8).
 - D-11: Comissão de marketplace e de mídia: parte do condomínio ou só GestiaPH; como aparece na prestação de contas (D-R3). Estado: `pendente CEO` + CFO + CCO.
 - D-12: Nome de adjudicatário pessoa natural no portal `ampliado`. Estado: `pendente asesor` + DP (Ley 1581, Q-10).
 - D-13: vagas de garagem (R2) e rendimentos de fundos (R5 e R8) sem módulo no sistema. Dono: CEO + CFO. Estado: `pendente CEO`.
@@ -350,7 +362,7 @@ Conflitos de fonte (sem escolha silenciosa): D-1, D-2, D-4, D-5 e D-6.
 | Q-3 | Obra estructural: quando exige asamblea, conforme reglamento (plantillas, linha 40). | Asesor legal CO | antes de GA |
 | Q-4 | Prazo de retenção de rendición, licitación e avaliações. | Asesor legal CO | antes de E4 |
 | Q-5 | Copy e disclaimer do portal: o dictamen é «válido para piloto» ou vinculante? ([matriz](../../product/matriz-portal-transparencia-m32.md), linhas 60–62). | Legal externo | antes do piloto |
-| Q-6 | Fundo ordinário e cota: receitas de bens e zonas comuns entram no fundo e podem reduzir a cota? (análise, pergunta 1). | Asesor legal CO | antes de D-10 |
+| Q-6 | Fundo ordinário e cota: receitas de bens e zonas comuns entram no fundo e podem reduzir a cota? (análise, pergunta 1). — respondida no desenho por D24 (2026-12-13): padrão 100% FINV, sem redução direta da cuota (só via presupuesto aprovado), split só com ata. | Asesor legal CO p/ validade Ley 675 | D-10 (destino) decidida D24 |
 | Q-7 | Limites de juros de mora e multas por reglamento, e forma de cálculo (análise, pergunta 2). | Asesor legal CO | antes de D-10 |
 | Q-8 | Aplicação de excedentes e rendimentos de fundos de reserva (análise, pergunta 3). | Asesor legal CO + CFO | antes de D-10 |
 | Q-9 | Contrato de locação de bem comum: forma, registro e prazos (análise, pergunta 4). | Asesor legal CO | antes de R3 |

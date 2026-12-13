@@ -49,7 +49,7 @@ Não entra:
 | M34 | Export auditor de trilha de votação | planejado | Consome eventos de auditoria | [M34](M34-compliance.md) |
 | Núcleo multi-país | `jurisdiction_rule` como dado; sem constante de país no código | proposta | Requisito de M10-1 | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis de `apps/api/src/auth/roles.ts:6-19` e RBAC de [personas-consejo-roles-rbac](../../product/personas-consejo-roles-rbac.md). Legenda: ✔ permitido; ✖ negado; ✔ própria unidade (copropietario vota só pela sua unidade e pessoa).
 
@@ -69,6 +69,20 @@ Regras:
 - `admin_ph` não substitui consejo em voto e não recebe voto por delegação (personas-consejo-roles-rbac l.37). Pode operar cadastro e presença, sem voto.
 - Quem vota é copropietario habilitado (product doc). A matriz de personas marca `R*` para consejo votar M10 (personas l.44). Conflito: D-3.
 - Apoderado vota só com poder vigente em M16 (Q-5).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Copropietario habilitado | decidir o destino do conjunto | convocatória no prazo, votar pela própria unidad, resultado após fechamento | quórum e coeficiente (Ley 675) | pauta, presença própria, resultado | voto simples/calificada | cota aprovada em asamblea (M8) | impugnação conforme lei `[PENDENTE-ASESOR]` |
+| Apoderado | representar copropietario | votar só com poder vigente em M16 | poder válido e registrado | item em votação | voto delegado | — | via copropietario |
+| Residente não votante | acompanhar decisões | presença sem voto | não votar por unidade alheia | pauta | — | cota se contrato obriga | PQRS/SAC |
+| Presidente/secretario consejo | asamblea válida e acta fiel | criar, convocar, fechar item, gerar acta a firma | prazo de convocatória de `jurisdiction_rule` | presença, quórum, resultado | condução e fechamento | — | — |
+| Consejo (consejero/tesorero) | fiscalização do ato | presença, quórum, resultado; voto própria unidad | não substituir copropietario | resultado | voto próprio | — | apontar vício de quórum |
+| Admin_ph | operar cadastro/presença | criar assembleia, registrar presença | nunca votar nem receber delegação | cadastro e resultado | operação | — | — |
+| Revisor_fiscal | trilha íntegra | resultado e export de trilha (D-3 pendente) | parecer independente | resultado/trilha | parecer | honorários fora do app (D20) | apontar irregularidade |
+| Administradora | asamblea sem nulidade | acompanhar carteira | convocatória via M6/SAC (D21) | agregado | — | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | voto por coeficiente auditável | — | nenhum voto automático por agente | métricas de quórum | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -333,6 +347,19 @@ Máximo 5.
 - Pagamento e cobrança de multa de assembleia, M8/M9 (D-15).
 - Hardware de presença, M12 (D-16).
 - Outras jurisdições além de CO (D-17).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-7): pessoa de outro `coproperty_id` não lê assembleia, presença, voto nem acta; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em assembleias/itens/presenças/votos/resultados.
+- [ ] Cross-role 403: residente não votante não vota nem cadastra assembleia; só secretario/presidente conduzem (US-1/US-2/US-7) e papéis sem função recebem 403 `forbidden_role` (apoderado sem poder vigente em M16 → 403 `power_not_valid`, RN-6/T-9).
+- [ ] US-1/RN-1/RN-2: `type`/`modality` fora do enum são recusados; `scheduled_at` em `America/Bogota` gravado em `timestamptz`.
+- [ ] US-2/RN-3/RN-4/T-1: convocatória antes do plazo mínimo de `jurisdiction_rule` é recusada; envio via M6 emite `governance.assembly.convened.v1` (WhatsApp só Baileys não oficial D6 via M74, nunca oficial).
+- [ ] US-3/RN-5: uma presença por `(assembly_id, unit_id)`; duplicada é recusada sem sobrescrever a primeira.
+- [ ] US-4/RN-8/RN-9/RN-10/T-2: quórum soma coeficientes das unidades presentes, grava `assembly_quorum_check` append-only e só `quorum_met=true` libera votação; insuficiente → `suspended`.
+- [ ] US-5/RN-11/RN-12/RN-13/T-3,T-4,T-5: um voto por `(item, person)` (repetição 409), voto fora de `voting` recusado e snapshot de coeficiente imune a mudança posterior em M1; evento de voto sem `choice` (T-8).
+- [ ] US-6/RN-15/RN-16: resultado congelado por item após fecho; nenhuma decisão de estatuto é derivada de encuesta M17.
+- [ ] US-7/RN-17/RN-19/T-6,T-10: acta só gera com quórum e itens fechados (senão 422 `quorum_not_met`), com disclaimer aprovado; envio à firma M36 duplicado → 409 `already_sent`.
+- [ ] Seed demo es-CO: assembleia ordinaria híbrida de conjunto fictício em Cali com pauta (presupuesto, cuota extraordinaria), presenças por coeficiente somando quórum, um apoderado com poder M16 e acta em rascunho; contestação via SAC (D21) e docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 

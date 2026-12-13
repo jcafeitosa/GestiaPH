@@ -28,7 +28,7 @@ Entra (planejado):
 
 Exclusões do sistema (detalhe e D-n na seção 14):
 - Redes programáticas, RTB/OpenRTB, SSP, DSP, pixels de remarketing e ad server de terceiros em produção (RN-10; seção 14).
-- Cobrança online de campanha: só entra com adaptador de pagamento da jurisdição (M9; ADR-002; ver seção 8).
+- Cobrança/checkout de anunciante no app (D20): o fee é faturado fora do app, sem retenção nem desconto da cota; o M29 registra campanha, aprovação e fee devido, sem rota de pagamento do anunciante.
 - Campanhas de M20 que não sejam patrocinadas (`mídia indoor editorial`) e vitrine/diretório sem patrocínio (M20, M27, M28).
 - Marketplace de ofertas de parceiros (M30) como produto; M29 só fornece a campanha paga que M30 consome.
 
@@ -43,12 +43,12 @@ Premissa de tenant: `coproperty_id` é o limite de dados. Visão de portfólio d
 | G-LEGAL-MKT ampliado | `abierto` (l.82, l.104: cobre patrocínio e menores). `en progreso` em l.27 e l.129 sem dossiê datado (D-O3(2)). Conflito: D-3 | Textos de campanha, rótulo, menores em zonas comuns | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.82, l.104; [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) l.214 (rascunho, mapa M29–M30 sem G-LEGAL-MKT) |
 | G-LEGAL-MSA | `abierto` (l.28) | Contrato de anunciante externo (D-8) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.28 |
 | G-TENANT | `abierto` (l.80, l.327). `en progreso` em l.25 sem dossiê datado (D-O3(2)) | Toda tabela com `coproperty_id`; RLS fail-closed | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md); [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-PAY | `en progreso` (l.32); `abierto` (l.87) | Cobrança de campanha (fee) | [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md); [M9](M9-pagos-en-linea.md) |
+| G-PAY | não se aplica ao fee de anunciante (D20) | Faturamento externo do fee, sem checkout no app nem retenção da cota | [decisões D20](../../product/decisoes.md) |
 | G-COMPLIANCE-AUDIT | `en progreso` (l.79) | Log append-only de aprovação e de mudança de regra | [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) (M34) |
 | Pacote de país CO | `pendente CEO` (D-J1 de multi-país) | `jurisdiction_rule` de categorias restritas e rotulagem | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | Criterio fiscal de receita M29 | Sem decisão (cluster O12; CCO-8) | Fee de serviço, comissão, cobrança | [cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md); [analise-receitas](../../archive/2026-12/programa/analise-receitas-condominio.md) |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis do produto: anunciante (conjunto ou externo, D-8), admin PH, consejo, director de administradora, staff GestiaPH, residente. O RBAC atual não tem papel de campanha (seção 9).
 
@@ -65,6 +65,17 @@ Papéis do produto: anunciante (conjunto ou externo, D-8), admin PH, consejo, di
 | Ver anúncio com rótulo | ✔ | ✔ | ✔ | ✔ | ✖ | ✔ |
 
 Regras de acesso: toda leitura e escrita filtra por `coproperty_id` (RLS fail-closed, `apps/api/src/tenant/rls.ts:11–45`). Acesso cruzado entre conjuntos responde 403.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | anúncio identificado, sem ruído | ver só com rótulo de patrocinado, opt-out quando aplicável | — | anúncio rotulado | opt-out | — (receita ao Fondo de inversión y mejoras) | denúncia/SAC |
+| Anunciante | alcance no conjunto | criar campanha em `Borrador`, relatório agregado próprio | criativo lícito, categoria permitida | próprias campanhas | enviar p/ aprovação | fee faturado fora do app; nunca retenção/desconto da cota (D20) | rejeição via SAC |
+| Admin_ph | receita sem poluir comunicação | aprovar/rejeitar/pausar com log M34 | aprovação escrita registrada; limite de impressões | campanhas do conjunto | aprovação local | — | — |
+| Consejo | receita extra transparente | aprovar quando a política exigir, relatório | destino da receita em acta | relatório agregado | política de ads | — | apontar campanha inadequada |
+| Administradora/director | agregado da carteira sem misturar conjuntos | relatório por conjunto | não criar em nome do conjunto sem D-8 | agregado | portfólio (D-8) | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | ads sem rede programática | fee declarado | sem RTB/pixel de terceiros; categoria restrita como dado de jurisdição | métricas agregadas | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -89,12 +100,12 @@ Regras de negócio:
 - RN-10: entrega programática (SSP, DSP, RTB, OpenRTB, pixels de remarketing) bloqueada. Desbloqueio só por ata do CEO + G-ADS + parecer jurídico. Fonte: produto (exclusões); [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) (exclusões); [M20](M20-medios-indoor.md) RN-1.
 - RN-11: remarketing cross-conjunto: o produto exige consentimento explícito; a Capa C proíbe (rótulo de fonte "na v1"). Conflito: D-7.
 - RN-12: relatório agregado por `campaign_id`, superfície e data, sem `resident_id`, sem PII e sem export de dados individuais. Fonte: [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) rodada 5 (agregados em DB-B); spec original (sem PII em relatório).
-- RN-13: fee de serviço (percentual ou fixo) e comissão são parâmetros de configuração do CFO. Não há CPM público antes de o custo de suporte e o parecer legal estarem cobertos. Fonte: [modulo-plataforma-publicidad-ads](../../product/modulo-plataforma-publicidad-ads.md) (monetização; "No publicar CPM públicos"). Valores: Q-5.
+- RN-13: fee de serviço (percentual ou fixo) e comissão são parâmetros de configuração do CFO, estreitados por D22/D23 (2026-12-13): comissão só como fatura declarada plataforma→fornecedor/anunciante (B2B), nunca retenção/split sobre pagamento/CxP do condomínio nem sobre serviço ao residente (D20). D24 não fecha D-5: a receita de ads/comissão é da GestiaPH; se D-5 destinar parte ao conjunto, essa parte cai 100% no Fondo de inversión y mejoras (FINV), salvo ata de assembleia. Não há CPM público antes de o custo de suporte e o parecer legal estarem cobertos. Fonte: [modulo-plataforma-publicidad-ads](../../product/modulo-plataforma-publicidad-ads.md) (monetização; "No publicar CPM públicos"). Valores: Q-5. O fee é faturado fora do app, sem checkout do anunciante nem retenção da cota (D20).
 - RN-14: cuotas de administração e mora nunca compartilham tela de pagamento com banner comercial. Fonte: produto (Límites).
 - RN-15: slot patrocinado em M20 respeita o limite de 1 slot patrocinado a cada 10 peças editoriais (rótulo de fonte "v1", M20 RN-3; D-4 de M20; Q-1 de M20). Fonte: [M20](M20-medios-indoor.md) RN-3.
 - RN-16: valores monetários são inteiros na menor unidade da moeda do pacote de país (CO: COP), sem `float`. Fonte: [M20](M20-medios-indoor.md) RN-11; [M8](M8-cartera.md) RN-9.
 - RN-17: categoria de anúncio restrita é registro de `restricted_category_rule` (dado por `country_code`), não constante de código. Lista e norma: [PENDENTE-ASESOR] (Q-2).
-- RN-18: anunciante externo só tem portal após contrato no M22 e pagamento; sem contrato, sem acesso. Fonte: produto (Roles); depende de D-8 e G-LEGAL-MSA.
+- RN-18: anunciante externo só tem portal após contrato no M22 e faturamento externo do fee (D20; sem checkout no app nem retenção da cota); sem contrato, sem acesso. Fonte: produto (Roles); depende de D-8 e G-LEGAL-MSA.
 
 ## 5. Modelo de dados
 
@@ -219,7 +230,7 @@ Tabela `campaign_resident_frequency` (não criada até Q-4/D-11): `resident_id` 
 
 ## 6. API
 
-Planejada; nenhuma rota existe (seção 9). Escritas que geram cobrança exigem `Idempotency-Key` (criação e aprovação de campanha com fee). Erros comuns: 401, 403 (papel ou `forbidden_coproperty`), 404, 409 (estado inválido), 422 (categoria restrita, segmentação sensível, datas inválidas).
+Planejada; nenhuma rota existe (seção 9). Escritas que geram fee faturável fora do app (D20) exigem `Idempotency-Key` (criação e aprovação de campanha com fee); não existe rota de checkout/cobrança do anunciante. Erros comuns: 401, 403 (papel ou `forbidden_coproperty`), 404, 409 (estado inválido), 422 (categoria restrita, segmentação sensível, datas inválidas).
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -240,7 +251,7 @@ Planejados; publicados pelo outbox (ADR-020, [ADR-020](../../architecture/adr/AD
 | Evento | Produtor | Consumidores | Quando |
 | --- | --- | --- | --- |
 | `ads.campaign.submitted.v1` | M29 | M34 (auditoria) | Campanha enviada à aprovação |
-| `ads.campaign.approved.v1` | M29 | M34, M9 (cobrança se houver fee) | Aprovação registrada |
+| `ads.campaign.approved.v1` | M29 | M34, faturamento externo do fee (D20; sem M9/checkout no app) | Aprovação registrada |
 | `ads.campaign.rejected.v1` | M29 | M34 | Rejeição registrada |
 | `ads.campaign.activated.v1` | M29 | M20, M27, M28, M30, M6 | Campanha entra em `active` |
 | `ads.campaign.paused.v1` / `finished.v1` | M29 | M20, M27, M28, M30, M6 | Saída de entrega |
@@ -262,7 +273,7 @@ Moeda: COP em inteiro na menor unidade (RN-16). Nenhum valor em `float`.
 
 Limites: `impression_cap` > 0; no máximo 10 campanhas ativas por conjunto (proposta de engenharia; valor a validar pelo CFO, Q-5).
 
-Pagamento: cobrança de fee passa pelo adaptador de pagamento da jurisdição (`PaymentProvider`, ver [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) e [M9](M9-pagos-en-linea.md)). M29 não cobra diretamente.
+Pagamento (D20): o fee do anunciante é faturado fora do app, sem checkout no app, sem adaptador de pagamento acionado pelo M29 e sem retenção nem desconto da cota do residente/conjunto. O M29 só registra o fee devido (inteiro, RN-16) para o faturamento externo.
 
 Jurisdição:
 - CO (específico): Habeas Data (Ley 1581), regime de condomínio (Ley 675), publicidade enganosa (SIC; norma exata [PENDENTE-ASESOR], Q-6), categorias restritas (Q-2), tratamento de menores (Q-3).
@@ -329,17 +340,17 @@ Decisões (D-n):
 | D-2 | Escopo de GA do G-ADS: "M29–M30" (l.68, l.121) ou "M29; patrocinio M6/M28/M30" (l.94, l.341). | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): escopo do G-ADS limitado ao M29; patrocínios de M6, M28 e M30 com gate próprio: escopo mínimo por gate |
 | D-3 | G-LEGAL-MKT ampliado é pré-requisito de G-ADS (critico l.104). O mapa de debate-legal l.214 (rascunho) não o inclui. Vale a regra mais restritiva (D-O3(5)): pré-requisito mantido. Parecer jurídico `[PENDENTE-ASESOR]` Q-1 (a). | critico l.104; debate-legal l.214 (draft); cluster O6 | `aceita` (mais restritivo) + `pendente asesor` |
 | D-4 | Ola de M29: "Ola 5+" ([modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) l.41, produto) prevalece sobre "Ola 5" ([debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.285, rascunho), D-O3(3). | produto l.41; debate-cco l.285 | `aceita` (produto) |
-| D-5 | Destino da comissão: 100 % GestiaPH (produto) ou parte ao conjunto (CCO R5, D-R3 de [analise-receitas](../../archive/2026-12/programa/analise-receitas-condominio.md)). Consulta ao asesor sobre destino de receita sob Ley 675 (Q-7). | produto; debate-cco; analise-receitas D-R2, D-R3 | `pendente CEO` + CFO; parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: receita de bem comum físico é da copropiedad ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m29-d-5-destino-da-comissão-parte-jurídica-q-7)) |
+| D-5 | Destino da comissão: 100 % GestiaPH (produto) ou parte ao conjunto (CCO R5, D-R3 de [analise-receitas](../../archive/2026-12/programa/analise-receitas-condominio.md)). Consulta ao asesor sobre destino de receita sob Ley 675 (Q-7). | produto; debate-cco; analise-receitas D-R2, D-R3 | `pendente CEO` + CFO; parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: receita de bem comum físico é da copropiedad ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m29-d-5-destino-da-comissão-parte-jurídica-q-7))  D22/D23 (2026-12-13) estreitam a forma: só fatura declarada plataforma→fornecedor (B2B), sem retenção/split sobre pagamento do condomínio e nunca sobre serviço ao residente. D24 (2026-12-13) não fecha D-5 (receita da GestiaPH); parte do conjunto, se houver, 100% FINV salvo ata de assembleia. |
 | D-6 | Ad server: a regra de G-ADS diz "sem ad server em produção" (rótulo "na v1", l.94); o produto prevê "servidor de ads propio". Definir se servidor próprio entra no sistema. | critico l.94; produto | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): sem servidor de anúncios na v1; entrega de campanha via M20 e M6: a regra do G-ADS proíbe ad server em produção na v1 |
 | D-7 | Remarketing: produto permite com consentimento explícito; Capa C e cluster proíbem cross-tenant (RN-11). | produto; [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): remarketing fora da v1: privacidade e consentimento; retomar com gate próprio |
-| D-8 | Anunciante: conjunto ou administradora em nome do conjunto (spec original) ou anunciante externo com portal após M22 e pagamento (produto). Define RN-18 e G-LEGAL-MSA. | produto (Roles); [M22](M22-gestion-juridica.md) | `pendente CEO` |
+| D-8 | Anunciante: conjunto ou administradora em nome do conjunto (spec original) ou anunciante externo com portal após M22 e faturamento externo do fee (D20) (produto). Define RN-18 e G-LEGAL-MSA. | produto (Roles); [M22](M22-gestion-juridica.md) | `pendente CEO` |
 | D-9 | Texto do rótulo: "Patrocinio" (R-CCO-3, M28, M6) ou "Contenido patrocinado" / "Patrocinado" (produto). Fixar um texto e validar com o asesor. | debate-cco; produto; [M28](M28-directorio-administradoras.md) l.39 | `pendente asesor` |
 | D-10 | Estados de campanha: `Borrador · Pendiente aprobación · Activa · Pausada · Finalizada` (produto). A spec original tinha "programación" como estado; passa a ser janela de datas. | produto | `aceita` (produto) |
 | D-11 | Limite de frequência por residente: valor e base legal. Depende de Q-4. | produto ("Técnico post gate 4") | `pendente asesor` |
 | D-12 | Relatório de receita de M29 em M32/M35: opcional (produto) ou obrigatório em DB-B (CCO R5). | produto; debate-cco rodada 5 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): relatório de receita obrigatório em DB-B, conforme o CCO: decisão do CCO já registrada |
 | D-13 | Redes programáticas, RTB, OpenRTB, SSP, DSP e pixels de remarketing: fora do sistema até ata do CEO, G-ADS e parecer jurídico (RN-10). | M29 RN-10; produto (exclusões); ecossistema (exclusões) | `pendente CEO` + asesor CO |
 | D-14 | Mídia indoor editorial e slots de M20; vitrine e diretório (M27, M28): donos próprios; M29 só fornece campanha paga e destaque pago. | M20; M27; M28 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): mídia indoor editorial fica no M20; vitrine e diretório (M27 e M28) têm dono próprio: fronteira já definida |
-| D-15 | Cobrança online de campanha: só com adaptador de pagamento da jurisdição (M9; ADR-002). | M9; ADR-002 | `pendente CEO` + CFO |
+| D-15 | Fee de campanha faturado fora do app (D20); sem cobrança online/checkout de anunciante no app nem retenção da cota. | [decisões D20](../../product/decisoes.md) | `[DECIDIDO-CEO 2026-12-12]` (D20); critério fiscal do fee segue Q-5 |
 | D-16 | Parecer jurídico: fica com asesor CO; perguntas Q-1 a Q-7 `[PENDENTE-ASESOR]`. | seção 12 | `pendente asesor` |
 
 Objeções do Crítico (C-n):
@@ -359,7 +370,7 @@ Objeções do Crítico (C-n):
 | Q-4 | Base legal e retenção de dado de navegação in-app e de `campaign_resident_frequency` (Habeas Data, Ley 1581); o cap por residente pode existir? | Asesor legal CO + DP | antes de M29-3 |
 | Q-5 | Critério fiscal da receita de M29 (fee percentual ou fixo, comissão, valor COP, limite de campanhas ativas); quando CPM pode ser público? | CFO | antes de M29-4 |
 | Q-6 | Qual norma de publicidad enganosa (SIC) se aplica a anúncio de beneficio ao conjunto? | Asesor legal CO | antes de M29-2 |
-| Q-7 | Destino de receita de publicidade em condomínio sob Ley 675 (conjunto, administradora ou GestiaPH)? Liga a D-5. | Asesor legal CO + CFO | antes de M29-4 |
+| Q-7 | Destino de receita de publicidade em condomínio sob Ley 675 (conjunto, administradora ou GestiaPH)? Liga a D-5. D24 (2026-12-13) não fecha esta pergunta nem D-5; só fixa que eventual parte do conjunto cai 100% no FINV, salvo ata. | Asesor legal CO + CFO | antes de M29-4 |
 
 ## 13. Riscos
 
@@ -376,7 +387,7 @@ Objeções do Crítico (C-n):
 - Remarketing cross-tenant (RN-11; D-7).
 - Mídia indoor editorial e slots de M20 (M20; M29 só fornece campanha paga; D-14).
 - Vitrine e diretório como produto (M27, M28; M29 só fornece destaque pago; D-14).
-- Cobrança online sem adaptador de pagamento (M9; ADR-002; D-15).
+- Cobrança/checkout online de anunciante no app e retenção do fee da cota (D20; fee faturado fora do app, D-15).
 - Parecer jurídico (asesor CO; Q-1 a Q-7; D-16).
 
 ## 15. Backlog
@@ -386,6 +397,17 @@ Objeções do Crítico (C-n):
 | M29-1 | E6 ext. | Fixar D-1 a D-4 (donos, escopo GA, G-LEGAL-MKT ampliado, Ola) e registrar em `critico-consolidado.md`. | G-ADS, G-LEGAL-MKT |
 | M29-2 | E6 ext. | Tabelas `advertisers`, `campaigns`, `campaign_creatives`, `campaign_surfaces`, `campaign_targeting`, `campaign_approvals` com RLS por `coproperty_id` e `country_code`. | G-TENANT, G-ADS, Q-2, Q-3 |
 | M29-3 | E6 ext. | Fluxo de aprovação (RN-1, RN-2), rótulo (RN-3) e máquina de estados; `Idempotency-Key` em criação e aprovação. | G-TENANT, G-COMPLIANCE-AUDIT, D-9, D-10 |
-| M29-4 | E6 ext. | `campaign_daily_metrics` e relatório agregado (RN-12); integração com M9 se houver fee. | G-PAY, Q-5, D-12 |
+| M29-4 | E6 ext. | `campaign_daily_metrics` e relatório agregado (RN-12); registro do fee para faturamento externo (D20), sem checkout/M9. | Q-5, D-12 |
 | M29-5 | E6 ext. | Segmentação (RN-5, RN-6) e limite de impressões (RN-7, RN-8). | G-ADS, Q-2 |
 | M29-6 | E6 ext. | Flag de programática desligada e ata CEO (RN-10). | G-ADS, G-MARKETPLACE, D-6 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite só com evidência automatizada dos itens abaixo e gates G-ADS/G-LEGAL-MKT aplicáveis; nenhum critério aqui libera rede programática, remarketing cross-conjunto ou checkout de anunciante.
+
+- **US/RN/T sob medida:** US-1+RN-1/RN-2/T-1/T-2 (campanha só serve em `Activa`; aprovação escrita do `admin_ph` e acta do consejo quando a política exigir; aprovação por papel sem permissão → 403; `pending_approval` não aparece em nenhuma superfície); US-2 (anunciante cria em `Borrador` com datas, criativo e `impression_cap`, envia à aprovação e vê só o relatório agregado próprio); US-3+RN-3/T-3 (todo criativo com rótulo de patrocinado; sem `label_text` → 422); US-4 (consejo vê ativas e agregado sem depender do administrador); US-5 (director vê agregado da carteira por conjunto, sem dado de outro conjunto); US-6+RN-17/T-12 (categoria restrita lida de `restricted_category_rule` por `country_code`, sem constante de país). RN-4/T-4: `layer = patrocinio` rejeitado em aviso PQRS/mora e desligado por padrão em M6. RN-5/T-5: segmentação por saúde, religião, menores, visitantes ou mora → 422. RN-6: segmentação só conjunto/torre/rango/idioma es-CO. RN-7/RN-8/T-6: para no `impression_cap` e fora da janela `starts_on`–`ends_on` em `America/Bogota` não serve. RN-9: frequency cap por residente só com valor/base legal decididos. RN-10/T-7: programática → 403 `programmatic_disabled` sem ata CEO+G-ADS+parecer. RN-11: sem remarketing cross-conjunto na v1. RN-12/T-8: relatório agregado sem `resident_id`, sem PII e sem export individual. RN-13/RN-16/T-11: fee/comissão são parâmetro do CFO em inteiro na menor unidade COP, sem CPM público antes do critério fiscal. RN-14: banner nunca na tela de pagamento de cota/mora. RN-15: slot M20 no limite 1/10. RN-18: portal do anunciante externo só após contrato M22 e faturamento externo do fee. T-10: replay de criação com a mesma `Idempotency-Key` gera uma campanha.
+- **Cross-tenant / RLS regra C:** `advertisers`, `campaigns`, `campaign_creatives`, `campaign_surfaces`, `campaign_targeting`, `campaign_approvals` e `campaign_daily_metrics` com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-9 estendido: campanha, criativo, aprovação, métricas e relatório da copropiedade A inacessíveis a partir de B por lista, ID e relatório (403 `forbidden_coproperty`); anunciante de A não cria nem lê campanha em B; agregado de portfólio não mistura conjuntos.
+- **Cross-role (§3):** anunciante cria/edita `Borrador`, envia e lê o próprio agregado (aprovar/pausar/relatório alheio → 403); `admin_ph` aprova/rejeita/pausa com log M34; consejo aprova quando a política exigir e lê agregado; director lê agregado por conjunto sem criar em nome do conjunto sem D-8; staff GestiaPH só cadastra categoria restrita após parecer (não aprova campanha); residente só vê anúncio rotulado, com opt-out quando aplicável, sem acesso a campanha/relatório.
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com anunciante local es-CO, campanha em `Borrador`, `Pendiente aprobación`, `Activa` rotulada, `Pausada` e `Finalizada`, campanha no `impression_cap`, tentativa de segmentação por mora recusada e métricas diárias agregadas; usuários es-CO de anunciante, `admin_ph`, consejo, director, staff e residente nas duas, com o mesmo anunciante presente nas duas como registros separados.
+- **Matriz de partes testada (§3):** residente identifica patrocínio, faz opt-out e denuncia via SAC (D21: contato de saída sobre a campanha gera registro SAC); anunciante decide enviar e contesta rejeição via SAC; `admin_ph` decide aprovação local registrada; consejo decide política/destino da receita em acta; administradora vê agregado sem misturar; plataforma declara o fee, sem RTB/pixel de terceiros, e a receita extra segue o destino aprovado (Fondo de inversión y mejoras quando aplicável).
+- **D20 (resíduo corrigido):** nenhum checkout/cobrança do anunciante no app e nenhuma retenção/desconto do fee da cota — teste negativo de rota/contrato e de tela: aprovar campanha gera só o registro do fee devido para faturamento externo; nenhum evento de cobrança a M9, nenhuma tela de pagamento do anunciante e a cota do residente não muda.

@@ -108,21 +108,21 @@ Threads ativas verificadas em 2026-12-10 18:32Z: CTO, CMO, CISO, e as frentes F2
 1. **Dinheiro** sempre em unidade menor inteira (`bigint`, centavos de COP, `amount_minor`). Reverte M14 D-5 e M13 D-4. M45 e M43 migram de `numeric`. Dono: CFO e frentes.
 2. **PII fora do payload do `event_store`:** o evento leva só referência; a PII vai para tabela própria com crypto-shredding por titular. CISO e CTO implementam antes de qualquer dado real.
 3. **Purga do `retention.ts`** desligada por feature flag até a revisão jurídica do Julio. O código pode existir.
-4. **Receita da plataforma** (ads, destaque, comissão) emitida pela GestiaPH, com NIT e conta Wompi próprios, separada da copropiedad por split de pagamento. CFO detalha. A assinatura do contrato Wompi é com o Julio.
+4. **Receita da plataforma** (ads, destaque, comissão) emitida pela GestiaPH, com NIT e conta Wompi próprios, separada da copropiedad por split de pagamento. CFO detalha. A assinatura do contrato Wompi é com o Julio. **[Estreitamento parcial D22/D23, 2026-12-13:** sem retenção/split sobre pagamento/CxP do condomínio; comissão de insumo só como fatura declarada plataforma→fornecedor, declarada ao consejo, e nunca sobre serviço ao residente (ver D22/D23 abaixo). O restante do item segue vigente.**]**
 5. **G-TENANT** conta como cumprido depois do P0-1 do SRE (superusuário no `.env.example`). CTO alinha as specs.
-6. **Regra da recomendação aplicada** a todos os 41 `pendente-ceo-sem-evidencia`. Em 29 a recomendação é a da spec. Os 12 de confiança baixa foram aprovados pelo CEO com a recomendação do CPO: M4 D-10 (CTO dono técnico, contas de loja em nome do Julio, vira pedido a ele quando necessárias); M14 D-11 (metas provisórias até medir em staging); M34 D-8 (configurável por plano, padrão 1 por hora); M29 D-5 (comissão é receita da GestiaPH, sujeita à Ley 675); M29 D-12 (exigir documento do DB-B); M45 D-4 (conta do fundo da copropiedad, CFO valida); M5 D-14 (JSON e CSV, prazo conforme o jurídico); M22 D-7 (ZIP só do expediente); M53 D-KB-4 (supressão de cauda, CTO confirma); M53 D-KB-5 (90 dias provisório, CISO analisa); M27 D-3 (3 ativos, hipótese de GTM); M38 D-10 (só API). No TSV a classe passa a `decidida-ceo-spec` com a marca. As frentes espelham a marca nas specs ao fechar cada D-n.
+6. **Regra da recomendação aplicada** a todos os 41 `pendente-ceo-sem-evidencia`. Em 29 a recomendação é a da spec. Os 12 de confiança baixa foram aprovados pelo CEO com a recomendação do CPO: M4 D-10 (CTO dono técnico, contas de loja em nome do Julio, vira pedido a ele quando necessárias); M14 D-11 (metas provisórias até medir em staging); M34 D-8 (configurável por plano, padrão 1 por hora); M29 D-5 (comissão é receita da GestiaPH, sujeita à Ley 675 — **estreitado por D22/D23, 2026-12-13:** sem retenção/split sobre pagamento/CxP do condomínio, comissão só fatura declarada plataforma→fornecedor, nunca sobre serviço ao residente); M29 D-12 (exigir documento do DB-B); M45 D-4 (conta do fundo da copropiedad, CFO valida); M5 D-14 (JSON e CSV, prazo conforme o jurídico); M22 D-7 (ZIP só do expediente); M53 D-KB-4 (supressão de cauda, CTO confirma); M53 D-KB-5 (90 dias provisório, CISO analisa); M27 D-3 (3 ativos, hipótese de GTM); M38 D-10 (só API). No TSV a classe passa a `decidida-ceo-spec` com a marca. As frentes espelham a marca nas specs ao fechar cada D-n.
 
 ## Donos de módulo (nota do CTO, 2026-12-10)
 
 - **M53 Anti-fraude:** frente F7 (documentos, dados e compliance), migração 0077. A avaliação preventiva é feita por agente de IA (`AiRun` do M42 sobre o `LlmProvider` do M19) que só retém e é fail-closed (M53 RN-28, RN-29, D-19, D-20) `[DECIDIDO-CEO 2026-12-10, revogável]`.
 - **M36 Aprobaciones y firma:** frente F4 (governo e assembleias). Dona do motor de votação para onde vão os atos retidos (M36 RN-12, D-11), com o evento de retorno `governance.approval.completed.v1`.
 
-## Decisões de produto do blueprint 2026-12 (D1–D21) [DECIDIDO-CEO 2026-12-12]
+## Decisões de produto do blueprint 2026-12 (D1–D25) [DECIDIDO-CEO 2026-12-12; D22–D25 em 2026-12-13]
 
 Namespace distinto dos `D-n` por módulo acima: são as decisões de produto do
 [blueprint completo](../desenhos/2026-12/blueprint/README.md), registro detalhado em
 [07-decisoes](../desenhos/2026-12/blueprint/07-decisoes.md) (D1–D18 com recomendação,
-salvo as decididas abaixo). Vigentes e vinculantes para todo desenho/spec:
+salvo as decididas abaixo; D22–D25 decididas em 2026-12-13). Vigentes e vinculantes para todo desenho/spec:
 
 - **D6 — WhatsApp:** não usar WhatsApp oficial/BSP; usar a biblioteca não oficial
   **Baileys**, com risco de banimento assumido. Mitigações obrigatórias: número da
@@ -149,3 +149,24 @@ salvo as decididas abaixo). Vigentes e vinculantes para todo desenho/spec:
   de voz** entra transcrita, com áudio original vinculado e falante identificado.
   Exceções por natureza (emergência, portería, ato jurídico, assembleia) voltam como
   registro. M33 expandido, sem módulo novo.
+- **D22 — Comissão de insumo (2026-12-13):** só como **fatura declarada
+  plataforma→fornecedor**, declarada ao consejo. **Nunca** retenção, split ou desconto
+  sobre pagamento/CxP do condomínio — o condomínio paga o preço da OC integral pela
+  sua CxP e o fornecedor paga a comissão do canal pela fatura. **0% sobre contrato
+  recorrente.** A faixa de 2–5% segue **"a testar"** (percentual não fixado; D-MKT-1
+  segue aberta) e o gate fiscal incide sobre a fatura declarada. Fecha a parte B2B da
+  D4. Desenho: [marketplace](../desenhos/2026-12/marketplace/README.md).
+- **D23 — Comissão como receita extra (2026-12-13):** **nunca sobre serviço ao
+  residente**; só a fatia B2B declarada da D22. Classe residente sem comissão
+  transacional — monetização por lead fee/assinatura fora do app, sem pagamento de
+  terceiro pelo app (D20). Com D20 e D22, fecha a D4 por inteiro. Desenho:
+  [marketplace](../desenhos/2026-12/marketplace/README.md).
+- **D24 — Receita extra (2026-12-13):** **100% do líquido** vai ao **Fondo de
+  inversión y mejoras**, separado do fundo legal de imprevistos. Divisão/split da
+  receita extra só com **ata de assembleia** que a autorize. Desenho:
+  [cobrança](../desenhos/2026-12/cobranca/README.md).
+- **D25 — Ocupação é módulo novo M79 (2026-12-13):** ocupação e vínculos nascem como
+  **módulo novo M79**, sem expandir M1+M18. Fecha o gate G-M79-ENQUADRAMENTO/D-M79-1
+  (enquadramento decidido; não declara o módulo pronto). Desenho:
+  [ocupação](../desenhos/2026-12/ocupacao/README.md); spec:
+  [M79](../specs/modulos/M79-ocupacion-vinculos.md).

@@ -20,7 +20,7 @@ Estado de evidencia: **parcial** (tabla `parcel` con RLS, `schema.ts:691`, migra
 **Entra (fuente canónica):**
 
 - Registro de ingreso: transportadora (texto libre), tracking opcional, unidad destinataria o «Sin identificar» con búsqueda, tamaño, ubicación de almacenamiento, foto opcional (bloqueada por G-DPA-BIO).
-- Notificación al residente (push / in-app / email vía M6). WhatsApp solo mediante integración transaccional habilitada (D-9).
+- Notificación al residente (push / in-app / email vía M6). WhatsApp solo mediante la biblioteca no oficial Baileys vía M74 (D6, Julio 2026-12-12; número de la administradora, opt-in, ritmo conservador y fallback push/in-app/email) — nunca la API oficial de WhatsApp (D-9).
 - Retiro: OTP o firma configurable (D-6), `delivered_to_person` obligatorio, timestamp y `received_by_staff_id`.
 - Devolución por vencimiento o rechazo; alerta a administrador; reporte > 72 h (G-OPS-04).
 - Cola de paquetes pendientes para portería y consulta de estado para el residente de su unidad.
@@ -96,7 +96,7 @@ Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modu
 - RN-8: Foto del paquete: no se persiste imagen mientras G-DPA-BIO esté abierto. Campo `photo_ref` nulo por defecto. Ver D-8.
 - RN-9: Ningún dato personal del destinatario (`delivered_to_person`, `recipient_free_text`) viaja en eventos. Solo IDs y estado. Propuesta de engenharia, aceptada (D-11).
 - RN-10: Registro y entrega funcionan sin conexión en App/PWA de campo y se sincronizan con outbox; sin cola offline no se promete GA de portería. Fuente: [debate-critic.md:180](../../archive/2026-12/programa/debates/debate-critic.md).
-- RN-11: Notificación por WhatsApp no sale del canal transaccional hasta G-OPS y opt-in (D-9). Fuente: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) R2.
+- RN-11: Notificación por WhatsApp solo sale por la biblioteca no oficial Baileys vía M74 (D6: nunca API oficial), con opt-in, número de la administradora, ritmo conservador y fallback; sin opt-in no sale (D-9). Fuente: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) R2.
 - RN-12: Todo cambio de estado registra actor (`received_by_staff_id` o usuario), instante (`America/Bogota`) y estado previo. Fuente: [modulo-paqueteria.md](../../product/modulo-paqueteria.md) (criterio de bitácora, duplicado; aceptado por consistencia con el canónico).
 
 ## 5. Modelo de dados
@@ -242,7 +242,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 | D-6 | Entrega con OTP o firma configurable; `delivered_to_person` obligatorio. | [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
 | D-7 | Retención de registros y fotos de paquetes. | [debate-legal.md:63-86](../../archive/2026-12/programa/debates/debate-legal.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) | asesor |
 | D-8 | Foto del paquete: no persistir hasta G-DPA-BIO. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
-| D-9 | WhatsApp: notificación M4 separada del canal transaccional hasta G-OPS; numeración INT-WhatsApp/M24 en conflicto (catálogo M24 = Proveedores). | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `pendente CEO` | CEO + COO |
+| D-9 | WhatsApp: decidido D6 (Julio, 2026-12-12) — solo biblioteca no oficial Baileys vía M74, nunca API oficial; opt-in, número de la administradora, ritmo conservador y fallback. Numeración INT-WhatsApp/M24 en conflicto (catálogo M24 = Proveedores) sigue como registro. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `decidida D6` | COO (implementación M74) |
 | D-10 | App Campo nativa depende de G-MOBILE-STORE; owner conflicto CPO + CTO. | [cluster-hardware-movel-integraciones.md](../../archive/2026-12/programa/gates/cluster-hardware-movel-integraciones.md) | `pendente CEO` | CEO |
 | D-11 | Tablas planeadas con RLS por `coproperty_id`; `Idempotency-Key` en escrituras de custodia; eventos sin PII. | ADR-001, ADR-020 | `aceita` (engenharia) | CTO |
 | D-12 | Formato de error: repo usa `{ error, message }` (`tenant/errors.ts:32-40`); M8 usa otro formato. Adoptar el del repo. | `apps/api/src/tenant/errors.ts:32-40` | `aceita` (engenharia) | CTO |
@@ -280,6 +280,19 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 - OCR de guías com confirmação humana. Dono: CEO + CPO. Estado: `pendente CEO` (D-13).
 - Biometria em portería, fora de G-DPA-BIO (foto segue D-8). Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
 - Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-16).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-6): residente/porteria da copropiedad A não vê pacote de B (404, sem vazar existência); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `parcel` e transições.
+- [ ] Cross-role 403: residente não registra/entrega/devolve pacote (só vê o da própria unidad, US-2); `accountant`/consejo sem escrita de custódia recebem 403 `forbidden_role`.
+- [ ] US-1/RN-6/T-1: pacote sem `unit_id` exige `recipient_free_text`, entra como «Sin identificar» e é encontrável na busca posterior.
+- [ ] RN-2/T-2,T-3: transições fora de `Recibido → Notificado → Entregado|Devuelto` retornam 409 `invalid_transition` sem mudar status nem gravar transição.
+- [ ] US-3/RN-3/T-4: `Entregado` exige `delivered_to_person` + OTP ou firma; sem prova → 400 `delivery_proof_required`; RN-12 grava ator, instante `America/Bogota` e estado anterior.
+- [ ] RN-1/RN-4/T-5: notificação ≤15 min de `Recibido`, única por `parcel_id` — `notify` repetido/concorrente gera um só envio e um só evento.
+- [ ] D6: aviso por WhatsApp, se habilitado, sai só pela biblioteca não oficial Baileys via M74 (número da administradora, opt-in, ritmo conservador, fallback push/in-app/email) — nunca pela API oficial do WhatsApp; sem opt-in, nenhum WhatsApp sai (RN-11/D-9).
+- [ ] US-4/RN-7/T-9 + RN-8/T-10 + RN-9/T-7: pacote >72h em bodega alerta o administrador (71h não); `photo_ref` não persiste com G-DPA-BIO fechado; eventos sem PII do destinatário.
+- [ ] US-5/RN-10/T-12: registro/entrega offline na portería sincroniza por outbox sem duplicar (`Idempotency-Key`); D20: nenhuma cobrança/contra-entrega é paga no app — extravio/atraso contesta-se via SAC (D21).
+- [ ] Seed demo es-CO: portería do «Conjunto Residencial Los Arrayanes» com pacote `Recibido`, um `Notificado` há 73h, um «Sin identificar» e um `Entregado` com OTP, transportadoras colombianas fictícias e unidades `A-101`/`B-203`; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog (IDs `<ID>-<n>`)
 

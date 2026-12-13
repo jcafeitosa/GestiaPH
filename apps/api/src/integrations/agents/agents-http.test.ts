@@ -130,7 +130,7 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
   });
 
   test("tools/call: a not-implemented tool returns a result with isError and the not_implemented code", async () => {
-    const res = await rpc(MCP, rpcCall("gestiaph_list_pqrs_open"), as(DEV_USER_BETA, DEV_COPROPERTY_B));
+    const res = await rpc(MCP, rpcCall("gestiaph_portfolio_summary"), as(DEV_USER_BETA, DEV_COPROPERTY_B));
     const json = (await res.json()) as { result: { isError: boolean; content: { text: string }[] } };
     expect(json.result.isError).toBe(true);
     expect(JSON.parse(firstText(json))).toMatchObject({ error: "not_implemented" });

@@ -23,6 +23,7 @@ const PRODUCTION_VARS: Record<string, string> = {
   // Throwaway test keys (32 bytes of base64), not real secrets.
   PORTERIA_DOC_MASTER_KEY: Buffer.alloc(32, 1).toString("base64"),
   WORKER_DOC_MASTER_KEY: Buffer.alloc(32, 2).toString("base64"),
+  AI_AGENT_TOKEN_SECRET: "test-agent-token-secret-at-least-32-chars",
 };
 
 async function runChild(args: string[], vars: Record<string, string>) {

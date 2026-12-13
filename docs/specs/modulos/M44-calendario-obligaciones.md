@@ -36,7 +36,7 @@ Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../produc
 | G-OBS-DASHBOARD | `abierto` (`:54`) | PII em log bloqueia GA de painel | `critico-consolidado.md:54` |
 | D-1, Q-1 | `pendente CEO` e `pendente asesor` (seções 11, 12) | Quem fecha obrigação e catálogo de datas | seções 11 e 12 |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ própria unidade` restrito à unidade do residente (não aplicável aqui: obrigações são do condomínio).
 
@@ -50,6 +50,18 @@ Legenda: `✔` permitido; `✖` negado; `✔ própria unidade` restrito à unida
 | Receber lembrete | ✖ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | planejado; G-LEGAL-COMMS-HORARIO |
 
 Papel `director` entrou na leitura por D-4 (CEO, 2026-12-10).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | conjunto em dia com SST/DIAN/seguros | ver obrigação publicada e evidência | — | publicado | assembleia | cota (D20) | PQRS/SAC |
+| Admin_ph/administradora | nenhuma obrigação vencida | cadastrar, fechar com evidência (M16/M34) | lembrete só no horário permitido (Ley 2300) | calendário do conjunto/carteira | fechar obrigação | assinatura (M60) | via SAC/contrato |
+| Consejo | fiscalização de vencimentos | leitura e assinatura | não substituir inspeção SST/revisor | leitura | assinar quando exigido | — | apontar vencimento oculto |
+| Revisor fiscal/accountant | obrigação fiscal rastreável | leitura | sem cálculo automático de prazo legal nesta spec | leitura | parecer próprio | honorário fora do app (D20) | via consejo |
+| Responsável pela obrigação (staff/proveedor) | prazo e evidência claros | ver a própria obrigação | cumprir e anexar evidência | própria obrigação | executar | recebe fora da retenção de cota (D20) | via admin_ph/SAC |
+| Agente de conformidade | alertar antes do vencimento | propor, nunca fechar | fechamento é humano com evidência | calendário atribuído | — | — | humano decide |
+| Plataforma (GestiaPH) | lembrete sem spam | — | canal M6/M38; registro M34 | métricas de vencimento | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -224,3 +236,14 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | M44-5 | E0 | Alinhar estados e filtros entre doc e fixture (D-4, D-5) | — |
 
 **Escopo do M44-2:** somente a API de leitura do calendário; a contraparte de UI não faz parte deste escopo.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite só com evidência automatizada dos itens abaixo; leitura real atual não aceita criação, evidência, fechamento nem lembrete planejados até existirem com os seus T verdes.
+
+- **US/RN/T sob medida:** US-1+RN-1/T-1/T-8 (consejo lê o calendário da copropiedade com `country_code` CO e datas `America/Bogota`; calendário organiza sem substituir inspeção SST nem parecer do revisor fiscal); US-2/T-2 (administradora cadastra obrigação com responsável/prazo/área `SST|DIAN|SEGURO|ASCENSOR|LEGAL`; `source_ref` repetido na mesma copropiedade → 409 sem duplicar); US-3+RN-2/T-3 (anexar evidência M16 e fechar; sem `evidence_document_id` → 409 `evidence_required` e estado não vira `cumplida`); US-4+RN-3/T-4 (`council_signature_required = true` só fecha com assinatura do consejo via M36; sem assinatura → 409); US-5+RN-5/T-7 (lembrete antes do vencimento só dentro da franja definida pelo asesor; fora dela não envia). RN-4: data legal entra por catálogo validado por asesor, sem cálculo automático de prazo legal. RN-6/T-6: apólice vencida do M26 gera uma obrigação `SEGURO` com `source_ref`, job repetido sem segunda. RN-7/T-5: agente propõe obrigação/lembrete, fechar → 403 `human_only_action`. RN-8: `country_code` obrigatório, só `CO` nesta spec. Leitura com `from`/`to` inclusivos `YYYY-MM-DD`; data inválida → 422 `invalid_date`, faixa invertida → 422 `invalid_range`.
+- **Cross-tenant / RLS regra C:** `obligations` com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. Calendário, obrigação, evidência M16, assinatura M36 e lembrete da copropiedade A invisíveis/inutilizáveis a partir de B por lista, faixa de datas, ID e `source_ref`; unicidade `(coproperty_id, source_ref)` não bloqueia o mesmo `source_ref` legítimo em outra copropiedade nem aceita evidência de outra.
+- **Cross-role (§3):** `admin_ph` lê, cria, anexa evidência, fecha e recebe lembrete; presidente/consejero/tesorero/secretario leem, recebem lembrete e assinam quando exigido (criar/fechar sem assinatura → recusado); `revisor_fiscal`/`accountant` leem e conferem evidência sem criar/fechar; `director` lê o calendário da carteira (D-4) sem criar/fechar; residente, staff e porteria sem leitura do calendário interno (403 `forbiddenRole`, T-1), sem prejuízo da obrigação publicada/resumo; responsável staff/proveedor vê só a própria obrigação atribuída; agente só propõe.
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com obrigações es-CO `SST`, `DIAN`, `SEGURO` nascida de apólice vencida, `ASCENSOR` e `LEGAL`, nos estados `pendiente`, `vencida` e `cumplida` com evidência, uma com `council_signature_required` e lembrete dentro/fora da franja; usuários es-CO de `admin_ph`, consejo, `revisor_fiscal`/`accountant`, director, residente, staff/porteria e agente nas duas, com o mesmo `source_ref` de seguro nas duas para provar unicidade por tenant.
+- **Matriz de partes testada (§3):** residente vê obrigação publicada/evidência, paga a cota do condomínio (D20) e contesta via PQRS/SAC; `admin_ph`/administradora cadastra e fecha com evidência (M16/M34) sem lembrete fora do horário permitido; consejo fiscaliza e assina sem substituir inspeção/revisor; revisor/`accountant` lê sem cálculo automático de prazo e recebe honorário fora do app (D20); responsável cumpre, anexa evidência e recebe sem retenção de cota; agente alerta/propõe sem fechar; plataforma lembra sem spam via M6/M38 com registro M34.
+- **D21 onde relevante:** lembrete/contato de saída ao residente ou à administradora sobre obrigação gera registro SAC (D21) antes ou junto do envio — M74/M6 é transporte, SAC é o registro — sem canal paralelo de cobrança/comunicado; lembrete interno a `admin_ph`/consejo não vira contato ao residente sem esse registro.

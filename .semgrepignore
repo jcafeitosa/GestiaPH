@@ -1,0 +1,5 @@
+# Ignore TRIAGE.md which documents semgrep findings
+apps/agent-runtime/TRIAGE.md
+
+# Ignore vendor code (not our code)
+apps/agent-runtime/upstream/packages/whatsapp/vendor/

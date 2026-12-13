@@ -57,7 +57,7 @@ Shell: não atribuído em `catalogo-modulos.md`; ver D-1.
 
 Gates próprios de M49: nenhum. Catálogo sem gate (conflito de fonte registrado em D-12).
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `Role` em `apps/api/src/auth/roles.ts` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de concesiones. A operadora é ator externo sem login no núcleo (D-11).
 
@@ -75,6 +75,17 @@ Papéis reais: `Role` em `apps/api/src/auth/roles.ts` (`admin_ph`, `director`, `
 
 Regra de segregação: quem carrega relatório (admin_ph, director) não aprova; quem aprova liquidação é o accountant. Nenhum papel carrega e aprova o mesmo relatório (RN-4; T-4).
 Nota: `director` = director de administradora. `platform_operator` não lê dados de tenant.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | minimarket/lavanderia/vending no conjunto | usar o serviço, ver preço e termos | pagar o operadora fora do app (D20) | catálogo e preços | comprar | paga a operadora por fora; registra comprovante se exigido | denúncia/SAC |
+| Operadora terceira | ponto rentável e contrato claro | operar no espaço concedido, relatório de vendas | canon/percentual, vigência, remoção ao fim | próprias vendas | operar | canon ao conjunto (Fondo de inversión y mejoras) | via contrato/SAC |
+| Admin_ph | concessão controlada | carga manual/adaptador de vendas, liquidação mensal | documento em M16; espaço ligado a M23 | contrato e liquidação | liquidar | — | via consejo |
+| Consejo | receita extra transparente | aprovar concessão e destino da receita | exclusividade só em acta | relatório de vendas agregado | aprovar concessão | — | apontar venda subdeclarada |
+| Administradora | padrão de concessão da carteira | agregado | capacitar liquidação | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | receita sem intermediar venda ao residente | — | sem retenção sobre venda de terceiro (D20) | métricas de concessão | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -94,7 +105,7 @@ Reglas de negocio:
 - RN-5: Liquidación = canon fijo (m² × tarifa vigente) + porcentaje (`bps` × `gross_sales_minor` aprobado). Solo se liquida con relatório aprobado del mismo período. Sin relatório aprobado → 422.
 - RN-6: Redondeo: regla de arredondamento es dado del contrato o del pack (Q-4, D-8). Hasta decisión, fracción de menor unidad → 422. Todos los importes en `bigint` (`*_minor`); sin `float`.
 - RN-7: Liquidación no es documento fiscal. Factura electrónica de la venta es de la operadora; causación tributaria en M13 (G-FISC). M49 solo entrega importes y período.
-- RN-8: Cada liquidación aprobada registra `destination_fund` (`ordinario`, `reserva`, `extraordinario` como dato de pack). Sin destino → 422 (D-2; Q-2).
+- RN-8: Cada liquidación aprobada registra `destination_fund` (`inversion`, `ordinario`, `reserva`, `extraordinario` como dato de pack), con `inversion` (Fondo de inversión y mejoras/FINV) como destino por defecto del 100% líquido de la receita extra, separado de imprevistos; otro destino o split solo con acta de asamblea; no reduce la cuota directo (solo vía presupuesto aprobado) (D24, 2026-12-13; D-2). Sin destino → 422.
 - RN-9: Aprobación de contrato y de alteración exige `approval_act_id` (acta de M10) cuando D-4 elija consejo o asamblea. Sin acta → 409.
 - RN-10: Contrato activo exige vínculo a póliza de responsabilidad civil de la operadora en M26 (`policy_id`), con vigencia que cubra `valid_from`–`valid_to`. Exigencia y mínimos: Q-5. M49 no interpreta cobertura (ver M26 RN-6).
 - RN-11: Estados propuestos (no vienen de fuente; D-6). Concesión: `propuesta` → `aprobada` → `activa` → `suspendida` → `terminada` / `vencida`. Relatório: `enviado` → `aprobado` / `rechazado`, `aprobado` → `reemplazado`. Liquidación: `borrador` → `aprobada` / `anulada`.
@@ -170,7 +181,7 @@ Sin datos personales en payload (RN-13).
 
 | Item | Específico da Colômbia (pacote CO) | Reaproveitável (núcleo LATAM) |
 | --- | --- | --- |
-| Régimen de bienes comunes y destino de receita | Ley 675 de 2001 `[PENDIENTE-ASESOR]` (Q-2, Q-3) | `destination_fund` como enum de pack |
+| Régimen de bienes comunes y destino de receita | Ley 675 de 2001 `[PENDIENTE-ASESOR]` p/ validade (Q-2, Q-3); destino no desenho decidido D24 (2026-12-13) | `destination_fund` como enum de pack, padrão `inversion` (FINV) |
 | Órgano de aprobación de contrato | acta de consejo o asamblea según regla de país `[PENDIENTE-ASESOR]` (D-4) | `approval_act_id` genérico |
 | Seguro de la operadora | mínimos y tipos exigibles `[PENDIENTE-ASESOR]` (Q-5); pólizas en M26 | `policy_id` y vigencia |
 | Dados de pessoa natural (operador PF) | Ley 1581 de 2012 `[PENDIENTE-ASESOR]` | `pii_class` en dado |
@@ -235,7 +246,7 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊ
 
 Decisões:
 - D-1: Aprobar M49 como módulo novo, ID provisório, versus extensión de M7/M8. Fonte: [análise](../../archive/2026-12/programa/analise-receitas-condominio.md) (D-R1). Estado: `pendente CEO` + CTO. Dono: CEO.
-- D-2: Destino da receita de bienes comunes (fondo ordinario, reserva, extraordinario). Fonte: R8, D-R2. Estado: `pendente asesor` + CFO. Dono: asesor + CFO. Bloquea RN-8.
+- D-2: Destino da receita de bienes comunes. Fonte: R8, D-R2. Estado: `decidida` (D24, Julio, 2026-12-13): 100% do líquido ao Fondo de inversión y mejoras (FINV, `inversion` por padrão em RN-8), separado de imprevistos; split/outro destino só com ata de assembleia; não reduz cuota direto.
 - D-3: Modelo económico y porcentaje por categoría; hipótese 5%–15% del pedido. Fonte: pedido; D-R3 (percentual sobre terceros) e D-R4 (tarifas). Estado: `pendente CEO` + CFO + asesor. Dono: CFO. Bloquea RN-3.
 - D-4: Órgano que aprueba contrato y alteración: consejo por acta, asamblea (M10) o director de administradora. Fonte: Ley 675 `[PENDIENTE-ASESOR]`. Estado: `pendente asesor` + CEO. Dono: asesor. Bloquea RN-9.
 - D-5: Cobrança à operadora: M8 modela cargos por unidad; sujeito não unidade (operadora) exige modelo próprio ou extensão de M8. Fonte: M8 (`billing_charges` com `unit_id`). Estado: `pendente CEO` + CFO. Dono: CFO. Bloquea `receivable_ref`.
@@ -261,7 +272,7 @@ Objeções do Crítico:
 | ID | Pergunta | Dono | Prazo |
 | --- | --- | --- | --- |
 | Q-1 | ¿Qué modelo económico (canon fijo por m², porcentaje sobre ventas brutas o mixto) y qué porcentaje aplican por categoría, y es válida la faixa 5%–15% del pedido para Colombia? (D-3) | CFO + asesor legal CO | antes de M49-3 |
-| Q-2 | ¿Las receitas de bienes comunes entran al fondo ordinario y pueden reducir la cuota de administración, conforme Ley 675 de 2001? (D-2) | asesor legal CO | antes de M49-3 |
+| Q-2 | ¿Las receitas de bienes comunes entran al fondo ordinario y pueden reducir la cuota de administración, conforme Ley 675 de 2001? (D-2) — respondida no desenho por D24 (2026-12-13): padrão 100% FINV, sem redução direta da cuota (só via presupuesto aprovado), split só com ata. | asesor legal CO p/ validade Ley 675 | D-2 decidida D24 |
 | Q-3 | ¿Qué órgano aprueba un contrato de concesión y su alteración: consejo por acta, asamblea o director de administradora? (D-4) | asesor legal CO + CEO | antes de M49-1 |
 | Q-4 | ¿Qué regla de arredondamento y de moneda de menor unidad aplica a COP en liquidaciones? (D-8) | CFO + revisor fiscal | antes de M49-3 |
 | Q-5 | ¿Qué seguro de responsabilidad civil debe mantener la operadora, con qué mínimos y con qué vigencia? (D-10) | asesor legal CO + CCS | antes del piloto |
@@ -294,3 +305,17 @@ Objeções do Crítico:
 | M49-5 | Vínculo de destino con M45 (`destination_fund`). | E4 ext. | D-2, M45-2 |
 | M49-6 | Smart lockers como punto de concesión con integración de lectura a M4 (RN-14). | E1 ext. | G-TENANT, M4-1 |
 | M49-7 | Adaptador MCP de relatório por operadora (D-9). | E4 ext. | D-9, ADR-017, G-FISC |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/US-6, RN-1/RN-9/RN-10 (T-1/T-9):** contrato sem `coproperty_id`, `country_code`, operadora, categoria, modelo econômico ou vigência válida é rejeitado (400); aprovação/alteração sem `approval_act_id` de acta (M10) retorna 409 e contrato `activa` exige póliza da operadora (M26) cobrindo a vigência.
+- [ ] **US-2/RN-2 (T-2):** um espaço de concessão (m² e pontos técnicos declarados, ligado a M23) não aceita duas atribuições com vigência sobreposta — a segunda retorna 409 pela restrição `EXCLUDE`, inclusive em requisições simultâneas.
+- [ ] **RN-3 (T-3):** termos econômicos (`fixed_per_m2`, `gross_sales_percentage`, `mixed`) são linhas de `concession_terms` com `source_ref` e percentual em `bps` inteiro; termo sem fonte ou percentual como constante/default é rejeitado.
+- [ ] **US-3/RN-4 (T-4/T-5):** relatório de vendas tem uma versão aprovada por contrato/período; correção cria nova versão com `supersedes_id` e marca a anterior `reemplazado` (nunca sobrescreve), período duplicado sem `supersedes_id` retorna 409 e quem carrega não aprova (403).
+- [ ] **US-4/RN-5/RN-6 (T-6/T-7/T-10):** liquidação mensal = canon (m² × tarifa vigente) + percentual sobre vendas aprovadas, só com relatório aprovado do período (sem ele, 422), em `bigint` `*_minor` sem `float`, fração de menor unidade rejeitada até a regra de arredondamento e mesma `Idempotency-Key` gerando uma única liquidação.
+- [ ] **US-5/RN-7/RN-8/RN-11–RN-14 (T-8/T-13):** liquidação aprovada exige `destination_fund` declarado (sem destino, 422) e o `tesorero_consejo` vê o destino da receita; liquidação não é documento fiscal (factura da venda é da operadora, causação em M13), cada mudança de estado registra ator/instante/motivo e smart locker registrado aqui não escreve em `parcels` de M4.
+- [ ] **Cross-role (T-11):** `admin_ph`/`director` criam contrato/espaço e carregam relatório; `accountant` aprova relatório e gera/aprova liquidação; consejo aprova por acta e lê; `revisor_fiscal` só leitura; `residente`/`copropietario` não leem relatórios nem liquidações e a operadora externa não tem login no núcleo (só adaptador/contrato).
+- [ ] **RLS regra C (T-12):** todas as tabelas de concessão nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`), isoladas por `coproperty_id`; concessão da copropiedade A com contexto de B retorna 404 e nenhum evento carrega dado de pessoa natural.
+- [ ] **Seed demo es-CO:** concessão fictícia de minimercado/lavandería em conjunto colombiano, operadora fictícia, espaço com m², termos com `source_ref`, relatório de vendas aprovado e liquidação em COP com destino ao fondo, usuários `admin_ph`, `accountant` e `tesorero_consejo` e textos em es-CO.
+- [ ] **Verificação D20:** o residente paga a operadora fora do app (registra comprovante se exigido), sem retenção da plataforma sobre venda de terceiro; o canon/percentual da operadora é receita do conjunto destinada ao Fondo de inversión y mejoras, cobrada da operadora — nunca como cota retida do residente.
+- [ ] **Nota D21/D6:** denúncia do residente e contestação da operadora entram pelo SAC, canal único residente↔condomínio e condomínio↔administradora (D21), com contato de saída registrado e voz transcrita com áudio vinculado; aviso por WhatsApp ao residente (ex.: novo autosservicio) só via Baileys pela abstração do M74, número da administradora, opt-in e fallback (D6), nunca pela API oficial.

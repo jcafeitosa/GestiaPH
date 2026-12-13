@@ -86,7 +86,7 @@ Dados criados no tenant (unidades, usuários) ficam no contexto cliente com `cop
 
 ## 8. Requisitos não funcionais
 
-Operações em lote por tenant. Importação de unidades com limite de linhas por arquivo (a definir). Fuso `America/Bogota`. Textos em es-CO. Log de cada passo sem PII.
+Operações em lote por tenant. Importação de unidades com limite de linhas por arquivo (pergunta aberta §12, dono ARQ). Fuso `America/Bogota`. Textos em es-CO. Log de cada passo sem PII.
 
 ## 9. Estado real no repo
 
@@ -140,3 +140,14 @@ C-1 (Crítico): dados de demonstração em produção. Resposta: ambiente separa
 | M62-2 | Passos de criação de tenant e administrador | E1 ext. | G-TENANT |
 | M62-3 | Importação de unidades com validação | E1 ext. | M1, D-4 |
 | M62-4 | Marcação de pronto para operar | E1 ext. | M62-2 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/RN-1 (T-1):** provisionamento é sequência de passos com estado (`platform_onboarding_run`/`step`/`checklist`); repetir início, passo ou retry com a mesma `Idempotency-Key` não duplica tenant, administrador nem unidades.
+- [ ] **US-2:** administrador do cliente recebe convite, aceita e importa as unidades no próprio tenant; convite de residente não é criado aqui (é contexto do cliente, fora do L0).
+- [ ] **RN-2 (T-2):** nenhuma unidade é criada sem coeficiente validado em M1; unidade com coeficiente inválido é rejeitada com o motivo, sem importar parcialmente o arquivo como se estivesse íntegro.
+- [ ] **RN-3 (T-3):** marcar pronto para operar exige checklist completo e administrador aceito; `ready` com item pendente retorna 422 e só `platform_operator` marca pronto.
+- [ ] **RN-4 (T-4):** falha em qualquer passo deixa a conta em `provisioning`, sem evento `platform.onboarding.ready` e sem exposição a faturação em M60; ao concluir, o evento ativa M59 e libera a faturação uma única vez.
+- [ ] **Cross-role:** `platform_operator` inicia, importa e marca pronto; `platform_support` só lê o checklist (403 ao executar passo); administrador do cliente importa e vê só o próprio checklist; residente não vê nada do provisionamento.
+- [ ] **RLS regra C (T-5):** tabelas `platform_onboarding_*` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`) no escopo `platform_id`, e os dados criados no tenant ficam isolados por `coproperty_id`; administrador do conjunto A não vê checklist, unidades nem erros do conjunto B (404) e log de passo não carrega PII.
+- [ ] **Seed demo es-CO:** onboarding fictício de conjunto colombiano com checklist completo, unidades com coeficientes válidos somando o total, um run falho em `provisioning` para retry e usuários `platform_operator`/`platform_support`/administrador do cliente com textos em es-CO.

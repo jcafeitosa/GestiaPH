@@ -40,6 +40,8 @@ cifrado no lleve identificador de versión de clave, la rotación está **bloque
 2. Introducir la clave nueva como clave de escritura; mantener la anterior solo para leer.
 3. Re-cifrar en segundo plano; cuando no queden filas con la clave anterior, retirarla.
 
+Para `BETTER_AUTH_SECRET` (sesiones y 2FA), el procedimiento concreto y lo que ya está verificado están en [rotación de BETTER_AUTH_SECRET](rotacion-better-auth-secret.md).
+
 Pendiente para el equipo de F2: incluir `key_id` desde la primera migración de estas tablas, para no heredar el problema
 que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../archive/2026-12/revisao/2026-12-10-ciso.md)).
 

@@ -19,7 +19,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/store.ts";
-import { resetOperationsFixtures } from "../modules/operations/store.ts";
+import { resetOperationsFixtures } from "../modules/operations/fixture-store.ts";
 import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "./dev-store.ts";
 import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
 import { RLS_APP_ROLE, enterOwnerTenantScope, enterUserContext, type DbTx } from "./rls.ts";
@@ -28,6 +28,13 @@ const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
 // Tables that must hold rows in the fixtures, so the fail-closed check cannot pass vacuously.
 const FIXTURE_TABLES = ["pqrs", "reservation", "approval"] as const;
+
+// Tables whose policy deliberately exposes some rows without a tenant context. Only those rows are excluded from the
+// fail-closed counts; the rest of the table must still read as empty. kill_switch: global rows (coproperty_id null,
+// M42 migration 0117) are visible to every tenant by design, and only the
+// platform operator writes them. The exclusion applies to the app role without context only; the owner's
+// unscoped check counts every row.
+const GLOBAL_ROW_PREDICATES: Record<string, string> = { gaos_kill_switch: "scope = 'global'" };
 
 
 type InventoryRow = { table_name: string; rls_enabled: boolean; policy_count: number };
@@ -82,9 +89,20 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
 
 // Public tables whose policy is USING (true) or WITH CHECK (true) on purpose. Each entry needs a reason. An entry whose
 // table no longer has such a policy fails (stale), so the list cannot rot.
-const TRUE_POLICY_ALLOW: Record<string, string> = {
+const TRUE_POLICY_ALLOW: { [key: string]: string } = {
+  // gaos_kill_switch_audit had a USING (true) entry here until the Rule C conversion (migration 0117): its
+  // policies are now TO gestiaph_app AND the platform-operator predicate, so no TRUE_POLICY_ALLOW entry remains.
+
   jurisdiction_rule:
     "global reference data (jurisdiction rules), no coproperty_id and no tenant rows. gestiaph_app has SELECT only (grant in 0003), and the policy jurisdiction_rule_app_read (0015) is USING (true). No write grant.",
+  // Auth-domain tables (migration 0116): RLS policies TO gestiaph_auth only, USING (true) / WITH CHECK (true).
+  // Isolation comes from the role (only gestiaph_auth holds grants here, column-level) plus the foreign keys,
+  // not from a tenant predicate; gestiaph_api and gestiaph_app get 42501 (see identity-e2e.test.ts).
+  account: "auth lookups TO gestiaph_auth only (migration 0116); column grants to gestiaph_auth, no other role has a grant.",
+  session: "auth lookups TO gestiaph_auth only (migration 0116); session.user_id is enforced by the FK to user(id).",
+  user: "auth lookups TO gestiaph_auth only (migration 0116); UPDATE limited to email_verified, two_factor_enabled, updated_at.",
+  verification:
+    "auth lookups TO gestiaph_auth only (migration 0116); DELETE kept for consumed tokens, no UPDATE grant.",
 };
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does
@@ -194,6 +212,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
     if (conn?.rolsuper === true) {
       console.warn("[G-TENANT] connection role is a superuser: FORCE RLS does not apply to it, unscoped check skipped");
     } else {
+      // No global-row exclusion here: the owner (no role switch, no context) must see zero rows in every table.
       const unscopedOwner = new Map<string, number>();
       for (const table of tables) unscopedOwner.set(table, await countRows(db, table));
       const ownerLeaks = tables.filter(
@@ -225,7 +244,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
           table,
           await db.transaction(async (tx) => {
             await enterUserContext(tx, DEV_USER_ALPHA);
-            return countRows(tx, table);
+            return countRows(tx, table, true);
           }),
         );
       } catch (err) {
@@ -286,8 +305,8 @@ const ALLOWLIST: Record<string, string> = {
     "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":
     "Invitation accept looks up the token through the SECURITY DEFINER function membership_invitation_by_token before any tenant context exists (M2 accept flow, documented in the handler). The tenant write runs in withTenantContext.",
-  "modules/operations/store.ts":
-    "resetOperationsFixtures: dev and test reset on the owner connection (the app role has no DELETE grant). Not imported by any request handler; the only callers are tests.",
+  "modules/operations/fixture-store.ts":
+    "Operations demo seed, test reset and assignee fixtures use the owner connection; resetOperationsFixtures is guarded by assertOwnerHelperAllowed and its TRUNCATE is global. Imported only by the seed registry and tests, never by request handlers.",
   "modules/governance/store.ts":
     "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
   "modules/workforce/catalog.ts":
@@ -466,8 +485,10 @@ async function tenantTableRows(): Promise<InventoryRow[]> {
   return rows as InventoryRow[];
 }
 
-async function countRows(q: Queryable, table: string): Promise<number> {
-  const [row] = await q.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)}`);
+async function countRows(q: Queryable, table: string, excludeGlobal = false): Promise<number> {
+  const predicate = excludeGlobal && GLOBAL_ROW_PREDICATES[table] ? sql.raw(GLOBAL_ROW_PREDICATES[table]) : null;
+  const where = predicate ? sql` where not (${predicate})` : sql``;
+  const [row] = await q.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)}${where}`);
   return row?.n ?? 0;
 }
 

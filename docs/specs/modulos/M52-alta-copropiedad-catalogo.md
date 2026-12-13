@@ -24,6 +24,16 @@ Esta entrega é separada do onboarding da empresa administradora: não cria nem 
 - A rota de criação de tenant raiz não exige `X-Coproperty-Id`: a nova copropiedad ainda não existe para ser contexto ativo. Não criar membership ou convite L2 automaticamente; o vínculo L1–L2 ACTIVE não concede acesso de usuário à nova copropiedad.
 - A decisão e2199 define o responsável verificado da administradora como autoridade para conceder/revogar diretores da própria L1; e2266 determina que Compliance da plataforma, sob delegação formal, aprove somente nomeação inicial e recuperação. O aprovador deve ter identidade distinta do solicitante e do nomeado, MFA e auditoria. É contrato futuro, não autorização implementada: não presumir grant individual de `platform_compliance` nem delegação vigente.
 
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Director da administradora (L1) | criar copropiedad real e selecionável | alta atômica com vínculo ACTIVE e catálogo base (2 equipos, 12 roles) | autorização L1 vigente; repetir operação não duplica | copropiedades da empresa | criar alta | assinatura (M60) | via SAC/contrato |
+| Administradora (empresa) | carteira crescendo sem tenant órfão | vínculo ativo satisfaz membership | não criar empresa/NIT/contrato SaaS aqui | carteira | — | assinatura (M60) | via SAC/contrato |
+| Consejo/residentes do novo conjunto | nascer com equipe e roles corretos | catálogo inicial imutável da V1 | completar unidades/coeficientes fora desta entrega | conjunto após alta | assembleia futura | cota futura (D20) | PQRS/SAC |
+| Admin_ph do novo conjunto | tenant pronto p/ operar | selecionar copropiedad como tenant | sem catálogo parcial em falha | conjunto | operar | — | via administradora |
+| Plataforma (GestiaPH) | alta idempotente e isolada | — | falha não deixa copropiedad/vínculo/catálogo parcial; RLS por tenant | métricas de alta | — | custo da operação | — |
+
 ## Concessão e revogação da atribuição L1
 
 M1 descreve `director`, mas deixa pendentes suas ações de diretório (Q-5); M2 guarda papéis em `memberships(user_id, coproperty_id)` e documenta convite/remoção por `admin_ph` dentro de L2. O schema e o fluxo atual não apresentam uma atribuição de autoridade independente por L1 nem vínculo de responsável legal. Portanto, não há hoje fonte server-verificável para o responsável ou os diretores L1. e2199 resolveu quem deve exercer a autoridade de produto, não implementou esse registro.
@@ -61,6 +71,7 @@ Concessão, revogação, nomeação, recuperação, transferência e criação p
 - **Prova/recuperação sob suspeita de comprometimento:** (A) congelar mutações L1 enquanto se mantém o responsável registrado como ativo, liberando após sucessão aprovada (recomendado); (B) desativar a autoridade atual antes do sucessor, o que contraria a exigência de preservar o último responsável e não é recomendado.
 
 ### Política jurídica de provas, revalidação e retenção (e2302)
+**e2749 — escopo futuro, sem efeito operacional:** autoriza somente incluir M52 no escopo futuro da assessoria jurídica; não constitui contratação ou assinatura de contrato/encargo, não autoriza o envio do brief ou a emissão de parecer, não aprova política jurídica nem designa/delega autoridade jurídica. e2266 (aprovação operacional de Compliance sob delegação) e ADR-036 B-prime/B' (gate técnico) permanecem independentes.
 
 Ainda não há advogado/asesor legal designado, identidade jurídica configurada nem política aprovada. Portanto, esta spec não fixa evidências aceitas, prazos, intervalos de revalidação ou períodos de retenção, e nenhuma recomendação aqui equivale a aprovação jurídica. A política deve ser configurável por escopo e versionada antes de qualquer operação real que dependa de prova de autoridade L1.
 

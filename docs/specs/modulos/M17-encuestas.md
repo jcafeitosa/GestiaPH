@@ -37,7 +37,7 @@ Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-
 
 Ver também [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) e [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 3. Atores
+## 3. Atores, permissões e matriz de partes
 
 | Papel (code id) | Ação permitida em M17 | Observação |
 | --- | --- | --- |
@@ -52,6 +52,19 @@ Ver também [critico-consolidado.md](../../archive/2026-12/programa/critico-cons
 
 Papéis reais: [roles.ts:6-19](../../../apps/api/src/auth/roles.ts).
 
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Copropietario | opinar com voto único por unidad | votar e ver resultado agregado | um voto por unidad (CO) | resultado agregado | voto de encuesta | — | PQRS/SAC sobre resultado |
+| Residente | ser ouvido | votar se política da encuesta permite (Q-2) | — | resultado agregado | voto se habilitado | — | PQRS/SAC |
+| Admin_ph | consultar sem asamblea | criar, publicar, cerrar, exportar | encuesta não substitui M10 nem produz efeito de asamblea (D-6) | respostas agregadas | criação e fechamento | — | — |
+| Presidente_consejo | consultar governança | criar, publicar, ver resultados | idem limite M10 | agregado | criação | — | — |
+| Consejo (consejero/secretario/tesorero) | acompanhar consulta | votar (consejero), ver resultados | não transformar encuesta em decisão legal | agregado | voto próprio | — | apontar uso indevido |
+| Revisor_fiscal/portería/staff | — | sem acesso | — | nada | — | — | — |
+| Director/platform_operator | — | sem acesso ao conteúdo de tenant | suporte só via auditoria, break-glass leitura (D16) | nada de tenant | — | — | — |
+| Plataforma (GestiaPH) | voto único íntegro | — | resultado só agregado, sem voto nominal exposto | métricas de participação | — | custo da operação | — |
+
 ## 4. Requisitos de usuário e regras
 
 ### 4.1 Historias de usuario
@@ -62,7 +75,7 @@ Papéis reais: [roles.ts:6-19](../../../apps/api/src/auth/roles.ts).
 | US-2 | Como copropietario, quiero votar una vez por mi unidad antes del cierre. | RN-3, RN-4 |
 | US-3 | Como consejero, quiero ver el resultado agregado tras el cierre. | RN-5 |
 | US-4 | Como admin, quiero exportar el resultado (PDF/CSV) sin datos personales. | RN-6 |
-| US-5 | Como residente, quiero recibir aviso de la encuesta por canal oficial. | RN-7 |
+| US-5 | Como residente, quiero recibir aviso de la encuesta por los canales de la plataforma (push/in-app/email vía M6/M74; WhatsApp solo por Baileys no oficial, D6, nunca API oficial). | RN-7 |
 
 ### 4.2 Reglas de negocio
 
@@ -295,6 +308,19 @@ Conflictos de fuente (D-n):
 - Firma electrónica de resultados (G-LEGAL-ESIGN, M36): D-7.
 - CSAT de SAC (M33): D-8.
 - Pagos o cobro (M8, M9): D-9.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-8): encuesta/voto/resultado de outra copropiedad não são listáveis nem votáveis; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `poll`/`poll_option`/`poll_vote`/`poll_ballot`.
+- [ ] Cross-role 403: residente/copropietario não cria, publica, fecha nem exporta encuesta; só `admin_ph`/consejo nos seus fluxos (US-1/US-3/US-4), demais 403 `forbidden_role`.
+- [ ] US-1/RN-1/RN-2: sondeo/votação simples/múltipla/Likert 1–5 com `opens_at`/`closes_at` em `America/Bogota`; fechamento automático por data e manual por admin.
+- [ ] US-2/RN-3/T-1,T-2: um voto por unidad antes do fechamento; segundo voto da mesma unidad e voto após `closes_at` são recusados.
+- [ ] RN-4/T-3: mudança de voto só com `allow_change=true`; com `false` (padrão) a troca é recusada sem alterar o voto original.
+- [ ] US-3/RN-5: resultado agregado visível após fechamento (ou ao vivo se configurado), nunca apresentado como resultado de assembleia nem com efeito de quórum/acta de M10 (RN-16 de M10).
+- [ ] US-4/RN-6/T-4,T-5: export PDF/CSV sem PII; modo anônimo não registra voto individual em auditoria nem `unit_id` por opção no resultado.
+- [ ] RN-8/T-7: encuesta sem disclaimer «no vinculante» não publica; nenhum copy usa «oficial»/«legal»/«asamblea» para o sondeo.
+- [ ] US-5/RN-7/T-6 + D6/D21: aviso/recordatorio via M6/M74 dentro do horário (fora de franja agenda); WhatsApp, se houver, só Baileys não oficial com opt-in e fallback — nunca canal/API oficial; dúvidas e contestação pelo SAC único.
+- [ ] Seed demo es-CO: sondeo «Horario de la piscina», votação simples sobre uso del salón social e Likert de satisfacción con la administración, com votos por unidad e resultado agregado em conjunto fictício de Medellín; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 

@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { workTaskEvent } from "../../db/schema.ts";
-import { resetOperationsFixtures, seedOperationsFixtures } from "./store.ts";
+import { resetOperationsFixtures, seedOperationsFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 

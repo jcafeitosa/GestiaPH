@@ -143,3 +143,15 @@ C-1 (Crítico): flag global por engano derrubar o serviço para todos. Resposta:
 | M63-2 | Incidentes e linha do tempo | E2 ext. | M63-1 |
 | M63-3 | Flags com registro | E2 ext. | G-PLATFORM-ADMIN |
 | M63-4 | Retry de job L0 | E2 ext. | G-TENANT |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1 (T-1):** painel de saúde mostra estado por serviço com honestidade — serviço sem probe ligada (ex.: MQTT/Wompi) aparece `unknown`, nunca como saudável; `platform_operator`, `platform_support` e `platform_compliance` leem a saúde e cliente recebe 403.
+- [ ] **RN-1:** incidente tem severidade, dono, linha do tempo append-only e encerramento com causa raiz; abrir/atualizar sem severidade, dono ou causa no fechamento é rejeitado (422) e `platform.incident.opened` sai via outbox.
+- [ ] **US-2:** reiniciar job travado cria solicitação `queued` idempotente e o worker consome e executa o job registrando resultado/`error_code` sem texto livre — retry que só enfileira sem execução não conta como concluído; duplicar o retry não executa duas vezes.
+- [ ] **RN-2:** feature flag tem dono, escopo `global` ou `tenant`, valor e registro de toda alteração (ator, motivo, versão esperada); mudança com versão desatualizada retorna 409, flag global exige confirmação explícita e publica `platform.flag.changed`.
+- [ ] **RN-3:** nenhum painel, log ou resposta L0 mostra payload MQTT, mensagem ou dado de residente — health, incidentes, flags e jobs carregam só metadados e códigos, com PII redigida.
+- [ ] **RN-4 (T-5):** janela de manutenção aparece na status page para administradora/conjunto cliente e bloqueia deploy de risco durante a janela; fora dela, o deploy segue o fluxo normal.
+- [ ] **Cross-role:** `platform_operator` altera flag, reinicia job e move incidente; `platform_support` abre/move incidente sem alterar flag nem reiniciar job; `platform_compliance` só lê saúde/incidentes sem operar; cliente e residente não veem nada interno do L0.
+- [ ] **RLS regra C:** tabelas `platform_incident`/`platform_feature_flag`/`platform_job_run` e logs nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`) no escopo `platform_id`; flag de escopo tenant só afeta aquele tenant e nenhum título/nota de incidente carrega dado de tenant.
+- [ ] **Seed demo es-CO:** serviços com estados saudável/degradado/`unknown`, incidente fictício com severidade, dono, timeline e causa, flag global e flag de tenant com histórico de mudança e job falho com retry, usuários dos três papéis L0 e textos em es-CO, sem payload nem PII.

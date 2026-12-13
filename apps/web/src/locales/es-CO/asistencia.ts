@@ -1,0 +1,21 @@
+/** Strings of the staff time-tracking console (M39, capacidad 1). Shared labels live in `es-CO.ts`. */
+export const asistenciaEs = {
+  nav: "Asistencia",
+  title: "Asistencia laboral",
+  description: "Registra tu ingreso y salida. La hora la fija el servidor.",
+  nextEntry: "Registrar ingreso",
+  nextExit: "Registrar salida",
+  statusIn: "Estás en turno desde",
+  statusOut: "Fuera de turno",
+  kpiState: "Estado",
+  kpiRecords: "Registros",
+  recentTitle: "Registros recientes",
+  colKind: "Tipo",
+  colTime: "Hora",
+  colSource: "Origen",
+  kindEntry: "Ingreso",
+  kindExit: "Salida",
+  sourceQr: "QR",
+  sourceApp: "App",
+  empty: "Aún no hay registros.",
+} as const;

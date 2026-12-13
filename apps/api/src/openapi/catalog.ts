@@ -107,6 +107,7 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import { rolesFor } from "../modules/patrimonio/rules.ts";
 import {
   pollCreateBodySchema,
   pollCreatedSchema,
@@ -125,6 +126,55 @@ import {
 } from "@gestiaph/contracts/push";
 import { z } from "zod";
 import { documentAccessLogListSchema, documentApproveBodySchema, documentAssetResponseSchema, documentAssetsListSchema, documentAssetsQuerySchema, documentDownloadResponseSchema, documentFoldersListSchema, documentPagingQuerySchema, documentPublicationResponseSchema, documentPublishBodySchema, documentUploadFormSchema, documentVersionResponseSchema, } from "@gestiaph/contracts/documents";
+import {
+  patrimonioActivityListSchema,
+  patrimonioAlertsSchema,
+  patrimonioAssetResponseSchema,
+  patrimonioAssetsListSchema,
+  patrimonioAssetsQuerySchema,
+  patrimonioCreateBodySchema,
+  patrimonioDecommissionBodySchema,
+  patrimonioDocumentLinkBodySchema,
+  patrimonioDocumentLinkResponseSchema,
+  patrimonioDocumentLinksListSchema,
+  patrimonioDocumentUnlinkResponseSchema,
+  patrimonioInventoryExportSchema,
+  patrimonioPagingQuerySchema,
+  patrimonioPatchBodySchema,
+  patrimonioSummaryReportSchema,
+  patrimonioWorkLinkBodySchema,
+  patrimonioWorkLinkResponseSchema,
+  patrimonioWorkLinksListSchema,
+  patrimonioEmptyBodySchema,
+  patrimonioWorkUnlinkResponseSchema,
+} from "@gestiaph/contracts/patrimonio";
+import {
+  insurancePolicyAssetLinkedSchema,
+  insuranceClaimCreatedSchema,
+  insuranceClaimDocumentBodySchema,
+  insuranceClaimDocumentCreatedSchema,
+  insuranceClaimListSchema,
+  insuranceClaimPaymentBodySchema,
+  insuranceClaimPaymentCreatedSchema,
+  insuranceClaimPayeeBodySchema,
+  insuranceClaimResponseSchema,
+  insuranceClaimCreateSchema,
+  insuranceClaimStatusBodySchema,
+  insuranceClaimsQuerySchema,
+  insuranceCommissionBodySchema,
+  insurancePoliciesQuerySchema,
+  insurancePolicyAssetLinkSchema,
+  insurancePolicyCancelSchema,
+  insurancePolicyCreateSchema,
+  insurancePolicyCreatedSchema,
+  insurancePolicyListSchema,
+  insurancePolicyRenewalSchema,
+  insurancePolicyResponseSchema,
+  insuranceRiskItemBodySchema,
+  insuranceRiskItemListSchema,
+  insuranceRiskItemResponseSchema,
+  insuranceRiskItemsQuerySchema,
+} from "@gestiaph/contracts/insurance";
 import { fraudAssessmentBodySchema, fraudAssessmentResponseSchema, fraudHoldRejectBodySchema, fraudHoldReleaseBodySchema, fraudHoldSchema, fraudHoldsListSchema, fraudHoldsQuerySchema, } from "@gestiaph/contracts/fraud";
 import { FRAUD_ROUTE_ROLES } from "../modules/fraud/policy.ts";
 
@@ -251,7 +301,53 @@ import {
   wifiPasswordChangeBodySchema,
   guestPasswordSchema,
 } from "@gestiaph/contracts/directorio";
+import {
+  agentTokenResponseSchema,
+  aiMandateResponseSchema,
+  aiRunDetailResponseSchema,
+  aiRunResponseSchema,
+  approvalDecisionBodySchema,
+  approvalRequestListResponseSchema,
+  approvalRequestResponseSchema,
+  completeRunBodySchema,
+  createAiRunBodySchema,
+  createMandateBodySchema,
+  killSwitchReleaseRequestBodySchema,
+  listApprovalsQuerySchema,
+  engageKillSwitchBodySchema,
+  killSwitchListResponseSchema,
+  killSwitchResponseSchema,
+  recordToolCallBodySchema,
+  releaseKillSwitchBodySchema,
+  requestApprovalBodySchema,
+  toolCallResponseSchema,
+  aiRunListResponseSchema,
+  draftConfirmResponseSchema,
+  gaosUsageQuerySchema,
+  gaosUsageResponseSchema,
+  listTasksQuerySchema,
+} from "@gestiaph/contracts/agent-os";
 import type { RouteKey, RouteMeta } from "./types.ts";
+import {
+  MOVE_DECIDE_ROLES,
+  MOVE_POLICY_READ_ROLES,
+  MOVE_POLICY_WRITE_ROLES,
+  MOVE_READ_ROLES,
+  MOVE_REQUEST_ROLES,
+} from "../modules/moves/move-rules.ts";
+import {
+  moveRequestApproveResponseSchema,
+  moveRequestCreateBodySchema,
+  moveRequestCreateResponseSchema,
+  moveRequestDecisionResponseSchema,
+  moveHeldUnitsResponseSchema,
+  moveRequestListResponseSchema,
+  moveRequestRejectBodySchema,
+  movePolicyPutBodySchema,
+  movePolicyResponseSchema,
+} from "@gestiaph/contracts/moves";
+import { AI_ASK_ROLES, AI_USAGE_ROLES } from "../modules/ai/ai-rules.ts";
+import { aiAskBodySchema, aiAskResponseSchema, aiUsageResponseSchema } from "@gestiaph/contracts/ai";
 
 /** Roles that may read the PQRS list and detail. */
 const PQRS_READ_ROLES = [Role.ADMIN_PH, Role.STAFF, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO] as const;
@@ -280,6 +376,9 @@ const CALL_TOKEN_ROLES = [
   Role.COPROPIETARIO,
   Role.RESIDENTE,
 ] as const;
+
+/** M42 AI runs and kill switch: administrators and the director supervise agents (US-1, US-2). */
+const AI_SUPERVISOR_ROLES = [Role.ADMIN_PH, Role.DIRECTOR] as const;
 
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
@@ -354,6 +453,22 @@ const DOCUMENT_READ_ROLES = [
   Role.COPROPIETARIO,
 ] as const;
 
+/** M26 (spec §3): policies and expiry dates, and the council may read them. Residents never do. */
+const INSURANCE_POLICY_READ_ROLES = [
+  Role.ADMIN_PH,
+  Role.DIRECTOR,
+  Role.ACCOUNTANT,
+  Role.REVISOR_FISCAL,
+  ...COUNCIL_SHELL_ROLES,
+] as const;
+/** M26: create and edit policies, open claims, pay and edit the risk matrix: admin_ph and director only. */
+const INSURANCE_WRITE_ROLES = [Role.ADMIN_PH, Role.DIRECTOR] as const;
+/** M26 claims: admin_ph, director and the council (spec §3). Accountant and fiscal reviewer do not read claims. */
+const INSURANCE_CLAIM_READ_ROLES = [Role.ADMIN_PH, Role.DIRECTOR, ...COUNCIL_SHELL_ROLES] as const;
+/** M26 risk matrix: admin_ph, director, council and fiscal reviewer (D-7: residents excluded). */
+const INSURANCE_RISK_READ_ROLES = [Role.ADMIN_PH, Role.DIRECTOR, Role.REVISOR_FISCAL, ...COUNCIL_SHELL_ROLES] as const;
+
+
 /** Upload, new version and submit or return for review: admin_ph and secretario_consejo, plus accountant for FIN. */
 const DOCUMENT_EDIT_ROLES = [
   Role.ADMIN_PH,
@@ -382,6 +497,12 @@ const DOCUMENT_ARCHIVE_ROLES = [Role.DIRECTOR, Role.ADMIN_PH] as const;
 const signatureFlowUnavailableSchema = z.object({
   error: z.literal("signature_flow_unavailable"),
   message: z.string(),
+});
+
+/** GET /v1/agents placeholder: no agents listing exists yet, so an authenticated tenant always gets this mock answer. */
+const agentsPlaceholderSchema = z.object({
+  mockWarning: z.string(),
+  status: z.literal("mock"),
 });
 
 /** Google Drive bridge refusal: nothing is connected yet (G-GOOGLE-WORKSPACE), so the route always answers 409. */
@@ -1209,6 +1330,268 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // On-call contacts
+  // Patrimonio y activos (M23): common-property assets, service history (M11 tasks), document references (M16 ids)
+  "GET /v1/patrimonio/assets": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "List common-property assets (values only for admin_ph and accountant)",
+    roles: rolesFor("view"),
+    query: patrimonioAssetsQuerySchema,
+    response: patrimonioAssetsListSchema,
+  },
+  "POST /v1/patrimonio/assets": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Create a common-property asset (idempotent with Idempotency-Key)",
+    roles: rolesFor("create"),
+    body: patrimonioCreateBodySchema,
+    response: patrimonioAssetResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/patrimonio/assets/:id": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Get a common-property asset",
+    roles: rolesFor("view"),
+    response: patrimonioAssetResponseSchema,
+  },
+  "PATCH /v1/patrimonio/assets/:id": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Edit a common-property asset (staff may change the status only)",
+    roles: rolesFor("changeStatus"),
+    body: patrimonioPatchBodySchema,
+    response: patrimonioAssetResponseSchema,
+  },
+  "POST /v1/patrimonio/assets/:id/decommission": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Decommission (baja) a common-property asset; terminal",
+    roles: rolesFor("decommission"),
+    body: patrimonioDecommissionBodySchema,
+    response: patrimonioAssetResponseSchema,
+  },
+  "GET /v1/patrimonio/assets/:id/activity": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "List the append-only history of an asset (value rows only for value readers)",
+    roles: rolesFor("history"),
+    query: patrimonioPagingQuerySchema,
+    response: patrimonioActivityListSchema,
+  },
+  "GET /v1/patrimonio/assets/:id/work-orders": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "List the M11 work tasks linked to an asset (service history)",
+    roles: rolesFor("history"),
+    query: patrimonioPagingQuerySchema,
+    response: patrimonioWorkLinksListSchema,
+  },
+  "POST /v1/patrimonio/assets/:id/work-orders": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Link an M11 work task to an asset (idempotent with Idempotency-Key)",
+    roles: rolesFor("linkWork"),
+    body: patrimonioWorkLinkBodySchema,
+    response: patrimonioWorkLinkResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/patrimonio/assets/:id/work-orders/:link_id/unlink": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Unlink an M11 work task from an asset (soft, kept in history; the task may be linked again)",
+    roles: rolesFor("linkWork"),
+    body: patrimonioEmptyBodySchema,
+    response: patrimonioWorkUnlinkResponseSchema,
+  },
+  "GET /v1/patrimonio/assets/:id/documents": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "List the M16 document references of an asset",
+    roles: rolesFor("view"),
+    response: patrimonioDocumentLinksListSchema,
+  },
+  "POST /v1/patrimonio/assets/:id/documents": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Reference an M16 document on an asset (idempotent with Idempotency-Key)",
+    roles: rolesFor("linkDocument"),
+    body: patrimonioDocumentLinkBodySchema,
+    response: patrimonioDocumentLinkResponseSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/patrimonio/assets/:id/documents/:link_id": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Unlink an M16 document reference from an asset (soft, kept in history)",
+    roles: rolesFor("linkDocument"),
+    response: patrimonioDocumentUnlinkResponseSchema,
+  },
+  "GET /v1/patrimonio/alerts": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "List warranty, recurring-maintenance and out-of-service alerts",
+    roles: rolesFor("alerts"),
+    response: patrimonioAlertsSchema,
+  },
+  "GET /v1/patrimonio/reports/summary": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Council summary: counts by status and category, referential value totals",
+    roles: rolesFor("report"),
+    response: patrimonioSummaryReportSchema,
+  },
+  "GET /v1/patrimonio/export/inventory.csv": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Export the asset inventory as CSV (in a JSON envelope) for the annual assembly",
+    roles: rolesFor("export"),
+    response: patrimonioInventoryExportSchema,
+  },
+  // Seguros y riesgos (M26): policies, renewals, claims, payments, risk matrix. Money routes carry Idempotency-Key.
+  "GET /v1/insurance/policies": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "List insurance policies with their RN-9 state (cursor paging)",
+    roles: INSURANCE_POLICY_READ_ROLES,
+    query: insurancePoliciesQuerySchema,
+    response: insurancePolicyListSchema,
+  },
+  "POST /v1/insurance/policies": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Register an insurance policy (Idempotency-Key required; replays by key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyCreateSchema,
+    response: insurancePolicyCreatedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/insurance/policies/:id": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Read one policy with its linked assets and alert history",
+    roles: INSURANCE_POLICY_READ_ROLES,
+    response: insurancePolicyResponseSchema,
+  },
+  "POST /v1/insurance/policies/:id/renewals": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Renew a policy as a new record, with an approved council acta (Idempotency-Key required; replays by key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyRenewalSchema,
+    response: insurancePolicyCreatedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/insurance/policies/:id/cancel": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Cancel a policy from today, with an approved council acta",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyCancelSchema,
+    response: insurancePolicyCreatedSchema,
+  },
+  "POST /v1/insurance/policies/:id/assets": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Link an M23 asset to a policy",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyAssetLinkSchema,
+    response: insurancePolicyAssetLinkedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/insurance/policies/:id/commissions": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Record a brokerage commission (blocked until decision D-2: always 409 commission_blocked)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceCommissionBodySchema,
+    response: insurancePolicyCreatedSchema,
+  },
+  "GET /v1/insurance/claims": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "List claims, optionally for one policy (cursor paging)",
+    roles: INSURANCE_CLAIM_READ_ROLES,
+    query: insuranceClaimsQuerySchema,
+    response: insuranceClaimListSchema,
+  },
+  "POST /v1/insurance/claims": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Open a claim against a policy in force on the loss date (Idempotency-Key required; replays by key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimCreateSchema,
+    response: insuranceClaimCreatedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/insurance/claims/:id": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Read one claim with its documents and payment ledger",
+    roles: INSURANCE_CLAIM_READ_ROLES,
+    response: insuranceClaimResponseSchema,
+  },
+  "PATCH /v1/insurance/claims/:id/status": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Move a claim to the state the insurer reports (transition table enforced)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimStatusBodySchema,
+    response: insuranceClaimCreatedSchema,
+  },
+  "PATCH /v1/insurance/claims/:id/payee": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Change the payee of a claim before any payment is recorded",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimPayeeBodySchema,
+    response: insuranceClaimCreatedSchema,
+  },
+  "POST /v1/insurance/claims/:id/payments": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Record an insurer payment in the append-only ledger; needs a payee kind (Idempotency-Key required; replays by key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimPaymentBodySchema,
+    response: insuranceClaimPaymentCreatedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/insurance/claims/:id/documents": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Attach an M16 document to a claim (claim, payment or appraisal)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimDocumentBodySchema,
+    response: insuranceClaimDocumentCreatedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/insurance/risk-matrix-items": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "List risk matrix items ordered by review date (cursor paging)",
+    roles: INSURANCE_RISK_READ_ROLES,
+    query: insuranceRiskItemsQuerySchema,
+    response: insuranceRiskItemListSchema,
+  },
+  "POST /v1/insurance/risk-matrix-items": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Add a risk to the matrix (probability and impact on a 1 to 5 scale)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceRiskItemBodySchema,
+    response: insuranceRiskItemResponseSchema,
+    successStatus: 201,
+  },
+  "PUT /v1/insurance/risk-matrix-items/:id": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Replace the content of a risk matrix item",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceRiskItemBodySchema,
+    response: insuranceRiskItemResponseSchema,
+  },
+
+
   "GET /v1/oncall-contacts": {
     access: "tenant",
     tag: "oncall",
@@ -1312,6 +1695,187 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Download one agenda event as an iCalendar file",
     roles: INTRANET_READ_ROLES,
     response: intranetEventEnvelopeSchema,
+  },
+  // M42 Agent OS (apps/api/src/modules/agent-os): runs, tool calls, approvals, kill switch (apps/api/src/modules/agent-os). Agent routes take the signed agent
+  // token; human routes take the session and refuse a valid agent token.
+  "POST /v1/gaos/runs": {
+    access: "agent",
+    tag: "ai",
+    summary: "Open an AI run under the agent's active mandate (idempotent by key)",
+    body: createAiRunBodySchema,
+    response: aiRunResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/gaos/runs/:id/tool-calls": {
+    access: "agent",
+    tag: "ai",
+    summary: "Record a tool call of a running AI run, chained by hash",
+    body: recordToolCallBodySchema,
+    response: toolCallResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/gaos/runs/:id/approval-requests": {
+    access: "agent",
+    tag: "ai",
+    summary: "Escalate a recorded tool call: open an ApprovalRequest and move the run to awaiting_approval",
+    body: requestApprovalBodySchema,
+    response: approvalRequestResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/gaos/runs/:id/complete": {
+    access: "agent",
+    tag: "ai",
+    summary: "End a running AI run as completed or failed",
+    body: completeRunBodySchema,
+    response: aiRunResponseSchema,
+  },
+  "GET /v1/gaos/runs/:id": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Read an AI run with its tool calls and the hash-chain check",
+    roles: AI_SUPERVISOR_ROLES,
+    response: aiRunDetailResponseSchema,
+  },
+  "POST /v1/gaos/runs/:id/cancel": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Cancel an AI run; its pending approvals expire and no new tool call runs",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiRunResponseSchema,
+  },
+  "POST /v1/gaos/approval-requests/:id/decision": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Approve or reject an ApprovalRequest (a human decides; an agent is refused)",
+    roles: AI_SUPERVISOR_ROLES,
+    body: approvalDecisionBodySchema,
+    response: approvalRequestResponseSchema,
+  },
+  "POST /v1/gaos/kill-switch": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Engage a kill switch for this coproperty, a module or an agent (effective on the next tool call)",
+    roles: AI_SUPERVISOR_ROLES,
+    body: engageKillSwitchBodySchema,
+    response: killSwitchResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/gaos/kill-switch": {
+    access: "tenant",
+    tag: "ai",
+    summary: "List kill switches visible to this coproperty (its own and the global ones)",
+    roles: AI_SUPERVISOR_ROLES,
+    response: killSwitchListResponseSchema,
+  },
+  "POST /v1/gaos/kill-switch/:id/release": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Release a kill switch; needs an approved ApprovalRequest of this coproperty",
+    roles: AI_SUPERVISOR_ROLES,
+    body: releaseKillSwitchBodySchema,
+    response: killSwitchResponseSchema,
+  },
+  "POST /v1/gaos/runs/:id/pause": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Pause a running AI run; no tool call runs until it is resumed",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiRunResponseSchema,
+  },
+  "POST /v1/gaos/runs/:id/resume": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Resume a paused AI run; refused unless its mandate is active",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiRunResponseSchema,
+  },
+  "GET /v1/gaos/approvals": {
+    access: "tenant",
+    tag: "ai",
+    summary: "List the approval requests of the coproperty, by status (default pending)",
+    roles: AI_SUPERVISOR_ROLES,
+    query: listApprovalsQuerySchema,
+    response: approvalRequestListResponseSchema,
+  },
+  "POST /v1/gaos/mandates": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Create an agent mandate: modules, tools and value limit for one agent (one active per agent)",
+    roles: AI_SUPERVISOR_ROLES,
+    body: createMandateBodySchema,
+    successStatus: 201,
+    response: aiMandateResponseSchema,
+  },
+  "POST /v1/gaos/mandates/:id/suspend": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Suspend an agent mandate; every guard then refuses its runs",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiMandateResponseSchema,
+  },
+  "POST /v1/gaos/mandates/:id/revoke": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Revoke an agent mandate permanently",
+    roles: AI_SUPERVISOR_ROLES,
+    noBody: true,
+    response: aiMandateResponseSchema,
+  },
+  "POST /v1/gaos/mandates/:id/token": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Issue a short-lived agent token for an active mandate (returned once, administrators only)",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: agentTokenResponseSchema,
+  },
+  "POST /v1/gaos/kill-switch/:id/release-requests": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Ask to release a kill switch: opens an approval request another administrator must decide",
+    roles: AI_SUPERVISOR_ROLES,
+    body: killSwitchReleaseRequestBodySchema,
+    successStatus: 201,
+    response: approvalRequestResponseSchema,
+  },
+  "POST /v1/platform/ai/kill-switch": {
+    access: "platform",
+    tag: "ai",
+    summary: "Engage the global kill switch (platform operator only)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: engageKillSwitchBodySchema,
+    response: killSwitchResponseSchema,
+    successStatus: 201,
+  },
+
+  "GET /v1/gaos/tasks": {
+    access: "tenant",
+    tag: "ai",
+    summary: "List the AI runs (tasks) of the coproperty, newest first (optional status filter)",
+    roles: AI_SUPERVISOR_ROLES,
+    query: listTasksQuerySchema,
+    response: aiRunListResponseSchema,
+  },
+  "POST /v1/gaos/drafts/:id/confirm": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Confirm an agent draft (its tool_call_id): approves the pending approval request so the agent may apply it",
+    roles: AI_SUPERVISOR_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    noBody: true,
+    response: draftConfirmResponseSchema,
+  },
+  "GET /v1/gaos/admin/usage": {
+    access: "platform",
+    tag: "ai",
+    summary: "Platform metrics of agent runs for a period (aggregates only, no coproperty content)",
+    roles: [Role.PLATFORM_OPERATOR],
+    query: gaosUsageQuerySchema,
+    response: gaosUsageResponseSchema,
   },
 
   // Platform: coproperties and finance
@@ -1691,6 +2255,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Read the agent card",
     response: agentCardSchema,
   },
+  "GET /v1/agents": {
+    access: "tenant",
+    tag: "agents",
+    summary: "Placeholder agents listing (not implemented yet)",
+    response: agentsPlaceholderSchema,
+  },
   "POST /v1/agents/mcp": {
     access: "public",
     tag: "agents",
@@ -1953,4 +2523,83 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   	body: fraudHoldReleaseBodySchema,
   	response: fraudHoldSchema,
   },
+  "GET /v1/move-policy": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Read the move policy of the coproperty (quota, lead time, hours, blackout dates)",
+    roles: MOVE_POLICY_READ_ROLES,
+    response: movePolicyResponseSchema,
+  },
+  "PUT /v1/move-policy": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Replace the move policy of the coproperty",
+    roles: MOVE_POLICY_WRITE_ROLES,
+    body: movePolicyPutBodySchema,
+    response: movePolicyResponseSchema,
+  },
+  "GET /v1/move-requests": {
+    access: "tenant",
+    tag: "moves",
+    summary: "List move requests (admins see all, residents see their own unit)",
+    roles: MOVE_READ_ROLES,
+    response: moveRequestListResponseSchema,
+  },
+  "GET /v1/move-requests/units": {
+    access: "tenant",
+    tag: "moves",
+    summary: "List the units the caller actively holds (create form picker)",
+    roles: MOVE_REQUEST_ROLES,
+    response: moveHeldUnitsResponseSchema,
+  },
+  "POST /v1/move-requests": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Request a move window for a unit (idempotent by clientEventId)",
+    roles: MOVE_REQUEST_ROLES,
+    body: moveRequestCreateBodySchema,
+    response: moveRequestCreateResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/move-requests/:id/approve": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Approve a move request and issue the one-time gate token",
+    roles: MOVE_DECIDE_ROLES,
+    noBody: true,
+    response: moveRequestApproveResponseSchema,
+  },
+  "POST /v1/move-requests/:id/reject": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Reject a move request with a reason",
+    roles: MOVE_DECIDE_ROLES,
+    body: moveRequestRejectBodySchema,
+    response: moveRequestDecisionResponseSchema,
+  },
+  "POST /v1/move-requests/:id/cancel": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Cancel a move request (requester or admin)",
+    roles: [...MOVE_DECIDE_ROLES, ...MOVE_REQUEST_ROLES],
+    noBody: true,
+    response: moveRequestDecisionResponseSchema,
+  },
+	"POST /v1/ai/ask": {
+		access: "tenant",
+		tag: "ai",
+		summary:
+			"Ask the AI assistant for a draft (budget enforced, PII minimized, no provider configured in PR 1)",
+		roles: AI_ASK_ROLES,
+		body: aiAskBodySchema,
+		response: aiAskResponseSchema,
+		successStatus: 201,
+	},
+	"GET /v1/ai/usage": {
+		access: "tenant",
+		tag: "ai",
+		summary: "Read the AI budget and usage counters of the coproperty (admin only)",
+		roles: AI_USAGE_ROLES,
+		response: aiUsageResponseSchema,
+	},
 };

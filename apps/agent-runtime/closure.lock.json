@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "packages": [
+    {
+      "name": "effect",
+      "version": "4.2.1",
+      "file": "effect.tgz",
+      "sha256": "7ef90a92169242f3ecc5964043ebf36d781842cff10efc05e064c28406d41fc8",
+      "sha512Hex": "f22015569ec4464a19fd49ef74baf24ccbfce2a2594dd7011c32602ae3d6b1f64dac8bdc13ea2db96b457845efa1bbc2989aa827ef95d7c55aed98cd6c5dbec7",
+      "integrity": "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==",
+      "origin": "https://registry.npmjs.org/effect/-/effect-4.2.1.tgz"
+    },
+    {
+      "name": "emoji-regex",
+      "version": "10.6.0",
+      "file": "emoji-regex.tgz",
+      "sha256": "9f40e54c0586f30882ece0ee0d22654394b89321e89cb55e8faf12ed8ccff981",
+      "sha512Hex": "b68508f38612e589b15b6d7d7ab9e2583d022153a8e3ac46282a2578d41180ecc3a2b8018b5bf80fbd7f385ce00fd18ed9418a22fd42dd2a7c0c09f4fa3e70ec",
+      "integrity": "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==",
+      "origin": "https://registry.npmjs.org/emoji-regex/-/emoji-regex-10.6.0.tgz"
+    },
+    {
+      "name": "ts-log",
+      "version": "3.0.3",
+      "file": "ts-log.tgz",
+      "sha256": "cef4a1d86932249bdfd59eb5e5ca6fbd55f41c3eb37f111ec6084d5161453765",
+      "sha512Hex": "e2ec55952fdc6cd15e4a665b5e0042abe31191b724d625bb07656a77e83389ab1ffffb993ff1c523621ca0797261616015197ee46e62a877b846f63f87fa94c7",
+      "integrity": "sha512-4uxVlS/cbNFeSmZbXgBCq+MRkbck1iW7B2Vqd+gziasf//uZP/HFI2IcoHlyYWFgFRl+5G5iqHe4RvY/h/qUxw==",
+      "origin": "https://registry.npmjs.org/ts-log/-/ts-log-3.0.3.tgz"
+    }
+  ]
+}

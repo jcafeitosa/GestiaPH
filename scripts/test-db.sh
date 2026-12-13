@@ -27,6 +27,13 @@ export COMPOSE_PROJECT_NAME="gestiaph-test-$$"
 export POSTGRES_PORT="${TEST_POSTGRES_PORT:-$(free_port)}"
 RELAY_PW="$(openssl rand -hex 24)"
 export POSTGRES_RELAY_PASSWORD="$RELAY_PW"
+AUTH_PW="$(openssl rand -hex 24)"
+export POSTGRES_AUTH_PASSWORD="$AUTH_PW"
+API_PW="$(openssl rand -hex 24)"
+export POSTGRES_API_PASSWORD="$API_PW"
+# compose validates every service's required variables; analytics-db is not started here
+export ANALYTICS_DB_PASSWORD="${ANALYTICS_DB_PASSWORD:-$(openssl rand -hex 24)}"
+export ANALYTICS_APP_SECRET="${ANALYTICS_APP_SECRET:-$(openssl rand -hex 32)}"
 compose=(docker compose --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
 cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; }
 trap cleanup EXIT
@@ -41,9 +48,13 @@ if [ "$exists" != "1" ]; then
 fi
 
 URL_BASE="postgres://127.0.0.1:${POSTGRES_PORT}/gestiaph_test"
-export URL_BASE OWNER_PW RELAY_PW
+export URL_BASE OWNER_PW RELAY_PW AUTH_PW API_PW
 URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_owner"; url.password = process.env.OWNER_PW!; console.log(url.toString())')"
 RELAY_URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_relay"; url.password = process.env.RELAY_PW!; console.log(url.toString())')"
+AUTH_URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_auth"; url.password = process.env.AUTH_PW!; console.log(url.toString())')"
+API_URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_api"; url.password = process.env.API_PW!; console.log(url.toString())')"
 cd apps/api
 MIGRATE_DATABASE_URL="$URL" bun run db:migrate
-DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" TEST_RELAY_DATABASE_URL="$RELAY_URL" bun test "$@"
+# Always exported here: the identity suites are skipped when TEST_AUTH_DATABASE_URL or TEST_API_DATABASE_URL is
+# missing, so only this script (and CI) runs them.
+DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" TEST_RELAY_DATABASE_URL="$RELAY_URL" AUTH_DATABASE_URL="$AUTH_URL" TEST_AUTH_DATABASE_URL="$AUTH_URL" TEST_API_DATABASE_URL="$API_URL" bun test "$@"

@@ -7,7 +7,7 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetOperationsFixtures, reservationFixtureSlot, SEED_UNITS } from "./operations/store.ts";
+import { resetOperationsFixtures, reservationFixtureSlot, SEED_UNITS } from "./operations/fixture-store.ts";
 import { linkResidentToUnit, unlinkResidentFixture } from "./operations/resident-fixture.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).

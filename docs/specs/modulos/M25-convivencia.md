@@ -51,7 +51,7 @@ Rótulo de fonte de produto: P2. Épica no catálogo: `E6 ext.` ([catálogo](../
 
 Regra de gate: nenhum código de M25 entra antes de G-LEGAL-OPS passar de `abierto`. Testes de bloqueio de multa (T-1, T-2) são merge blockers.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais (`apps/api/src/auth/roles.ts:6-20`): `admin_ph`, `presidente_consejo`, `consejero`, `secretario_consejo`, `tesorero_consejo`, `porteria`, `staff`, `residente`, `copropietario`. Não existem papéis de comité no código.
 
@@ -71,6 +71,19 @@ Papéis planejados (fonte: workflow ext. M25): `miembro_comite_convivencia` (ver
 | Registrar multa aprovada | não | não | sim (após acta) | não | não | não |
 
 Matriz de atores e de decisão depende de Q-2 (quem aprova sanción económica).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario reportante | convivência respeitada | reportar via PQRS, ver manual | reporte verdadeiro, canal SAC (D21) | manual e próprio caso | reportar | — | reabrir no SAC |
+| Residente denunciado | devido processo | notificação, descargos, ver só o próprio caso (RN-9) | cumprir decisão | próprio comparendo | descargos | multa só como cargo aprovado do condomínio (M8/D20) | contestar decisão conforme manual/lei |
+| Portería | registrar fato sem julgar | reportar incidente inicial | não ver comparendo | manual | reportar | — | via admin_ph |
+| Admin_ph | triagem e secretaria técnica | triar PQRS-DEN, editar manual rascunho, convocar sessão | triagem humana antes de expediente | expedientes | triagem | — | — |
+| Comité de convivencia (planejado) | recomendar com acta | ver expedientes, recomendar sanción | não decidir sanción final | expedientes | recomendação | — | — |
+| Consejo | decidir/ratificar sanción (D-2) | ver expedientes e manual | decisão fundamentada, nunca automática | expedientes | sanción | — | — |
+| Legal externo | manual conforme lei | — sem acesso a caso | texto jurídico `[PENDENTE-ASESOR]` | manual público interno | — | honorários fora do app (D20) | — |
+| Plataforma (GestiaPH) | manual versionado com acta M10 | — | nenhuma sanción automática por agente | métricas de caso | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -284,3 +297,13 @@ Decisões:
 - [Índice do padrão de módulos](README.md)
 - [M5 PQRS](M5-pqrs.md) · [M8 cartera](M8-cartera.md) · [M10 asambleas](M10-asambleas.md) · [M21 seguridad](M21-seguridad-conjunto.md) · [M22 gestión jurídica](M22-gestion-juridica.md) · [M36 firma](M36-firma-aprobaciones.md) · [M6 comunicaciones](M6-comunicaciones.md) · [M18 mudanzas](M18-mudanzas-censos.md)
 - [Glosario es-CO](../../product/glossario-es-co.md)
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite só com evidência automatizada dos itens abaixo e gates jurídicos aplicáveis; nenhuma sanção, multa ou cobrança automática é aceita em hipótese alguma.
+
+- **US/RN/T sob medida:** US-1+RN-3/T-3 (`PQRS-DEN` roteado cria só item de triagem; expediente nasce de triagem humana preservando o radicado M5); US-2+RN-12/T-10 (manual vigente com acta M10; publicar sem `approval_acta_id` → 422 e versão fica `draft`); US-3 (descargos com adjuntos dentro do prazo configurado, com snapshot RN-4 na abertura); US-4 (comité vê expedientes atribuídos, deixa acta e recomenda, sem decidir); US-5+RN-8 (consejo decide/ratifica conforme o órgão do reglamento/lei, sem escolher silenciosamente a fonte conflitante D-2). RN-1/T-1/T-2/T-8: multa sem acta aprovada é recusada no banco e na API (422 `approval_acta_required`), nenhum `convivencia_charge_request` nem evento a M8, e replay com a mesma `Idempotency-Key` não duplica cobrança aprovada. RN-2/T-6: toda transição de decisão tem ator humano registrado, transição inválida → 409 e `convivencia_case_event` append-only. RN-5: notificação só ao afectado, sem comunicado masivo com nome/unidade/sanción. RN-6/T-9: fora da franja configurada, notificação enfileira sem enviar. RN-7/T-7: copy sem «tribunal interno», «sanción automática», «plazo legal» nem «garantizado». RN-10: métricas/export à assembleia agregados, sem unidade nem nome. RN-11: portería reporta fato sem qualificar residente. RN-13: vínculo M21 por `linked_id`, sem duplicar caso entre M5/M21/M25.
+- **Cross-tenant / RLS regra C:** manual, `convivencia_case`, comparendo, sesión/acta de comité e sanción com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-4 estendido: caso, manual em rascunho, descargos e métricas da copropiedade A invisíveis a partir de B por lista, ID e export; `linked_id` não resolve caso de outra copropiedade.
+- **Cross-role (§3):** residente/copropietario vê manual e só o próprio caso (T-5/RN-9, sem identidade do denunciante quando a política protege), reporta via PQRS/SAC e apresenta descargos; portería reporta e não vê comparendo; `admin_ph` tria, edita rascunho, convoca como secretaría técnica e registra multa só após acta; comité (miembro/presidente, planejados) recomenda sem decidir sanción; consejo decide/ratifica; legal externo sem acesso a caso. Agente não decide, não sanciona e não cobra (transição de decisão é humana, RN-2).
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com manual publicado com acta e versão `draft`, `PQRS-DEN` em triagem, expediente por ruido e por mascotas, comparendo em descargos, sesión de comité com recomendação, sanción de amonestación e proposta de multa sem acta (para provar a recusa RN-1); usuários es-CO de residente reportante, residente denunciado, portería, `admin_ph`, comité e consejo nas duas, com unidades de mesmo número nas duas copropiedades.
+- **Matriz de partes testada (§3):** reportante reporta e reabre via SAC (D21: contato de saída do conjunto sobre o caso gera registro SAC, voz transcrita com áudio vinculado); denunciado recebe notificação, apresenta descargos e só paga multa como cargo aprovado do condomínio via M8 (D20), contestando conforme manual/lei; portería só reporta; `admin_ph` faz triagem humana; comité recomenda com acta; consejo decide fundamentado, nunca automático; legal externo recebe honorários fora do app (D20) sem ver caso; plataforma não sanciona por agente.

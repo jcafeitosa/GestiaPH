@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.4.0...v0.5.0) (2026-12-13)
+
+
+### Features
+
+* **attendance:** M39 time entries table and endpoints (0106, recorte do [#514](https://github.com/jcafeitosa/GestiaPH/issues/514)) ([#698](https://github.com/jcafeitosa/GestiaPH/issues/698)) ([b10d787](https://github.com/jcafeitosa/GestiaPH/commit/b10d78711b135f2d62ebd8124997ba050ad3ea52))
+* **contracts:** validate versioned L1 legal policy ([#711](https://github.com/jcafeitosa/GestiaPH/issues/711)) ([08ac465](https://github.com/jcafeitosa/GestiaPH/commit/08ac465ac97a3a6ae90cd80b2ee20df44d54ab70))
+* **events:** shared event catalog, relay composition root, M74 push consumer slice ([#734](https://github.com/jcafeitosa/GestiaPH/issues/734)) ([2afbe20](https://github.com/jcafeitosa/GestiaPH/commit/2afbe20c547ed190e5e007d8c5080b3eb5286c22))
+* **m24:** vendors y contratos proveedores (0110, recorte del [#583](https://github.com/jcafeitosa/GestiaPH/issues/583)) ([#749](https://github.com/jcafeitosa/GestiaPH/issues/749)) ([d39a771](https://github.com/jcafeitosa/GestiaPH/commit/d39a7718b1d664a24e48006ff5c5bdabee1e17b9))
+* **m34:** audit_log append-only com cadeia de hash (0109, recorte do [#597](https://github.com/jcafeitosa/GestiaPH/issues/597)) ([#742](https://github.com/jcafeitosa/GestiaPH/issues/742)) ([e38c29a](https://github.com/jcafeitosa/GestiaPH/commit/e38c29ad8ce1b1d4f6bda793979e82dcc28b23d2))
+* **plataforma:** B1.2 Soporte page with my active support sessions ([#750](https://github.com/jcafeitosa/GestiaPH/issues/750)) ([6c00309](https://github.com/jcafeitosa/GestiaPH/commit/6c003095b4ddd830507d032e2485d3ad027e996d))
+* **web:** M17 encuestas UI over ready polls backend (Onda 1) ([#739](https://github.com/jcafeitosa/GestiaPH/issues/739)) ([e8cd9d9](https://github.com/jcafeitosa/GestiaPH/commit/e8cd9d90e5101482d39b3628d611884230ec0d4d))
+
+
+### Bug Fixes
+
+* **db:** grant tenant RLS policies to gestiaph_app instead of public (0108, recorte do [#634](https://github.com/jcafeitosa/GestiaPH/issues/634)) ([#701](https://github.com/jcafeitosa/GestiaPH/issues/701)) ([e7e48f6](https://github.com/jcafeitosa/GestiaPH/commit/e7e48f630bf5aa1b36541677d891be16795ece28))
+* **docker:** remediate Trivy release image findings ([#710](https://github.com/jcafeitosa/GestiaPH/issues/710)) ([92b3f61](https://github.com/jcafeitosa/GestiaPH/commit/92b3f61962751d2402482e4cd72470221edd607f))
+* **governance:** gate M36 vote affordance by server capability ([#690](https://github.com/jcafeitosa/GestiaPH/issues/690)) ([be8c5b7](https://github.com/jcafeitosa/GestiaPH/commit/be8c5b75c43b34b8003bbf0edd47cc2be47cecb4))
+* **infra:** start SeaweedFS filer and load its S3 identity ([#168](https://github.com/jcafeitosa/GestiaPH/issues/168)) ([f190b13](https://github.com/jcafeitosa/GestiaPH/commit/f190b13886837c4cc157016c24a12819589fb799))
+* **m52:** align spec with published workforce role catalog ([#730](https://github.com/jcafeitosa/GestiaPH/issues/730)) ([fc5af54](https://github.com/jcafeitosa/GestiaPH/commit/fc5af5428aef59a875fc2523a3ac480b598cddc9))
+* **web:** show radicado in PQRS confirmation ([#696](https://github.com/jcafeitosa/GestiaPH/issues/696)) ([97da8de](https://github.com/jcafeitosa/GestiaPH/commit/97da8deffd1894d76cab9b1072dd45d3850627b1))
+
 ## [0.4.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.3.0...v0.4.0) (2026-12-12)
 
 

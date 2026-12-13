@@ -3,7 +3,7 @@
 // default, so this suite turns it on explicitly.
 import { afterAll, describe, expect, test } from "bun:test";
 import { eq, like } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { authDb, db } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { rateLimit } from "../db/auth-schema.ts";
 import { env } from "../env.ts";
@@ -49,7 +49,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("auth rate limits (Postgres)", (
     emails.push(email);
     const ip = clientIp();
     await auth.api.signUpEmail({ body: { email, password: "Clave-segura-2026!", name: "RL" } });
-    await db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
+    await authDb.update(user).set({ emailVerified: true }).where(eq(user.email, email));
 
     const statuses: number[] = [];
     for (let i = 0; i < AUTH_RATE_LIMIT_RULES["/sign-in/email"].max + 2; i++) {
@@ -64,7 +64,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("auth rate limits (Postgres)", (
     const email = `rl-${crypto.randomUUID()}@test.local`;
     emails.push(email);
     await signIn(email, "equivocada-000", ip);
-    const rows = await db.select({ key: rateLimit.key }).from(rateLimit).where(like(rateLimit.key, "%sign-in%")).limit(1);
+    const rows = await authDb.select({ key: rateLimit.key }).from(rateLimit).where(like(rateLimit.key, "%sign-in%")).limit(1);
     expect(rows.length).toBe(1);
+  });
+
+  test("an expired window prunes stale rate_limit rows", async () => {
+    const email = `rl-${crypto.randomUUID()}@test.local`;
+    emails.push(email);
+    const ip = clientIp();
+    const allRateLimitIds = async () => new Set((await authDb.select({ id: rateLimit.id }).from(rateLimit)).map((r) => r.id));
+    const before = await allRateLimitIds();
+    await signIn(email, "equivocada-000", ip);
+    const created = [...(await allRateLimitIds())].filter((id) => !before.has(id));
+    expect(created.length).toBeGreaterThan(0);
+
+    const stale = crypto.randomUUID();
+    const yesterday = Date.now() - 24 * 60 * 60 * 1000;
+    await db.insert(rateLimit).values({ id: stale, key: `stale-${stale}`, count: 1, lastRequest: yesterday });
+    for (const id of created) {
+      await db.update(rateLimit).set({ lastRequest: yesterday }).where(eq(rateLimit.id, id));
+    }
+
+    await signIn(email, "equivocada-000", ip);
+    expect(await authDb.select({ id: rateLimit.id }).from(rateLimit).where(eq(rateLimit.id, stale))).toEqual([]);
   });
 });

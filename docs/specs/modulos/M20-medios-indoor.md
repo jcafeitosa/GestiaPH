@@ -60,7 +60,7 @@ Liberação:
 - Nenhum reprodutor real antes de G-HW-OEM e D5 (MQTT com ACL).
 - A demo em sandbox (M20-1) pode avançar sem hardware e sem G-MEDIA, porque não exibe publicidade.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais em `apps/api/src/auth/roles.ts` (`admin_ph` em `:9`, `director`, `platform_operator`, `presidente_consejo`, `consejero`, `residente`). Não existe papel configurável de consejo para mídia indoor nem permissões `indoor_media:*`: RBAC planejado (D-7, Q-9).
 
@@ -80,6 +80,18 @@ Permissões previstas (produto: `indoor_media:read|write|publish|approve`):
 | Solicitar slot patrocinado (capa C) | ✔ | ✖ | ✖ | ✖ | ✖ |
 
 Fonte: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md) (seção RBAC). As colunas são planejadas.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | aviso útil na tela, sem propaganda abusiva | conteúdo da whitelist | — | telas do conjunto | — | cota que financia telas (D20) | PQRS/SAC sobre conteúdo |
+| Admin_ph | publicar aviso rápido | inventário, listas, horário, publicar direto, interromper emergência (D-5) | só fontes whitelist; emergência sobrepõe lista | inventário e listas | publicação | — | — |
+| Consejo | conteúdo sensível aprovado | aprovar conteúdo sensível, leitura | não editar lista | inventário | aprovação sensível | — | vetar peça |
+| Director/administradora | portfólio de telas | leitura portfolio, solicitar slot patrocinado capa C | campanha só com gate, fora de aviso crítico | portfolio | slot patrocinado | assinatura (M60) | via SAC/contrato |
+| Anunciante/patrocinador | visibilidade capa C | slot aprovado | nunca em emergência/aviso crítico | métricas da peça | — | fee faturado fora do app conforme M29, sem retenção da cota (D20) | via administradora |
+| Platform_operator/suporte | diagnóstico sem editar conteúdo | diagnóstico e desligamento lógico com ticket | ticket obrigatório, break-glass leitura (D16) | diagnóstico | desligamento com ticket | — | — |
+| Plataforma (GestiaPH) | propagação ≤60s (meta) | — | whitelist imposta no servidor | métricas de tela | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -165,7 +177,7 @@ Nenhuma rota de mídia indoor existe: `apps/api/src/app.ts:61-203` não contém 
 | `GET` | `/v1/coproperties/:id/indoor/screens/:sid/manifest` | reprodutor (credencial por tela, M12-3) | — | 200 manifesto (somente peças `approved`) | 401, 403 | Não |
 | `POST` | `/v1/coproperties/:id/indoor/*` com destino de rede programática | qualquer | — | — | 403 `programmatic_network_forbidden` (RN-1) | — |
 
-Contrato de pagamento: não há cobrança direta no M20. Um slot patrocinado com cobrança passa pelo M29 e pelo adaptador de pagamento da jurisdição (ver §8).
+Contrato de pagamento (D20): não há cobrança nem checkout de anunciante/patrocinador no app nem no M20. O fee do slot patrocinado (capa C) é faturado fora do app (o M29 registra o fee devido; fatura e cobrança são externas), sem retenção nem desconto da cota do residente/conjunto e sem tela de pagamento compartilhada com a cota.
 
 ## 7. Eventos
 
@@ -211,7 +223,7 @@ Reutilizável em outro país:
 - Contrato de reprodutor e MQTT com ACL por tenant.
 - Regra legal por país em `jurisdiction_rule` (`country_code`, `rule_key`, `value`, `source`, `version`, `valid_from`).
 
-Integração de pagamento, fiscal, documento ou banco: o M20 não cobra diretamente. Um slot patrocinado com cobrança usa o M29 e o adaptador de pagamento da jurisdição (`PaymentProvider`, ver [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md), §1 e §5).
+Integração de pagamento, fiscal, documento ou banco: o M20 não cobra nem oferece checkout ao anunciante (D20). O fee do slot patrocinado é faturado fora do app a partir do registro do M29, sem retenção da cota; nenhum adaptador de pagamento da jurisdição é acionado pelo M20 para esse fee.
 
 ## 9. Estado real no repositório
 
@@ -252,7 +264,7 @@ Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO,
 | SA | Credencial por reprodutor; manifesto servido pela API, sem escrita direta de outros módulos. `[INFERÊNCIA]` | Caminho único de escrita por `coproperty_id` |
 | DP | Strategy para o caminho de aprovação (direto vs consejo); uma única whitelist compartilhada por API e reprodutor. `[INFERÊNCIA]` | Sem lógica de país no código |
 | CPO | Demo de 1 tela (P2); piloto G-MEDIA de 2 semanas; copy da proibição no produto. | G-MEDIA segue aberto |
-| CFO | Slots patrocinados são cobrados pelo M29; sem número de receita antes de G-MEDIA; valores como inteiro (RN-11). | Modelo de fee validado pelo CFO (`modulo-plataforma-publicidad-ads.md`) |
+| CFO | Fee de slot patrocinado faturado fora do app via M29 (D20), sem retenção da cota; sem número de receita antes de G-MEDIA; valores como inteiro (RN-11). | Modelo de fee validado pelo CFO (`modulo-plataforma-publicidad-ads.md`) |
 | COO | Instalação e suporte das telas; desligamento lógico com ticket; heartbeat para detectar falhas. `[INFERÊNCIA]` | Operação do piloto antes do GA |
 | CMO | Copy público da proibição só após G-LEGAL-MKT. | G-LEGAL-MKT aberto |
 | CHRO | Sem impacto: não há contratação nem papel de RH associado ao M20. | Nenhuma |
@@ -314,7 +326,7 @@ Nota: as perguntas Q-1 a Q-10 estão no idioma de produto (es-CO) porque são ci
 - Rede programática: SSP, DSP, RTB, OpenRTB, header bidding, remarketing (D-9).
 - Venda massiva de publicidade de terceiros e ad servers de produção (ver [M29-ads.md](M29-ads.md); D-6 de M29).
 - Player nativo em loja (G-MOBILE-STORE; D-11).
-- Cobrança de slots no M20 sem passar pelo M29 e pelo adaptador de pagamento da jurisdição (D-5 de M29).
+- Cobrança/checkout de slot patrocinado no app e retenção do fee da cota (D20): o fee é faturado fora do app e o M20 só registra o slot aprovado via M29.
 - Brasil: fora do sistema (D-O1); nenhum requisito, campo, regra ou integração (D-12).
 
 ## 15. Backlog (IDs `<ID>-<n>`)
@@ -325,3 +337,14 @@ Nota: as perguntas Q-1 a Q-10 estão no idioma de produto (es-CO) porque são ci
 - M20-4: reprodutor com heartbeat e manifesto via MQTT. Épica E2 ext. Gate: M12-3, G-HW-OEM, D5; D-6, Q-6, Q-10.
 - M20-5: whitelist e teste de bloqueio programático (T-1, T-2). Épica E2 ext. Gate: G-MEDIA.
 - M20-6: capa C, slots patrocinados com limite de 1 a cada 10 peças editoriais (T-3, T-9). Épica E6 ext. Gate: G-MEDIA, G-ADS, ata do CEO; D-4, Q-1, Q-3.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite das capas A/B/C só com evidência automatizada dos itens abaixo; capa C continua dependente de G-MEDIA/G-ADS e nenhum critério aqui libera venda de receita por telas antes desses gates.
+
+- **US/RN/T sob medida:** US-1+RN-2/T-2 (peça fora da whitelist → 422 e fora do manifesto); US-2 (aviso M6 «Mostrar en cartelería» aparece uma vez, sem recadastro, e some ao desmarcar); US-3+RN-4/T-4 (peça `pending`/`draft` ausente do manifesto até decisão do consejo); US-4+RN-8/T-6 (tela sem heartbeat vira `offline` no portfólio do `director`); US-5 (diagnóstico de `platform_operator` com ticket, sem editar lista/peça); US-6+RN-3/T-3+T-9 (11ª peça não cria 2º slot patrocinado; replay da decisão do consejo com a mesma `Idempotency-Key` não publica em dobro). RN-1/T-1: associar tela a SSP/DSP/RTB/OpenRTB/pixel → 403 `programmatic_network_forbidden`, sem conexão. RN-5: publicação direta propaga ao manifesto em ≤ 60 s medido no teste (meta, não promessa legal). RN-6/T-5: widget sem nome, unidade nem documento. RN-7/T-7: emergência interrompe a lista ativa e grava auditoria (usuário, hora, motivo). RN-9/T-10: janela de emissão lida de `jurisdiction_rule` CO em `America/Bogota`, nunca constante/UTC. RN-10: copy «sin subastas de anuncios» só após G-LEGAL-MKT+G-MEDIA. RN-11: valor do slot inteiro na menor unidade COP, sem `float`.
+- **Cross-tenant / RLS regra C:** `screens`, `playlists`, `slides`, `schedules` e `approval_requests` com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-8 estendido: tela, lista, manifesto e tópico MQTT `gestiaph/{coproperty_id}/indoor/...` da copropiedade A inacessíveis a partir de B por lista, ID, manifesto e ACL do reprodutor; credencial de tela de A não lê manifesto de B.
+- **Cross-role (§3):** `admin_ph` cria/edita/programa/publica/interrompe; `presidente_consejo`/`consejero` só leem e aprovam sensível (editar lista → 403); `director` só lê portfólio e solicita slot capa C (publicar → 403); `platform_operator` só diagnóstico/desligamento lógico com ticket (editar conteúdo → 403; sem ticket → 403); `residente` sem acesso ao inventário (403), vendo apenas a tela física.
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com telas em lobby/ascensor, lista editorial com aviso M6 e normativa, peça sensível `pending`, tela `offline`, widget sem PII e — só onde o gate permitir fixture — slot patrocinado capa C no limite 1/10; usuários es-CO de `admin_ph`, consejo, `director`, `platform_operator` e residente nas duas, para provar isolamento com nomes/zonas parecidos.
+- **Matriz de partes testada (§3):** residente vê whitelist sem propaganda abusiva e contesta conteúdo via SAC (D21: contato de saída sobre o aviso gera registro SAC; SAC não edita conteúdo); `admin_ph` decide publicação; consejo veta/aprova sensível; administradora vê portfólio sem misturar conjuntos; anunciante/patrocinador vê só métricas da própria peça, nunca em emergência/aviso crítico; suporte diagnostica com ticket; plataforma impõe whitelist no servidor.
+- **D20 (resíduo corrigido):** nenhum checkout/cobrança de anunciante no app/M20 e nenhuma retenção/desconto do fee da cota — teste negativo de rota/contrato e de tela: aprovar slot gera só o registro do fee devido para faturamento externo via M29; a cota do residente não muda.

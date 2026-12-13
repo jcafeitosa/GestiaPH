@@ -46,7 +46,7 @@ Premissa de tenant: `coproperty_id` é o limite de dados. Um mesmo proveedor fí
 
 Sem gate próprio para M24 (catálogo, linha 61, coluna Gate `—`). Pergunta de escopo: ver D-1 e Q-5.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel `purchasing` no código; a fonte de produto usa "Director / purchasing" (D-3).
 
@@ -68,6 +68,19 @@ Matriz planejada (C = criar; E = editar; V = ver; A1/A2 = aprovar OC até umbral
 **Desvio registrado (fatia 1):** a matriz acima dá E (editar) em contratos a `admin_ph` e `director`, mas nesta fatia não existe rota de edição de contrato (nem PATCH): o contrato é gravado uma vez e `gestiaph_app` não tem UPDATE em `contracts`. Pendente, não construído.
 
 Regras: a aprovação acima do umbral 2 é de consejo via M36 (`BOARD_MAJORITY`), nunca de `admin_ph` (ver [M36](M36-firma-aprobaciones.md)). `residente` e `copropietario` não veem proveedores; a vitrine é M27, com opt-in.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Proveedor/fornecedor | contrato e OC claros, pago em dia | cadastro com identificação fiscal, avaliação contestável | SLA, documento fiscal válido | próprio contrato/OC via administradora | aceitar OC | recebe do condomínio (M9/M35), nunca cota retida (D20) | via SAC/administradora |
+| Admin_ph | comprar sem burocracia nem fraude | vendor, contrato, OC até umbral 1, suspender/bloquear | umbral e acta quando exige | tudo do conjunto | OC umbral 1 | — | — |
+| Director/administradora | compra padronizada L1 | contrato, OC até umbral 2, avaliação | não aprovar acima do umbral sem consejo | portfolio | OC umbral 2 | assinatura (M60) | via SAC/contrato |
+| Consejo (presidente/secretario) | gasto alto autorizado | OC acima umbral 2 com acta, avaliação | acta registrada | OC e log | aprovação com acta | — | vetar OC |
+| Tesorero/accountant/revisor | pago conferido | leitura de vendor/contrato/OC/log | segregação de quem aprova e quem paga | leitura/log | — | — | apontar OC sem respaldo |
+| Residente/copropietario | gasto do conjunto transparente | resumo via consejo | pagar cota | resumo | — | cota que financia OC (D20) | PQRS/SAC |
+| Portería/staff | receber entrega da OC | — sem acesso ao módulo | conferir entrega física | — | — | — | via admin_ph |
+| Plataforma (GestiaPH) | avaliação periódica rastreável | — | marketplace fornecedor liga licitação→OC→CxP sem pago a terceiro no app além do condomínio | métricas de OC | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -355,3 +368,13 @@ Objeções:
 | M24-5 | E4 ext. | Avaliação de proveedor (`vendor_evaluations`) e widget em DB-A/DB-B. | G-TENANT |
 | M24-6 | E4 ext. | Borrador de CxP a partir de factura de proveedor (M48). | G-FISC, D-6 |
 | M24-7 | E0 | Decidir renomeação de "M24 WhatsApp" para INT-WA (Q-5). | G-OPS |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite por fatia só com evidência automatizada dos itens abaixo; OC, avaliações e alertas (fora da fatia 1) não são aceitos por esta seção até existirem com os seus T verdes.
+
+- **US/RN/T sob medida:** US-1+RN-1/RN-2/T-1..T-4 (sem `X-Coproperty-Id` → 400 `missing_coproperty_id`; path ≠ header → 403; mesmo `tax_id` na mesma copropiedade → 409 `tax_identity_taken` e na outra → 201; `tax_id_type` fora de `country_pack.document_types` → 422, sem assumir NIT universal); US-2 (contrato com vigência/SLA e documento M16; `ends_on < starts_on` → 422); US-3/US-4+RN-3/RN-4/T-5/T-13 (OC ≤ umbral 1 `admin_ph`, ≤ umbral 2 `director`, acima → `Requiere acta consejo` sem ir a `Aprobada` sem acta; mudança de umbral versiona e não reescreve OC aprovada); RN-5/T-6 (transições da OC, `Cerrada → Borrador` → 409); US-5+RN-7/T-9 (alerta 30/15/7 dias uma vez por janela em `America/Bogota`); US-6+RN-8/T-10 (avaliação 1–5 por critério, período único por proveedor, sem avaliar pessoa do proveedor); US-7 (log de aprovações legível por `revisor_fiscal`, append-only); RN-6/T-8 (`amount_minor` inteiro não negativo, exato em bigint, sem float); RN-9/T-12/T-14..T-16 (suspensão/bloqueio com `status_reason` e evento; bloqueado não recebe OC nova; saída só `bloqueado -> activo` por `admin_ph` com motivo ≤ 500, replay idempotente); RN-10 (póliza vencida do proveedor no M26 alerta, sem bloqueio automático enquanto Q-4 não decidir); T-7 (replay `Idempotency-Key` sem segunda linha; mesma chave com corpo diverso → 409).
+- **Cross-tenant / RLS regra C:** `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations` e `approval_thresholds` com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-2 estendido: proveedor, contrato, OC, avaliação, umbral e log da copropiedade A invisíveis/imóveis a partir de B por lista e ID (404), com FK composta impedindo contrato/OC apontar vendor de outra copropiedade; o mesmo proveedor físico em A e B são dois registros sem mistura.
+- **Cross-role (§3):** matriz completa testada por rota — `admin_ph` (vendor C/E/S, OC até umbral 1), `director` (contrato, OC até umbral 2, avaliação; não cria/edita vendor), `accountant`/`tesorero_consejo` leitura sem avaliação, `presidente_consejo`/`secretario_consejo` acta acima do umbral 2, `consejero` leitura sem log, `revisor_fiscal` leitura + log sem criar contrato, `porteria`/`staff`/`residente`/`copropietario` 403 em tudo (T-11, incluindo os papéis sem usuário de dev hoje); ninguém aprova acima do umbral 2 fora do consejo via M36, e quem aprova OC não é quem paga (segregação).
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com proveedores es-CO (aseo, vigilancia, ascensores) — o mesmo NIT presente nas duas como registros distintos —, contrato por vencer em 30/15/7 dias, proveedor suspendido e bloqueado com motivo, OC em cada faixa de umbral e avaliação do período; usuários es-CO de todos os papéis da §3 nas duas copropiedades.
+- **Matriz de partes testada (§3):** proveedor vê próprio contrato/OC via administradora, aceita OC, contesta avaliação e recebe do condomínio sem retenção de cota (D20; pagamento é M9/M35, fora do cadastro); `admin_ph`/`director` decidem dentro da alçada; consejo autoriza gasto alto com acta; tesorero/`accountant`/`revisor_fiscal` conferem sem aprovar; residente vê só resumo via consejo e contesta via SAC (D21); portería/staff conferem entrega física sem acesso ao módulo; plataforma liga licitação→OC→CxP sem pago a terceiro no app além do condomínio.

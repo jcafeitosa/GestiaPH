@@ -8,7 +8,7 @@ prioridade: P2
 
 # M23 Patrimonio y activos (bienes comunes): spec técnica
 
-> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Zero código na main (só `document_asset` do M16); draft #466 completo. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Migration 0111 mergeada no #756 (recorte do #466): tabelas, rotas, tela e seed de patrimônio na main; percentual de completude a re-auditar. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-2 a D-12 pendentes com CEO, CSO, CTO e asesor; G-TENANT `en progreso` (CEO, 2026-12-10) para E5) · Jurisdição: CO (pacote de país inicial) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
 
@@ -56,7 +56,7 @@ Sin gate propio de patrimonio: la fila canónica tiene `—` en la columna de ga
 
 ---
 
-## 3. Atores y permisos
+## 3. Atores y permisos e matriz de partes
 
 Matriz planeada. Rol de referencia en código: [roles.ts](../../../apps/api/src/auth/roles.ts) (`:9` admin_ph, `:10` accountant, `:11` presidente_consejo, `:12` consejero, `:16` porteria, `:17` staff, `:18` residente).
 
@@ -73,6 +73,19 @@ Matriz planeada. Rol de referencia en código: [roles.ts](../../../apps/api/src/
 RBAC real por rol en M23: **no implementado**. Depende de G-TENANT.
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | bem comum funcionando e inventário confiável | ver resumo do patrimônio aprovado p/ assembleia | não danificar bem comum; reportar falha via SAC (D21) | resumo publicado | assembleia: baixa relevante | cota que financia manutenção (D20) | PQRS/SAC |
+| Admin_ph | ficha completa do ativo | CRUD, dar baixa (D-3), QR do ativo (D19: leitura só no app) | manter ficha/histórico, anexar documentos via M16 | tudo do conjunto | alta/baixa/estado | — | — |
+| Jefe de mantenimiento/staff | histórico de OT por ativo | ver/editar estado | registrar serviço vinculado ao `asset_id` | ativos e OT | estado operacional | — | via admin_ph |
+| Accountant | valor p/ M13 sem duplicar depreciação | leitura e valor referencial | depreciação só na contabilidade (M13) | leitura | — | — | via consejo |
+| Consejo | fiscalização do patrimônio | reportes e valor referencial | aprovar baixa relevante em acta | reportes | baixa relevante | — | apontar divergência de inventário |
+| Proveedor mantenedor | contrato e garantia claros | ver ativo do seu contrato (M24/M43) | cumprir garantia/manutenção | só o ativo contratado | — | recebe fora da retenção de cota (D20) | via SAC/contrato |
+| Administradora | padrão de inventário da carteira | agregado | capacitar e auditar inventário | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | ativo rastreável p/ preventiva/check-points | — | sem gravação CCTV nem depreciação automática | métricas de ativo | — | custo da operação | — |
 
 ## 4. Historias y reglas de negocio
 
@@ -120,7 +133,7 @@ Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, c
 | location_zone | text | no | No | Torre / sótano / zona |
 | install_date | date | sí | No | |
 | warranty_until | date | sí | No | |
-| value_ref_minor | bigint | sí | No | Valor referencial en unidades menores; sin depreciación (RN-5, D-4) |
+| value_ref_minor | bigint | sí | No | Valor referencial en centavos de COP (pesos × 100, §16.2); sin depreciación (RN-5, D-4) |
 | currency_code | char(3) | sí | No | Moneda de la jurisdicción; no asumida universal |
 | status | enum | no | No | `operational`, `in_maintenance`, `out_of_service`, `decommissioned` (etiqueta Baja); D-8 |
 | responsible_staff_id | uuid | sí | Indirecto | Colaborador responsable |
@@ -194,7 +207,7 @@ Consumidores escriben solo en sus tablas y en `processed_event`; dedupe por `eve
 
 - Modelo `assets`, estados, RBAC, `asset_activity`, eventos y export: sin constantes de país.
 - Categorías, zonas y labels de estado: datos de configuración por `country_code`.
-- Moneda: `currency_code` por jurisdicción; valor en unidades menores (`value_ref_minor`).
+- Moneda: `currency_code` por jurisdicción; valor en la unidad menor de esa moneda (`*_minor`). Para COP, la unidad menor es el centavo (§16.2).
 - Reglas de depreciación, inspección y aprobación de baja: `jurisdiction_rule` por país (sección 5.3).
 - Integración fiscal (M13) y documentos (M16): referenciar [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) cuando entren.
 
@@ -346,3 +359,53 @@ Debate de simulación con la equipo completa. Cada papel registra posición o "s
 | M23-5 | Alta contable en M13 | E4 ext. | G-FISC; Q-3; D-5 |
 | M23-6 | Etiqueta QR opcional por activo | E5 ext. | M23-1 |
 | M23-7 | Export CSV del inventario para asamblea anual | E5 ext. | M23-1 |
+
+---
+
+## 16. Decisiones de implementación y estado (f7-m23)
+
+Esta sección registra lo que se implementó en la rama `f7-m23` y las decisiones que el código toma para los D-n pendientes. Cada decisión es revocable: si el CEO o el asesor deciden otra cosa, se cambia la regla y esta tabla.
+
+| ID | Decisión | Marca | Consecuencia en código |
+|----|----------|-------|------------------------|
+| D-3 | Baja: solo `admin_ph`. Confirmación del consejo opcional, debe ser una aprobación M36 aprobada de la misma copropiedad, y queda registrada en `decommission_council_approval_id`. | `[DECIDIDO-CEO 2026-12-10, revogável]` | `POST /v1/patrimonio/assets/:id/decommission`; 422 `council_approval_invalid` si el identificador no es válido |
+| D-4 | No se calcula ni persiste depreciación. Se guardan valor de adquisición y vida útil como datos, siempre etiquetados `referencial`. | `[DECIDIDO-CEO 2026-12-10, revogável]` | Campos `acquisition_value_minor`, `useful_life_months`, `value_ref_minor`; sin columnas de valor contable |
+| D-5 | Alta contable y depreciación pertenecen a M13. M23 no escribe asientos. Parámetros NIIF/PUC: no definidos en código. | `[DECIDIDO-CEO 2026-12-10, revogável]` · límite de frontera `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | `jurisdiction_rule` `asset.depreciation` (owner M13) sin valores; `legalStatus` `PENDENTE-ASESOR` |
+| D-6 | Vínculo de OT correctiva opcional. M23 guarda su propio historial de órdenes (`asset_work_link`) por id de M11 y no cambia la tabla de M11. | `[DECIDIDO-CEO 2026-12-10, revogável]` (reafirma delegación del 2026-12-10) | `POST/GET /v1/patrimonio/assets/:id/work-orders`; reporte de huecos pendiente de M11 (M23-2) |
+| D-7 | CCTV como activo con metadatos (ubicación, contrato de mantenimiento). Sin grabaciones, sin bookmarks de video. | `[DECIDIDO-CEO 2026-12-10, revogável]` | Categoría `security_cctv` sin campos de media |
+| D-8 | Cuatro estados: `Operativo`, `En mantenimiento`, `Fuera de servicio`, `Baja`. `En reparación` no es un estado nuevo; se trata como alias de texto de `En mantenimiento`. | `[DECIDIDO-CEO 2026-12-10, revogável]` | `ASSET_STATUSES` de cuatro valores; `Baja` solo por la ruta de baja |
+| D-9 | No se crea el rol `maintenance_lead`. El jefe de mantenimiento es `staff` con cambio de estado y vínculo de órdenes, sin edición de ficha ni valores. | `[DECIDIDO-CEO 2026-12-10, revogável]` · cambio de rol pendiente de CTO | Matriz `changeStatus`, `linkWork` para `staff` |
+| D-10 | Alerta de garantía: vence en 60 días. Alerta de mantenimiento recurrente: 3 o más entradas a `En mantenimiento` en 12 meses. Valores configurables en código; no tienen fuente externa. | `[DECIDIDO-CEO 2026-12-10, revogável]` | `WARRANTY_ALERT_DAYS = 60`; `RECURRING_MAINTENANCE_COUNT = 3` en 12 meses |
+| D-11 | Pólizas y siniestros fuera de M23 (M26). | `[DECIDIDO-CEO 2026-12-10, revogável]` | Sin tablas de pólizas |
+| D-12 | Porteria, residente, copropietario, director, secretario, tesorero y revisor fiscal no tienen acceso al módulo. | `[DECIDIDO-CEO 2026-12-10, revogável]` (provisional para Q-6) | Ningún capability para esos roles en `CAPABILITY_ROLES` |
+
+### 16.1 Puntos legales
+
+- Valores fiscales, parámetros NIIF/PUC y plazos de conservación de activos: no se inventan. El pacote CO (`asset.package`, `asset.decommission_approval`, `asset.inspection`) queda con `legalStatus` `PENDENTE-ASESOR` y sin valores normativos. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`
+- Moneda: `COP` desde `asset.package`. Si falta la regla, la API responde 422 `jurisdiction_rule_missing`.
+
+### 16.2 Estado de implementación
+
+- Backend: tablas `assets`, `asset_activity`, `asset_work_link`, `asset_document_link`, `asset_decommission_approval_use` con RLS forzado, migración `0111_m23_patrimonio`, rutas `/v1/patrimonio/*`, eventos `asset.record.created.v1`, `asset.status.changed.v1`, `asset.work.linked.v1`, `asset.work.unlinked.v1`, `asset.document.linked.v1`, `asset.document.unlinked.v1`, `asset.inventory.exported.v1`.
+- Revisión del crítico (f7-m23), decisiones de implementación:
+  - **Responsable (M4).** `responsible_staff_id` es el id de una persona (M1 `person`) de la copropiedad cuyo usuario tiene membresía en esa copropiedad. Persona sin usuario vinculado, o de otra copropiedad, responde 422 `responsible_staff_invalid`. Las membresías no tienen campo de estado: la fila de membresía es lo que significa "activo" aquí. Revocable: si M2 o M52 publican un modelo de colaborador propio, cambia esta regla.
+  - **Proveedor (M4).** `vendor_id` solo exige forma uuid. Seguimiento: FK a la tabla de proveedores de M24 cuando exista (hoy no hay tabla `supplier` ni M24 en código).
+  - **Alertas (M5).** La ventana de garantía se cuenta desde la fecha de hoy en `America/Bogota`, no desde `current_date` de la base de datos (a las 20:00 de Bogota el día UTC ya cambió).
+  - **Desvinculación de OT (M6).** `POST /v1/patrimonio/assets/:id/work-orders/:link_id/unlink` marca `asset_work_link.unlinked_at`. La fila queda en el historial, la orden de M11 no cambia, y la orden puede volver a vincularse. Evento `asset.work.unlinked.v1`. Activo dado de baja: 409.
+  - **Baja y aprobación M36 (H3).** Cada aprobación del consejo respalda como máximo una baja (`asset_decommission_approval_use`, único por copropiedad y aprobación, mismo patrón que `document_approval_use`). Segunda baja con la misma aprobación: 409 `council_approval_already_used`.
+  - **Estado terminal (L6).** Trigger `assets_decommissioned_terminal` en la base: un activo `decommissioned` no puede cambiar de estado, ni por SQL directo.
+  - **Unidad de los campos `*_minor` (f7-m23).** `acquisition_value_minor`, `value_ref_minor` y `totalValueRefMinor` (reporte) guardan **centavos de COP** (pesos × 100): `150000000` es $1.500.000,00. Un valor en pesos enteros se guarda multiplicado por 100. La API recibe y devuelve centavos sin convertir. La web muestra el valor dividido entre 100 (`formatMinor`, 2 decimales) y multiplica por 100 lo que el usuario escribe en pesos al enviar el formulario (`pesosToMinor`, hasta 2 decimales). El CSV de inventario conserva los centavos en las columnas `*_minor`. Se mantiene el nombre `*_minor`.
+  - **Lecturas en la matriz M53 (M3).** `critical-actions.ts` solo clasifica mutaciones. Las dos lecturas con datos sensibles se listan en `READ_ROUTES`: exportación de inventario (crítica: valores y ids de responsable) y reporte resumen (rutina: solo agregados).
+- Web: `apps/web/src/features/patrimonio` (inventario, ficha, alertas, reporte), copy en `apps/web/src/locales/es-CO/patrimonio.ts`.
+- Pendiente: QR (M23-6, fuera de la fase), asiento en M13 (M23-5, bloqueado por G-FISC), reporte de huecos de OT sin `asset_id` (D-6, depende de M11), integración con M14 (solo endpoint de reporte), proveedor como FK a M24 (hoy `vendor_id` es uuid simple), director y revisor fiscal (Q-6).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite só com evidência automatizada dos itens abaixo; baixa relevante, QR (M23-6) e asiento M13 seguem nos seus gates/decisões (D-3, G-FISC) sem que esta seção os libere.
+
+- **US/RN/T sob medida:** US-1 (ficha com `asset_code`, nome es-CO, categoria, localização, instalação, garantia, valor referencial, estado, responsável e proveedor mantenedor); US-2+RN-3/T-2 (ativo `Baja`/`decommissioned` fora dos candidatos a OT nova do M11); US-3/T-4 (OT do M11 com `asset_id` aparece no histórico; RN-4/T-8: OT corretiva sem `asset_id` entra no reporte de huecos, sem inventar vínculo); US-4/T-5 (`accountant` lê valor e não edita); US-5 (reporte ao consejo com valor referencial e ativos fora de serviço, via M14). RN-5/T-3: resposta traz `value_label: "referencial"` e nenhum campo de depreciação/vida útil persistido (depreciação é M13). RN-6/T-6: sem `country_code` → 400; moeda/formato vêm do pacote CO. RN-7: baixa exige `admin_ph` e registra confirmação do consejo quando houver. RN-8: alerta de garantia por vencer e de «En mantenimiento» prolongado só com o N decidido (sem N de fonte, sem alerta inventado). Documentos do ativo só via M16; CCTV é ativo sem gravação nem acesso a vídeo.
+- **Cross-tenant / RLS regra C:** `assets` e `asset_activity` (append-only) com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-1 estendido: ativo, histórico, documento M16, export CSV e QR da copropiedade A invisíveis a partir de B por lista, ID e export; FK de OT/documento não aceita `asset_id` de outra copropiedade.
+- **Cross-role (§3):** `admin_ph` CRUD e baixa; jefe de mantenimiento/`staff` leem e só mudam estado operacional (criar/baixa/valor → 403); `accountant` leitura + valor (POST/PATCH → 403, T-5); `presidente_consejo`/`consejero` só reportes e valor (histórico de OT e escrita → 403); `porteria` e `residente`/`copropietario` sem acesso ao módulo (GET → 403, T-7), sem prejuízo do resumo publicado para assembleia.
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com ascensor, planta eléctrica, bomba de agua e CCTV como ativos, um em mantenimiento, um fuera de servicio, um dado de baja, garantia por vencer, OT vinculada e OT sem `asset_id` para o reporte de huecos; usuários es-CO de `admin_ph`, `staff`, `accountant`, consejo, `porteria` e residente nas duas, com `asset_code` repetido entre conjuntos para provar que o código não vaza nem colide cross-tenant.
+- **Matriz de partes testada (§3):** residente/copropietário vê resumo aprovado, reporta falha via SAC (D21) e decide baixa relevante em assembleia; `admin_ph` mantém ficha/histórico; mantenimiento registra serviço no `asset_id`; `accountant` usa valor sem duplicar depreciação; consejo fiscaliza e aprova baixa relevante em acta; proveedor mantenedor vê só o ativo do seu contrato (M24/M43) e recebe sem retenção de cota (D20); administradora vê agregado; plataforma não guarda gravação CCTV nem depreciação automática.
+- **D19/D21 onde relevante:** etiqueta QR do ativo (M23-6), quando entrar, é lida só pelo app da plataforma (QR padrão, NFC também vale; leitura fora do app não conta como prova) e resolve apenas o ativo da copropiedade do leitor; reporte de falha do residente nasce/volta como registro SAC (D21), sem canal paralelo.

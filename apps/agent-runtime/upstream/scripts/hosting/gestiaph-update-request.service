@@ -1,0 +1,9 @@
+[Unit]
+Description=Update GestiaPH on request
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/GestiaPH/hosted/gestiaph-hosted-update request
+TimeoutStartSec=45min

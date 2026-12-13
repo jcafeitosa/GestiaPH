@@ -27,6 +27,7 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import { canReadPqrsCases } from "./pqrs-read-roles.ts";
 import {
   isWorkTaskStatus,
   WORK_TASK_PRIORITIES,
@@ -39,17 +40,6 @@ import { unitsOfUser } from "../directorio/service.ts";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
 const UNIT_WIDE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
-
-// Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
-// Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
-// column yet, so the API cannot tell a resident's own case from a neighbour's, and the subject carries
-// personal data. Owner-scoped reads for residents return once D-4 is decided and the requester link exists.
-const PQRS_READ_ROLES: string[] = [
-  Role.ADMIN_PH,
-  Role.STAFF,
-  Role.PRESIDENTE_CONSEJO,
-  Role.CONSEJERO,
-];
 
 const PQRS_STATUS_ROLES: string[] = [Role.ADMIN_PH, Role.STAFF];
 
@@ -111,7 +101,7 @@ export async function handleListPqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
+  if (!canReadPqrsCases(ctxOrErr.roles)) {
     return errorResponse("forbiddenRole");
   }
 
@@ -122,7 +112,7 @@ export async function handleGetPqrs(request: Request, id: string): Promise<Respo
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
+  if (!canReadPqrsCases(ctxOrErr.roles)) {
     return errorResponse("forbiddenRole");
   }
 

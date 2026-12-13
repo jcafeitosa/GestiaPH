@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CRITICAL_ACTIONS, classifyRoute } from "./critical-actions.ts";
+import { CRITICAL_ACTIONS, classifyRoute, READ_ROUTES } from "./critical-actions.ts";
 
 const APP_SOURCE = readFileSync(
 	fileURLToPath(new URL("../app.ts", import.meta.url)),
@@ -148,6 +148,21 @@ describe("critical actions inventory", () => {
 		expect(duplicates).toEqual([]);
 	});
 
+  test("M3: explicit read classifications point at registered GET routes and carry a reason", () => {
+    const getRoutes = new Set([...APP_SOURCE.matchAll(/\.get\(\s*"([^"]+)"/g)].map(([, path = ""]) => path));
+    const problems = READ_ROUTES.flatMap((entry) => {
+      const label = `GET ${entry.path} (${entry.action})`;
+      const out: string[] = [];
+      if (!getRoutes.has(entry.path)) out.push(`${label} has no matching GET route in apps/api/src/app.ts.`);
+      if (entry.reason.trim().length === 0) out.push(`${label} has no reason.`);
+      if (entry.classification === "critical" && entry.signals.length === 0) out.push(`${label} is critical but lists no signals.`);
+      return out;
+    });
+    expect(problems).toEqual([]);
+    expect(READ_ROUTES.find((entry) => entry.path === "/v1/patrimonio/export/inventory.csv")?.classification).toBe("critical");
+    expect(READ_ROUTES.find((entry) => entry.path === "/v1/patrimonio/reports/summary")?.classification).toBe("routine");
+  });
+
 	test("classifyRoute finds a route by method and path", () => {
 		expect(
 			classifyRoute("post", "/v1/documents/assets/:id/publish")?.classification,
@@ -264,4 +279,23 @@ describe("critical actions inventory", () => {
 		});
 		expect(problems).toEqual([]);
 	});
+});
+
+// M3 (M26 critic review): routes that touch a claim's outcome, a policy's value or a policy's coverage scope are critical.
+describe("M26 critical reclassification (M3)", () => {
+  test("PATCH claim status is critical: rejected and closed are coverage outcomes, so M53 evaluates the target", () => {
+    const entry = classifyRoute("PATCH", "/v1/insurance/claims/:id/status");
+    expect(entry?.classification).toBe("critical");
+    expect(entry?.holdMode).toBe("conditional");
+    expect(entry?.signals).toEqual(expect.arrayContaining(["claim_rejection", "claim_closure"]));
+  });
+
+  test("POST policies and POST policy assets are critical, with signals for the value and the coverage scope", () => {
+    const create = classifyRoute("POST", "/v1/insurance/policies");
+    expect(create?.classification).toBe("critical");
+    expect(create?.signals).toContain("policy_value_change");
+    const link = classifyRoute("POST", "/v1/insurance/policies/:id/assets");
+    expect(link?.classification).toBe("critical");
+    expect(link?.signals).toContain("coverage_scope_change");
+  });
 });

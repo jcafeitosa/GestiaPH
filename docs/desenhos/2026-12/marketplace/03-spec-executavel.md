@@ -1,6 +1,6 @@
 # GestiaPH — Marketplace de fornecedores: spec executável (frente 3)
 
-> **AUDITORIA-C (2026-12-12):** D20 supersede E-MKT-7 como desenhado (retenção Wompi/comissão/dispersão a terceiro) e toda menção a pagar retido/pagamento protegido na classe B: pagamento fora do app, só dados de pagamento + comprovante + confirmação do recebedor; monetização lead fee/assinatura a redesenhar. Estimativa de ~24 sem e E-MKT-7 (3 sem) ficam **superestimadas até reestimar** o delta D20. Comissão insumo classe condomínio: fronteira pendente do Julio.
+> **AUDITORIA-C (2026-12-12) + decisão D22/D23 (2026-12-13):** D20/D23 supersedem E-MKT-7 como desenhado originalmente (retenção Wompi/comissão/dispersão a terceiro) e toda menção a pagar retido/pagamento protegido na classe B: pagamento fora do app, só dados de pagamento + comprovante + confirmação do recebedor; classe B **sem % transacional**, monetização por lead fee/assinatura fora do app. Comissão de insumo classe condomínio **decidida (D22)**: só fatura declarada plataforma→fornecedor, declarada ao consejo, nunca retenção/split sobre pagamento/CxP, 0% sobre contrato recorrente, faixa 2–5% a testar (D-MKT-1 aberta). O corpo abaixo já reflete esse estado; estimativa de ~24 sem e E-MKT-7 (3 sem) ficam **superestimadas até reestimar** o delta D20/D22/D23.
 
 
 **Data:** 2026-12-12 · **Coordenação:** Lume (centro) · **Assinam:** Banco de Dados C (modelo/RLS/engagement/seed) + Design Patterns C (contextos/telas/contratos) + Arquiteto de Soluções C (enquadramento/fronteiras/épicos)
@@ -22,7 +22,7 @@ Desenho alvo        16 tabelas novas + 1 estendida (vendor_accounts) · ~34 rota
                     corte vendável catálogo+engagement = 8 sem)
 ```
 
-**Tese:** o marketplace não nasce do zero nem precisa de módulo novo — nasce de **ligar três peças que já existem separadas**: o fornecedor verificado que licita no M43, o cadastro/contrato que o M24 só desenhou em domínio puro, e a vitrine que o M27 só contratou no cliente. A peça que falta entre elas é uma só: **identidade global do fornecedor + engagement por copropiedad** como fronteira de isolamento. Quem vende é a administradora (catálogo verificado multi-conjunto, compra coletiva, contrato marco) e depois o residente (vitrine com pagamento protegido). Comissão zero sobre contrato da copropiedad (classe A); 10–15% exibida na classe B (blueprint 05 §5, decisão do Julio pendente de confirmação final — desenho parametriza, não embute).
+**Tese:** o marketplace não nasce do zero nem precisa de módulo novo — nasce de **ligar três peças que já existem separadas**: o fornecedor verificado que licita no M43, o cadastro/contrato que o M24 só desenhou em domínio puro, e a vitrine que o M27 só contratou no cliente. A peça que falta entre elas é uma só: **identidade global do fornecedor + engagement por copropiedad** como fronteira de isolamento. Quem vende é a administradora (catálogo verificado multi-conjunto, compra coletiva, contrato marco) e depois o residente (vitrine sem pagamento pelo app — D20). Comissão zero sobre contrato recorrente da copropiedad e comissão de insumo só por fatura declarada plataforma→fornecedor, nunca retenção/split sobre CxP (classe A, D22); classe B sem % transacional, lead fee/assinatura fora do app (D23).
 
 **Fronteiras (o que isto não é):** não é licitação (M43 dono do sobre cerrado; aqui consome adjudicação), não é manutenção (M11 dono de OT/plano; aqui o fornecedor recebe e executa), não é contabilidade/CxP (M13/M35 donos do dinheiro da copropiedad; aqui origina contrato/fatura), não é folha nem execução de vigilância/aseo (D10/B16: orquestrar + verificar; licença SuperVigilancia e folha são do prestador), não é imobiliária (B22 descartada; vitrine cobre demanda), não é canal (M74 envia; aqui emite evento M73), não é ads (M29; destaque só rotulado "Patrocinado", nunca ranking pago disfarçado).
 
@@ -39,9 +39,9 @@ Desenho alvo        16 tabelas novas + 1 estendida (vendor_accounts) · ~34 rota
 | Vitrine, reseña, contato residente↔prestador | **M27** Vitrine (25%) | contrato+cliente, sem backend | **dono classe B**: perfil público, job, reputação |
 | Catálogo de parceiros / administradoras licenciadas | M30 (0%) / M28 (0%) | spec-only | expansão W3 sobre o mesmo perfil verificado; fora do corte |
 | Notificação / eventos / audit | M74 (gargalo) · M73 · M34 | parcial | aviso, trilha, prova de verificação/disputa |
-| Dinheiro classe B | M9 Wompi + M55 Bre-B/payout | parcial | retenção/dispersão; sem ele, classe B é só vitrine+contato |
+| Pagamento classe B | fora do app (D20/D23) | — | só dados de pagamento do recebedor + comprovante + confirmação; sem retenção/dispersão/comissão transacional |
 
-**Justificativa:** (1) M43 já resolveu a parte mais difícil e sensível (selo, abertura em dupla, identidade global sem membership — RN-8 no código); duplicar cadastro de fornecedor no marketplace criaria duas identidades para a mesma empresa e quebraria a trilha licitação→contrato. (2) M24 e M27 já são os donos catalogados das duas classes; o que falta é backend e a ponte (engagement), não um M79. (3) Backlog já tem as casas: **B2.11** (profissional classe condomínio, W2) e **B3.1** (marketplace classe residente, W3) — os épicos do §7 fatiam esses dois, sem épico duplicado.
+**Justificativa:** (1) M43 já resolveu a parte mais difícil e sensível (selo, abertura em dupla, identidade global sem membership — RN-8 no código); duplicar cadastro de fornecedor no marketplace criaria duas identidades para a mesma empresa e quebraria a trilha licitação→contrato. (2) M24 e M27 já são os donos catalogados das duas classes; o que falta é backend e a ponte (engagement), sem módulo novo para o marketplace (o M79 é ocupação/vínculos, decidido em D25, 2026-12-13 — não confundir). (3) Backlog já tem as casas: **B2.11** (profissional classe condomínio, W2) e **B3.1** (marketplace classe residente, W3) — os épicos do §7 fatiam esses dois, sem épico duplicado.
 
 ### 1.2 Estado atual no código (evidência, clone `106d24a6`)
 
@@ -55,7 +55,7 @@ Desenho alvo        16 tabelas novas + 1 estendida (vendor_accounts) · ~34 rota
 | Seed | `seed/modules/`: tenants/users/memberships/residents/spatial/workforce/intranet — **sem fornecedores** | demo não mostra marketplace |
 | RLS helper | `copropertyIsolation` emite `TO public`; GUCs `app.coproperty_id`, `app.management_company_id`, `app.user_id` (`schema.ts:27-34`) | regra C exige helper novo (B0.3) antes da fatia 1 |
 
-**Completude honesta do marketplace de fornecedores: ≈25%** (licitação pronta, identidade embrionária, catálogo/vitrine/engagement/pagamento zerados). Gate anti-órfão: nenhuma fatia mergeia só com domínio — tabela+rota+tela+seed+teste cross-tenant no mesmo PR.
+**Completude honesta do marketplace de fornecedores: ≈25%** (licitação pronta, identidade embrionária, catálogo/vitrine/engagement/comprovante/billing zerados). Gate anti-órfão: nenhuma fatia mergeia só com domínio — tabela+rota+tela+seed+teste cross-tenant no mesmo PR.
 
 ### 1.3 Contexto fornecedor: NÃO é o 8º shell — reconciliação com os 7
 
@@ -65,7 +65,7 @@ Os 7 contextos do blueprint 05 já incluem **6 Profissional-condomínio** (`/pro
 vendor_account (1 identidade global verificada — empresa ou pessoa)
 ├── vendor_member × N users        (owner/admin/operator/technician da empresa)
 ├── engagement × N copropiedades   → contexto 6 (classe A: contrato, OT, licitação M43)
-├── vitrine profile + jobs         → contexto 7 (classe B: residente, Wompi, reseña)
+├── vitrine profile + jobs         → contexto 7 (classe B: residente, pagamento fora do app, reseña)
 └── (o dono pode ser residente)    → contexto 5, vínculo separado, dado não atravessa
 ```
 
@@ -83,7 +83,7 @@ Três planos, três regimes de RLS — confundir os planos é o defeito que este
 |---|---|---|---|
 | **Global** (identidade/catálogo) | `vendor_accounts` (existe), `vendor_member`, `supplier_category`, `supplier_profile`, `supplier_offering`, `supplier_verification` | **não** — sem `coproperty_id` | o próprio fornecedor (self), plataforma (verificação), leitura pública **só dos campos de vitrine opt-in** |
 | **Engagement** (classe A) | `supplier_engagement`, `supplier_contract`, `supplier_evaluation`, `supplier_framework_agreement` (plano administradora) | sim, `coproperty_id` (ou `management_company_id` no marco) | staff/consejo do conjunto **e** o fornecedor daquele engagement — ninguém mais |
-| **Transação** (classe B) | `service_job`, `service_job_event`, `service_review`, `service_dispute`, `marketplace_ledger_entry` | ancorado (`coproperty_id`+`unit_id` p/ portería) mas **não** legível pelo tenant | só os participantes (residente × fornecedor) + plataforma em disputa |
+| **Transação** (classe B) | `service_job`, `service_job_event`, `service_review`, `service_dispute`, `marketplace_billing_entry` | ancorado (`coproperty_id`+`unit_id` p/ portería) mas **não** legível pelo tenant | só os participantes (residente × fornecedor) + plataforma em disputa |
 
 **Por que não membership:** membership concede papel dentro do tenant (admin, staff, residente) e arrasta o GUC de copropiedad para tudo que a pessoa toca; fornecedor com membership em 30 conjuntos viraria 30 papéis e vazaria por qualquer rota que confie no papel. Engagement é mais estreito: concede acesso **a linhas nomeadas** (o próprio engagement, seu contrato, suas OT, suas faturas) num conjunto, com `valid_from/valid_to` obrigatórios e revogação imediata — autorização nova por engagement, verificação reaproveitada (05 §5.3 regra 4).
 
@@ -117,7 +117,7 @@ Convenção da casa: `id uuid PK`, `created_at/updated_at timestamptz`, ator ond
 | `supplier_profile` (vitrine opt-in) | `vendor_account_id, headline_es, description_es, logo_document_id?, service_area_codes text[] (ciudad/zona), languages, public_visible bool, accepts_resident_jobs bool, accepts_condo_engagements bool` | `unique(vendor_account_id)`; público só se `public_visible AND vendor status=verificado` (view estreita, §2.3) |
 | `supplier_offering` | `vendor_account_id, category_slug, title_es, description_es, pricing_model(fijo\|desde\|por_hora\|cotizacion), base_amount_minor?, currency, warranty_days?, active` | `idx(vendor_account_id, active)`; `idx(category_slug, active)` p/ busca |
 | `supplier_verification` | `vendor_account_id, doc_kind(rut\|camara_comercio\|tarjeta_profesional\|licencia_supervigilancia\|poliza_cumplimiento\|poliza_rc\|pila\|antecedentes\|certificacion_tecnica\|identidad), document_ref (hash+storage key, sem blob), issued_on, expires_on?, status(pendiente\|aprobado\|rechazado\|vencido), reviewed_by/at, review_note?` | `idx(vendor_account_id, doc_kind, status)`; documento vencido ⇒ suspensão de novos engagements/jobs (job diário + alerta M44/M74 30/15/5) |
-| `supplier_rating_aggregate` (materializado) | `vendor_account_id, class_scope, jobs_completed, rating_avg, rating_count, recommending_count, updated_at` | PK `(vendor_account_id, class_scope)`; só job pago/concluído alimenta (RN-9); nota exibida só com ≥3 reseñas |
+| `supplier_rating_aggregate` (materializado) | `vendor_account_id, class_scope, jobs_completed, rating_avg, rating_count, recommending_count, updated_at` | PK `(vendor_account_id, class_scope)`; só job concluído/confirmado alimenta (RN-9); nota exibida só com ≥3 reseñas |
 
 **Plano engagement (tenant, regra C + restritiva vendor):**
 
@@ -133,11 +133,11 @@ Convenção da casa: `id uuid PK`, `created_at/updated_at timestamptz`, ator ond
 
 | Tabela | Colunas-chave | Índices / constraints |
 |---|---|---|
-| `service_job` | `coproperty_id, unit_id, resident_user_id, vendor_account_id, offering_id?, category_slug, title_es, description_es, photo_document_ids uuid[], status(solicitado\|cotizado\|aceptado\|agendado\|en_curso\|completado\|liberado\|en_disputa\|cancelado), quoted_amount_minor?, commission_bps?, scheduled_at?, access_code_ref?→M3, completed_at?, confirmed_by_resident_at?, idempotency_key` | `unique(idempotency_key)`; `idx(vendor_account_id, status)`; `idx(resident_user_id, status)`; preço/comissão congelados no aceite (Ley 1480: total antes de aceitar) |
+| `service_job` | `coproperty_id, unit_id, resident_user_id, vendor_account_id, offering_id?, category_slug, title_es, description_es, photo_document_ids uuid[], status(solicitado\|cotizado\|aceptado\|agendado\|en_curso\|completado\|confirmado\|en_disputa\|cancelado), quoted_amount_minor?, payment_data_ref?, payment_proof_document_id?, payment_confirmed_by_vendor_at?, scheduled_at?, access_code_ref?→M3, completed_at?, confirmed_by_resident_at?, idempotency_key` | `unique(idempotency_key)`; `idx(vendor_account_id, status)`; `idx(resident_user_id, status)`; preço total congelado no aceite (Ley 1480: total antes de aceitar); **sem `commission_bps`** — classe B sem % transacional (D23), pagamento fora do app com comprovante e confirmação do recebedor (D20) |
 | `service_job_event` (append-only) | `job_id, kind(cotizacion\|aceptacion\|mensaje\|foto\|cancelacion\|no_show\|confirmacion\|disputa\|resolucion), actor_type(residente\|proveedor\|plataforma), body_es?, document_id?, amount_minor?` | sem UPDATE/DELETE; chat da plataforma é a trilha da disputa; contato pessoal só pós-aceite |
-| `service_review` | `job_id, author_type(residente\|proveedor), rating 1–5, body_es, response_es?, moderated_status` | `unique(job_id, author_type)`; só após `completado/liberado`; direito de resposta |
-| `service_dispute` | `job_id, opened_by, reason_code, status(abierta\|en_mediacion\|resuelta), resolution(reembolso_total\|reembolso_parcial\|liberacion\|rehacer), resolved_by/at, amount_minor?` | disputa congela liberação do retido; plataforma media com evidência, não é parte |
-| `marketplace_ledger_entry` (plataforma, append-only) | `job_id, kind(retencion_wompi\|comision\|dispersion\|reembolso), amount_minor, currency, provider_ref (Wompi/Bre-B), status, idempotency_key` | `unique(idempotency_key)`; dinheiro classe B nunca compensa CxP classe A (05 §5.3 regra 5) |
+| `service_review` | `job_id, author_type(residente\|proveedor), rating 1–5, body_es, response_es?, moderated_status` | `unique(job_id, author_type)`; só após `completado/confirmado`; direito de resposta |
+| `service_dispute` | `job_id, opened_by, reason_code, status(abierta\|en_mediacion\|resuelta), resolution(rehacer\|acuerdo_partes\|sin_acuerdo), resolved_by/at, amount_minor?` | sem valor retido pela plataforma (D20/D23): plataforma media com evidência/comprovante, não movimenta dinheiro nem é parte; eventual reembolso é entre as partes, fora do app |
+| `marketplace_billing_entry` (plataforma, append-only) | `vendor_account_id, job_id?, engagement_id?, kind(lead_fee\|assinatura\|comissao_insumo_faturada), amount_minor, currency, invoice_ref, status(emitida\|paga\|anulada), idempotency_key` | `unique(idempotency_key)`; billing declarado plataforma→fornecedor (lead/assinatura classe B fora do app, D23; comissão de insumo por fatura declarada, D22) — **sem retenção/dispersão/split** sobre pagamento do residente ou CxP classe A |
 
 ### 2.3 RLS e exceções declaradas
 
@@ -145,7 +145,7 @@ Convenção da casa: `id uuid PK`, `created_at/updated_at timestamptz`, ator ond
 - **Plano global:** `vendor_accounts/vendor_member/supplier_*` com policy self (`auth_user_id = app.user_id` ou membro ativo) + policy plataforma de verificação (papel `platform_*` via grant, escrita só de `status/reviewed_*` por coluna). **Leitura pública de vitrine** nunca é policy ampla na tabela: view estreita `supplier_vitrine_public` (`security_invoker=off` justificado no PR, exceção tipo lookup de token) expondo só campos opt-in de fornecedor verificado e visível naquele conjunto — sem tax_id, sem documento, sem contato direto pré-aceite.
 - **Documento de verificação** não mora em M16 (que é tenant): storage próprio com hash, acesso só dono + revisor plataforma, download auditado (M34). Nunca dado de verificação no WhatsApp.
 - **L1 administradora:** agregado multi-conjunto por views KPI estreitas + drill-down com troca de contexto auditada; marco é dado da administradora (GUC próprio), engagement continua dado do conjunto.
-- **Jobs** (vencimento de verificação, liberação de retido, rating) rodam um tenant/participante por transação com GUC fixado; nenhum job lê cruzado "para facilitar".
+- **Jobs** (vencimento de verificação, lembrete de confirmação de comprovante, rating) rodam um tenant/participante por transação com GUC fixado; nenhum job lê cruzado "para facilitar".
 
 ---
 
@@ -163,10 +163,10 @@ Convenção da casa: `id uuid PK`, `created_at/updated_at timestamptz`, ator ond
 - `SupplierContractCreate/Update` — vigência/valor/SLA; refine `ends_on > starts_on`.
 - `SupplierEvaluationCreate` + `EvaluationResponse` (resposta do fornecedor).
 - `FrameworkAgreementCreate` + `FrameworkOptIn` (conjunto aceita marco).
-- `ServiceJobCreate` (residente: categoria, descrição, fotos, data) / `ServiceJobQuote` (fornecedor: valor, alcance, garantia — comissão exibida no payload) / `ServiceJobAccept/Cancel/Confirm` / `ServiceJobMessage`.
+- `ServiceJobCreate` (residente: categoria, descrição, fotos, data) / `ServiceJobQuote` (fornecedor: valor total, alcance, garantia e dados de pagamento do recebedor — sem comissão no payload, D23) / `ServiceJobAccept/Cancel/Confirm` / `ServiceJobPaymentProof` (comprovante do pagamento fora do app + confirmação do recebedor, D20) / `ServiceJobMessage`.
 - `ServiceReviewCreate`, `ServiceDisputeOpen/Resolve`.
-- `MarketplaceLedgerResponse` — retenção/comissão/dispersão por job (fornecedor e residente veem o seu; plataforma vê tudo).
-- Eventos M73 `marketplace.*.v1` (engagement.activated|suspended, verification.expiring|expired, job.quoted|accepted|completed|disputed|released, contract.expiring) com ids mínimos, sem PII nem valor em canal de aviso.
+- `MarketplaceBillingResponse` — fatura declarada de lead fee/assinatura/comissão de insumo (fornecedor vê a sua; consejo vê a comissão de insumo declarada da sua copropiedad, D22; plataforma vê tudo). Sem retenção/dispersão.
+- Eventos M73 `marketplace.*.v1` (engagement.activated|suspended, verification.expiring|expired, job.quoted|accepted|completed|disputed|payment_confirmed, contract.expiring) com ids mínimos, sem PII nem valor em canal de aviso.
 
 ### 3.2 Rotas (papéis: PLT plataforma · DIR director L1 · ADM admin conjunto · CON consejo · RES residente · VEN fornecedor logado (membro) · TEC técnico do fornecedor)
 
@@ -189,7 +189,7 @@ Convenção da casa: `id uuid PK`, `created_at/updated_at timestamptz`, ator ond
 | POST | `/v1/marketplace/jobs/:id/quote|accept|cancel|start|complete|confirm|messages` | VEN cota/executa · RES aceita/confirma |
 | POST | `/v1/marketplace/jobs/:id/review` · POST `/v1/marketplace/jobs/:id/dispute` | participantes |
 | GET/POST | `/v1/platform/marketplace/disputes` · POST `.../:id/resolve` | PLT (mediação) |
-| GET | `/v1/marketplace/ledger?job_id` · `/v1/marketplace/vendor-account/earnings` | VEN/RES do job · PLT |
+| GET | `/v1/marketplace/billing` · `/v1/marketplace/vendor-account/invoices` | VEN (suas faturas) · CON (comissão de insumo declarada do conjunto) · PLT |
 | — | licitação continua nas 6 rotas M43 existentes; adjudicação chama serviço interno de engagement (sem rota nova pública) | — |
 
 Toda rota de engagement exige GUC de tenant do contexto ativo; rota de job exige participante; rota pública de vitrine (SEO, M30) é expansão W3 e nasce da view estreita, nunca da tabela.
@@ -200,15 +200,15 @@ Toda rota de engagement exige GUC de tenant do contexto ativo; rota de job exige
 
 | Contexto | Telas | Vê / não vê |
 |---|---|---|
-| **Plataforma** | fila de verificação documental (aprovar/rejeitar c/ validade); catálogo de categorias/comissões; fornecedores suspensos; mediação de disputas; GMV/comissão agregados | documentos só p/ revisão auditada; sem operar engagement de conjunto (support session) |
+| **Plataforma** | fila de verificação documental (aprovar/rejeitar c/ validade); catálogo de categorias/monetização declarada; fornecedores suspensos; mediação de disputas; receita declarada agregada (lead/assinatura/fatura de insumo) | documentos só p/ revisão auditada; sem operar engagement de conjunto (support session) |
 | **Administradora L1** | catálogo verificado da carteira; verificações/contratos vencendo multi-conjunto; contratos marco + opt-ins; desempenho agregado por fornecedor; compra coletiva (→ licitação M43 multi-conjunto) | agregados + drill-down auditado; não impõe fornecedor ao conjunto |
 | **Condomínio (ADM)** | buscar fornecedor verificado; meus engagements/contratos c/ vencimento; propor engagement/licitação; avaliar fornecedor; ocultar/bloquear na vitrine do conjunto | tudo do conjunto; não vê jobs/preço de residente |
 | **Governo/consejo** | contratos e avaliações; adjudicações M43 e resultado; aprovação de marco/contrato > umbral (M36); informe de fornecedores p/ rendición M32 | leitura + aprovar; não edita perfil do fornecedor |
-| **Residente** | vitrine do conjunto (categorias, busca, ficha c/ selos e reseñas); solicitar/cotizar/pagar retido; agenda e código de ingresso; chat; confirmar e avaliar; disputa | não vê contrato/avaliação institucional do conjunto nem outro residente |
+| **Residente** | vitrine do conjunto (categorias, busca, ficha c/ selos e reseñas); solicitar/cotizar; pagar fora do app e registrar comprovante; agenda e código de ingresso; chat; confirmar e avaliar; disputa | não vê contrato/avaliação institucional do conjunto nem outro residente |
 | **Profissional-condomínio (6) — incl. fornecedor-empresa** | conta da empresa + membros/técnicos; verificação documental e vencimentos; meus engagements por conjunto (seletor de contexto); licitações M43 logado; contratos, OT atribuídas, faturas; avaliação recebida + resposta | só engagements próprios; sem outro conjunto; sem dado de residente além do necessário à visita |
-| **Profissional-residente (7)** | vitrine/perfil e ofertas; solicitações e cotizações; agenda; ganhos/retenções/dispersões; reseñas e resposta | só jobs próprios; reseña B não alimenta avaliação A nem vice-versa |
+| **Profissional-residente (7)** | vitrine/perfil e ofertas; solicitações e cotizações; agenda; dados de pagamento, comprovantes a confirmar e faturas de lead/assinatura; reseñas e resposta | só jobs próprios; reseña B não alimenta avaliação A nem vice-versa |
 
-Copy es-CO obrigatória na classe B: "GestiaPH conecta; el contrato es entre tú y el prestador" + garantia/pagamento protegido declarados com preço antes do aceite (05 §5.2).
+Copy es-CO obrigatória na classe B: "GestiaPH conecta; el contrato es entre tú y el prestador" + preço total e dados de pagamento do prestador declarados antes do aceite, com pagamento fora do app e registro de comprovante (D20/D23; sem pagamento protegido nem comissão transacional).
 
 ---
 
@@ -230,9 +230,9 @@ Engagements  conjunto A: vigilancia/ascensores/aseo activos c/ contrato (1 venci
              engagements — prova isolamento) · 1 propuesto aguardando aceite
 Marco        1 contrato marco de fumigación da administradora, opt-in do conjunto A,
              conjunto B ainda não (demo de compra coletiva sem imposição)
-Jobs B       6: 2 liberados c/ reseña mutua · 1 en_curso agendado c/ código portería ·
-             1 cotizado aguardando aceite (comissão exibida) · 1 en_disputa c/ retido
-             congelado · 1 cancelado c/ política exibida
+Jobs B       6: 2 confirmados c/ comprovante e reseña mutua · 1 en_curso agendado c/ código portería ·
+             1 cotizado aguardando aceite (preço total exibido, sem comissão) · 1 en_disputa
+             c/ comprovante anexado · 1 cancelado c/ política exibida
 Personas     owner+operador+técnico da empresa de vigilancia, plomero persona natural,
              residente solicitante, director L1, revisor plataforma
 ```
@@ -245,21 +245,21 @@ Contagens assertadas em teste de seed; nenhum token/segredo real no fixture (doc
 
 **Cross-tenant / fronteira engagement:** (1) fornecedor com engagement em A não lê engagement/contrato/OT/fatura de B nem com id conhecido (404); (2) fornecedor sem engagement não lê nada de conjunto algum, mesmo verificado e visível na vitrine; (3) FK composta rejeita contrato de A apontando engagement de B; (4) restritiva vendor: sessão de fornecedor X com GUC do conjunto A não lê linha do fornecedor Y no mesmo conjunto; (5) técnico (member) só vê OT atribuídas ao seu engagement, não preço do contrato; (6) marco da administradora não cria engagement sem opt-in do conjunto; (7) L1 agregado não expõe conjunto fora do vínculo; (8) nenhuma policy `TO public` nas tabelas novas (`pg_policies`).
 
-**Cross-role / classes:** residente não vê contrato/avaliação classe A; admin/consejo não lê preço/chat/ledger de job classe B (payload sem os campos); mesma identidade nas duas classes sem vazamento (reseña B ∉ avaliação A; clientes B invisíveis em A); conflito bloqueado — advogado do conjunto não é contratado via job contra esse conjunto, contador≠revisor na mesma copropiedad (constraint), avaliador de licitação não é prestador dela; plataforma sem support session não opera engagement; portería vê ingresso do prestador, não o job.
+**Cross-role / classes:** residente não vê contrato/avaliação classe A; admin/consejo não lê preço/chat/comprovante de job classe B (payload sem os campos); mesma identidade nas duas classes sem vazamento (reseña B ∉ avaliação A; clientes B invisíveis em A); conflito bloqueado — advogado do conjunto não é contratado via job contra esse conjunto, contador≠revisor na mesma copropiedad (constraint), avaliador de licitação não é prestador dela; plataforma sem support session não opera engagement; portería vê ingresso do prestador, não o job.
 
-**Domínio/dinheiro:** documento vencido suspende novos engagements/jobs e alerta 30/15/5; adjudicação M43 cria engagement uma única vez (idempotente); reseña sem job concluído/pago é rejeitada; nota só exibe com ≥3 reseñas; comissão congelada no aceite e exibida antes; retido só libera com confirmação ou fim da janela sem disputa; disputa congela e resolução movimenta ledger uma vez (idempotency); ledger classe B nunca compensa CxP classe A; cancelamento/no-show aplica política exibida; aviso Baileys respeita opt-in/janela com fallback registrado (mock M74), sem valor/documento no WhatsApp; seed 2× = mesmo estado.
+**Domínio/dinheiro:** documento vencido suspende novos engagements/jobs e alerta 30/15/5; adjudicação M43 cria engagement uma única vez (idempotente); reseña sem job concluído/confirmado é rejeitada; nota só exibe com ≥3 reseñas; preço total congelado no aceite e exibido antes, sem comissão classe B (D23); comprovante registrado pelo residente e confirmado pelo recebedor uma única vez (idempotency), sem retenção/dispersão; billing declarado (lead/assinatura/fatura de insumo D22) nunca compensa nem é retido da CxP classe A; cancelamento/no-show aplica política exibida; aviso Baileys respeita opt-in/janela com fallback registrado (mock M74), sem valor/documento no WhatsApp; seed 2× = mesmo estado.
 
 **Aceite verificável (frente pronta quando):**
 1. Fornecedor demo verificado aparece na vitrine do conjunto A, oculto no B (visibilidade), com selos e reseñas só de jobs concluídos.
 2. E2E classe A: licitação M43 adjudicada → engagement → contrato → OT executada por técnico → avaliação c/ resposta → vencimento alertado.
-3. E2E classe B: solicitar → cotizar (comissão exibida) → pagar retido Wompi → código portería → executar → confirmar → liberar/dispersar → avaliar; disputa congela em teste.
+3. E2E classe B: solicitar → cotizar (preço total exibido, sem comissão) → pagar fora do app → registrar comprovante → código portería → executar → recebedor confirma pagamento → confirmar → avaliar; disputa com trilha em teste, sem movimentação de dinheiro pela plataforma.
 4. Suítes cross-tenant/cross-role/domínio verdes; zero policy `TO public` nova; checks do repo verdes.
 
 ---
 
 ## 7. Épicos fatiados por onda (dono C + estimativa)
 
-Estimativa em semanas-equipe (1 B + 1 Worker + revisão C), sem espera de fila de migrations. Casas no backlog: **B2.11** (W2, classe A) e **B3.1** (W3, classe B) — o coordenador integra; **este documento não edita o backlog**. Fatiamento de migration: fatia 1 = plano global + engagement (E-MKT-1/2); fatia 2 = contrato/avaliação/marco (E-MKT-3/4); fatia 3 = job/ledger/disputa (E-MKT-6/7); cada fatia um turno na fila viva, operável sozinha.
+Estimativa em semanas-equipe (1 B + 1 Worker + revisão C), sem espera de fila de migrations. Casas no backlog: **B2.11** (W2, classe A) e **B3.1** (W3, classe B) — o coordenador integra; **este documento não edita o backlog**. Fatiamento de migration: fatia 1 = plano global + engagement (E-MKT-1/2); fatia 2 = contrato/avaliação/marco (E-MKT-3/4); fatia 3 = job/comprovante/billing/disputa (E-MKT-6/7); cada fatia um turno na fila viva, operável sozinha.
 
 | # | Épico | Onda | Dono C | Est. | Depende de |
 |---|---|---|---|---|---|
@@ -269,12 +269,12 @@ Estimativa em semanas-equipe (1 B + 1 Worker + revisão C), sem espera de fila d
 | E-MKT-4 | L1 administradora: catálogo multi-conjunto, marco + opt-in, compra coletiva → licitação, desempenho agregado | W2 | Arquiteto | 2 sem | E-MKT-3; vínculo L1 (B1.10) |
 | E-MKT-5 | Vitrine classe B sem dinheiro: busca/ficha/reseñas sobre backend M27, contact-request, visibilidade por conjunto, telas residente | W2–W3 | Design Patterns | 2 sem | E-MKT-1/2 |
 | E-MKT-6 | Job transacional: solicitar→cotizar→aceitar→agendar (código M3)→executar→confirmar, chat-trilha, cancelamento/no-show | W3 | Arquiteto | 3 sem | E-MKT-5; M3 portería; M74 |
-| E-MKT-7 | Dinheiro protegido: retenção Wompi, ledger, comissão parametrizada, dispersão Bre-B/payout, disputa congela/resolve | W3 | Banco de Dados | 3 sem | E-MKT-6; M9 settlement provado; gate fiscal |
+| E-MKT-7 | Pagamento fora do app + billing declarado: dados de pagamento do recebedor, comprovante/confirmação, lead fee/assinatura classe B e fatura declarada de comissão de insumo (D22/D23), disputa com trilha — **sem retenção/dispersão/split a terceiro** | W3 | Banco de Dados | 3 sem (reestimar) | E-MKT-6; gate fiscal sobre a fatura declarada |
 | E-MKT-8 | Reputação/confiança completos: rating agregado, moderação c/ resposta, suspensão por classe, conflito A×B automatizado | W3 | Design Patterns | 2 sem | E-MKT-6/7 |
 | E-MKT-9 | Expansão: vitrine pública SEO (view estreita), M30 parceiros, M28 administradoras sobre perfil verificado, marketplace vecinal | W3+ | Arquiteto | 4 sem | E-MKT-5; decisão Julio |
 
-Total: **9 épicos, ~24 semanas-equipe**; corte vendável mínimo = E-MKT-1+2+3 (**8 semanas**, fecha B2.11: fornecedor verificado, logado, com engagement e contrato — sem tocar dinheiro de residente). Classe B transacional (E-MKT-6+7) só depois de M9 provado no pagar-cuota, como manda o blueprint.
+Total: **9 épicos, ~24 semanas-equipe**; corte vendável mínimo = E-MKT-1+2+3 (**8 semanas**, fecha B2.11: fornecedor verificado, logado, com engagement e contrato — sem tocar dinheiro de residente). Classe B (E-MKT-6+7) sem dinheiro pelo app (D20/D23): não depende de settlement Wompi/Bre-B a terceiro.
 
-**Riscos/decisões registradas (sem travar o corte W2):** comissão classe A zero × plano de conta e % classe B 10–15% aguardam confirmação do Julio (parametrizado por categoria, não constante); retenção Wompi/dispersão e retenções fiscais exigem asesor antes do E-MKT-7 (gate fiscal/jurídico, Ley 1480/1581); verificação inicial manual assistida (automação em registros oficiais é expansão); Baileys pode cair/ser banido (D6 — fallback email/push é requisito, aviso nunca carrega documento/valor); empregada doméstica/cuidado: plataforma não é empregadora, conteúdo de obrigações sem folha na v1.
+**Riscos/decisões registradas (sem travar o corte W2):** D22/D23 decididas (2026-12-13) — classe A 0% em contrato recorrente e comissão de insumo só por fatura declarada (faixa 2–5% a testar, D-MKT-1 aberta, parametrizado por categoria, não constante); classe B sem % transacional (lead fee/assinatura fora do app); retenção/dispersão/split proibidos, gate fiscal/jurídico incide sobre a fatura declarada antes do E-MKT-7 (Ley 1480/1581); verificação inicial manual assistida (automação em registros oficiais é expansão); Baileys pode cair/ser banido (D6 — fallback email/push é requisito, aviso nunca carrega documento/valor); empregada doméstica/cuidado: plataforma não é empregadora, conteúdo de obrigações sem folha na v1.
 
-**Assinatura:** Banco de Dados C (planos de isolamento, engagement/RLS, ledger, seed) · Design Patterns C (7 contextos sem 8º shell, contratos, telas, reputação) · Arquiteto de Soluções C (enquadramento M24/M27/M43, fronteiras, épicos) — via coordenação Lume.
+**Assinatura:** Banco de Dados C (planos de isolamento, engagement/RLS, billing declarado, seed) · Design Patterns C (7 contextos sem 8º shell, contratos, telas, reputação) · Arquiteto de Soluções C (enquadramento M24/M27/M43, fronteiras, épicos) — via coordenação Lume.

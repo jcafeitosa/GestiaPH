@@ -23,13 +23,12 @@ import {
   listParcels,
   listPqrs,
   listReservations,
-  SEED_UNITS,
   listSacTickets,
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
-  resetOperationsFixtures,
 } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 
 const ctxFor = (copropertyId: string): TenantContext => ({
   userId: DEV_USER_ALPHA,

@@ -10,6 +10,7 @@ prioridade: P2
 
 > **Estado auditado (2026-12-12):** `planejado` · 15% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Spec bloqueada; adjacente MCP/A2A real, sem identidade/registro de agente; UI mock. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 > **Estado honesto:** spec bloqueada D-1…D-8; código adjacente (MCP/A2A) não é o barramento. Só depois de M42 decidir runtime.
+> **Referência #590:** o PR #590 (subjects NATS, bridge e cliente da API GestiaPH) está em draft e aberto, não mesclado, e não está na main (verificado em 7b60c92f). A revisão CISO arquivada em `docs/archive/2026-12/revisao/2026-12-11-openbot-fila-ciso.md` aprova o #590 com condições: ACL por organização no servidor NATS antes de qualquer conexão real; até lá o transporte fica desligado. Nada disso está implementado na main.
 
 Status de evidência: `spec-only`. Nenhum registro, barramento, identidade de agente ou tabela de M64 existe no código. Esta spec não cria código.
 Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-026 (emenda ADR-021) aceito; decisões D-1 a D-8 abaixo pendentes).
@@ -59,7 +60,7 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | ADR-026 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10; emenda do mesmo dia) | O fork roda como runtime por usuário em contêiner, com armazenamento próprio e integração só por API, SSO e eventos. O ciclo de vida do contêiner, a camada de adaptação (§11) e a suíte de contrato contra a versão fixada do fork são pré-requisitos. |
 | D-1 a D-8 | pendentes (§14) | Nenhuma tabela ou endpoint de M64 é criado antes delas. |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | Agente de app (dentro do mandato) | Agente de plataforma (L0) | Humano responsável | Admin de conjunto |
 | --- | --- | --- | --- | --- |
@@ -69,6 +70,18 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | Enviar mensagem a agente de outro tenant | ✖ (403) | ✖ (403) | ✖ | ✖ |
 | Enviar mensagem de agente L0 a agente de app | ✖ por padrão; só via sessão de suporte (§10) | ✖ por padrão | ✔ | ✔ |
 | Suspender ou revogar agente | ✖ | ✔ (kill switch de plataforma) | ✔ | ✔ (do próprio conjunto) |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | agente útil sem vazar dado | escalamento humano, registro no SAC (D21) | — | resultado | pedir humano | cota (D20) | SAC/PQRS |
+| Agente de app/conjunto | delegação com limite explícito | identidade/cargo/supervisor em M52, descoberta por registro | permissão = interseção, nunca amplia; injeção recusada e registrada | escopo do mandato | dentro do limite (2 saltos/15 min padrão) | orçamento LLM do tenant | supervisor revisa |
+| Agente L0 de plataforma | suportar sem entrar no tenant | falar com agente de app só em sessão de suporte | break-glass somente leitura (D16) | sessão de suporte auditada | — | custo da plataforma | — |
+| Supervisor humano | kill switch efetivo em até 60 s | parar agente, ver cadeia correlation_id | aprovar ato HUMAN_ONLY | trilha completa | kill/aprovar | — | via consejo/administradora |
+| Admin_ph/administradora | barramento por tenant isolado | configurar escopo | nenhuma mensagem atravessa tenant (RLS FORCE) | agregado do âmbito | escopo | assinatura (M60) | via SAC/contrato |
+| Runtime/fork terceiro | contrato de runtime estável | suíte contra pin na CI | sem credencial nem rede p/ Postgres da plataforma | mensagens do barramento | — | — | via contrato; licença #124 fora |
+| Plataforma (GestiaPH) | registro único de agentes | — | só depois de M42 decidir runtime; G-AGENT-OS/G-TENANT | métricas do barramento | — | custo da operação | — |
 
 ## 4. Regras de negócio
 
@@ -151,7 +164,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Paridade: todas as funções do fork são mantidas (ADR-026 §8). Modos de maior risco (`danger-full-access`, terminal livre, OAuth MCP de terceiros) ficam sob política da organização, com padrão desligado, e a ativação é auditada.
 - `apps/web` oferece as mesmas capacidades online em páginas nativas: chat de agente, workspaces e ferramentas. A UI embutida do fork é transição e não conta como paridade (§16).
 - `apps/desktop` é cliente integrado local: renderiza a interface local, recebe notificações e envia pedidos ao runtime. Acesso a pasta local só com concessão explícita do usuário.
-- Cache local no desktop, se existir, é cifrado, limitado por sessão e apagado ao sair. Não é réplica do estado nem base de sincronização: "mesmo estado" no desktop é estado lógico via API e eventos, sem cópia local para reconciliar (ADR-026 §1).
+- Armazenamento local do desktop (ADR-026, Emenda de 2026-12-13): o SQLite original do fork guarda o estado dos agentes, segregado por `organization_id` e por usuário. Dado de tenant da plataforma entra só por API autenticada e não é copiado para o SQLite. Não há sincronização entre os dois. Cifragem em repouso e retenção ao sair seguem pendentes (mesma emenda).
 - Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
 
 ### 11.1 Atualização do fork sem afetar a plataforma
@@ -172,15 +185,16 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 13. Testes e critérios de aceite
 
-- Teste cross-tenant: nenhuma mensagem atravessa tenant, com RLS FORCE ativo (G-TENANT).
-- Teste de delegação: permissão efetiva é a interseção de §4 (RN-3), e delegação não amplia (RN-7).
-- Teste de injeção (§8): conjunto de mensagens maliciosas recusadas e registradas.
-- Teste de kill switch: efeito em até 60 s (RN-12).
-- Teste de auditoria: cadeia de `correlation_id` completa para um fluxo com três saltos.
-- Teste de contrato do runtime: suíte contra a versão fixada do fork, na CI, a cada mudança de pin ou de `@gestiaph/agent-contracts` (ADR-026 §9).
-- Teste de isolamento de dados: o runtime não tem credencial nem rede para o Postgres da plataforma.
-- Teste de paridade: lista de funções do fork no pin atual, cada uma com teste verde.
-- Nenhum teste de M64 entra em produção sem G-AGENT-OS e G-TENANT fechados.
+- T-M64-1 Teste cross-tenant: nenhuma mensagem atravessa tenant, com RLS FORCE ativo (G-TENANT).
+- T-M64-2 Teste de delegação: permissão efetiva é a interseção de §4 (RN-3), e delegação não amplia (RN-7).
+- T-M64-3 Teste de injeção (§8): conjunto de mensagens maliciosas recusadas e registradas.
+- T-M64-4 Teste de kill switch: efeito em até 60 s (RN-12).
+- T-M64-5 Teste de auditoria: cadeia de `correlation_id` completa para um fluxo com três saltos.
+- T-M64-6 Teste de contrato do runtime: suíte contra a versão fixada do fork, na CI, a cada mudança de pin ou de `@gestiaph/agent-contracts` (ADR-026 §9).
+- T-M64-7 Teste de isolamento de dados: o runtime não tem credencial nem rede para o Postgres da plataforma.
+- T-M64-8 Teste de paridade: lista de funções do fork no pin atual, cada uma com teste verde.
+- T-M64-9 Matriz de partes: agente L0 sem sessão de suporte não alcança agente de app; residente pede humano e o fluxo para.
+- Aceite: nenhum teste de M64 entra em produção sem G-AGENT-OS e G-TENANT fechados; seed es-CO com dois agentes e um supervisor demo.
 
 ## 14. Decisões pendentes
 
@@ -209,7 +223,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 16. Matriz de paridade: funcionalidade do app → rota da plataforma
 
-Decisão do coordenador (CEO, 2026-12-10), por instrução de Julio Cezar: a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, dentro dos painéis (layout dashboard-01 do shadcn). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos locais, terminal local, navegador local, janela e Computer Use local) e usa as mesmas contas e o mesmo estado — estado lógico servido via API e eventos, sem réplica nem sincronização local (ADR-026 §1).
+Decisão do coordenador (CEO, 2026-12-10), por instrução de Julio Cezar: a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, dentro dos painéis (layout dashboard-01 do shadcn). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos locais, terminal local, navegador local, janela e Computer Use local) e usa as mesmas contas e o mesmo estado. Dado de tenant chega via API e eventos; o SQLite local guarda só o estado dos agentes, segregado por organização e usuário (ADR-026, Emenda de 2026-12-13).
 
 Esta matriz é o checklist de aceite. Cada linha só vai para `pronto` com página nativa na plataforma, teste de paridade e, quando houver capacidade local, teste do desktop. Expor a UI embutida do fork não marca linha como pronta: é transição até a página nativa existir.
 

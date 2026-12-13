@@ -55,7 +55,7 @@ Jurisdição (multi-país):
 | ADR-004 | ADR | Referência; estado `proposed` segundo [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) R2 | CTO + Integrações | Adaptadores OEM. |
 | ADR-020 | ADR | `propuesto` (G-COMMS-PLATFORM) | CTO | Envelope de evento, outbox, `processed_event`. |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis do produto (P-CAM, [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) L27–36) e papéis reais no código (`Role` em [roles.ts](../../../apps/api/src/auth/roles.ts)). Papéis do produto sem equivalente no código estão marcados `*` (D-3).
 
@@ -73,6 +73,20 @@ Papéis do produto (P-CAM, [modulo-seguridad-conjunto.md](../../product/modulo-s
 Regras de trabalho:
 - PIN obligatorio ao trocar de shell. RBAC composto permitido em conjuntos pequenos ([debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 2).
 - COO não cierra incidentes M21 (frontera, [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 5).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | segurança e pânico acessível | reportar, pânico opcional (D-10), ver próprio reporte | reporte verdadeiro | próprio reporte | acionar pânico | cota que financia vigilância (D20) | PQRS/SAC |
+| Portería/staff | turno seguro | criar incidente, pânico, escalar com registro | bitácora do turno, check-point QR/NFC pelo app (D19) | incidentes do turno | escalar | — | via supervisor |
+| Vigilancia/supervisor (planejado) | rondas e fechamento crítico | rondas, cerrar `critical`, logs CCTV, KPIs | sem streaming/VOD próprio; retenção configurada | conjunto | fechamento crítico | — | via admin_ph |
+| Admin_ph | plano de emergência vivo | configurar rondas/CCTV/retenção, cerrar crítico | sem despacho automático a Policía/bomberos/CAI | tudo do conjunto | configuração | — | — |
+| Consejo | fiscalização resumida | leitura e resumo KPI | não ver log CCTV nominal | resumo | — | — | apontar falha de ronda |
+| Administradora | padrão de segurança da carteira | agregado | capacitar vigilância | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Polícia/bomberos/CAI | emergência real | ser acionados por humano | — | chamado humano | despacho próprio | — | — |
+| Platform_operator | — | sem acesso a dado de copropiedad | break-glass somente leitura (D16) | nada de tenant | — | — | — |
+| Plataforma (GestiaPH) | incidente rastreável | — | biometria off sem G-DPA-BIO | métricas de incidente | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

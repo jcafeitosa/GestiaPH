@@ -52,7 +52,7 @@ Shell: não atribuído em `catalogo-modulos.md`; pergunta em Q-6.
 
 Gates de M26 próprio: nenhum (catálogo M26 coluna Gate `—`, linha 63). Conflito de fonte registrado em D-5.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de seguros. `COUNCIL_SHELL_ROLES` em `:25`; `FISCAL_OVERSIGHT_ROLES` em `:32`.
 
@@ -67,6 +67,20 @@ Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accou
 | Ver comisiones de corretagem | No | Sí | Sí | Sí, por acta | Sí | No | Bloqueado por D-2 |
 
 Nota: `director` = director de administradora (`modulo-seguros-riesgos.md:23`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Conjunto/copropietarios | bem comum segurado | cobertura vigente conhecida via consejo | pagar prima pela cota | resumo de cobertura | asamblea aprova extraordinária se preciso | prima do condomínio (D20) | PQRS/SAC/asamblea |
+| Admin_ph/director | póliza sem vencer | criar/editar póliza, abrir siniestro, matriz de riscos | alerta 90/60/30, renovação como novo registro | pólizas e vencimentos | abertura de siniestro | — | — |
+| Consejo | renovação/troca aprovada por acta (D-3) | ver pólizas, matriz e comissões por acta | revisão anual da matriz | pólizas e matriz | aprovação de renovação | — | vetar troca |
+| Accountant/revisor_fiscal | prima e comissão conferidas | leitura, primas em M13, comissões | comissão bloqueada por D-2 até decisão | pólizas/comissões | parecer | honorários fora do app (D20) | apontar comissão oculta |
+| Aseguradora | risco precificado | emitir póliza, avaliar siniestro | pagar indenização conforme cobertura | siniestro asignado | aceitar/recusar siniestro | indenização ao conjunto | via admin_ph/juízo |
+| Corretor/broker | intermediar renovação | proposta de renovação | comissão declarada ao consejo, nunca oculta | proposta própria | — | comissão declarada fora da cota retida | via administradora |
+| Proveedor/activo vinculado (M23/M24) | cobertura do activo/serviço | leitura de estado | manter activo conforme póliza | estado da póliza | — | — | via admin_ph |
+| Residente | siniestro da unidade atendido | reportar via SAC | franquia conforme póliza/manual | próprio caso | — | deducible conforme regra aprovada | contestar recusa via SAC |
+| Plataforma (GestiaPH) | vencimento nunca silencioso | — | histórico de renovação preservado | métricas de vencimento | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -272,3 +286,73 @@ Objeções:
 | M26-5 | E0 | Revisão legal de copy de alertas, reclamación y matriz (RN-6, T-8). | G-LEGAL-OPS |
 | M26-6 | E0 | Decidir D-1, D-3, D-4, D-5 e D-7; registrar em `catalogo-modulos.md` (Q-6). | G-SCOPE |
 | M26-7 | E6 ext. | `insurance_commissions` e `commission.recorded` (RN-7). | D-2, G-COMPLIANCE-AUDIT, G-LEGAL-OPS |
+
+## 16. Decisiones aplicadas en la implementación (M26 completo)
+
+Esta sección registra cómo se implementó M26 cuando las decisiones D-1 a D-11 seguían abiertas. Cada decisión es provisional, aplica la recomendación de la spec o la opción más segura y reversible, y puede revocarse sin migrar datos. Ninguna decisión habilita comisiones, cobertura interpretada ni integración con aseguradoras.
+
+### 16.1 Decisiones D-1 a D-11
+
+- D-1 [DECIDIDO-CEO 2026-12-10, revogável]: no se crea ninguna tarea en M11 («cotizar renovación»). M26 solo emite eventos (`insurance.policy.renewal_due.v1`, `insurance.policy.expired.v1`, `insurance.risk.review_due.v1`). La tarea, si se decide, la crea el consumidor (M44/M11) a partir del evento.
+- D-2 [DECIDIDO-CEO 2026-12-10, revogável] [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: comisión de corretaje bloqueada. No existe tabla `insurance_commissions` en la migración 0112. `POST /v1/insurance/policies/:id/commissions` responde 409 `commission_blocked` a cualquier rol. `canSeeCommissions` devuelve siempre `false`. No se inventa ningún porcentaje ni régimen (Q-5 abierta).
+- D-3 [DECIDIDO-CEO 2026-12-10, revogável]: renovar y cancelar requieren un `council_approval_id` de una aprobación M36 (`approval`) en estado aprobado y no usada antes (tabla `insurance_approval_use`, único por coproperty y approval). La solicitud la hace admin_ph o director (`POST .../renewals`, `POST .../cancel`).
+- D-4 [DECIDIDO-CEO 2026-12-10, revogável]: los estados RN-9 (`vigente`, `por_vencer` a 90 días, `vencida`, `renovada`, `cancelada`) se calculan al leer desde `end_date` y la fecha local de America/Bogota. Se almacenan solo `vigente`, `renovada` y `cancelada`, que son los que dependen de un acto.
+- D-5 [DECIDIDO-CEO 2026-12-10, revogável]: G-LEGAL-OPS aplica al texto de reclamación y alertas. M26 no entrega texto de alerta: el aviso M6 no está construido (ver 16.3). Se resuelve el conflicto de gate tomando el más restrictivo.
+- D-6 [DECIDIDO-CEO 2026-12-10, revogável]: sin pólizas de proveedor en M26. El documento vive en M24/M16. No se crea registro propio de póliza de proveedor.
+- D-7 [DECIDIDO-CEO 2026-12-10, revogável]: residentes y copropietarios no leen la matriz de riesgos ni los siniestros. La matriz la leen admin_ph, director, revisor_fiscal y consejo; los siniestros, admin_ph, director y consejo. Ver `canReadClaims`/`canReadRiskMatrix` en `rules.ts`.
+- D-8 [DECIDIDO-CEO 2026-12-10, revogável]: `coverage_summary` se guarda y se muestra tal como lo escribe la administración. El sistema no calcula, no interpreta ni decide cobertura ni exclusiones. La apertura de siniestro exige póliza vigente en la fecha del hecho (RN-4) y nada más.
+- D-9 [DECIDIDO-CEO 2026-12-10, revogável]: sin integración con aseguradoras, corredores ni comparadores. Los números de radicado y los estados de la aseguradora se capturan a mano.
+- D-10 [DECIDIDO-CEO 2026-12-10, revogável]: sin prima causada ni contabilización. La prima se guarda como dato de la póliza; la causación es de M13.
+- D-11 [DECIDIDO-CEO 2026-12-10, revogável]: sin seguros de personal ni ARL. Quedan fuera del alcance de M26.
+
+### 16.2 Puntos legales
+
+- Requisitos de cobertura exigible (Q-2): `requiredPolicyKinds` en el pack CO es `null`. El pack lista los tipos permitidos, no los mínimos exigibles. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+- Régimen de corretaje (Q-5): comisión bloqueada (D-2). [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+- Retención (Q-1): no se define plazo. Ninguna purga está implementada. Los registros de pagos son append-only (trigger y GRANT sin DELETE).
+
+### 16.3 Brechas de la spec y decisiones de implementación
+
+- Lista de tipos de póliza: la spec menciona «director arrendamiento» y el pack usa `directores_administradores`. Se usa el valor del pack (`todo_riesgo`, `responsabilidad_civil`, `ascensor`, `directores_administradores`, `otros`). El pack lo sirve la base y el cliente lo replica en `POLICY_KINDS_CO`; falta un endpoint que lo exponga.
+- Monto en unidades menores [DECIDIDO por el proyecto]: el exponente de la moneda es 2. La unidad menor de COP es el centavo y toda columna `*_minor` guarda COP x 100 (1 peso = 100). El exponente viene del pack (`insurance.package.minorUnitExponent = 2`, jurisdiction_rule); el servicio lo carga y rechaza un pack sin exponente válido (422 `jurisdiction_rule_missing`). La UI pide pesos enteros y multiplica por 100 al enviar; muestra los centavos al dividir entre 100. Un monto con centavos no se precarga en el formulario de renovación para no perderlos. La migración 0112 ya nace con la clave (recorte del #467 sobre la main actual).
+- Paginación: cursor keyset (`end_date`,`id`) para pólizas, (`occurred_on`,`id`) para siniestros y `id` para riesgos. Las respuestas traen `nextCursor`.
+- M23: los activos se vinculan por uuid sin FK. M23 se construye en paralelo; cuando exista, la FK se agrega en una migración posterior.
+- M24/M16: los documentos de siniestro son FK compuesta a `document_asset (id, coproperty_id)` de M16.
+- M21: los incidentes se vinculan por id con FK compuesta a `security_incident (coproperty_id, id)`.
+- Alertas: `insurance_policy_alert` guarda `sent_at` al insertar el aviso. El job solo emite `renewal_due` cuando inserta; un reintento no duplica.
+- Job diario: `runInsuranceDailyJob(now, copropertyIds)` existe y es idempotente, pero el scheduler que le pasa las copropiedades no está cableado. Pendiente.
+- M6 (entrega de avisos): no construido. Los eventos quedan listos para M6 y M44.
+- Tablas con prefijo `insurance_`, para no chocar con otros módulos.
+- Panel de cartera para director: no construido. La pantalla `/seguros` cubre la lista con KPIs calculados sobre las páginas cargadas.
+- Q-6 (shell): la entrada de navegación está en el grupo `administracion`, con roles de lectura de pólizas. Pendiente de decisión CEO + CPO.
+
+### 16.4 Integraciones
+
+- M16: FK compuesta a `document_asset`.
+- M21: FK compuesta a `security_incident`.
+- M23: uuid plano, sin FK.
+- M36: `approval` para D-3 (`insurance_approval_use`).
+- M44: consume `insurance.policy.renewal_due.v1`, `insurance.policy.expired.v1`, `insurance.risk.review_due.v1`.
+- M6 y ADR-020: no construidos.
+
+### 16.5 Revisión crítica: cierre de hallazgos
+
+El hardening de la revisión crítica entró plegado en la migración 0112 (`m26_seguros`, recorte del #467 en su turno de la fila): una sola migración crea las tablas ya endurecidas.
+
+- H1 [APLICADO]: `asset_id` de `POST /v1/insurance/policies/:id/assets` y de `POST /v1/insurance/claims` se valida contra los activos de la copropiedad mediante un `AssetLookup` inyectable (`setAssetLookup` en `service.ts`). El lookup por defecto rechaza todo id (fail closed) y responde 422 `asset_ref_not_found`. Seguimiento (rama M23, no está en esta build): añadir una FK compuesta `(asset_id, coproperty_id)` a la tabla de activos de M23 y sustituir el lookup por esa FK. Hasta entonces no se puede vincular ningún activo fuera de los tests.
+- H2 [APLICADO]: `Idempotency-Key` obligatoria en `POST /v1/insurance/policies`, `POST .../renewals`, `POST /v1/insurance/claims` y `POST .../payments`. Sin cabecera: 400 `idempotency_key_required` antes de leer el cuerpo. La migración hace `idempotency_key` y `request_hash` `NOT NULL` en `insurance_policy`, `insurance_claim` e `insurance_claim_payment`, con índices únicos completos por `(coproperty_id, idempotency_key)`.
+- M1 [APLICADO]: `createPolicy`, `openClaim` y `recordClaimPayment` usan `INSERT ... ON CONFLICT DO NOTHING` y, si no insertan, responden como replay (o 409 si el cuerpo difiere). `renewPolicy` repite la comprobación de la clave bajo el bloqueo de la póliza previa y devuelve la renovación ya creada en lugar de 409 `policy_not_renewable`. El acta del consejo (D-3) se consume después de insertar la renovación, así que un replay no la gasta. Cubierto por tests de dos peticiones concurrentes con la misma clave.
+- M2 [APLICADO]: un pago exige `payee_kind` definido antes de registrarse (409 `payee_required`). CHECK de base `insurance_claim_payee_before_payment_check`: `amount_paid_minor` no nulo exige `payee_kind` no nulo.
+- M3 [APLICADO]: en `critical-actions.ts`, `PATCH /v1/insurance/claims/:id/status` pasa a `critical` (hold `conditional`, señales `claim_rejection`, `claim_closure`, `coverage_outcome`): los estados `rejected` y `closed` son el resultado de cobertura del siniestro y M53 evalúa el destino. `POST /v1/insurance/policies` pasa a `critical` (`policy_value_change`, `premium_commitment`) porque fija el valor asegurado. `POST /v1/insurance/policies/:id/assets` pasa a `critical` (`coverage_scope_change`) porque decide qué siniestros puede respaldar la póliza. Ninguno mueve dinero por sí mismo; el hold queda `conditional` hasta que M53 lo decida.
+- L7 [DOCUMENTADO]: la cancelación de póliza no es idempotente. No lleva `Idempotency-Key`: una segunda cancelación de la misma póliza responde 409 `policy_not_renewable`, y un reintento tras un timeout no devuelve la cancelación original. El cliente debe consultar `GET /v1/insurance/policies/:id` antes de repetirla. No mueve dinero, así que no entra en la regla de H2.
+- H3 [ABIERTO, decisión CEO]: vinculación de la aprobación M36 entre módulos. `insurance_approval_use` impide reutilizar un acta de M36 dentro de seguros (único por copropiedad y aprobación), pero no existe una tabla compartida que la vincule con otros módulos que consuman la misma acta. No se crean tablas transversales en M26. Decisión pendiente del CEO sobre el modelo de vinculación de actas M36 antes de piloto.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite só com evidência automatizada dos itens abaixo; comissão de corretagem continua bloqueada por D-2 e nenhum texto promete cobertura.
+
+- **US/RN/T sob medida:** US-1+RN-1/T-1..T-3 (póliza sem `end_date`/`premium_minor` → 400; `end_date < start_date` → 400 na API e no `CHECK`); US-2+RN-2/T-4 (alertas exatamente em `end_date - 90/60/30` em `America/Bogota`, uma fila por par póliza/umbral, job repetido sem duplicar); US-3+RN-3/T-5/T-10 (renovação cria póliza nova com `renewed_from_policy_id`, anterior em `renovada`, replay com a mesma `Idempotency-Key` sem duplicar); US-4+RN-4/T-6 (siniestro exige póliza vigente em `occurred_on`, fora de vigência → 409, sem determinar cobertura; vínculo a incidente M21 e a ativo M23/proveedor M24 só leitura de estado); US-5 (matriz de riscos revisada anualmente pelo consejo, com plano de mitigação). RN-5/T-7: póliza vencida sem renovação gera obrigação `SEGURO` no M44 uma única vez. RN-6/T-8: textos de alerta/reclamación/matriz só com plantilla Legal, sem interpretar exclusiones. RN-7/T-11: sem D-2, `insurance_commissions` não se cria nem se mostra; quando existir, nunca a residentes, append-only com declaração de conflito. RN-8/T-9: prima/deducible/comissão em `bigint` na moeda do `country_pack`, sem float; causação da prima é M13. RN-9: estados `vigente/por_vencer/vencida/renovada/cancelada` derivados da vigência, sem sobrescrever histórico.
+- **Cross-tenant / RLS regra C:** pólizas, siniestros, matriz de riscos e (quando D-2 liberar) comissões com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-12 estendido: póliza, siniestro, alerta, obrigação M44 gerada e comissão da copropiedade A invisíveis a partir de B por lista e ID (404); vínculo a ativo/proveedor não aceita registro de outra copropiedade.
+- **Cross-role (§3):** `admin_ph`/`director` criam/editam póliza, abrem siniestro e editam matriz; `accountant` lê primas para M13 sem editar; consejo lê pólizas/matriz e aprova renovação/troca de aseguradora por acta (D-3) sem editar póliza; `revisor_fiscal` leitura; residente/copropietario sem acesso a pólizas nem comissões (403), reportando siniestro da unidade via SAC; aseguradora/corretor sem acesso ao módulo além da proposta/siniestro asignado fora dele.
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com póliza todo riesgo vigente, póliza de ascensor a 90/60/30 dias do vencimento, póliza vencida sem renovação (obrigação M44), renovação com histórico preservado, siniestro vinculado a incidente e matriz de riscos revisada; usuários es-CO de `admin_ph`, `director`, `accountant`, consejo, `revisor_fiscal` e residente nas duas, com a mesma aseguradora e número de póliza parecido nas duas para provar isolamento.
+- **Matriz de partes testada (§3):** conjunto/copropietários conhecem cobertura vigente via consejo e pagam a prima pela cota do condomínio (D20); `admin_ph`/`director` mantêm vigência sem vencimento silencioso; consejo aprova renovação/troca e revisa a matriz; `accountant`/`revisor_fiscal` conferem prima/comissão sem comissão oculta; aseguradora decide o siniestro e paga indenização ao conjunto conforme cobertura; corretor declara comissão ao consejo, fora de retenção de cota; proveedor/ativo vinculado mantém o ativo conforme a póliza; residente reporta via SAC (D21: contato de saída sobre o siniestro gera registro SAC) e contesta recusa via SAC; plataforma preserva histórico de renovação.

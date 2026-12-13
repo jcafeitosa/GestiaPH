@@ -1,0 +1,275 @@
+diff --git a/android/src/main/java/com/reactnativekeyboardcontroller/interactive/KeyboardAnimationController.kt b/android/src/main/java/com/reactnativekeyboardcontroller/interactive/KeyboardAnimationController.kt
+index ff48361..d1b4493 100644
+--- a/android/src/main/java/com/reactnativekeyboardcontroller/interactive/KeyboardAnimationController.kt
++++ b/android/src/main/java/com/reactnativekeyboardcontroller/interactive/KeyboardAnimationController.kt
+@@ -139,6 +139,8 @@ internal class KeyboardAnimationController {
+         )
+ 
+     InteractiveKeyboardProvider.isInteractive = true
++    // The finger takes control from the spring of the previous gesture.
++    stopSpringAnimation()
+     // Call updateInsetTo() with the new inset value
+     return insetTo(controller.currentInsets.bottom - dy)
+   }
+@@ -159,6 +161,12 @@ internal class KeyboardAnimationController {
+             "This should only be called if isAnimationInProgress() returns true",
+         )
+ 
++    // `onFinished` and `onCancelled` can arrive after the controller ends, and the ended controller
++    // throws on `setInsetsAndAlpha`.
++    if (controller.isFinished || controller.isCancelled) {
++      return 0
++    }
++
+     val hiddenBottom = controller.hiddenStateInsets.bottom
+     val shownBottom = controller.shownStateInsets.bottom
+     val startBottom = if (isImeShownAtStart) shownBottom else hiddenBottom
+@@ -208,8 +216,8 @@ internal class KeyboardAnimationController {
+     insetsAnimationController?.finish(isImeShownAtStart)
+     pendingRequestCancellationSignal?.cancel()
+ 
+-    // Cancel the current spring animation
+-    currentSpringAnimation?.cancel()
++    // Cancel the current spring animation. Its end listener must not finish the controller again.
++    stopSpringAnimation()
+ 
+     reset()
+   }
+@@ -333,8 +341,7 @@ internal class KeyboardAnimationController {
+ 
+     isImeShownAtStart = false
+ 
+-    currentSpringAnimation?.cancel()
+-    currentSpringAnimation = null
++    stopSpringAnimation()
+ 
+     pendingRequestOnReady = null
+ 
+@@ -345,6 +352,15 @@ internal class KeyboardAnimationController {
+     InteractiveKeyboardProvider.isInteractive = false
+   }
+ 
++  /**
++   * Cancel the current spring animation without finishing the controller from its end listener.
++   */
++  private fun stopSpringAnimation() {
++    val springAnimation = currentSpringAnimation ?: return
++    currentSpringAnimation = null
++    springAnimation.cancel()
++  }
++
+   /**
+    * Animate the IME to a given visibility.
+    *
+@@ -362,6 +378,10 @@ internal class KeyboardAnimationController {
+       insetsAnimationController
+         ?: throw IllegalStateException("Controller should not be null")
+ 
++    // A gesture can end while the spring of the previous gesture still runs. Stop that spring:
++    // otherwise it moves the IME after the controller is reset and `insetTo` throws.
++    stopSpringAnimation()
++
+     currentSpringAnimation =
+       springAnimationOf(
+         setter = {
+@@ -385,11 +405,12 @@ internal class KeyboardAnimationController {
+           setStartVelocity(velocityY)
+         }
+         addEndListener { anim, _, _, _ ->
++          // A replaced spring must not finish the controller of the spring that replaced it.
+           if (anim == currentSpringAnimation) {
+             currentSpringAnimation = null
++            // Once the animation has ended, finish the controller
++            finish()
+           }
+-          // Once the animation has ended, finish the controller
+-          finish()
+         }
+       }.also { it.start() }
+   }
+diff --git a/lib/commonjs/components/KeyboardAwareScrollView/index.js b/lib/commonjs/components/KeyboardAwareScrollView/index.js
+index 17594f0..00f3948 100644
+--- a/lib/commonjs/components/KeyboardAwareScrollView/index.js
++++ b/lib/commonjs/components/KeyboardAwareScrollView/index.js
+@@ -166,6 +166,21 @@ const KeyboardAwareScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
+       return false;
+     }
+ 
++    // With restoration disabled, follow the live offset instead of replaying
++    // the offset captured before a new user drag during keyboard dismissal.
++    if (disableScrollOnKeyboardHide) {
++      if (keyboardWillAppear.value) return false;
++      const maximumOffset = Math.max(
++        0,
++        scrollViewContentSize.value.height - scrollViewLayout.value.height +
++          currentKeyboardFrameHeight.value,
++      );
++      if (position.value > maximumOffset) {
++        (0, _reactNativeReanimated.scrollTo)(scrollViewAnimatedRef, 0, maximumOffset, false);
++      }
++      return true;
++    }
++
+     // insets mode: `ScrollViewWithBottomPadding` extends scrollable area without
+     // changing layout, so when the keyboard hides and we're at the end of the
+     // ScrollView we must manually scroll back.
+@@ -340,15 +355,14 @@ const KeyboardAwareScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
+       if (pendingSelectionForFocus.value && ((_lastSelection$value6 = lastSelection.value) === null || _lastSelection$value6 === void 0 ? void 0 : _lastSelection$value6.target) !== tag.value) {
+         return;
+       }
++      // Shrink keyboard space before clamping, including the final move frame.
++      if (mode === "layout" || (disableScrollOnKeyboardHide && !keyboardWillAppear.value)) {
++        syncKeyboardFrame(e);
++      }
+       if (removeGhostPadding(e.height)) {
+         return;
+       }
+ 
+-      // layout mode: drive the spacer view animation frame-by-frame
+-      if (mode === "layout") {
+-        syncKeyboardFrame(e);
+-      }
+-
+       // if the user has set disableScrollOnKeyboardHide, only auto-scroll when the keyboard opens
+       if (!disableScrollOnKeyboardHide || keyboardWillAppear.value) {
+         maybeScroll(e.height);
+@@ -357,6 +371,7 @@ const KeyboardAwareScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
+     onEnd: e => {
+       "worklet";
+ 
++      syncKeyboardFrame(e);
+       if (e.height === 0) {
+         removeGhostPadding(e.height);
+       }
+@@ -372,7 +387,6 @@ const KeyboardAwareScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
+         // onSelectionChange has a chance to process it.
+         pendingSelectionForFocus.value = false;
+       }
+-      syncKeyboardFrame(e);
+     }
+   }, [mode, maybeScroll, removeGhostPadding, disableScrollOnKeyboardHide, syncKeyboardFrame]);
+   const synchronize = (0, _react.useCallback)(async () => {
+diff --git a/lib/module/components/KeyboardAwareScrollView/index.js b/lib/module/components/KeyboardAwareScrollView/index.js
+index 18356b6..e092d45 100644
+--- a/lib/module/components/KeyboardAwareScrollView/index.js
++++ b/lib/module/components/KeyboardAwareScrollView/index.js
+@@ -158,6 +158,21 @@ const KeyboardAwareScrollView = /*#__PURE__*/forwardRef(({
+       return false;
+     }
+ 
++    // With restoration disabled, follow the live offset instead of replaying
++    // the offset captured before a new user drag during keyboard dismissal.
++    if (disableScrollOnKeyboardHide) {
++      if (keyboardWillAppear.value) return false;
++      const maximumOffset = Math.max(
++        0,
++        scrollViewContentSize.value.height - scrollViewLayout.value.height +
++          currentKeyboardFrameHeight.value,
++      );
++      if (position.value > maximumOffset) {
++        scrollTo(scrollViewAnimatedRef, 0, maximumOffset, false);
++      }
++      return true;
++    }
++
+     // insets mode: `ScrollViewWithBottomPadding` extends scrollable area without
+     // changing layout, so when the keyboard hides and we're at the end of the
+     // ScrollView we must manually scroll back.
+@@ -332,15 +347,14 @@ const KeyboardAwareScrollView = /*#__PURE__*/forwardRef(({
+       if (pendingSelectionForFocus.value && ((_lastSelection$value6 = lastSelection.value) === null || _lastSelection$value6 === void 0 ? void 0 : _lastSelection$value6.target) !== tag.value) {
+         return;
+       }
++      // Shrink keyboard space before clamping, including the final move frame.
++      if (mode === "layout" || (disableScrollOnKeyboardHide && !keyboardWillAppear.value)) {
++        syncKeyboardFrame(e);
++      }
+       if (removeGhostPadding(e.height)) {
+         return;
+       }
+ 
+-      // layout mode: drive the spacer view animation frame-by-frame
+-      if (mode === "layout") {
+-        syncKeyboardFrame(e);
+-      }
+-
+       // if the user has set disableScrollOnKeyboardHide, only auto-scroll when the keyboard opens
+       if (!disableScrollOnKeyboardHide || keyboardWillAppear.value) {
+         maybeScroll(e.height);
+@@ -349,6 +363,7 @@ const KeyboardAwareScrollView = /*#__PURE__*/forwardRef(({
+     onEnd: e => {
+       "worklet";
+ 
++      syncKeyboardFrame(e);
+       if (e.height === 0) {
+         removeGhostPadding(e.height);
+       }
+@@ -364,7 +379,6 @@ const KeyboardAwareScrollView = /*#__PURE__*/forwardRef(({
+         // onSelectionChange has a chance to process it.
+         pendingSelectionForFocus.value = false;
+       }
+-      syncKeyboardFrame(e);
+     }
+   }, [mode, maybeScroll, removeGhostPadding, disableScrollOnKeyboardHide, syncKeyboardFrame]);
+   const synchronize = useCallback(async () => {
+diff --git a/src/components/KeyboardAwareScrollView/index.tsx b/src/components/KeyboardAwareScrollView/index.tsx
+index 7032c5c..ddb0fb7 100644
+--- a/src/components/KeyboardAwareScrollView/index.tsx
++++ b/src/components/KeyboardAwareScrollView/index.tsx
+@@ -227,6 +227,21 @@ const KeyboardAwareScrollView = forwardRef<
+           return false;
+         }
+ 
++        // With restoration disabled, follow the live offset instead of replaying
++        // the offset captured before a new user drag during keyboard dismissal.
++        if (disableScrollOnKeyboardHide) {
++          if (keyboardWillAppear.value) return false;
++          const maximumOffset = Math.max(
++            0,
++            scrollViewContentSize.value.height - scrollViewLayout.value.height +
++              currentKeyboardFrameHeight.value,
++          );
++          if (position.value > maximumOffset) {
++            scrollTo(scrollViewAnimatedRef, 0, maximumOffset, false);
++          }
++          return true;
++        }
++
+         // insets mode: `ScrollViewWithBottomPadding` extends scrollable area without
+         // changing layout, so when the keyboard hides and we're at the end of the
+         // ScrollView we must manually scroll back.
+@@ -483,13 +498,13 @@ const KeyboardAwareScrollView = forwardRef<
+             return;
+           }
+ 
+-          if (removeGhostPadding(e.height)) {
+-            return;
++          // Shrink keyboard space before clamping, including the final move frame.
++          if (mode === "layout" || (disableScrollOnKeyboardHide && !keyboardWillAppear.value)) {
++            syncKeyboardFrame(e);
+           }
+ 
+-          // layout mode: drive the spacer view animation frame-by-frame
+-          if (mode === "layout") {
+-            syncKeyboardFrame(e);
++          if (removeGhostPadding(e.height)) {
++            return;
+           }
+ 
+           // if the user has set disableScrollOnKeyboardHide, only auto-scroll when the keyboard opens
+@@ -500,6 +515,7 @@ const KeyboardAwareScrollView = forwardRef<
+         onEnd: (e) => {
+           "worklet";
+ 
++          syncKeyboardFrame(e);
+           if (e.height === 0) {
+             removeGhostPadding(e.height);
+           }
+@@ -517,8 +533,6 @@ const KeyboardAwareScrollView = forwardRef<
+             // onSelectionChange has a chance to process it.
+             pendingSelectionForFocus.value = false;
+           }
+-
+-          syncKeyboardFrame(e);
+         },
+       },
+       [

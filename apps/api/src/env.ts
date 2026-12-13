@@ -20,7 +20,10 @@
 // VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
+// MOVE_PLATE_HMAC_KEY (unset = plates refused with 503; min 32 chars) -> modules/moves/move-rules.ts (plate HMAC, M18)
+// AI_DECISION_SUPPORT_ENABLED (off; "1" enables, read per call) -> modules/ai/service runDecisionSupport (M19 gate)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
+// AI_AGENT_TOKEN_SECRET (>= 32 chars; required in production; AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 for a dev key in dev/test) -> ai/agent-token
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 // STAFF_PII_KEY (production: required, 32 bytes in standard base64) -> security/field-crypto.ts (AES-GCM, keyId k1)
 // STAFF_PII_INDEX_KEY (production: required, 32 bytes in standard base64; separate from STAFF_PII_KEY) -> security/field-crypto.ts (blind index)
@@ -215,6 +218,28 @@ export function assertPublicOriginsForProduction(
 	}
 }
 
+/** Dev-only signing key for agent tokens (M42). Used only with AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 in development or test. */
+const AI_AGENT_TOKEN_DEV_KEY = "dev-only-ai-agent-token-key-do-not-use-in-production";
+
+/**
+ * Secret that signs the agent tokens of M42 (AgentPrincipal). Production requires AI_AGENT_TOKEN_SECRET (>= 32 chars).
+ * The dev key is used only when AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 and the environment is development or test.
+ */
+export function resolveAiAgentTokenSecret(
+	source: Record<string, string | undefined> = process.env,
+	dev = IS_DEV,
+): string {
+	const raw = source.AI_AGENT_TOKEN_SECRET?.trim();
+	if (raw) {
+		if (raw.length < 32) throw new Error("AI_AGENT_TOKEN_SECRET must be at least 32 characters");
+		return raw;
+	}
+	if (dev && source.AI_AGENT_TOKEN_ALLOW_DEV_KEY === "1") return AI_AGENT_TOKEN_DEV_KEY;
+	throw new Error(
+		"AI_AGENT_TOKEN_SECRET is required (AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 allows a dev key in development and test only)",
+	);
+}
+
 const DOC_MASTER_KEY_VARS = [
 	"PORTERIA_DOC_MASTER_KEY",
 	"WORKER_DOC_MASTER_KEY",
@@ -268,6 +293,7 @@ export function assertServerEnv(): void {
   // Staff PII keys are checked in every environment, dev included: a missing key fails at boot with its reason.
   resolveStaffPiiKey("STAFF_PII_KEY", DEV_STAFF_PII_KEY);
   resolveStaffPiiKey("STAFF_PII_INDEX_KEY", DEV_STAFF_PII_INDEX_KEY);
+	resolveAiAgentTokenSecret(process.env, false);
 }
 
 export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
@@ -379,6 +405,10 @@ export const env = {
 			VENDOR_BID_SEAL_ALLOW_DEV_KEY: process.env.VENDOR_BID_SEAL_ALLOW_DEV_KEY,
 		};
 	},
+	/** HMAC secret of the M42 agent tokens. Read lazily; production refuses to boot without it (assertServerEnv). */
+	get AI_AGENT_TOKEN_SECRET(): string {
+		return resolveAiAgentTokenSecret();
+	},
 	/** Document-encryption master keys (F2: M3 portería, M72 workers). Validated at boot by assertDocMasterKeys. */
 	get DOC_KEYS() {
 		return {
@@ -423,6 +453,10 @@ export const env = {
 		};
 	},
 	TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
+	// Identity pool (gestiaph_auth; NOLOGIN until the operator sets its password). Required in production: auth fails
+	// explicitly when missing and never falls back to DATABASE_URL.
+	AUTH_DATABASE_URL: process.env.AUTH_DATABASE_URL?.trim() ?? "",
+	TEST_AUTH_DATABASE_URL: process.env.TEST_AUTH_DATABASE_URL?.trim() ?? "",
 	GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
 	GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD?.trim() ?? "",
 	EMAIL_FROM: process.env.EMAIL_FROM?.trim() ?? "",
@@ -431,4 +465,12 @@ export const env = {
 	GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
 	API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
 	NODE_ENV,
+	/** HMAC key for vehicle plates in move requests (M18). The clear plate is never stored. */
+	get MOVE_PLATE_HMAC_KEY(): string | undefined {
+		return optional("MOVE_PLATE_HMAC_KEY");
+	},
+	// Read per call, so tests can switch the gate. Off by default: while off, decision support answers gateClosed.
+	get AI_DECISION_SUPPORT_ENABLED(): boolean {
+		return process.env.AI_DECISION_SUPPORT_ENABLED?.trim() === "1";
+	},
 } as const;

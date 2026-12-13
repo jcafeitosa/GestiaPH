@@ -547,6 +547,62 @@
       "when": 1798004800000,
       "tag": "0110_m24_vendors_contracts",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1798004900000,
+      "tag": "0111_m23_patrimonio",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798005000000,
+      "tag": "0112_m26_seguros",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1798005100000,
+      "tag": "0113_fiscal_numbering",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1798005200000,
+      "tag": "0114_m18_moves",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798005300000,
+      "tag": "0115_m19_ai",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798005400000,
+      "tag": "0116_auth_grants_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1798005500000,
+      "tag": "0117_m42_agent_os_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798005600000,
+      "tag": "0118_m42_gaos_usage_aggregate",
+      "breakpoints": true
     }
   ]
 }

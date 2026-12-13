@@ -172,10 +172,11 @@ describe("M16 §3 actions: approve, publish, archive, log", () => {
 	test.todo(
 		"tesorero_consejo approves only FIN: enforced in handlers.ts handleApprove; covered by handler test pending",
 	);
-	// GAP (spec ambiguity): §3 Ações lists `E` for director, but its category cells are `V` only. Code grants director no edit.
-	test.todo(
-		"director edit rights: decide between §3 Ações (E) and §3 category cells (V only)",
-	);
+	for (const category of [...GENERAL, "LEG", "FIN"] as const) {
+		test(`director cannot edit drafts in ${category}`, () => {
+			expect(canEditCategory(["director"], category)).toBe(false);
+		});
+	}
 
 	test("admin_ph does not sign as consejo (§3 regra: approval only by the council)", () => {
 		expect(canDo(["admin_ph"], "approve")).toBe(false);

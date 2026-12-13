@@ -10,6 +10,8 @@ prioridade: P2
 
 > **D21 (2026-12-12):** SAC é o canal único residente↔condomínio e condomínio↔administradora; todo contato de saída gera registro no SAC e toda voz é transcrita com áudio vinculado. Desenho completo: [SAC canal único](../../desenhos/2026-12/sac/README.md). Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
 >
+> **D6 (2026-12-12):** WhatsApp só pela biblioteca não oficial **Baileys**; WhatsApp oficial/BSP está fora do sistema. Risco de banimento assumido, com mitigações obrigatórias: número da administradora/condomínio (nunca pessoal), opt-in por finalidade, ritmo conservador, sessão monitorada, fallback email/push/SMS e abstração de canal no M74. Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
+>
 > **Estado auditado (2026-12-12):** `parcial` · 20% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Lista L2 persistida (`sac_ticket` RLS); níveis L0/L1 e canais só spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem de tickets (nível L2) persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `sac_ticket` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
@@ -42,7 +44,7 @@ Não entra nesta spec:
 - PQRS formal e seus prazos legais: permanecem em M5 (`operations`). Ticket SAC pode apenas referenciar a PQRS via `linked_pqrs_id`.
 - Chat humano em tempo real: fora de escopo de comunicações (ADR-020 §1) e fora desta spec. Ver D-3 sobre o canal «Chat en vivo» listado no produto.
 - IA de atendimento e respostas automáticas: M19.
-- Envio de mensagens de canal (e-mail, WhatsApp, push): M6 e plataforma de comunicações.
+- Envio de mensagens de canal (e-mail, WhatsApp via Baileys não oficial — D6, push): M6/M74 e plataforma de comunicações; o SAC é o registro (D21), o canal é transporte.
 - Integração com mesa externa de terceiros (D-11).
 
 Público e atores: `platform_operator` (L0); `director` e `helpdesk_admin` (L1, P-ADM); `admin_ph` e `sac_agent` (L2, P-COP); residente (L2, próprios tickets). Ver seção 3 e D-5.
@@ -56,14 +58,14 @@ Público e atores: `platform_operator` (L0); `director` e `helpdesk_admin` (L1, 
 | G-OPS | `en progreso` (`critico-consolidado.md:33`) | Condiciona E1 e a cobertura P0 (roster, drill). | Ops |
 | G-PLATFORM-ADMIN | `abierto` (`critico-consolidado.md:63`) | Papéis L0 separados de L1/L2, sessão de suporte auditada e API `platform/*`. | CTO + Crítico |
 | G-COMPLIANCE-AUDIT | `en progreso` (`critico-consolidado.md:79`) | Trilha de auditoria para sessão de suporte (M34). | CPO + Legal |
-| G-LEGAL-WHATSAPP | `abierto` (`critico-consolidado.md:51`) | Bloqueia canal WhatsApp (Baileys ou BSP) em SAC-L0, L1 e L2. | Legal |
+| G-LEGAL-WHATSAPP | `abierto` (`critico-consolidado.md:51`) | Bloqueia canal WhatsApp via Baileys não oficial (D6; sem WhatsApp oficial/BSP) em SAC-L0, L1 e L2 até as mitigações D6 (número da administradora/condomínio, opt-in, ritmo conservador, sessão monitorada, fallback e abstração M74). | Legal |
 | G-LEGAL-PQRS | matriz PQRS em `draft_pending_counsel` | Bloqueia qualquer texto de prazo ou regra de PQRS vinculada ao ticket. | Legal |
 
 Decisão de plantão (2026-12-10): o plantão de atendimento do conjunto é configurado por cada copropiedade como configuração do tenant (nome, telefone, horário e ordem de escalonamento), com a especificação em M52-14. Não há telefone de plantão no repositório. Para incidentes da própria plataforma GestiaPH, Julio é o plantão provisório até existir equipe. O bloqueio de acta humana deixa de valer para o SAC do conjunto. Continua valendo para o SAC-L0 de plataforma até a equipe existir: a acta de designação (`docs/ops/acta-ops-sac-l0-roster.md`, `ROSTER-SAC-L0-v1`) segue em `in_progress`, e o runbook degrada SAC-L0 P0 a P1 sem acta vigente (`runbook-sac-l0.md:19`). Itens O2 (firmas Ops e CPO), O3 (drill P0) e O4 (copy SLA comercial revisado por Legal) seguem abertos.
 
 Catálogo: `catalogo-modulos.md:70` mostra gate `—` para M33; `catalogo-modulos.md:111` e a tabela de gates vinculam M33 a G-SAC-TIER. Ver D-7.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 RBAC real (evidência):
 - `GET /v1/sac/tickets` aceita `ADMIN_PH`, `DIRECTOR` e `STAFF` (`apps/api/src/modules/operations/handlers.ts:361`); outros papéis recebem `forbiddenRole`.
@@ -86,6 +88,18 @@ Regras de isolamento (produto):
 - Agente L2 não lista tickets de outro `coproperty_id`.
 - Agente L1 não vê tickets L0 de outra administradora.
 - Residente não vê tickets L0 nem L1.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | ser ouvido e respondido com SLA | ticket L2, histórico, CSAT, voz transcrita com áudio (D21) | relato verdadeiro; PQRS formal segue M5 | próprios tickets | abrir/avaliar | cota que financia o serviço (D20) | escalamento L2→L1, PQRS |
+| Admin_ph/sac_agent (L2) | fila do conjunto sob controle | atender, escalar com histórico | todo contato de saída registrado no SAC (D21); SLA do tier | tickets do conjunto | resposta/escalamento | — | via administradora |
+| Administradora (L1) | padrão de atendimento da carteira | mesa L1, KB-1, agregado | atender conjunto, escalar só categorias da allowlist | tickets L1 da carteira | escalamento L1→L0 | assinatura (M60) | via SAC-L0/contrato |
+| Consejo | fiscalização do atendimento | agregado e SLA do conjunto | não ver ticket nominal sem necessidade | agregado | política com admin_ph | — | apontar SLA descumprido |
+| Plataforma GestiaPH (L0) | suporte ao cliente SaaS | mesa L0, KB-0 | sem dado de residente fora do escopo L0; break-glass leitura (D16) | tickets L0 | escalamento p/ engenharia | custo da operação | — |
+| Agente/IA (M19) | triagem assistida | sugerir resposta (HUMAN_ONLY p/ ato) | nunca fechar/sancionar sozinho | ticket atribuído | — | — | humano revisa |
+| Terceiro citado no ticket | não ser exposto | habeas data (Ley 1581) | — | — | — | — | via SAC/PQRS |
 
 ## 4. Histórias e regras
 
@@ -164,7 +178,7 @@ Eventos planejados (outbox `domain_event`, ADR-020):
 Integrações:
 - M5 PQRS: referência `linked_pqrs_id`; sem mudança de estado em M5 (RN-8).
 - M9 pagos: referência `linked_payment_intent_id` (RN-9).
-- M6 notificações e canal: via plataforma de comunicações (ADR-020). Canal WhatsApp depende de G-LEGAL-WHATSAPP e ADR-010.
+- M6 notificações e canal: via plataforma de comunicações (ADR-020). Canal WhatsApp é Baileys não oficial (D6; oficial/BSP fora do sistema) e depende de G-LEGAL-WHATSAPP e ADR-010.
 - M14 widgets W-SAC-*: métricas de deflexão e SLA.
 - M31 traspaso: fila SAC-L1 é transferida no traspaso (`modulo-atencion-sac-multinivel.md`, «Integraciones»).
 - M34 auditoria: sessões de suporte L0 e uso de `support_break_glass`.
@@ -180,7 +194,7 @@ Jurisdição `CO` (fase atual) e reaproveitável LATAM:
 | --- | --- | --- |
 | Calendário de festivos | Dados do `country_pack` CO (RN-7) | Mecanismo de calendário por `country_code` |
 | Retenção por tier (Habeas Data) | Regra `sac.retention.<tier>` em CO: `[PENDENTE-ASESOR]` (Q-3; Ley 1581 é citada em ADR-019) | Modelo `jurisdiction_rule` |
-| Canal WhatsApp | Dependente de G-LEGAL-WHATSAPP (CO) | Interface de canal |
+| Canal WhatsApp | Baileys não oficial (D6), dependente de G-LEGAL-WHATSAPP (CO); oficial/BSP fora do sistema | Abstração de canal no M74, com fallback email/push/SMS |
 | Categorias de escalamento com rótulos fiscais | «Integración DIAN» como dado CO | Catálogo `sac_category` por `country_code` |
 | Fuso horário | COT (runbook) | Fuso por `country_pack` |
 | Cobertura P0 24×7 e ack ≤ 15 min | Roster e acta CO (`acta-ops-sac-l0-roster.md` §3) | Política de cobertura como dado |
@@ -241,7 +255,7 @@ Debate de equipe (simulação, não decisão do CEO). Papéis sem fonte marcam [
 | COO | Cobertura P0 24×7 com roster humano; handoff sexta 17:00 COT; sem acta, P0 degrada a P1. | `runbook-sac-l0.md`; `acta-ops-sac-l0-roster.md`. |
 | CMO | Glossário es-CO e tooltips para separar SAC de PQRS em comunicação comercial. | `critico-revisao-m32-m34.md` (achado Baixa, owner CPO); copy revisada por CMO [INFERÊNCIA]. |
 | CHRO | Roster P0 24×7 implica escala e compensação de guardia; condições trabalhistas CO são [PENDENTE-ASESOR]. | [INFERÊNCIA]; `debate-chro.md` sem menção a SAC. |
-| CCO | Sem impacto direto; custo de canal BSP por país entra no contrato de provedor. | [INFERÊNCIA]; `debate-cco-detalle-es-co.md` sem menção a SAC. |
+| CCO | Sem impacto direto; custo/risco do canal Baileys não oficial (D6) por país entra na operação da administradora; sem BSP/oficial. | [INFERÊNCIA]; `debate-cco-detalle-es-co.md` sem menção a SAC. |
 | CCS | Residente abre ticket de mora ligado à unidade; SAC não altera saldo. L0 não vê conteúdo de PQRS. Owner de roster e escalamento. | `debate-ccs.md` (R4: «SAC em runbook-sac-l0; L0 24×7 só plataforma interna»; G-SAC-TIER separado de M31). |
 | CSO | PII mascarada em L0; visão completa só com sessão auditada; retenção por tier como dado. | `critico-consolidado.md` (G-PLATFORM-ADMIN, G-COMPLIANCE-AUDIT); [INFERÊNCIA] para o papel. |
 | Legal | Retenção Habeas Data por tier e canal WhatsApp: [PENDENTE-ASESOR]. Copy de SLA comercial revisada antes de GA (O4). | `acta-ops-sac-l0-roster.md` §5 (O4); G-LEGAL-WHATSAPP; `debate-legal.md` sem menção a SAC. |
@@ -289,7 +303,7 @@ Críticos (achados com owner, de `critico-revisao-m32-m34.md`):
 2. Vazamento de PII ou de tickets entre conjuntos sem RLS e auditoria implementados (G-TENANT, G-PLATFORM-ADMIN; C-1).
 3. Conflito de SLA entre produto e runbook (D-4) gera promessa comercial diferente da operação.
 4. Dependência de M5 e M9 por referência; mudança nesses módulos quebra vínculos.
-5. Canal WhatsApp sem dictamen (G-LEGAL-WHATSAPP) bloqueia atendimento L2 por esse canal.
+5. Canal WhatsApp via Baileys não oficial (D6) sem dictamen (G-LEGAL-WHATSAPP) e sem as mitigações D6 bloqueia atendimento L2 por esse canal; banimento da sessão degrada para fallback email/push/SMS sem perder o registro SAC (D21).
 
 ## 14. Fora de escopo
 
@@ -307,3 +321,14 @@ Críticos (achados com owner, de `critico-revisao-m32-m34.md`):
 - M33-5: SLA por nível e calendário por jurisdição como dado (RN-6, RN-7). Épica E1 ext. Depende de D-4.
 - M33-6: drill P0 documentado em 2026-02-15 (acta Ops). Épica E1 ext. Depende de G-OPS.
 - M33-7: base de conhecimento KB-0/1/2 e CSAT (RN-11). Épica E1 ext.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite por nível (L0/L1/L2) só com evidência automatizada dos itens abaixo; GA continua dependente de G-SAC-TIER e dos demais gates, sem waiver implícito desta seção.
+
+- **US/RN/T sob medida:** US-1+RN-1/T-1/T-6 (residente cria e acompanha só os próprios tickets L2; ticket de outro `coproperty_id` não lista; L0/L1 → `forbiddenRole`); US-2+RN-3/RN-4/T-4/T-5 (agente L2 atende a fila do conjunto ativo e escala L2→L1 com `category` obrigatória, preservando ticket, histórico em `sac_ticket_event` e `tier` de origem, sem recriar); US-3+RN-5/T-5 (L1 vê escalados do portfólio e só escala L1→L0 em categoria da allowlist `escalable_to_l0` como dado, fora dela → recusado); US-4+RN-2/T-2/T-3 (L0 com telefone/documento/e-mail mascarados; visão completa só via `support_break_glass` com sessão auditada em M34); US-5+RN-6/RN-7/RN-11/T-7/T-8/T-10 (SLA de primeira resposta/resolução lido de `sac_sla_policy` por tier/prioridade/`country_code`, festivos do `country_pack` deslocam vencimento em COT, CSAT 1–5 só após `cerrado` e uma resposta por ticket). RN-8/RN-9/T-9: criar/escalar ticket com `linked_pqrs_id`/`linked_payment_intent_id` não altera PQRS (M5), saldo (M8) nem pagamento (M9). RN-10: decisão de política e queja formal são `HUMAN_ONLY`; agente/IA sugere e escala com evidência, nunca fecha nem sanciona sozinho. KB-0/1/2 só para a audiência do nível.
+- **Cross-tenant / RLS regra C:** `sac_ticket`, `sac_ticket_event` (append-only), `sac_category`, `sac_sla_policy`, `sac_kb_article` e `sac_csat_response` com escopo (`platform_id`/`management_company_id`/`coproperty_id` conforme o tier), RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de escopo, zero linhas. T-1 estendido: agente L2 de A não lista/lê/escala ticket de B por lista nem ID; L1 de uma administradora não vê L1/L0 de outra; L0 não lê ticket nominal L1/L2 fora do escopo L0 nem com PII completa; escalamento não move ticket para outro tenant.
+- **Cross-role (§3):** `platform_operator`/`platform_support` só fila L0 com PII mascarada (impersonação só auditada, onde permitida); `director`/`helpdesk_admin` só L1 do portfólio e L2 escalados dele; `admin_ph`/`sac_agent` só L2 do conjunto ativo (sem administrar categorias, no caso do `sac_agent`); residente só os próprios L2; consejo só agregado/SLA do conjunto, sem ticket nominal sem necessidade; terceiro citado sem acesso e sem exposição (Ley 1581).
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín) sob a mesma administradora e uma segunda administradora com um conjunto próprio, com tickets L2 abertos/escalados/fechados com CSAT, ticket L1 escalado, ticket L0 de plataforma com PII mascarada, categorias com e sem `escalable_to_l0`, políticas SLA por tier/prioridade e festivo CO no calendário; usuários es-CO de residente, `admin_ph`/`sac_agent`, `director`/`helpdesk_admin`, `platform_operator` e consejo, com assuntos parecidos nos dois conjuntos para provar isolamento.
+- **Matriz de partes testada (§3):** residente abre, acompanha, avalia e contesta por escalamento L2→L1/PQRS; L2 responde/escala com SLA do tier; administradora L1 atende conjuntos e só escala categorias da allowlist; consejo fiscaliza agregado/SLA; plataforma L0 atende o cliente SaaS sem dado de residente fora do escopo e com break-glass auditado; agente/IA só sugere; terceiro citado não é exposto.
+- **D21/D6 (resíduos corrigidos):** SAC é o canal único residente↔condomínio e condomínio↔administradora — todo contato de saída (aviso, cobrança, comunicado, voz) nasce/volta como registro SAC com autor/canal/conteúdo antes ou junto do envio, e toda voz entra transcrita com áudio original vinculado e falante identificado (exceções por natureza voltam como registro); WhatsApp só via Baileys não oficial (D6), nunca oficial/BSP, com número da administradora/condomínio, opt-in por finalidade, ritmo conservador, sessão monitorada, fallback email/push/SMS e abstração de canal no M74 — teste negativo de configuração/contrato sem provedor BSP/oficial e de banimento simulado degradando para fallback sem perder o registro SAC.
