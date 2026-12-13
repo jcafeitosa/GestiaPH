@@ -72,19 +72,24 @@ Regra: apenas o consejo aprova conforme quórum de M36. `admin_ph` não firma co
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director) | repositório íntegro da carteira de conjuntos | publicar/arquivar, ver log de acesso (US-5) | não expor documento de um conjunto a outro; retenção por `jurisdiction_rule` (RN-9) | todas as categorias do conjunto | publicação e arquivamento | assinatura GestiaPH (M60) | via SAC/contrato (D21) |
-| Admin_ph | operação documental do dia a dia | subir/editar draft, solicitar firma M36 (US-1/US-4) | nunca aprovar como consejo nem gravar `approved` manual (RN-7) | GOV/REG/PRV/INS/SST/FIN; LEG se delegado | rascunhos e solicitação de firma | — | via SAC interno registrado (D21) |
-| Consejo (presidente/secretario/tesorero/consejero) | governança e actas válidas | aprovar via M36, publicar actas (US-2) | aprovar só com quórum M36; disclaimer sem equivalência notarial (RN-8) | GOV/REG/LEG e FIN conforme cargo | aprovação/publicação de actas | — | apontar divergência via SAC (D21) |
-| Revisor fiscal | fiscalização independente | leitura e log de acesso | não editar nem aprovar documento | GOV/REG/PRV/INS/SST/FIN | — | — | relatório ao consejo/asamblea |
-| Accountant/contador | suporte FIN para cartera/contabilidade | editar draft FIN | não acessar LEG nem alterar documento aprovado | FIN e categorias operacionais | rascunhos FIN | — | via administradora/SAC |
-| Copropietario | transparência do conjunto | ver documentos `published` (US-3) | usar só para fins da copropiedad | somente `published` | — | cota do condomínio que financia a operação (D20, via M8) | PQRS/SAC sobre documento ausente/divergente (D21) |
-| Residente (não proprietário) | regras e avisos vigentes | ver documentos `published` (US-3) | cumprir reglamento publicado | somente `published` | — | cota se o contrato o obriga (fora de M16; D20) | PQRS/SAC (D21) |
-| Porteria/staff | instruções operacionais claras | — (sem acesso documental na matriz) | não baixar nem compartilhar documento interno | — | — | — | via admin_ph/SAC |
-| Proveedor/contratista (PRV) | contrato e anexos do seu serviço | receber cópia do próprio contrato fora do repositório interno | cumprir contrato, SST e confidencialidade | só o que a administradora lhe entrega | aceite do contrato | nunca é pago pelo app: só campo de dados de pagamento, pago por fora com comprovante (D20) | via SAC/administradora (D21) |
-| Profissional externo (advogado/contador do condomínio ou do residente) | expediente/contrato do cliente que atende | acesso delegado e temporário ao documento do caso (papel `legal_external` ainda não existe, D-8) | sigilo profissional; não reutilizar documento de outro cliente/conjunto | só documentos delegados do caso | estratégia do caso, não o repositório | honorários fora do app (D20); residente paga por fora e registra comprovante | via SAC do cliente/administradora (D21) |
-| Plataforma (GestiaPH) | isolamento e trilha de auditoria | — | RLS regra C, log append-only (RN-11), sem afirmar validez legal (RN-8) | métricas sem conteúdo/PII | — | custo da operação | — |
+| Residente/copropietario | consultar actas, reglamento e documentos publicados do conjunto | ver e baixar só `published` do próprio tenant (RN-10) | não redistribuir documento interno obtido por outro canal | publicados (exceto LEG/FIN) | — | cuota que financia o repositório (M8/M9) | SAC/PQRS sobre documento ausente, desatualizado ou publicação indevida |
+| Admin_ph (administradora) | repositório ordenado por categoria, prova de publicação | subir, editar draft, publicar aprovado, arquivar | nunca aprovar/firmar como consejo; LEG só com delegação (Q-8); hash e categoria corretos (RN-1/RN-4) | GOV/REG/PRV/INS/SST/FIN; LEG se delegado | publicação e arquivamento dentro da máquina de estados (RN-2) | — (honorários da administradora fora de M16) | — |
+| Director | visão completa e trilha de acesso | ver todas as categorias, publicar, arquivar, ver log | não editar draft (fronteira provada no #761); não aprovar sem quórum M36 | todas as categorias + `document_access_log` | publicação/arquivamento | — | apontar acesso indevido pelo log |
+| Consejo (presidente/consejero/tesorero/secretario) | governança documental e actas fiéis | aprovar via M36 conforme quórum; secretario publica actas e edita draft | aprovação só pelo fluxo M36 (RN-7), nunca edição manual de status | GOV/REG/LEG; FIN conforme papel (§3) | aprovação (A) | — | impugnar acta/documento pelo canal de governança (M10/M46) |
+| Accountant | suporte documental financeiro | ver GOV/REG/PRV/INS/SST, editar draft FIN | sem acesso a LEG; FIN íntegro para rendição (M32) | FIN + categorias gerais | draft FIN | — | — |
+| Revisor_fiscal | fiscalizar sem alterar | ver categorias gerais e FIN, ver log de acesso | somente leitura; sem LEG | GOV/REG/PRV/INS/SST/FIN + log | — | — | observação de revisoría sobre documento ausente/inconsistente |
+| Portería/staff/supervisor_seguridad | — | sem acesso ao repositório | não solicitar documento interno por fora do sistema | nada | — | — | SAC interno se documento operacional faltar |
+| Profissional externo (advogado/contador do conjunto ou do residente) | documento do caso que atende | acesso só por concessão registrada (`document_download_grant`) e limitada ao documento | uso restrito à finalidade; sem papel `legal_external` no código (D-8) | só o documento concedido | — | honorários fora do app (regra de pagamentos: terceiro nunca pelo app) | SAC sobre concessão negada/expirada |
+| Plataforma (GestiaPH) | isolamento tenant, retenção e prova de acesso | — | RLS por `coproperty_id`, `storage_ref` tenant-scoped (RN-5), log append-only na leitura (RN-11), retenção por `jurisdiction_rule` (RN-9), sem copy de validez legal sem dictamen (RN-8, G-LEGAL-ESIGN) | metadados operacionais, sem conteúdo de tenant (D16: suporte somente leitura auditado) | — | custo de storage/operação | — |
+| Google Drive do conjunto (M38) | não duplicar arquivos | — | ponte só metadados + `drive_file_id`, bytes não copiados (RN-6, ADR-018); sem produção até DPA (G-GOOGLE-WORKSPACE) | metadados vinculados | — | conta do conjunto, fora da plataforma | — |
 
-Contato sobre documento (pedido, entrega, contestação) acontece só pelo SAC no app (D21): contato iniciado pelo condomínio/administradora gera registro no SAC e diálogo de voz fica transcrito com áudio vinculado. Pagamento ligado a contrato de terceiro nunca acontece no app (D20): no app só se paga o condomínio; do terceiro fica só o campo de dados de pagamento (Nequi, Daviplata, Bre-B, conta ou QR), com pagamento por fora, comprovante registrado e confirmação do recebedor.
+Aceite da matriz: nenhum papel fora da tabela §3 ganha acesso por esta
+matriz; `published` é o único estado visível ao residente; aprovação
+continua exclusiva do consejo via M36; toda leitura de conteúdo grava
+log (RN-11). Testes que provam as fronteiras: suíte de regras de
+documentos (`apps/api/src/modules/documents/rules.test.ts`, incl. a
+negativa de edição de draft pelo director do #761) e testes
+cross-tenant do módulo.
 
 ## 4. Histórias e regras
 
@@ -390,19 +395,6 @@ Aceitas por delegação do dono ao coordenador (2026-12-10), sem marca CEO, pend
 - Biometria e reconhecimento facial (D-18).
 - Países além de `CO`: pacote de país pendente (D-7).
 
-## Critérios de aceite (verificação 2026-12-12)
-
-- [ ] Cross-tenant (T-12): `GET /v1/documents/assets/:id` de outro `coproperty_id` retorna 404 e listagens não vazam metadados; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em pastas/documentos/versões/publicações/log, com `storage_ref` tenant-scoped (RN-5).
-- [ ] Cross-role 403: `porteria`/`staff` sem acesso documental; residente/copropietario só veem `published` (US-3/RN-10/T-1) e categorias LEG/FIN fora da matriz da §3 retornam 403 `forbidden_role`; `admin_ph` não firma como consejo.
-- [ ] US-1/RN-1/RN-4/T-2: upload exige categoria GOV/REG/LEG/FIN/PRV/INS/SST e SHA-256 calculado no servidor; hash divergente → 422 sem gravar versão.
-- [ ] RN-2/T-3: transição fora de `draft → in_review → approved → published → superseded → archived` → 409 sem mudar status; publicação só de `approved` (US-2: acta aprovada publicada para residentes).
-- [ ] US-4/RN-7/T-4,T-5: `approved` só via evento M36 `document.signing.completed`, nunca edição manual; `declined` não aprova e gate de firma fechado não cria envelope; RN-8: nenhum copy afirma equivalência notarial sem dictamen.
-- [ ] US-5/RN-11/T-9: todo download grava `document_access_log` na mesma transação — se o log falha, o download falha; director consulta o log (auditoria M34).
-- [ ] US-6/RN-6/T-7: ponte M38/Drive guarda só metadados e `drive_file_id`, sem copiar bytes nem gravar `storage_ref`.
-- [ ] RN-3/RN-9/T-6,T-8,T-13: soft-delete de 30 dias oculta sem apagar versões; retenção por categoria vem de `jurisdiction_rule` (país sem regra → 422, sem usar valor de CO).
-- [ ] T-10/T-11 + D20/D21: mesmo `POST` com mesma `Idempotency-Key` retorna a mesma versão (corpo diferente → 409) e `publish` sem commit não emite evento; contrato com terceiro nunca é pago no app (só dados de pagamento fora do app, D20) e pedido/contestação documental vai pelo SAC único (D21, saída registrada e voz transcrita).
-- [ ] Seed demo es-CO: reglamento de propiedad horizontal publicado, acta de asamblea aprobada, contrato de vigilancia PRV em revisão, póliza INS vigente e documento FIN restrito, em conjunto fictício de Bogotá; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
-
 ## 15. Backlog
 
 Épica de referência: `E6 ext.` (linha `| **M16** |` do catálogo, :35). Prioridade de produto P1–P3 (fonte; não limite).
@@ -429,3 +421,16 @@ Estado de evidência: `parcial` (backend, migração 0057, UI e testes entregues
 - Download: URL de uso único (`document_download_grant`), amarrada a ativo, versão, ator e copropiedad, vida de 120 s, consumida de forma atômica na rota de arquivo [DECIDIDO-CEO 2026-12-10, revogável].
 - Armazenamento: adaptador S3 (`S3DocumentStorage`, SeaweedFS do compose) quando `DOCUMENT_S3_BUCKET` está definido; o adaptador de sistema de arquivos fica só para dev e testes. Testado contra SeaweedFS 4.57 local.
 - Aprovação M36 consumida uma vez (`document_approval_use`), criada depois da versão; residente lê a publicação ativa e nunca metadados de rascunho.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-12): `GET /v1/documents/assets/:id` de outro `coproperty_id` retorna 404 e listagens não vazam metadados; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em pastas/documentos/versões/publicações/log, com `storage_ref` tenant-scoped (RN-5).
+- [ ] Cross-role 403: `porteria`/`staff` sem acesso documental; residente/copropietario só veem `published` (US-3/RN-10/T-1) e categorias LEG/FIN fora da matriz da §3 retornam 403 `forbidden_role`; `admin_ph` não firma como consejo.
+- [ ] US-1/RN-1/RN-4/T-2: upload exige categoria GOV/REG/LEG/FIN/PRV/INS/SST e SHA-256 calculado no servidor; hash divergente → 422 sem gravar versão.
+- [ ] RN-2/T-3: transição fora de `draft → in_review → approved → published → superseded → archived` → 409 sem mudar status; publicação só de `approved` (US-2: acta aprovada publicada para residentes).
+- [ ] US-4/RN-7/T-4,T-5: `approved` só via evento M36 `document.signing.completed`, nunca edição manual; `declined` não aprova e gate de firma fechado não cria envelope; RN-8: nenhum copy afirma equivalência notarial sem dictamen.
+- [ ] US-5/RN-11/T-9: todo download grava `document_access_log` na mesma transação — se o log falha, o download falha; director consulta o log (auditoria M34).
+- [ ] US-6/RN-6/T-7: ponte M38/Drive guarda só metadados e `drive_file_id`, sem copiar bytes nem gravar `storage_ref`.
+- [ ] RN-3/RN-9/T-6,T-8,T-13: soft-delete de 30 dias oculta sem apagar versões; retenção por categoria vem de `jurisdiction_rule` (país sem regra → 422, sem usar valor de CO).
+- [ ] T-10/T-11 + D20/D21: mesmo `POST` com mesma `Idempotency-Key` retorna a mesma versão (corpo diferente → 409) e `publish` sem commit não emite evento; contrato com terceiro nunca é pago no app (só dados de pagamento fora do app, D20) e pedido/contestação documental vai pelo SAC único (D21, saída registrada e voz transcrita).
+- [ ] Seed demo es-CO: reglamento de propiedad horizontal publicado, acta de asamblea aprobada, contrato de vigilancia PRV em revisão, póliza INS vigente e documento FIN restrito, em conjunto fictício de Bogotá; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
