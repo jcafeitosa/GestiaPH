@@ -187,7 +187,7 @@ export const coefficientVersionCreateBodySchema = z.object({
 // On-call contacts (modules/oncall)
 // ---------------------------------------------------------------------------------------------------------------------
 
-const ONCALL_PHONE_RE = /^\+?[0-9 ()\-]{5,40}$/;
+const ONCALL_PHONE_RE = /^\+?[0-9 ()-]{5,40}$/;
 
 export const oncallContactSchema = z.object({
   id: z.uuid(),
