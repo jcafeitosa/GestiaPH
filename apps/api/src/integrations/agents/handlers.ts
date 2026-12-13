@@ -99,6 +99,29 @@ export async function handleMcpGet(request: Request): Promise<Response> {
 function toolError(error: string, message: string, status: number): Response {
   return Response.json({ error, message, request_id: crypto.randomUUID() }, { status });
 }
+/** Map an error name to the appropriate HTTP status code.
+ *  not_implemented → 501
+ *  forbidden_role → 403
+ *  not_found → 404
+ *  everything else → 422
+ */
+export function toolErrorStatus(error: string, message: string): Response {
+  let status: number;
+  switch (error) {
+    case "not_implemented":
+      status = 501;
+      break;
+    case "forbidden_role":
+      status = 403;
+      break;
+    case "not_found":
+      status = 404;
+      break;
+    default:
+      status = 422;
+  }
+  return Response.json({ error, message, request_id: crypto.randomUUID() }, { status });
+}
 
 export async function handleToolInvoke(
   request: Request,
@@ -123,11 +146,7 @@ export async function handleToolInvoke(
 
   const result = await invokeOpenBotTool(toolId, body, ctxOrErr);
   if (!result.ok) {
-    return toolError(
-      result.error,
-      result.message,
-      result.error === "not_implemented" ? 501 : 422,
-    );
+    return toolErrorStatus(result.error, result.message);
   }
   return Response.json(result.data);
 }
