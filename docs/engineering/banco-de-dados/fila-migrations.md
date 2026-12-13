@@ -1,6 +1,6 @@
 ---
-journal_head: 0112
-proximo_slot: 0113
+journal_head: 0113
+proximo_slot: 0114
 atualizado_em: 2026-12-12
 status: accepted
 owner: Banco de dados C
@@ -13,9 +13,9 @@ a fila mora no repo, revisável, e quem mergeia migration a atualiza no
 mesmo PR. Brain/guards apontam para cá; ninguém mantém cópia.
 
 Conferido em 2026-12-12 contra `apps/api/db/migrations/meta/_journal.json`
-da `main`: head `0112_m26_seguros`, próximo slot **0113**. Os turnos
-0106–0112 já mergearam (recortes #698/#700/#701/#742/#749/#756 e o recorte do #467 dos
-PRs originais #514/#659/#634/#597/#583/#466/#467). Quem mergeia atualiza
+da `main`: head `0113_fiscal_numbering`, próximo slot **0114**. Os turnos
+0106–0113 já mergearam (recortes #698/#700/#701/#742/#749/#756/#774 e o recorte do #595 dos
+PRs originais #514/#659/#634/#597/#583/#466/#467/#595). Quem mergeia atualiza
 `journal_head`/`proximo_slot` e a linha do seu PR no mesmo PR.
 
 | Slot | PR | Migration | Estado em 2026-12-12 | Bloqueio |
@@ -27,12 +27,13 @@ PRs originais #514/#659/#634/#597/#583/#466/#467). Quem mergeia atualiza
 | 0110 | recorte do #583 | M24 vendors/contracts | **mergeado** (regra C: policies TO gestiaph_app; snapshot regenerado) | — |
 | 0111 | recorte do #466 | M23 patrimonio | **mergeado** (regra C: 5 policies TO gestiaph_app; snapshot regenerado) | — |
 | 0112 | recorte do #467 | M26 seguros | **mergeado** (regra C: 8 policies TO gestiaph_app; snapshot regenerado) | — |
-| 0113 | #595 | M13 numeração DIAN | próximo da fila, aguardando turno | revisão sênior (numeração fiscal) antes do turno |
+| 0113 | recorte do #595 | M13 numeração DIAN | **mergeado** (revisão sênior final no turno; regra C: 2 policies TO gestiaph_app; snapshot regenerado) | — |
+| 0114 | #243 | M18 mudanzas | próximo da fila, aguardando turno | fronteira M19×M42 antes do turno do #244/#348 |
 | — | #243/#244/#348 | M18 mudanzas / M19 LLM / M42 Agent OS | na fila após #595, sem slot fechado | fronteira M19×M42 antes do turno |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
-Ordem dos próximos turnos (inventário 2026-12-12): #595 →
-#243/#244/#348. Só o próximo slot (0113) está
+Ordem dos próximos turnos (inventário 2026-12-12): #243 →
+#244/#348. Só o próximo slot (0114) está
 confirmado; os demais números nascem no turno (regra 1), nunca por reserva.
 
 ## Regras da fila

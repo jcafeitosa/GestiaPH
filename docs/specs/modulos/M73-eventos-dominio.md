@@ -32,11 +32,22 @@ detalhe — ADR-020), eventos de UI/telemetria de uso (M37), MQTT de dispositivo
 | ADR-020 | proposed | Topologia NATS/JetStream não decidida; relay atual é Postgres |
 | DLQ do relay | não evidenciada | Falha permanente de consumidor sem destino visível |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Produtores: módulos de domínio (mesma transação da mudança de estado).
 Consumidores: M74, M75 projectors, M6, integrações. Operação L0: observar relay,
 reprocessar DLQ (quando existir) com auditoria. Nenhum ator externo publica direto.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | efeito do evento chega certo (notificação/registro) | habeas data: evento sem PII desnecessária | — | efeito no app/SAC | — | cota (D20) | SAC/PQRS |
+| Módulo produtor | publicar sem acoplar consumidor | envelope versionado, catálogo por produtor | guarda de PII; contrato no CI | próprios eventos | emitir | — | via dono ARQ |
+| Consumidor (M74/M75 e demais) | at-least-once sem duplicar efeito | idempotência, DLQ e reprocessamento | evento de um tenant nunca projeta em outro | eventos do âmbito | consumir/reprocessar | — | via dono ARQ |
+| Admin_ph/administradora | trilha do que aconteceu no conjunto/carteira | leitura agregada autorizada | — | agregado do âmbito | — | assinatura (M60) | via SAC/contrato |
+| Agente consumidor | reagir a evento com mandato | consumir dentro do escopo M64 | nunca ato HUMAN_ONLY por evento | eventos atribuídos | dentro do mandato | orçamento LLM | supervisor revisa |
+| Plataforma (GestiaPH) | Postgres como fonte da verdade | — | broker externo não é fonte; ADR-034 proposed | métricas de relay/DLQ | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -100,9 +111,14 @@ de deploy) + `RELAY_DATABASE_URL`.
 
 ## 10. Testes
 
-Existentes: event-store/outbox/relay/pii-guard (7 arquivos na auditoria).
-Faltam: DLQ e reprocessamento; contrato de envelope por produtor no CI;
-cross-tenant de consumidor (evento de um tenant nunca projeta em outro).
+Aceite (temático 11): todo produtor com envelope versionado e contrato no CI; consumidor idempotente com DLQ reprocessável; evento sem PII desnecessária. Testes numerados:
+
+- T-M73-1 Existentes: event-store/outbox/relay/pii-guard (7 arquivos na auditoria).
+- T-M73-2 DLQ e reprocessamento sem duplicar efeito no consumidor.
+- T-M73-3 Contrato de envelope por produtor no CI (produtor novo sem catálogo falha).
+- T-M73-4 Cross-tenant de consumidor: evento de um tenant nunca projeta em outro.
+- T-M73-5 Matriz de partes: agente consumidor não executa ato HUMAN_ONLY a partir de evento.
+- T-M73-6 Seed es-CO: eventos demo de PQRS/pagamento sem PII real.
 
 ## 11. Debate e decisões
 

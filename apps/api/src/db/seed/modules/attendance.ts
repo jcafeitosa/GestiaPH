@@ -18,13 +18,22 @@ function stableUuid(prefix: string, n: number): string {
 const staffId = (co: number) => stableUuid("aa000514", co);
 const entryId = (co: number, i: number) => stableUuid("bb000514", co * 10 + i);
 
-export async function seedAttendance(): Promise<void> {
+export async function seedAttendance(staffUserId: string): Promise<void> {
 	for (const [c, copropertyId] of COPROPERTIES.entries()) {
 		await ownerTx(copropertyId, async (tx) => {
 			await tx
 				.insert(staffMembers)
-				.values({ id: staffId(c), copropertyId, countryCode: "CO", fullName: NAMES[c] ?? NAMES[0] })
-				.onConflictDoNothing();
+				.values({
+					id: staffId(c),
+					copropertyId,
+					userId: c === 0 ? staffUserId : null,
+					countryCode: "CO",
+					fullName: NAMES[c] ?? NAMES[0],
+				})
+				.onConflictDoUpdate({
+					target: staffMembers.id,
+					set: { userId: c === 0 ? staffUserId : null },
+				});
 			await tx
 				.insert(timeEntries)
 				.values([
