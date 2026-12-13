@@ -60,7 +60,7 @@ Liberação:
 - Nenhum reprodutor real antes de G-HW-OEM e D5 (MQTT com ACL).
 - A demo em sandbox (M20-1) pode avançar sem hardware e sem G-MEDIA, porque não exibe publicidade.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais em `apps/api/src/auth/roles.ts` (`admin_ph` em `:9`, `director`, `platform_operator`, `presidente_consejo`, `consejero`, `residente`). Não existe papel configurável de consejo para mídia indoor nem permissões `indoor_media:*`: RBAC planejado (D-7, Q-9).
 
@@ -80,6 +80,18 @@ Permissões previstas (produto: `indoor_media:read|write|publish|approve`):
 | Solicitar slot patrocinado (capa C) | ✔ | ✖ | ✖ | ✖ | ✖ |
 
 Fonte: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md) (seção RBAC). As colunas são planejadas.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | aviso útil na tela, sem propaganda abusiva | conteúdo da whitelist | — | telas do conjunto | — | cota que financia telas (D20) | PQRS/SAC sobre conteúdo |
+| Admin_ph | publicar aviso rápido | inventário, listas, horário, publicar direto, interromper emergência (D-5) | só fontes whitelist; emergência sobrepõe lista | inventário e listas | publicação | — | — |
+| Consejo | conteúdo sensível aprovado | aprovar conteúdo sensível, leitura | não editar lista | inventário | aprovação sensível | — | vetar peça |
+| Director/administradora | portfólio de telas | leitura portfolio, solicitar slot patrocinado capa C | campanha só com gate, fora de aviso crítico | portfolio | slot patrocinado | assinatura (M60) | via SAC/contrato |
+| Anunciante/patrocinador | visibilidade capa C | slot aprovado | nunca em emergência/aviso crítico | métricas da peça | — | patrocínio conforme M29, fora da cota | via administradora |
+| Platform_operator/suporte | diagnóstico sem editar conteúdo | diagnóstico e desligamento lógico com ticket | ticket obrigatório, break-glass leitura (D16) | diagnóstico | desligamento com ticket | — | — |
+| Plataforma (GestiaPH) | propagação ≤60s (meta) | — | whitelist imposta no servidor | métricas de tela | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

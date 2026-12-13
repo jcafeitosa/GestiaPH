@@ -51,7 +51,7 @@ Rótulo de fonte de produto: P2. Épica no catálogo: `E6 ext.` ([catálogo](../
 
 Regra de gate: nenhum código de M25 entra antes de G-LEGAL-OPS passar de `abierto`. Testes de bloqueio de multa (T-1, T-2) são merge blockers.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais (`apps/api/src/auth/roles.ts:6-20`): `admin_ph`, `presidente_consejo`, `consejero`, `secretario_consejo`, `tesorero_consejo`, `porteria`, `staff`, `residente`, `copropietario`. Não existem papéis de comité no código.
 
@@ -71,6 +71,19 @@ Papéis planejados (fonte: workflow ext. M25): `miembro_comite_convivencia` (ver
 | Registrar multa aprovada | não | não | sim (após acta) | não | não | não |
 
 Matriz de atores e de decisão depende de Q-2 (quem aprova sanción económica).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario reportante | convivência respeitada | reportar via PQRS, ver manual | reporte verdadeiro, canal SAC (D21) | manual e próprio caso | reportar | — | reabrir no SAC |
+| Residente denunciado | devido processo | notificação, descargos, ver só o próprio caso (RN-9) | cumprir decisão | próprio comparendo | descargos | multa só como cargo aprovado do condomínio (M8/D20) | contestar decisão conforme manual/lei |
+| Portería | registrar fato sem julgar | reportar incidente inicial | não ver comparendo | manual | reportar | — | via admin_ph |
+| Admin_ph | triagem e secretaria técnica | triar PQRS-DEN, editar manual rascunho, convocar sessão | triagem humana antes de expediente | expedientes | triagem | — | — |
+| Comité de convivencia (planejado) | recomendar com acta | ver expedientes, recomendar sanción | não decidir sanción final | expedientes | recomendação | — | — |
+| Consejo | decidir/ratificar sanción (D-2) | ver expedientes e manual | decisão fundamentada, nunca automática | expedientes | sanción | — | — |
+| Legal externo | manual conforme lei | — sem acesso a caso | texto jurídico `[PENDENTE-ASESOR]` | manual público interno | — | honorários fora do app (D20) | — |
+| Plataforma (GestiaPH) | manual versionado com acta M10 | — | nenhuma sanción automática por agente | métricas de caso | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
