@@ -146,3 +146,14 @@ C-1 (Crítico): sem o gate G-PLATFORM-ADMIN, o botão de suspender fica exposto 
 | M59-2 | Endpoints de listagem e ficha | E1 ext. | M59-1, PR #102 |
 | M59-3 | Suspensão e reativação com histórico | E1 ext. | M59-2, G-PLATFORM-ADMIN |
 | M59-4 | Job de contagens agregadas | E1 ext. | G-TENANT |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1:** `platform_operator`, `platform_support`, `platform_finance` e `platform_compliance` listam clientes (administradoras e conjuntos autogestionados) com estado, plano, licenças e contagens agregadas, com filtros e paginação, sem copiar PII nem dado de tenant para a ficha L0.
+- [ ] **US-2/RN-1 (T-1/T-2):** suspender/reativar exige motivo e grava `platform_account_status_history` append-only com ator e data; mudança sem motivo retorna 400, cliente já suspenso retorna 409 e `platform_support` tentando suspender recebe 403.
+- [ ] **RN-2 (T-3):** suspensão não apaga dado do cliente — bloqueia escrita (423), mantém leitura do próprio cliente e propaga o estado a M60/M63 (inclusive ACL MQTT) pelo evento `platform.client.status_changed` via outbox.
+- [ ] **RN-3:** encerramento de conta exige aprovação de `platform_compliance` e período de retenção antes de qualquer purga; sem retenção cumprida, nenhum dado é apagado.
+- [ ] **RN-4:** cada conjunto tem exatamente uma administradora responsável ativa (M31); troca de responsável não cria duas contas ativas nem perde o histórico de estados.
+- [ ] **Cross-role (T-4):** só `platform_operator` suspende/reativa, alteração de plano exige `platform_finance` com aprovação dupla, `platform_support`/`platform_compliance` não alteram estado fora do seu papel e qualquer papel de cliente/residente chamando `/v1/platform/*` recebe 403.
+- [ ] **RLS regra C:** tabelas `platform_*` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`) no escopo `platform_id`; contagens vêm de agregado por job sem `JOIN` em tabela de tenant e nenhum cliente lê ficha, estado ou contagem de outro cliente.
+- [ ] **Seed demo es-CO:** administradora fictícia e conjunto autogestionado fictício colombianos (ex.: Bogotá e Medellín) em estados ativo e suspenso com motivo, plano e contagens, usuários dos quatro papéis L0 e textos em es-CO, sem cliente real.

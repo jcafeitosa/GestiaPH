@@ -1,0 +1,440 @@
+:root {
+  --gestiaph-provider-current: currentcolor;
+
+  --gestiaph-bg-native-canvas: #141414;
+  --gestiaph-bg-native-sidebar: #141414;
+  --gestiaph-bg-sheet: #141414;
+  --gestiaph-bg-grouped: #212121;
+  --gestiaph-text-grouped-secondary: #96969b;
+  --gestiaph-border-grouped: #333335;
+  --gestiaph-radius-grouped: 16px;
+  --gestiaph-bg-chrome-glass: rgba(38, 38, 40, 0.96);
+  --gestiaph-border-chrome-glass: rgba(255, 255, 255, 0.08);
+
+  --gestiaph-bg-canvas: #1a1a1a;
+  --gestiaph-bg-frame: #0d0d0d;
+  --gestiaph-bg-sheet-inset: #101010;
+  --gestiaph-bg-canvas-clear: rgba(26, 26, 26, 0);
+  --gestiaph-bg-sidebar: #1a1a1a;
+  --gestiaph-marketplace-detail-bg: #111111;
+  --gestiaph-bg-surface: #212121;
+  --gestiaph-bg-surface-raised: #242424;
+  --gestiaph-bg-control: #212121;
+  --gestiaph-bg-control-hover: #242424;
+  --gestiaph-bg-control-active: #2a2a2a;
+  --gestiaph-tabs-bar-bg: #212121;
+  --gestiaph-tabs-pill-bg: #2a2a2a;
+  --gestiaph-bg-overlay: rgba(26, 26, 26, 0.92);
+  --gestiaph-dialog-overlay: rgba(0, 0, 0, 0.1);
+  --gestiaph-dialog-ring: rgba(255, 255, 255, 0.1);
+  --gestiaph-bg-glass: rgba(33, 33, 33, 0.76);
+
+  --gestiaph-glass-surface: rgba(255, 255, 255, 0.07);
+  --gestiaph-glass-surface-hover: rgba(255, 255, 255, 0.11);
+  --gestiaph-glass-border: rgba(255, 255, 255, 0.18);
+  --gestiaph-glass-highlight: rgba(255, 255, 255, 0.12);
+  --gestiaph-glass-shadow: rgba(0, 0, 0, 0.28);
+  --gestiaph-hero-grid-line: rgba(214, 173, 242, 0.09);
+
+  --gestiaph-price-metal-high: #4c4c4c;
+  --gestiaph-price-metal-core: #1f1f1f;
+  --gestiaph-price-metal-low: #343434;
+  --gestiaph-price-sheen-cool: rgba(150, 196, 255, 0.92);
+  --gestiaph-price-sheen-light: rgba(240, 244, 250, 0.98);
+  --gestiaph-price-sheen-warm: rgba(255, 184, 132, 0.94);
+
+  --gestiaph-price-sheen-cool-soft: rgba(150, 196, 255, 0.26);
+  --gestiaph-price-sheen-warm-soft: rgba(255, 184, 132, 0.28);
+  --gestiaph-price-sheen-cool-clear: rgba(150, 196, 255, 0);
+  --gestiaph-price-sheen-warm-clear: rgba(255, 184, 132, 0);
+  --gestiaph-price-rim: rgba(255, 255, 255, 0.28);
+  --gestiaph-price-rim-under: rgba(255, 255, 255, 0.1);
+
+  --gestiaph-price-accent: #ec4899;
+  --gestiaph-credit-basic: #38a8ff;
+  --gestiaph-credit-plus: #a46cf5;
+  --gestiaph-credit-max: #ec4899;
+  --gestiaph-credit-star: #d0afed;
+  --gestiaph-credit-star-fill: #d0afed;
+  --gestiaph-credit-tile-ink: #1c1524;
+  --gestiaph-credit-card-light: #ffffff;
+  --gestiaph-credit-card-ink: #0a0a0a;
+  --gestiaph-price-glow: rgba(180, 200, 255, 0.22);
+  --gestiaph-bg-host-inset: #101216;
+  --gestiaph-bg-notch: #000000;
+  --gestiaph-mask-solid: #000000;
+  --gestiaph-transparent: rgba(0, 0, 0, 0);
+
+  --gestiaph-wash-front: linear-gradient(
+    to top,
+    rgba(111, 255, 196, 0),
+    #6fffc4 20%,
+    #6db8ff 38%,
+    #bb66ff 56%,
+    #ff66c0 74%,
+    #ffb875 88%,
+    rgba(255, 184, 117, 0)
+  );
+
+  --gestiaph-color-picker-light: #ffffff;
+  --gestiaph-color-picker-dark: #000000;
+  --gestiaph-color-picker-spectrum: linear-gradient(
+    to right,
+    #ff0000,
+    #ffff00,
+    #00ff00,
+    #00ffff,
+    #0000ff,
+    #ff00ff,
+    #ff0000
+  );
+  --gestiaph-drawer-scrim: #000000;
+  --gestiaph-scroll-edge-overlay: rgba(0, 0, 0, 0.72);
+  --gestiaph-queue-surface: var(--gestiaph-bg-surface);
+  --gestiaph-queue-border: var(--gestiaph-border-strong);
+  --gestiaph-queue-text: var(--gestiaph-text-primary);
+  --gestiaph-queue-action: var(--gestiaph-text-muted);
+  --gestiaph-border: rgba(255, 255, 255, 0.035);
+  --gestiaph-border-strong: rgba(255, 255, 255, 0.045);
+  --gestiaph-image-outline: rgba(255, 255, 255, 0.1);
+  --gestiaph-border-focus: var(--gestiaph-text-muted);
+  --gestiaph-text-primary: #ffffff;
+  --gestiaph-text-on-light: #141414;
+  --gestiaph-surface-light: #f0f0f0;
+
+  --gestiaph-action: #f0f0f0;
+  --gestiaph-action-foreground: #141414;
+  --gestiaph-qr-background: #ffffff;
+  --gestiaph-email-canvas: #ffffff;
+
+  --gestiaph-paper: #f0f0f0;
+  --gestiaph-paper-text: #141414;
+  --gestiaph-paper-text-muted: rgba(20, 20, 20, 0.52);
+  --gestiaph-paper-text-dim: rgba(20, 20, 20, 0.36);
+  --gestiaph-paper-border: rgba(20, 20, 20, 0.14);
+  --gestiaph-onboarding-desktop-mist: #dbe9ff;
+  --gestiaph-onboarding-desktop-blue: #7eb4f2;
+  --gestiaph-onboarding-desktop-indigo: #6f7de8;
+  --gestiaph-onboarding-window: #f3f5f8;
+  --gestiaph-text-secondary: #dcdcdc;
+  --gestiaph-text-muted: #979797;
+  --gestiaph-text-dim: #6a6a6a;
+  --gestiaph-text-readable: rgba(255, 255, 255, 0.52);
+  --gestiaph-text-muted-on-light: rgba(20, 20, 20, 0.52);
+  --gestiaph-text-dim-on-light: rgba(20, 20, 20, 0.36);
+  --gestiaph-download-card-muted: rgba(20, 20, 20, 0.68);
+  --gestiaph-download-card-chip: rgba(20, 20, 20, 0.1);
+  --gestiaph-download-card-border: rgba(20, 20, 20, 0.16);
+  --gestiaph-download-card-focus: rgba(242, 242, 242, 0.86);
+  --gestiaph-text-placeholder: #bfbfbf;
+  --gestiaph-text-on-accent: #ffffff;
+  --gestiaph-text-on-status: #07130c;
+
+  --gestiaph-accent: #007cf7;
+  --gestiaph-accent-hover: #1f8fff;
+  --gestiaph-accent-text: #42a0ff;
+  --gestiaph-accent-soft: rgba(0, 124, 247, 0.16);
+  --gestiaph-accent-strong: rgba(0, 124, 247, 0.34);
+  --gestiaph-settings-text-muted: rgba(255, 255, 255, 0.59);
+  --gestiaph-provider-codex: var(--gestiaph-text-primary);
+  --gestiaph-provider-claude: #d97757;
+  --gestiaph-provider-grok: var(--gestiaph-text-primary);
+  --gestiaph-provider-antigravity: #8e75b2;
+
+  --gestiaph-chart-series-codex: #d6adf2;
+  --gestiaph-chart-series-claude: var(--gestiaph-provider-claude);
+  --gestiaph-chart-series-grok: #6bc7d9;
+  --gestiaph-chart-series-extra-1: #d55181;
+  --gestiaph-chart-series-extra-2: #199e70;
+  --gestiaph-chart-series-extra-3: #c98500;
+  --gestiaph-chart-series-extra-4: #3987e5;
+  --gestiaph-chart-series-other: var(--gestiaph-text-muted);
+
+  --gestiaph-chart-storage-workspaces: #3987e5;
+  --gestiaph-chart-storage-files: #d95926;
+  --gestiaph-chart-storage-chats: #199e70;
+  --gestiaph-chart-storage-downloads: #9085e9;
+  --gestiaph-chart-storage-runtimes: #c98500;
+  --gestiaph-chart-storage-app: var(--gestiaph-text-dim);
+
+  --gestiaph-chart-1: #3987e5;
+  --gestiaph-chart-2: #d95926;
+  --gestiaph-chart-3: #199e70;
+  --gestiaph-chart-4: #9085e9;
+  --gestiaph-chart-5: #c98500;
+  --gestiaph-chart-6: #d55181;
+  --gestiaph-chart-7: #2aa3bd;
+  --gestiaph-chart-8: #e0524f;
+  --gestiaph-chart-other: var(--gestiaph-text-dim);
+  --gestiaph-chart-grid: rgba(255, 255, 255, 0.07);
+  --gestiaph-chart-baseline: rgba(255, 255, 255, 0.16);
+  --gestiaph-chart-crosshair: rgba(255, 255, 255, 0.32);
+  --gestiaph-chart-band-hover: rgba(255, 255, 255, 0.04);
+  --gestiaph-chart-area-blend: screen;
+  --gestiaph-chart-area-opacity: 0.28;
+  --gestiaph-chart-focus-fill-opacity: 0.24;
+
+  --gestiaph-felt-plum-top: rgb(112 80 131);
+  --gestiaph-felt-plum-bottom: rgb(74 40 92);
+  --gestiaph-felt-raspberry-top: rgb(245 32 112);
+  --gestiaph-felt-raspberry-bottom: rgb(180 6 65);
+  --gestiaph-felt-amber-top: rgb(255 149 17);
+  --gestiaph-felt-amber-bottom: rgb(203 104 12);
+  --gestiaph-felt-cream: #f6efe2;
+  --gestiaph-felt-cream-stroke: #efe4d2;
+  --gestiaph-logo-production: #d6adf2;
+  --gestiaph-logo-eye: #040007;
+
+  --gestiaph-logo-production-eye: var(--gestiaph-logo-eye);
+
+  --gestiaph-logo-dev: #e3b866;
+  --gestiaph-logo-preview: #61c985;
+  --gestiaph-unread-surface: #74b9ff;
+  --gestiaph-unread-text: #07131f;
+
+  --gestiaph-success: #31cf76;
+  --gestiaph-success-text: #31cf76;
+  --gestiaph-warning-text: #ff9412;
+  --gestiaph-danger-text: #ff6069;
+  --gestiaph-success-soft: rgba(49, 207, 118, 0.12);
+  --gestiaph-success-wash: rgba(49, 207, 118, 0.045);
+
+  --gestiaph-warning: #ff9412;
+  --gestiaph-warning-soft: rgba(255, 148, 18, 0.12);
+  --gestiaph-question-option: #6bc7d9;
+  --gestiaph-question-option-soft: rgba(107, 199, 217, 0.14);
+  --gestiaph-question-option-hover: rgba(107, 199, 217, 0.2);
+  --gestiaph-question-option-pressed: rgba(107, 199, 217, 0.26);
+  --gestiaph-island-identity-name: var(--gestiaph-text-primary);
+  --gestiaph-question-badge-text: #8bdee8;
+  --gestiaph-question-badge-soft: rgba(107, 199, 217, 0.16);
+  --gestiaph-message-badge-text: #91c8ff;
+  --gestiaph-message-badge-soft: rgba(116, 185, 255, 0.16);
+
+  --gestiaph-badge-new: #ff1e5e;
+  --gestiaph-badge-new-soft: rgba(255, 30, 94, 0.16);
+
+  --gestiaph-star: #facc15;
+  --gestiaph-star-edge: #ca8a04;
+
+  --gestiaph-media-control-text: #ffffff;
+  --gestiaph-media-control-muted: rgba(255, 255, 255, 0.78);
+  --gestiaph-media-control-track: rgba(255, 255, 255, 0.3);
+  --gestiaph-media-control-hover: rgba(255, 255, 255, 0.16);
+  --gestiaph-media-control-surface: rgba(0, 0, 0, 0.5);
+  --gestiaph-media-control-surface-hover: rgba(0, 0, 0, 0.64);
+  --gestiaph-media-control-scrim: rgba(0, 0, 0, 0.55);
+  --gestiaph-beam-teal: var(--gestiaph-file-teal);
+  --gestiaph-beam-blue: var(--gestiaph-accent-text);
+  --gestiaph-beam-pink: var(--gestiaph-file-pink);
+  --gestiaph-approval-badge-soft: rgba(255, 148, 18, 0.18);
+
+  --gestiaph-danger: #fd2f3b;
+  --gestiaph-danger-hover: #fd5d67;
+  --gestiaph-danger-soft: rgba(253, 47, 59, 0.16);
+  --gestiaph-danger-soft-hover: rgba(253, 47, 59, 0.28);
+  --gestiaph-danger-focus: rgba(253, 47, 59, 0.4);
+  --gestiaph-danger-border: rgba(253, 47, 59, 0.5);
+
+  --gestiaph-file-blue: #74b9ff;
+  --gestiaph-file-blue-soft: rgba(116, 185, 255, 0.14);
+  --gestiaph-file-yellow: #ff9412;
+  --gestiaph-file-yellow-soft: rgba(255, 148, 18, 0.12);
+  --gestiaph-file-orange: #f0a06a;
+  --gestiaph-file-orange-soft: rgba(240, 160, 106, 0.14);
+  --gestiaph-file-teal: #6bc7d9;
+  --gestiaph-file-teal-soft: rgba(107, 199, 217, 0.14);
+  --gestiaph-file-green: #31cf76;
+  --gestiaph-file-green-soft: rgba(49, 207, 118, 0.12);
+  --gestiaph-file-red: #fd2f3b;
+  --gestiaph-file-red-soft: rgba(253, 47, 59, 0.16);
+  --gestiaph-file-pink: #d98ac9;
+  --gestiaph-file-pink-soft: rgba(217, 138, 201, 0.14);
+  --gestiaph-file-default: #42a0ff;
+  --gestiaph-file-default-soft: rgba(0, 124, 247, 0.14);
+  --gestiaph-data-table-border: #303030;
+  --gestiaph-data-table-header-text: #a1a1a1;
+  --gestiaph-data-table-text: #f5f5f5;
+  --gestiaph-data-table-outer-border: rgba(255, 255, 255, 0);
+  --gestiaph-data-table-ring: rgba(255, 255, 255, 0.12);
+  --gestiaph-shadow-popover-ambient: rgba(0, 0, 0, 0.1);
+  --gestiaph-shadow-dialog: rgba(0, 0, 0, 0.48);
+  --gestiaph-shadow-menu: rgba(0, 0, 0, 0.45);
+  --gestiaph-shadow-dynamic-island: rgba(0, 0, 0, 0.6);
+  --gestiaph-shadow-ring: rgba(228, 228, 228, 0.04);
+  --gestiaph-border-on-light: rgba(20, 20, 20, 0.14);
+  --gestiaph-hover: rgba(255, 255, 255, 0.06);
+
+  --gestiaph-font-sans-default:
+    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", "Noto Sans Arabic", sans-serif;
+  --gestiaph-font-mono-default: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --gestiaph-font-sans: var(--gestiaph-font-sans-default);
+  --gestiaph-font-mono: var(--gestiaph-font-mono-default);
+
+  --gestiaph-text-xs: 12px;
+  --gestiaph-text-sm: 13px;
+  --gestiaph-text-md: 14px;
+  --gestiaph-text-lg: 15px;
+  --gestiaph-text-xl: 16px;
+  --gestiaph-text-2xl: 18px;
+  --gestiaph-text-3xl: 24px;
+  --gestiaph-leading-xs: 16px;
+  --gestiaph-leading-sm: 18px;
+  --gestiaph-leading-md: 20px;
+  --gestiaph-leading-lg: 22px;
+  --gestiaph-leading-xl: 22px;
+  --gestiaph-leading-2xl: 24px;
+  --gestiaph-leading-3xl: 30px;
+
+  --gestiaph-text-display: 32px;
+  --gestiaph-text-usage-total: clamp(2rem, 3.5cqi, 2.75rem);
+  --gestiaph-leading-display: 38px;
+  --gestiaph-text-hero: clamp(3rem, 8vw, 6.5rem);
+
+  --gestiaph-glyph-xs: 7px;
+  --gestiaph-glyph-sm: 8px;
+
+  --gestiaph-weight-regular: 400;
+  --gestiaph-weight-medium: 500;
+  --gestiaph-weight-semibold: 600;
+  --gestiaph-weight-bold: 700;
+  --gestiaph-tracking-tight: -0.1px;
+  --gestiaph-tracking-normal: 0;
+  --gestiaph-tracking-wide: 0.02em;
+  --gestiaph-space-0-5: 2px;
+  --gestiaph-space-1: 4px;
+  --gestiaph-space-1-5: 6px;
+  --gestiaph-space-2: 8px;
+  --gestiaph-space-3: 12px;
+  --gestiaph-space-4: 16px;
+  --gestiaph-space-6: 24px;
+  --gestiaph-space-8: 32px;
+  --gestiaph-scrollbar-size: 8px;
+  --gestiaph-radius-xs: 4px;
+  --gestiaph-radius-sm: 6px;
+  --gestiaph-radius-md: 8px;
+  --gestiaph-radius-lg: 12px;
+  --gestiaph-radius-card: 14px;
+  --gestiaph-radius-xl: 20px;
+  --gestiaph-radius-bubble: 22px;
+  --gestiaph-radius-bubble-inset: calc(var(--gestiaph-radius-bubble) - var(--gestiaph-space-3) - 1px);
+  --gestiaph-radius-modal: 30px;
+  --gestiaph-radius-media-preview: calc(var(--gestiaph-radius-lg) - 1px);
+  --gestiaph-radius-pill: 999px;
+  --gestiaph-radius-logo: 20%;
+  --gestiaph-control-xs: 24px;
+  --gestiaph-control-sm: 28px;
+  --gestiaph-control-md: 32px;
+  --gestiaph-control-lg: 36px;
+  --gestiaph-control-xl: 40px;
+
+  --gestiaph-switch-width: 36px;
+  --gestiaph-switch-height: 20px;
+  --gestiaph-switch-thumb: 16px;
+  --gestiaph-switch-inset: 2px;
+  --gestiaph-switch-sm-width: 24px;
+  --gestiaph-switch-sm-height: 14px;
+  --gestiaph-switch-sm-thumb: 12px;
+  --gestiaph-switch-sm-inset: 1px;
+
+  --gestiaph-icon-stroke: 1.5px;
+  --gestiaph-icon-xs: 12px;
+  --gestiaph-icon-sm: 14px;
+  --gestiaph-icon-md: 16px;
+  --gestiaph-icon-lg: 20px;
+  --gestiaph-chat-entry-gap: var(--gestiaph-space-3);
+  --gestiaph-chat-marker-gap: var(--gestiaph-space-1);
+  --gestiaph-chat-sender-gap: var(--gestiaph-space-0-5);
+  --gestiaph-chat-marker-height: var(--gestiaph-control-xs);
+  --gestiaph-chat-marker-avatar: var(--gestiaph-icon-md);
+  --gestiaph-chat-marker-width: 680px;
+  --gestiaph-duration-fast: 120ms;
+  --gestiaph-duration-hover: 0ms;
+  --gestiaph-duration-dialog: 100ms;
+  --gestiaph-duration-normal: 160ms;
+  --gestiaph-duration-slow: 200ms;
+  --gestiaph-duration-overlay: 240ms;
+  --gestiaph-duration-zoom: 300ms;
+  --gestiaph-duration-toast-enter: 340ms;
+  --gestiaph-duration-toast-exit: 220ms;
+  --gestiaph-duration-island-content: 340ms;
+  --gestiaph-duration-island-content-exit: 220ms;
+
+  --gestiaph-agent-activity-show-delay: 750ms;
+  --gestiaph-agent-activity-exit-delay: 500ms;
+  --gestiaph-loading-indicator-delay: 400ms;
+  --gestiaph-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --gestiaph-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --gestiaph-shadow-raised: 0 12px 32px var(--gestiaph-shadow-popover-ambient);
+  --gestiaph-shadow-card: 0 0 0 transparent;
+  --gestiaph-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.48);
+  --gestiaph-focus-ring: 0 0 0 1px var(--gestiaph-border-focus);
+  --gestiaph-layer-dropdown: 40;
+  --gestiaph-layer-popover: 60;
+  --gestiaph-layer-dialog: 100;
+
+  --gestiaph-layer-dialog-host: calc(var(--gestiaph-layer-dialog) + var(--gestiaph-layer-popover));
+  --gestiaph-layer-toast: 120;
+
+  --gestiaph-layer-tooltip: 240;
+}
+
+[data-provider] {
+  --gestiaph-provider-current: currentcolor;
+}
+
+[data-provider="codex"] {
+  --gestiaph-provider-current: var(--gestiaph-provider-codex);
+}
+
+[data-provider="claude"] {
+  --gestiaph-provider-current: var(--gestiaph-provider-claude);
+}
+
+[data-provider="grok"] {
+  --gestiaph-provider-current: var(--gestiaph-provider-grok);
+}
+
+[data-provider="opencode"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="antigravity"] {
+  --gestiaph-provider-current: var(--gestiaph-provider-antigravity);
+}
+
+[data-provider="cursor"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="cline"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="kimi"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="devin"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="copilot"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="mistral"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="acp"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="sunra"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}
+
+[data-provider="higgsfield"] {
+  --gestiaph-provider-current: var(--gestiaph-text-primary);
+}

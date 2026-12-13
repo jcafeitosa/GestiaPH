@@ -149,9 +149,10 @@ export function validateL1LegalPolicyConfiguration(input: unknown): L1LegalPolic
   const evaluationTime = Date.parse(at);
   const applicable = versions.filter((policy) =>
     policy.status === "approved"
+    && policy.approval
     && Date.parse(policy.effective_from) <= evaluationTime
     && Date.parse(policy.effective_until) > evaluationTime
-    && Date.parse(policy.approval!.approved_at) <= evaluationTime
+    && Date.parse(policy.approval.approved_at) <= evaluationTime
     && !revocations.some((revocation) =>
       revocation.management_company_id === policy.management_company_id
       && revocation.policy_version === policy.version
@@ -162,7 +163,8 @@ export function validateL1LegalPolicyConfiguration(input: unknown): L1LegalPolic
   if (applicable.length === 0) return { status: "no_applicable_policy" };
   if (applicable.length > 1) return { status: "ambiguous_versions" };
 
-  const policy = applicable[0]!;
+  // At this point applicable.length === 1 is guaranteed by the checks above
+  const policy = applicable[0];
   if (evidence.some((item) =>
     item.management_company_id !== policy.management_company_id
     || item.policy_version !== policy.version

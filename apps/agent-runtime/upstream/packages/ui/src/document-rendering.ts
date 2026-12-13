@@ -1,0 +1,25 @@
+import { createSignal } from "solid-js";
+
+export const NO_BLUR_ATTRIBUTE = "data-gestiaph-no-blur";
+
+export const STILL_FACES_ATTRIBUTE = "data-gestiaph-still-faces";
+
+export const DRAWS_ON_CPU_ATTRIBUTE = "data-gestiaph-draws-on-cpu";
+
+function read(): boolean {
+  return document.documentElement.hasAttribute(STILL_FACES_ATTRIBUTE);
+}
+
+let stillFaces: (() => boolean) | undefined;
+
+export function documentStillFaces(): boolean {
+  if (typeof document === "undefined") return false;
+  if (!stillFaces) {
+    const [current, setCurrent] = createSignal(read());
+    new MutationObserver(() => setCurrent(read())).observe(document.documentElement, {
+      attributeFilter: [STILL_FACES_ATTRIBUTE],
+    });
+    stillFaces = current;
+  }
+  return stillFaces();
+}

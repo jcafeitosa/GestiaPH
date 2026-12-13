@@ -100,10 +100,12 @@ permissão, tela ou teste. Brainstorm de 24 ideias: 14 entram, 6 expansão,
 4 recusadas com motivo (reconhecimento facial, scraping de Airbnb,
 bloqueio/multa automática, documento+selfie de visitante).
 
-Enquadramento recomendado: **módulo novo M79** (próximo ID livre no
-catálogo), com fronteiras nomeadas — decisão do Julio, pois a varredura de
-cobertura havia registrado "zero módulo novo além de M76/M77/M78"; a
-alternativa é expandir M1+M18. Não trava o corte vendável.
+Enquadramento **decidido: módulo novo M79 (D25, Julio 2026-12-13)** —
+fecha o gate G-M79-ENQUADRAMENTO/D-M79-1; não expandir M1+M18 (a varredura
+de cobertura havia registrado "zero módulo novo além de M76/M77/M78", e a
+decisão supera esse registro). M79 segue planejado · 0% · P1 · SD — não
+pronto: seguem abertos G-M79-LEGAL-CO, D-M79-REGISTRO e D-M79-INTEGRACAO,
+e a migration segue sem slot. Não trava o corte vendável.
 
 ## Cadastro de inquilinos temporários (diretriz 14:47)
 
@@ -137,7 +139,9 @@ prometido · gate jurídico CO com 10 perguntas antes de prometer ao cliente.
 
 ## Decisões do Julio (nenhuma trava o corte vendável)
 
-1. M79 novo (recomendado) vs. expandir M1+M18.
+1. ~~M79 novo (recomendado) vs. expandir M1+M18~~ — **decidido: módulo novo
+   M79 (D25, Julio 2026-12-13)**; gate G-M79-ENQUADRAMENTO/D-M79-1 fechado.
+   M79 segue planejado · 0% · P1 · SD, migration sem slot.
 2. Huésped temporário por registro com validação posterior (recomendado)
    vs. aprovação prévia por estadia.
 3. Prioridade da integração Airbnb/iCal (importar reservas) vs. registro

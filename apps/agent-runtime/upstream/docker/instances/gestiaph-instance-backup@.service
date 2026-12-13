@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up GestiaPH instance %i
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gestiaph-docker/instances/gestiaph-instance backup %i --verify
+TimeoutStartSec=6h

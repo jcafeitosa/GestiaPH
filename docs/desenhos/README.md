@@ -4,12 +4,12 @@ Specs de desenho que atravessam módulos (blueprint, SAC, cobrança, pessoas, op
 
 - **Estado/completude de módulo:** [índice único M1–M75](../modulos/README.md) — não duplicar aqui.
 - **Spec vigente de módulo:** `docs/specs/modulos/` e `docs/specs/propostas/`.
-- **Decisões vigentes:** [registro D-n](../product/decisoes.md) — D6 WhatsApp Baileys não oficial; D19 QR padrão + NFC só pelo app; D20 só pagamentos do condomínio no app, terceiro nunca; D21 SAC canal único com saída registrada e voz transcrita. Onde um desenho divergir, a decisão vence e o desenho traz a reconciliação anotada.
+- **Decisões vigentes:** [registro D-n](../product/decisoes.md) — D6 WhatsApp Baileys não oficial; D19 QR padrão + NFC só pelo app; D20 só pagamentos do condomínio no app, terceiro nunca; D21 SAC canal único com saída registrada e voz transcrita; D22 comissão de insumo só fatura declarada plataforma→fornecedor, nunca retenção/split sobre CxP, 0% contrato recorrente (2–5% a testar); D23 comissão nunca sobre serviço ao residente, só a fatia B2B da D22; D24 receita extra 100% líquido ao Fondo de inversión y mejoras, divisão só com ata de assembleia; D25 ocupação é módulo novo M79. Onde um desenho divergir, a decisão vence e o desenho traz a reconciliação anotada.
 - **Matriz de partes:** cada desenho analisa todas as partes do ecossistema (interesses, direitos, deveres, o que vê/decide/paga/contesta).
 
 ## Temas publicados
 
-- [Blueprint completo e decisões D1–D21](2026-12/blueprint/README.md)
+- [Blueprint completo e decisões D1–D25](2026-12/blueprint/README.md)
 - [SAC como canal único (D21)](2026-12/sac/README.md)
 - [Dashboards por contexto e papel](2026-12/dashboards/README.md)
 - [Cobrança aos residentes (modelos e fundos)](2026-12/cobranca/README.md)

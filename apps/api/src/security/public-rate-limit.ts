@@ -1,11 +1,12 @@
 // Fixed-window quota for public routes without a session (M43 vendor portal). Counters live in the rate_limit table that
-// Better Auth also uses (auth/auth.ts), so every API instance sees one counter. The table has no RLS, so this runs on
-// the plain connection. Keys carry their own prefix and never collide with Better Auth's keys. A per-key advisory lock
+// Better Auth also uses (auth/auth.ts), so every API instance sees one counter. The table is auth-domain: migration
+// 0116 grants it to gestiaph_auth only, so the quota runs on authDb and gestiaph_api has no access to it. Keys carry
+// their own prefix and never collide with Better Auth's keys. A per-key advisory lock
 // serialises the read-modify-write; UNIQUE(key) (migration 0085) makes the insert-or-reset an upsert that cannot
 // create a second row for one key.
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, lt, sql } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { authDb } from "../db/client.ts";
 import { rateLimit } from "../db/auth-schema.ts";
 import { logError } from "./../observability/logger.ts";
 
@@ -42,7 +43,7 @@ export type QuotaOptions = {
 export async function consumePublicQuota(key: string, limit: QuotaLimit, options: QuotaOptions = {}): Promise<boolean> {
   const nowMs = options.nowMs ?? Date.now();
   const random = options.random ?? Math.random;
-  const admitted = await db.transaction(async (tx) => {
+  const admitted = await authDb.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
     const [row] = await tx
       .select({ id: rateLimit.id, count: rateLimit.count, lastRequest: rateLimit.lastRequest })
@@ -78,13 +79,13 @@ export async function consumePublicQuota(key: string, limit: QuotaLimit, options
  * without one large delete.
  */
 export async function purgeExpiredQuotas(cutoffMs: number): Promise<number> {
-  const stale = db
+  const stale = authDb
     .select({ id: rateLimit.id })
     .from(rateLimit)
     .where(lt(rateLimit.lastRequest, cutoffMs))
     .orderBy(asc(rateLimit.lastRequest))
     .limit(PURGE_BATCH_SIZE);
-  const deleted = await db
+  const deleted = await authDb
     .delete(rateLimit)
     .where(inArray(rateLimit.id, stale))
     .returning({ id: rateLimit.id });

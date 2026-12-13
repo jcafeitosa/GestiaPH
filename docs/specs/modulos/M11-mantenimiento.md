@@ -385,6 +385,19 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 
 ---
 
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (RN-5/T-8): leitura/escrita de tarefa de outro `coproperty_id` retorna vazio/404 sem vazar estado; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `work_task`/`work_task_event`/`work_order`.
+- [ ] Cross-role 403 (RN-2/RN-3/T-9): `porteria`/`accountant`/residente não fazem `PATCH` (403 `forbidden_role`); `staff` só muda tarefa asignada a si, tarefa alheia → 404.
+- [ ] US-1/US-2/RN-1/T-1,T-2: listar tarefas do conjunto e mudar estado só com enum válido (`todo|in_progress|in_review|done|blocked`); status inválido → 400 `invalid_status`, id inexistente → 404.
+- [ ] RN-6/T-6: transição fora da matriz `TRANSITIONS` → 409 `invalid_transition` sem mudar linha nem histórico.
+- [ ] US-3/RN-4/RN-10/T-3,T-4,T-5: PQRS de manutenção roteia a M11 e gera no máximo uma tarefa por `POST` explícito (201 `created:true`; repetição/concorrência 200 `created:false`, sem duplicar).
+- [ ] US-5: toda mudança de estado/asignado grava `work_task_event` append-only com ator e instante; rejeição não escreve histórico.
+- [ ] US-4: OT planejada aceita ativo/proveedor/contrato opcionais sem `title` → 400 (T-7); custo/pago de proveedor fica fora de M11 (M24/M16) e nunca é pago a terceiro no app (D20).
+- [ ] D19: QR do ativo é a mesma placa do check-point (NFC também vale), lida só pelo app da plataforma — inclusive offline — abrindo o checklist de manutenção do ativo, sem código paralelo nem app externo de leitura.
+- [ ] D21: residente acompanha o defeito pelo SAC/PQRS de origem (saída registrada, voz transcrita), sem canal paralelo com o técnico; emergência segue RN-8 sem prometer prazo legal de PQRS (RN-9).
+- [ ] Seed demo es-CO: tarefas «Revisión de ascensor Torre A», «Filtración en sótano» e OT preventiva de motobomba com QR de ativo, staff asignado e histórico de estados em conjunto fictício de Bogotá; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
+
 ## 15. Backlog
 
 Formato `<ID>-<n>`. Épica E5 según [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (`:103`). Dependencia de gate indicada.

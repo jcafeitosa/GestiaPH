@@ -1,6 +1,6 @@
 ---
-journal_head: 0115
-proximo_slot: 0116
+journal_head: 0118
+proximo_slot: 0119
 atualizado_em: 2026-12-12
 status: accepted
 owner: Banco de dados C
@@ -13,9 +13,10 @@ a fila mora no repo, revisável, e quem mergeia migration a atualiza no
 mesmo PR. Brain/guards apontam para cá; ninguém mantém cópia.
 
 Conferido em 2026-12-12 contra `apps/api/db/migrations/meta/_journal.json`
-da `main`: head `0115_m19_ai`, próximo slot **0116**. Os turnos
-0106–0115 já mergearam (recortes #698/#700/#701/#742/#749/#756/#774/#780/#782 e o recorte do #244 dos
-PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244). Quem mergeia atualiza
+da `main`: head `0116_auth_grants_policies`, próximo slot **0117**. Os turnos
+0106–0116 já mergearam (recortes #698/#700/#701/#742/#749/#756/#774/#780/#782, o recorte do #244 dos
+PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244 e a identidade #807). Com o patch do #348, o head
+passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). Quem mergeia atualiza
 `journal_head`/`proximo_slot` e a linha do seu PR no mesmo PR.
 
 | Slot | PR | Migration | Estado em 2026-12-12 | Bloqueio |
@@ -30,11 +31,13 @@ PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244). Quem mergeia a
 | 0113 | recorte do #595 | M13 numeração DIAN | **mergeado** (revisão sênior final no turno; regra C: 2 policies TO gestiaph_app; snapshot regenerado) | — |
 | 0114 | recorte do #243 | M18 mudanzas | **mergeado** (regra C: 2 policies TO gestiaph_app; snapshot regenerado) | — |
 | 0115 | recorte do #244 | M19 LlmProvider/orçamento | **mergeado** (regra C: 3 policies TO gestiaph_app; snapshot regenerado; fronteira M19×M42 D-17/RN-17) | — |
-| 0116 | #348 | M42 Agent OS | próximo da fila, aguardando turno | namespace modules/agent-os, sem colidir com M19 |
+| 0116 | identidade gestiaph_auth (grants e policies do pool de auth) | `auth_grants_policies` | **no turno** (PR de identidade; regra C: policies TO gestiaph_auth; snapshot regenerado do schema da `main` a partir de 0115) | — |
+| 0117 | recorte do #348 | M42 Agent OS | **em revisão** (patch para Main; não mergeado; regra C: 13 policies TO `gestiaph_app`, 0 TO public, nenhuma TO `gestiaph_platform`; snapshot regenerado; tabelas `gaos_*`, rotas `/v1/gaos/*`, sem colidir com M19. Conversão regra C: as 7 policies de plataforma são TO `gestiaph_app` AND predicado platform-operator (precedente `coproperties_platform_operator_read`), escopadas por estado/escopo; a auditoria só tem SELECT+INSERT) | — |
+| 0118 | recorte do #348 (slice 2) | M42 usage aggregate | **em revisão** (exceção regra C documentada no header da migration: função SECURITY DEFINER `gaos_platform_usage` do owner agrega por tenant via GUC; role `gestiaph_platform` só EXECUTE, sem policy nova e sem leitura de linhas de `gaos_ai_runs`; snapshot regenerado) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
-Ordem dos próximos turnos (inventário 2026-12-12): #348 →
-plano mestre (ondas). Só o próximo slot (0116) está
+Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
+plano mestre (ondas). Só o próximo slot (0119) está
 confirmado; os demais números nascem no turno (regra 1), nunca por reserva.
 
 ## Regras da fila
@@ -57,3 +60,47 @@ confirmado; os demais números nascem no turno (regra 1), nunca por reserva.
 
 Histórico: a alocação antiga (`docs/programa/migracoes-alocacao.md`, tabela
 0084–0131) está superseded e não corresponde ao que mergeou.
+
+## Reversão da 0117 (M42 Agent OS)
+
+Reverter a 0117 descarta todos os dados das tabelas `gaos_*` (runs, tool calls,
+mandatos, aprovações, kill switch e auditoria). Só execute depois de confirmar
+que não há produção usando o módulo. Rode como `gestiaph_owner`, dono das
+tabelas, numa transação. Não há arquivo `down`; o SQL fica aqui:
+
+```sql
+BEGIN;
+DROP TABLE IF EXISTS "gaos_tool_calls" CASCADE;
+DROP TABLE IF EXISTS "gaos_kill_switch_audit" CASCADE;
+DROP TABLE IF EXISTS "gaos_approval_requests" CASCADE;
+DROP TABLE IF EXISTS "gaos_ai_runs" CASCADE;
+DROP TABLE IF EXISTS "gaos_kill_switch" CASCADE;
+DROP TABLE IF EXISTS "gaos_agent_mandates" CASCADE;
+DROP FUNCTION IF EXISTS "tool_calls_append_only"();
+DROP FUNCTION IF EXISTS "kill_switch_audit_append_only"();
+DROP FUNCTION IF EXISTS "gaos_run_transition_allowed"(text, text);
+DROP FUNCTION IF EXISTS "ai_runs_guard_update"();
+DROP FUNCTION IF EXISTS "agent_mandates_guard"();
+DROP FUNCTION IF EXISTS "approval_requests_guard"();
+DROP FUNCTION IF EXISTS "kill_switch_guard"();
+DROP FUNCTION IF EXISTS "gaos_kill_active_runs_global"();
+COMMIT;
+```
+
+Os `DROP TABLE ... CASCADE` levam junto triggers, policies, índices e grants
+das tabelas. O role `gestiaph_platform` não é removido, porque outros objetos
+podem depender dele. Na reversão do PR, também saem a entrada `idx 117` do
+`_journal.json`, o snapshot `0117_snapshot.json` e a linha `0117` desta fila
+(`journal_head` volta para `0116`).
+
+## Reversão da 0118 (M42 usage aggregate)
+
+Só remove a função agregadora; nenhuma tabela é tocada:
+
+```sql
+BEGIN;
+DROP FUNCTION IF EXISTS "gaos_platform_usage"(timestamptz, timestamptz);
+COMMIT;
+```
+
+Na reversão do PR, também saem a entrada `idx 118` do `_journal.json`, o snapshot `0118_snapshot.json` e a linha `0118` desta fila.

@@ -109,6 +109,7 @@ Regras de negócio:
 - RN-8: credencial bancária só em vault. Nenhum segredo ou token de banco no banco de dados da aplicação (G-BANK-MCP).
 - RN-9: sem pagamento saliente (D-7). Fonte: G-BANK-MCP e fora de escopo.
 - RN-10: a ponte M9↔extrato↔M13 (C5) usa o mesmo motor de match; fica bloqueada até G-FISC.
+- RN-11: conciliação por fundo de destino (D24, 2026-12-13): movimento de receita extra concilia contra o lançamento do Fondo de inversión y mejoras (FINV/`inversion`), separado do fundo legal de imprevistos; match que misture FINV com imprevistos/operativo, ou split sem ata de assembleia vinculada, fica em exceção (RN-3) e não fecha o período (RN-5).
 
 ## 5. Modelo de dados
 

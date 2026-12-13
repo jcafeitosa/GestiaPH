@@ -20,6 +20,13 @@ El bootstrap crea `gestiaph_relay` (migración 0091). Solo lee la lista de tenan
 - Con `relay_password`, el proceso del relay usa `RELAY_DATABASE_URL` solo para la lista. El trabajo por tenant sigue con `DATABASE_URL` como `gestiaph_owner`/`gestiaph_app`.
 - Antes de migrar una base ya existente, vuelva a ejecutar el bootstrap (es idempotente): la migración 0091 concede privilegios a `gestiaph_relay`, y el rol debe existir.
 
+## Rol de login de auth (`gestiaph_auth`)
+
+El bootstrap crea `gestiaph_auth` siempre como `NOLOGIN` (migración 0116 le concede privilegios sobre las tablas de Better Auth). Solo queda con `LOGIN` cuando se pasa `auth_password`: `-v auth_password=...` o `POSTGRES_AUTH_PASSWORD` en compose. Sin esa contraseña, ninguna conexión de auth puede autenticarse.
+
+- En una base ya existente, vuelva a ejecutar el bootstrap con `-v auth_password=...` antes de arrancar la API con `AUTH_DATABASE_URL`. Es idempotente.
+- El rol no tiene `BYPASSRLS`, no es superusuario y no hereda privilegios. Sus grants son por columna y solo sobre las tablas de identidad.
+
 ## Reparar una base de dev migrada antes por el superusuario
 
 Síntoma: `permission denied to set role "gestiaph_app"` o `permission denied to grant role "gestiaph_app"` al migrar

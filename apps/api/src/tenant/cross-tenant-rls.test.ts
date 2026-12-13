@@ -422,6 +422,11 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	audit_log_head:
 		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain head for two coproperties; the RLS policy is FORCE and tenant-scoped.",
+	gaos_agent_mandates: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	gaos_ai_runs: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	gaos_approval_requests: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	gaos_kill_switch: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
+	gaos_tool_calls: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
 	payment_intents:
 		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100_payment_intents).",
 	document_access_log:

@@ -9,7 +9,7 @@
 # Init scripts only run on an empty data directory, as in compose.
 #
 # Secrets: gestiaph-db-secrets with keys POSTGRES_PASSWORD, POSTGRES_OWNER_PASSWORD and POSTGRES_API_PASSWORD (created out of band), and
-# POSTGRES_RELAY_PASSWORD (optional, the relay list login).
+# POSTGRES_RELAY_PASSWORD (optional, the relay list login) and POSTGRES_AUTH_PASSWORD (optional, the gestiaph_auth identity login).
 apiVersion: v1
 kind: Service
 metadata:
@@ -93,6 +93,12 @@ spec:
                 secretKeyRef:
                   name: gestiaph-db-secrets
                   key: POSTGRES_API_PASSWORD
+            - name: POSTGRES_AUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestiaph-db-secrets
+                  key: POSTGRES_AUTH_PASSWORD
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

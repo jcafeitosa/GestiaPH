@@ -78,17 +78,20 @@ OWNER_PW="$(openssl rand -hex 24)"
 API_PW="$(openssl rand -hex 24)"
 DB_PW="$(openssl rand -hex 24)"
 RELAY_PW="$(openssl rand -hex 24)"
+AUTH_PW="$(openssl rand -hex 24)"
 
 kubectl -n "$NS" create secret generic gestiaph-db-secrets \
   --from-literal=POSTGRES_PASSWORD="$DB_PW" \
   --from-literal=POSTGRES_OWNER_PASSWORD="$OWNER_PW" \
   --from-literal=POSTGRES_RELAY_PASSWORD="$RELAY_PW" \
-  --from-literal=POSTGRES_API_PASSWORD="$API_PW"
+  --from-literal=POSTGRES_API_PASSWORD="$API_PW" \
+  --from-literal=POSTGRES_AUTH_PASSWORD="$AUTH_PW"
 
 # DATABASE_URL is the runtime login gestiaph_api (P0 G-TENANT). The owner lives only in gestiaph-migrate-secrets,
 # which the migrate Job mounts and the API pod does not.
 kubectl -n "$NS" create secret generic gestiaph-api-secrets \
   --from-literal=DATABASE_URL="postgres://gestiaph_api:${API_PW}@db:5432/gestiaph" \
+  --from-literal=AUTH_DATABASE_URL="postgres://gestiaph_auth:${AUTH_PW}@db:5432/gestiaph" \
   --from-literal=BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
 
 kubectl -n "$NS" create secret generic gestiaph-migrate-secrets \
@@ -96,7 +99,7 @@ kubectl -n "$NS" create secret generic gestiaph-migrate-secrets \
 ```
 
 `up.sh` comprueba que estas claves existan (no solo los Secrets) y se detiene si falta alguna:
-`POSTGRES_PASSWORD`, `POSTGRES_OWNER_PASSWORD`, `POSTGRES_API_PASSWORD` en `gestiaph-db-secrets`; `DATABASE_URL` en
+`POSTGRES_PASSWORD`, `POSTGRES_OWNER_PASSWORD`, `POSTGRES_API_PASSWORD`, `POSTGRES_AUTH_PASSWORD` en `gestiaph-db-secrets`; `DATABASE_URL` y `AUTH_DATABASE_URL` en
 `gestiaph-api-secrets`; y `MIGRATE_DATABASE_URL` en `gestiaph-migrate-secrets`.
 
 Reglas:

@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gestiaph-site-router",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "*.gestiaph.site/*",
+      "zone_name": "gestiaph.site"
+    }
+  ],
+  "vars": {
+    "ACCOUNT_ORIGIN": "https://gestiaph.run"
+  },
+  "r2_buckets": [
+    {
+      "binding": "SITES",
+      "bucket_name": "gestiaph-sites",
+      "preview_bucket_name": "gestiaph-sites-test"
+    }
+  ]
+}

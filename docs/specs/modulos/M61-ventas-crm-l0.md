@@ -137,3 +137,14 @@ C-1 (Crítico): pipeline vazando para outra copropiedad. Resposta: o pipeline é
 | M61-1 | Tabelas de lead, oportunidade e proposta | E6 ext. | D-2 |
 | M61-2 | Pipeline e transições | E6 ext. | M61-1 |
 | M61-3 | Handoff ao onboarding | E6 ext. | M62, M59 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/RN-4 (T-3):** lead é sempre de empresa (administradora ou conjunto prospect) com origem registrada; lead de pessoa física/sem empresa é rejeitado (422) e nenhum dado de residente entra no CRM.
+- [ ] **RN-1 (T-1):** pipeline segue as etapas `new` → `qualified` → `proposal` → `won`/`lost`; transição inválida retorna 409 e toda mudança de etapa registra ator e instante.
+- [ ] **US-2:** `platform_sales`, `platform_operator` e `platform_finance` veem o pipeline agregado por etapa para previsão de receita, sem expor contato completo na listagem (máscara; revelação só com clique registrado, T-5).
+- [ ] **RN-3:** proposta com preço fora da tabela de planos só é gerada/enviada com aprovação de `platform_finance`; preço de tabela não exige aprovação e proposta é versionada, com aceite/recusa do prospect registrados.
+- [ ] **RN-2 (T-2):** ganhar o lead cria o cliente em M59 em estado `provisioning`, dispara M62 e publica `platform.lead.won` via outbox uma única vez; repetir o `won` não duplica conta nem onboarding.
+- [ ] **Cross-role (T-4):** `platform_sales` cria lead, muda etapa e gera proposta; `platform_operator` cria lead e vê pipeline sem mudar etapa; `platform_finance` aprova preço sem operar o pipeline; cliente/prospect só aceita ou recusa a própria proposta e qualquer papel de tenant no endpoint comercial recebe 403.
+- [ ] **RLS regra C:** tabelas `platform_lead`/`platform_opportunity`/`platform_proposal` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`) no escopo `platform_id`; pipeline não contém dado de tenant e contato comercial fica criptografado em repouso, com base legal Ley 1581 e opt-out respeitado.
+- [ ] **Seed demo es-CO:** administradoras fictícias colombianas em cada etapa do pipeline, proposta versionada com preço de tabela e outra aguardando aprovação de finanças, contato comercial fictício mascarado e usuários `platform_sales`/`platform_operator`/`platform_finance` com textos em es-CO.

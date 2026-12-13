@@ -47,13 +47,20 @@ contratos `packages/contracts` (Zod), PostgreSQL, Redis, MQTT. Marca única: **G
   inclui matriz por parte (interesses, direitos, deveres, o que vê/decide/paga/
   contesta); nenhuma parte é externa ao desenho. Spec sem matriz de partes não
   está pronta (template em `docs/specs/modulos/README.md` §3).
-- **Decisões D6/D19/D20/D21 (Julio, 2026-12-12):** D6 WhatsApp só via Baileys
-  não oficial, nunca API oficial/BSP; D19 check-points QR padrão + NFC, leitura
-  só pelo app da plataforma; D20 só pagamentos do condomínio acontecem no app —
-  serviço de terceiro nunca é pago pelo app (só dados de pagamento do trabalhador,
-  comprovante e confirmação); D21 SAC é o canal único residente↔condomínio e
-  condomínio↔administradora, todo contato iniciado pelo condomínio gera registro
-  no SAC e voz é transcrita com áudio vinculado. Registro:
+- **Decisões D6/D19/D20/D21 (Julio, 2026-12-12) e D22–D25 (Julio, 2026-12-13):**
+  D6 WhatsApp só via Baileys não oficial, nunca API oficial/BSP; D19 check-points
+  QR padrão + NFC, leitura só pelo app da plataforma; D20 só pagamentos do
+  condomínio acontecem no app — serviço de terceiro nunca é pago pelo app (só
+  dados de pagamento do trabalhador, comprovante e confirmação); D21 SAC é o canal
+  único residente↔condomínio e condomínio↔administradora, todo contato iniciado
+  pelo condomínio gera registro no SAC e voz é transcrita com áudio vinculado;
+  D22 comissão de insumo só fatura declarada plataforma→fornecedor (declarada ao
+  consejo), nunca retenção/split sobre pagamento/CxP do condomínio, 0% sobre
+  contrato recorrente, faixa 2–5% a testar (D-MKT-1 aberta); D23 comissão nunca
+  sobre serviço ao residente, só a fatia B2B declarada da D22 (classe residente:
+  lead fee/assinatura fora do app); D24 receita extra 100% do líquido ao Fondo de
+  inversión y mejoras (separado do fundo legal), divisão só com ata de assembleia;
+  D25 ocupação é módulo novo M79 (não expandir M1+M18). Registro:
   [docs/product/decisoes.md](docs/product/decisoes.md) e
   [índice de módulos](docs/modulos/README.md).
 - **Seed de demonstração:** PR que cria ou altera tabela, tela ou fluxo de um
