@@ -1,4 +1,4 @@
-import { Activity, Headset, LifeBuoy, Receipt, Rocket, TrendingUp, Users } from "lucide-react";
+import { Activity, Headset, LifeBuoy, Receipt, Rocket, ShieldCheck, TrendingUp, Users } from "lucide-react";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
 import type { FeatureRoute } from "../types.ts";
 import { PLATAFORMA_AREAS } from "./areas.ts";
@@ -88,9 +88,21 @@ export const routes: FeatureRoute[] = [
       order: 7,
     },
   },
+  {
+    path: "/plataforma/cumplimiento",
+    load: () => import("./pages/CumplimientoPage.tsx"),
+    access: "app",
+    nav: {
+      group: "plataforma",
+      label: plataformaEs.cumplimiento.title,
+      icon: ShieldCheck,
+      roles: ["platform_compliance"],
+      order: 8,
+    },
+  },
   // Remaining platform areas: shells until their module is connected. Areas with a
   // real page above (clientes, facturacion, ventas, provisionamiento, operaciones,
-  // soporte) are not duplicated here.
+  // soporte, cumplimiento) are not duplicated here.
   ...PLATAFORMA_AREAS.map((area, index) => ({
     path: area.path,
     load: () => import("./pages/PlataformaAreaPage.tsx"),
@@ -100,7 +112,7 @@ export const routes: FeatureRoute[] = [
       label: area.label,
       icon: area.icon,
       roles: area.roles,
-      order: index + 8,
+      order: index + 9,
     },
   })),
 ];

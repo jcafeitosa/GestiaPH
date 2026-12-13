@@ -68,7 +68,7 @@ Estado dos gates conforme o registro canônico `docs/programa/gates/decisoes-aut
 
 **Código atual:** existe só a fatia núcleo de M53 (§16), em `apps/api/src/modules/fraud`. Os controles de §4 fora dela (kill switch, alertas, painel, agregados, cruzamentos por agente) não existem. Ver seção 9.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 ### 3.1 Matriz (planejada)
 
@@ -113,6 +113,18 @@ Agentes com cargo, função, supervisor humano e mesmas regras e permissões de 
 | `agente-cruzamento-gobierno` | `admin_ph` de leitura (planejado) | assembleias, cobranças, cotas, prestação de contas (tenant) | alerta do tenant | abrir alerta | bloqueio de emissão de cobrança sem ata (RN-9) | sanção; destituição; convocatória |
 | `agente-cruzamento-rh` | `supervisor` (planejado) | folha, contrato, registro de atividade (tenant; sem biometria) | alerta do tenant | abrir alerta | — | qualquer ação sobre pessoa |
 | `agente-conocimiento` | `auditor` (planejado) | global (tipologias, regras, casos, agregados); tenant apenas da sessão | proposta ao global; nada publicado | consultar; propor | publicação (D-KB-1, D-KB-2) | publicar caso público; escrita no global |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | cota protegida de fraude | ver resultado de controle publicado | denunciar com boa-fé | publicado | assembleia | cota (D20) | PQRS/SAC |
+| Admin_ph | operar sem suspeita | dupla aprovação, holds com motivo | segregação: cadastro de fornecedor ≠ pagamento | alertas do conjunto | executar com dupla aprovação | — | via consejo |
+| Consejo | fiscalização antifraude | ver holds e cruzamentos agregados | declarar conflito (M34) | agregado e holds | liberar hold relevante | — | apontar controle burlado |
+| Administradora | carteira sem fraude sistêmica | agregado por conjunto | não misturar dado entre conjuntos | portfólio agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Colaborador/proveedor sinalizado | devido processo | ser ouvido antes de sanção | cooperar com auditoria | próprio caso | responder | — | contestação; nenhuma sanção automática |
+| Agente de monitoramento | cruzar fonte com módulo dono | alertar e propor hold | nunca debitar/sancionar sozinho | fonte atribuída | alertar humano | — | humano decide |
+| Plataforma (GestiaPH) | enforcement ligado com tela e seed | — | FORCE RLS; log sem PII desnecessária | métricas de fraude | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

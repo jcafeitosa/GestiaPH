@@ -3476,3 +3476,199 @@ export const timeEntries = pgTable(
     }),
   ],
 ).enableRLS();
+
+// M13 fiscal (DIAN manual provider). Numbering ranges and consumed consecutives are per issuer and per
+// coproperty (RLS). A consecutive is consumed once (unique), and a rejected one stays as "anulada" with
+// the DIAN reason, so a corrected invoice takes the next number (review-findings #531-#534, decision #534).
+export const fiscalNumberingRange = pgTable(
+  "fiscal_numbering_range",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    issuerNit: text("issuer_nit").notNull(),
+    prefix: text("prefix").notNull(),
+    rangeFrom: bigint("range_from", { mode: "bigint" }).notNull(),
+    rangeTo: bigint("range_to", { mode: "bigint" }).notNull(),
+    validUntil: date("valid_until").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fiscal_numbering_range_unique").on(t.copropertyId, t.issuerNit, t.prefix, t.rangeFrom),
+    check("fiscal_numbering_range_bounds_check", sql`${t.rangeFrom} >= 1 AND ${t.rangeTo} >= ${t.rangeFrom}`),
+    copropertyIsolation("fiscal_numbering_range_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const fiscalEmissionNumber = pgTable(
+  "fiscal_emission_number",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    issuerNit: text("issuer_nit").notNull(),
+    prefix: text("prefix").notNull(),
+    consecutive: bigint("consecutive", { mode: "bigint" }).notNull(),
+    state: text("state").notNull(),
+    cufe: text("cufe"),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // #532: a prefix and consecutive are consumed once per issuer. #533: the key includes coproperty_id.
+    unique("fiscal_emission_number_unique").on(t.copropertyId, t.issuerNit, t.prefix, t.consecutive),
+    check("fiscal_emission_number_state_check", sql`${t.state} in ('registrada','anulada')`),
+    check(
+      "fiscal_emission_number_reason_check",
+      sql`(${t.state} = 'anulada') = (${t.reason} is not null)`,
+    ),
+    copropertyIsolation("fiscal_emission_number_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M18 Mudanzas (PR 1, move core). Spec docs/specs/modulos/M18-mudanzas-censos.md §5.
+// move_policy: one row per coproperty. A NULL limit means that rule is off; no legal default lives in code (C-3).
+// [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] values for quota, lead time and blackout are set by the administration.
+export const movePolicy = pgTable(
+  "move_policy",
+  {
+    copropertyId: uuid("coproperty_id")
+      .primaryKey()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    maxMovesPerDay: integer("max_moves_per_day"),
+    // Minutes after 00:00 in America/Bogota. Both NULL (off) or both set with start < end.
+    allowedStartMinute: integer("allowed_start_minute"),
+    allowedEndMinute: integer("allowed_end_minute"),
+    blackoutDates: date("blackout_dates").array(),
+    leadTimeDays: integer("lead_time_days"),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("move_policy_max_moves_check", sql`${t.maxMovesPerDay} is null or ${t.maxMovesPerDay} > 0`),
+    check("move_policy_lead_time_check", sql`${t.leadTimeDays} is null or ${t.leadTimeDays} >= 0`),
+    check(
+      "move_policy_hours_check",
+      sql`(${t.allowedStartMinute} is null and ${t.allowedEndMinute} is null) or (${t.allowedStartMinute} is not null and ${t.allowedEndMinute} is not null and ${t.allowedStartMinute} >= 0 and ${t.allowedEndMinute} <= 1440 and ${t.allowedStartMinute} < ${t.allowedEndMinute})`,
+    ),
+    copropertyIsolation("move_policy_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// move_request: one solicitud of entry or exit for one unit. The clear plate is never stored: only an HMAC (vehicle_plate_hash).
+// token_hash is the SHA-256 of the gate QR token, shown once at approval. client_event_id makes creation idempotent per coproperty.
+export const moveRequest = pgTable(
+  "move_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    unitId: uuid("unit_id").notNull(),
+    direction: text("direction").notNull(),
+    status: text("status").notNull().default("requested"),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    windowEnd: timestamp("window_end", { withTimezone: true }).notNull(),
+    companyName: text("company_name").notNull(),
+    vehiclePlateHash: text("vehicle_plate_hash"),
+    requestedBy: text("requested_by").notNull(),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionReason: text("decision_reason"),
+    tokenHash: text("token_hash"),
+    clientEventId: text("client_event_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "move_request_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    check("move_request_direction_check", sql`${t.direction} in ('in', 'out')`),
+    check(
+      "move_request_status_check",
+      sql`${t.status} in ('requested', 'approved', 'rejected', 'scheduled', 'in_progress', 'completed', 'cancelled')`,
+    ),
+    check("move_request_window_check", sql`${t.windowEnd} > ${t.windowStart}`),
+    unique("move_request_client_event_unique").on(t.copropertyId, t.clientEventId),
+    unique("move_request_token_hash_unique").on(t.tokenHash),
+    index("move_request_window_idx").on(t.copropertyId, t.windowStart),
+    copropertyIsolation("move_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M19 IA (PR 1): per-tenant daily token budget, append-only run ledger and tool-call log.
+// The ledger stores ids, token counts and hashes only: never a prompt, a reply or resident text (spec M19 RN-11).
+// A missing budget row or a NULL limit means no AI calls (fail closed). Append-only triggers are in the migration
+// (drizzle does not model triggers): UPDATE and DELETE on ai_run and ai_tool_call raise an error (spec T-13).
+export const aiBudget = pgTable(
+  "ai_budget",
+  {
+    copropertyId: uuid("coproperty_id").primaryKey(),
+    dailyTokenLimit: integer("daily_token_limit"),
+    // Own budget of the fraud_risk_assessment purpose (M19 decision support). NULL means no such calls (fail closed).
+    fraudRiskDailyTokenLimit: integer("fraud_risk_daily_token_limit"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("ai_budget_limit_check", sql`${t.dailyTokenLimit} is null or ${t.dailyTokenLimit} >= 0`),
+    check(
+      "ai_budget_fraud_risk_limit_check",
+      sql`${t.fraudRiskDailyTokenLimit} is null or ${t.fraudRiskDailyTokenLimit} >= 0`,
+    ),
+    copropertyIsolation("ai_budget_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const aiRun = pgTable(
+  "ai_run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    purpose: text("purpose").notNull(),
+    modelId: text("model_id").notNull(),
+    status: text("status").notNull(),
+    promptTokens: integer("prompt_tokens").notNull(),
+    completionTokens: integer("completion_tokens").notNull(),
+    inputHash: char("input_hash", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("ai_run_coproperty_id_unique").on(t.copropertyId, t.id),
+    index("ai_run_coproperty_created_idx").on(t.copropertyId, t.createdAt),
+    check(
+      "ai_run_purpose_check",
+      sql`${t.purpose} in ('reply', 'classify', 'summarize', 'portero', 'fraud_risk_assessment')`,
+    ),
+    check("ai_run_status_check", sql`${t.status} in ('completed', 'failed')`),
+    check("ai_run_tokens_check", sql`${t.promptTokens} >= 0 and ${t.completionTokens} >= 0`),
+    copropertyIsolation("ai_run_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const aiToolCall = pgTable(
+  "ai_tool_call",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    aiRunId: uuid("ai_run_id").notNull(),
+    toolName: text("tool_name").notNull(),
+    status: text("status").notNull(),
+    argumentHash: char("argument_hash", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("ai_tool_call_run_idx").on(t.copropertyId, t.aiRunId),
+    foreignKey({
+      name: "ai_tool_call_run_fk",
+      columns: [t.copropertyId, t.aiRunId],
+      foreignColumns: [aiRun.copropertyId, aiRun.id],
+    }),
+    check("ai_tool_call_status_check", sql`${t.status} in ('ok', 'denied', 'error')`),
+    copropertyIsolation("ai_tool_call_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

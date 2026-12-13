@@ -446,6 +446,10 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
 	fraud_council_consumption:
 		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
+	fiscal_numbering_range:
+		"covered by fiscal-db.test.ts (M13 review-findings #531-#533): seeds two coproperties and asserts cross-tenant isolation and the insert check (RLS FORCE).",
+	fiscal_emission_number:
+		"covered by fiscal-db.test.ts (M13 review-findings #531-#534): seeds two coproperties, asserts that a consecutive is consumed once and that tenant B neither reads nor writes tenant A rows (RLS FORCE).",
 	fraud_hold:
 		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
 	bid_opening_index:
@@ -462,6 +466,12 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
 	platform_support_session:
 		"covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
+	ai_budget:
+		"not seeded here. Referenced by modules/ai/ai-rls.test.ts and decision-support-rls.test.ts, not verified here.",
+	ai_run:
+		"not seeded here. Referenced by modules/ai/ai-rls.test.ts and decision-support-rls.test.ts, not verified here.",
+	ai_tool_call:
+		"not seeded here. Referenced by modules/ai/ai-rls.test.ts, not verified here.",
 };
 
 /** Error text from a rejected insert: drizzle may wrap the pg error, so check the message and the cause. */

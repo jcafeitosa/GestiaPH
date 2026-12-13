@@ -57,7 +57,7 @@ Shell: não atribuído em `catalogo-modulos.md`; ver D-1.
 
 Gates próprios de M49: nenhum. Catálogo sem gate (conflito de fonte registrado em D-12).
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `Role` em `apps/api/src/auth/roles.ts` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de concesiones. A operadora é ator externo sem login no núcleo (D-11).
 
@@ -75,6 +75,17 @@ Papéis reais: `Role` em `apps/api/src/auth/roles.ts` (`admin_ph`, `director`, `
 
 Regra de segregação: quem carrega relatório (admin_ph, director) não aprova; quem aprova liquidação é o accountant. Nenhum papel carrega e aprova o mesmo relatório (RN-4; T-4).
 Nota: `director` = director de administradora. `platform_operator` não lê dados de tenant.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | minimarket/lavanderia/vending no conjunto | usar o serviço, ver preço e termos | pagar o operadora fora do app (D20) | catálogo e preços | comprar | paga a operadora por fora; registra comprovante se exigido | denúncia/SAC |
+| Operadora terceira | ponto rentável e contrato claro | operar no espaço concedido, relatório de vendas | canon/percentual, vigência, remoção ao fim | próprias vendas | operar | canon ao conjunto (Fondo de inversión y mejoras) | via contrato/SAC |
+| Admin_ph | concessão controlada | carga manual/adaptador de vendas, liquidação mensal | documento em M16; espaço ligado a M23 | contrato e liquidação | liquidar | — | via consejo |
+| Consejo | receita extra transparente | aprovar concessão e destino da receita | exclusividade só em acta | relatório de vendas agregado | aprovar concessão | — | apontar venda subdeclarada |
+| Administradora | padrão de concessão da carteira | agregado | capacitar liquidação | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | receita sem intermediar venda ao residente | — | sem retenção sobre venda de terceiro (D20) | métricas de concessão | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

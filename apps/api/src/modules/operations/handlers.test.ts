@@ -14,7 +14,8 @@ import {
 } from "../../tenant/dev-store.ts";
 import { Role } from "../../auth/roles.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { listReservations, resetOperationsFixtures, SEED_UNITS } from "./store.ts";
+import { listReservations } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts";
 
 beforeEach(() => {
