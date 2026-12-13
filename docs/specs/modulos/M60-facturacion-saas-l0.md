@@ -148,3 +148,15 @@ C-1 (Crítico): fatura de um cliente aparecer no painel de outro. Resposta: a fa
 | M60-2 | Emissão com idempotência e imutabilidade | E4 ext. | M60-1, D-4 |
 | M60-3 | Nota de crédito com dupla aprovação | E4 ext. | M60-2 |
 | M60-4 | MRR agregado | E4 ext. | G-TENANT |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1:** `platform_finance` emite a fatura mensal da assinatura por cliente/período com linhas, subtotal, imposto e total em centavos inteiros; período já faturado retorna 409 e a emissão publica `platform.invoice.issued` via outbox.
+- [ ] **RN-1 (T-1):** fatura emitida é imutável — alterar retorna 409; correção é nota de crédito com dupla aprovação (`platform_finance` emite, `platform_compliance` aprova) mais nova fatura, nunca edição da original.
+- [ ] **RN-2 (T-5):** cada fatura carrega `country_code` e moeda do pacote (COP nesta fase), soma das linhas igual ao total (divergência é rejeitada) e documento fiscal/`fe_cufe` quando aplicável, com retenção conforme a regra fiscal vigente.
+- [ ] **RN-3 (T-2):** POST de fatura e de nota de crédito exigem `Idempotency-Key` por período; repetir a mesma chave não emite segunda fatura nem segundo crédito.
+- [ ] **US-2:** MRR por plano e por país é agregado honesto das assinaturas ativas do período, sem dupla cobrança nem fatura de cliente em `provisioning`/suspenso fora da regra de M59/M62.
+- [ ] **Cross-role (T-4):** só `platform_finance` emite; `platform_operator` lê fatura/MRR mas recebe 403 ao emitir; `platform_compliance` lê documentos e aprova crédito sem emitir; cliente (administradora/conjunto autogestionado) vê só a fatura e os documentos da própria conta.
+- [ ] **RLS regra C:** tabelas `platform_subscription`/`platform_invoice`/`platform_payment`/`platform_credit_note` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`) no escopo `platform_id`; fatura de um cliente nunca aparece para outro e `provider_ref` não carrega dado de cartão.
+- [ ] **Seed demo es-CO:** clientes fictícios colombianos com assinatura ativa, fatura emitida em COP com linhas e imposto, nota de crédito aprovada em dupla e pagamento registrado, usuários `platform_finance`/`platform_operator`/`platform_compliance` e textos ao cliente em es-CO.
+- [ ] **Verificação D20 (RN-4/T-3):** o L0 cobra só a assinatura GestiaPH da administradora/conjunto; pagamento de cota de residente é rejeitado pela API L0 e fica no contexto da copropiedad (M8/M9) — residente nunca paga ao L0 nem tem dado de pagamento exposto aqui.

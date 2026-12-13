@@ -18,7 +18,7 @@ Este ADR complementa o ADR-026 (runtime do fork e paridade, PRs #113 e #120) e f
 
 ### 1. Fronteira de dados
 - **Opções:** (a) fork lê o banco da plataforma; (b) réplica de leitura; (c) só API e MCP públicos de `apps/api`.
-- **Proposta:** (c). O fork só chama a API pública e o MCP. O banco do fork guarda só estado de agente: uma instância de banco por organização, e `org_id` mantido em toda tabela como defesa em profundidade (as duas coisas não se contradizem: a instância isola, o `org_id` protege contra erro de roteamento). Cache de dado PH é efêmero, com TTL. O banco do fork fica fora do RLS e da retenção da plataforma, então precisa de política própria de retenção e de direitos do titular.
+- **Proposta:** (c). O fork só chama a API pública e o MCP. O banco do fork guarda só estado de agente: uma instância de banco por organização, e `org_id` mantido em toda tabela como defesa em profundidade (as duas coisas não se contradizem: a instância isola, o `org_id` protege contra erro de roteamento). Cache de dado PH é efêmero, com TTL. O banco do fork fica fora do RLS e da retenção da plataforma, então precisa de política própria de retenção e de direitos do titular. A Emenda de 2026-12-13 do ADR-026 mantém esta fronteira e admite o SQLite local segregado do desktop, sem cópia de dado PH de tenant.
 
 ### 2. SSO com Better Auth
 - **Opções:** cookie compartilhado; token exchange; OIDC completo.

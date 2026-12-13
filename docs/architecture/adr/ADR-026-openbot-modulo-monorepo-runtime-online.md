@@ -2,7 +2,7 @@
 title: ADR-026 — Runtime de agente do fork OpenBot como serviço isolado e atualizável; integração à plataforma só por API, SSO e eventos
 status: accepted
 decision_date: 2026-12-10
-amended_date: 2026-12-10
+amended_date: 2026-12-13
 decided_by: coordenador (CEO delegado), por instrução de Julio Cezar
 amends: ADR-021 (itens 1, 2, 5 e 6); ADR-014 (exclusão do OpenBot no produto); ADR-015 (plugin segue válido para clientes externos)
 depends_on: ADR-001 (RLS), ADR-013 (Agent OS), ADR-016 (MCP/A2A), ADR-020 (NATS/JetStream), ADR-023 (Computer Use)
@@ -79,7 +79,7 @@ Regras:
 - Estado próprio do agente (conversas, memória, workspaces, histórico de ferramentas) fica no armazenamento do runtime, separado por `organization_id` e por usuário.
 - Dado de negócio da organização (unidades, pagos, PQRS, cartera) não é copiado para o runtime. Quando o agente precisa dele, pede pela API, com o token do usuário e o escopo do agente.
 - Registro de agentes (`AgentRegistration`), delegações e trilha de auditoria entre agentes ficam na plataforma, com RLS, porque são dado de governança da organização (M64 §5).
-- Cache local no desktop, se existir, é cifrado, limitado à sessão e apagado ao sair. Não é réplica do estado nem base de sincronização: o estado lógico vive na plataforma e no runtime e é acessado via API e eventos (decisão 1).
+- Cache local no desktop, se existir, é cifrado, limitado à sessão e apagado ao sair. Não é réplica do estado nem base de sincronização: o estado lógico vive na plataforma e no runtime e é acessado via API e eventos (decisão 1). Exceção: o SQLite local do desktop, regido pela Emenda de 2026-12-13, não é cache de sessão; sua retenção ao sair é pendência dessa emenda.
 
 ### 7. Acesso ao host, rede e política
 
@@ -116,11 +116,40 @@ Regras:
 - Item 5 (autenticação GestiaPH): mantido e reforçado (decisão 5).
 - Item 6 (escopo): paridade completa com o fork (decisão 8). Computer Use segue ADR-023. A exclusão de marketplace, conectores e remote desktop fica revogada.
 
+## Emenda de 2026-12-13: armazenamento local do desktop
+
+Decisão do dono do produto, registrada em 2026-12-13. Esta emenda supera, no que trata do app desktop:
+
+- o esclarecimento de 2026-12-11 da decisão 1, na parte que diz que o desktop não mantém cópia própria do estado e que o único armazenamento local admitido é o cache de sessão;
+- a regra da decisão 6 de cache local "limitado à sessão e apagado ao sair", que não vale para o armazenamento descrito abaixo;
+- no que toca ao desktop, a regra "Estado próprio do agente … fica no armazenamento do runtime" (seção de estado do agente). Até a pendência de relação abaixo ser decidida, para o desktop vale a regra 1 desta emenda; para o runtime, a regra anterior segue.
+
+Regras:
+
+1. O app desktop é o fork OpenBot rebrandado como GestiaPH. Mantém o SQLite original do fork, em disco local, para o estado dos agentes.
+2. O SQLite local é segregado por `organization_id` e por usuário: cada par organização e usuário tem a sua base. O app não abre base de outra organização ou de outro usuário e não lê dado de uma para outra.
+3. Dados da plataforma PH (contas, conversas e dados de negócio de tenant) entram no desktop só por API autenticada, lidos na hora com o token do usuário e o escopo da organização. Nenhuma cópia de dado PH de tenant é gravada no SQLite local.
+4. Continua valendo: o runtime não se conecta ao Postgres da plataforma (decisão 6).
+5. Esta emenda não cria sincronização entre o SQLite local e a plataforma. Qualquer desenho de sincronização exige nova emenda.
+
+Relação com outras decisões:
+
+- ADR-032 §1 (fronteira de dados) propõe uma instância de banco por organização para o runtime, no servidor. A base do desktop é outra coisa: uma por par organização e usuário, em disco local. As duas coexistem; nenhuma substitui a outra, e a instância do runtime não é copiada para o desktop.
+- ADR-036 (modelo de confiança e parâmetros de tenant): o SQLite local fica fora do RLS da plataforma. O isolamento por organização e usuário dele é responsabilidade do app, não do banco da plataforma.
+
+Pendências que esta emenda não decide, para o dono do produto e para a spec do desktop:
+
+- cifragem em repouso do SQLite local (a decisão 6 exigia cifragem do cache);
+- retenção e apagamento do SQLite local ao sair, ao trocar de organização e ao remover a conta;
+- relação entre o SQLite local e o estado do runtime, inclusive se runtime e desktop leem a mesma base.
+
+Consequência: o desktop passa a ter três armazenamentos (runtime, plataforma e SQLite local). A matriz de paridade de M64 §16 segue a decisão 1: uma linha só está pronta com página nativa em `apps/web`.
+
 ## Consequências
 
 - O monorepo passa a conter código de terceiros com licença restritiva. Isso precisa de registro no `NOTICE` do repositório e de decisão jurídica antes de qualquer distribuição comercial. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - Paridade total com o fork exige manter os modos de maior risco como política configurável, e não como remoção. Isso aumenta a superfície de controle que precisa de teste (M64 §13).
-- Dois armazenamentos: o do runtime e o da plataforma. Sincronização entre eles só por API e eventos, nunca por acesso direto.
+- Três armazenamentos: o do runtime, o da plataforma e o SQLite local do desktop (Emenda de 2026-12-13). Sincronização entre runtime e plataforma só por API e eventos, nunca por acesso direto. O SQLite local não é sincronizado com nenhum dos dois.
 - Atualizações do fork custam uma rodada de testes de contrato. Em troca, a plataforma não é afetada por mudanças do upstream sem passar pela CI.
 - M64 passa a ser o contrato de barramento e identidade deste runtime.
 
