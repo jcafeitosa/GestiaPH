@@ -269,6 +269,19 @@ Itens fora do sistema GestiaPH. Não são recorte de fase deste módulo.
 - Brasil (`BR`) fora do sistema (D-O1): nenhuma regra, integração, dado ou campo brasileiro. Dono: CEO. Estado: `aceita` (D-7).
 - Parecer jurídico sobre coeficiente (tolerância, unidade de coeficiente zero, efeito no voto): não é produto de software; respondido pelo asesor CO. Dono: asesor CO. Estado: `provisório, confirmar con asesor legal` (D-2; D-M1-1 a D-M1-4).
 
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-1): usuário da copropiedad A não lê nem grava `unit`/`person`/`coefficient_*` de B; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas.
+- [ ] Cross-role 403 (T-4): residente recebe 403 `forbidden_role` em `POST /v1/units` e porteria em criar/editar unidade; só `admin_ph`/`director` escrevem (US-1).
+- [ ] US-1/RN-1/T-6: `unit_code` duplicado na mesma copropiedad retorna 409; o mesmo código em outra copropiedad é aceito.
+- [ ] US-3/RN-2/T-2,T-9,T-11: publish com soma de coeficientes ≠100% (incl. 99,999999) retorna 422 e não grava draft; soma exata publica.
+- [ ] RN-3/T-5: nova versão de coeficiente não altera valores da versão anterior (imutável para actas de M10; RN-8/T-15 expõe `version_id` vigente).
+- [ ] US-2/RN-5/T-3: import CSV/Excel com uma linha inválida é atômico — nenhuma linha gravada e relatório de erros por linha em es-CO.
+- [ ] US-4/US-5/RN-4/T-7,T-13: copropietario lê só a própria unidad e seu coeficiente; residente não conta como titular nem autoriza visitas/vota.
+- [ ] US-6/RN-6/T-14: administradora com N copropiedades `ACTIVE` acessa cada uma por `X-Coproperty-Id` e recebe 403 `forbiddenCoproperty` sem vínculo; RN-7/T-15: toda escrita grava auditoria com ator e versão anterior.
+- [ ] Seed demo es-CO: «Conjunto Residencial Los Arrayanes» (Bogotá) com torres A/B, unidades `A-101`…`B-502`, parqueaderos/depósitos, coeficientes somando 100%, copropietario e residente distintos na mesma unidad e uma segunda copropiedad para o teste cross-tenant.
+- [ ] docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código; contestação de coeficiente só via SAC/PQRS (D21), sem canal paralelo de correção.
+
 ## 15. Backlog (IDs `M1-<n>`)
 
 | ID | Item | Épica | Dependência de gate | Depende de |

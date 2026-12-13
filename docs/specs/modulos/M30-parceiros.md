@@ -29,6 +29,7 @@ Entra (planejado):
 
 Não entra nesta spec:
 - Revenue share (Capa C): depende de D-2 e D-3 (criterio fiscal do CFO).
+- Cobrança/checkout do parceiro ou do residente pela oferta no app (D20): fee/cota convenida do parceiro é faturado fora do app, sem retenção da cota; o residente paga o parceiro fora do app.
 - Banner home antes de adoção de 60 % (meta CMO, salvo waiver registrado; D-4).
 - Patrocínio pago e publicidade de terceiros (M29, G-ADS).
 - Redes programáticas e ad server (vedadas pelo [cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md) Rodada 4; D-11).
@@ -44,7 +45,7 @@ Público: P-RES lê somente o catálogo aprovado do próprio `coproperty_id`; P-
 | G-ADS | `abierto` (l.68) | banner patrocinado, M29, patrocínio pago | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
 | G-LEGAL-MKT | `abierto` (regra D-O3 3; conflito C-2 com cluster l.27 `en progreso`) | copy de cupom, patrocínio rotulado, dados de menores, opt-in Habeas Data | [cluster](../../archive/2026-12/programa/gates/cluster-comercial-marketplace-ads-media.md) |
 | G-LEGAL-OPS | `abierto` (l.43) | contrato-tipo de listing | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
-| G-LEGAL-MSA | `abierto` (l.28) | cobrança de cota convenida e revenue share (anexo ao MSA) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-LEGAL-MSA | `abierto` (l.28) | faturamento externo de fee/cota convenida do parceiro (D20, sem checkout no app nem retenção da cota) e revenue share (anexo ao MSA) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
 | G-TENANT | `abierto` (regra D-O3 3; conflito C-1 com critico l.25 `en progreso`) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | Identidade do ID M30 | conflito (D-1) | planejamento de épica E6 | [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) l.67 × l.283 |
 | Pré-requisito M24 Capa B | identidade de M24 em aberto (D-7) | G-MARKETPLACE (critério "M24 Capa B") | [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.147 |
@@ -66,7 +67,7 @@ Papéis reais (verificados): `admin_ph`, `residente`, `copropietario` em `apps/a
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
 | Residente | cupom/oferta útil e verdadeira | catálogo aprovado do próprio conjunto, resgatar, denunciar | termos do cupom | só aprovado vigente | resgatar | paga o parceiro fora do app (D20) | denúncia/SAC |
-| Parceiro | clientes do conjunto | propor ficha, renovar com nova aprovação | termos claros, vigência, sem público menor de idade | própria ficha | propor/renovar | cota convenida declarada se houver (D20) | moderação via SAC |
+| Parceiro | clientes do conjunto | propor ficha, renovar com nova aprovação | termos claros, vigência, sem público menor de idade | própria ficha | propor/renovar | fee/cota convenida faturado fora do app se houver, sem retenção da cota do residente (D20) | moderação via SAC |
 | Admin_ph | catálogo moderado | aprovar/rejeitar/suspender com registro e motivo | decisão registrada; expiração automática | fila e histórico | moderação | — | — |
 | Consejo | benefício ao conjunto comprovável | aprovar exclusividade/monto alto (D-6) | política de parceiros | relatório de adoção | exclusividade | — | apontar oferta inadequada |
 | Administradora | padrão de parceiros da carteira | agregado | capacitar moderação | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
@@ -136,7 +137,7 @@ Planejados (nenhum emitido hoje):
 - `partner.listing.submitted`, `partner.listing.approved`, `partner.listing.rejected`, `partner.listing.suspended`, `partner.listing.expired`.
 - `partner.banner.flag_changed` (quando adoção cruza 60 % ou há waiver).
 
-Consumidores planejados: M6 (aviso de nova oferta, toggle `off` por padrão), M25 (queixa vinculada), M29 (publicação paga, G-ADS), M8 (cobrança de cota convenida, se houver).
+Consumidores planejados: M6 (aviso de nova oferta, toggle `off` por padrão), M25 (queixa vinculada), M29 (publicação com fee faturado fora do app, D20; G-ADS), registro do fee/cota convenida para faturamento externo (nunca cobrança/checkout no app nem retenção da cota via M8).
 
 ## 8. Requisitos não funcionais
 
@@ -153,7 +154,7 @@ Separação Colômbia vs reaproveitável:
 | Moderação e consejo | exigência de consejo por monto e exclusividade em `jurisdiction_rule` (`[PENDENTE-ASESOR]`, Q-1) | `partner_moderation_decision` e fluxo de decisão |
 | Dados pessoais | Ley 1581 de 2012 para contato de parceiro e de residente (`[PENDENTE-ASESOR]`, Q-2) | campos com `consent_version` e `consent_at` |
 | Publicidade | rótulo "Patrocinado" e textos proibidos (G-LEGAL-MKT) | campo `disclosure_label` vindo de dado |
-| Pagamento e cota | Wompi COP para cobrança de M29 (ADR-002) | adaptador por país (ver [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md)) |
+| Pagamento e cota | fee do parceiro faturado fora do app (D20), sem retenção da cota do residente | registro do fee devido; nenhum checkout de parceiro/residente pela oferta no app |
 | Moeda e fuso | COP, `America/Bogota` | `currency_code`, `timezone` do pacote |
 | Revenue share | fora desta spec (D-2, D-3) | — |
 
@@ -285,5 +286,16 @@ Ordem de dependência. Sem épica definida até D-1.
 - M30-2: modelo `partner_listing`, `partner_moderation_decision`, `partner_coupon` com RLS e `country_code`. Gate: G-TENANT, G-MARKETPLACE. Dependência: D-10.
 - M30-3: fluxo de moderação admin PH com histórico, expiração e suspensão. Gate: G-MARKETPLACE. Dependência: Q-5.
 - M30-4: catálogo residente com filtro por `coproperty_id`. Gate: G-MARKETPLACE, G-TENANT.
-- M30-5: integração M29 (publicação paga antes de publicar). Gate: G-ADS. Dependência: D-8, D-3.
+- M30-5: integração M29 (publicação com fee faturado fora do app, D20, sem checkout nem retenção da cota). Gate: G-ADS. Dependência: D-8, D-3.
 - M30-6: flag de banner home por adoção (D-4). Depende de métrica de adoção (CMO).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite só com evidência automatizada dos itens abaixo e gates G-MARKETPLACE/G-ADS/G-LEGAL-MKT aplicáveis; revenue share Capa C continua fora até D-2/D-3.
+
+- **US/RN/T sob medida:** US-1+RN-1/RN-2/T-2/T-5 (ficha nasce `pendiente` fora do catálogo; aprovar/rejeitar/pedir mudanças gera `partner_moderation_decision` com autor/data e rejeição sem `reason` → 422; histórico exportável); US-2+RN-3/T-3 (residente vê só `aprobado` dentro de `valid_from`–`valid_to`; ao atingir `valid_to` em `America/Bogota` vira `vencido` e some sem ação manual); US-3+RN-4/T-10 (abas Activos/Pendientes/Vencidos/Rechazados; `auto_renew` nasce `false` e renovar exige nova aprovação). RN-5/T-12: suspensão por queixas tira do catálogo no mesmo ciclo, com motivo (sem motivo → 422) e vínculo M25 opcional. RN-6/T-4: banner home só com adoção ≥ limiar decidido ou waiver registrado; sem waiver, flag `false`. RN-8/T-6: cupom/patrocínio com rótulo «Patrocinado» validado no contrato, frase de benefício só após D-5/asesor. RN-9/T-7: badge «verificado» só com `verified_doc`. RN-10/T-8: menor como parceiro ou público-alvo não publicável. RN-11/T-9: revogação Habeas Data remove do catálogo e guarda timestamp/versão do texto. RN-12: profissional M27 só vincula oferta após moderação. Máximo de ofertas ativas da Capa B conforme N decidido (D-9), sem revenue share oculto.
+- **Cross-tenant / RLS regra C:** `partner_listing`, `partner_moderation_decision` (append-only) e `partner_coupon` com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-1 estendido/RN-7: residente de A não lê listing de B por catálogo nem ID (404); `admin_ph` de A não modera, aprova nem vê histórico de B; cupom resgatado em A não vale em B.
+- **Cross-role (§3):** `admin_ph` cria ficha interna e modera com decisão registrada (publicar sem decisão → recusado); `presidente_consejo`/`consejero` só aprovam acima do limite/exclusividade se D-6 confirmar, sem moderar rotina; residente/copropietario lê aprovado vigente, resgata cupom e denuncia (403 em toda rota de moderação, T-11; `pendiente`/`rechazado`/`vencido`/`suspendido` e histórico invisíveis); parceiro propõe ficha via M27/contrato e não edita listing publicado sem nova moderação.
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com parceiros es-CO (panadería, gimnasio, lavandería) em `pendiente`, `aprobado` vigente com cupom rotulado, `vencido`, `rechazado` com motivo e `suspendido` por queixas, um com badge verificado documentado e um sem documento; usuários es-CO de `admin_ph`, consejo e residente nas duas, com o mesmo parceiro presente nas duas como listings separados.
+- **Matriz de partes testada (§3):** residente resgata oferta verdadeira, paga o parceiro fora do app (D20) e denuncia via SAC (D21: contato de saída sobre a oferta gera registro SAC); parceiro propõe/renova com nova aprovação e contesta moderação via SAC; `admin_ph` decide moderação com registro/motivo e expiração automática; consejo decide exclusividade/monto alto e vê adoção; administradora vê agregado da carteira; plataforma impõe rótulo «Patrocinado» sem ad server de terceiros nem revenue share oculto.
+- **D20 (resíduo corrigido):** nenhum checkout/cobrança do parceiro ou do residente pela oferta no app e nenhuma retenção do fee/cota convenida da cota do residente — teste negativo de rota/contrato e de tela: publicar/renovar gera só o registro do fee devido para faturamento externo; resgatar cupom não cria cargo em M8 nem altera a cota.
