@@ -704,6 +704,7 @@
     "@tailwindcss/vite": "catalog:",
     "@tanstack/virtual-core": "catalog:",
     "@testing-library/jest-dom": "catalog:",
+    "@types/bun": "^1.4.5",
     "@types/node": "catalog:",
     "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
