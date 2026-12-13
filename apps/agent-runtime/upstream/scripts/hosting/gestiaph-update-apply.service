@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply a staged GestiaPH update
+Before=gestiaph.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/GestiaPH/hosted/gestiaph-hosted-update boot
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target

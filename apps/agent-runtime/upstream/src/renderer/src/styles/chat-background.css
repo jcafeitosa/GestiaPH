@@ -1,0 +1,49 @@
+:root[data-gestiaph-color-scheme="dark"][data-gestiaph-chat-background-dark] {
+  --chat-background: oklch(from var(--gestiaph-chat-background-dark) min(l, 0.3) min(c, 0.05) h);
+}
+
+:root[data-gestiaph-color-scheme="light"][data-gestiaph-chat-background-light] {
+  --chat-background: oklch(from var(--gestiaph-chat-background-light) max(l, 0.95) min(c, 0.02) h);
+}
+
+:root[data-gestiaph-color-scheme="dark"][data-gestiaph-chat-background-dark]
+  :is(.conversation-panel:not(.window-page), .direct-conversation),
+:root[data-gestiaph-color-scheme="light"][data-gestiaph-chat-background-light]
+  :is(.conversation-panel:not(.window-page), .direct-conversation) {
+  --gestiaph-bg-canvas: var(--chat-background);
+  --gestiaph-bg-canvas-clear: oklch(from var(--chat-background) l c h / 0);
+}
+
+:root[data-gestiaph-color-scheme="light"][data-gestiaph-chat-background-light]
+  :is(.conversation-panel:not(.window-page), .direct-conversation) {
+  --gestiaph-scroll-edge-overlay: oklch(from var(--chat-background) l c h / 0.72);
+}
+
+:root[data-gestiaph-window-glass][data-gestiaph-color-scheme="dark"][data-gestiaph-chat-background-dark]
+  .app-window
+  :is(.conversation-panel:not(.window-page), .direct-conversation),
+:root[data-gestiaph-window-glass][data-gestiaph-color-scheme="light"][data-gestiaph-chat-background-light]
+  .app-window
+  :is(.conversation-panel:not(.window-page), .direct-conversation) {
+  --gestiaph-bg-canvas: color-mix(in srgb, var(--chat-background) 25%, transparent);
+}
+
+@media (min-width: 721px) {
+  :root[data-gestiaph-color-scheme="dark"][data-gestiaph-chat-background-dark]
+    .app-window
+    > .app-frame-edge
+    :is(.conversation-panel:not(.window-page), .direct-conversation)::before,
+  :root[data-gestiaph-color-scheme="light"][data-gestiaph-chat-background-light]
+    .app-window
+    > .app-frame-edge
+    :is(.conversation-panel:not(.window-page), .direct-conversation)::before {
+    position: absolute;
+    z-index: -1;
+    inset: var(--left-header-height) 0 0;
+    border-start-end-radius: calc(var(--gestiaph-radius-card) - 1px);
+    border-end-end-radius: calc(var(--gestiaph-radius-card) - 1px);
+    background: var(--gestiaph-bg-canvas);
+    content: "";
+    pointer-events: none;
+  }
+}

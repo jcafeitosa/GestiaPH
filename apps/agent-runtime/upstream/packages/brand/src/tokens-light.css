@@ -1,0 +1,140 @@
+:root[data-gestiaph-color-scheme="light"] {
+  color-scheme: light;
+
+  --gestiaph-bg-canvas: #f5f5f6;
+  --gestiaph-bg-canvas-clear: rgba(245, 245, 246, 0);
+  --gestiaph-bg-frame: #e8e8eb;
+  --gestiaph-bg-sidebar: #f5f5f6;
+  --gestiaph-bg-native-sidebar: #f5f5f6;
+  --gestiaph-bg-sheet: #ffffff;
+  --gestiaph-bg-sheet-inset: #f0f0f2;
+  --gestiaph-bg-grouped: #ffffff;
+  --gestiaph-text-grouped-secondary: #6b6b70;
+  --gestiaph-border-grouped: #e3e3e6;
+  --gestiaph-marketplace-detail-bg: #ececee;
+  --gestiaph-bg-surface: #ffffff;
+  --gestiaph-bg-surface-raised: #fcfcfc;
+  --gestiaph-bg-control: #ffffff;
+  --gestiaph-bg-control-hover: #f0f0f2;
+  --gestiaph-bg-control-active: #e8e8eb;
+  --gestiaph-tabs-bar-bg: #ececee;
+  --gestiaph-tabs-pill-bg: #ffffff;
+  --gestiaph-bg-overlay: rgba(245, 245, 246, 0.92);
+  --gestiaph-dialog-overlay: rgba(20, 20, 20, 0.12);
+  --gestiaph-dialog-ring: rgba(20, 20, 20, 0.1);
+  --gestiaph-bg-glass: rgba(255, 255, 255, 0.76);
+  --gestiaph-glass-surface: rgba(20, 20, 20, 0.04);
+  --gestiaph-glass-surface-hover: rgba(20, 20, 20, 0.07);
+  --gestiaph-glass-border: rgba(20, 20, 20, 0.12);
+  --gestiaph-glass-highlight: rgba(255, 255, 255, 0.6);
+  --gestiaph-glass-shadow: transparent;
+  --gestiaph-scroll-edge-overlay: rgba(245, 245, 246, 0.72);
+
+  --gestiaph-border: rgba(20, 20, 20, 0.07);
+  --gestiaph-border-strong: rgba(20, 20, 20, 0.1);
+  --gestiaph-image-outline: rgba(20, 20, 20, 0.1);
+  --gestiaph-hover: rgba(20, 20, 20, 0.05);
+
+  --gestiaph-text-primary: #141414;
+  --gestiaph-text-secondary: #3a3a3c;
+  --gestiaph-text-muted: #6b6b70;
+  --gestiaph-text-dim: #8e8e93;
+  --gestiaph-text-placeholder: #5c5c61;
+  --gestiaph-text-readable: rgba(20, 20, 20, 0.6);
+  --gestiaph-settings-text-muted: rgba(20, 20, 20, 0.6);
+
+  --gestiaph-surface-light: #1c1c1e;
+  --gestiaph-text-on-light: #ffffff;
+  --gestiaph-text-muted-on-light: rgba(255, 255, 255, 0.64);
+  --gestiaph-text-dim-on-light: rgba(255, 255, 255, 0.4);
+  --gestiaph-border-on-light: rgba(255, 255, 255, 0.16);
+
+  --gestiaph-accent-hover: #006ad4;
+  --gestiaph-accent-text: #0064c8;
+  --gestiaph-accent-soft: rgba(0, 124, 247, 0.12);
+  --gestiaph-accent-strong: rgba(0, 124, 247, 0.26);
+
+  --gestiaph-chart-series-codex: #8e4fc0;
+  --gestiaph-chart-series-grok: #16849b;
+  --gestiaph-chart-series-extra-1: #c4336b;
+  --gestiaph-chart-series-extra-2: #148a61;
+  --gestiaph-chart-series-extra-3: #a86f00;
+  --gestiaph-chart-series-extra-4: #2f74c9;
+  --gestiaph-chart-storage-workspaces: #2f74c9;
+  --gestiaph-chart-storage-files: #c64d1d;
+  --gestiaph-chart-storage-chats: #148a61;
+  --gestiaph-chart-storage-downloads: #6f62d6;
+  --gestiaph-chart-storage-runtimes: #a86f00;
+  --gestiaph-chart-1: #2f74c9;
+  --gestiaph-chart-2: #c64d1d;
+  --gestiaph-chart-3: #148a61;
+  --gestiaph-chart-4: #6f62d6;
+  --gestiaph-chart-5: #a86f00;
+  --gestiaph-chart-6: #c4336b;
+  --gestiaph-chart-7: #0f8aa6;
+  --gestiaph-chart-8: #d03b3b;
+  --gestiaph-chart-grid: rgba(20, 20, 20, 0.07);
+  --gestiaph-chart-baseline: rgba(20, 20, 20, 0.18);
+  --gestiaph-chart-crosshair: rgba(20, 20, 20, 0.28);
+  --gestiaph-chart-band-hover: rgba(20, 20, 20, 0.035);
+  --gestiaph-chart-area-blend: normal;
+  --gestiaph-chart-area-opacity: 0.2;
+  --gestiaph-chart-focus-fill-opacity: 0.35;
+
+  --gestiaph-success: #1fa85a;
+  --gestiaph-success-text: #187a41;
+  --gestiaph-success-soft: rgba(31, 168, 90, 0.12);
+  --gestiaph-success-wash: rgba(31, 168, 90, 0.06);
+  --gestiaph-warning: #f08a00;
+  --gestiaph-warning-text: #9c5200;
+  --gestiaph-warning-soft: rgba(240, 138, 0, 0.14);
+  --gestiaph-approval-badge-soft: rgba(240, 138, 0, 0.18);
+  --gestiaph-danger: #e8222d;
+  --gestiaph-danger-hover: #f04a53;
+  --gestiaph-danger-text: #c0141d;
+  --gestiaph-danger-soft: rgba(232, 34, 45, 0.12);
+  --gestiaph-danger-soft-hover: rgba(232, 34, 45, 0.2);
+  --gestiaph-danger-focus: rgba(232, 34, 45, 0.36);
+  --gestiaph-danger-border: rgba(232, 34, 45, 0.45);
+
+  --gestiaph-question-option: #16849b;
+  --gestiaph-question-option-soft: rgba(22, 132, 155, 0.12);
+  --gestiaph-question-option-hover: rgba(22, 132, 155, 0.18);
+  --gestiaph-question-option-pressed: rgba(22, 132, 155, 0.24);
+  --gestiaph-question-badge-text: #0f6a7d;
+  --gestiaph-question-badge-soft: rgba(22, 132, 155, 0.14);
+  --gestiaph-message-badge-text: #0a5fb8;
+  --gestiaph-message-badge-soft: rgba(0, 124, 247, 0.12);
+  --gestiaph-badge-new: #e0004a;
+  --gestiaph-badge-new-soft: rgba(224, 0, 74, 0.12);
+
+  --gestiaph-file-blue: #1a66c4;
+  --gestiaph-file-blue-soft: rgba(31, 111, 209, 0.12);
+  --gestiaph-file-yellow: #9c5200;
+  --gestiaph-file-yellow-soft: rgba(240, 138, 0, 0.14);
+  --gestiaph-file-orange: #a8521a;
+  --gestiaph-file-orange-soft: rgba(181, 90, 31, 0.12);
+  --gestiaph-file-teal: #127589;
+  --gestiaph-file-teal-soft: rgba(22, 132, 155, 0.12);
+  --gestiaph-file-green: #187a41;
+  --gestiaph-file-green-soft: rgba(31, 168, 90, 0.12);
+  --gestiaph-file-red: #c0141d;
+  --gestiaph-file-red-soft: rgba(232, 34, 45, 0.12);
+  --gestiaph-file-pink: #a3478f;
+  --gestiaph-file-pink-soft: rgba(163, 71, 143, 0.12);
+  --gestiaph-file-default: #0064c8;
+  --gestiaph-file-default-soft: rgba(0, 124, 247, 0.12);
+
+  --gestiaph-data-table-border: #e3e3e6;
+  --gestiaph-data-table-header-text: #6b6b70;
+  --gestiaph-data-table-text: #1c1c1e;
+  --gestiaph-data-table-outer-border: rgba(20, 20, 20, 0);
+  --gestiaph-data-table-ring: rgba(20, 20, 20, 0.1);
+
+  --gestiaph-shadow-popover-ambient: transparent;
+  --gestiaph-shadow-dialog: transparent;
+  --gestiaph-shadow-menu: transparent;
+  --gestiaph-shadow-ring: rgba(20, 20, 20, 0.04);
+  --gestiaph-shadow-overlay: 0 0 0 transparent;
+  --gestiaph-credit-star-fill: #9a6ad6;
+}
