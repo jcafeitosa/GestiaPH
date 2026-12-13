@@ -1,4 +1,5 @@
 import type { FeatureRoute } from "./types.ts";
+import { routes as antifraude } from "./antifraude/routes.ts";
 import { routes as administracion } from "./administracion/routes.ts";
 import { routes as asistencia } from "./asistencia/routes.ts";
 import { routes as agentes } from "./agentes/routes.ts";
@@ -23,6 +24,7 @@ import { routes as seguros } from "./seguros/routes.ts";
 export const featureRoutes: FeatureRoute[] = [
   ...inicio,
   ...consejo,
+  ...antifraude,
   ...administracion,
   ...asistencia,
   ...agentes,
