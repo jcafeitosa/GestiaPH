@@ -14,7 +14,8 @@ import {
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { listObligations, resetOperationsFixtures } from "./store.ts";
+import { listObligations } from "./store.ts";
+import { resetOperationsFixtures } from "./fixture-store.ts";
 import { parseObligationRange } from "./handlers.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);

@@ -9,7 +9,7 @@ import {
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
 import { resetApprovalFixtures } from "./governance/store.ts";
-import { resetOperationsFixtures } from "./operations/store.ts";
+import { resetOperationsFixtures } from "./operations/fixture-store.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
