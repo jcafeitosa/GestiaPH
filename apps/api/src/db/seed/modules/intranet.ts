@@ -2,8 +2,9 @@
 // (Colombia). Idempotent: every id is stable and every insert is onConflictDoNothing, so a rerun changes nothing.
 // Dates are fixed in UTC; Bogotá is UTC-5 with no daylight saving.
 
+import { sql } from "drizzle-orm";
 import { ownerTx } from "../../../tenant/owner-write.ts";
-import { intranetEvent, intranetPost } from "../../schema.ts";
+import { announcement, intranetEvent, intranetPost } from "../../schema.ts";
 import { CO_A, CO_B, CO_C } from "../context.ts";
 import type { DemoUsers } from "./users.ts";
 
@@ -15,6 +16,25 @@ function stableUuid(prefix: string, n: number): string {
 }
 const postId = (co: number, slot: number) => stableUuid("dd000001", co * 100 + slot);
 const eventId = (co: number, slot: number) => stableUuid("ee000001", co * 100 + slot);
+const announcementId = (co: number, slot: number) => stableUuid("aa000006", co * 100 + slot);
+
+// M6 announcements (frente C): one informativo for the conjunto and one urgente for a tower, es-CO.
+const ANNOUNCEMENTS = [
+	{
+		layer: "informativo",
+		title: "Mantenimiento del ascensor el martes",
+		body: "El martes de 9:00 a. m. a 12:00 m. el ascensor estará en mantenimiento preventivo. Use las escaleras o el ascensor de carga con acompañamiento de portería.",
+		audience: { kind: "conjunto" },
+		publishedAt: "2026-12-10T14:00:00Z",
+	},
+	{
+		layer: "urgente",
+		title: "Cierre temporal del parqueadero de la torre A",
+		body: "Por reparación de la puerta vehicular, el parqueadero de la torre A estará cerrado hoy hasta las 6:00 p. m. Ingrese por la portería principal.",
+		audience: { kind: "torre", tower: "A" },
+		publishedAt: "2026-12-11T13:00:00Z",
+	},
+] as const;
 
 type PostSeed = {
 	kind: "news" | "notice" | "utility";
@@ -128,6 +148,25 @@ export async function seedIntranet(ids: DemoUsers): Promise<void> {
 						startsAt: new Date(e.startsAt),
 						endsAt: new Date(e.endsAt),
 						createdByUserId: authorUserId,
+					})),
+				)
+				.onConflictDoNothing();
+			await tx
+				.insert(announcement)
+				.values(
+					ANNOUNCEMENTS.map((a, slot) => ({
+						id: announcementId(c, slot + 1),
+						copropertyId,
+						layer: a.layer,
+						title: a.title,
+						body: a.body,
+						// jsonb as text cast: a bare object is stored as a JSON string scalar by the bun driver (see communications/store.ts).
+						audience: sql`${JSON.stringify(a.audience)}::text::jsonb`,
+						createdBy: authorUserId,
+						publishedAt: new Date(a.publishedAt),
+						createdAt: new Date(a.publishedAt),
+						idempotencyKey: `seed-m6-${c}-${slot + 1}`,
+						requestFingerprint: `seed-m6-${c}-${slot + 1}`,
 					})),
 				)
 				.onConflictDoNothing();

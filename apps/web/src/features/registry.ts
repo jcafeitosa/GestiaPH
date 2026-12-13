@@ -4,6 +4,7 @@ import { routes as administracion } from "./administracion/routes.ts";
 import { routes as asistencia } from "./asistencia/routes.ts";
 import { routes as agentes } from "./agentes/routes.ts";
 import { routes as auth } from "./auth/routes.ts";
+import { routes as comunicaciones } from "./comunicaciones/routes.ts";
 import { routes as consejo } from "./consejo/routes.ts";
 import { routes as cuenta } from "./cuenta/routes.ts";
 import { routes as directorio } from "./directorio/routes.ts";
@@ -23,6 +24,7 @@ import { routes as seguros } from "./seguros/routes.ts";
 /** Every route the app serves. App routing, sidebar and breadcrumbs all derive from this list. */
 export const featureRoutes: FeatureRoute[] = [
   ...inicio,
+  ...comunicaciones,
   ...consejo,
   ...antifraude,
   ...administracion,
