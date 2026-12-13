@@ -499,6 +499,12 @@ const signatureFlowUnavailableSchema = z.object({
   message: z.string(),
 });
 
+/** GET /v1/agents placeholder: no agents listing exists yet, so an authenticated tenant always gets this mock answer. */
+const agentsPlaceholderSchema = z.object({
+  mockWarning: z.string(),
+  status: z.literal("mock"),
+});
+
 /** Google Drive bridge refusal: nothing is connected yet (G-GOOGLE-WORKSPACE), so the route always answers 409. */
 const driveLinkRefusedSchema = z.object({
   error: z.literal("google_not_connected"),
@@ -2248,6 +2254,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "agents",
     summary: "Read the agent card",
     response: agentCardSchema,
+  },
+  "GET /v1/agents": {
+    access: "tenant",
+    tag: "agents",
+    summary: "Placeholder agents listing (not implemented yet)",
+    response: agentsPlaceholderSchema,
   },
   "POST /v1/agents/mcp": {
     access: "public",
