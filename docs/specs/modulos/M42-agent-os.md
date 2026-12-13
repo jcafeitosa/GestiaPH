@@ -73,7 +73,7 @@ Receitas M49–M51: não aplica. Cobrança ou locação ficam em M8 e M51 com ma
 
 Liberação: M42 não entra em produção enquanto G-AGENT-OS, G-IA e G-TENANT não estiverem fechados. Desenvolvimento de tabelas e testes de append-only pode começar após D-1 e D-3.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | Agente (dentro de mandato) | Humano responsável | Admin de conjunto | P-PLT (L0) |
 | --- | --- | --- | --- | --- |
@@ -92,6 +92,18 @@ Regras de cargo e permissão:
 - Mandato limitado a `coproperty_id`, módulos, tools e limite de valor (ADR-019).
 
 RBAC real: não implementado para agentes. Tools existentes usam `requireTenantContext` (`apps/api/src/integrations/agents/handlers.ts:105-125`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | serviço sem fricção, humano quando importa | escalamento humano; ato HUMAN_ONLY nunca por agente | — | resultado e registro no SAC (D21) | pedir humano | cota (D20) | SAC/PQRS |
+| Agente (colaborador M52) | mandato claro e tools acotados | cargo/função/supervisor como funcionário humano, 24/7 | trilha append-only; kill switch obedecido | contexto do mandato | dentro do mandato | custo de LLM por tenant orçado | supervisor humano revisa |
+| Supervisor humano | controle real | ApprovalRequest, kill switch | aprovar ato sensível; nunca sanção/voto/débito automático | fila e trilha | aprovar/parar agente | — | via consejo/administradora |
+| Admin_ph/administradora | automação auditável da carteira/conjunto | configurar mandato por tenant | sem dado entre tenants | agregado e trilha do âmbito | mandato | assinatura (M60) + orçamento LLM | via SAC/contrato |
+| Consejo | fiscalização do agente | agregado de runs e aprovações | política de mandato | agregado | política | — | apontar run indevido |
+| Provedor LLM/runtime terceiro | uso dentro do contrato | termos próprios | DPA; sem treinar com dado de tenant sem base | prompt do mandato | — | recebe da plataforma/tenant fora da cota (D20) | via contrato |
+| Plataforma (GestiaPH) | GAOS sem substituir a API | — | break-glass leitura (D16); #124/fork fora até licença resolver | métricas de run | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

@@ -59,7 +59,7 @@ Gates de telecom, energia e urbanismo não existem no catálogo. Registrar como 
 
 ---
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Papel (código) | Rótulo de produto (es-CO) | Pode | Não pode |
 |----------------|----------------------------|------|----------|
@@ -75,6 +75,17 @@ Gates de telecom, energia e urbanismo não existem no catálogo. Registrar como 
 Papéis `copropietario` e `residente` seguem o modelo de M1. Referência: `apps/api/src/auth/roles.ts`, `Role` (linhas 6–19) e `COUNCIL_SHELL_ROLES`.
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | bem comum valorizado, consumo justo | extrato de rateio quando o regimento permitir | pagar consumo próprio; medição individual minimizada | próprio extrato | assembleia: aprovar contrato relevante | cota/consumo (D20) | PQRS/SAC |
+| Operador telecom/ISP/recarga/energia | ponto de instalação estável | usar área/ponto contratado | instalação, manutenção e remoção; declarar faturamento bruto | próprio contrato/ponto | operar | canon/percentual ao conjunto (Fondo de inversión y mejoras) | via contrato/SAC |
+| Admin_ph | contrato e medição sob controle | cadastrar ativo (M23), leitura manual/CSV, título de receita | correção de leitura preserva original; período fechado imutável | contratos e medições | fechar período | — | via consejo |
+| Consejo | receita e impacto aprovados | aprovar contrato e regra de rateio | valores só com asesor (Q-1/Q-2/Q-5), nunca constante de código | relatório agregado | aprovar contrato | — | apontar medição divergente |
+| Administradora/contador | receita contabilizada (M13) | acompanhamento via M8, contabilização M13 | sem emissão fiscal aqui (G-FISC) | leitura | — | assinatura/honorário fora do app (D20) | via SAC/contrato |
+| Plataforma (GestiaPH) | infraestrutura sem telemetria invasiva | — | sem AMI/inversor nesta spec; acesso registrado M34 | métricas de contrato | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -184,12 +195,15 @@ Confirmado por busca (`antena`, `telecom`, `solar`, `energy`, `charg`, `lease`, 
 
 ## 10. Testes
 
-Planejado, não implementado:
-- Isolamento: contrato, ponto e medição de um conjunto não aparecem para outro (teste de RLS em CI, bloqueante, G-TENANT).
-- Máquina de estado: contrato não gera título sem aprovação (RN-1); período fechado rejeita escrita (RN-4); ponto com contrato vigente não pode ser removido (RN-6).
-- Percentual: valor fora de 0–100 falha em validação; percentual com faixa comercial vem de perfil, não de constante.
-- Correção de leitura cria nova linha e preserva a original.
-- Multi-país: perfil de país sem regra ativa bloqueia contrato de energia e telecom com `409`.
+Planejado, não implementado. Aceite (temático 11): nenhum contrato gera título sem aprovação do consejo registrada; receita de operador entra 100% líquida ao Fondo de inversión y mejoras; medição individual só com base legal do asesor. Testes numerados:
+
+- T-M50-1 Isolamento: contrato, ponto e medição de um conjunto não aparecem para outro (RLS em CI, bloqueante, G-TENANT; policy nova `TO gestiaph_app`, regra C).
+- T-M50-2 Máquina de estado: contrato não gera título sem aprovação (RN-1); período fechado rejeita escrita (RN-4); ponto com contrato vigente não pode ser removido (RN-6).
+- T-M50-3 Percentual: valor fora de 0–100 falha em validação; faixa comercial vem de perfil, não de constante.
+- T-M50-4 Correção de leitura cria nova linha e preserva a original.
+- T-M50-5 Multi-país: perfil de país sem regra ativa bloqueia contrato de energia e telecom com `409`.
+- T-M50-6 Matriz de partes: residente não vê valor de contrato do operador; operador não vê medição de outro operador nem de residente nominal.
+- T-M50-7 Seed es-CO: contrato demo de antena e eletroposto com medição manual, sem valor comercial real.
 - Os testes não devem fixar percentual, valor ou norma de país antes de Q-1 a Q-8.
 
 ---

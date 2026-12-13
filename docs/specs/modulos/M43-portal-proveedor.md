@@ -37,7 +37,7 @@ Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modul
 | D-1, D-3 | `pendente CEO` (seção 11) | Rota da API e regra de apertura sem decisão | seção 11 |
 | G-VENDOR-PII | `cumplido` (teste de regressão em 2026-12-10) | Rota pública sem `coproperty_id` nem dado de bid; coberta por `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` | `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis distintos (D-3).
 
@@ -52,6 +52,17 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 | Criar ficha do proveedor (M24) | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | fora deste módulo |
 | Aprovar OC ou pagamento do proveedor | ✖ | ✖ (quem criou a ficha) | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-1 |
 | Alterar dados bancários do proveedor | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-3 |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Proveedor externo | propor em igualdade | ler convocatória por token, sobre cerrado até abertura | propuesta verdadeira; sem login nem dado bancário aqui | própria propuesta | enviar propuesta | recebe via M24/M9 fora da retenção de cota (D20) | impugnar abertura/adjudicação (M32) |
+| Consejo | abertura controlada e registrada | abrir sobre com registro M34 | sigilo até abertura; conflito declarado | propuestas após abertura | abertura/adjudicação (M32) | — | apontar vazamento |
+| Admin_ph/administradora | convocatória bem conduzida | convocar por enlace com token | token revogável e auditado | estado da convocatória | convocar | assinatura (M60) | via SAC/contrato |
+| Residente | contratação transparente | ver resultado publicado (M32) | — | resultado | assembleia quando exigido | cota (D20) | PQRS/SAC |
+| Auditor | trilha completa | leitura da auditoria autorizada | sigilo | trilha | parecer próprio | honorário fora do app (D20) | via consejo |
+| Plataforma (GestiaPH) | selo e RLS restritiva | — | sem coleta bancária; avaliação comparativa é M32-B | métricas do portal | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

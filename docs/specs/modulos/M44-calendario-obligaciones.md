@@ -36,7 +36,7 @@ Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../produc
 | G-OBS-DASHBOARD | `abierto` (`:54`) | PII em log bloqueia GA de painel | `critico-consolidado.md:54` |
 | D-1, Q-1 | `pendente CEO` e `pendente asesor` (seções 11, 12) | Quem fecha obrigação e catálogo de datas | seções 11 e 12 |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ própria unidade` restrito à unidade do residente (não aplicável aqui: obrigações são do condomínio).
 
@@ -50,6 +50,18 @@ Legenda: `✔` permitido; `✖` negado; `✔ própria unidade` restrito à unida
 | Receber lembrete | ✖ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | planejado; G-LEGAL-COMMS-HORARIO |
 
 Papel `director` entrou na leitura por D-4 (CEO, 2026-12-10).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | conjunto em dia com SST/DIAN/seguros | ver obrigação publicada e evidência | — | publicado | assembleia | cota (D20) | PQRS/SAC |
+| Admin_ph/administradora | nenhuma obrigação vencida | cadastrar, fechar com evidência (M16/M34) | lembrete só no horário permitido (Ley 2300) | calendário do conjunto/carteira | fechar obrigação | assinatura (M60) | via SAC/contrato |
+| Consejo | fiscalização de vencimentos | leitura e assinatura | não substituir inspeção SST/revisor | leitura | assinar quando exigido | — | apontar vencimento oculto |
+| Revisor fiscal/accountant | obrigação fiscal rastreável | leitura | sem cálculo automático de prazo legal nesta spec | leitura | parecer próprio | honorário fora do app (D20) | via consejo |
+| Responsável pela obrigação (staff/proveedor) | prazo e evidência claros | ver a própria obrigação | cumprir e anexar evidência | própria obrigação | executar | recebe fora da retenção de cota (D20) | via admin_ph/SAC |
+| Agente de conformidade | alertar antes do vencimento | propor, nunca fechar | fechamento é humano com evidência | calendário atribuído | — | — | humano decide |
+| Plataforma (GestiaPH) | lembrete sem spam | — | canal M6/M38; registro M34 | métricas de vencimento | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

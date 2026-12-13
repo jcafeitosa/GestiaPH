@@ -55,7 +55,7 @@ Fronteiras com outros módulos planejados: M49 (concessões e autoatendimento: m
 
 Liberação: nenhuma linha de código de locação antes de G-TENANT. Desenvolvimento com dados sintéticos pode começar após D-1 e D-2 (D-11 já `aceita`).
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Matriz planejada. Papéis de referência em `apps/api/src/auth/roles.ts` (ver §9). Nenhuma regra de locação implementada.
 
@@ -73,6 +73,17 @@ Matriz planejada. Papéis de referência em `apps/api/src/auth/roles.ts` (ver §
 | Locar a terceiro não residente | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | bloqueado (D-7) |
 
 Regra de papel: contrato de locação e alteração de tarifa exigem aprovação do consejo. Quem aprova (consejo, asamblea ou ambos) é Q-6. Papéis `tesorero_consejo` e `accountant` não criam contrato. Terceiro arrendatário não tem login (D-10).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente arrendatário | espaço ocioso útil a preço justo | contrato, tarifa com fonte, uso no prazo | cuidar do espaço; pagar cargo via M8/M9 do condomínio (D20) | próprio contrato | arrendar/renovar | aluguel ao conjunto (Fondo de inversión y mejoras) | SAC/PQRS |
+| Terceiro arrendatário | local/vaga/depósito no conjunto | contrato assinado M36, documento M16 | acesso só ao espaço contratado | próprio contrato | arrendar | aluguel ao conjunto fora da cota de residente | via contrato/SAC |
+| Admin_ph | inventário e cobrança sem retrabalho | inventário, tarifas, cargo periódico M8 | tarifa só com decisão D-6 aprovada | espaços e contratos | aprovar locação | — | via consejo |
+| Consejo | receita extra e uso do bem comum aprovados | aprovar tarifas e locação relevante | destino da receita em acta | relatório agregado | aprovar tarifa | — | apontar uso indevido |
+| Administradora | padrão de locação da carteira | agregado | capacitar cobrança | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | locação sobre fundação M7 sem duplicar reserva | — | sem pagamento de terceiro no app além do cargo do condomínio (D20) | métricas de ocupação | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
