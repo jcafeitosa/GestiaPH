@@ -1,0 +1,333 @@
+import { eq, sql } from "drizzle-orm";
+import { db } from "../../db/client.ts";
+import {
+  commonArea,
+  memberships,
+  obligation,
+  parcel,
+  pqrs,
+  reservation,
+  sacTicket,
+  securityIncident,
+  units,
+  user,
+  visitorLog,
+  workTask,
+  workTaskEvent,
+} from "../../db/schema.ts";
+import {
+  DEV_COPROPERTY_A,
+  DEV_COPROPERTY_B,
+  DEV_MANAGEMENT_COMPANY_ID,
+  DEV_USER_ALPHA,
+  DEV_USER_IOTA,
+  DEV_USER_THETA,
+} from "../../tenant/dev-store.ts";
+import {
+  assertOwnerHelperAllowed,
+  ownerInsertCoproperties,
+  ownerInsertManagementCompanies,
+  ownerLinkActive,
+  ownerTx,
+} from "../../tenant/owner-write.ts";
+import { enterOwnerTenantScope, type DbTx } from "../../tenant/rls.ts";
+
+/** The seeded slot of res-001: 7 days after load, 18:00 UTC. */
+const SEED_RESERVATION_START = (() => {
+  const d = new Date();
+  d.setUTCHours(18, 0, 0, 0);
+  return new Date(d.getTime() + 7 * 86_400_000);
+})();
+
+/** Fixed unit ids of the dev coproperty A (units table). */
+export const SEED_UNITS = {
+  "1204": "c0000000-0000-4000-8000-000000001204",
+  "1501": "c0000000-0000-4000-8000-000000001501",
+  "2001": "c0000000-0000-4000-8000-000000002001",
+  "2002": "c0000000-0000-4000-8000-000000002002",
+} as const;
+
+/** Bogotá is UTC-5 with no DST, so a fixed offset gives its wall clock from an instant. */
+const BOGOTA_OFFSET_MS = 5 * 3_600_000;
+
+/** A Bogotá calendar slot, minute-aligned to the current minute past the hour. */
+function fixtureSlot(offsetDays: number, hour: number, now: number): Date {
+  const bogota = new Date(now - BOGOTA_OFFSET_MS);
+  const minute = bogota.getUTCMinutes();
+  const slot = new Date(bogota);
+  slot.setUTCDate(slot.getUTCDate() + offsetDays);
+  slot.setUTCHours(hour, minute, 0, 0);
+  return new Date(slot.getTime() + BOGOTA_OFFSET_MS);
+}
+
+/** PQRS history: one or two per week over 8 weeks, spread across types and routed-to modules. */
+const PQRS_FIXTURES = [
+  { offsetDays: 49, type: "PQRS-QUE", route: "M5", subject: "Ruido en zona común", status: "closed" },
+  { offsetDays: 46, type: "PQRS-PET", route: "M11", subject: "Solicitud certificación de residencia", status: "closed" },
+  { offsetDays: 38, type: "PQRS-REC", route: "M5", subject: "Ascensor sin servicio los fines de semana", status: "in_progress" },
+  { offsetDays: 34, type: "PQRS-QUE", route: "M21", subject: "Olores en cuarto de basuras", status: "closed" },
+  { offsetDays: 26, type: "PQRS-CON", route: "M5", subject: "Publicidad no autorizada en el salón comunal", status: "closed" },
+  { offsetDays: 19, type: "PQRS-PET", route: "M11", subject: "Copia del reglamento de propiedad horizontal", status: "closed" },
+  { offsetDays: 13, type: "PQRS-QUE", route: "M25", subject: "Filtración en parqueadero nivel 2", status: "in_progress" },
+  { offsetDays: 9, type: "PQRS-REC", route: "M5", subject: "Iluminación del parque de juegos", status: "closed" },
+  { offsetDays: 5, type: "PQRS-CON", route: "M21", subject: "Recolección de escombros en zona de obra", status: "closed" },
+  { offsetDays: 2, type: "PQRS-QUE", route: "M33", subject: "Mascota suelta en las zonas comunes", status: "open" },
+  { offsetDays: 1, type: "PQRS-PET", route: "M11", subject: "Constancia de paz y salvo", status: "open" },
+] as const;
+
+/** Reservations: confirmed/pending/cancelled past and upcoming, so the window comparison has both sides. */
+const RESERVATION_FIXTURES = [
+  { id: "res-001", areaId: "area-bbq", offsetDays: -12, status: "confirmed", guestCount: 8 },
+  { id: "res-002", areaId: "area-salon", offsetDays: -5, status: "confirmed", guestCount: 30 },
+  { id: "res-003", areaId: "area-juegos", offsetDays: -2, status: "cancelled", guestCount: 6 },
+  { id: "res-004", areaId: "area-bbq", offsetDays: -1, status: "confirmed", guestCount: 10 },
+  { id: "res-005", areaId: "area-salon", offsetDays: 3, status: "pending", guestCount: 24 },
+  { id: "res-006", areaId: "area-gym", offsetDays: 5, status: "confirmed", guestCount: 4 },
+  { id: "res-007", areaId: "area-bbq", offsetDays: 9, status: "pending", guestCount: 12 },
+  { id: "res-008", areaId: "area-salon", offsetDays: 13, status: "rejected", guestCount: 5 },
+] as const;
+
+/** Security incidents covering the open states the porteria dashboard counts. */
+const INCIDENT_FIXTURES = [
+  { id: "inc-001", dayOffset: -7, kind: "incidente", severity: "medium", summary: "Intento ingreso sin autorización parqueadero", status: "en_investigacion" },
+  { id: "inc-002", dayOffset: -4, kind: "novedad", severity: "low", summary: "Vehículo mal estacionado en bahía de visitantes", status: "cerrado" },
+  { id: "inc-003", dayOffset: -2, kind: "hallazgo", severity: "high", summary: "Extintor vencido en cuarto útiles", status: "en_tramite" },
+  { id: "inc-004", dayOffset: -1, kind: "entrega_turno", severity: "low", summary: "Turno nocturno sin novedades", status: "archivado" },
+] as const;
+
+/** Dev fixture rows for one coproperty; idempotent and date-relative. */
+export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now = Date.now()): Promise<void> {
+  await enterOwnerTenantScope(tx, copropertyId);
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" });
+  await ownerInsertCoproperties({
+    id: copropertyId,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    displayName: "Conjunto de desarrollo A",
+    countryCode: "CO",
+  });
+  await tx
+    .insert(units)
+    .values(
+      Object.entries(SEED_UNITS).map(([code, id]) => ({
+        id,
+        copropertyId,
+        countryCode: "CO",
+        unitCode: `OPS-${code}`,
+        unitType: "apartamento",
+        kindCode: "apartamento",
+      })),
+    )
+    .onConflictDoNothing();
+  const obligations = [
+    { id: "obl-001", copropertyId, title: "Renovación póliza todo riesgo", dueDate: "2026-01-15", area: "SEGURO", councilSignatureRequired: true },
+    { id: "obl-002", copropertyId, title: "Informe exógena DIAN", dueDate: "2026-03-31", area: "DIAN", councilSignatureRequired: false },
+    { id: "obl-003", copropertyId, title: "Certificado bomberitos ascensores", dueDate: "2026-02-10", area: "ASCENSOR", councilSignatureRequired: false },
+    { id: "obl-004", copropertyId, title: "Plan anual SST", dueDate: "2026-01-31", area: "SST", councilSignatureRequired: true },
+  ];
+  await tx.insert(obligation).values(obligations).onConflictDoNothing();
+
+  const pqrsRows = PQRS_FIXTURES.map((row, index) => ({
+    id: `pqrs-${String(index + 1).padStart(3, "0")}`,
+    copropertyId,
+    radicadoNumber: index + 1,
+    subject: row.subject,
+    typeCode: row.type,
+    routedTo: row.route,
+    status: row.status,
+    createdAt: fixtureSlot(-row.offsetDays, 17, now),
+  }));
+  await tx.insert(pqrs).values(pqrsRows).onConflictDoNothing();
+
+  const areas = [
+    { id: "area-bbq", copropertyId, name: "Zona BBQ", maxOccupancy: 12, approvalMode: "auto" },
+    { id: "area-salon", copropertyId, name: "Salón comunal", maxOccupancy: 40, approvalMode: "manual" },
+    { id: "area-juegos", copropertyId, name: "Parque de juegos", maxOccupancy: 25, approvalMode: "auto" },
+    { id: "area-gym", copropertyId, name: "Gimnasio", maxOccupancy: 15, approvalMode: "auto" },
+  ];
+  await tx.insert(commonArea).values(areas).onConflictDoNothing();
+
+  const reservations = RESERVATION_FIXTURES.map((row) => ({
+    id: row.id,
+    copropertyId,
+    areaId: row.areaId,
+    unitId: row.id === "res-001" ? SEED_UNITS["1204"] : SEED_UNITS["1501"],
+    startsAt: row.id === "res-001" ? SEED_RESERVATION_START : fixtureSlot(row.offsetDays, 18, now),
+    endsAt: row.id === "res-001" ? new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) : fixtureSlot(row.offsetDays, 22, now),
+    guestCount: row.guestCount,
+    status: row.status,
+  }));
+  await tx.insert(reservation).values(reservations).onConflictDoNothing();
+
+  const tasks = [
+    { id: "task-001", copropertyId, title: "Revisar filtración garaje N2", status: "in_progress", priority: "high", sourceType: "pqrs", sourceId: "pqrs-003", dueAt: fixtureSlot(2, 23, now) },
+    { id: "task-002", copropertyId, title: "Ronda nocturna torre B", status: "todo", priority: "routine", sourceType: "manual", sourceId: null, dueAt: null },
+    { id: "task-003", copropertyId, title: "Mantenimiento preventivo ascensor A", status: "in_review", priority: "routine", sourceType: "preventive_plan", sourceId: null, dueAt: fixtureSlot(6, 23, now) },
+    { id: "task-004", copropertyId, title: "Reponer bombillos parque de juegos", status: "done", priority: "routine", sourceType: "manual", sourceId: null, dueAt: fixtureSlot(-3, 23, now) },
+    { id: "task-005", copropertyId, title: "Fuga de agua en cuarto de basuras", status: "blocked", priority: "emergency", sourceType: "pqrs", sourceId: "pqrs-004", dueAt: fixtureSlot(-1, 23, now) },
+  ];
+  await tx.insert(workTask).values(tasks).onConflictDoNothing();
+
+  const existingEvents = await tx
+    .select({ seq: workTaskEvent.seq })
+    .from(workTaskEvent)
+    .where(eq(workTaskEvent.copropertyId, copropertyId))
+    .limit(1);
+  if (existingEvents.length === 0) {
+    const forwardPath: Record<string, string[]> = {
+      in_progress: ["in_progress"],
+      in_review: ["in_progress", "in_review"],
+      done: ["in_progress", "in_review", "done"],
+      blocked: ["blocked"],
+    };
+    const historyRows = tasks.flatMap((task, taskIndex) => {
+      const base = -(10 - taskIndex);
+      const rows: Array<typeof workTaskEvent.$inferInsert> = [
+        {
+          copropertyId,
+          workTaskId: task.id,
+          eventType: "created",
+          fromStatus: null,
+          toStatus: "todo",
+          actorUserId: DEV_USER_ALPHA,
+          occurredAt: fixtureSlot(base, 9, now),
+        },
+      ];
+      let from = "todo";
+      (forwardPath[task.status] ?? []).forEach((to, stepIndex) => {
+        rows.push({
+          copropertyId,
+          workTaskId: task.id,
+          eventType: "status_changed",
+          fromStatus: from,
+          toStatus: to,
+          actorUserId: DEV_USER_ALPHA,
+          occurredAt: fixtureSlot(base + stepIndex + 1, 9, now),
+        });
+        from = to;
+      });
+      return rows;
+    });
+    if (historyRows.length > 0) await tx.insert(workTaskEvent).values(historyRows);
+  }
+
+  const incidents = INCIDENT_FIXTURES.map((row) => ({
+    id: row.id,
+    copropertyId,
+    kind: row.kind,
+    severity: row.severity,
+    summary: row.summary,
+    status: row.status,
+    createdAt: fixtureSlot(row.dayOffset, 22, now),
+  }));
+  await tx.insert(securityIncident).values(incidents).onConflictDoNothing();
+
+  const sacTickets = [
+    { id: "sac-001", copropertyId, tier: "L2", subject: "Demora en respuesta PQRS", status: "escalated" },
+    { id: "sac-002", copropertyId, tier: "L2", subject: "Revisión de estados de cuenta", status: "open" },
+    { id: "sac-003", copropertyId, tier: "L2", subject: "Solicitud de paz y salvo", status: "open" },
+  ];
+  await tx.insert(sacTicket).values(sacTickets).onConflictDoNothing();
+
+  const visitorSlots = [
+    { dayOffset: 9, hour: 9 },
+    { dayOffset: 5, hour: 11 },
+    { dayOffset: 3, hour: 16 },
+    { dayOffset: 1, hour: 18 },
+  ] as const;
+  const visitorNames = ["Carlos Méndez", "Ana Lucía Rojas", "Javier Ortiz", "María Fernanda Gil", "Andrés Camargo"];
+  const visitors = visitorNames.flatMap((visitorName, personIndex) =>
+    visitorSlots.map(({ dayOffset, hour }, slotIndex) => ({
+      id: `vis-${String(personIndex * visitorSlots.length + slotIndex + 1).padStart(3, "0")}`,
+      copropertyId,
+      visitorName,
+      checkedInAt: fixtureSlot(dayOffset, hour, now),
+    })),
+  );
+  await tx.insert(visitorLog).values(visitors).onConflictDoNothing();
+
+  const parcels = [
+    { id: "pkg-001", copropertyId, recipientUnit: "1204", dayOffset: -6, hour: 11 },
+    { id: "pkg-002", copropertyId, recipientUnit: "902", dayOffset: -3, hour: 16 },
+    { id: "pkg-003", copropertyId, recipientUnit: "705", dayOffset: -2, hour: 9 },
+    { id: "pkg-004", copropertyId, recipientUnit: "1101", dayOffset: -1, hour: 18 },
+  ].map((row) => ({
+    id: row.id,
+    copropertyId,
+    recipientUnit: row.recipientUnit,
+    receivedAt: fixtureSlot(row.dayOffset, row.hour, now),
+  }));
+  await tx.insert(parcel).values(parcels).onConflictDoNothing();
+}
+
+/** Table fixture ids generated from a sequence, mapped to the number of fixture rows. */
+export function fixtureSequenceCounts(): Record<"pqrs_id_seq" | "reservation_id_seq" | "security_incident_id_seq", number> {
+  return {
+    pqrs_id_seq: PQRS_FIXTURES.length,
+    reservation_id_seq: RESERVATION_FIXTURES.length,
+    security_incident_id_seq: INCIDENT_FIXTURES.length,
+  };
+}
+
+/** The fixture booking slot, so tests need not hard-code a calendar date. */
+export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt: Date; endsAt: Date } {
+  if (id === "res-001") return { startsAt: SEED_RESERVATION_START, endsAt: new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) };
+  const row = RESERVATION_FIXTURES.find((fixture) => fixture.id === id);
+  if (!row) throw new Error(`unknown reservation fixture: ${id}`);
+  return { startsAt: fixtureSlot(row.offsetDays, 18, now), endsAt: fixtureSlot(row.offsetDays, 22, now) };
+}
+
+/** Dev/test only: reset operations fixtures and generated-id sequences. */
+export async function resetOperationsFixtures(): Promise<void> {
+  assertOwnerHelperAllowed();
+  const counts = fixtureSequenceCounts();
+  await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+    // work_task_event is append-only (migration 0105): its trigger refuses row DELETE for every role, so the history is
+    // truncated instead. This test-only reset truncates history for EVERY coproperty, not only DEV_COPROPERTY_A.
+    // TRUNCATE is global (not row-level), gestiaph_app does not hold it, and assertOwnerHelperAllowed above must stay intact.
+    await tx.execute(sql`truncate "work_task_event"`);
+    for (const table of [reservation, commonArea, workTask, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+      await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
+    }
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+    await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
+    await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+    for (const [seq, count] of Object.entries(counts)) {
+      if (count === 0) continue;
+      await tx.execute(sql`select setval(${seq}::regclass, ${count}, true)`);
+    }
+    await seedOperationsFixtures(tx, DEV_COPROPERTY_A);
+  });
+}
+
+/** Dev/test fixture: creates the assignee memberships required by work-task tests. */
+export async function ensureAssigneeMembersOfA(): Promise<void> {
+  const now = new Date();
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" });
+  await ownerInsertCoproperties({
+    id: DEV_COPROPERTY_A,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    displayName: "Conjunto de desarrollo A",
+    countryCode: "CO",
+  });
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(user)
+      .values([
+        { id: DEV_USER_THETA, name: "Prueba M11 staff", email: `${DEV_USER_THETA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+        { id: DEV_USER_IOTA, name: "Prueba M11 contador", email: `${DEV_USER_IOTA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+      ])
+      .onConflictDoNothing(),
+  );
+  await ownerLinkActive(DEV_COPROPERTY_A, DEV_MANAGEMENT_COMPANY_ID);
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(memberships)
+      .values([
+        { userId: DEV_USER_THETA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["staff"] },
+        { userId: DEV_USER_IOTA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["accountant"] },
+      ])
+      .onConflictDoNothing(),
+  );
+}

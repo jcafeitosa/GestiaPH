@@ -9,7 +9,7 @@ import {
   DEV_COPROPERTY_A,
 } from "../../tenant/dev-store.ts";
 import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts";
-import { resetOperationsFixtures, SEED_UNITS } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
