@@ -13,9 +13,12 @@ Architect C + Database C + Design Patterns C (spec delta).
 
 ## Reconciliação do centro (leia antes das partes)
 
-- **Default canônico: 100% do líquido ao Fondo de inversión y mejoras.**
-  Split entre fundos (ex.: 70/20/10 do seed da spec) só existe se a
-  assembleia aprovar regra de destinação versionada, com vigência futura.
+- **Default canônico: 100% do líquido ao Fondo de inversión y mejoras**
+  (confirmado por Julio na **D24, 2026-12-13**: 100% do líquido da receita
+  extra ao FINV, separado do fundo legal de imprevistos; divisão só com ata
+  de assembleia). Split entre fundos (ex.: 70/20/10 do seed da spec) só
+  existe se a assembleia aprovar regra de destinação versionada, com
+  vigência futura.
 - **Fondo de imprevistos não recebe receita extra por padrão** e a spec
   bloqueia essa destinação (mais estrito que o art. 35, que admite outros
   ingressos por decisão da assembleia): decisão do Julio + gate jurídico CO
@@ -27,7 +30,9 @@ Architect C + Database C + Design Patterns C (spec delta).
   ($1.950.000) com split aprovado 70/20/10 para exercitar a regra.
 - Multa → FINV subconta `convivencia` (nunca operação, nunca orçada);
   juro de mora → operativo líquido do custo de cobrança (compensação,
-  nunca orçado). Receita extra não mascara déficit, não substitui o piso
+  nunca orçado). Multa e juros **não são receita extra orçável** (D24,
+  2026-12-13) — não entram no orçamento de receita extra nem no default
+  acima. Receita extra não mascara déficit, não substitui o piso
   legal e só reduz cuota via presupuesto aprovado — nunca desconto informal.
 - Estimativas das partes: fundos +2 sem-equipe, spec +4 sem-equipe
   (E-COB-7a/b); total da frente de cobrança ≈ 25 sem-equipe dentro de B1.3.
@@ -120,8 +125,8 @@ Valores de referência do regime geral (Decreto 1625 de 2016, livro de retençõ
 
 | Fundo/destino | Natureza | Recebe o quê (padrão GestiaPH) |
 |---|---|---|
-| **Fondo de imprevistos** | [LEI] Obrigatório ≥1% (art. 35); uso só imprevisto autorizado (art. 38-11); assembleia pode aportar outros ingressos | Multas e juros **se a assembleia assim decidir**; nunca default de exploração (travaria o dinheiro) |
-| **Fondo de inversión** (obras/melhorias programadas) | [REGULAMENTO/ASSEMBLEIA] Voluntário; é o "investimento" do art. 19, §2º | **Default de toda exploração**: aluguéis, parqueadero a terceiros, antenas, publicidade/ADS, concessões, comissões, venda de bem desafetado |
+| **Fondo de imprevistos** | [LEI] Obrigatório ≥1% (art. 35); uso só imprevisto autorizado (art. 38-11); assembleia pode aportar outros ingressos | **Não recebe receita extra por padrão** (D24, 2026-12-13; spec bloqueia — reabrir só com ata + gate jurídico, nunca contando para o piso de 1%); multa/juros também não vão para cá (ver reconciliação no topo) |
+| **Fondo de inversión** (obras/melhorias programadas) | [REGULAMENTO/ASSEMBLEIA] Voluntário; é o "investimento" do art. 19, §2º | **Default de toda exploração** (100% do líquido, D24): aluguéis, parqueadero a terceiros, antenas, publicidade/ADS, concessões, comissão B2B declarada (item 24, D22/D23), venda de bem desafetado |
 | **Redução de expensas** (presupuesto seguinte) | [REGULAMENTO/ASSEMBLEIA] O outro destino do art. 19, §2º | Só por decisão expressa em ata, com valor estimado no presupuesto — nunca abatimento silencioso mês a mês (quebraria a leitura cuota fija × variable dos anexos 01/04) |
 | **Fondo de estabilización** | [PRODUTO] Anexo 04, só modo variável | Não recebe receita extra (é envelope de volatilidade de custo, não de receita) |
 
@@ -153,12 +158,12 @@ Legenda: **IVA** = tratamento na forma típica (19% = gravado; — = sem IVA; �
 | 16 | Coworking / sala de reuniones | Arrendamiento/serviço | 19% | Sim | Assembleia (70% se muda destinação) | Inversión |
 | 17 | Ferias, bazares, stands | Arrendamiento temporário de espaço | 19% | Sim | Assembleia autoriza calendário | Inversión |
 | 18 | Filmaciones / fotografía comercial | Arrendamiento temporário + serviço | 19% | Sim | Assembleia autoriza; consejo caso a caso se delegado | Inversión |
-| 19 | Multas de convivencia | Sanção (arts. 59–60), recurso patrimonial | — | Não | Assembleia ou consejo delegado, devido processo | Imprevistos/Inversión (ata) |
-| 20 | Intereses de mora | Acessório da cuota (art. 30) | — | Não | Lei; assembleia só pode baixar a taxa | Imprevistos/Inversión (ata) |
+| 19 | Multas de convivencia | Sanção (arts. 59–60), recurso patrimonial | — | Não | Assembleia ou consejo delegado, devido processo | FINV subconta `convivencia` (D24; nunca orçada) |
+| 20 | Intereses de mora | Acessório da cuota (art. 30) | — | Não | Lei; assembleia só pode baixar a taxa | Operativo líquido do custo de cobrança (D24; nunca orçado) |
 | 21 | Venta de reciclables / chatarra | Venda de bem móvel | 19% ⚠️ | Sim | Assembleia/consejo conforme regulamento | Inversión |
 | 22 | Energía solar — excedentes AGPE | Venda de energia ao comercializador (CREG) | — (excluída, ET 476-11) ⚠️ | Documento do comercializador ⚠️ | Assembleia aprova o projeto (obra = extraordinária) | Inversión (amortiza o projeto) |
 | 23 | Carga de vehículos eléctricos (EV) | Serviço + energia medida | 19% ⚠️ | Sim | Assembleia | Inversión |
-| 24 | Comisiones de marketplace / proveedores | Comissão por intermediação | 19% | Sim | Assembleia adere; transparência obrigatória | Inversión |
+| 24 | Comisiones de marketplace / proveedores | Comissão por intermediação — só fatia B2B declarada (D22/D23, 2026-12-13); nunca sobre serviço ao residente | 19% | Sim | Assembleia adere; transparência obrigatória | Inversión |
 | 25 | Arrendamiento de techo/terraza (uso geral) | Arrendamiento de espaço | 19% | Sim | Assembleia (70% se exclui uso comum) | Inversión |
 | 26 | Cajero automático / corresponsal bancario | Arrendamiento de espaço a entidade financeira | 19% | Sim | Assembleia | Inversión |
 | 27 | Tienda / café / mini-market (concessão) | Arrendamiento de local/espaço | 19% | Sim | Assembleia (70% se desafetar/mudar destinação) | Inversión |
@@ -255,15 +260,15 @@ Formato compacto: **natureza/tributação** · **aprovação** · **contrato tí
 
 **23. Carga de vehículos eléctricos (EV).** Natureza mista: energia medida + serviço de carga/uso de vaga equipada. ⚠️ Energia como serviço público é excluída (ET, art. 476-11), mas a PJPH não é prestadora de serviço público: cobrar kWh + margem como "venda de energia" a residente/terceiro precisa de **GATE** regulatório/tributário; o desenho seguro é **serviço de carga gravado 19% + FE** sobre a tarifa total, com medição por sessão. Aprovação: assembleia (instalação em parqueadero comum, capacidade elétrica, critério de acesso). Contrato: concessão a operador de carga (preferível) ou operação com medidor por carregador. Risco: sobrecarga da rede comum, residente subsidiando carga de terceiro via expensa, vaga de visitante convertida em vaga EV exclusiva.
 
-**24. Comisiones de marketplace / proveedores.** Comissão paga por fornecedor/marketplace por compras dos residentes ou do conjunto → **serviço de intermediação gravado 19% + FE**, retenção de comissões 11%. Aprovação: assembleia adere ao programa sabendo o % — comissão escondida do administrador/administradora sobre contrato do conjunto é conflito de interesse, não receita. [PRODUTO] Toda comissão é da copropiedad, declarada no relatório do consejo, com destino ao fundo; comissão para pessoa física da administração é proibida por desenho. Risco: fornecedor embutir a comissão no preço que o conjunto paga (a "receita" sai da própria expensa) — comparar preço com e sem comissão antes de aderir.
+**24. Comisiones de marketplace / proveedores.** Fonte restrita pela **D22/D23 (Julio, 2026-12-13)**: só a fatia **B2B declarada** — comissão de insumo faturada pela plataforma ao fornecedor (fatura declarada plataforma→fornecedor, declarada ao consejo, faixa 2–5% "a testar", 0% sobre contrato recorrente), **nunca** retenção/split sobre pagamento/CxP do condomínio e **nunca** sobre serviço ao residente (classe residente sem comissão transacional; lead fee/assinatura fora do app). Nesse fluxo → **serviço de intermediação gravado 19% + FE**, retenção de comissões 11%. Aprovação: assembleia adere ao programa sabendo o % — comissão escondida do administrador/administradora sobre contrato do conjunto é conflito de interesse, não receita. [PRODUTO] Toda comissão é da copropiedad, declarada no relatório do consejo, com destino ao fundo; comissão para pessoa física da administração é proibida por desenho. Risco: fornecedor embutir a comissão no preço que o conjunto paga (a "receita" sai da própria expensa) — comparar preço com e sem comissão antes de aderir.
 
 **30. Rendimientos financieros del fondo.** CDT, fiducia ou conta remunerada do fondo de imprevistos/inversión → rendimento **excluído de IVA** (ET, art. 476-16), retenção de rendimentos financeiros em regra 7% ⚠️; na renda, segue o regime da PH (residencial não contribuinte; comercial/misto avalia se entra na base da exploração ⚠️ **GATE**). Aprovação: política de investimento aprovada em assembleia (prazo, risco, liquidez — fundo de imprevistos precisa estar disponível para o imprevisto, não preso em papel longo). Contrato: produto financeiro em nome da PJPH, nunca do administrador. Risco: rendimento virar desculpa para especular com dinheiro comum; rendimento pertence ao fundo de origem, não ao caixa ordinário.
 
 ### 4.7 Sanção e acessório — não são negócio (itens 19–20)
 
-**19. Multas de convivencia.** [LEI] Sanção por obrigação não pecuniária, com devido processo, tetos de **2× expensas mensais por multa e 10× no acumulado** (arts. 59–60); impõe assembleia ou consejo delegado; comité de convivencia não sanciona. Tributação: **sem IVA, sem FE** — é sanção, não venda/serviço; entra como recurso patrimonial (art. 34) na cuenta de cobro discriminada. Destino: assembleia decide (imprevistos ou inversión). Risco de desenho: multa como meta de arrecadação corrompe a convivencia e a legalidade — [PRODUTO] nenhum relatório de "receita de multas" como KPI positivo; multa executoriada entra no certificado de dívida (art. 48) como as quotas.
+**19. Multas de convivencia.** [LEI] Sanção por obrigação não pecuniária, com devido processo, tetos de **2× expensas mensais por multa e 10× no acumulado** (arts. 59–60); impõe assembleia ou consejo delegado; comité de convivencia não sanciona. Tributação: **sem IVA, sem FE** — é sanção, não venda/serviço; entra como recurso patrimonial (art. 34) na cuenta de cobro discriminada. Destino (D24, 2026-12-13): FINV subconta `convivencia` — multa não é receita extra orçável, nunca vai a imprevistos/operação nem entra no orçamento como receita prevista. Risco de desenho: multa como meta de arrecadação corrompe a convivencia e a legalidade — [PRODUTO] nenhum relatório de "receita de multas" como KPI positivo; multa executoriada entra no certificado de dívida (art. 48) como as quotas.
 
-**20. Intereses de mora.** [LEI] Acessório legal da quota vencida, teto de **1,5× interés bancario corriente** (art. 30; anexo 01 §7.1). **Sem IVA** (segue a obrigação principal, que não é gravada; interesses de crédito são excluídos pelo ET, art. 476-16), sem FE, discriminado na cuenta de cobro e no certificado executivo. Destino: assembleia (imprevistos/inversión). Risco: juros acima do teto ou capitalização sem base ⚠️ (anexo 01), e acordo de condonação sem ato de assembleia.
+**20. Intereses de mora.** [LEI] Acessório legal da quota vencida, teto de **1,5× interés bancario corriente** (art. 30; anexo 01 §7.1). **Sem IVA** (segue a obrigação principal, que não é gravada; interesses de crédito são excluídos pelo ET, art. 476-16), sem FE, discriminado na cuenta de cobro e no certificado executivo. Destino (D24, 2026-12-13): operativo líquido do custo de cobrança — juros não são receita extra orçável, nunca vão a imprevistos nem entram no orçamento como receita prevista. Risco: juros acima do teto ou capitalização sem base ⚠️ (anexo 01), e acordo de condonação sem ato de assembleia.
 
 ---
 
@@ -325,9 +330,9 @@ Formato compacto: **natureza/tributação** · **aprovação** · **contrato tí
 ## 0. Tese em uma página
 
 1. **Quatro fundos, quatro naturezas, nenhum dinheiro "solto".** Toda receita da copropiedad entra classificada numa fonte, vira líquido destinável por uma cascata fixa (imposto → custo direto incremental → líquido) e o líquido é alocado a um fundo por regra versionada aprovada em assembleia. Não existe "caixa geral onde cai o aluguel do salão".
-2. **Default da decisão do Julio:** receita de exploração de bem comum (aluguel, parqueadero, ADS, antena, marketplace, solar, EV) entra **100% líquida no Fondo de inversión y mejoras**. É o fundo que transforma renda de ativo comum em patrimônio: obra, melhoria e reposição de ativo, reduzindo extraordinária futura — não desconto informal na cuota de hoje.
+2. **Default da decisão do Julio (confirmado na D24, 2026-12-13):** receita de exploração de bem comum (aluguel, parqueadero, ADS, antena, comissão B2B declarada de marketplace/fornecedores — D22/D23, nunca serviço ao residente —, solar, EV) entra **100% líquida no Fondo de inversión y mejoras**, separado do fundo legal de imprevistos; divisão só com ata de assembleia. É o fundo que transforma renda de ativo comum em patrimônio: obra, melhoria e reposição de ativo, reduzindo extraordinária futura — não desconto informal na cuota de hoje.
 3. **Multa e juro de mora não são receita de exploração** e não seguem o default acima: multa vai a subconta restrita de convivencia dentro do fundo de investimento (nunca vira meta de arrecadação nem financia operação); juro de mora recompõe o fundo operacional (compensa atraso e custo de cobrança). Nenhum dos dois é orçado como receita esperada.
-4. **Receita extra não substitui o piso legal.** O recargo do fondo de imprevistos (≥1% do presupuesto anual, art. 35) é calculado e cobrado integralmente como se receita extra não existisse. Extra destinada ao fondo de imprevistos é **adicional** ao recargo, nunca cumprimento dele.
+4. **Receita extra não substitui o piso legal.** O recargo do fondo de imprevistos (≥1% do presupuesto anual, art. 35) é calculado e cobrado integralmente como se receita extra não existisse. Receita extra não vai ao fondo de imprevistos nem ao operativo sem ata de assembleia (D24) — e a spec bloqueia a destinação a imprevistos por padrão (reabrir só com ata + gate jurídico); se reaberta, é **adicional** ao recargo, nunca cumprimento dele.
 5. **Efeito na cuota só via presupuesto aprovado.** Receita extra só barateia a cuota por duas portas, ambas com ata e linha explícita: (a) receita recorrente contratada prevista de forma conservadora como *otros ingresos* no presupuesto da vigência seguinte, reduzindo o monto a recolher por coeficiente; ou (b) saldo de fundo de investimento financiando projeto que, sem ele, seria cuota extraordinaria. Fora dessas portas, cuota não muda por causa de receita extra — e o relatório ao residente diz isso com todas as letras.
 6. **Regra muda só para o futuro.** A matriz de destinação é configuração versionada com ata e vigência; mudança vale para recebimentos de competência posterior à vigência, nunca retroativa, e saldo já destinado não migra entre fundos por edição de regra.
 7. **Dinheiro nunca automático.** O agente classifica, propõe a alocação, monta o relatório e sinaliza anomalia; humano aprova fechamento, uso de fundo e qualquer transferência. O agente não move dinheiro entre fundos, não paga e não concede desconto.
@@ -352,11 +357,11 @@ Formato compacto: **natureza/tributação** · **aprovação** · **contrato tí
 | | **Fondo de imprevistos** (legal) | **Fondo de inversión y mejoras** | **Reserva de estabilización** | **Fondo operativo** |
 |---|---|---|---|---|
 | **Finalidade** | Obrigação/expensa **imprevista** (art. 35): reparo urgente de bem comum essencial, obrigação legal inesperada, sinistro descoberto. Intocável para outro fim | Transformar receita de ativo comum em patrimônio: melhorias, obras programadas, reposição de ativos (incl. os que geram a receita), eficiência energética/mobilidade | Suavizar a cuota variable: acumula no mês abaixo do estimado, cobre no mês acima (anexo 04 §6.2). Só existe no modo variável com a opção ativada | Capital de giro da operação: financiar a defasagem de 1 mês do método variável, absorver descasamento recaudo × despesa e custo de cobrança |
-| **Fontes** | Recargo ≥1% do presupuesto anual por coeficiente (linha própria) + ingresos adicionais que a assembleia destinar (art. 35) | Líquido das receitas de exploração (default 100%, §3) + extraordinária de projeto quando saldo não alcança + doações restritas a melhoria | Completação até o estimado nos meses baratos (regra da ata) + destinação configurada de receita extra, se a assembleia quiser | Cuota ordinária (capital de giro inicial em ata), juros de mora líquidos, recuperação de custos (certificados, tags), excedente varrido por decisão anual |
+| **Fontes** | Recargo ≥1% do presupuesto anual por coeficiente (linha própria); receita extra **não** entra aqui por padrão (D24; spec bloqueia — reabrir só com ata + gate jurídico, nunca contando para o piso de 1%) | Líquido das receitas de exploração (default 100%, §3) + extraordinária de projeto quando saldo não alcança + doações restritas a melhoria | Completação até o estimado nos meses baratos (regra da ata) + destinação configurada de receita extra, se a assembleia quiser | Cuota ordinária (capital de giro inicial em ata), juros de mora líquidos, recuperação de custos (certificados, tags), excedente varrido por decisão anual |
 | **Conta / ledger** | **Conta bancária separada** em nome/NIT da copropiedad + ledger append-only segregado, conciliação própria | Conta separada ou subconta bancária identificada + ledger próprio com **subcontas por finalidade** (§1.2) | Ledger próprio append-only; subconta lógica no mínimo, conta separada recomendada quando saldo relevante | Conta operacional da copropiedad (a que paga fornecedores) + ledger de capital de giro separado do fluxo do mês |
 | **Meta / teto** | Piso de recargo 1%/ano; **suspensão do recargo só com saldo ≥50% do presupuesto ordinario anual e ato de assembleia** (art. 35). Meta de gestão pode ser menor (ex.: 3 meses), mas entre a meta de gestão e os 50% o recargo pode cair só até o piso de 1%, nunca a zero | Sem teto legal. **Meta dinâmica** = soma dos projetos aprovados dos próximos 24 meses + contingência de projeto (sugestão 10%). **Teto suave de alerta:** 25% do presupuesto anual sem plano aprovado → assembleia obrigada a decidir destino (projeto, presupuesto seguinte ou redução de tarifas de uso) | **Teto:** 0,5× o presupuesto mensal de referência (anexo 04). Meta de trabalho: 0,25×. Ao atingir o teto, a completação para e o excedente do mês barato volta a baratear a cuota — reserva cheia não continua cobrando | **Faixa:** 0,5× a 1,0× o presupuesto mensal (modo variável: mirar 1,0×, é a defasagem estrutural; modo fixo: 0,5× basta). **Teto:** 1,5× — acima disso, excedente é varrido por decisão de assembleia (FINV ou presupuesto seguinte), não fica parado |
 | **Quem aprova uso** | **Assembleia, sempre** (art. 38-11). Emergência: administrador compromete até teto pré-aprovado em ata (sugestão ≤0,25× presupuesto mensal) com ratificação na assembleia/consejo seguinte; sem ata prévia, sem atalho | Assembleia aprova **projeto e envelope** (maioria qualificada quando a lei exigir: despesa não-necessária / >4×, art. 46). Consejo libera tranches dentro do envelope aprovado; administrador executa contrato aprovado. Finalidade nova = assembleia nova | Ninguém "aprova saque" caso a caso: a **regra** é aprovada em assembleia e aplicada no fechamento mensal aprovado por humano. Uso fora da regra (ex.: cobrir déficit estrutural) é proibido — isso é reforma de presupuesto | Administrador dentro do presupuesto aprovado; consejo acima de limiar configurado (sugestão: gasto não orçado >0,05× presupuesto mensal); estouro de banda = assembleia (reforma) |
-| **Reposição** | Recargo continua/retoma até a meta; usado o fundo, plano de reposição (prazo e recargo) vai na rendição. Receita extra destinada aqui acelera, não substitui | Receitas extras seguintes; se projeto aprovado > saldo, extraordinária pelo restante (com a checagem de fundo insuficiente quando for imprevisto, art. 35 par.) | Meses abaixo do estimado seguintes; se esvaziar e a volatilidade persistir, assembleia pode aprovar recargo temporário identificado — nunca saque do fondo de imprevistos | Cuota ordinária dos meses seguintes e juros de mora; déficit operacional recorrente não se repõe com fundo — se corrige com presupuesto |
+| **Reposição** | Recargo continua/retoma até a meta; usado o fundo, plano de reposição (prazo e recargo) vai na rendição. Receita extra não entra aqui por padrão (D24; só se reaberta com ata + gate jurídico, e aí acelera, não substitui) | Receitas extras seguintes; se projeto aprovado > saldo, extraordinária pelo restante (com a checagem de fundo insuficiente quando for imprevisto, art. 35 par.) | Meses abaixo do estimado seguintes; se esvaziar e a volatilidade persistir, assembleia pode aprovar recargo temporário identificado — nunca saque do fondo de imprevistos | Cuota ordinária dos meses seguintes e juros de mora; déficit operacional recorrente não se repõe com fundo — se corrige com presupuesto |
 | **Venda da unidade** | **Sem devolução nem crédito ao vendedor**; fundo é patrimônio da pessoa jurídica (art. 34). Comprador entra no estado em que o fundo está; acerto econômico é negociação privada no preço | Idem: sem resgate. Projeto aprovado com extraordinária parcelada segue a unidade e aparece discriminado no paz y salvo | Idem: saldo é coletivo, sem crédito individual. Se o acerto de fim de vigência já tiver gerado crédito lançado no ledger da unidade, esse crédito segue a unidade e consta no paz y salvo | Idem: sem resgate; dívidas e acordos da unidade seguem a regra do art. 29 e constam no paz y salvo |
 
 ### 1.2 Subcontas do fondo de inversión (finalidade restrita dentro do fundo)
@@ -437,7 +442,7 @@ Default seguro do produto = decisão do Julio: exploração de bem comum → **1
 | Parqueadero comum atribuído/sorteado (mensalidade) e depósito comum atribuído | Uso interno | 100% FINV `mejoras` | Quem usa bem escasso compensa o patrimônio de todos; não barateia a cuota de quem não usa via desconto informal |
 | Coworking, sala de reuniões, locker, bicicletero, piscina/gimnasio (convidado, aula) | Uso/exploração | 100% FINV `mejoras` | Renda de amenidade comum |
 | Lavanderia comum (margem) | Uso/exploração | 100% FINV `mejoras` | Margem sobre custo; custo de água/energia na cascata |
-| Marketplace: comissão de fornecedores/serviços, referral, loja do conjunto | Exploração/intermediação | 100% FINV `mejoras` | Conflito de interesse potencial (administradora/plataforma) exige destino patrimonial e divulgação, nunca operação |
+| Marketplace: comissão B2B declarada de fornecedores/insumos (D22/D23 — nunca sobre serviço ao residente, nunca retenção sobre CxP), referral B2B, loja do conjunto | Exploração/intermediação | 100% FINV `mejoras` | Conflito de interesse potencial (administradora/plataforma) exige destino patrimonial e divulgação, nunca operação |
 | Excedente solar vendido / créditos de energia | Exploração de ativo | 100% FINV `ambiental_energia` (reposição de inversor na cascata) | Ativo tem vida útil e reposição cara; renda financia o próprio ciclo |
 | Recarga EV — margem sobre energia | Uso/exploração | 100% FINV `ambiental_energia` | Idem solar; kWh a custo é reembolso (§2.2) |
 | Recicláveis, compost, chatarra, óleo usado | Venda de resíduo | 100% FINV `ambiental_energia` | Valor pequeno e irregular; fecha o ciclo ambiental sem virar rubrica orçada |
@@ -461,7 +466,7 @@ Dano a bem comum causado por unidade/terceiro e indenização de seguro **repõe
 
 ### 3.4 Regra configurável pela assembleia (com padrões seguros)
 
-A assembleia pode mudar a destinação — é dela o destino da contraprestação (art. 19) — dentro de trilhos de produto:
+A assembleia pode mudar a destinação — é dela o destino da contraprestação (art. 19) — dentro de trilhos de produto. **D24 (Julio, 2026-12-13):** o padrão é 100% do líquido ao FINV; qualquer divisão (inclusive para operativo/presupuesto) só com ata de assembleia, e receita extra não vai a imprevistos/operativo sem ata.
 
 1. **Objeto versionado `destination_rule`:** fonte → percentuais por fundo/subconta somando 100%, ata que aprovou, vigência (data de início), autor e simulação de impacto apresentada. Sem ata vinculada, regra não ativa.
 2. **Só vigência futura:** vale para recebimentos cuja competência seja ≥ vigência. Mudança nunca reclassifica recebimento passado nem move saldo já destinado; migração de saldo é transferência aprovada (§1.3.3), ato separado e mais solene.
@@ -469,7 +474,7 @@ A assembleia pode mudar a destinação — é dela o destino da contraprestaçã
 4. **Tetos de proteção não configuráveis para baixo:**
    - Destinação ao **operativo/presupuesto** só de receita **recorrente contratada** (aluguel, antena, ADS com contrato), limitada a **10% do presupuesto anual** e orçada com **haircut**: no máximo 70% do realizado médio dos últimos 12 meses ou do valor contratado, o menor. Receita eventual (salão avulso, reciclável, multa, juro) nunca financia presupuesto.
    - Destinação à **reserva de estabilização** só no modo variável e até o teto de 0,5×; ao atingir o teto, o fluxo **transborda automaticamente pela regra** para o FINV (transbordo previsto na regra não é transferência discricionária).
-   - Destinação ao **fondo de imprevistos** é sempre adicional ao recargo ≥1% (§4.2); ao atingir 50% do presupuesto ordinario anual, fluxo destinado a ele transborda ao FINV até a assembleia decidir sobre suspensão do recargo.
+   - Destinação ao **fondo de imprevistos** é bloqueada por padrão (D24; reconciliação no topo) — só reabre com ata + gate jurídico CO, nunca contando para o piso de 1%; se reaberta, é sempre adicional ao recargo ≥1% (§4.2) e, ao atingir 50% do presupuesto ordinario anual, o fluxo destinado a ele transborda ao FINV até a assembleia decidir sobre suspensão do recargo.
    - **Nenhuma regra destina a desconto individual, crédito por unidade ou devolução a proprietário.** Percentual para "baixar a cuota" só existe na forma do §4.4 (presupuesto da vigência seguinte).
 5. **Split é permitido e visível:** ex.: assembleia decide 70% FINV / 30% estabilização para parqueadero de visitantes enquanto a reserva não atinge a meta. O relatório mostra o split aplicado recebimento a recebimento.
 6. **Revisão anual obrigatória na rendição:** regra vigente, realizado por fonte, desvios e proposta de manutenção/ajuste vão à assembleia ordinária junto com o presupuesto — destinação de receita extra é pauta de presupuesto, não decisão solta de administrador/consejo.
@@ -487,7 +492,7 @@ A assembleia pode mudar a destinação — é dela o destino da contraprestaçã
 ### 4.2 Não substitui o piso legal de 1%
 
 - Recargo do fondo de imprevistos calculado sobre o presupuesto anual e cobrado por coeficiente **independentemente** de qualquer receita extra, saldo do FINV ou rendimento.
-- Receita extra destinada ao fondo de imprevistos soma ao saldo e pode antecipar o atingimento dos 50% que **habilita** a assembleia a suspender o recargo (art. 35) — mas enquanto a assembleia não suspender por ato, o recargo continua; e suspensão nunca decorre de saldo do FINV/estabilização/operativo, só do próprio fondo de imprevistos.
+- Por padrão receita extra **não** é destinada ao fondo de imprevistos (D24; spec bloqueia, reabrir só com ata + gate jurídico). Se essa destinação for reaberta, o valor soma ao saldo e pode antecipar o atingimento dos 50% que **habilita** a assembleia a suspender o recargo (art. 35) — mas nunca conta para o piso de 1%, e enquanto a assembleia não suspender por ato, o recargo continua; suspensão nunca decorre de saldo do FINV/estabilização/operativo, só do próprio fondo de imprevistos.
 - Acima do piso, a assembleia pode reduzir o recargo voluntário (ex.: de 5% para 2%) considerando receitas extras — decisão registrada, prospectiva, nunca abaixo de 1% fora dos casos potestativos da lei.
 
 ### 4.3 Não vira desconto informal na cuota
@@ -646,7 +651,7 @@ Sem módulo novo: estende o padrão de fundo já desenhado (M45 / anexo 03) e o 
 
 - Teto suave do FINV (sugerido 25% do presupuesto anual) e teto/haircut da porta A (sugeridos 10% / 70%): confirmar como default de produto ou deixar só como sugestão de ata.
 - Emergência do fondo de imprevistos: teto pré-aprovado sugerido ≤0,25× presupuesto mensal — validar com asesor frente ao art. 38-11.
-- Multa em `convivencia` (recomendação do time) × prática de mercado de mandar multa ao fondo de imprevistos: confirmar a recusa do desenho.
+- Multa em `convivencia` × prática de mercado de mandar multa ao fondo de imprevistos: recusa **confirmada pela D24 (Julio, 2026-12-13)** — multa vai ao FINV subconta `convivencia`, fora do orçamento de receita extra.
 
 ## 9. Números crus
 
@@ -1156,7 +1161,7 @@ até revisão jurídica/contábil CO; FE/IVA da exploração é B2.1.
 | R3 | Contraparte inadimplente virar «receita» no papel | Causado ≠ disponível; saque só sobre recebido; cartera de terceiros visível; baixa só com ato |
 | R4 | ADS/aluguel de bem comum sem autorização do regulamento/assembleia | Fonte de exploração não ativa sem ato (art. 19 §2º); uso exclusivo sem compensação aprovada idem (art. 23-4) |
 | R5 | Dependência operacional de receita volátil (ADS some, cuota explode) | Teto de prudência no `other_income`, alerta de dependência, estabilização como colchão — nunca orçamento sobre receita não contratada |
-| D-J | Decisões só do Julio | Nenhuma bloqueia E-COB-7a. Recomendação registrada: padrão 100% investimento mantido mesmo após ratificação salvo ato em contrário; operacional só com presupuesto que o justifique |
+| D-J | Decisões só do Julio | **Decidido — D24 (Julio, 2026-12-13):** padrão 100% do líquido ao FINV, separado do fundo legal de imprevistos; divisão só com ata de assembleia; operacional só com presupuesto que o justifique. Multa de convivencia (→ FINV `convivencia`) e juros de mora (→ operativo líquido do custo de cobrança) não são receita extra orçável. Nenhuma decisão restante bloqueia E-COB-7a |
 
 ---
 

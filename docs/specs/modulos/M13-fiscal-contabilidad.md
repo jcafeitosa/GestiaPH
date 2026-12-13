@@ -132,6 +132,7 @@ Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant
 | RN-24 | Habilitação por emissor: a produção fica travada até o portal mostrar `Aceptado` ou `Habilitado`, com RUT, Solução Gratuita e conjunto de testes (2 facturas, 1 nota débito, 1 nota crédito) registrados. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §2.1; F1 pp. 2, 3, 5, 6, 34 |
 | RN-25 | Notas crédito e débito seguem o mesmo fluxo manual e exigem a factura de origem (prefixo, número, CUFE). O código fiscal da nota é CUDE `[não verificado: Anexo 1.9 §11.4 não lido]`. | F5 §5.2.2; F3 art. 22 n.º 3 |
 | RN-26 | Contingência: a factura é tipo 03 e referencia a factura de talonário (prefixo, número, data). O prazo de transmissão é 48 h, citado a partir do ET art. 616-1 nos considerandos da Res. 165. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F5 FAI01, FAI02, FAI05; F3 considerandos |
+| RN-27 | Contabilização por fundo de destino (D24, 2026-12-13): receita extra do conjunto é lançada 100% líquida no Fondo de inversión y mejoras (FINV/`inversion`), em conta/centro separado do fundo legal de imprevistos — nunca misturada nem compensada com imprevistos/operativo por padrão; split só com ata de assembleia vinculada ao lançamento; não reduz a cuota direto (só via presupuesto aprovado); multas/juros fora do orçamento de receita extra. Lançamento de receita extra sem fundo de destino é rejeitado. | D24 (2026-12-13); M45 RN-9 |
 
 ---
 

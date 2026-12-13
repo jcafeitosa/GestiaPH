@@ -6,13 +6,14 @@ dono: SD
 prioridade: P1
 ---
 
-# M79 Ocupación y vínculos: especificação técnica (proposta de módulo)
+# M79 Ocupación y vínculos: especificação técnica
 
-> **Estado (2026-12-12):** `planejado` · 0% · P1 · dono SD. **Proposta de
-> módulo novo:** o enquadramento M79 vs. expandir M1+M18 é decisão pendente do
-> Julio (gate G-M79-ENQUADRAMENTO, §2), com recomendação registrada de M79 —
-> esta spec nasce como proposta dev-ready para que a decisão não trave o
-> desenho; nenhum código é liberado antes do gate. Fontes:
+> **Estado (2026-12-13):** `planejado` · 0% · P1 · dono SD. **Módulo novo
+> decidido (D25, Julio 2026-12-13):** o enquadramento é módulo novo M79 (não
+> expandir M1+M18) — gate G-M79-ENQUADRAMENTO/D-M79-1 **fechado** (§2).
+> M79 **não está pronto**: segue planejado · 0% · P1 · SD, com
+> G-M79-LEGAL-CO, D-M79-REGISTRO e D-M79-INTEGRACAO abertos e migration
+> sem slot. Fontes:
 > [docs/desenhos/2026-12/ocupacao/](../../desenhos/2026-12/ocupacao/README.md)
 > (01 evidência · 02 catálogo/legal CO · 03 desenho/matriz/spec · 04/04a–04d
 > Airbnb check-in/out e chaves · 05/05a–05c cadastro de inquilino temporário).
@@ -73,12 +74,13 @@ temporário 7,0; corte 3,5) — total estimado 15,5 sem-equipe no desenho.
 
 ## 2. Bloqueios
 
-Cópia datada de 2026-12-12; estado vigente em
-[decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md).
+Estado vigente desta spec e do [índice de módulos](../../modulos/README.md)
+(o fechamento do gate de enquadramento vive aqui e no índice — D25,
+2026-12-13).
 
 | Gate/decisão | Estado | Efeito |
 |---|---|---|
-| **G-M79-ENQUADRAMENTO** | **pendente Julio** | Módulo novo M79 (recomendado: próximo ID livre, fronteiras nomeadas) vs. expandir M1+M18. A varredura de cobertura registrou "zero módulo novo além de M76/M77/M78"; por isso esta spec é proposta e **nenhuma migration/rota é liberada** antes da decisão. Não trava o corte vendável do piloto |
+| **G-M79-ENQUADRAMENTO** (D-M79-1) | **fechado — D25 (Julio, 2026-12-13)** | **Módulo novo M79 decidido** (não expandir M1+M18), com fronteiras nomeadas; supera o registro "zero módulo novo além de M76/M77/M78" da varredura de cobertura. M79 segue `planejado` · 0% · P1 · SD: migration continua sem slot e os gates abaixo seguem abertos. Não trava o corte vendável do piloto |
 | G-M79-LEGAL-CO | aberto `[PENDENTE-ASESOR]` | 12 perguntas do desenho (04c §12.2/05): voto de arrendatário, documento/retenção de huésped e visitante, taxa de uso, tetos, RNT/TRA/SIRE, Fontur, medida de proteção, menor, estrangeiro — antes de prometer ao cliente |
 | D-M79-REGISTRO | pendente Julio | Huésped por registro com validação posterior (recomendado) vs. aprovação prévia por estadia (configuração da política, não padrão) |
 | D-M79-INTEGRACAO | pendente Julio | Prioridade Airbnb/iCal (importar sem scraping) vs. registro manual assistido no piloto |
@@ -234,7 +236,8 @@ status/vigência; criar vínculo começa por "¿Es propietario o inquilino?".
 
 ## 5. Modelo de dados
 
-Planejado; migration em fatias na fila viva após G-M79-ENQUADRAMENTO.
+Planejado; enquadramento decidido (D25, 2026-12-13 — G-M79-ENQUADRAMENTO
+fechado); migration em fatias na fila viva, ainda sem slot.
 **Toda tabela:** `id uuid PK`, `coproperty_id uuid NOT NULL`, `country_code
 char(2) NOT NULL` (`CO`), timestamps, FK composta `(id, coproperty_id)`,
 `ENABLE + FORCE ROW LEVEL SECURITY`, policies **`TO gestiaph_app`** (regra C),
@@ -381,7 +384,7 @@ Debate simulado da equipe completa (2026-12-12), resumido — não é decisão d
 
 | Papel | Posição / objeção-condição |
 |---|---|
-| CEO | Decide G-M79-ENQUADRAMENTO; recomendação M79 registrada, sem travar piloto |
+| CEO | Decidiu G-M79-ENQUADRAMENTO: módulo novo M79 (D25, 2026-12-13), sem travar piloto |
 | CTO | Vínculo como entidade; projeção `unit_membership` protege consumidores atuais |
 | SD | Dono; taxonomia de dois ramos no dado e na tela, fronteiras M1/M3/M10/M18/M72 nomeadas |
 | SA | Gate de completude e exclusões no banco, não só na API |
@@ -399,17 +402,17 @@ Debate simulado da equipe completa (2026-12-12), resumido — não é decisão d
 
 | ID | Decisão | Fonte | Estado |
 |---|---|---|---|
-| D-M79-1 | Módulo novo M79 vs. expandir M1+M18 (recomendação: M79) | desenho 03 §4.1 | **pendente CEO (Julio)** |
+| D-M79-1 | Módulo novo M79 vs. expandir M1+M18 | desenho 03 §4.1 | **decidida — módulo novo M79 (D25, Julio 2026-12-13); gate G-M79-ENQUADRAMENTO fechado** |
 | D-M79-2 | Registro com validação posterior vs. aprovação prévia | desenho 04c §12.3 | pendente CEO |
 | D-M79-3 | Prioridade integração Airbnb/iCal vs. manual assistido | desenho 05c | pendente CEO |
 | D6/D19/D20/D21 | Baileys; QR/NFC só app; só pagamento do condomínio; SAC único | Julio 2026-12-12 | aceitas |
+| D25 | Ocupação como módulo novo M79 (fecha G-M79-ENQUADRAMENTO/D-M79-1) | Julio 2026-12-13 | aceita |
 | D-M79-4 | Documento/retenção, voto arrendatário, taxa/tetos, RNT/TRA/SIRE | desenho 02/04c | pendente asesor |
 
 ## 12. Perguntas abertas
 
 | Pergunta exata | Dono | Prazo |
 |---|---|---|
-| M79 novo ou expandir M1+M18? (recomendação: M79) | CEO (Julio) | antes de qualquer migration/rota |
 | Registro com validação posterior ou aprovação prévia por estadia como padrão? | CEO (Julio) | desenho da fatia de estadia |
 | Integração Airbnb/iCal entra no piloto ou registro manual assistido primeiro? | CEO (Julio) | planejamento do piloto |
 | As 12 perguntas do gate jurídico CO (documento/retenção, voto, taxa, RNT/TRA/SIRE/Fontur, menor, estrangeiro, proteção) | asesor | antes de prometer ao cliente |
@@ -417,7 +420,7 @@ Debate simulado da equipe completa (2026-12-12), resumido — não é decisão d
 
 ## 13. Riscos e dependências
 
-1. Enquadramento errado (silo vs. expansão) → gate nomeado antes do código.
+1. Enquadramento virar silo (módulo novo decidido na D25) → fronteiras nomeadas e projeção `unit_membership` mitigam; gate de enquadramento fechado em 2026-12-13.
 2. Prometer legalidade de curta sem regulamento/RNT → RN-2/RN-3 e gate legal.
 3. Vazamento de documento de huésped → cofre, máscara, índice cego, T-7/T-12.
 4. Burocracia matar adoção do anfitrião → <2 min medido, link, reuso, lote.
@@ -436,8 +439,8 @@ scraping/selfie de visitante (recusados no desenho 03), folha do trabajador
 
 | ID | Item | Épica | Dependência |
 |---|---|---|---|
-| M79-0 | Decisão de enquadramento e registro no índice de módulos | fundação | **G-M79-ENQUADRAMENTO (Julio)** |
-| M79-1 | Catálogo de ramos + vínculo + evidência + projeção + seed | fundação | M79-0, slot migration |
+| M79-0 | Decisão de enquadramento e registro no índice de módulos | fundação | **concluído — D25 (Julio, 2026-12-13)** |
+| M79-1 | Catálogo de ramos + vínculo + evidência + projeção + seed | fundação | slot migration (M79-0 concluído) |
 | M79-2 | Política versionada + autorização + responsabilidade/mandato | fundação | M79-1, gate legal p/ prometer |
 | M79-3 | Credencial QR/PIN/NFC + portería offline + minuta única | corte vendável | M79-1, D19, M3 |
 | M79-4 | Estadia curta + check-in/out notificado + incidentes | E-AIR | M79-2, M74/D6 |

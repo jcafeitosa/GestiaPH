@@ -55,7 +55,7 @@ verificável e spec (arquivo/§ indicado). Estimativa relativa: S/M/L/XL.
 ## Onda 3 — Marketplace, receita e expansão
 | Épico | Dono C | Escopo | Depende | Est. | Aceite | Spec |
 |---|---|---|---|---|---|---|
-| B3.1 Marketplace classe residente | Integrações+FDE | Vitrine, contratação, reputação/disputa — **pagamento fora do app (regra D20, 2026-12-12): sem Wompi retenção nem comissão transacional; só dados de pagamento + comprovante + confirmação; monetização lead fee/assinatura a redesenhar** | B1.9/B2.11 | XL | e2e solicitar→avaliar; nenhum pagamento a terceiro no app | 05 §5/E13 (reconciliar) |
+| B3.1 Marketplace classe residente | Integrações+FDE | Vitrine, contratação, reputação/disputa sem custódia — **pagamento fora do app (D20, 2026-12-12) e sem comissão transacional (D23, Julio 2026-12-13): sem Wompi retenção nem checkout de terceiro; só dados de pagamento + comprovante + confirmação; monetização lead fee/assinatura fora do app** | B1.9/B2.11 | XL | e2e solicitar→avaliar; nenhum pagamento a terceiro no app | 05 §5/E13 (reconciliar) |
 | B3.2 Receita acessória | FDE | M49–51 exploração zonas+IVA, seguros embedded, cobrança êxito | B2.1 | L | Attach declarado repartido | 03 E17 |
 | B3.3 IA/IoT onda 2 | Integrações+Arq | Copiloto leitura, ata IA, conciliação assistida, energia/parqueadero/LPR | Piloto provado | XL | Eval por caso; bancada/kit/runbook IoT | 04 §7 |
 | B3.4 Ambiental M78 + expansão | System Designer | Resíduos/reciclagem, M20/M28/M29/M30, M33 SAC, M37/M75 | Onda 2 | L | Cobertura serviços 81/88 | 01 §2 |
@@ -110,9 +110,11 @@ categorias (28 insumos + 36 serviços, gate legal duro 19/médio 26/baixo 19,
 preço com fonte 9/64 — resto SF até cotação do piloto). 9 épicos E-MKT-1..9,
 ~24 sem-equipe; corte vendável E-MKT-1+2+3 = 8 sem fecha B2.11 sem dinheiro de
 residente; lançamento por liquidez: Onda 1 consumível semanal, Onda 2 agenda
-técnica, Onda 3 contrato/projeto. Monetização recomendada híbrida (comissão
-só insumo transacional 2–5% a testar, 0% contrato recorrente + assinatura
-fornecedor, lead emergência) — D4-B2B pendente do Julio, motor parametrizado
+técnica, Onda 3 contrato/projeto. Monetização híbrida **decidida na D22 (Julio,
+2026-12-13)**: comissão de insumo só como fatura declarada
+plataforma→fornecedor, declarada ao consejo, faixa 2–5% "a testar", 0%
+sobre contrato recorrente e nunca retenção/split sobre pagamento/CxP do
+condomínio (+ assinatura fornecedor, lead emergência); motor parametrizado
 por categoria. Fornecedor não é tenant nem membership: plano global +
 engagement tenant-scoped c/ GUC vendor restritivo; contexto fornecedor dentro
 do contexto 6, total segue 7. Spec em `../marketplace/`
@@ -392,9 +394,11 @@ reforma de destinação 70% coeficientes (Ley 675 art. 46), silêncio =
 `no_expresa_en_RPH`; RNT/TRA/SIRE do anfitrião; detecção proporcional
 sem vigilância abusiva, 0 sanção automática, agente sinaliza e humano
 decide. Matriz 16 partes do ecossistema → permissão/tela/teste.
-Enquadramento recomendado **M79 novo** (próximo ID livre; decisão do
-Julio vs. expandir M1+M18 — reconciliar com "zero módulo novo" da
-cobertura total), fronteiras com M1/M3 portería/M8 cobrança (pagador
+Enquadramento **decidido: módulo novo M79 (D25, Julio 2026-12-13)** —
+fecha o gate G-M79-ENQUADRAMENTO/D-M79-1 (não expandir M1+M18); M79 segue
+planejado · 0% · P1 · SD, com G-M79-LEGAL-CO, D-M79-REGISTRO e
+D-M79-INTEGRACAO abertos e migration sem slot. Fronteiras com M1/M3
+portería/M8 cobrança (pagador
 dono×inquilino, solidariedade art. 29)/M74. 10 tabelas novas + 5
 estendidas RLS regra C, 18 contratos, 25 rotas, 26 telas/7 contextos,
 seed es-CO 18 cenários, 46 testes. 6 épicos, ~15,5 sem-equipe; corte
@@ -536,13 +540,14 @@ trabalhador confirma (ack). M72: anexo
 (05a–05c), delta E-FUN-11..12 = 3,5 sem-equipe, corte 3,5; M72
 somado 29,0 sem-equipe, 12 épicos, corte combinado 13,0; ausência
 de pagamento a terceiro no app é invariante testável.
-**Sinalizado para reconciliação** (sem reescrever agora):
-marketplace classe residente/profissionais com pagamento protegido
-Wompi + comissão 10–15% (blueprint `05-dashboards-marketplace.md`,
-spec B3, decisão D4 — B3.1 e D4 anotados), 04b ideia #19 e decisão
-de trilho do anexo 04; comissão em insumo do marketplace de
-fornecedores do condomínio (pagador é o condomínio — fronteira a
-confirmar).
+**Reconciliação decidida (D22/D23, Julio 2026-12-13):**
+marketplace classe residente/profissionais sem pagamento protegido
+Wompi e sem comissão transacional — lead fee/assinatura fora do app
+(blueprint `05-dashboards-marketplace.md` e spec B3 reconciliados;
+B3.1 anotado); comissão em insumo do marketplace de fornecedores do
+condomínio só como fatura declarada plataforma→fornecedor, declarada
+ao consejo, nunca retenção/split sobre pagamento/CxP, 0% sobre
+contrato recorrente (D22).
 
 ### Módulo de cobrança completo — M8 Cobranza integral (2026-12-12, Julio 15:08 -05)
 Módulo de primeira classe promovendo o M8 (absorve M54/M58, ledger
