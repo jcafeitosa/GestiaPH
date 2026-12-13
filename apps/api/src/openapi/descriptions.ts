@@ -1,4 +1,4 @@
-type Descriptions = Readonly<Record<string, string | undefined>>;
+type Descriptions = Readonly<Record<string, string | { [key: string]: string } | undefined>>;
 
 export const TAG_DESCRIPTIONS: Descriptions = {
   access: "Door access commands.",
@@ -39,8 +39,127 @@ export const TAG_DESCRIPTIONS: Descriptions = {
   tenant: "Caller identity, coproperty memberships, invitations, and tenant context.",
   wifi: "Wi-Fi credentials, captive portal content, and RADIUS network access servers.",
   workforce: "Staff, assignments, teams, and work tasks.",
+  ai: "Inteligência artificial e provedores de LLM",
+  insurance: "Apólices e sinistros de seguros",
+  moves: "Solicitações de mudança de unidade",
+  patrimonio: "Bemessação e gestão de patrimônio",
+  proveedores: "Fornecedores e convênios",
+  "/v1/coproperties/{coproperty_id}/vendors.get": {
+    coproperty_id: "Identificador da copropriedade responsável",
+    category: "Categoria do fornecedor",
+    limit: "Limite de resultados",
+    status: "Status do fornecedor",
+  },
+  "/v1/coproperties/{coproperty_id}/vendors.post": {
+    coproperty_id: "Identificador da copropriedade responsável",
+  },
+  "/v1/coproperties/{coproperty_id}/vendors/{vendor_id}.get": {
+    coproperty_id: "Identificador da copropriedade responsável",
+    vendor_id: "Identificador do fornecedor",
+  },
+  "/v1/coproperties/{coproperty_id}/vendors/{vendor_id}.patch": {
+    coproperty_id: "Identificador da copropriedade responsável",
+    vendor_id: "Identificador do fornecedor",
+  },
+  "/v1/coproperties/{coproperty_id}/vendors/{vendor_id}/contracts.get": {
+    coproperty_id: "Identificador da copropriedade responsável",
+    vendor_id: "Identificador do fornecedor",
+  },
+  "/v1/coproperties/{coproperty_id}/vendors/{vendor_id}/contracts.post": {
+    coproperty_id: "Identificador da copropriedade responsável",
+    vendor_id: "Identificador do fornecedor",
+  },
+  "/v1/coproperties/{coproperty_id}/vendors/{vendor_id}/unblock.post": {
+    coproperty_id: "Identificador da copropriedade responsável",
+    vendor_id: "Identificador do fornecedor",
+  },
+  "/v1/insurance/claims.get": {
+    id: "Identificador único do sinistro",
+    category: "Categoria do sinistro",
+    limit: "Limite de resultados",
+  },
+  "/v1/insurance/claims/{id}.get": {
+    id: "Identificador único do sinistro",
+  },
+  "/v1/insurance/claims/{id}/documents.post": {
+    id: "Identificador único do sinistro",
+  },
+  "/v1/insurance/claims/{id}/payee.patch": {
+    id: "Identificador único do sinistro",
+  },
+  "/v1/insurance/claims/{id}/payments.post": {
+    id: "Identificador único do sinistro",
+  },
+  "/v1/insurance/claims/{id}/status.patch": {
+    id: "Identificador único do sinistro",
+  },
+  "/v1/insurance/policies.get": {
+    id: "Identificação única da apólice",
+    limit: "Limite de resultados",
+  },
+  "/v1/insurance/policies/{id}.get": {
+    id: "Identificação única da apólice",
+  },
+  "/v1/insurance/policies/{id}/assets.post": {
+    id: "Identificação única da apólice",
+  },
+  "/v1/insurance/policies/{id}/cancel.post": {
+    id: "Identificação única da apólice",
+  },
+  "/v1/insurance/policies/{id}/commissions.post": {
+    id: "Identificação única da apólice",
+  },
+  "/v1/insurance/policies/{id}/renewals.post": {
+    id: "Identificação única da apólice",
+  },
+  "/v1/insurance/risk-matrix-items.get": {
+    id: "Identificador único do risco",
+  },
+  "/v1/insurance/risk-matrix-items/{id}.put": {
+    id: "Identificador único do risco",
+  },
+  "/v1/move-requests/{id}/approve.post": {
+    id: "Identificador único da solicitação de movimento",
+  },
+  "/v1/move-requests/{id}/cancel.post": {
+    id: "Identificador único da solicitação de movimento",
+  },
+  "/v1/move-requests/{id}/reject.post": {
+    id: "Identificador único da solicitação de movimento",
+  },
+  "/v1/patrimonio/assets.get": {
+    coproperty_id: "Identificador da copropriedade responsável",
+    id: "Identificador único do bem",
+    limit: "Limite de resultados",
+  },
+  "/v1/patrimonio/assets/{id}.get": {
+    id: "Identificador único do bem",
+  },
+  "/v1/patrimonio/assets/{id}.patch": {
+    id: "Identificador único do bem",
+  },
+  "/v1/patrimonio/assets/{id}/activity.get": {
+    id: "Identificador único do bem",
+  },
+  "/v1/patrimonio/assets/{id}/documents.get": {
+    id: "Identificador único do bem",
+  },
+  "/v1/patrimonio/assets/{id}/documents.post": {
+    id: "Identificador único do bem",
+  },
+  "/v1/patrimonio/assets/{id}/documents/{link_id}.delete": {
+    link_id: "Identificador do link do documento",
+  },
+  "/v1/patrimonio/assets/{id}/work-orders.get": {
+    id: "Identificador único do bem",
+  },
+  "/v1/patrimonio/assets/{id}/work-orders/{link_id}/unlink.post": {
+    link_id: "Identificador do link da ordem de trabalho",
+  },
+  "/v1/platform/support-sessions/active.get": {
+    id: "Identificador único da sessão de suporte",
+  },
 };
-
 // Keys end at the parameter being described so subroutes reuse the same resource description.
 export const PATH_PARAMETER_DESCRIPTIONS: Descriptions = {
   "/v1/access/doors/:id": "Identifier of the door to unlock.",
