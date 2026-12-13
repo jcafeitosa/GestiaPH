@@ -50,7 +50,7 @@ Público: P-RES lê somente o catálogo aprovado do próprio `coproperty_id`; P-
 | Pré-requisito M24 Capa B | identidade de M24 em aberto (D-7) | G-MARKETPLACE (critério "M24 Capa B") | [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.147 |
 | Comissão e destino da receita | `pendente CEO + CFO + CCO` (D-R3) | Capa C e prestação de contas M32 | [análise de receitas](../../archive/2026-12/programa/analise-receitas-condominio.md) l.45 |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais (verificados): `admin_ph`, `residente`, `copropietario` em `apps/api/src/auth/roles.ts:6-19`. Não existe RBAC de M30 no código.
 
@@ -60,6 +60,17 @@ Papéis reais (verificados): `admin_ph`, `residente`, `copropietario` em `apps/a
 | `presidente_consejo` / `consejero` | Aprovar listing acima do limite de monto ou com exclusividade, se D-6 confirmar | Moderar rotina |
 | `residente` / `copropietario` | Ler catálogo aprovado do próprio `coproperty_id`; resgatar cupom; denunciar listing | Ver `pendiente`, `rechazado`, `vencido` ou `suspendido`; ver histórico de moderação |
 | Parceiro (fora do sistema) | Propor ficha via M27 ou contrato direto (D-6) | Editar listing publicado sem nova moderação |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | cupom/oferta útil e verdadeira | catálogo aprovado do próprio conjunto, resgatar, denunciar | termos do cupom | só aprovado vigente | resgatar | paga o parceiro fora do app (D20) | denúncia/SAC |
+| Parceiro | clientes do conjunto | propor ficha, renovar com nova aprovação | termos claros, vigência, sem público menor de idade | própria ficha | propor/renovar | cota convenida declarada se houver (D20) | moderação via SAC |
+| Admin_ph | catálogo moderado | aprovar/rejeitar/suspender com registro e motivo | decisão registrada; expiração automática | fila e histórico | moderação | — | — |
+| Consejo | benefício ao conjunto comprovável | aprovar exclusividade/monto alto (D-6) | política de parceiros | relatório de adoção | exclusividade | — | apontar oferta inadequada |
+| Administradora | padrão de parceiros da carteira | agregado | capacitar moderação | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | catálogo sem revenue share oculto | — | rótulo Patrocinado; sem ad server de terceiros | métricas de adoção | — | custo da operação | — |
 
 ## 4. Histórias e regras
 

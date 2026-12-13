@@ -8,7 +8,7 @@ prioridade: P2
 
 # M23 Patrimonio y activos (bienes comunes): spec técnica
 
-> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Zero código na main (só `document_asset` do M16); draft #466 completo. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Migration 0111 mergeada no #756 (recorte do #466): tabelas, rotas, tela e seed de patrimônio na main; percentual de completude a re-auditar. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-2 a D-12 pendentes com CEO, CSO, CTO e asesor; G-TENANT `en progreso` (CEO, 2026-12-10) para E5) · Jurisdição: CO (pacote de país inicial) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
 
@@ -56,7 +56,7 @@ Sin gate propio de patrimonio: la fila canónica tiene `—` en la columna de ga
 
 ---
 
-## 3. Atores y permisos
+## 3. Atores y permisos e matriz de partes
 
 Matriz planeada. Rol de referencia en código: [roles.ts](../../../apps/api/src/auth/roles.ts) (`:9` admin_ph, `:10` accountant, `:11` presidente_consejo, `:12` consejero, `:16` porteria, `:17` staff, `:18` residente).
 
@@ -73,6 +73,19 @@ Matriz planeada. Rol de referencia en código: [roles.ts](../../../apps/api/src/
 RBAC real por rol en M23: **no implementado**. Depende de G-TENANT.
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | bem comum funcionando e inventário confiável | ver resumo do patrimônio aprovado p/ assembleia | não danificar bem comum; reportar falha via SAC (D21) | resumo publicado | assembleia: baixa relevante | cota que financia manutenção (D20) | PQRS/SAC |
+| Admin_ph | ficha completa do ativo | CRUD, dar baixa (D-3), QR do ativo (D19: leitura só no app) | manter ficha/histórico, anexar documentos via M16 | tudo do conjunto | alta/baixa/estado | — | — |
+| Jefe de mantenimiento/staff | histórico de OT por ativo | ver/editar estado | registrar serviço vinculado ao `asset_id` | ativos e OT | estado operacional | — | via admin_ph |
+| Accountant | valor p/ M13 sem duplicar depreciação | leitura e valor referencial | depreciação só na contabilidade (M13) | leitura | — | — | via consejo |
+| Consejo | fiscalização do patrimônio | reportes e valor referencial | aprovar baixa relevante em acta | reportes | baixa relevante | — | apontar divergência de inventário |
+| Proveedor mantenedor | contrato e garantia claros | ver ativo do seu contrato (M24/M43) | cumprir garantia/manutenção | só o ativo contratado | — | recebe fora da retenção de cota (D20) | via SAC/contrato |
+| Administradora | padrão de inventário da carteira | agregado | capacitar e auditar inventário | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | ativo rastreável p/ preventiva/check-points | — | sem gravação CCTV nem depreciação automática | métricas de ativo | — | custo da operação | — |
 
 ## 4. Historias y reglas de negocio
 

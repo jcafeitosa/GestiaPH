@@ -255,6 +255,25 @@ import {
   handleUnlinkWorkTask,
 } from "./modules/patrimonio/handlers.ts";
 import {
+  handleAttachClaimDocument,
+  handleCancelPolicy,
+  handleChangeClaimPayee,
+  handleChangeClaimStatus,
+  handleCommission,
+  handleCreatePolicy,
+  handleCreateRiskItem,
+  handleGetClaim,
+  handleGetPolicy,
+  handleLinkPolicyAsset,
+  handleListClaims,
+  handleListPolicies,
+  handleListRiskItems,
+  handleOpenClaim,
+  handleRecordClaimPayment,
+  handleRenewPolicy,
+  handleUpdateRiskItem,
+} from "./modules/insurance/handlers.ts";
+import {
   handleEvaluateAct,
   handleGetHold,
   handleListHolds,
@@ -307,6 +326,11 @@ const ROUTE_LIST = {
   },
   access: {
     doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
+  },
+  insurance: {
+    policies: "GET|POST /v1/insurance/policies, GET /v1/insurance/policies/:id (M26; council, admin_ph, director, accountant)",
+    claims: "GET|POST /v1/insurance/claims, GET /v1/insurance/claims/:id (M26)",
+    riskMatrix: "GET|POST /v1/insurance/risk-matrix-items, PUT /v1/insurance/risk-matrix-items/:id (M26)",
   },
   procurement: {
     vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
@@ -663,6 +687,42 @@ export function createApp() {
     .get("/v1/patrimonio/alerts", async ({ request }) => runInRequestTx(() => handlePatrimonioAlerts(request)))
     .get("/v1/patrimonio/reports/summary", async ({ request }) => runInRequestTx(() => handleSummaryReport(request)))
     .get("/v1/patrimonio/export/inventory.csv", async ({ request }) => runInRequestTx(() => handleExportInventory(request)))
+    // M26 seguros y riesgos (docs/specs/modulos/M26-seguros.md §6). Every route checks its role cell before loading an entity.
+    .get("/v1/insurance/policies", async ({ request }) => runInRequestTx(() => handleListPolicies(request)))
+    .post("/v1/insurance/policies", async ({ request }) => runInRequestTx(() => handleCreatePolicy(request)))
+    .get("/v1/insurance/policies/:id", async ({ request, params }) => runInRequestTx(() => handleGetPolicy(request, params.id)))
+    .post("/v1/insurance/policies/:id/renewals", async ({ request, params }) =>
+      runInRequestTx(() => handleRenewPolicy(request, params.id)),
+    )
+    .post("/v1/insurance/policies/:id/cancel", async ({ request, params }) =>
+      runInRequestTx(() => handleCancelPolicy(request, params.id)),
+    )
+    .post("/v1/insurance/policies/:id/assets", async ({ request, params }) =>
+      runInRequestTx(() => handleLinkPolicyAsset(request, params.id)),
+    )
+    .post("/v1/insurance/policies/:id/commissions", async ({ request, params }) =>
+      runInRequestTx(() => handleCommission(request, params.id)),
+    )
+    .get("/v1/insurance/claims", async ({ request }) => runInRequestTx(() => handleListClaims(request)))
+    .post("/v1/insurance/claims", async ({ request }) => runInRequestTx(() => handleOpenClaim(request)))
+    .get("/v1/insurance/claims/:id", async ({ request, params }) => runInRequestTx(() => handleGetClaim(request, params.id)))
+    .patch("/v1/insurance/claims/:id/status", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeClaimStatus(request, params.id)),
+    )
+    .patch("/v1/insurance/claims/:id/payee", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeClaimPayee(request, params.id)),
+    )
+    .post("/v1/insurance/claims/:id/payments", async ({ request, params }) =>
+      runInRequestTx(() => handleRecordClaimPayment(request, params.id)),
+    )
+    .post("/v1/insurance/claims/:id/documents", async ({ request, params }) =>
+      runInRequestTx(() => handleAttachClaimDocument(request, params.id)),
+    )
+    .get("/v1/insurance/risk-matrix-items", async ({ request }) => runInRequestTx(() => handleListRiskItems(request)))
+    .post("/v1/insurance/risk-matrix-items", async ({ request }) => runInRequestTx(() => handleCreateRiskItem(request)))
+    .put("/v1/insurance/risk-matrix-items/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateRiskItem(request, params.id)),
+    )
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>

@@ -49,7 +49,7 @@ Não entra:
 
 Pendência de fato: M36 não tem código de envelope. `apps/api/src/signatures/` não existe.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo` (`apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25-30`). `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`) inclui `revisor_fiscal` e `accountant`. Papéis citados no documento de produto que não existem no código: `board_member`, `president_board`.
 
@@ -69,6 +69,18 @@ Regras de papel:
 - Agente não aprova, não firma e não corrige voto. Agente pode criar lembrete e acompanhar prazo (ADR-019).
 
 Humano obrigatório (HUMAN_ONLY, ADR-019 §3): firma de actas, poderes e contratos com validade legal (G-LEGAL-ESIGN). Exceções: `ApprovalRequest` com plazo e dono (ADR-019 item 3); o agente abre, o humano decide.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Consejo (presidente/consejero/tesorero) | decidir com prova | votar/firmar, ver envelope e pacote | um voto por votante; conflito declarado (M34) | envelope do conjunto | aprovar/rejeitar | — | impugnar ato sem quórum |
+| Secretario_consejo | fluxo bem montado | criar fluxo, ver pacote | não firma como consejero | envelope | criar fluxo | — | via presidente |
+| Admin_ph | aprovação executável | criar fluxo (não firma como consejo) | executar só o aprovado | envelope | criar | — | via consejo |
+| Residente/copropietário | ato legítimo da assembleia | ver resultado aprovado | — | resultado publicado | assembleia (M10) | cota (D20) | PQRS/assembleia |
+| Revisor fiscal/legal_external | evidência íntegra | leitura de evidência (M22 quando ligado) | sigilo | pacote autorizado | parecer próprio | honorário fora do app (D20) | via consejo |
+| Agente | — | nunca votar/firmar (RN-12, HUMAN_ONLY) | preparar pacote p/ humano | rascunho atribuído | — | — | humano decide |
+| Plataforma (GestiaPH) | selo de evidência verificável | — | hash/IP/timestamp; sem certificado qualificado próprio | métricas de envelope | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

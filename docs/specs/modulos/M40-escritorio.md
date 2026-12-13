@@ -59,7 +59,7 @@ Receitas M49–M51: não aplica.
 
 Liberação: GA depende de G-DESKTOP-CLIENT e G-DESKTOP-NIGHTLY-SYNC (via B). Spike e desenvolvimento com build de teste podem começar após D-1.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | P-ADM / director | P-COP (consejo) | Admin de conjunto | Agente (M52) |
 | --- | --- | --- | --- | --- |
@@ -70,6 +70,17 @@ Liberação: GA depende de G-DESKTOP-CLIENT e G-DESKTOP-NIGHTLY-SYNC (via B). Sp
 | Usar Asistente (M19) | ✔ quando liberado | ✖ | ✔ quando liberado | ✖ (fica no M42) |
 
 RBAC real: herda de M2. Sem role específico de desktop em `apps/api/src/auth/roles.ts:6-19`. Sessão desktop não definida: hoje só existe sessão web por cookie (`auth.ts:28`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Director/administradora (DB-A) | trabalhar no desktop com a mesma conta | login, copropiedad ativa, notificações | cache local por tenant limpo ao trocar de conjunto | carteira autorizada | trocar de conjunto | assinatura (M60) | via SAC/contrato |
+| Admin_ph/consejo (DB-B) | aprovações e PQRS sem abrir o navegador | notificações de M36/PQRS/visitas, vista web embebida | regra de negócio fica na API, nunca no cliente | conjunto autorizado | aprovar (M36, humano) | — | via consejo |
+| Residente | — | sem cliente desktop nesta spec | — | app/web | — | cota (D20) | SAC |
+| Portería/tablet de campo | não ser substituída | app Campo segue canônico | — | turno | — | — | via supervisor |
+| Agente/assistente (M19/M42) | ajudar no painel lateral quando liberado | só após G-AGENT-OS/G-IA, regras M42 | Computer Use só no contêiner do servidor, nunca no cliente | contexto autorizado | — | — | humano decide |
+| Plataforma (GestiaPH) | cliente sem regra duplicada | — | sem remote desktop; licença do fork é risco jurídico (#124 fora) | métricas de cliente | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

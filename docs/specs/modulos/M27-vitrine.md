@@ -67,7 +67,7 @@ Conflito de ID (resolvido por D-O3(4)): `catalogo-modulos.md` l.64 (tabela maest
 
 Ativação em produção exige G-MARKETPLACE, que exige os critérios 1 a 5 do anexo CCO: G-TENANT e G-LEGAL-MSA cumpridos no tenant piloto, M24 em Capa B, moderador PH designado com política de dados publicada, adoção residente ≥40% no piloto e runbook de moderação documentado.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `presidente_consejo`, `consejero`, `residente`, `copropietario`, `porteria`, `staff`, `platform_operator`, entre outros). Não existe papel de profissional. O papel `professional` é proposto (Q-6).
 
@@ -84,6 +84,18 @@ Matriz planejada (✔ = permitido; ✔ própria = só o próprio perfil; ✖ = n
 | `platform_operator` | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
 Regras: o consejo ativa o módulo (`presidente_consejo` ou `admin_ph`); o admin PH aprova e modera. `platform_operator` não lê dados de perfil de nenhum conjunto. Vitrine de outro conjunto é visível só na projeção pública (seção 5). Leitura do listado e de reseñas (seção 6): `residente`, `copropietario`, `consejero`, `presidente_consejo`, `tesorero_consejo`, `secretario_consejo` e `admin_ph`; só `admin_ph` vê reseñas `pending` e `rejected`. Nenhum papel lê o autor de uma reseña (D-14).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | profissional confiável perto de casa | ver listado aprovado, solicitar contato (lead), reseñar com vínculo documentado | contato verdadeiro; sem avaliação pública aberta | listado do conjunto | solicitar contato | paga o terceiro fora do app, registra comprovante (D20) | denúncia de perfil/SAC |
+| Profissional/prestador (M24) | clientes e reputação justa | perfil opt-in, responder reseña, revogar perfil | documento verificado, termos, dados de pagamento próprios (Nequi/Daviplata/Bre-B/QR) | próprio perfil e leads | publicar/revogar | lead fee/assinatura à plataforma, nunca comissão sobre o serviço (D20) | moderação via SAC |
+| Admin_ph | vitrine segura no conjunto | ativar, aprovar listagem local, moderar denúncia/reseña | moderação antes de publicar; sem telefone direto no listado | fila de moderação | aprovação local | — | — |
+| Consejo | risco reputacional controlado | ativar/desativar módulo | política de categorias | agregado | ativação | — | apontar perfil inadequado |
+| Administradora | padrão de vitrine da carteira | agregado | capacitar moderação | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Outro conjunto | descoberta sem dado interno | ver perfil público aprovado | — | só público | — | — | denúncia |
+| Plataforma (GestiaPH) | marketplace sem pagamento de terceiro | lead fee/assinatura declarados | verificação documental, sem estrela importada sem permissão | métricas de lead | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
