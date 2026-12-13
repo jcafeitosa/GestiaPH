@@ -58,7 +58,7 @@ Público: `secretario_consejo` (principal), `presidente_consejo` (revisão), `co
 | M36 | `fixture` (`M36-firma-aprobaciones.md` l.2) | Não há envelope nem firmante real; `acta_signed` não é emitido | [M36](M36-firma-aprobaciones.md) |
 | D-1, D-2, D-3 | `pendente CEO`, `pendente asesor` (ver §11) | Matriz, disclaimer e revisão antes da firma não definidos | §11 |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ leitura` somente leitura; `✔ própria unidad` só como copropietário da própria unidade; `AP` vira `ApprovalRequest` (ADR-019 §2).
 
@@ -80,6 +80,18 @@ Regras de papel:
 - Cargos e mandato de agente não são redefinidos aqui. Cadastro em M52 §3.1 e §4.4.
 
 Agente-first (ADR-019): um agente com mandato de `secretaria` (cargo a cadastrar em M52, D-17) pode preparar checklist, rascunho de convocatoria e rascunho de acta. Não envia convocatoria, não envia acta à firma e não assina (RN-9). Envio passa por `ApprovalRequest` decidido por humano (`presidente_consejo` ou `secretario_consejo`, conforme D-5).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Secretario_consejo | ciclo de assembleia sem retrabalho | painel DB-D, rascunho de acta, enviar à firma M36 | rascunho sempre com revisão humana antes da firma | assembleias e firmas do conjunto | preparar/enviar | — | via presidente |
+| Presidente_consejo/revisor fiscal | acta fiel ao decidido | revisar rascunho antes da firma (D-3) | revisão registrada | rascunho e acta | aprovar revisão | — | devolver rascunho |
+| Consejo | convocatoria e acta legítimas | ver status e acta firmada | quórum e conflito (M10/M34) | painel de governo | decidir em assembleia | — | impugnar acta |
+| Residente/copropietário | ser convocado e ler a acta | convocatoria pelo SAC/app (D21), acta publicada (M16) | voto conforme coeficiente (Ley 675) | convocatoria e acta | votar | cota (D20) | PQRS/assembleia |
+| Admin_ph/administradora | assembleia executável | apoiar convocatoria e logística | não alterar acta firmada | status do ciclo | — | assinatura (M60) | via SAC/contrato |
+| Agente/IA de acta (M57) | rascunho assistido | propor texto | nunca firmar nem publicar sozinho | rascunho atribuído | — | — | humano revisa |
+| Plataforma (GestiaPH) | orquestração sem tabela própria duplicada | — | shell sobre M10+M16+M38+M36 | métricas do ciclo | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
