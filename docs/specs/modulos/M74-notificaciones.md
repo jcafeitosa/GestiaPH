@@ -37,7 +37,7 @@ entregas e sessões de canal.
 | G-LEGAL-COMMS-HORARIO | aberto | Extensão das janelas Ley 2300 além de cobranza/lembrete de expensas |
 | Apps nativas | zero código | FCM/APNs sem superfície; Web Push/PWA é o push do piloto |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | platform_operator | admin L1/L2 | residente | staff | sistema (produtor) |
 |---|---|---|---|---|---|
@@ -46,6 +46,18 @@ entregas e sessões de canal.
 | Opt-in/opt-out por finalidade | ✖ | registrar presencial | ✔ | ✔ | ✖ |
 | Conectar sessão WhatsApp (QR) | ✖ | ✔ (número institucional) | ✖ | ✖ | ✖ |
 | Ver entregas/falhas do tenant | agregado | ✔ | próprias | próprias | ✖ |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | aviso certo, no canal e horário certos | opt-in por finalidade/canal, opt-out bloqueia tudo, janela Ley 2300 | dados de contato verdadeiros | próprias notificações | preferências | cota (D20) | SAC/PQRS |
+| Admin_ph/administradora | comunicar sem spam nem ban | template es-CO versionado, audiência resolvida | número da administradora no WhatsApp, ritmo anti-ban, opt-in | entregas do âmbito | enviar campanha/aviso | assinatura (M60) | via SAC/contrato |
+| Consejo | comunicação oficial rastreável | agregado de entrega | crisis fora de janela só com justificativa | agregado | política com admin_ph | — | apontar envio indevido |
+| Trabalhador/proveedor notificado | aviso de turno/ordem sem exposição | opt-out de finalidade não essencial | — | próprias notificações | preferências | — | via SAC |
+| Canal terceiro (WhatsApp via Baileys D6, email, push) | entrega dentro dos termos | — | sessão monitorada; caída → fallback email/push + alerta; log sem telefone/corpo | mensagem endereçada | — | custo da plataforma/tenant fora da cota (D20) | via contrato |
+| Agente emissor | notificar dentro do mandato | intenção registrada (notification_request) | todo contato de saída registrado no SAC (D21) | intenção atribuída | propor envio | orçamento LLM | humano revisa |
+| Plataforma (GestiaPH) | serviço único sobre eventos M73 | — | dedupe, retry/DLQ, rate-limit por sessão; migration no slot da fila, policy TO gestiaph_app | métricas de entrega | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -138,7 +150,7 @@ T-1 opt-out bloqueia envio em todos os canais; T-2 dedupe_key repetida não dupl
 T-3 janela Ley 2300 segura cobranza fora de horário e libera crisis com justificativa;
 T-4 sessão WhatsApp caída → fallback email/push + alerta; T-5 isolamento cross-tenant
 de entregas/preferências; T-6 rate-limit por sessão respeitado sob rajada;
-T-7 log sem telefone/corpo. Cada teste falha com defeito plausível de consumidor.
+T-7 log sem telefone/corpo; T-8 matriz de partes (agente emissor registra no SAC, D21; consejo só vê agregado); T-9 seed es-CO com template e preferência demo sem telefone real. Aceite (temático 11): opt-in/opt-out e janela Ley 2300 impostos também no banco quando as tabelas entrarem no slot da fila (B1.1), WhatsApp só via Baileys (D6) com fallback. Cada teste falha com defeito plausível de consumidor.
 
 ## 11. Debate e decisões
 
