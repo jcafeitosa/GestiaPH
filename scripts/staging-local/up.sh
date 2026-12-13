@@ -104,6 +104,8 @@ require_key() {
 require_key gestiaph-db-secrets POSTGRES_PASSWORD
 require_key gestiaph-db-secrets POSTGRES_OWNER_PASSWORD
 require_key gestiaph-db-secrets POSTGRES_API_PASSWORD
+require_key gestiaph-db-secrets POSTGRES_AUTH_PASSWORD
+require_key gestiaph-api-secrets AUTH_DATABASE_URL
 require_key gestiaph-api-secrets DATABASE_URL
 require_key gestiaph-migrate-secrets MIGRATE_DATABASE_URL
 [[ "$missing" -eq 0 ]] || exit 1

@@ -582,6 +582,27 @@
       "when": 1798005300000,
       "tag": "0115_m19_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798005400000,
+      "tag": "0116_auth_grants_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1798005500000,
+      "tag": "0117_m42_agent_os_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798005600000,
+      "tag": "0118_m42_gaos_usage_aggregate",
+      "breakpoints": true
     }
   ]
 }

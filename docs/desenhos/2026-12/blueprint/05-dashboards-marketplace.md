@@ -1,6 +1,7 @@
 # GestiaPH — Blueprint 05: Dashboards (7 contextos) + Marketplace (2 classes)
 
 > **Reconciliação D20/D21 (2026-12-12):** pagamento protegido com retenção, comissão 10–15% e dispersão a prestador classe residente estão supersedidos pela D20. Chat residente↔prestador permanece na plataforma; contato com o condomínio/administradora é SAC (D21).
+> **Decisões D22/D23 (Julio, 2026-12-13):** classe residente sem comissão transacional — lead fee/assinatura fora do app, pagamento por fora com comprovante + confirmação (D23); comissão de insumo B2B só como fatura declarada plataforma→fornecedor, declarada ao consejo, nunca retenção/split sobre pagamento/CxP do condomínio, 0% sobre contrato recorrente, faixa 2–5% "a testar" (D22). Wompi/checkout só para pagamento do condomínio (cuota/fundos/taxas).
 
 
 **Assinatura:** Design Patterns **C** + FDE **C** (chefes dos times; níveis C/A ativados na leitura, B na síntese)
@@ -65,11 +66,11 @@ Escala: valor/esforço/risco = A alto, M médio, B baixo. Veredito: **AGORA** (o
 | 10 | White-label da administradora (marca, plantillas) | M | M | B | **DEPOIS (parcial agora).** Plantillas de comunicação e logo no onboarding: sim, barato. Tema completo por cliente: depois do piloto — cada tema é uma superfície de teste de acessibilidade. |
 | 11 | Copiloto IA do administrador (resumo do dia, rascunho de resposta PQRS, acta assistida M57) | M | M | A | **DEPOIS.** Agentes hoje são 100% mock na UI — sair do mock ou sair da nav primeiro (teatro em demo destrói confiança). IA escreve rascunho, humano assina; nunca decide dinero/voto. |
 | 12 | QR/enlace de visita compartilhável por WhatsApp (visitante não instala nada), uso único com expiração | A | B | M | **AGORA.** É o fluxo que o residente sente toda semana. QR eterno da unidade: nunca. |
-| 13 | Pagamento protegido classe B (Wompi com retenção até confirmação + janela de disputa) | A | A | A | **DEPOIS de M9 settlement provado no pagar-cuota.** Sem retenção não há garantia, reseña confiável nem comissão cobrável (desintermediação pelo WhatsApp). Risco fiscal/jurídico exige asesor antes. |
-| 14 | Comissão 10–15% B2/B3 exibida na cotização; lead fee/assinatura B1; **zero % classe A** | A | B | M | **AGORA como decisão, DEPOIS como código.** % sobre contrato da copropiedad cria incentivo perverso e o consejo rejeita pedágio sobre a cuota; % sobre honorário jurídico/contábil gera resistência ética. Monetizar classe A = plano de conta profissional. |
-| 15 | Reseña só com serviço pago/concluído na plataforma (RN-9) + avaliação mútua + direito de resposta | A | M | M | **AGORA como regra do desenho.** Reseña de vizinho do mesmo conjunto é o ativo de confiança; reseña sem serviço é difamação esperando processo (Ley 1480). Nota só com mínimo de reseñas. |
+| 13 | Pagamento classe B fora do app (D20/D23): campo de dados de pagamento do prestador + comprovante do residente + confirmação do prestador; disputa registrada sem custódia | A | A | A | **DEPOIS, com a vitrine.** Sem retenção/custódia não há garantia sobre valor retido — a confiança vem de identidade, reseña documentada e mediação com evidência. Wompi/checkout só para pagamento do condomínio. |
+| 14 | **Sem comissão transacional classe B** (D23); lead fee/assinatura fora do app; **zero % sobre contrato classe A**, comissão de insumo B2B só fatura declarada (D22) | A | B | M | **Decidido (D22/D23, 2026-12-13), código depois.** % sobre contrato da copropiedad cria incentivo perverso e o consejo rejeita pedágio sobre a cuota; % sobre serviço ao residente/honorário gera resistência ética. Monetizar classe A = plano de conta profissional (+ fatura declarada de insumo). |
+| 15 | Reseña só com serviço documentado/concluído (comprovante + confirmação, RN-9) + avaliação mútua + direito de resposta | A | M | M | **AGORA como regra do desenho.** Reseña de vizinho do mesmo conjunto é o ativo de confiança; reseña sem serviço é difamação esperando processo (Ley 1480). Nota só com mínimo de reseñas. |
 | 16 | Ranking pago disfarçado / exclusividade de prestador | B | B | A | **NUNCA.** Destaque só rotulado "Patrocinado" (M29). Exclusividade sem volume é promessa vazia e risco de concorrência. |
-| 17 | Chat na plataforma residente↔prestador (trilha p/ disputa), contato pessoal só pós-aceite | A | M | M | **DEPOIS (com B2).** Protege os dois lados, viabiliza comissão e é a evidência da disputa. Antes do pagamento protegido, chat sem trilha de dinheiro vira só mais um WhatsApp. |
+| 17 | Chat na plataforma residente↔prestador (trilha p/ disputa), contato pessoal só pós-aceite | A | M | M | **DEPOIS (com B2).** Protege os dois lados e é a evidência da disputa (junto do comprovante/confirmação do pagamento por fora, D20/D23); sem trilha, vira só mais um WhatsApp. |
 | 18 | Vitrine pública aberta (fora do conjunto, SEO) / catálogo de parceiros M30 / diretório de administradoras M28 | M | M | M | **DEPOIS.** Reusam o padrão opt-in da vitrine B1. M28 quem busca é o consejo, não o residente. Abrir vitrine antes de oferta verificada = prateleira vazia. |
 | 19 | Ads dentro do dashboard do residente (M29) | B | M | A | **NUNCA no v1; rever pós-piloto.** Residente já paga cuota; publicidade na home de pagar destrói a confiança que o marketplace precisa. Se um dia, só rotulada e fora dos fluxos de dinero/segurança. |
 | 20 | Score de morosidade visível / lista de devedores no dashboard | M | B | A | **DEPOIS e restrito.** Dado sensível: residente vê e contesta o próprio; consejo vê agregado conforme reglamento; nunca ranking público de devedor. |
@@ -247,7 +248,7 @@ Existente: contrato Zod + cliente da vitrine M27; backend **0 rotas**; prestador
 leads ou reseñas. Subtipos: **B1 liberal pessoal** (abogado/contador pessoal), **B2 lar/reparos**
 (plomero, electricista, cerrajero…), **B3 cuidado/rotina** (empleada por días, niñera, cuidador).
 Alvo `/prestador/*` móvel-first: Inicio, Solicitudes (sem endereço exato antes do aceite),
-Mis servicios (+chat, garantia/disputa), Agenda, Ingresos (retido/liberado/comissão discriminada),
+Mis servicios (+chat, disputa/mediação), Agenda, Ingresos (comprovantes/confirmações do pagamento por fora; lead fee/assinatura fora do app),
 Mi vitrine, Reseñas, Verificación, Notificaciones/Cuenta. A copropiedad não é parte, não aprova e
 não responde — mas a portería registra o ingresso e o reglamento pode exigir registro de prestador
 recorrente (M72). Telefone/email pessoais nunca públicos: contato só pela plataforma até o aceite.
@@ -300,7 +301,7 @@ não está pronto, mesmo com teste verde. Dono da conformidade: DP; dono do cont
    state: ok|pending|unavailable}`. Grant por (shell, widget, papel, escopo) **no servidor** —
    esconder na UI não é controle. Motor M14 persistido é fase 2 (§1 #8).
 3. **Dinheiro e coeficiente**: centavos `bigint`, coeficiente em micro-unidades/shares bp; preço,
-   comissão, pronto pago, mora e umbrais são **dado configurável** (por copropiedad/categoria/país),
+   comissão B2B declarada (D22; classe residente sem comissão transacional, D23), pronto pago, mora e umbrais são **dado configurável** (por copropiedad/categoria/país),
    nunca constante no código (preço placeholder M60 é o anti-exemplo).
 4. **Criação idempotente** (`Idempotency-Key`) em toda escrita que pode repetir (intent de pago,
    visita, paquete, contact-request, webhook) — retry com rede ruim não duplica. Paginação/filtro
@@ -345,22 +346,25 @@ classes. Misturar num "marketplace de proveedores" genérico é como nascem vaza
 
 | Dimensão | Classe A/C — atende condomínios | Classe B/R — atende residentes |
 |---|---|---|
-| Contratante / pagador | Copropiedad (NIT), via admin+consejo; CxP, factura DIAN, retenções, PILA | Pessoa/unidade; bolso do residente, cuenta de cobro |
+| Contratante / pagador | Copropiedad (NIT), via admin+consejo; CxP, factura DIAN, retenções fiscais, PILA | Pessoa/unidade; residente paga o prestador **por fora do app** (dados de pagamento + comprovante + confirmação, D20) |
 | Descoberta | Licitação/convite M43, diretório B2B, indicação da administradora | Vitrine M27 no conjunto + busca por zona |
 | Vínculo | Contrato com vigência, pólizas, SLA; ou nomeação/eleição | Serviço pontual/recorrente; sem vínculo laboral com a plataforma |
 | Dados | Escopado à copropiedad e à função (engagement) | Só o que o residente compartilhar; **zero** dado da copropiedad |
-| Comissão | **0%** sobre o contrato; plano de conta profissional | **10–15%** B2/B3 pago na plataforma; lead fee/assinatura B1 |
+| Comissão | **0%** sobre o contrato/CxP; insumo B2B só fatura declarada plataforma→fornecedor 2–5% "a testar" (D22); plano de conta profissional | **Sem comissão transacional** (D23); lead fee/assinatura fora do app |
 | Reputação | Avaliação institucional (admin+consejo), agregada opt-in B2B | Reseñas de vizinhos, só com serviço documentado (RN-9) |
-| Disputa | Contratual: admin→consejo→cláusula; plataforma registra, não arbitra | Mediação da plataforma + garantia limitada sobre o retido |
-| Receita GestiaPH | SaaS + plano profissional | Comissão/lead fee (segunda receita, pós-piloto) |
+| Disputa | Contratual: admin→consejo→cláusula; plataforma registra, não arbitra | Mediação da plataforma com evidência (chat/comprovante), sem custódia nem valor retido |
+| Receita GestiaPH | SaaS + plano profissional + fatura declarada de insumo | Lead fee/assinatura fora do app (segunda receita, pós-piloto) |
 
 ## 5. Marketplace — comissão, verificação, reputação, disputa, conflito
 
 ### 5.1 Classe A/C (profissional-condomínio)
 
-- **Comissão:** zero % sobre o contrato (decisão recomendada ao Julio). A plataforma pode cobrar do
-  prestador um plano de conta (licitações, perfil, alertas de vencimento) — nunca % escondido do
-  contrato da copropiedad. Sem exclusividade; destaque só rotulado.
+- **Comissão (D22, Julio 2026-12-13):** zero % sobre o contrato recorrente e nunca
+  retenção/split sobre pagamento/CxP do condomínio. Comissão de insumo B2B só como
+  **fatura declarada plataforma→fornecedor**, declarada ao consejo, faixa 2–5% "a testar".
+  A plataforma pode cobrar do prestador um plano de conta (licitações, perfil, alertas de
+  vencimento) — nunca % escondido do contrato da copropiedad. Sem exclusividade; destaque
+  só rotulado.
 - **Verificação documental por tipo, com validade** (`verified_until`, alerta 30/15/5 dias via M44):
   pessoa jurídica (NIT/RUT, cámara de comercio <30 dias, representante legal, póliza de
   cumplimiento/RC, aportes PILA/parafiscales, antecedentes); advogado (tarjeta profesional vigente,
@@ -380,13 +384,14 @@ classes. Misturar num "marketplace de proveedores" genérico é como nascem vaza
 
 ### 5.2 Classe B/R (profissional-residente)
 
-- **Comissão e pagamento:** pagamento **dentro** da plataforma via Wompi com retenção até confirmação
-  de conclusão + janela de disputa curta (escrow operacional); dispersão ao prestador (payouts/Bre-B
-  M55) em conta verificada (titular = identidade verificada). Comissão **10–15% em B2/B3, cobrada do
-  prestador e exibida na cotização** (preço total antes de aceitar — Ley 1480); **B1 com lead fee fixo
-  ou assinatura**, sem % de honorários. Comissão é dado por categoria, não constante. Prestador emite
-  factura/cuenta de cobro conforme regime; plataforma emite suporte da comissão; retenções validadas
-  com contador antes do lançamento (gate fiscal).
+- **Comissão e pagamento (D20/D23, Julio 2026-12-12/2026-12-13):** pagamento de terceiro
+  **nunca pelo app** — sem checkout, sem Wompi com retenção, sem escrow/custódia nem dispersão
+  ao prestador. Fica só o campo de dados de pagamento informado pelo prestador (Nequi,
+  Daviplata, chave Bre-B, conta ou QR); o residente paga por fora, registra o comprovante e o
+  prestador confirma. **Sem comissão transacional** sobre serviço ao residente (B1/B2/B3);
+  monetização da classe residente = **lead fee/assinatura fora do app**, sem % de honorários.
+  Prestador emite factura/cuenta de cobro conforme regime; tratamento fiscal do lead
+  fee/assinatura validado com contador antes do lançamento (gate fiscal).
 - **Verificação proporcional ao risco:** base p/ todos (identidade cédula+selfie/liveness ou assistida,
   telefone/WhatsApp verificado, antecedentes com consentimento Ley 1581, termos/conduta no conjunto);
   B1 exige tarjeta vigente sem exceção; B2 certificação quando existir (ex. RETIE) + seguro RC opcional
@@ -397,17 +402,18 @@ classes. Misturar num "marketplace de proveedores" genérico é como nascem vaza
 - **Contratação:** solicitação (descrição/fotos/data) → cotização fechada (valor, alcance, prazo,
   garantia) → aceite → agendamento → código de ingresso na portería (visita tipo servicio) → execução
   → confirmação bilateral. Cancelamento/no-show com política exibida antes. Recorrente vira assinatura
-  pausável. Copy obrigatória: "GestiaPH conecta; el contrato es entre tú y el prestador" — salvo na
-  parte em que a plataforma assume garantia/pagamento protegido, que é precificada e declarada.
-- **Reputação:** reseña só após serviço pago/concluído (RN-9), avaliação mútua (residente também é
+  pausável. Copy obrigatória: "GestiaPH conecta; el contrato es entre tú y el prestador; el pago
+  es directo entre ustedes, fuera de la app" (D20/D23) — a plataforma não assume custódia nem
+  garantia sobre o valor pago por fora.
+- **Reputação:** reseña só após serviço documentado/concluído com comprovante + confirmação (RN-9), avaliação mútua (residente também é
   avaliado), nota agregada só com mínimo de reseñas, moderação com direito de resposta, ranking por
   relevância+reseñas documentadas (pago só rotulado "Patrocinado").
-- **Disputa e garantia limitada:** chat na plataforma como trilha; garantia declarada por categoria
-  (refazer ou reembolso parcial até o valor pago, janela 7–30 dias); disputa **congela** a liberação do
-  retido; mediação com evidência (fotos antes/depois); fora da plataforma = fora da garantia, dito
-  antes do aceite. Estados mínimos: `solicitado → cotizado → aceptado → en_curso → completado →
-  liberado | en_disputa → resuelto(reembolso parcial/total | liberación)`, todo transição auditada e
-  notificada via M74.
+- **Disputa sem custódia:** chat na plataforma como trilha; mediação com evidência (fotos
+  antes/depois, comprovante, confirmação) e acordo registrado (refazer, desconto ou reembolso
+  **direto do prestador ao residente, por fora do app**) — não há valor retido para congelar
+  nem liberar, e a plataforma não garante o valor pago por fora, dito antes do aceite.
+  Estados mínimos: `solicitado → cotizado → aceptado → en_curso → completado | en_disputa →
+  resuelto(acordo registrado)`, toda transição auditada e notificada via M74.
 
 ### 5.3 Mesmo profissional nas duas classes — sim, identidade única, vínculos isolados
 
@@ -417,7 +423,7 @@ atende o conjunto e os apartamentos). Proibir gera conta duplicada e WhatsApp. D
 ```
 person_identity (1 por pessoa/empresa, verificada 1 vez)
 ├── professional_profile A (institucional) → engagement A × N copropiedades (contrato, role escopado)
-├── professional_profile B (vitrine)       → service_job B × N residentes (pagamento Wompi)
+├── professional_profile B (vitrine)       → service_job B × N residentes (pagamento por fora, D20/D23)
 └── resident_link × N unidades             (ele também pode morar num conjunto)
 ```
 
@@ -430,7 +436,7 @@ copropiedad não é contratado via plataforma por residente **contra** essa copr
 o match e sugere outro); contador ≠ revisor da mesma copropiedad (constraint); quem avalia licitação
 não é prestador dela; declaração renovada por contrato; **(4)** verificação reaproveitada, autorização
 não (cada engagement concede acesso novo, escopado, revogável, com `valid_to` obrigatório);
-**(5)** dinheiro separado (CxP A × dispersão Wompi B, nunca compensar); **(6)** suspensão por classe
+**(5)** dinheiro separado (CxP A × pagamento direto residente→prestador fora do app B, nunca compensar nem passar pela plataforma); **(6)** suspensão por classe
 (sanção de tarjeta suspende as duas; disputa B grave suspende a vitrine sem derrubar automaticamente o
 contrato A, com alerta à copropiedad só se fato relevante — desenho com asesor, habeas data).
 Tecnicamente: identidade/perfil cross-tenant com leitura pública só de campos de vitrine opt-in;
@@ -452,7 +458,7 @@ muda o contêiner.
 | Time-to-piloto | Sem loja, atualização imediata, 1 codebase | Revisão de loja, 2 pipelines, versionamento lento |
 | Push | Web Push onde suportado; WhatsApp oficial cobre o resto | FCM/APNs confiável, incl. iOS |
 | Citofonía (M15) | Atende com app aberto; tocar fechado é o ponto fraco | Push de chamada (CallKit/ConnectionService) |
-| Pagamento | Wompi/PSE/Nequi/Bre-B no fluxo web | + Apple/Google Pay |
+| Pagamento (só do condomínio: cuota/fundos/taxas, D20) | Wompi/PSE/Nequi/Bre-B no fluxo web | + Apple/Google Pay |
 | Campo/offline | Service worker + fila local p/ minuta/OT | Offline mais robusto, sensores M66 |
 | Custo de manutenção | 1 superfície | +1–2 superfícies p/ sempre |
 
@@ -557,7 +563,7 @@ de uso M75, integraciones honesto. Condomínio/consejo: comunicaciones M6 com en
 M10 (pós-gate legal), transparencia M32, auditoria M34 em tela, criar aprovação M36, agentes sair do
 mock. Profissional A: conta+engagement reusando M43 → trabalho por subtipo (M22 jurídico, M13 contador,
 M11 OT/CxP) após M34/M36. Profissional B: vitrine com backend (ligar telas existentes, tirar
-"no disponible") em paralelo à conta A; contratação+pagamento protegido só com M9 settlement provado.
+"no disponible") em paralelo à conta A; contratação com pagamento por fora (comprovante + confirmação, D20/D23) e disputa sem custódia.
 Transversal: M74 WhatsApp oficial + preferências, busca Cmd-K, unificar KPI/ECharts/tabs/order,
 strings p/ locales, landing p/ todo papel, seed realista por papel/classe.
 
@@ -576,7 +582,7 @@ começa com a anterior vermelha em aceite.
 | **2 — Operação diária** | E5 Portería/PQRS (§7.4) · E6 Residente operar (Inicio, visitas, paquetes, mis PQRS, zonas reservar) · E7 Administradora operativa A1/A2/A3/A6/A7 (§7.2) | 6 portería/campo · 6 residente · 5 administradora | SD+FDE · SD+FDE+DP · SD+DB+SEG | Visita <60s; PQRS com prazo visível; gerente vê semáforo e entra com banner; import `.xlsx` real no piloto |
 | **3 — Dinheiro** | E8 Residente pagar (§7.3) + admin cartera/pagos · E9 Administradora financeira A4/A5 + contador C1–C4/export Siigo · E10 Consejo preencher (widgets M32/M35, transparencia) | 4 residente/admin · 2 L1 + 4 contador · 2 consejo | DB+INT+FDE · DB+INT · SD+DB | Cuota→pago→settlement→estado de cuenta sem duplicar; contador fecha/exporta sem Excel paralelo; nenhum 501/null em demo |
 | **4 — Profissionais** | E11 Conta+engagement classe A (M43 logado, contratos, facturación, perfil; contador C5/C6) · E12 Vitrine B com backend + prestador básico (inicio/solicitudes/vitrine/verificación) | 6 prof-A · 4 prestador B (+2 vitrine ligadas) | SD+SEG+INT · INT+FDE | Resultado de licitação volta ao proveedor; documento vencido suspende; residente vê só quem optou pelo conjunto; contato sem consentimento não revela telefone |
-| **5 — Marketplace completo + expansão** | E13 Contratação B + pagamento protegido + reputação/disputa (§5.2) · E14 Expansão alvo (plataforma planos/sistema/marketplace-verificação, L1 A8–A12, asambleas, M75 uso, M28/M30) | 5 prestador B completo · restante do alvo (>97) | INT+FDE+SEG · donos por seção | Retido não libera sem conclusão/janela; disputa congela; comissão exibida = cobrada; e2e solicitar→cotizar→pagar→executar→avaliar |
+| **5 — Marketplace completo + expansão** | E13 Contratação B + pagamento por fora c/ comprovante/confirmação + reputação/disputa sem custódia (§5.2) · E14 Expansão alvo (plataforma planos/sistema/marketplace-verificação, L1 A8–A12, asambleas, M75 uso, M28/M30) | 5 prestador B completo · restante do alvo (>97) | INT+FDE+SEG · donos por seção | Nenhum pagamento a terceiro no app; comprovante + confirmação registrados; sem comissão transacional (D23); e2e solicitar→cotizar→pagar por fora→executar→avaliar |
 
 **Leitura das ondas (telas v1, só rotas novas; refeitas como home do residente e portería operável
 não contam como rota nova):** 43 existentes → onda 0: +3 = 46 → onda 1: +12 = 58 → onda 2: +17 = 75 →
@@ -587,12 +593,15 @@ auditoria e o FDE apontam em todas as frentes.
 
 **Decisões só do Julio que este blueprint pressupõe** (recomendação entre parênteses, detalhe nas specs):
 planos/preço da plataforma (por unidad activa/mes com mínimo, trial 30d) · administradora no piloto
-(sim, 3–10 conjuntos, agregado L1 por padrão) · comissão B 10–15% + lead fee B1 + zero % A ·
+(sim, 3–10 conjuntos, agregado L1 por padrão) · **decidido D22/D23 (2026-12-13): classe B sem
+comissão transacional, lead fee/assinatura fora do app; zero % sobre contrato A, insumo B2B só
+fatura declarada** ·
 verificação manual assistida sem exclusividade, garantia limitada · PWA agora, nativo por gatilho ·
 WhatsApp oficial no piloto (custo transacional no plano da copropiedad) · BFF antes do motor M14 ·
 rotas es-CO · export Siigo antes do livro interno · break-glass de escrita estreito e auditado.
-Gates de asesor (não do Julio): voto virtual/poder, Ley 2300 × cuotas, teto de mora, retenções da
-comissão B, antecedentes/habeas data de prestadores, responsabilidade da plataforma na verificação.
+Gates de asesor (não do Julio): voto virtual/poder, Ley 2300 × cuotas, teto de mora, tratamento
+fiscal do lead fee/assinatura B e da fatura declarada de insumo (D22), antecedentes/habeas data
+de prestadores, responsabilidade da plataforma na verificação.
 
 ---
 
@@ -600,6 +609,6 @@ comissão B, antecedentes/habeas data de prestadores, responsabilidade da plataf
 **FDE C** — realidade da copropiedad colombiana: fluxos de campo, marketplace e verificação, PWA,
 seed e aceites cronometráveis (<60s portería, <5 min ativação do residente).
 Handoffs via coordenação (Lume): Segurança (isolamento classe B, break-glass, views KPI L1),
-Banco de Dados (vínculos, M8, RLS regra C), Integrações/API (M74/WhatsApp, Wompi retenção/dispersão,
-contratos), System Designer/Arquitetura (fronteiras, identidade cross-tenant, M14/M75).
+Banco de Dados (vínculos, M8, RLS regra C), Integrações/API (M74/WhatsApp, Wompi só recaudo do
+condomínio — sem retenção/dispersão a terceiro, D20/D23 —, contratos), System Designer/Arquitetura (fronteiras, identidade cross-tenant, M14/M75).
 Material local pronto para publicar; nenhum PR aberto por esta frente.

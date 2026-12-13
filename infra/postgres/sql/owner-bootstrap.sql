@@ -28,6 +28,17 @@ CREATE ROLE gestiaph_relay NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
 ALTER ROLE gestiaph_relay LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD :'relay_password';
 \endif
 
+-- 1c. The auth login (Better Auth tables only). NOBYPASSRLS, NOINHERIT, no membership in gestiaph_app or gestiaph_api:
+-- it reads and writes only the auth tables, through the grants and policies of the auth role migration. It stays
+-- NOLOGIN unless auth_password is given, so no auth connection can authenticate until the operator sets the password.
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_auth') AS auth_missing \gset
+\if :auth_missing
+CREATE ROLE gestiaph_auth NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+\endif
+\if :{?auth_password}
+ALTER ROLE gestiaph_auth LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD :'auth_password';
+\endif
+
 -- 2. The table owner. NOSUPERUSER and NOBYPASSRLS are the defaults; stated so the intent is visible.
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_owner') AS owner_missing \gset
 \if :owner_missing
@@ -50,3 +61,14 @@ GRANT gestiaph_app TO gestiaph_api WITH INHERIT FALSE, SET TRUE;
 -- 4. The owner owns the database and the public schema, so migrations can ALTER the tables they create.
 ALTER DATABASE :"dbname" OWNER TO gestiaph_owner;
 ALTER SCHEMA public OWNER TO gestiaph_owner;
+
+-- 5. Platform role (M42, migrations 0117/0118): EXECUTE holder for gaos_platform_usage only. The seven global
+-- kill-switch policies are TO gestiaph_app plus the platform-operator predicate (rule C conversion); no policy
+-- grants this role table access. NOLOGIN. The owner gets it with INHERIT FALSE, so it must SET ROLE explicitly
+-- to call the aggregate; gestiaph_app is not a member.
+
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_platform') AS platform_missing \gset
+\if :platform_missing
+CREATE ROLE gestiaph_platform NOLOGIN;
+\endif
+GRANT gestiaph_platform TO gestiaph_owner WITH INHERIT FALSE, SET TRUE;

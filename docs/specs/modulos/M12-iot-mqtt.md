@@ -35,6 +35,8 @@ Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-co
 
 **Fuera de M12:** biometría activa (G-DPA-BIO, §14; D-9), OEM no certificados (Dahua, HID, Suprema; D-15), reloj de asistencia (M39; D-16), intercom VoIP (M15; D-17), QR/NFC de rondas (M21, E2; D-18), cobro o facturación (D-19).
 
+**Nota D19 (Julio, 2026-12-12):** leitor de hardware M12 (credencial de acesso) não valida check-point — QR/NFC de ronda/manutenção só é lido pelo app da plataforma (M21/M11), sem app externo nem leitor genérico; M12 só transporta eventos dos dispositivos de acesso.
+
 **Estado de implementación:** no existe. Todo lo descrito en §5–§7 es planeado.
 
 ---
@@ -386,6 +388,19 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 - Reescritura de ADR-001 (D-20).
 
 ---
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (US-5/RN-1/T-1,T-6): agente do tenant A não publica/subscreve em `gestiaph/B/#` nem vê evento de B; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas nas tabelas de dispositivos/eventos/comandos.
+- [ ] Cross-role 403: residente/copropietario não registra dispositivo, não sincroniza credenciais nem abre porta remotamente; só `admin_ph`/`porteria`/`supervisor_seguridad` nos seus fluxos (US-1/US-2/US-3), demais 403 `forbidden_role`.
+- [ ] RN-2/T-2: conexão MQTT anônima em staging/produção é recusada; ACL deny-by-default com certificado/mTLS por edge agent.
+- [ ] US-2/RN-3/T-3: abertura remota sem `reason` → 400 e nenhum comando publicado; com motivo, bitácora imutável (RN-6) com ator e instante.
+- [ ] RN-5/T-5: dois `unlock` com o mesmo `Idempotency-Key` (inclusive concorrentes) geram um só comando; sem confirmação do leitor o estado é `failed`/504, nunca `confirmed` (T-9).
+- [ ] RN-4/T-4: mesmo `(device_id, vendor_event_id)` ingerido duas vezes gera um só `access_event` (deduplicação edge/webhook).
+- [ ] US-4: sincronização de credenciais/listas negras chega ao leitor com reintentos e estado visível; bloqueio revogado não continua abrindo porta.
+- [ ] US-3/RN-8/T-7: leitor sem heartbeat além do umbral gera `equipment_failure` para M21; porta forçada alerta o supervisor sem expor dado de outro tenant.
+- [ ] RN-7/T-8 + D19: biometria OFF por padrão e ativação sem fechar G-DPA-BIO é recusada; nota D19 — leitor de hardware M12 não valida check-point: QR/NFC de ronda/manutenção só é lido pelo app da plataforma (M21/M11), sem app externo.
+- [ ] Seed demo es-CO: lector de portería vehicular y peatonal, controlador de puerta de conjunto fictício em Bogotá, agente edge pareado, evento duplicado e um leitor offline; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 

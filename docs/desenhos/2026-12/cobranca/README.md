@@ -129,6 +129,13 @@ a expensas ou investimento conforme a assembleia); padrão do produto é
 100% do líquido ao **Fondo de inversión y mejoras**, separado do fondo de
 imprevistos legal, que não recebe receita extra por padrão (spec bloqueia;
 reabrir só com ato e gate jurídico, nunca contando para o piso de 1%).
+**Confirmado por Julio na D24 (2026-12-13):** 100% do líquido da receita
+extra ao FINV; divisão só com ata de assembleia; receita extra não vai a
+imprevistos/operativo sem ata. Multa de convivencia (→ FINV subconta
+`convivencia`) e juros de mora (→ operativo líquido do custo de cobrança)
+não são receita extra orçável. Comissão de marketplace, quando existir como
+receita extra, é só a fatia B2B declarada (D22/D23, 2026-12-13) — nunca
+sobre serviço ao residente nem retenção sobre pagamento/CxP do condomínio.
 Catálogo de 36 receitas com natureza jurídica/tributária (24 com IVA 19% na
 exploração a terceiros + facturación electrónica; uso interno como
 compensação de custo sem IVA pela doutrina DIAN 2025–2026; residencial não

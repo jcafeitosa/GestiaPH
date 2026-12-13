@@ -12,6 +12,10 @@ export const SPEC_INFO = {
   title: "GestiaPH API",
   version: "1.0.0",
   description: "HTTP API for GestiaPH coproperty management, platform operations, and integrations.",
+  license: {
+    name: "MIT",
+    url: "https://github.com/gestiaph/gestiaph/blob/main/LICENSE",
+  },
 } as const;
 
 /** Anything with Elysia's handle(): the app under test or the generator's app. */
@@ -30,6 +34,7 @@ const SECURITY_BY_ACCESS: Record<RouteAccess, JsonObject[]> = {
   public: [],
   delegated: [],
   secret: [{ sharedSecret: [] }],
+  agent: [{ agentToken: [] }],
 };
 
 const SECURITY_SCHEMES: JsonObject = {
@@ -44,6 +49,12 @@ const SECURITY_SCHEMES: JsonObject = {
     in: "header",
     name: "X-Coproperty-Id",
     description: "Active coproperty. Tenant routes are always scoped to it.",
+  },
+  agentToken: {
+    type: "apiKey",
+    in: "header",
+    name: "X-Agent-Token",
+    description: "Signed agent token (M42): carries agent_id, mandate_id and coproperty_id. Short-lived; minted internally.",
   },
   sharedSecret: {
     type: "http",

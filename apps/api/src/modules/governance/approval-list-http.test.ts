@@ -77,7 +77,12 @@ describe.skipIf(!enabled)("GET /v1/governance/approvals (HTTP, Better Auth + Pos
         reader: { path, headers: { cookie: readerCookie, "x-coproperty-id": copropertyId } },
       },
       {
+        // Production child: identity runs on its own gestiaph_auth pool, so AUTH_DATABASE_URL must carry that URL
+        // (TEST_AUTH_DATABASE_URL, set by CI and scripts/test-db.sh); without it the child session lookup fails and
+        // the route answers 500. Fallback to the owner TEST_DATABASE_URL covers local contexts without an auth pool
+        // reaching only this child; the test process itself still needs TEST_AUTH_DATABASE_URL for its authDb.
         DATABASE_URL: process.env.TEST_DATABASE_URL!,
+        AUTH_DATABASE_URL: process.env.TEST_AUTH_DATABASE_URL ?? process.env.TEST_DATABASE_URL!,
         BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET,
         BETTER_AUTH_URL: env.BETTER_AUTH_URL,
         WEB_ORIGIN: env.WEB_ORIGIN,

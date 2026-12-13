@@ -6,7 +6,7 @@ Registro de processo arquivado pelo System Designer C em 2026-12-12:
 funcionalidade. Fontes vivas: `docs/index.md`, specs, ADRs e
 `docs/engineering/banco-de-dados/` (fila viva).
 
-## programa/ (175 docs)
+## programa/ (176 docs)
 
 - [programa/README.md](programa/README.md)
 - [programa/acta-adr-aceite-documental.md](programa/acta-adr-aceite-documental.md)
@@ -184,7 +184,7 @@ funcionalidade. Fontes vivas: `docs/index.md`, specs, ADRs e
 - [programa/workers/spec-sa.md](programa/workers/spec-sa.md)
 - [programa/workers/spec-sd.md](programa/workers/spec-sd.md)
 
-## revisao/ (88 docs)
+## revisao/ (93 docs)
 
 - [revisao/2026-12-10-cfo.md](revisao/2026-12-10-cfo.md)
 - [revisao/2026-12-10-ciso.md](revisao/2026-12-10-ciso.md)
@@ -543,6 +543,13 @@ Os caminhos originais em `docs/programa/` e `docs/revisao/` são stubs de 3 linh
 - [docs/revisao/2026-12-12-qa-pr609-r2.md](../../revisao/2026-12-12-qa-pr609-r2.md)
 - [docs/revisao/2026-12-12-qa-pr609.md](../../revisao/2026-12-12-qa-pr609.md)
 - [docs/revisao/README.md](../../revisao/README.md)
+
+- [revisao/2026-12-11-ciso-m24-proveedores.md](revisao/2026-12-11-ciso-m24-proveedores.md)
+- [revisao/2026-12-11-critic-delta-m24.md](revisao/2026-12-11-critic-delta-m24.md)
+- [revisao/2026-12-11-critic-m24-proveedores.md](revisao/2026-12-11-critic-m24-proveedores.md)
+- [revisao/2026-12-11-qa-delta-m24-f1711c29.md](revisao/2026-12-11-qa-delta-m24-f1711c29.md)
+- [revisao/2026-12-11-qa-m24-proveedores.md](revisao/2026-12-11-qa-m24-proveedores.md)
+- [programa/revisao-produto-decisoes-pendentes-2026-12-11.md](programa/revisao-produto-decisoes-pendentes-2026-12-11.md)
 
 ## product/modulo-* (SD3..5)
 

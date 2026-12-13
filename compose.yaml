@@ -9,6 +9,8 @@ x-api-build: &api-build
 x-migrate-database-url: &migrate-database-url ${MIGRATE_DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 # Runtime API: the login role gestiaph_api (NOINHERIT, no path to the table owner, P0 G-TENANT).
 x-api-database-url: &api-database-url ${DATABASE_URL:-postgres://gestiaph_api:${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Identity pool: the login role gestiaph_auth has column grants only on the Better Auth tables (user, session, account, ...). The API uses this URL for identity reads and writes.
+x-auth-database-url: &auth-database-url ${AUTH_DATABASE_URL:-postgres://gestiaph_auth:${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -20,6 +22,7 @@ services:
       POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}
       POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}
       POSTGRES_RELAY_PASSWORD: ${POSTGRES_RELAY_PASSWORD:-}
+      POSTGRES_AUTH_PASSWORD: ${POSTGRES_AUTH_PASSWORD:-}
     volumes:
       - db-data:/var/lib/postgresql
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -91,6 +94,7 @@ services:
       PORT: "3000"
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
       DATABASE_URL: *api-database-url
+      AUTH_DATABASE_URL: *auth-database-url
       MQTT_BROKER: ${MQTT_BROKER:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}

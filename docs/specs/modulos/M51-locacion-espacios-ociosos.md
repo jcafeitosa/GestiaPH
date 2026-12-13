@@ -13,7 +13,7 @@ prioridade: P2
 ID provisório, pendente CEO (D-R1). Não reutilizar IDs existentes: M1–M48 estão em conflito e M41 não existe ([README](README.md)).
 
 Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de locação existe; ver §9).
-Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIGN e decisões D-1 a D-20 pendentes, exceto D-11, aceita).
+Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIGN e decisões D-1 a D-20 pendentes, exceto D-11, aceita, e D-3, decidida (D24, 2026-12-13)).
 Jurisdição aplicável: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1); ver §8 e [README](README.md), seção «Jurisdição (multi-país)».
 
 Fontes:
@@ -110,7 +110,7 @@ Regra de papel: contrato de locação e alteração de tarifa exigem aprovação
 | RN-5 | Tarifa só existe com fonte registrada (`source_ref`) e aprovação do consejo (D-6). Sem valor padrão no código. | D-6; análise D-R4 | pendente CEO + CFO (D-6) |
 | RN-6 | Cargo mensal é único por `(lease_id, period)`. Geração repetida devolve o mesmo cargo. `period` é o primeiro dia do mês no fuso `America/Bogota`. | [M8-cartera.md](./M8-cartera.md) L69 (`billing_charges`, unicidade `(coproperty_id, unit_id, period, concept)` de M8); unicidade própria de M51 | aceita (engenharia) |
 | RN-7 | Locação por percentual de faturamento bruto só cobra com relatório auditável do arrendatário. Percentual 5%–15%: hipótese do pedido, não validada para Colômbia. | Pedido do usuário; análise linha 40 | [PENDENTE-ASESOR] (Q-8; D-5) |
-| RN-8 | Receita de locação tem destino de fundo explícito (D-3). Sem destino, o lançamento é rejeitado. | Análise D-R2; M45 | pendente asesor + CFO (D-3) |
+| RN-8 | Receita de locação tem destino de fundo explícito (D-3): por padrão 100% do líquido ao Fondo de inversión y mejoras (FINV), separado de imprevistos; split só com ata de assembleia; não reduz a cuota direto (só via presupuesto aprovado). Sem destino, o lançamento é rejeitado. | D24 (2026-12-13); Análise D-R2; M45 | decidida D24 (D-3) |
 | RN-9 | Valores monetários em `amount_minor bigint` na moeda do `country_pack` (CO: COP). Sem `float`. | [M8](./M8-cartera.md) RN-9 usa `amount_cents`; conflito de nome | pendente CTO (D-12) |
 | RN-10 | Arrendatário não residente só recebe contrato com autorização expressa (D-7). Sem autorização, a API bloqueia. | Análise R3; D-7 | pendente asesor + CEO (D-7) |
 | RN-11 | Reajuste, rescisão antecipada e multas de contrato ficam sem regra até a resposta do asesor. Não há cálculo padrão. | Análise D-R2 (Q-2, Q-4) | [PENDENTE-ASESOR] (Q-2, Q-4) |
@@ -228,7 +228,7 @@ Unicidade: `(lease_id, period)`.
 | lease_id | uuid | não | não | FK |
 | period | date | não | não | |
 | gross_minor | bigint | não | não | `≥ 0` |
-| destination | text | não | não | Enum por D-3; sem valor padrão (RN-8) |
+| destination | text | não | não | Enum por D-3; padrão `inversion` (FINV, D24, 2026-12-13); outro destino/split só com ata de assembleia (RN-8) |
 | ledger_ref | text | sim | não | Referência a M13 |
 | created_at | timestamptz | não | não | Append-only |
 
@@ -298,7 +298,7 @@ Integrações:
 Jurisdição aplicável: `CO`, única implementação. Brasil fora do sistema (D-O1). Outros países exigem ADR própria e revisão de gates legais por país (D-J1; [README](README.md), seção «Jurisdição (multi-país)»).
 
 **Específico da Colômbia, não reutilizável sem adaptação:**
-- Ley 675 de 2001 (propiedad horizontal): uso de bien común, destino da receita e aprovação. Artigos e regra: `[PENDENTE-ASESOR]` (Q-1, Q-4, Q-6).
+- Ley 675 de 2001 (propiedad horizontal): uso de bien común, destino da receita (decidido no desenho por D24, 2026-12-13: FINV) e aprovação. Artigos e validade: `[PENDENTE-ASESOR]` (Q-1, Q-4, Q-6).
 - Ley 1581 de 2012 (Habeas Data): dados de contraparte e retenção (Q-9).
 - DIAN e factura electrónica: fora deste módulo, em M13 (ADR-003). Tributos sobre arriendo: `[PENDENTE-ASESOR]` (Q-7).
 - COP como moeda; `NIT` e `CC` como tipos de documento; `America/Bogota`; locale es-CO.
@@ -374,7 +374,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 | --- | --- | --- | --- |
 | D-1 | Aprovar M51 como módulo próprio ou tratar R2/R3 como extensão de M7/M8. | D-R1 da análise | pendente CEO + CTO |
 | D-2 | Escopo de espaços: sala, vaga comum, depósito, local, terraço e cuarto técnico entram. Antenas vão a M50, concessões a M49 e fachadas a M20. Dono do inventário `leasable_spaces` é M51. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L29–40 (propostas de M49, M50, M51) | pendente CEO + asesor |
-| D-3 | Destino da receita de locação de bem comum: fundo ordinário, reserva, caixa ou rateio. | D-R2 da análise | pendente asesor + CFO |
+| D-3 | Destino da receita de locação de bem comum. | D-R2 da análise | `decidida` (D24, Julio, 2026-12-13): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado de imprevistos; split só com ata de assembleia; nunca imprevistos/operativo por padrão; não reduz cuota direto (RN-8) |
 | D-4 | Cobrança a contraparte não residente em M8: `billing_charges` ganha `counterparty_id` além de `unit_id`. | [M8-cartera.md](./M8-cartera.md) L69 (tabela atual só tem `unit_id`) | pendente CEO + CFO |
 | D-5 | Locação por percentual sobre faturamento bruto (hipótese 5%–15%) entra ou não no modelo. | Pedido do usuário; [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L40 | pendente CFO + asesor |
 | D-6 | Tarifas, depósitos, multas de no-show e política de cancelamento de sala e vaga. Fonte única: tabela por espaço. | D-R4 da análise; [M7](./M7-reservas.md) D-1 | pendente CEO + CFO |
@@ -416,7 +416,7 @@ Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`e
 
 | ID | Pergunta | Dono | Prazo |
 | --- | --- | --- | --- |
-| Q-1 | Receitas de bens e zonas comuns (locação, vagas, antenas, publicidade) entram no fundo ordinário e podem reduzir a cuota de administración? (Ley 675 de 2001) | asesor legal (CO) | antes de fechar D-3 |
+| Q-1 | Receitas de bens e zonas comuns (locação, vagas, antenas, publicidade) entram no fundo ordinário e podem reduzir a cuota de administración? (Ley 675 de 2001) — respondida no desenho por D24 (2026-12-13): não entram no ordinário por padrão (100% FINV) e não reduzem a cuota direto, só via presupuesto aprovado; split só com ata. | asesor legal (CO) p/ validade Ley 675 | D-3 decidida D24 |
 | Q-2 | Limites de juros de mora e de multas por reglamento de PH e forma de cálculo. | asesor legal (CO) | antes de fechar D-6 |
 | Q-3 | Aplicação de excedentes e de rendimentos de fundos de reserva (D-R5). | asesor legal (CO) + CFO | antes de M51-6 |
 | Q-4 | Contrato de locação de bem comum: forma, registro, prazos, reajuste e rescisão. | asesor legal (CO) | antes de M51-3 |
@@ -466,3 +466,17 @@ Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`e
 | M51-7 | Autorização de terceiro não residente (T-8) | E6 ext. [INFERÊNCIA] | G-LEGAL-ASM | M51-3; D-7; Q-11 |
 | M51-8 | Leitura por papel e PII mascarada (T-11) | E6 ext. [INFERÊNCIA] | G-COMPLIANCE-AUDIT | M51-3; Q-9 |
 | M51-9 | Eventos via outbox para M7, M8, M13, M14 e M32 | E6 ext. [INFERÊNCIA] | G-COMMS-PLATFORM | M51-3, M51-5 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/RN-1 (T-1):** só espaço de propriedade comum entra no inventário arrendável (tipo, área, disponibilidade); vaga ligada a unidad privada é rejeitada, com a classificação vinda de `jurisdiction_rule`, não de constante.
+- [ ] **US-2/US-3, RN-3/RN-5 (T-5/T-7):** tarifa só existe com `source_ref` e aprovação do consejo (sem valor padrão no código) e `admin_ph` não aprova o próprio contrato — aprovação é do consejo na forma de Q-6.
+- [ ] **RN-2 (T-2/T-3):** dois contratos `pending_signature`/`active` sobrepostos no mesmo espaço/período são impossíveis no banco (`EXCLUDE`); dois POST simultâneos geram um único 201.
+- [ ] **RN-4 (T-4):** contrato só passa a `active` após `document.signing.completed` em M36; `activate` sem firma completa é rejeitado e edição manual nunca ativa contrato.
+- [ ] **US-4/RN-6/RN-9 (T-6/T-10/T-13):** cargo mensal é único por `(lease_id, period)` — gerar de novo, com a mesma ou outra chave, devolve o mesmo cargo; valores em `amount_minor bigint` na moeda do pacote (COP) sem `float` e `period` calculado em `America/Bogota`.
+- [ ] **US-6/US-7, RN-7/RN-8/RN-11 (T-12/T-14):** locação por percentual só cobra com relatório auditável do arrendatário; toda receita tem destino de fundo explícito (sem destino, rejeitada) visível a `tesorero_consejo`/`accountant` para M45/M13, e reajuste/rescisão/multa sem regra do asesor não ganham cálculo padrão inventado.
+- [ ] **US-5/RN-12:** reserva de sala por hora usa a agenda de M7 sem sobreposição; M51 guarda tarifa e política de cancelamento, sem duplicar a reserva nem cobrar no-show sem a decisão D-6.
+- [ ] **Cross-role (RN-10/T-8):** `admin_ph` cadastra espaço, propõe tarifa/contrato e gera cargo; `presidente_consejo`/`consejero` aprovam tarifa e contrato; `tesorero_consejo`/`accountant` não criam contrato; `residente` lista só espaços `available` e vê o próprio contrato; `porteria`/`staff` não acessam locação; terceiro não residente só com autorização expressa (D-7) e sem login.
+- [ ] **RLS regra C (T-9/T-11):** tabelas de locação nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`), isoladas por `coproperty_id` com `country_code`; contrato da copropiedade A não aparece na B (404) e resposta a `accountant` não expõe `document_number_enc`/`document_hmac` do arrendatário.
+- [ ] **Seed demo es-CO:** espaços fictícios `Salón comunal`, `Parqueadero de visitantes` e `Bodega` em conjunto colombiano, tarifa em COP com `source_ref`, contrato de residente arrendatário fictício assinado e cargo mensal gerado, usuários `admin_ph`, `presidente_consejo` e `tesorero_consejo` e textos em es-CO.
+- [ ] **Verificação D20 e nota D21/D6:** o aluguel do residente é cargo do condomínio via M8/M9 e a receita líquida vai ao Fondo de inversión y mejoras, sem pagamento de serviço de terceiro no app além desse cargo (D20); contestação do arrendatário entra pelo SAC, canal único (D21), com saída registrada e voz transcrita com áudio vinculado, e aviso por WhatsApp (ex.: vencimento do cargo) só via Baileys pela abstração do M74, número da administradora, opt-in e fallback (D6), nunca pela API oficial.
