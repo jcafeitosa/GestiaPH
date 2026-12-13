@@ -10,6 +10,7 @@ prioridade: P2
 
 > **Estado auditado (2026-12-12):** `planejado` · 15% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Spec bloqueada; adjacente MCP/A2A real, sem identidade/registro de agente; UI mock. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 > **Estado honesto:** spec bloqueada D-1…D-8; código adjacente (MCP/A2A) não é o barramento. Só depois de M42 decidir runtime.
+> **Referência #590:** o PR #590 (subjects NATS, bridge e cliente da API GestiaPH) está em draft e aberto, não mesclado, e não está na main (verificado em 7b60c92f). A revisão CISO arquivada em `docs/archive/2026-12/revisao/2026-12-11-openbot-fila-ciso.md` aprova o #590 com condições: ACL por organização no servidor NATS antes de qualquer conexão real; até lá o transporte fica desligado. Nada disso está implementado na main.
 
 Status de evidência: `spec-only`. Nenhum registro, barramento, identidade de agente ou tabela de M64 existe no código. Esta spec não cria código.
 Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-026 (emenda ADR-021) aceito; decisões D-1 a D-8 abaixo pendentes).
@@ -163,7 +164,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Paridade: todas as funções do fork são mantidas (ADR-026 §8). Modos de maior risco (`danger-full-access`, terminal livre, OAuth MCP de terceiros) ficam sob política da organização, com padrão desligado, e a ativação é auditada.
 - `apps/web` oferece as mesmas capacidades online em páginas nativas: chat de agente, workspaces e ferramentas. A UI embutida do fork é transição e não conta como paridade (§16).
 - `apps/desktop` é cliente integrado local: renderiza a interface local, recebe notificações e envia pedidos ao runtime. Acesso a pasta local só com concessão explícita do usuário.
-- Cache local no desktop, se existir, é cifrado, limitado por sessão e apagado ao sair. Não é réplica do estado nem base de sincronização: "mesmo estado" no desktop é estado lógico via API e eventos, sem cópia local para reconciliar (ADR-026 §1).
+- Armazenamento local do desktop (ADR-026, Emenda de 2026-12-13): o SQLite original do fork guarda o estado dos agentes, segregado por `organization_id` e por usuário. Dado de tenant da plataforma entra só por API autenticada e não é copiado para o SQLite. Não há sincronização entre os dois. Cifragem em repouso e retenção ao sair seguem pendentes (mesma emenda).
 - Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
 
 ### 11.1 Atualização do fork sem afetar a plataforma
@@ -222,7 +223,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 16. Matriz de paridade: funcionalidade do app → rota da plataforma
 
-Decisão do coordenador (CEO, 2026-12-10), por instrução de Julio Cezar: a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, dentro dos painéis (layout dashboard-01 do shadcn). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos locais, terminal local, navegador local, janela e Computer Use local) e usa as mesmas contas e o mesmo estado — estado lógico servido via API e eventos, sem réplica nem sincronização local (ADR-026 §1).
+Decisão do coordenador (CEO, 2026-12-10), por instrução de Julio Cezar: a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, dentro dos painéis (layout dashboard-01 do shadcn). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos locais, terminal local, navegador local, janela e Computer Use local) e usa as mesmas contas e o mesmo estado. Dado de tenant chega via API e eventos; o SQLite local guarda só o estado dos agentes, segregado por organização e usuário (ADR-026, Emenda de 2026-12-13).
 
 Esta matriz é o checklist de aceite. Cada linha só vai para `pronto` com página nativa na plataforma, teste de paridade e, quando houver capacidade local, teste do desktop. Expor a UI embutida do fork não marca linha como pronta: é transição até a página nativa existir.
 
