@@ -218,7 +218,29 @@ import {
   handleCreateTimeEntry,
   handleListOwnTimeEntries,
 } from "./modules/attendance/handlers.ts";
-
+import {
+  handleCancelAiRun,
+  handleCompleteRun,
+  handleDecideApproval,
+  handleEngageGlobalKillSwitch,
+  handleEngageKillSwitch,
+  handleGetAiRun,
+  handleListKillSwitches,
+  handleOpenAiRun,
+  handleRecordToolCall,
+  handleReleaseKillSwitch,
+  handlePauseAiRun,
+  handleResumeAiRun,
+  handleConfirmDraft,
+  handleGaosAdminUsage,
+  handleListAiApprovals,
+  handleListAiTasks,
+  handleCreateMandate,
+  handleChangeMandateStatus,
+  handleIssueAgentToken,
+  handleRequestKillSwitchRelease,
+  handleRequestApproval,
+} from "./modules/agent-os/handlers.ts";
 import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
@@ -770,6 +792,50 @@ export function createApp() {
     .patch("/v1/workforce/staff/:id/assignments/:aid", async ({ request, params }) =>
       runInRequestTx(() => handleUpdateStaffAssignment(request, params.id, params.aid)),
     )
+    .post("/v1/gaos/runs", async ({ request }) => runInRequestTx(() => handleOpenAiRun(request)))
+    .post("/v1/gaos/runs/:id/tool-calls", async ({ request, params }) =>
+      runInRequestTx(() => handleRecordToolCall(request, params.id)),
+    )
+    .post("/v1/gaos/runs/:id/approval-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleRequestApproval(request, params.id)),
+    )
+    .post("/v1/gaos/runs/:id/complete", async ({ request, params }) =>
+      runInRequestTx(() => handleCompleteRun(request, params.id)),
+    )
+    .get("/v1/gaos/runs/:id", async ({ request, params }) => runInRequestTx(() => handleGetAiRun(request, params.id)))
+    .post("/v1/gaos/runs/:id/cancel", async ({ request, params }) =>
+      runInRequestTx(() => handleCancelAiRun(request, params.id)),
+    )
+    .post("/v1/gaos/approval-requests/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideApproval(request, params.id)),
+    )
+    .post("/v1/gaos/kill-switch", async ({ request }) => runInRequestTx(() => handleEngageKillSwitch(request)))
+    .get("/v1/gaos/kill-switch", async ({ request }) => runInRequestTx(() => handleListKillSwitches(request)))
+    .post("/v1/gaos/kill-switch/:id/release", async ({ request, params }) =>
+      runInRequestTx(() => handleReleaseKillSwitch(request, params.id)),
+    )
+    .post("/v1/gaos/runs/:id/pause", async ({ request, params }) => runInRequestTx(() => handlePauseAiRun(request, params.id)))
+    .post("/v1/gaos/runs/:id/resume", async ({ request, params }) => runInRequestTx(() => handleResumeAiRun(request, params.id)))
+    .get("/v1/gaos/approvals", async ({ request }) => runInRequestTx(() => handleListAiApprovals(request)))
+    .post("/v1/gaos/mandates", async ({ request }) => runInRequestTx(() => handleCreateMandate(request)))
+    .post("/v1/gaos/mandates/:id/suspend", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeMandateStatus(request, params.id, "suspended")),
+    )
+    .post("/v1/gaos/mandates/:id/revoke", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeMandateStatus(request, params.id, "revoked")),
+    )
+    .post("/v1/gaos/mandates/:id/token", async ({ request, params }) =>
+      runInRequestTx(() => handleIssueAgentToken(request, params.id)),
+    )
+    .post("/v1/gaos/kill-switch/:id/release-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleRequestKillSwitchRelease(request, params.id)),
+    )
+    .get("/v1/gaos/tasks", async ({ request }) => runInRequestTx(() => handleListAiTasks(request)))
+    .post("/v1/gaos/drafts/:id/confirm", async ({ request, params }) =>
+      runInRequestTx(() => handleConfirmDraft(request, params.id)),
+    )
+    .get("/v1/gaos/admin/usage", async ({ request }) => handleGaosAdminUsage(request))
+    .post("/v1/platform/ai/kill-switch", async ({ request }) => handleEngageGlobalKillSwitch(request))
     .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
     .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
     .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
