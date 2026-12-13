@@ -12,6 +12,7 @@ import { routes as patrimonio } from "./patrimonio/routes.ts";
 import { routes as inicio } from "./inicio/routes.ts";
 import { routes as intercom } from "./intercom/routes.ts";
 import { routes as intranet } from "./intranet/routes.ts";
+import { routes as mudanzas } from "./mudanzas/routes.ts";
 import { routes as porteria } from "./porteria/routes.ts";
 import { routes as plataforma } from "./plataforma/routes.ts";
 import { routes as proveedor } from "./proveedor/routes.ts";
@@ -33,6 +34,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...intercom,
   ...residente,
   ...encuestas,
+  ...mudanzas,
   ...intranet,
   ...plataforma,
   ...cuenta,

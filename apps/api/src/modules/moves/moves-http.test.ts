@@ -51,6 +51,7 @@ describe("M18 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
   ];
   const routes: Array<[string, string, unknown?]> = [
     ["GET", "/v1/move-requests"],
+    ["GET", "/v1/move-requests/units"],
     ["POST", "/v1/move-requests", { clientEventId: "x" }],
     ["POST", `/v1/move-requests/${FAKE_ID}/approve`],
     ["POST", `/v1/move-requests/${FAKE_ID}/reject`, { reason: "x" }],
@@ -70,6 +71,12 @@ describe("M18 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
 
   test("the admin cannot create a request (only residente and copropietario create, spec §3)", async () => {
     const res = await call("POST", "/v1/move-requests", DEV_USER_ALPHA, { clientEventId: "x" });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+  });
+
+  test("the admin cannot list held units (only residente and copropietario request, spec §3)", async () => {
+    const res = await call("GET", "/v1/move-requests/units", DEV_USER_ALPHA);
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ error: "forbidden_role" });
   });

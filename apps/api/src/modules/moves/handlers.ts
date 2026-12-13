@@ -19,6 +19,7 @@ import {
 import {
   createMoveRequest,
   getMovePolicy,
+  listHeldMoveUnits,
   listMoveRequests,
   putMovePolicy,
   transitionMoveRequest,
@@ -93,6 +94,13 @@ export async function handleCreateMoveRequest(request: Request): Promise<Respons
     { move_request: result.value.record, replayed: result.value.replayed },
     { status: result.value.replayed ? 200 : 201 },
   );
+}
+
+export async function handleListHeldMoveUnits(request: Request): Promise<Response> {
+  const ctx = await requireTenantContext(request);
+  if (ctx instanceof Response) return ctx;
+  if (!hasAny(ctx, MOVE_REQUEST_ROLES)) return errorResponse("forbiddenRole");
+  return Response.json({ items: await listHeldMoveUnits(ctx) });
 }
 
 export async function handleListMoveRequests(request: Request): Promise<Response> {

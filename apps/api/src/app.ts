@@ -108,6 +108,7 @@ import {
   handleCancelMoveRequest,
   handleCreateMoveRequest,
   handleGetMovePolicy,
+  handleListHeldMoveUnits,
   handleListMoveRequests,
   handlePutMovePolicy,
   handleRejectMoveRequest,
@@ -551,6 +552,7 @@ export function createApp() {
     .get("/v1/move-policy", async ({ request }) => runInRequestTx(() => handleGetMovePolicy(request)))
     .put("/v1/move-policy", async ({ request }) => runInRequestTx(() => handlePutMovePolicy(request)))
     .get("/v1/move-requests", async ({ request }) => runInRequestTx(() => handleListMoveRequests(request)))
+    .get("/v1/move-requests/units", async ({ request }) => runInRequestTx(() => handleListHeldMoveUnits(request)))
     .post("/v1/move-requests", async ({ request }) => runInRequestTx(() => handleCreateMoveRequest(request)))
     .post("/v1/move-requests/:id/approve", async ({ request, params }) =>
       runInRequestTx(() => handleApproveMoveRequest(request, params.id)),

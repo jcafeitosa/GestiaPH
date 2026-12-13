@@ -5,7 +5,7 @@
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Role, type RoleId } from "../../auth/roles.ts";
 import { appendEvents } from "../../events/event-store.ts";
-import { coproperties, eventStore, movePolicy, moveRequest, persons, unitMemberships } from "../../db/schema.ts";
+import { coproperties, eventStore, movePolicy, moveRequest, persons, unitMemberships, units } from "../../db/schema.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
@@ -146,6 +146,31 @@ async function lockPolicy(tx: DbTx, ctx: TenantContext): Promise<PolicyRow> {
   const [row] = await tx.select().from(movePolicy).where(eq(movePolicy.copropertyId, ctx.copropertyId)).for("update");
   if (!row) throw new Error("move_policy row not visible after upsert");
   return row;
+}
+
+export type HeldMoveUnit = { unit_id: string; unit_code: string; role: string };
+
+/** Units the caller actively holds in this coproperty, with codes for the create form. RLS scopes every row. */
+export function listHeldMoveUnits(ctx: TenantContext): Promise<HeldMoveUnit[]> {
+  return withTenantContext(ctx, async (tx) => {
+    const rows = await tx
+      .select({ unitId: unitMemberships.unitId, unitCode: units.unitCode, role: unitMemberships.role })
+      .from(unitMemberships)
+      .innerJoin(persons, eq(persons.id, unitMemberships.personId))
+      .innerJoin(units, and(eq(units.id, unitMemberships.unitId), eq(units.copropertyId, unitMemberships.copropertyId)))
+      .where(
+        and(
+          eq(unitMemberships.copropertyId, ctx.copropertyId),
+          eq(persons.userId, ctx.userId),
+          isNull(unitMemberships.validTo),
+        ),
+      );
+    const seen = new Set<string>();
+    return rows
+      .filter((r) => (seen.has(r.unitId) ? false : (seen.add(r.unitId), true)))
+      .map((r) => ({ unit_id: r.unitId, unit_code: r.unitCode, role: r.role }))
+      .sort((a, b) => a.unit_code.localeCompare(b.unit_code));
+  });
 }
 
 export function getMovePolicy(ctx: TenantContext): Promise<MovePolicyRecord> {
