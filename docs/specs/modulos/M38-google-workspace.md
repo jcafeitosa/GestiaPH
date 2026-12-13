@@ -50,7 +50,7 @@ Receitas M49–M51: não aplica, exceto o caso de contrato indicado acima.
 
 Liberação: nenhuma linha de código de Google antes de G-GOOGLE-WORKSPACE e G-LEGAL-MSA. Desenvolvimento com fixture de Google (sem conta real) pode começar após D-1 e D-2.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | P-ADM (L1) | Admin conjunto (L2) | Consejo (`consejo`) | Residente | Agente (M52 `employment = agent`) |
 | --- | --- | --- | --- | --- | --- |
@@ -63,6 +63,18 @@ Liberação: nenhuma linha de código de Google antes de G-GOOGLE-WORKSPACE e G-
 | Conectar add-on pago ou T3 (provisionamento) | ✔ com aprovação humana | ✔ com aprovação humana | ✖ | ✖ | ✖ (HUMAN_ONLY) |
 
 RBAC real: nenhum role de Google em `apps/api/src/auth/roles.ts:6-19`. A matriz acima é planejada. A aplicação é no servidor, pelos scopes OAuth e pelas regras da API, nunca só no front (ADR-006, decisão 5).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Administradora (L1) | Gmail/Calendar/Drive da carteira | conectar OAuth L1, matriz CRUD do âmbito | token L1 nunca misturado com L2 | âmbito L1 | conectar/desconectar L1 | assinatura Google própria; GestiaPH via M60 | via SAC/contrato |
+| Admin do conjunto (L2) | documentos oficiais do conjunto | conectar OAuth L2, salvar documento oficial | sem domain-wide delegation p/ L2 | âmbito L2 | conectar/desconectar L2 | cota (D20) | via consejo |
+| Consejo | ler documento oficial | leitura de documentos oficiais | — | leitura | — | — | apontar documento divergente |
+| Residente | documento publicado acessível | ver o publicado no app (M16), não o Drive | — | publicado | — | cota (D20) | SAC/PQRS |
+| Contador (P-CON) | documento oficial p/ fechar contas | leitura | sigilo | leitura autorizada | — | honorário fora do app (D20) | via consejo |
+| Google (terceiro) | operar Workspace | termos próprios | DPA e habeas data | dado do âmbito conectado | — | — | via titular da conta |
+| Plataforma (GestiaPH) | integração sem custodiar correio | deep link, sem operar correio | binário canônico não é o Drive por padrão; plantilla por tenant | metadado de conexão | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
