@@ -16,6 +16,8 @@
 -- (updateVerificationByIdentifier is only called by email-otp and phone-number).
 -- user.name, user.email and user.image: SELECT and INSERT are granted, UPDATE is not. A Better Auth /update-user
 -- that writes them is expected to return 42501 (not tested).
+-- Requires role gestiaph_auth from infra/postgres/sql/owner-bootstrap.sql, run before migrations. It is created NOLOGIN;
+-- LOGIN needs auth_password at bootstrap.
 
 CREATE POLICY "user_auth_select" ON "user" FOR SELECT TO "gestiaph_auth" USING (true);
 --> statement-breakpoint
