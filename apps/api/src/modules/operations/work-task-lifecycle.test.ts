@@ -20,7 +20,8 @@ import {
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { changeWorkTaskStatus, ensureAssigneeMembersOfA, listWorkTasks, resetOperationsFixtures } from "./store.ts";
+import { changeWorkTaskStatus, listWorkTasks } from "./store.ts";
+import { ensureAssigneeMembersOfA, resetOperationsFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 if (!DB_TESTS && (process.env.CI !== undefined || process.env.REQUIRE_DB !== undefined)) {
