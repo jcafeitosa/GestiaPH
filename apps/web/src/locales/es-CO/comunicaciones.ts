@@ -1,0 +1,32 @@
+/** Strings of the M6 announcements console. Shared labels live in `es-CO.ts`. */
+export const comunicacionesEs = {
+  nav: "Avisos",
+  title: "Avisos del conjunto",
+  description:
+    "Comunicados oficiales de la administración y el consejo. La conversación con el conjunto sigue en el SAC.",
+  empty: "Aún no hay avisos publicados.",
+  layer: {
+    informativo: "Informativo",
+    urgente: "Urgente",
+    crisis: "Crisis",
+    asamblea: "Asamblea",
+    patrocinio: "Patrocinio",
+  },
+  audienceConjunto: "Todo el conjunto",
+  audienceTorre: "Torre",
+  audienceUnidad: "Unidad",
+  publishedAt: "Publicado el",
+  createTitle: "Publicar aviso",
+  titleLabel: "Título",
+  bodyLabel: "Contenido",
+  layerLabel: "Tipo de aviso",
+  audienceLabel: "Destinatarios",
+  towerLabel: "Torre",
+  unitLabel: "Unidad",
+  justificationLabel: "Justificación de la crisis (obligatoria)",
+  crisisHint: "Solo emergencias de seguridad física; queda registrada con su justificación.",
+  create: "Publicar aviso",
+  creating: "Publicando…",
+  created: "Aviso publicado para los destinatarios elegidos.",
+  noUnits: "No hay unidades registradas para elegir.",
+} as const;

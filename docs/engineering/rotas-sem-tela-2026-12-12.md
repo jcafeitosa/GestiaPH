@@ -17,7 +17,7 @@ equivalente (B1.2) e não entram nesta lista.
 |---|---|---|---|
 | `/v1/move-requests*`, `/v1/move-policy` | M18 mudanzas | **tela nesta entrega** (`/mudanzas`) + `GET /v1/move-requests/units` | QR/check-in portería (M18-2) |
 | `/v1/fraud/holds*`, `/v1/fraud/assessments` | M53 anti-fraude | **tela entregue** (`/consejo/retenciones`, frente C): lista com avaliação, release com voto do consejo e reject com motivo | seed de holds (lote 12.1, `seed/index.ts` com donos #729/#760) e enforcement ligado |
-| `/v1/communications/announcements` GET/POST | M6 comunicaciones | sem tela própria (intranet cobre posts) | anúncios admin + leitura residente, registro SAC (D21) |
+| `/v1/communications/announcements` GET/POST | M6 comunicaciones | **tela entregue** (`/comunicaciones`, frente C): leitura de todos os membros, publicação admin/presidente, crisis só admin com justificativa, audiência conjunto/torre/unidad | entrega por canal (M74) e recibo de leitura; conversa segue no SAC (D21) |
 | `/v1/push/subscriptions`, `/v1/push/vapid-public-key` | M74 notificaciones | sem opt-in na web | opt-in push no app (D19: leitura QR/NFC só app) |
 | `/v1/access/doors/{id}/unlock` | M3 portería | sem tela (ação física) | só com hardware/checkpoint, nunca web solta |
 | `/v1/seguridad/video/pairing/claim` | M21 seguridad | sem tela | pareamento CCTV com G-HW |
