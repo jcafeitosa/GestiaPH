@@ -187,7 +187,7 @@ D-n:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Stack: Tauri/Electron, `apps/desktop/` nativo, ou fork | `catalogo-modulos.md:77`; ADR-014; G-DESKTOP-CLIENT | `pendente CEO` + CTO |
+| D-1 | Stack: Tauri/Electron, `apps/desktop/` nativo, ou fork | `catalogo-modulos.md:77`; ADR-014; G-DESKTOP-CLIENT | `decidido CEO` (2026-12-11, revogável): **Electron** em `apps/desktop/`. Mantém paridade com o fork e o caminho de atualização do upstream (ADR-026). Tauri fica fora por enquanto. Antes do merge: revisão do CISO (contextIsolation, sandbox, CSP, IPC allowlist, auto-update assinado) |
 | D-2 | Via A (nativo) ou via B (OpenBot em contêiner), ou ambas | ADR-014; ADR-015; ADR-021 | `pendente CEO` + Legal |
 | D-3 | Licença do código herdado do OpenBot (PolyForm Noncommercial 1.0.0) e separação de código próprio | ADR-021 (itens 8, 51, 59) | `pendente CEO` + Legal |
 | D-4 | Custo de sync de fork (G-DESKTOP-NIGHTLY-SYNC) | `critico-consolidado.md:53` | `pendente CTO` |

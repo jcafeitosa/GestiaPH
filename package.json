@@ -8,6 +8,7 @@
   "workspaces": [
     "apps/*",
     "!apps/agent-runtime",
+    "!apps/desktop",
     "packages/*"
   ],
   "scripts": {

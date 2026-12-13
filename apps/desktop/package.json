@@ -1,0 +1,18 @@
+{
+  "name": "@gestiaph/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "GestiaPH desktop shell (Electron). Adds local capabilities only; accounts and data come from the platform.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "bun test",
+    "start": "electron dist/main.js"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "electron": "45.7.0",
+    "typescript": "^7.0.2"
+  }
+}
