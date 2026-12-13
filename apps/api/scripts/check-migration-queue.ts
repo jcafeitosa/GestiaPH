@@ -162,7 +162,9 @@ export function checkPublicPolicies(newFiles: ReadonlyMap<string, string>): stri
 }
 
 // Rule C in the Drizzle schema source: every pgPolicy(...) must declare
-// to: "gestiaph_app" (or "gestiaph_owner" for owner/definer policies).
+// to: "gestiaph_app" (or "gestiaph_owner" for owner/definer policies, or
+// "gestiaph_platform" for the NOLOGIN platform-operator role of M42 global
+// kill switch/audit, justification in the PR).
 // Omitting `to` makes Drizzle emit TO public, so a missing or public `to`
 // fails here before a migration is ever generated from the schema.
 export function checkSchemaPolicies(schemaSource: string): string[] {
@@ -175,9 +177,9 @@ export function checkSchemaPolicies(schemaSource: string): string[] {
       problems.push(
         `schema.ts: pgPolicy ${label} has no to: (Drizzle defaults to public) and violates rule C; use to: "gestiaph_app"`,
       );
-    } else if (to[1] !== "gestiaph_app" && to[1] !== "gestiaph_owner") {
+    } else if (to[1] !== "gestiaph_app" && to[1] !== "gestiaph_owner" && to[1] !== "gestiaph_platform") {
       problems.push(
-        `schema.ts: pgPolicy ${label} to: "${to[1]}" violates rule C; use to: "gestiaph_app" (or "gestiaph_owner" with justification in the PR)`,
+        `schema.ts: pgPolicy ${label} to: "${to[1]}" violates rule C; use to: "gestiaph_app" (or "gestiaph_owner"/"gestiaph_platform" with justification in the PR)`,
       );
     }
   }

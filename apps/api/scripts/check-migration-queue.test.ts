@@ -164,7 +164,7 @@ describe("checkPublicPolicies ALTER + checkSchemaPolicies (B0.3 gate)", () => {
   test("fails for pgPolicy without to: or with to public, passes app/owner", () => {
     const bad = 'pgPolicy("a", { as: "permissive", for: "all", using: sql`true` });\npgPolicy("b", { to: "public" });';
     expect(checkSchemaPolicies(bad).length).toBe(2);
-    const ok = 'pgPolicy(name, { to: "gestiaph_app" });\npgPolicy("c", { to: "gestiaph_owner" });';
+    const ok = 'pgPolicy(name, { to: "gestiaph_app" });\npgPolicy("c", { to: "gestiaph_owner" });\npgPolicy("d", { to: "gestiaph_platform" });';
     expect(checkSchemaPolicies(ok)).toEqual([]);
   });
 });
