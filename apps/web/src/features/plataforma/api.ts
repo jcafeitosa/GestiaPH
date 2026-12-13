@@ -3,11 +3,13 @@ import {
   activeSupportSessionsResponseSchema,
   clientStatusResponseSchema,
   clientsListResponseSchema,
+  complianceSupportSessionsResponseSchema,
   platformCopropertiesResponseSchema,
   startSupportSessionResponseSchema,
   type ClientAccount,
 } from "@gestiaph/contracts/platform-ops";
 import type { z } from "zod";
+import { complianceSupportSessionsPath } from "./support-access.ts";
 
 /** Re-exported for the pages; the shape is derived from the M59 contract, never kept by hand. */
 export type { ClientAccount };
@@ -72,6 +74,19 @@ export async function fetchActiveSupportSessions(): Promise<ActiveSupportSession
   const raw = await apiGetParsed(
     "/v1/platform/support-sessions/active?limit=50",
     activeSupportSessionsResponseSchema,
+  );
+  return raw.support_sessions;
+}
+
+export type ComplianceSupportSession = z.infer<
+  typeof complianceSupportSessionsResponseSchema
+>["support_sessions"][number];
+
+/** GET /v1/platform/compliance/support-sessions. Audit log; platform_compliance only (segregation, D16 read-only pilot). */
+export async function fetchComplianceSupportSessions(limit = 50): Promise<ComplianceSupportSession[]> {
+  const raw = await apiGetParsed(
+    complianceSupportSessionsPath(limit),
+    complianceSupportSessionsResponseSchema,
   );
   return raw.support_sessions;
 }
