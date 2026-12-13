@@ -194,3 +194,27 @@ Comparação feita só com documentação oficial dos proveedores. M55-B é pós
 | M55-3 | Webhook con assinatura e idempotência (T-2, T-5) | E3 | G-PAY |
 | M55-4 | Conciliação automática y cola manual (T-1) | E4 | G-FIN-RECON |
 | M55-5 | Llaves hasheadas y varredura de log (T-6) | E3 | G-TENANT |
+
+## Matriz de partes, aceite e testes (frente C, 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente pagador | pagar cuota na hora pela llave | recibo ao confirmar; pago parcial; referência única da sua unidade | pagar ≤ saldo do cargo | próprio recibo e saldo | meio de pago (Bre-B/Wompi) | cuota do condomínio no app (D20: só condomínio) | SAC (D21) com comprovante |
+| Admin PH | recaudo sem digitação | configurar llave do conjunto (mandato) | llave só da conta da copropiedad | conciliación completa | llave, conciliação manual | custo do procesador (transparente) | apontar abono mal associado |
+| Contador | fechar sem digitar | cola manual com motivo | registrar cada conciliação manual | conciliación e cola | conciliação manual | — | — |
+| Administradora | cartera ao dia na sua carteira | leitura da conciliación | não configurar llave sem mandato | leitura | — | — | apontar divergência |
+| Consejo/tesorero | dinheiro do conjunto rastreável | relatório de recaudo | — | agregado | política com contador | — | assembleia |
+| Plataforma (GestiaPH) | rail adicional sem custodiar | — | idempotência, assinatura de webhook, llave nunca em log; D20 sem pago a terceiro | métricas sem llave | procesador (G-PAY) | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M55-1 residente paga cuota com Bre-B e o abono cai associado à unidade. **Aceite:** sem referência válida nada se associa por aproximação; duplicado não gera segundo settlement; recibo só após confirmação.
+
+- T-M55-1 abono sem referência válida vai à cola manual (= T-1 da §10).
+- T-M55-2 mesmo `provider_tx_id` duas vezes, um settlement (= T-2).
+- T-M55-3 intent acima do saldo retorna 409 (= T-3).
+- T-M55-4 cross-tenant: llave de A não resolve referência de B (= T-4).
+- T-M55-5 webhook com assinatura inválida retorna 401 sem escrever (= T-5).
+- T-M55-6 varredura de log sem llave em claro (= T-6); seed es-CO: intent demo COP sem llave real.
