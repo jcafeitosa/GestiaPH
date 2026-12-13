@@ -10,6 +10,7 @@ import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 import { db } from "../client.ts";
 import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
 import { seedAttendance } from "./modules/attendance.ts";
+import { seedFiscal } from "./modules/fiscal.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
 import { seedPatrimonio } from "./modules/patrimonio.ts";
@@ -45,6 +46,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "polls", run: () => seedPolls() },
 	{ name: "patrimonio", run: ({ users }) => seedPatrimonio(users) },
 	{ name: "seguros", run: ({ users }) => seedSeguros(users) },
+	{ name: "fiscal", run: () => seedFiscal() },
 	{ name: "plataforma", run: ({ users }) => seedPlataforma(users) },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{
