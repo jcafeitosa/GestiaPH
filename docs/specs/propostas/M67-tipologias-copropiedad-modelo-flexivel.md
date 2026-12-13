@@ -185,3 +185,24 @@ Pendente: 15 papéis. Sem debate, esta spec não pode virar `pronto`.
 - [Modelo de departamentos y perfil cliente](../../product/modelo-departamentos-perfil-cliente.md)
 - [ADR-028 LiveKit](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md)
 - Ley 675/2001: https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/pdf/ley_0675_2001.pdf
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | coeficiente justo p/ sua tipologia | ver coeficiente publicado e versão | — | próprio coeficiente | assembleia | cota por coeficiente Ley 675 (D20) | PQRS/assembleia |
+| Admin_ph/administradora | configurar tipologia sem retrabalho | wizard espacial sobre onboarding M62, árvore space_node | soma de coeficientes exata no publish, versão imutável | conjunto/carteira | configurar/publicar | assinatura (M60) | via SAC/contrato |
+| Consejo | modelo espacial legítimo | aprovar tipologia e sets de coeficientes | regra legal provisória marcada p/ asesor | modelo publicado | aprovar | — | impugnar coeficiente |
+| Plataforma (GestiaPH) | um modelo p/ toda tipologia | — | migração sem perda (G-DATA); FORCE RLS; debate 15 papéis antes de pronto | métricas de tipologia | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M67-1 administradora configura tipologia e publica coeficientes. **Aceite:** publish só com soma exata; versão publicada imutável; módulo por tipologia/setor respeitado.
+
+- T-M67-1 soma de coeficientes ≠100 bloqueia publish.
+- T-M67-2 cross-tenant: space_node de um conjunto invisível a outro.
+- T-M67-3 versão publicada não aceita edição (nova versão).
+- T-M67-4 migração unit_type→modelo sem perda de unidade.
+- T-M67-5 seed es-CO: tipologia mixta demo com coeficientes fechando 100.

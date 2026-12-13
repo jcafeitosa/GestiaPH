@@ -244,3 +244,24 @@ Ação: o CEO inclui na DoD de cada módulo "emite os eventos da linha deste cat
 
 Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
 - `modulo-benchmarking-anonimo-portfolio.md`: GAP-24: métricas comparativas L1 opt-in, regras de anonimização → proposta M75 §1/§4 (spec não cita o arquivo)
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Admin_ph (A) | métrica definida e corrigível pelo dono | ver métricas do conjunto, sensível gera DashboardWidgetViewed | fórmula versionada v1, mudança cria v2 sem reescrever histórico | conjunto | — | cota (D20) | apontar métrica errada ao dono |
+| Director/administradora (D) | carteira agregada comparável | agregado da carteira | razão recalculada, nunca média de razões | carteira agregada | — | assinatura (M60) | via SAC/contrato |
+| Consejo (C) | leitura p/ fiscalizar | métricas publicadas ao consejo | sem lista nominal em razão de mora | leitura | — | — | apontar divergência |
+| Plataforma (P) | catálogo e gaps de emissão fechados | só tabelas platform_* | dono emite evento (E1) ou foto diária (SN) | plataforma | — | custo da operação | — |
+| Residente | não ser exposto por métrica | habeas data; só razão/agregado | — | publicado | — | cota (D20) | SAC/PQRS |
+
+### Aceite e testes numerados
+
+US-M75C-1 dono de módulo emite a métrica do catálogo. **Aceite:** chave `dominio.nombre` com fórmula, unidade, fonte/emissão, dono e público; gap E1 vira backlog do módulo dono, não do M75.
+
+- T-M75C-1 fórmula v2 não reescreve histórico v1.
+- T-M75C-2 razão de período recalculada da soma, não média de razões.
+- T-M75C-3 métrica sensível gera DashboardWidgetViewed; público P não vê dado de tenant.
+- T-M75C-4 seed es-CO: métricas demo de cartera/acceso sem dado real.
