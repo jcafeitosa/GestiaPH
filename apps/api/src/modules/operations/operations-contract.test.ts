@@ -17,7 +17,7 @@ import {
 } from "../../tenant/dev-store.ts";
 import { buildRoomName } from "../../livekit/rooms.ts";
 import { resetApprovalFixtures } from "../governance/store.ts";
-import { resetOperationsFixtures, SEED_UNITS } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 import { pqrsCreateBodySchema, pqrsDetailSchema, pqrsStatusBodySchema, sacTicketsListSchema, visitorsListSchema, parcelsPendingListSchema } from "@gestiaph/contracts/operations";
 import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
 import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";

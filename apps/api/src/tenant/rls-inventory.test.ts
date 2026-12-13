@@ -19,7 +19,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/store.ts";
-import { resetOperationsFixtures } from "../modules/operations/store.ts";
+import { resetOperationsFixtures } from "../modules/operations/fixture-store.ts";
 import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "./dev-store.ts";
 import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
 import { RLS_APP_ROLE, enterOwnerTenantScope, enterUserContext, type DbTx } from "./rls.ts";
@@ -296,8 +296,8 @@ const ALLOWLIST: Record<string, string> = {
     "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":
     "Invitation accept looks up the token through the SECURITY DEFINER function membership_invitation_by_token before any tenant context exists (M2 accept flow, documented in the handler). The tenant write runs in withTenantContext.",
-  "modules/operations/store.ts":
-    "resetOperationsFixtures: dev and test reset on the owner connection (the app role has no DELETE grant). Not imported by any request handler; the only callers are tests.",
+  "modules/operations/fixture-store.ts":
+    "Operations demo seed, test reset and assignee fixtures use the owner connection; resetOperationsFixtures is guarded by assertOwnerHelperAllowed and its TRUNCATE is global. Imported only by the seed registry and tests, never by request handlers.",
   "modules/governance/store.ts":
     "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
   "modules/workforce/catalog.ts":

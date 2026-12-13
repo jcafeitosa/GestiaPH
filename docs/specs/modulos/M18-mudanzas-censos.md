@@ -194,10 +194,10 @@ Verificado lendo os arquivos (2026-12-10). PR 1 (núcleo de mudanza) implementad
 | Eventos `move.move_request.requested/approved/rejected.v1` no event store (mesma transação) | [store.ts:29-31](../../../apps/api/src/modules/moves/store.ts), [store.ts:196-279](../../../apps/api/src/modules/moves/store.ts), [store.ts:310-360](../../../apps/api/src/modules/moves/store.ts) | implementado (sem outbox nem consumidores; cancelamento sem evento) |
 | Rotas `/v1/move-requests*` e `/v1/move-policy` | [app.ts:293-300](../../../apps/api/src/app.ts); [handlers.ts:72-170](../../../apps/api/src/modules/moves/handlers.ts) | implementado |
 | Variável `MOVE_PLATE_HMAC_KEY` (ausente = placas recusadas com 503) | [env.ts:18](../../../apps/api/src/env.ts), [env.ts:140-142](../../../apps/api/src/env.ts) | implementado |
-| Contratos em `packages/contracts/src/` | sem contrato de mudança/censo | não existe |
+| Contratos em `packages/contracts/src/` | `packages/contracts/src/moves.ts` (requests, policy, held units) | implementado (censo sem contrato) |
 | Portaria: QR, check-in, check-out (M18-2 e M18-3) | sem rota `check-in` ou `check-out`; sem consumo de token | não existe |
 | Checklist de paz y salvo (M8) | sem consulta a M8 | não existe |
-| Telas web de mudança | `apps/web/src`: sem página de mudança | não existe |
+| Telas web de mudança | `apps/web/src/features/mudanzas/` (`/mudanzas`: solicitar com unidade própria via `GET /v1/move-requests/units`, decidir com token uma vez, política) | implementado (frente C, 2026-12-12; [inventário rotas sem tela](../../engineering/rotas-sem-tela-2026-12-12.md)) |
 | Testes | [move-rules.test.ts](../../../apps/api/src/modules/moves/move-rules.test.ts) (23), [moves-rls.test.ts](../../../apps/api/src/modules/moves/moves-rls.test.ts) (9, Postgres), [moves-http.test.ts](../../../apps/api/src/modules/moves/moves-http.test.ts) (47, requer `TEST_DATABASE_URL`: `runInRequestTx` abre transação antes do handler) | implementado |
 
 **Desvios do desenho original (deliberados, PR 1):**
@@ -210,7 +210,7 @@ Verificado lendo os arquivos (2026-12-10). PR 1 (núcleo de mudanza) implementad
 2. Censo de veículos, mascotas e ocupación (PR seguinte, M18-4 e M18-5).
 3. QR de ingreso, check-in e check-out por portería (M18-2, G-HW-OEM).
 4. Checklist M8 de saída (M18-3, Q-3, G-LEGAL-COBRANZA).
-5. Outbox e notificação (M6) para os três eventos; contratos e telas web.
+5. Outbox e notificação (M6) para os três eventos.
 6. Auditoria de mudanças da política (`PUT /v1/move-policy`) além do campo `updated_by`.
 
 ## 10. Testes (T-n)

@@ -50,6 +50,7 @@
     }
   },
   "info": {
+    "description": "HTTP API for GestiaPH coproperty management, platform operations, and integrations.",
     "title": "GestiaPH API",
     "version": "1.0.0"
   },
@@ -834,6 +835,7 @@
         "operationId": "postV1AccessDoorsByIdUnlock",
         "parameters": [
           {
+            "description": "Identifier of the door to unlock.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -1472,6 +1474,7 @@
         "operationId": "postV1AgentsToolByToolId",
         "parameters": [
           {
+            "description": "Identifier of the agent tool to invoke.",
             "in": "path",
             "name": "toolId",
             "required": true,
@@ -8055,6 +8058,7 @@
         "operationId": "postV1CallsWalkieChannelsByIdMembers",
         "parameters": [
           {
+            "description": "Identifier of the walkie-talkie channel.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -8231,6 +8235,7 @@
         "operationId": "deleteV1CallsWalkieChannelsByIdMembersByUserId",
         "parameters": [
           {
+            "description": "Identifier of the walkie-talkie channel.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -8239,6 +8244,7 @@
             }
           },
           {
+            "description": "Identifier of the user to remove from the channel.",
             "in": "path",
             "name": "userId",
             "required": true,
@@ -8741,6 +8747,7 @@
         "operationId": "postV1CoefficientsVersionsByIdPublish",
         "parameters": [
           {
+            "description": "Identifier of the coefficient version.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -11623,6 +11630,7 @@
         "operationId": "getV1DocumentsAssets",
         "parameters": [
           {
+            "description": "Only return document assets in this category.",
             "in": "query",
             "name": "category",
             "required": false,
@@ -11640,6 +11648,7 @@
             }
           },
           {
+            "description": "Maximum number of document assets to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -11651,6 +11660,7 @@
             }
           },
           {
+            "description": "Number of matching document assets to skip.",
             "in": "query",
             "name": "offset",
             "required": false,
@@ -12257,6 +12267,7 @@
         "operationId": "deleteV1DocumentsAssetsById",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -12347,6 +12358,7 @@
         "operationId": "getV1DocumentsAssetsById",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -12586,6 +12598,7 @@
         "operationId": "getV1DocumentsAssetsByIdAccess-log",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -12594,6 +12607,7 @@
             }
           },
           {
+            "description": "Maximum number of access log entries to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -12605,6 +12619,7 @@
             }
           },
           {
+            "description": "Number of access log entries to skip.",
             "in": "query",
             "name": "offset",
             "required": false,
@@ -12793,6 +12808,7 @@
         "operationId": "postV1DocumentsAssetsByIdApprove",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -13082,6 +13098,7 @@
         "operationId": "postV1DocumentsAssetsByIdArchive",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -13313,6 +13330,7 @@
         "operationId": "getV1DocumentsAssetsByIdDownload",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -13462,6 +13480,7 @@
         "operationId": "postV1DocumentsAssetsByIdPublish",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -13649,6 +13668,7 @@
         "operationId": "postV1DocumentsAssetsByIdReturn-draft",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -13881,6 +13901,7 @@
         "operationId": "postV1DocumentsAssetsByIdSignature-requests",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -14001,6 +14022,7 @@
         "operationId": "postV1DocumentsAssetsByIdSubmit-review",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -14233,6 +14255,7 @@
         "operationId": "postV1DocumentsAssetsByIdVersions",
         "parameters": [
           {
+            "description": "Identifier of the document asset.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -14606,6 +14629,7 @@
         "operationId": "getV1DocumentsFilesByCoproperty_idByGrant_id",
         "parameters": [
           {
+            "description": "Identifier of the coproperty in the signed download URL.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -14614,6 +14638,7 @@
             }
           },
           {
+            "description": "Identifier of the single-use document download grant.",
             "in": "path",
             "name": "grant_id",
             "required": true,
@@ -15543,6 +15568,7 @@
         "operationId": "getV1FraudHolds",
         "parameters": [
           {
+            "description": "Only return risk holds with this status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -15752,6 +15778,7 @@
         "operationId": "getV1FraudHoldsById",
         "parameters": [
           {
+            "description": "Identifier of the risk hold.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -15908,6 +15935,7 @@
         "operationId": "postV1FraudHoldsByIdReject",
         "parameters": [
           {
+            "description": "Identifier of the risk hold.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -16116,6 +16144,7 @@
         "operationId": "postV1FraudHoldsByIdRelease",
         "parameters": [
           {
+            "description": "Identifier of the risk hold.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -16498,6 +16527,7 @@
         "operationId": "postV1GovernanceApprovalsByIdVote",
         "parameters": [
           {
+            "description": "Identifier of the approval to vote on.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -22030,6 +22060,7 @@
         "operationId": "postV1IntegrationsOpenbotToolByToolId",
         "parameters": [
           {
+            "description": "Identifier of the OpenBot tool to invoke.",
             "in": "path",
             "name": "toolId",
             "required": true,
@@ -22237,6 +22268,7 @@
         "operationId": "postV1InternalRadiusByCoproperty_idAuthorize",
         "parameters": [
           {
+            "description": "Identifier of the coproperty for the Wi-Fi login.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -22414,6 +22446,7 @@
         "operationId": "getV1InternalWifiPortalByCoproperty_idBanner",
         "parameters": [
           {
+            "description": "Identifier of the coproperty whose captive portal banner is requested.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -23024,6 +23057,7 @@
         "operationId": "patchV1IntranetEventsById",
         "parameters": [
           {
+            "description": "Identifier of the agenda event.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -23290,6 +23324,7 @@
         "operationId": "getV1IntranetEventsByIdIcs",
         "parameters": [
           {
+            "description": "Identifier of the agenda event.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -23478,6 +23513,7 @@
         "operationId": "putV1IntranetEventsByIdRsvp",
         "parameters": [
           {
+            "description": "Identifier of the agenda event.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -24292,6 +24328,7 @@
         "operationId": "patchV1IntranetPostsById",
         "parameters": [
           {
+            "description": "Identifier of the intranet post.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -26091,6 +26128,126 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/move-requests/units": {
+      "get": {
+        "operationId": "getV1Move-requestsUnits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "role": {
+                            "type": "string"
+                          },
+                          "unit_code": {
+                            "type": "string"
+                          },
+                          "unit_id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "unit_id",
+                          "unit_code",
+                          "role"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List the units the caller actively holds (create form picker)",
+        "tags": [
+          "moves"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "copropietario",
+          "residente"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/move-requests/{id}/approve": {
       "post": {
         "operationId": "postV1Move-requestsByIdApprove",
@@ -27425,6 +27582,7 @@
         "operationId": "deleteV1Oncall-contactsById",
         "parameters": [
           {
+            "description": "Identifier of the on-call contact.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -27514,6 +27672,7 @@
         "operationId": "patchV1Oncall-contactsById",
         "parameters": [
           {
+            "description": "Identifier of the on-call contact.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -32654,6 +32813,7 @@
         "operationId": "getV1PlatformClients",
         "parameters": [
           {
+            "description": "Only return client accounts of this kind.",
             "in": "query",
             "name": "kind",
             "required": false,
@@ -32666,6 +32826,7 @@
             }
           },
           {
+            "description": "Maximum number of client accounts to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -32675,6 +32836,7 @@
             }
           },
           {
+            "description": "Only return client accounts with this lifecycle status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -32872,6 +33034,7 @@
         "operationId": "getV1PlatformClientsById",
         "parameters": [
           {
+            "description": "Identifier of the platform client account.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -33023,6 +33186,7 @@
         "operationId": "postV1PlatformClientsByIdReactivate",
         "parameters": [
           {
+            "description": "Identifier of the platform client account.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -33200,6 +33364,7 @@
         "operationId": "postV1PlatformClientsByIdSuspend",
         "parameters": [
           {
+            "description": "Identifier of the platform client account.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -33377,6 +33542,7 @@
         "operationId": "getV1PlatformComplianceSupport-sessions",
         "parameters": [
           {
+            "description": "Maximum number of support sessions to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -33551,6 +33717,7 @@
         "operationId": "getV1PlatformCoproperties",
         "parameters": [
           {
+            "description": "Country of the coproperties to list, as a two-letter uppercase ISO country code.",
             "in": "query",
             "name": "country_code",
             "required": true,
@@ -33560,6 +33727,7 @@
             }
           },
           {
+            "description": "Maximum number of coproperties to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -33736,6 +33904,7 @@
         "operationId": "getV1PlatformFinanceCoproperties",
         "parameters": [
           {
+            "description": "Country of the coproperties to count, as a two-letter uppercase ISO country code.",
             "in": "query",
             "name": "country_code",
             "required": true,
@@ -34056,6 +34225,7 @@
         "operationId": "getV1PlatformFinanceInvoices",
         "parameters": [
           {
+            "description": "Only return invoices for this platform account.",
             "in": "query",
             "name": "account_id",
             "required": false,
@@ -34065,6 +34235,7 @@
             }
           },
           {
+            "description": "Maximum number of invoices to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -34074,6 +34245,7 @@
             }
           },
           {
+            "description": "Only return invoices for this billing month (YYYY-MM).",
             "in": "query",
             "name": "period",
             "required": false,
@@ -34491,6 +34663,7 @@
         "operationId": "getV1PlatformFinanceMrr",
         "parameters": [
           {
+            "description": "Billing month for the revenue calculation (YYYY-MM).",
             "in": "query",
             "name": "period",
             "required": true,
@@ -34864,6 +35037,7 @@
         "operationId": "getV1PlatformOnboardingRunsById",
         "parameters": [
           {
+            "description": "Identifier of the onboarding run.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -35076,6 +35250,7 @@
         "operationId": "postV1PlatformOnboardingRunsByIdChecklistByItem",
         "parameters": [
           {
+            "description": "Identifier of the onboarding run.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -35084,6 +35259,7 @@
             }
           },
           {
+            "description": "Key of the onboarding checklist item.",
             "in": "path",
             "name": "item",
             "required": true,
@@ -35207,6 +35383,7 @@
         "operationId": "postV1PlatformOnboardingRunsByIdReady",
         "parameters": [
           {
+            "description": "Identifier of the onboarding run.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -35332,6 +35509,7 @@
         "operationId": "postV1PlatformOnboardingRunsByIdStepsByCodeRetry",
         "parameters": [
           {
+            "description": "Identifier of the onboarding run.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -35340,6 +35518,7 @@
             }
           },
           {
+            "description": "Code of the onboarding step to retry.",
             "in": "path",
             "name": "code",
             "required": true,
@@ -35486,6 +35665,7 @@
         "operationId": "patchV1PlatformOpsFlagsByKey",
         "parameters": [
           {
+            "description": "Key of the feature flag to set.",
             "in": "path",
             "name": "key",
             "required": true,
@@ -36043,6 +36223,7 @@
         "operationId": "patchV1PlatformOpsIncidentsById",
         "parameters": [
           {
+            "description": "Identifier of the platform incident.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -36245,6 +36426,7 @@
         "operationId": "postV1PlatformOpsJobsByCodeRetry",
         "parameters": [
           {
+            "description": "Code of the background job to retry.",
             "in": "path",
             "name": "code",
             "required": true,
@@ -36608,6 +36790,7 @@
         "operationId": "postV1PlatformSalesLeadsByIdContact-reveal",
         "parameters": [
           {
+            "description": "Identifier of the sales lead.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -36798,6 +36981,7 @@
         "operationId": "getV1PlatformSalesLeadsByIdProposals",
         "parameters": [
           {
+            "description": "Identifier of the sales lead.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -36975,6 +37159,7 @@
         "operationId": "postV1PlatformSalesLeadsByIdProposals",
         "parameters": [
           {
+            "description": "Identifier of the sales lead.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -37219,6 +37404,7 @@
         "operationId": "patchV1PlatformSalesLeadsByIdStage",
         "parameters": [
           {
+            "description": "Identifier of the sales lead.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -37405,6 +37591,7 @@
         "operationId": "postV1PlatformSalesLeadsByIdWon",
         "parameters": [
           {
+            "description": "Identifier of the sales lead.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -37610,6 +37797,7 @@
         "operationId": "getV1PlatformSalesPipeline",
         "parameters": [
           {
+            "description": "Only return leads at this sales pipeline stage.",
             "in": "query",
             "name": "stage",
             "required": false,
@@ -37847,6 +38035,7 @@
         "operationId": "patchV1PlatformSalesProposalsByIdStatus",
         "parameters": [
           {
+            "description": "Identifier of the sales proposal.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -38932,6 +39121,7 @@
         "operationId": "getV1PollsById",
         "parameters": [
           {
+            "description": "Identifier of the poll.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -39125,6 +39315,7 @@
         "operationId": "postV1PollsByIdClose",
         "parameters": [
           {
+            "description": "Identifier of the poll.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -39310,6 +39501,7 @@
         "operationId": "getV1PollsByIdExport",
         "parameters": [
           {
+            "description": "Identifier of the poll.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -39412,6 +39604,7 @@
         "operationId": "postV1PollsByIdPublish",
         "parameters": [
           {
+            "description": "Identifier of the poll.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -39598,6 +39791,7 @@
         "operationId": "getV1PollsByIdResults",
         "parameters": [
           {
+            "description": "Identifier of the poll.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -39790,6 +39984,7 @@
         "operationId": "postV1PollsByIdVotes",
         "parameters": [
           {
+            "description": "Identifier of the poll.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -40467,6 +40662,7 @@
         "operationId": "getV1PqrsById",
         "parameters": [
           {
+            "description": "Identifier of the PQRS request.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -40630,6 +40826,7 @@
         "operationId": "patchV1PqrsByIdStatus",
         "parameters": [
           {
+            "description": "Identifier of the PQRS request.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -40850,6 +41047,7 @@
         "operationId": "postV1PqrsByIdWork-task",
         "parameters": [
           {
+            "description": "Identifier of the PQRS request.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -42276,6 +42474,7 @@
         "operationId": "postV1ReservationsByIdApprove",
         "parameters": [
           {
+            "description": "Identifier of the common-area reservation.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -42430,6 +42629,7 @@
         "operationId": "postV1ReservationsByIdCancel",
         "parameters": [
           {
+            "description": "Identifier of the common-area reservation.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -42586,6 +42786,7 @@
         "operationId": "postV1ReservationsByIdReject",
         "parameters": [
           {
+            "description": "Identifier of the common-area reservation.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -45618,6 +45819,7 @@
         "operationId": "patchV1UnitsById",
         "parameters": [
           {
+            "description": "Identifier of the unit.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -45896,6 +46098,7 @@
         "operationId": "getV1Vendor-bids",
         "parameters": [
           {
+            "description": "`opened` (default) returns opened bids. `pending_opening` returns pending opening approval records for eligible council roles.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -46128,6 +46331,7 @@
         "operationId": "postV1Vendor-bidsByIdOpening",
         "parameters": [
           {
+            "description": "Identifier of the sealed vendor bid.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -46323,6 +46527,7 @@
         "operationId": "postV1Vendor-bidsByIdOpeningCountersign",
         "parameters": [
           {
+            "description": "Identifier of the sealed vendor bid.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -47223,6 +47428,7 @@
         "operationId": "deleteV1WifiCredentialsById",
         "parameters": [
           {
+            "description": "Identifier of the Wi-Fi credential.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -47372,6 +47578,7 @@
         "operationId": "putV1WifiCredentialsByIdPassword",
         "parameters": [
           {
+            "description": "Identifier of the Wi-Fi credential.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -47725,6 +47932,7 @@
         "operationId": "postV1WifiEvent-credentialsByIdRegenerate",
         "parameters": [
           {
+            "description": "Identifier of the event Wi-Fi credential.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -48237,6 +48445,7 @@
         "operationId": "postV1WifiNas-devicesByIdRotate-api-key",
         "parameters": [
           {
+            "description": "Identifier of the network access server (NAS).",
             "in": "path",
             "name": "id",
             "required": true,
@@ -48344,6 +48553,7 @@
         "operationId": "postV1WifiNas-devicesByIdRotate-radius-secret",
         "parameters": [
           {
+            "description": "Identifier of the network access server (NAS).",
             "in": "path",
             "name": "id",
             "required": true,
@@ -49369,6 +49579,7 @@
         "operationId": "postV1WorkforceStaffByIdAssignments",
         "parameters": [
           {
+            "description": "Identifier of the staff member.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -49648,6 +49859,7 @@
         "operationId": "patchV1WorkforceStaffByIdAssignmentsByAid",
         "parameters": [
           {
+            "description": "Identifier of the staff member.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -49656,6 +49868,7 @@
             }
           },
           {
+            "description": "Identifier of the staff assignment.",
             "in": "path",
             "name": "aid",
             "required": true,
@@ -50073,6 +50286,7 @@
         "operationId": "patchV1WorkforceTasksById",
         "parameters": [
           {
+            "description": "Identifier of the work task.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -50496,132 +50710,170 @@
   "servers": [],
   "tags": [
     {
+      "description": "Door access commands.",
       "name": "access"
     },
     {
+      "description": "Agent discovery metadata, MCP transport, and tool invocation.",
       "name": "agents"
     },
     {
       "name": "ai"
     },
     {
+      "description": "Recording and reviewing the caller's own time entries.",
       "name": "attendance"
     },
     {
+      "description": "Authentication endpoints delegated to Better Auth.",
       "name": "auth"
     },
     {
+      "description": "LiveKit room access, assembly recording consent, and walkie-talkie channels.",
       "name": "calls"
     },
     {
+      "description": "Listing and publishing coproperty announcements.",
       "name": "communications"
     },
     {
+      "description": "Council dashboard summary.",
       "name": "council"
     },
     {
+      "description": "Coproperty directory: people, units, spatial structure, and ownership coefficients.",
       "name": "directorio"
     },
     {
+      "description": "API and database readiness information.",
       "name": "docs"
     },
     {
+      "description": "Document assets, versioning, review, publication, and downloads.",
       "name": "documents"
     },
     {
+      "description": "Coproperty month-close information.",
       "name": "finance"
     },
     {
+      "description": "Pre-execution risk assessment and review of actions placed on hold.",
       "name": "fraud"
     },
     {
+      "description": "Governance approval votes and accountability reporting status.",
       "name": "governance"
     },
     {
       "name": "insurance"
     },
     {
+      "description": "Coproperty posts, agenda events, and attendance replies.",
       "name": "intranet"
     },
     {
       "name": "moves"
     },
     {
+      "description": "Coproperty legal and regulatory obligations.",
       "name": "obligations"
     },
     {
+      "description": "Coproperty on-call contacts.",
       "name": "oncall"
     },
     {
+      "description": "OpenBot integration endpoints for MCP and tool invocation.",
       "name": "openbot"
     },
     {
+      "description": "Parcels pending at the coproperty.",
       "name": "parcels"
     },
     {
       "name": "patrimonio"
     },
     {
+      "description": "Wompi checkout signing, merchant configuration, and payment webhooks.",
       "name": "payments"
     },
     {
+      "description": "Platform client accounts and their lifecycle status.",
       "name": "platform-clients"
     },
     {
+      "description": "Support session records for platform compliance review.",
       "name": "platform-compliance"
     },
     {
+      "description": "Platform-wide coproperty directory.",
       "name": "platform-coproperties"
     },
     {
+      "description": "Platform billing, invoices, credit notes, and monthly recurring revenue.",
       "name": "platform-finance"
     },
     {
+      "description": "Platform onboarding runs, checklist items, and step retries.",
       "name": "platform-onboarding"
     },
     {
+      "description": "Platform health, feature flags, incidents, and background job retries.",
       "name": "platform-ops"
     },
     {
+      "description": "Platform sales pipeline, leads, proposals, and pilot requests.",
       "name": "platform-sales"
     },
     {
+      "description": "Starting support sessions on a coproperty.",
       "name": "platform-support"
     },
     {
+      "description": "Coproperty polls, unit voting, and aggregated results.",
       "name": "polls"
     },
     {
+      "description": "Gatehouse visitor list.",
       "name": "porteria"
     },
     {
+      "description": "Coproperty petitions, complaints, claims, and suggestions (PQRS).",
       "name": "pqrs"
     },
     {
+      "description": "Vendor invitations, sealed bids, and approval of bid openings.",
       "name": "procurement"
     },
     {
       "name": "proveedores"
     },
     {
+      "description": "Web Push subscriptions and the VAPID public key.",
       "name": "push"
     },
     {
+      "description": "Common areas and their reservations.",
       "name": "reservations"
     },
     {
+      "description": "Customer service (SAC) tickets.",
       "name": "sac"
     },
     {
+      "description": "Security alerts and incidents, and edge appliance pairing.",
       "name": "security"
     },
     {
+      "description": "Caller identity, coproperty memberships, invitations, and tenant context.",
       "name": "tenant"
     },
     {
+      "description": "Wi-Fi credentials, captive portal content, and RADIUS network access servers.",
       "name": "wifi"
     },
     {
+      "description": "Staff, assignments, teams, and work tasks.",
       "name": "workforce"
     }
   ]
