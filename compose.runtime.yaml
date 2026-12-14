@@ -32,8 +32,27 @@ services:
     restart: unless-stopped
     networks: [agent-runtime]
 
+  # NATS with JetStream (ADR-020 section 14). Opt-in only:
+  #   docker compose -f compose.yaml -f compose.runtime.yaml --profile nats up nats
+  # Image pinned to the latest stable verified on 2026-12-14: nats-server
+  # v2.15.3, the official latest release (published 2026-11-11,
+  # https://github.com/nats-io/nats-server/releases/tag/v2.15.3, mirrored as
+  # Docker Hub library/nats:2.15.3). Never track the mutable latest tag.
+  # No host port is published: clients reach it on the agent-runtime network.
+  nats:
+    profiles: ["nats"]
+    image: nats:2.15.3
+    command: ["-js", "--store_dir", "/data"]
+    volumes:
+      - nats-data:/data
+    expose:
+      - "4222"
+    restart: unless-stopped
+    networks: [agent-runtime]
+
 volumes:
   agent-runtime-data:
+  nats-data:
 
 networks:
   agent-runtime:
