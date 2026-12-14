@@ -55,9 +55,11 @@ import {
 } from "./sac-policy.ts";
 
 import {
+  checkWorkOrderWindow,
   checkWorkTaskTransition,
   pqrsTaskSource,
   slaDueAt,
+  workOrderBlackout,
   type WorkTaskPriority,
   type WorkTaskScope,
   type WorkTaskStatus,
@@ -148,6 +150,10 @@ export type WorkTask = {
   source_id: string | null;
   due_at: string | null;
   assignee_user_id: string | null;
+  /** #867: the area/window this order blocks in M7; all three null blocks nothing. */
+  area_id: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
 };
 
 export type SecurityIncident = {
@@ -260,6 +266,8 @@ export type ReservationBlackout = {
   ends_at: string;
   reason: string | null;
   source: "admin" | "work_order";
+  /** #867: the M11 task that owns a work_order row; null on admin rows. */
+  work_task_id: string | null;
 };
 
 export type ReservationBlackoutCreateInput = {
@@ -359,6 +367,7 @@ function toReservationBlackout(row: typeof reservationBlackout.$inferSelect): Re
     ends_at: iso(row.endsAt),
     reason: row.reason,
     source: row.source as ReservationBlackout["source"],
+    work_task_id: row.workTaskId,
   };
 }
 
@@ -373,6 +382,9 @@ function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
     source_id: row.sourceId,
     due_at: row.dueAt ? iso(row.dueAt) : null,
     assignee_user_id: row.assigneeUserId,
+    area_id: row.areaId,
+    starts_at: row.startsAt ? iso(row.startsAt) : null,
+    ends_at: row.endsAt ? iso(row.endsAt) : null,
   };
 }
 
@@ -836,7 +848,12 @@ export function createReservationBlackout(
   });
 }
 
-/** Removes one blackout of the area. Unknown ids and ids of another area answer not_found. */
+/**
+ * Removes one admin blackout of the area. Unknown ids and ids of another area answer not_found.
+ * Rows with source='work_order' are owned by the M11 sync (#867, RN-11): they live while the
+ * order is open and are removed by concluding or clearing the order, so this route refuses them
+ * (not_found) instead of desyncing an open order from its blackout.
+ */
 export function removeReservationBlackout(
   ctx: TenantContext,
   areaId: string,
@@ -850,6 +867,7 @@ export function removeReservationBlackout(
           eq(reservationBlackout.copropertyId, ctx.copropertyId),
           eq(reservationBlackout.areaId, areaId),
           eq(reservationBlackout.id, blackoutId),
+          eq(reservationBlackout.source, "admin"),
         ),
       )
       .returning({ id: reservationBlackout.id });
@@ -1156,15 +1174,78 @@ export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   );
 }
 
-export type WorkTaskPatch = { status: WorkTaskStatus; assigneeUserId?: string | null };
+export type WorkTaskPatch = {
+  status: WorkTaskStatus;
+  assigneeUserId?: string | null;
+  /** #867: the area/window triple. Undefined keeps the stored value; null clears that field of it. */
+  areaId?: string | null;
+  startsAt?: Date | null;
+  endsAt?: Date | null;
+};
 
 export type WorkTaskUpdateResult =
   | { ok: true; task: WorkTask }
-  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" };
+  | {
+      ok: false;
+      code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" | "invalid_window" | "unknown_area";
+    };
 
 /**
- * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
- * transition rule runs on the stored status. The update is guarded by that status and assignee (the app role has
+ * #867: keeps the task's reservation_blackout row (source='work_order') in sync with the task, in
+ * the same transaction as the task write. An open order with the triple upserts its row; a done
+ * order, or one whose triple was cleared, deletes it. The advisory lock per task serialises two
+ * concurrent syncs so both cannot pass the "existing row" read and collide on the unique index.
+ * The reason is generic es-CO copy, never the task title, which may carry resident data.
+ */
+const WORK_ORDER_BLACKOUT_REASON = "Orden de trabajo vigente";
+
+async function syncWorkOrderBlackout(
+  tx: DbTx,
+  ctx: TenantContext,
+  task: { id: string; status: string; areaId: string | null; startsAt: Date | null; endsAt: Date | null },
+): Promise<void> {
+  const scoped = [eq(reservationBlackout.copropertyId, ctx.copropertyId), eq(reservationBlackout.workTaskId, task.id)];
+  const window = workOrderBlackout({ ...task, status: task.status as WorkTaskStatus });
+  if (!window) {
+    await tx
+      .delete(reservationBlackout)
+      .where(and(...scoped, eq(reservationBlackout.source, "work_order")));
+    return;
+  }
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`work-order-blackout:${ctx.copropertyId}:${task.id}`}, 0))`,
+  );
+  const [existing] = await tx
+    .select({ id: reservationBlackout.id })
+    .from(reservationBlackout)
+    .where(and(...scoped))
+    .limit(1);
+  if (existing) {
+    await tx
+      .update(reservationBlackout)
+      .set({ areaId: window.areaId, startsAt: window.startsAt, endsAt: window.endsAt, reason: WORK_ORDER_BLACKOUT_REASON })
+      .where(and(eq(reservationBlackout.copropertyId, ctx.copropertyId), eq(reservationBlackout.id, existing.id)));
+    return;
+  }
+  const countryCode = await copropertyCountryCode(tx, ctx.copropertyId);
+  await tx.insert(reservationBlackout).values({
+    copropertyId: ctx.copropertyId,
+    countryCode,
+    areaId: window.areaId,
+    startsAt: window.startsAt,
+    endsAt: window.endsAt,
+    reason: WORK_ORDER_BLACKOUT_REASON,
+    source: "work_order",
+    workTaskId: task.id,
+    createdByUserId: ctx.userId,
+  });
+}
+
+/**
+ * Changes a work task's status (RN-6) and, when given, its assignee and area window (#867), in one
+ * transaction, syncing the work_order blackout with the result: concluding removes it, activating
+ * with a window writes or updates it. The row is read first, so the transition rule runs on the
+ * stored status. The update is guarded by that status, assignee and window triple (the app role has
  * no row lock), so a concurrent change answers "conflict". `scope: "assigned"` (staff) limits both read and write to tasks assigned to
  * ctx.userId: a task that is not theirs answers "not_found", the same as a missing task. The handler checks who may
  * assign (workTaskScope) before calling this.
@@ -1187,20 +1268,47 @@ export function changeWorkTaskStatus(
     // A same-status PATCH that does not change the assignee is not a transition: refuse it so that no spurious
     // status_changed event is written and a racing duplicate request deterministically gets 409.
     const assigneeChanged = patch.assigneeUserId !== undefined && patch.assigneeUserId !== current.assigneeUserId;
-    if (from === patch.status && !assigneeChanged) return { ok: false, code: "invalid_transition" };
+    // #867: the resulting triple merges the patch over the stored one. Changing it (including
+    // clearing it) is a real change even at the same status, so it passes the no-op guard below.
+    const nextAreaId = patch.areaId !== undefined ? patch.areaId : current.areaId;
+    const nextStartsAt = patch.startsAt !== undefined ? patch.startsAt : current.startsAt;
+    const nextEndsAt = patch.endsAt !== undefined ? patch.endsAt : current.endsAt;
+    const sameInstant = (a: Date | null, b: Date | null) => (a === null || b === null ? a === b : a.getTime() === b.getTime());
+    const windowChanged =
+      nextAreaId !== current.areaId || !sameInstant(nextStartsAt, current.startsAt) || !sameInstant(nextEndsAt, current.endsAt);
+    if (from === patch.status && !assigneeChanged && !windowChanged) return { ok: false, code: "invalid_transition" };
     // The assignee must be a member of this copropiedad (membership runs under RLS on tx).
     if (typeof patch.assigneeUserId === "string") {
       const [member] = await selectMembership(tx, patch.assigneeUserId, ctx.copropertyId);
       if (!member) return { ok: false, code: "invalid_assignee" };
     }
+    // #867: the resulting triple must be atomic (all null, or a valid window over a known area).
+    const checkedWindow = checkWorkOrderWindow({ areaId: nextAreaId, startsAt: nextStartsAt, endsAt: nextEndsAt });
+    if (!checkedWindow.ok) return { ok: false, code: "invalid_window" };
+    if (checkedWindow.window) {
+      const [area] = await tx
+        .select({ id: commonArea.id })
+        .from(commonArea)
+        .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, checkedWindow.window.areaId)));
+      if (!area) return { ok: false, code: "unknown_area" };
+    }
 
-    const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
+    const set: Partial<typeof workTask.$inferInsert> = {
+      status: patch.status,
+      areaId: nextAreaId,
+      startsAt: nextStartsAt,
+      endsAt: nextEndsAt,
+    };
     if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
-    // Guard on the assignee we read too, not only the status: two concurrent assignment-only PATCHes share the
-    // starting status, so a status-only guard lets both through and the second silently overwrites the first
-    // while both write a history event with the same from_assignee.
+    // Guard on the assignee and window triple we read too, not only the status: two concurrent assignment-only
+    // PATCHes share the starting status, so a status-only guard lets both through and the second silently
+    // overwrites the first while both write a history event with the same from_assignee.
     const currentAssigneeGuard =
       current.assigneeUserId === null ? isNull(workTask.assigneeUserId) : eq(workTask.assigneeUserId, current.assigneeUserId);
+    const currentAreaGuard = current.areaId === null ? isNull(workTask.areaId) : eq(workTask.areaId, current.areaId);
+    const currentStartsGuard =
+      current.startsAt === null ? isNull(workTask.startsAt) : eq(workTask.startsAt, current.startsAt);
+    const currentEndsGuard = current.endsAt === null ? isNull(workTask.endsAt) : eq(workTask.endsAt, current.endsAt);
     const [row] = await tx
       .update(workTask)
       .set(set)
@@ -1210,6 +1318,9 @@ export function changeWorkTaskStatus(
           eq(workTask.id, taskId),
           eq(workTask.status, from),
           currentAssigneeGuard,
+          currentAreaGuard,
+          currentStartsGuard,
+          currentEndsGuard,
           assigneeFilter,
         ),
       )
@@ -1225,24 +1336,32 @@ export function changeWorkTaskStatus(
       toAssigneeUserId: row.assigneeUserId,
       actorUserId: ctx.userId,
     });
+    // #867: same transaction -- a done order drops its blackout, an open one with a window keeps it.
+    await syncWorkOrderBlackout(tx, ctx, row);
     return { ok: true, task: toWorkTask(row) };
   });
 }
 
 export type PqrsTaskResult =
   | { ok: true; task: WorkTask; created: boolean }
-  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" };
+  | {
+      ok: false;
+      code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" | "invalid_window" | "unknown_area";
+    };
 
 /**
  * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. An advisory lock serializes creation for a case,
  * and lookup plus the unique index use `pqrs_id` so a case never yields two linked tasks. The task id is a UUID to
  * avoid collisions with manual tasks. Title carries the radicado number only, never the subject (it may hold personal
  * data, spec 5.1). Needs INSERT on work_task for gestiaph_app, which migration 0013 does not grant.
+ * #867: an optional area window (triple) is stored on the new task and written as its work_order
+ * blackout in the same transaction; a replayed call returns the existing task untouched (RN-10),
+ * window included, so the triple is only validated when a task is actually created.
  */
 export function createTaskFromPqrs(
   ctx: TenantContext,
   pqrsId: string,
-  options: { priority: WorkTaskPriority },
+  options: { priority: WorkTaskPriority; areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null },
 ): Promise<PqrsTaskResult> {
   return withTenantContext(ctx, async (tx): Promise<PqrsTaskResult> => {
     const [caseRow] = await tx
@@ -1264,6 +1383,21 @@ export function createTaskFromPqrs(
     // A closed case is terminal (M5 RN-6): it cannot start new maintenance work. An existing task is still returned above.
     if (caseRow.status === "closed") return { ok: false, code: "pqrs_closed" };
 
+    // #867: the optional triple must be atomic and name a known area of this copropiedad.
+    const checkedWindow = checkWorkOrderWindow({
+      areaId: options.areaId ?? null,
+      startsAt: options.startsAt ?? null,
+      endsAt: options.endsAt ?? null,
+    });
+    if (!checkedWindow.ok) return { ok: false, code: "invalid_window" };
+    if (checkedWindow.window) {
+      const [area] = await tx
+        .select({ id: commonArea.id })
+        .from(commonArea)
+        .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, checkedWindow.window.areaId)));
+      if (!area) return { ok: false, code: "unknown_area" };
+    }
+
     // D-6: an emergency task's response deadline runs from the moment the case was reported.
     const [row] = await tx
       .insert(workTask)
@@ -1277,6 +1411,9 @@ export function createTaskFromPqrs(
         sourceId: source.source_id,
         pqrsId,
         dueAt: slaDueAt(options.priority, caseRow.createdAt),
+        areaId: checkedWindow.window?.areaId ?? null,
+        startsAt: checkedWindow.window?.startsAt ?? null,
+        endsAt: checkedWindow.window?.endsAt ?? null,
       })
       .onConflictDoNothing()
       .returning();
@@ -1289,6 +1426,8 @@ export function createTaskFromPqrs(
       toAssigneeUserId: null,
       actorUserId: ctx.userId,
     });
+    // #867: the new open order writes its work_order blackout in the same transaction, if it has a window.
+    await syncWorkOrderBlackout(tx, ctx, row);
     return { ok: true, task: toWorkTask(row), created: true };
   });
 }

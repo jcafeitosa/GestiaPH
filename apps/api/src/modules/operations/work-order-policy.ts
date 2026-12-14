@@ -91,15 +91,66 @@ export type WorkOrderWindow = {
 };
 
 /**
- * D-12 (spec status: pendente CEO + CPO; spec recommendation: the M7 block and the preventive calendar stay outside M11).
- * M11 only exports the blackout intervals of open work orders for one area. M7 decides how to use them (RN-7, checkBlackout).
- * An order is open while its status is not done and its window has not ended.
- * [DECIDIDO-CEO 2026-12-10, revogavel]
+ * D-12 (decided for #867): the M7 block stays outside M11, but the feed is the table, not a query:
+ * while an order with an area window is open, M11 keeps its reservation_blackout row
+ * (source='work_order') in sync and removes it on conclude (store.ts). This export remains the
+ * pure shape of that rule for the in-memory seam: an order is open while its status is not done
+ * and its window has not ended.
+ * [DECIDIDO-CEO 2026-12-10, revogavel; wiring decided 2026-12-14, #867]
  */
 export function blackoutsForArea(orders: readonly WorkOrderWindow[], areaId: string, now: Date): Window[] {
   return orders
     .filter((o) => o.areaId === areaId && o.status !== "done" && o.endsAt.getTime() > now.getTime())
     .map((o) => ({ startsAt: o.startsAt, endsAt: o.endsAt }));
+}
+
+/**
+ * #867 (decision D-12): the area a work order blocks is stored on the task itself as an atomic
+ * triple (areaId, startsAt, endsAt), migration 0141. All three null means the order blocks no
+ * reservation; a complete triple with startsAt < endsAt is the window M11 writes to
+ * reservation_blackout (source='work_order') while the order is open. A partial triple, an empty
+ * area or an inverted/non-date range is refused before anything is written.
+ */
+export type WorkOrderWindowTriple = {
+  areaId: string | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
+};
+
+export type WorkOrderBlackoutWindow = { areaId: string; startsAt: Date; endsAt: Date };
+
+export type WorkOrderWindowResult =
+  | { ok: true; window: WorkOrderBlackoutWindow | null }
+  | { ok: false; code: "invalid_window" };
+
+export function checkWorkOrderWindow(triple: WorkOrderWindowTriple): WorkOrderWindowResult {
+  const { areaId, startsAt, endsAt } = triple;
+  if (areaId === null && startsAt === null && endsAt === null) return { ok: true, window: null };
+  if (
+    areaId === null ||
+    startsAt === null ||
+    endsAt === null ||
+    areaId.trim().length === 0 ||
+    !Number.isFinite(startsAt.getTime()) ||
+    !Number.isFinite(endsAt.getTime()) ||
+    startsAt.getTime() >= endsAt.getTime()
+  ) {
+    return { ok: false, code: "invalid_window" };
+  }
+  return { ok: true, window: { areaId, startsAt, endsAt } };
+}
+
+/**
+ * The blackout window an order writes while it is open, or null when it blocks nothing: a done
+ * order (concluded) or an order without the triple. The stored triple of a done order is kept for
+ * history; it simply stops blocking (RN-7).
+ */
+export function workOrderBlackout(
+  task: WorkOrderWindowTriple & { status: WorkTaskStatus },
+): WorkOrderBlackoutWindow | null {
+  if (task.status === "done") return null;
+  const checked = checkWorkOrderWindow(task);
+  return checked.ok ? checked.window : null;
 }
 
 // Legal: M11 encodes no PQRS response deadline (RN-9, Q-3, D-13). The law and the matrix of PQRS types are with counsel.

@@ -714,6 +714,43 @@ export async function handleEmitReservationReminders(request: Request): Promise<
   return Response.json(await emitDueReservationReminders(ctxOrErr));
 }
 
+type WorkOrderWindowParse =
+  | { areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null }
+  | Response;
+
+/**
+ * #867: parses the optional area window (area_id, starts_at, ends_at) of a M11 work order from a
+ * request body. An absent field stays undefined (the store keeps the stored value on PATCH);
+ * null clears it. A non-string/non-null field answers 400 invalid_window here; the atomicity and
+ * range rules are the store's call (checkWorkOrderWindow), which also answers invalid_window.
+ */
+function parseWorkOrderWindow(body: {
+  area_id?: unknown;
+  starts_at?: unknown;
+  ends_at?: unknown;
+}): WorkOrderWindowParse {
+  const window: { areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null } = {};
+  const invalid = () =>
+    Response.json(
+      { error: "invalid_window", message: "La ventana de la orden de trabajo es inválida." },
+      { status: 400 },
+    );
+  if (body.area_id !== undefined) {
+    if (body.area_id !== null && typeof body.area_id !== "string") return invalid();
+    window.areaId = body.area_id as string | null;
+  }
+  for (const [field, key] of [
+    ["starts_at", "startsAt"],
+    ["ends_at", "endsAt"],
+  ] as const) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (value !== null && typeof value !== "string") return invalid();
+    window[key] = value === null ? null : new Date(value);
+  }
+  return window;
+}
+
 export async function handleListWorkTasks(
   request: Request,
 ): Promise<Response> {
@@ -738,9 +775,15 @@ export async function handlePatchWorkTask(
   // Role gate first (work-order-policy.ts): porteria, accountant and residentes are refused before the body is read.
   if (!workTaskScope(ctxOrErr.roles, false).ok) return errorResponse("forbiddenRole");
 
-  let body: { status?: unknown; assignee_user_id?: unknown };
+  let body: { status?: unknown; assignee_user_id?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   try {
-    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown };
+    body = (await request.json()) as {
+      status?: unknown;
+      assignee_user_id?: unknown;
+      area_id?: unknown;
+      starts_at?: unknown;
+      ends_at?: unknown;
+    };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -778,10 +821,14 @@ export async function handlePatchWorkTask(
   const scope = workTaskScope(ctxOrErr.roles, assigneeUserId !== undefined);
   if (!scope.ok) return errorResponse("forbiddenRole");
 
+  // #867: the optional area window travels with the status change; the store syncs the blackout.
+  const window = parseWorkOrderWindow(body);
+  if (window instanceof Response) return window;
+
   const result = await changeWorkTaskStatus(
     ctxOrErr,
     taskId,
-    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}) },
+    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}), ...window },
     scope.scope,
   );
   if (!result.ok) {
@@ -799,6 +846,15 @@ export async function handlePatchWorkTask(
         { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
         { status: 400 },
       );
+    }
+    if (result.code === "invalid_window") {
+      return Response.json(
+        { error: "invalid_window", message: "La ventana de la orden de trabajo es inválida." },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "Zona común no encontrada." }, { status: 404 });
     }
     return Response.json(
       { error: "conflict", message: "La tarea cambió mientras se actualizaba. Recargue e intente de nuevo." },
@@ -823,9 +879,9 @@ export async function handleCreateWorkTaskFromPqrs(
 
   if (!workTaskScope(ctxOrErr.roles, true).ok) return errorResponse("forbiddenRole");
 
-  let body: { priority?: unknown };
+  let body: { priority?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   try {
-    body = (await request.json()) as { priority?: unknown };
+    body = (await request.json()) as { priority?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -845,8 +901,13 @@ export async function handleCreateWorkTaskFromPqrs(
     );
   }
 
+  // #867: an optional area window makes the new order block reservations from creation.
+  const window = parseWorkOrderWindow(body);
+  if (window instanceof Response) return window;
+
   const result = await createTaskFromPqrs(ctxOrErr, pqrsId, {
     priority: body.priority as WorkTaskPriority,
+    ...window,
   });
   if (!result.ok) {
     if (result.code === "pqrs_not_found") return pqrsNotFound();
@@ -861,6 +922,15 @@ export async function handleCreateWorkTaskFromPqrs(
         { error: "pqrs_closed", message: "La PQRS está cerrada y no puede generar una tarea nueva." },
         { status: 409 },
       );
+    }
+    if (result.code === "invalid_window") {
+      return Response.json(
+        { error: "invalid_window", message: "La ventana de la orden de trabajo es inválida." },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "Zona común no encontrada." }, { status: 404 });
     }
     return Response.json(
       { error: "conflict", message: "La solicitud cambió mientras se procesaba. Recargue e intente de nuevo." },
