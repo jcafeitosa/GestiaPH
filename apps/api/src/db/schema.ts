@@ -3677,6 +3677,176 @@ export const timeEntries = pgTable(
   ],
 ).enableRLS();
 
+// M39 attendance turno/puesto/politica/excepcion (#551) and overtime pre-approval (#552/#553).
+// Every table is tenant-scoped (coproperty_id, rule C policy TO gestiaph_app) and references staff/time
+// entries through composite tenant FKs, so a row can never point at another coproperty's person or mark.
+// attendance_policies is one row per coproperty (configured, not copied between tenants).
+export const attendancePolicies = pgTable(
+  "attendance_policies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    rulePackId: text("rule_pack_id").notNull(),
+    geoEnabled: boolean("geo_enabled").notNull().default(false),
+    biometricEnabled: boolean("biometric_enabled").notNull().default(false),
+    earlyToleranceMinutes: integer("early_tolerance_minutes").notNull().default(0),
+    lateToleranceMinutes: integer("late_tolerance_minutes").notNull().default(0),
+    updatedBy: text("updated_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("attendance_policy_coproperty_unique").on(t.copropertyId),
+    check("attendance_policy_rule_pack_check", sql`char_length(btrim(${t.rulePackId})) between 1 and 80`),
+    check(
+      "attendance_policy_tolerance_check",
+      sql`${t.earlyToleranceMinutes} between 0 and 240 and ${t.lateToleranceMinutes} between 0 and 240`,
+    ),
+    copropertyIsolation("attendance_policy_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const attendancePosts = pgTable(
+  "attendance_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // Tenant-consistent target for attendance_shifts.post_id.
+    unique("attendance_post_coproperty_id_unique").on(t.copropertyId, t.id),
+    unique("attendance_post_code_unique").on(t.copropertyId, t.code),
+    check("attendance_post_code_check", sql`${t.code} ~ '^[A-Za-z0-9_-]{1,40}$'`),
+    check("attendance_post_name_check", sql`char_length(btrim(${t.name})) between 1 and 120`),
+    copropertyIsolation("attendance_post_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const attendanceShifts = pgTable(
+  "attendance_shifts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    postId: uuid("post_id"),
+    staffMemberId: uuid("staff_member_id"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("draft"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "attendance_shift_post_fk",
+      columns: [t.copropertyId, t.postId],
+      foreignColumns: [attendancePosts.copropertyId, attendancePosts.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "attendance_shift_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    check("attendance_shift_status_check", sql`${t.status} in ('draft', 'published', 'cancelled')`),
+    check(
+      "attendance_shift_window_check",
+      sql`${t.endsAt} > ${t.startsAt} and ${t.endsAt} - ${t.startsAt} <= interval '24 hours'`,
+    ),
+    index("attendance_shift_staff_starts_idx").on(t.copropertyId, t.staffMemberId, t.startsAt),
+    copropertyIsolation("attendance_shift_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const attendanceExceptions = pgTable(
+  "attendance_exceptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffMemberId: uuid("staff_member_id").notNull(),
+    timeEntryId: uuid("time_entry_id"),
+    type: text("type").notNull(),
+    status: text("status").notNull().default("requested"),
+    requestedBy: text("requested_by").notNull(),
+    approvedBy: text("approved_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "attendance_exception_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "attendance_exception_time_entry_fk",
+      columns: [t.copropertyId, t.timeEntryId],
+      foreignColumns: [timeEntries.copropertyId, timeEntries.id],
+    }).onDelete("restrict"),
+    check(
+      "attendance_exception_type_check",
+      sql`${t.type} in ('missing_punch', 'late', 'unclosed_exit', 'absence', 'overtime')`,
+    ),
+    check("attendance_exception_status_check", sql`${t.status} in ('requested', 'approved', 'rejected')`),
+    // A requested exception has no decider; a decided one has a decider distinct from the requester (C-16).
+    check(
+      "attendance_exception_decision_check",
+      sql`(${t.status} = 'requested' and ${t.approvedBy} is null)
+        or (${t.status} in ('approved', 'rejected') and ${t.approvedBy} is not null and ${t.approvedBy} <> ${t.requestedBy})`,
+    ),
+    index("attendance_exception_staff_idx").on(t.copropertyId, t.staffMemberId),
+    copropertyIsolation("attendance_exception_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const overtimePreApprovals = pgTable(
+  "overtime_pre_approvals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffMemberId: uuid("staff_member_id").notNull(),
+    requestedBy: text("requested_by").notNull(),
+    requestedByRoles: jsonb("requested_by_roles").$type<string[]>().notNull(),
+    approvedBy: text("approved_by"),
+    date: date("date").notNull(),
+    minutesRequested: integer("minutes_requested").notNull(),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "overtime_pre_approval_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    check("overtime_pre_approval_minutes_check", sql`${t.minutesRequested} between 1 and 1440`),
+    check(
+      "overtime_pre_approval_status_check",
+      sql`${t.status} in ('pending', 'approved', 'rejected', 'cancelled')`,
+    ),
+    // C-16: a pending request has no approver; a decided one has an approver distinct from the requester.
+    check(
+      "overtime_pre_approval_decision_check",
+      sql`(${t.status} in ('pending', 'cancelled') and ${t.approvedBy} is null)
+        or (${t.status} in ('approved', 'rejected') and ${t.approvedBy} is not null and ${t.approvedBy} <> ${t.requestedBy})`,
+    ),
+    index("overtime_pre_approval_staff_date_idx").on(t.copropertyId, t.staffMemberId, t.date),
+    copropertyIsolation("overtime_pre_approval_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M13 fiscal (DIAN manual provider). Numbering ranges and consumed consecutives are per issuer and per
 // coproperty (RLS). A consecutive is consumed once (unique), and a rejected one stays as "anulada" with
 // the DIAN reason, so a corrected invoice takes the next number (review-findings #531-#534, decision #534).
