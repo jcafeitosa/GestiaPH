@@ -19,6 +19,7 @@ export type CrisisCategory = (typeof CRISIS_CATEGORIES)[number];
 export const MAX_TITLE_LENGTH = 160;
 export const MAX_BODY_LENGTH = 4000;
 export const MAX_JUSTIFICATION_LENGTH = 500;
+export const MAX_APPROVER_LENGTH = 128;
 export const MAX_TOWER_LENGTH = 40;
 export const IDEMPOTENCY_KEY_MIN = 8;
 export const IDEMPOTENCY_KEY_MAX = 128;
@@ -28,6 +29,9 @@ export const MAX_LIST_LIMIT = 100;
 // Spec M6 §3: informativo and urgente by admin and council; crisis by admin only (with justification).
 export const ANNOUNCE_ROLES: readonly RoleId[] = [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO];
 export const CRISIS_ROLES: readonly RoleId[] = [Role.ADMIN_PH];
+// RN-6 approver: a manager of the same coproperty, never the publisher. Who may approve is still PA-75 (Q-2,
+// asesor legal + CEO); this list is the provisional engineering rule until that answer exists.
+export const CRISIS_APPROVER_ROLES: readonly RoleId[] = [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO];
 // Managers also see unpublished rows. Every other tenant member sees published rows only.
 export const MANAGER_READ_ROLES: readonly RoleId[] = [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO];
 
@@ -43,6 +47,8 @@ export type AnnouncementInput = {
   audience: Audience;
   crisisCategory: CrisisCategory | null;
   justification: string | null;
+  /** Crisis only: the user who approved it. Never the publisher (RN-6, migration 0126). */
+  approverId: string | null;
 };
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -71,33 +77,46 @@ export function validateAnnouncementInput(body: unknown): ValidationResult<Annou
   if (layer !== "crisis") {
     if (raw.crisisCategory !== undefined && raw.crisisCategory !== null) return { ok: false, error: "invalid_crisis_category" };
     if (raw.justification !== undefined && raw.justification !== null) return { ok: false, error: "justification_not_allowed" };
-    return { ok: true, value: { title, body: text, layer, audience, crisisCategory: null, justification: null } };
+    if (raw.approverId !== undefined && raw.approverId !== null) return { ok: false, error: "approver_not_allowed" };
+    return { ok: true, value: { title, body: text, layer, audience, crisisCategory: null, justification: null, approverId: null } };
   }
 
-  const crisis = crisisRequirements(raw.crisisCategory, raw.justification);
+  const crisis = crisisRequirements(raw.crisisCategory, raw.justification, raw.approverId);
   if (!crisis.ok) return crisis;
   return {
     ok: true,
-    value: { title, body: text, layer, audience, crisisCategory: crisis.value.category, justification: crisis.value.justification },
+    value: {
+      title,
+      body: text,
+      layer,
+      audience,
+      crisisCategory: crisis.value.category,
+      justification: crisis.value.justification,
+      approverId: crisis.value.approverId,
+    },
   };
 }
 
 /**
- * RN-6 (spec M6 §4): crisis needs a physical-safety category and a written justification.
- * Gap (QA M6 F-08): the spec §3 matrix also requires a registered approver, but `announcement` has no
- * approver column (migration 0094) and there is nowhere honest to persist one without a schema change.
- * Pending D-3 + that column; the creator is NOT recorded as the approver.
+ * RN-6 (spec M6 §4): crisis needs a physical-safety category, a written justification and a registered
+ * approver. The approver is validated as a real identity by the handler (another member of the coproperty
+ * holding a CRISIS_APPROVER_ROLES role); here only presence and shape are checked. `created_by` is never
+ * used as the approver.
  */
 function crisisRequirements(
   category: unknown,
   justification: unknown,
-): ValidationResult<{ category: CrisisCategory; justification: string }> {
+  approver: unknown,
+): ValidationResult<{ category: CrisisCategory; justification: string; approverId: string }> {
   if (category === undefined || category === null) return { ok: false, error: "crisis_category_required" };
   if (!isCrisisCategory(category)) return { ok: false, error: "invalid_crisis_category" };
   const reason = typeof justification === "string" ? justification.trim() : "";
   if (reason.length === 0) return { ok: false, error: "justification_required" };
   if (reason.length > MAX_JUSTIFICATION_LENGTH) return { ok: false, error: "justification_too_long" };
-  return { ok: true, value: { category, justification: reason } };
+  const approverId = typeof approver === "string" ? approver.trim() : "";
+  if (approverId.length === 0) return { ok: false, error: "approver_required" };
+  if (approverId.length > MAX_APPROVER_LENGTH) return { ok: false, error: "invalid_approver" };
+  return { ok: true, value: { category, justification: reason, approverId } };
 }
 
 function parseAudience(value: unknown): Audience | null {
@@ -162,6 +181,7 @@ export function fingerprintAnnouncement(input: AnnouncementInput): string {
     audience: input.audience,
     crisisCategory: input.crisisCategory,
     justification: input.justification,
+    approverId: input.approverId,
   });
   return createHash("sha256").update(canonical).digest("hex");
 }

@@ -543,9 +543,11 @@ export const edgeEvents = pgTable(
 
 /**
  * Pre-tenant announcements from edge appliances (ADR-031, M71 §1.2). An appliance that has no tenant yet cannot be
- * found through edge_device under FORCE RLS, so its one-time pairing code lives here, in a global table with no
- * coproperty_id. Rows hold only hashes (code and poll token). When an admin_ph or porteria user claims the code,
- * the row is bound to that coproperty and to the new edge_device. Access is by hash only; nothing lists this table.
+ * found through edge_device under FORCE RLS, so its one-time pairing code lives here, with the tenant link
+ * (`bound_coproperty_id`) filled only when an admin claims it. Rows hold only hashes (code and poll token). Access is
+ * by hash only; nothing lists this table. The policy (migration 0126, QA F-10) admits exactly three paths: a tenant
+ * reading its own bound rows, a caller presenting the code hash (claim) and a caller presenting the poll token hash
+ * (appliance status). Without one of those settings no row is visible (fail closed, rule C: TO gestiaph_app).
  */
 export const edgeAnnounces = pgTable(
   "edge_announce",
@@ -564,8 +566,17 @@ export const edgeAnnounces = pgTable(
     uniqueIndex("edge_announce_code_hash_uq").on(t.codeHash),
     uniqueIndex("edge_announce_poll_token_hash_uq").on(t.pollTokenHash),
     index("edge_announce_expires_idx").on(t.expiresAt),
+    pgPolicy("edge_announce_app_access", {
+      as: "permissive",
+      for: "all",
+      to: "gestiaph_app",
+      using: sql`${t.boundCopropertyId} = ${currentCoproperty}
+        or ${t.codeHash} = nullif(current_setting('app.edge_announce_code_hash', true), '')
+        or ${t.pollTokenHash} = nullif(current_setting('app.edge_announce_poll_token_hash', true), '')`,
+      withCheck: sql`${t.boundCopropertyId} is null or ${t.boundCopropertyId} = ${currentCoproperty}`,
+    }),
   ],
-);
+).enableRLS();
 
 /**
  * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
@@ -2118,6 +2129,8 @@ export type StaffAssignment = typeof staffAssignments.$inferSelect;
 export type StaffChangeLogEntry = typeof staffChangeLog.$inferSelect;
 // M6 Comunicaciones PR 1: avisos sobre el event store (ADR-020). Layers per spec M6 §4 (patrocinio refused until a later PR).
 // Idempotency-Key is unique per coproperty: a replay with the same key returns the stored row (spec M6 §6).
+// RN-6: a crisis carries its approver separately from created_by (migration 0126, QA F-08): the creator never
+// counts as the approval, and the API checks the approver is another member of the coproperty.
 export const announcement = pgTable(
   "announcement",
   {
@@ -2129,6 +2142,7 @@ export const announcement = pgTable(
     audience: jsonb("audience").notNull(),
     crisisCategory: text("crisis_category"),
     justification: text("justification"),
+    approvedBy: text("approved_by"),
     createdBy: text("created_by").notNull(),
     publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
@@ -2152,6 +2166,11 @@ export const announcement = pgTable(
     check(
       "announcement_justification_check",
       sql`${t.layer} <> 'crisis' or char_length(${t.justification}) between 1 and 500`,
+    ),
+    check(
+      "announcement_approver_check",
+      sql`(${t.layer} = 'crisis' and ${t.approvedBy} is not null and char_length(${t.approvedBy}) between 1 and 128)
+        or (${t.layer} <> 'crisis' and ${t.approvedBy} is null)`,
     ),
     copropertyIsolation("announcement_tenant_isolation", t.copropertyId),
   ],

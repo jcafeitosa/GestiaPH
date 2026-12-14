@@ -1,8 +1,12 @@
 // M6 PR 1 HTTP handlers. Roles per spec M6 §3. Errors carry stable codes and es-CO messages.
 import { errorResponse } from "../../tenant/errors.ts";
-import { requireTenantContext } from "../../tenant/guard.ts";
+import { findDbMembership, requireTenantContext } from "../../tenant/guard.ts";
+import { isDevAuthEnabled } from "../../tenant/auth-dev.ts";
+import { findMembership } from "../../tenant/dev-store.ts";
+import type { TenantContext } from "../../tenant/types.ts";
 import {
   canReadUnpublished,
+  CRISIS_APPROVER_ROLES,
   decideAnnounceRoles,
   fingerprintAnnouncement,
   isAnnouncementId,
@@ -34,6 +38,14 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
   justification_required: { status: 422, message: "Un aviso de crisis requiere justificación." },
   justification_too_long: { status: 422, message: "La justificación admite hasta 500 caracteres." },
   justification_not_allowed: { status: 422, message: "La justificación solo aplica a avisos de crisis." },
+  approver_required: { status: 422, message: "Un aviso de crisis requiere el aprobador." },
+  invalid_approver: { status: 422, message: "El aprobador no es válido." },
+  approver_not_allowed: { status: 422, message: "El aprobador solo aplica a avisos de crisis." },
+  approver_is_publisher: { status: 422, message: "El aprobador debe ser distinto de quien publica." },
+  approver_not_authorized: {
+    status: 422,
+    message: "El aprobador debe ser admin_ph o presidente del consejo del conjunto.",
+  },
   idempotency_key_reused: {
     status: 409,
     message: "Esa Idempotency-Key ya se usó con otro aviso.",
@@ -54,6 +66,24 @@ async function readJson(request: Request): Promise<unknown | Response> {
   }
 }
 
+/**
+ * RN-6 approver check (QA F-08). The approver must be a real member of the same coproperty, must not be the
+ * publisher, and must hold a crisis approver role. Dev auth reads the in-memory E0 store; the production path
+ * reads memberships under the approver's user context, the same source requireTenantContext uses.
+ */
+async function checkCrisisApprover(ctx: TenantContext, approverId: string): Promise<Response | null> {
+  if (approverId === ctx.userId) return fail("approver_is_publisher");
+  const membership = isDevAuthEnabled()
+    ? findMembership(approverId, ctx.copropertyId)
+    : await findDbMembership(approverId, ctx.copropertyId);
+  if (!membership) return fail("approver_not_authorized");
+  const roles = membership.roles as readonly string[];
+  if (!roles.some((role) => (CRISIS_APPROVER_ROLES as readonly string[]).includes(role))) {
+    return fail("approver_not_authorized");
+  }
+  return null;
+}
+
 /** POST /v1/communications/announcements. Replay with the same Idempotency-Key returns the stored row with 200. */
 export async function handleCreateAnnouncement(request: Request): Promise<Response> {
   const ctx = await requireTenantContext(request);
@@ -70,6 +100,12 @@ export async function handleCreateAnnouncement(request: Request): Promise<Respon
 
   // Crisis narrows the role gate (admin only). Checked after validation so the 403 reflects a well-formed request.
   if (!decideAnnounceRoles(parsed.value.layer, ctx.roles).ok) return errorResponse("forbiddenRole");
+
+  // The approver is a second identity: checked only after the caller is proven to be a crisis publisher.
+  if (parsed.value.layer === "crisis" && parsed.value.approverId) {
+    const approverError = await checkCrisisApprover(ctx, parsed.value.approverId);
+    if (approverError) return approverError;
+  }
 
   const result = await createAnnouncement(
     ctx,

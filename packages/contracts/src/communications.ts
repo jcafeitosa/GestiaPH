@@ -16,6 +16,8 @@ export const announcementCreateBodySchema = z.object({
   audience: announcementAudienceSchema,
   crisisCategory: z.literal("physical_safety").nullable().optional(),
   justification: z.string().trim().min(1).max(500).nullable().optional(),
+  /** Crisis only: the member who approves it. Must differ from the publisher (RN-6). */
+  approverId: z.string().trim().min(1).max(128).nullable().optional(),
 });
 
 export const announcementRecordSchema = z.object({
@@ -26,6 +28,7 @@ export const announcementRecordSchema = z.object({
   audience: announcementAudienceSchema,
   crisis_category: z.string().nullable(),
   justification: z.string().nullable(),
+  approved_by: z.string().nullable(),
   published_at: z.string().datetime({ offset: true }),
   created_at: z.string().datetime({ offset: true }),
 });

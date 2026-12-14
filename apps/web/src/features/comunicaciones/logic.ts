@@ -20,10 +20,11 @@ export type AnnouncementDraft = {
   tower: string;
   unitId: string;
   justification: string;
+  approverId: string;
   canPublishCrisis: boolean;
 };
 
-/** Mirrors announcement-rules.ts: crisis is admin-only with justification; torre/unidad need their target. */
+/** Mirrors announcement-rules.ts: crisis is admin-only with justification and approver; torre/unidad need their target. */
 export function draftValid(draft: AnnouncementDraft): boolean {
   if (draft.title.trim() === "" || draft.title.trim().length > 160) return false;
   if (draft.body.trim() === "" || draft.body.trim().length > 4000) return false;
@@ -32,6 +33,7 @@ export function draftValid(draft: AnnouncementDraft): boolean {
   if (draft.layer === "crisis") {
     if (!draft.canPublishCrisis) return false;
     if (draft.justification.trim() === "" || draft.justification.trim().length > 500) return false;
+    if (draft.approverId.trim() === "" || draft.approverId.trim().length > 128) return false;
   }
   return true;
 }

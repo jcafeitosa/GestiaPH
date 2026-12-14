@@ -94,6 +94,7 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
 					layer: "crisis",
 					crisisCategory: "physical_safety",
 					justification: "Incendio",
+					approverId: DEV_USER_ALPHA,
 				}),
 				key: KEY_A,
 			},
@@ -162,6 +163,15 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
 				}),
 				"invalid_crisis_category",
 			],
+			[
+				announcementBody({
+					layer: "crisis",
+					crisisCategory: "physical_safety",
+					justification: "Incendio",
+				}),
+				"approver_required",
+			],
+			[announcementBody({ approverId: DEV_USER_GAMMA }), "approver_not_allowed"],
 		];
 		for (const [body, code] of cases) {
 			const res = await call("POST", path, DEV_USER_ALPHA, {
@@ -382,31 +392,38 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 		expect(items.some((i) => i.id === row.id)).toBe(true);
 		expect(JSON.stringify(items)).not.toContain("created_by");
 	});
-	test("admin_ph may publish a crisis with physical_safety and justification: 201, one event, and the category is kept", async () => {
+	test("admin_ph may publish a crisis with physical_safety, justification and a second member as approver: 201, one event, approver recorded", async () => {
 		const key = crypto.randomUUID();
+		const crisis = {
+			layer: "crisis",
+			title: "Evacuación",
+			crisisCategory: "physical_safety",
+			justification: "Fuga de gas en el sótano",
+			approverId: DEV_USER_GAMMA,
+		};
 		const res = await create({
 			key,
-			body: announcementBody({
-				layer: "crisis",
-				title: "Evacuación",
-				crisisCategory: "physical_safety",
-				justification: "Fuga de gas en el sótano",
-			}),
+			body: announcementBody(crisis),
 		});
 		expect(res.status).toBe(201);
 		const { announcement: created } = (await res.json()) as {
-			announcement: { id: string; layer: string };
+			announcement: { id: string; layer: string; approved_by: string | null };
 		};
 		expect(created.layer).toBe("crisis");
+		expect(created.approved_by).toBe(DEV_USER_GAMMA);
+
+		// The creator is stored separately from the approver: created_by is never the approval.
+		const [stored] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx
+				.select({ approvedBy: announcement.approvedBy, createdBy: announcement.createdBy })
+				.from(announcement)
+				.where(eq(announcement.id, created.id)),
+		);
+		expect(stored).toEqual({ approvedBy: DEV_USER_GAMMA, createdBy: DEV_USER_ALPHA });
 
 		const replay = await create({
 			key,
-			body: announcementBody({
-				layer: "crisis",
-				title: "Evacuación",
-				crisisCategory: "physical_safety",
-				justification: "Fuga de gas en el sótano",
-			}),
+			body: announcementBody(crisis),
 		});
 		expect(replay.status).toBe(200);
 		const rows = await ownerTx(DEV_COPROPERTY_A, (tx) =>
@@ -416,6 +433,27 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 				.where(eq(eventStore.streamId, `announcement:${created.id}`)),
 		);
 		expect(rows).toHaveLength(1);
+	});
+
+	test("F-08: the crisis approver must be another authorized member of the same coproperty", async () => {
+		const crisis = (approverId: string) =>
+			announcementBody({
+				layer: "crisis",
+				crisisCategory: "physical_safety",
+				justification: "Incendio",
+				approverId,
+			});
+		const cases: Array<[string, string]> = [
+			[DEV_USER_ALPHA, "approver_is_publisher"],
+			[DEV_USER_BETA, "approver_not_authorized"],
+			[DEV_USER_ZETA, "approver_not_authorized"],
+			["00000000-0000-4000-8000-0000000000ff", "approver_not_authorized"],
+		];
+		for (const [approverId, code] of cases) {
+			const res = await create({ body: crisis(approverId) });
+			expect(res.status).toBe(422);
+			expect(await res.json()).toMatchObject({ error: code });
+		}
 	});
 
 	test("an announcement published in the future is hidden from residents and visible to admin_ph", async () => {

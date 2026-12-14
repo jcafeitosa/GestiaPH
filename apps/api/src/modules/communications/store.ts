@@ -28,6 +28,7 @@ export type AnnouncementRecord = {
   audience: Audience;
   crisis_category: string | null;
   justification: string | null;
+  approved_by: string | null;
   published_at: string;
   created_at: string;
 };
@@ -45,6 +46,7 @@ function toRecord(row: AnnouncementRow): AnnouncementRecord {
     audience: row.audience as Audience,
     crisis_category: row.crisisCategory,
     justification: row.justification,
+    approved_by: row.approvedBy,
     published_at: row.publishedAt.toISOString(),
     created_at: row.createdAt.toISOString(),
   };
@@ -78,6 +80,7 @@ export function createAnnouncement(
         audience: sql`${JSON.stringify(input.audience)}::text::jsonb`,
         crisisCategory: input.crisisCategory,
         justification: input.justification,
+        approvedBy: input.approverId,
         createdBy: ctx.userId,
         publishedAt: now,
         idempotencyKey: idempotency.key,

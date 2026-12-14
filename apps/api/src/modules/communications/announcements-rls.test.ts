@@ -142,11 +142,22 @@ describe.skipIf(!enabled)("M6 PR 1 announcements (Postgres)", () => {
     expect(rows.map((r) => r.title)).toEqual(["Original"]);
   });
 
-  test("T-5: crisis rows carry category and justification; the table CHECK refuses a crisis row without them", async () => {
-    const crisis = input({ layer: "crisis", crisisCategory: "physical_safety", justification: "Incendio torre 2" });
+  test("T-5: crisis rows carry category, justification and approver; the table CHECK refuses a crisis row without them", async () => {
+    const crisis = input({
+      layer: "crisis",
+      crisisCategory: "physical_safety",
+      justification: "Incendio torre 2",
+      approverId: "approver-1",
+    });
     const created = await createAnnouncement(adminA, crisis, idem(crisis), now);
     if (!created.ok) throw new Error(created.error);
-    expect(created.value.record).toMatchObject({ layer: "crisis", crisis_category: "physical_safety", justification: "Incendio torre 2" });
+    expect(created.value.record).toMatchObject({
+      layer: "crisis",
+      crisis_category: "physical_safety",
+      justification: "Incendio torre 2",
+      approved_by: "approver-1",
+    });
+    // Crisis without approver: refused by the CHECK (migration 0126), not only by the API rules.
     await expect(
       withTenantContext(adminA, (tx) =>
         tx.insert(announcement).values({
@@ -155,8 +166,26 @@ describe.skipIf(!enabled)("M6 PR 1 announcements (Postgres)", () => {
           title: "x",
           body: "y",
           audience: { kind: "conjunto" },
+          crisisCategory: "physical_safety",
+          justification: "z",
           createdBy: "x",
           idempotencyKey: `bad-${tag}`,
+          requestFingerprint: "f",
+        }),
+      ),
+    ).rejects.toThrow();
+    // An informativo carrying an approver: also refused, so the column cannot be repurposed as a second author.
+    await expect(
+      withTenantContext(adminA, (tx) =>
+        tx.insert(announcement).values({
+          copropertyId: coA,
+          layer: "informativo",
+          title: "x",
+          body: "y",
+          audience: { kind: "conjunto" },
+          approvedBy: "approver-1",
+          createdBy: "x",
+          idempotencyKey: `bad2-${tag}`,
           requestFingerprint: "f",
         }),
       ),
