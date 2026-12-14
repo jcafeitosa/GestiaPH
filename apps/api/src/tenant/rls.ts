@@ -1,7 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "../db/client.ts";
 import { sql } from "drizzle-orm";
-import { withoutQueryParams } from "../db/pg-errors.ts";
+import { withoutQueryParams, isInsufficientPrivilege, isDataException } from "../db/pg-errors.ts";
+
+/** Re-exported canonical SQLSTATE predicates from db/pg-errors.ts for tenant/RLS error mapping. */
+export { isInsufficientPrivilege, isDataException };
 
 /** Non-owner, non-superuser role created by db/migrations/0001_tenant_rls.sql. RLS applies to it. */
 export const RLS_APP_ROLE = "gestiaph_app";

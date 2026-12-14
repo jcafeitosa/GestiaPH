@@ -74,3 +74,59 @@ describe("tenantShellErrorCode (#681/#682)", () => {
     expect(tenantShellErrorCode(new Error("connection refused"))).toBeUndefined();
   });
 });
+
+// #682: SQLSTATE helper functions for error mapping
+import { isInsufficientPrivilege, isDataException } from "../../db/pg-errors.ts";
+import { isInsufficientPrivilege as rlsIsInsufficientPrivilege, isDataException as rlsIsDataException } from "../../tenant/rls.ts";
+
+describe("SQLSTATE helper functions (#682)", () => {
+  const fakeError = (state: string, message: string) => Object.assign(new Error(message), { errno: state });
+  const wrapped = (state: string, message: string) => Object.assign(new Error("drizzle wrap"), { cause: fakeError(state, message) });
+
+  test("isInsufficientPrivilege detects 42501 directly and through drizzle wrap", () => {
+    expect(isInsufficientPrivilege(fakeError("42501", "permission denied"))).toBe(true);
+    expect(isInsufficientPrivilege(wrapped("42501", "permission denied"))).toBe(true);
+    expect(isInsufficientPrivilege(fakeError("22023", "data exception"))).toBe(false);
+    expect(isInsufficientPrivilege(fakeError("P0002", "account not found"))).toBe(false);
+    expect(isInsufficientPrivilege(new Error("network error"))).toBe(false);
+  });
+
+  test("isDataException detects 22023 directly and through drizzle wrap", () => {
+    expect(isDataException(fakeError("22023", "legal name invalid"))).toBe(true);
+    expect(isDataException(wrapped("22023", "legal name invalid"))).toBe(true);
+    expect(isDataException(fakeError("42501", "permission denied"))).toBe(false);
+    expect(isDataException(fakeError("GP001", "account kind unsupported"))).toBe(false);
+    expect(isDataException(new Error("network error"))).toBe(false);
+  });
+
+  test("tenant/rls.ts re-exports SQLSTATE helpers", () => {
+    expect(rlsIsInsufficientPrivilege(fakeError("42501", "rls denial"))).toBe(true);
+    expect(rlsIsDataException(fakeError("22023", "data exception"))).toBe(true);
+  });
+});
+
+// #682: 22023 is separated by raise message — the kind raise (22023 in 0095, GP001 since 0104) must never
+// become legal_name_invalid, and a 22023 that is neither raise rethrows instead of being mislabelled as a bad name.
+describe("tenantShellErrorCode 22023 separation (#682)", () => {
+  const fakeError = (state: string, message: string) => Object.assign(new Error(message), { errno: state });
+  const wrapped = (state: string, message: string) => Object.assign(new Error("Failed query"), { cause: fakeError(state, message) });
+
+  test("22023 with the kind message maps to account_kind_unsupported, direct or drizzle-wrapped", () => {
+    expect(tenantShellErrorCode(fakeError("22023", "account is not a management_company"))).toBe("account_kind_unsupported");
+    expect(tenantShellErrorCode(wrapped("22023", "account is not a management_company"))).toBe("account_kind_unsupported");
+  });
+
+  test("22023 with either legal-name message maps to legal_name_invalid, direct or drizzle-wrapped", () => {
+    expect(tenantShellErrorCode(fakeError("22023", "legal name must have 2 to 200 characters"))).toBe("legal_name_invalid");
+    expect(tenantShellErrorCode(wrapped("22023", "legal name holds control or bidi characters"))).toBe("legal_name_invalid");
+  });
+
+  test("22023 with an unrecognised message rethrows (undefined), never legal_name_invalid", () => {
+    expect(tenantShellErrorCode(fakeError("22023", "invalid input syntax for type uuid"))).toBeUndefined();
+    expect(tenantShellErrorCode(wrapped("22023", ""))).toBeUndefined();
+  });
+
+  test("42501 role raise still maps through the drizzle wrap (deepest message carries the PG text)", () => {
+    expect(tenantShellErrorCode(wrapped("42501", "platform_operator role required"))).toBe("platform_role_required");
+  });
+});
