@@ -1,6 +1,6 @@
 ---
-journal_head: 0121
-proximo_slot: 0122
+journal_head: 0122
+proximo_slot: 0123
 atualizado_em: 2026-12-13
 status: accepted
 owner: Banco de dados C
@@ -37,7 +37,8 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0119 | porte do #231 | M5 pqrs persistence (assign/answer/escalate, pqrs_event) | **mergeado via porte** (regra C: policy `pqrs_event_tenant_isolation` TO `gestiaph_app`; snapshot regenerado via drizzle-kit; grants de coluna em `pqrs` aditivos ao grant 0013) | — |
 | 0120 | porte do #232 | M25 convivencia persistence (caso, consulta, descargo, sanção, evento) | **mergeado** (regra C: 5 policies TO `gestiaph_app`; triggers `convivencia_*_append_only` e `convivencia_sanction_due_process_gate` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`) | — |
 | 0121 | porte do #233 | M33 SAC persistence (sac_ticket, sac_ticket_event, sac_sla_policy, sac_category) | **em turno** (regra C: 3 policies TO `gestiaph_app`; trigger `sac_ticket_event_append_only` e INSERTs de defaults antes do `ENABLE RLS` no SQL hand-written; grants mínimos TO `gestiaph_app`; policies `sac_sla_policy_tenant_isolation`/`sac_category_tenant_isolation` com defaults NULL de plataforma visíveis ao tenant) | — |
-| — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
+| 0122 | porte do #625 | auth_jwks (tabela `jwks` do plugin jwt do Better Auth) | **em turno** (regra C: sem policy nova — RLS on sem policy e sem grant a `gestiaph_app`, mesmo modelo de 0015; snapshot 0122 derivado do 0121 sem declarar `jwks`, precedente das tabelas better-auth fora do `schema.ts`) | — |
+| — | demais PRs com migration (pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
 plano mestre (ondas). Só o próximo slot (0119) está
