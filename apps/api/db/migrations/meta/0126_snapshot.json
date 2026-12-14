@@ -1,6 +1,6 @@
 {
-  "id": "653e36f0-d144-4abd-840a-720c3bfb2b65",
-  "prevId": "527dc941-be19-4ffc-849d-3429a5f1b511",
+  "id": "d09b8c76-e262-4295-8da0-41bebb7ade6f",
+  "prevId": "653e36f0-d144-4abd-840a-720c3bfb2b65",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4340,6 +4340,166 @@
       },
       "isRLSEnabled": true
     },
+    "public.contact_preference": {
+      "name": "contact_preference",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opt_in_at": {
+          "name": "opt_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opt_out_at": {
+          "name": "opt_out_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "contact_preference_coproperty_idx": {
+          "name": "contact_preference_coproperty_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "contact_preference_coproperty_id_coproperties_id_fk": {
+          "name": "contact_preference_coproperty_id_coproperties_id_fk",
+          "tableFrom": "contact_preference",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "contact_preference_person_fk": {
+          "name": "contact_preference_person_fk",
+          "tableFrom": "contact_preference",
+          "tableTo": "person",
+          "columnsFrom": [
+            "person_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "contact_preference_person_channel_category_unique": {
+          "name": "contact_preference_person_channel_category_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "person_id",
+            "channel",
+            "category"
+          ]
+        }
+      },
+      "policies": {
+        "contact_preference_tenant_isolation": {
+          "name": "contact_preference_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"contact_preference\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"contact_preference\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "contact_preference_channel_check": {
+          "name": "contact_preference_channel_check",
+          "value": "\"contact_preference\".\"channel\" in ('in-app', 'push', 'email', 'whatsapp', 'sms')"
+        },
+        "contact_preference_category_check": {
+          "name": "contact_preference_category_check",
+          "value": "\"contact_preference\".\"category\" in ('operativa', 'comercial')"
+        },
+        "contact_preference_window_check": {
+          "name": "contact_preference_window_check",
+          "value": "not (\"contact_preference\".\"opt_in_at\" is not null and \"contact_preference\".\"opt_out_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.contracts": {
       "name": "contracts",
       "schema": "",
@@ -5468,6 +5628,213 @@
         "coproperty_management_status_check": {
           "name": "coproperty_management_status_check",
           "value": "\"coproperty_management\".\"status\" in ('PENDING_ONBOARDING', 'ACTIVE', 'SUSPENDED', 'TRANSFERRING', 'TERMINATED')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.delivery_attempt": {
+      "name": "delivery_attempt",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient_id": {
+          "name": "recipient_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "next_at": {
+          "name": "next_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_ref": {
+          "name": "provider_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "delivery_attempt_request_idx": {
+          "name": "delivery_attempt_request_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_attempt_channel_status_idx": {
+          "name": "delivery_attempt_channel_status_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "delivery_attempt_coproperty_id_coproperties_id_fk": {
+          "name": "delivery_attempt_coproperty_id_coproperties_id_fk",
+          "tableFrom": "delivery_attempt",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "delivery_attempt_request_fk": {
+          "name": "delivery_attempt_request_fk",
+          "tableFrom": "delivery_attempt",
+          "tableTo": "notification_request",
+          "columnsFrom": [
+            "request_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "delivery_attempt_provider_unique": {
+          "name": "delivery_attempt_provider_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "channel",
+            "provider_ref"
+          ]
+        }
+      },
+      "policies": {
+        "delivery_attempt_tenant_isolation": {
+          "name": "delivery_attempt_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"delivery_attempt\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"delivery_attempt\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "delivery_attempt_channel_check": {
+          "name": "delivery_attempt_channel_check",
+          "value": "\"delivery_attempt\".\"channel\" in ('in-app', 'push', 'email', 'whatsapp', 'sms')"
+        },
+        "delivery_attempt_status_check": {
+          "name": "delivery_attempt_status_check",
+          "value": "\"delivery_attempt\".\"status\" in ('queued', 'sent', 'delivered', 'read', 'failed', 'dead')"
+        },
+        "delivery_attempt_attempts_check": {
+          "name": "delivery_attempt_attempts_check",
+          "value": "\"delivery_attempt\".\"attempts\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -11464,6 +11831,144 @@
       },
       "isRLSEnabled": true
     },
+    "public.notification_request": {
+      "name": "notification_request",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_event_id": {
+          "name": "source_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_id": {
+          "name": "template_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "announcement_id": {
+          "name": "announcement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "notification_request_announcement_idx": {
+          "name": "notification_request_announcement_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "announcement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notification_request_coproperty_id_coproperties_id_fk": {
+          "name": "notification_request_coproperty_id_coproperties_id_fk",
+          "tableFrom": "notification_request",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "notification_request_dedupe_unique": {
+          "name": "notification_request_dedupe_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "dedupe_key"
+          ]
+        },
+        "notification_request_id_coproperty_unique": {
+          "name": "notification_request_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
+      "policies": {
+        "notification_request_tenant_isolation": {
+          "name": "notification_request_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"notification_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"notification_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "notification_request_category_check": {
+          "name": "notification_request_category_check",
+          "value": "\"notification_request\".\"category\" in ('operativa', 'comercial')"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.obligation": {
       "name": "obligation",
       "schema": "",
@@ -11815,10 +12320,161 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "carrier": {
+          "name": "carrier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tracking": {
+          "name": "tracking",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'received'"
+        },
+        "notified_at": {
+          "name": "notified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivered_to_person": {
+          "name": "delivered_to_person",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivery_proof_method": {
+          "name": "delivery_proof_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "signature_ref": {
+          "name": "signature_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "otp_hash": {
+          "name": "otp_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "otp_expires_at": {
+          "name": "otp_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "otp_attempts": {
+          "name": "otp_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "client_event_id": {
+          "name": "client_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "parcel_unit_status_idx": {
+          "name": "parcel_unit_status_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "unit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "parcel_status_received_idx": {
+          "name": "parcel_status_received_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "parcel_unit_fk": {
+          "name": "parcel_unit_fk",
+          "tableFrom": "parcel",
+          "tableTo": "unit",
+          "columnsFrom": [
+            "unit_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
         "parcel_coproperty_id_id_pk": {
           "name": "parcel_coproperty_id_id_pk",
@@ -11828,7 +12484,16 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "parcel_client_event_unique": {
+          "name": "parcel_client_event_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "client_event_id"
+          ]
+        }
+      },
       "policies": {
         "parcel_tenant_isolation": {
           "name": "parcel_tenant_isolation",
@@ -11841,7 +12506,169 @@
           "withCheck": "\"parcel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "parcel_status_check": {
+          "name": "parcel_status_check",
+          "value": "\"parcel\".\"status\" in ('received', 'notified', 'delivered', 'returned')"
+        },
+        "parcel_delivery_proof_method_check": {
+          "name": "parcel_delivery_proof_method_check",
+          "value": "\"parcel\".\"delivery_proof_method\" is null or \"parcel\".\"delivery_proof_method\" in ('otp', 'signature')"
+        },
+        "parcel_delivered_proof_check": {
+          "name": "parcel_delivered_proof_check",
+          "value": "\"parcel\".\"status\" <> 'delivered' or (\"parcel\".\"delivered_at\" is not null and \"parcel\".\"delivered_to_person\" is not null and \"parcel\".\"delivery_proof_method\" is not null)"
+        },
+        "parcel_signature_ref_check": {
+          "name": "parcel_signature_ref_check",
+          "value": "(\"parcel\".\"signature_ref\" is null or \"parcel\".\"delivery_proof_method\" = 'signature') and (\"parcel\".\"status\" <> 'delivered' or \"parcel\".\"delivery_proof_method\" <> 'signature' or \"parcel\".\"signature_ref\" is not null)"
+        },
+        "parcel_otp_pair_check": {
+          "name": "parcel_otp_pair_check",
+          "value": "(\"parcel\".\"otp_hash\" is null) = (\"parcel\".\"otp_expires_at\" is null)"
+        },
+        "parcel_otp_required_check": {
+          "name": "parcel_otp_required_check",
+          "value": "\"parcel\".\"status\" = 'received' or \"parcel\".\"otp_hash\" is not null"
+        },
+        "parcel_otp_attempts_check": {
+          "name": "parcel_otp_attempts_check",
+          "value": "\"parcel\".\"otp_attempts\" >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.parcel_event": {
+      "name": "parcel_event",
+      "schema": "",
+      "columns": {
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "parcel_event_seq_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parcel_id": {
+          "name": "parcel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_status": {
+          "name": "from_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_status": {
+          "name": "to_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "client_event_id": {
+          "name": "client_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "parcel_event_parcel_idx": {
+          "name": "parcel_event_parcel_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "parcel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "parcel_event_client_event_unique": {
+          "name": "parcel_event_client_event_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "client_event_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "parcel_event_to_status_check": {
+          "name": "parcel_event_to_status_check",
+          "value": "\"parcel_event\".\"to_status\" in ('received', 'notified', 'delivered', 'returned')"
+        },
+        "parcel_event_from_status_check": {
+          "name": "parcel_event_from_status_check",
+          "value": "\"parcel_event\".\"from_status\" is null or \"parcel_event\".\"from_status\" in ('received', 'notified', 'delivered', 'returned')"
+        },
+        "parcel_event_reason_check": {
+          "name": "parcel_event_reason_check",
+          "value": "\"parcel_event\".\"reason\" is null or \"parcel_event\".\"reason\" in ('plazo_vencido', 'rechazo', 'otro')"
+        },
+        "parcel_event_return_reason_check": {
+          "name": "parcel_event_return_reason_check",
+          "value": "(\"parcel_event\".\"to_status\" = 'returned') = (\"parcel_event\".\"reason\" is not null)"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.payment_intents": {
@@ -16884,7 +17711,51 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "visitor_log_blind_index_idx": {
+          "name": "visitor_log_blind_index_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_blind_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"visitor_log\".\"document_blind_index\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "visitor_log_checkout_idx": {
+          "name": "visitor_log_checkout_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checked_out_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "visitor_log_unit_fk": {
           "name": "visitor_log_unit_fk",
@@ -16937,6 +17808,30 @@
         "visitor_log_destination_check": {
           "name": "visitor_log_destination_check",
           "value": "\"visitor_log\".\"destination\" is null or char_length(\"visitor_log\".\"destination\") between 1 and 80"
+        },
+        "visitor_log_key_id_check": {
+          "name": "visitor_log_key_id_check",
+          "value": "\"visitor_log\".\"document_number_key_id\" is null or \"visitor_log\".\"document_number_key_id\" ~ '^[0-9a-f]{16}$'"
+        },
+        "visitor_log_name_check": {
+          "name": "visitor_log_name_check",
+          "value": "\"visitor_log\".\"visitor_name\" is not null or \"visitor_log\".\"purged_at\" is not null"
+        },
+        "visitor_log_purge_check": {
+          "name": "visitor_log_purge_check",
+          "value": "\"visitor_log\".\"purged_at\" is null or (\"visitor_log\".\"visitor_name\" is null and \"visitor_log\".\"document_type\" is null and \"visitor_log\".\"document_number_enc\" is null and \"visitor_log\".\"document_blind_index\" is null and \"visitor_log\".\"document_number_key_id\" is null and \"visitor_log\".\"destination\" is null)"
+        },
+        "visitor_log_checkout_check": {
+          "name": "visitor_log_checkout_check",
+          "value": "\"visitor_log\".\"checked_out_at\" is null or \"visitor_log\".\"checked_out_at\" >= \"visitor_log\".\"checked_in_at\""
+        },
+        "visitor_log_document_type_check": {
+          "name": "visitor_log_document_type_check",
+          "value": "\"visitor_log\".\"document_type\" is null or \"visitor_log\".\"document_type\" in ('CC')"
+        },
+        "visitor_log_document_pair_check": {
+          "name": "visitor_log_document_pair_check",
+          "value": "(\"visitor_log\".\"document_number_enc\" is null) = (\"visitor_log\".\"document_blind_index\" is null) and (\"visitor_log\".\"document_number_enc\" is null) = (\"visitor_log\".\"document_number_key_version\" is null) and (\"visitor_log\".\"document_number_enc\" is null) = (\"visitor_log\".\"document_type\" is null) and (\"visitor_log\".\"document_number_enc\" is null) = (\"visitor_log\".\"document_number_key_id\" is null)"
         }
       },
       "isRLSEnabled": true
