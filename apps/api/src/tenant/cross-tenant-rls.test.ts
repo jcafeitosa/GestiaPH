@@ -452,6 +452,12 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 	gaos_tool_calls: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
 	payment_intents:
 		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100_payment_intents).",
+	billing_charge:
+		"covered by modules/cartera/handlers-db.test.ts and payments/settlement-db.test.ts: FORCE RLS with the coproperty policy, seeded and read under real tenant GUCs. A dedicated A→B probe is still pending.",
+	payment_settlement:
+		"covered by payments/settlement-db.test.ts: FORCE RLS, unique Wompi transaction id and composite FKs keep rows inside their coproperty. A dedicated A→B probe is still pending.",
+	payment_allocation:
+		"covered by payments/settlement-db.test.ts: FORCE RLS and append-only trigger; the settlement writes it inside one tenant. A dedicated A→B probe is still pending.",
 	document_access_log:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_approval_use:
