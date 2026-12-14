@@ -361,7 +361,7 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
     await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_A));
-    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, visitorLog, parcel]) {
+    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // visitor_log (0124) refuses DELETE via `visitor_log_guard`, and visit_events is append-only via
@@ -380,8 +380,6 @@ export async function resetOperationsFixtures(): Promise<void> {
       await tx.delete(accessCodes).where(eq(accessCodes.copropertyId, DEV_COPROPERTY_B));
       await tx.delete(visitEvents).where(eq(visitEvents.copropertyId, DEV_COPROPERTY_B));
       await tx.delete(visits).where(eq(visits.copropertyId, DEV_COPROPERTY_B));
-      await tx.delete(visitorLog).where(eq(visitorLog.copropertyId, DEV_COPROPERTY_B));
-      await tx.delete(visitorDocKey).where(eq(visitorDocKey.copropertyId, DEV_COPROPERTY_B));
       for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
         await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_B));
       }
