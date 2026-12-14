@@ -289,6 +289,11 @@ export async function resetOperationsFixtures(): Promise<void> {
     // truncated instead. This test-only reset truncates history for EVERY coproperty, not only DEV_COPROPERTY_A.
     // TRUNCATE is global (not row-level), gestiaph_app does not hold it, and assertOwnerHelperAllowed above must stay intact.
     await tx.execute(sql`truncate "work_task_event"`);
+    // pqrs_event is append-only (migration 0119): its BEFORE DELETE trigger refuses every role, so this test-only
+    // cleanup disables that trigger (the table owner may) and re-enables it before seeding. Plain DELETEs under
+    // session_replication_role = replica would be nicer, but that GUC is superuser-only: the owner connection used
+    // by CI/local tests gets 42501 (verified on PG 19). The deletes stay scoped per coproperty below (A, then B).
+    await tx.execute(sql`ALTER TABLE "pqrs_event" DISABLE TRIGGER "pqrs_event_immutable"`);
     for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
@@ -296,6 +301,7 @@ export async function resetOperationsFixtures(): Promise<void> {
     await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await tx.execute(sql`ALTER TABLE "pqrs_event" ENABLE TRIGGER "pqrs_event_immutable"`);
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const [seq, count] of Object.entries(counts)) {
       if (count === 0) continue;

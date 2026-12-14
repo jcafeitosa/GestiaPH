@@ -8,9 +8,7 @@ import { createApp } from "../../app.ts";
 import { user } from "../../db/auth-schema.ts";
 import { db } from "../../db/client.ts";
 import {
-  coproperties,
   eventStore,
-  managementCompanies,
   memberships,
   persons,
   pqrs,
@@ -32,7 +30,7 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitsOfUser } from "../directorio/service.ts";
@@ -103,16 +101,17 @@ const ctxA: TenantContext = {
 
 /** Dev rows the FK chain needs: management company, both coproperties, the dev users as Better Auth users. */
 async function ensureDevRows(): Promise<void> {
-	await db
-		.insert(managementCompanies)
-		.values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M5 persistence fixtures" })
-		.onConflictDoNothing();
-	for (const id of [DEV_COPROPERTY_A, DEV_COPROPERTY_B]) {
-		await db
-			.insert(coproperties)
-			.values({ id, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: `M5 fixture ${id.slice(0, 4)}`, countryCode: "CO" })
-			.onConflictDoNothing();
-	}
+	// Root tenant rows are FORCE RLS (migration 0084): a bare insert violates the policy, so seed through the owner
+	// helpers, which set the matching app.*_id scope per row (same rows, same on-conflict-do-nothing semantics).
+	await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M5 persistence fixtures" });
+	await ownerInsertCopropertiesLinked(
+		[DEV_COPROPERTY_A, DEV_COPROPERTY_B].map((id) => ({
+			id,
+			managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+			displayName: `M5 fixture ${id.slice(0, 4)}`,
+			countryCode: "CO",
+		})),
+	);
 	const now = new Date();
 	for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_ZETA, DEV_USER_THETA, DEV_USER_GAMMA, DEV_USER_DELTA, DEV_USER_ETA, DEV_USER_IOTA]) {
 		await db

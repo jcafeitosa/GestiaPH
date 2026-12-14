@@ -48,6 +48,18 @@ export const pqrsStatusBodySchema = z.object({
   to_status: z.enum(pqrsStatusValues),
 });
 
+export const pqrsAssignBodySchema = z.object({
+  assignee_user_id: z.string().min(1),
+});
+
+export const pqrsAnswerBodySchema = z.object({
+  answer: z.string().trim().min(1).max(10000),
+});
+
+export const pqrsEscalateBodySchema = z.object({
+  target_module: z.enum(["M11", "M21", "M25", "M33"]),
+});
+
 export const sacTicketSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),

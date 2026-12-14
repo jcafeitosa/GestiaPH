@@ -188,8 +188,11 @@ import {
   spaceNodesListSchema,
 } from "../modules/spatial/schemas.ts";
 import {
+  pqrsAssignBodySchema,
+  pqrsAnswerBodySchema,
   pqrsCreateBodySchema,
   pqrsDetailSchema,
+  pqrsEscalateBodySchema,
   pqrsStatusBodySchema,
   sacTicketsListSchema,
   visitorsListSchema,
@@ -759,6 +762,30 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Change the status of a PQRS request",
     roles: [Role.ADMIN_PH, Role.STAFF],
     body: pqrsStatusBodySchema,
+    response: pqrsDetailSchema,
+  },
+  "POST /v1/pqrs/:id/assign": {
+    access: "tenant",
+    tag: "pqrs",
+    summary: "Assign a PQRS request to a coproperty member",
+    roles: [Role.ADMIN_PH, Role.STAFF],
+    body: pqrsAssignBodySchema,
+    response: pqrsDetailSchema,
+  },
+  "POST /v1/pqrs/:id/answer": {
+    access: "tenant",
+    tag: "pqrs",
+    summary: "Write the final answer to a PQRS request (admin_ph only)",
+    roles: [Role.ADMIN_PH],
+    body: pqrsAnswerBodySchema,
+    response: pqrsDetailSchema,
+  },
+  "POST /v1/pqrs/:id/escalate": {
+    access: "tenant",
+    tag: "pqrs",
+    summary: "Escalate a PQRS request to another module",
+    roles: [Role.ADMIN_PH, Role.STAFF],
+    body: pqrsEscalateBodySchema,
     response: pqrsDetailSchema,
   },
 
