@@ -24,6 +24,10 @@ import {
   visitorLog,
   workTask,
   workTaskEvent,
+  visits,
+  visitEvents,
+  accessCodes,
+  visitorDocKey,
 } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
@@ -357,13 +361,34 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
     await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_A));
-    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, visitorLog, parcel]) {
+    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
-    await clearSacTicketsOf(tx, DEV_COPROPERTY_A);
-    await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
-    for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
-      await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_B));
+    // visitor_log (0124) refuses DELETE via `visitor_log_guard`, and visit_events is append-only via
+    // `visit_events_immutable`; disable those triggers (table owner) for the scoped A/B cleanup and re-enable
+    // in a finally so the guards are restored even if a DELETE throws.
+    await tx.execute(sql`ALTER TABLE "visit_events" DISABLE TRIGGER "visit_events_immutable"`);
+    await tx.execute(sql`ALTER TABLE "visitor_log" DISABLE TRIGGER "visitor_log_guard"`);
+    try {
+      await tx.delete(accessCodes).where(eq(accessCodes.copropertyId, DEV_COPROPERTY_A));
+      await tx.delete(visitEvents).where(eq(visitEvents.copropertyId, DEV_COPROPERTY_A));
+      await tx.delete(visits).where(eq(visits.copropertyId, DEV_COPROPERTY_A));
+      await tx.delete(visitorLog).where(eq(visitorLog.copropertyId, DEV_COPROPERTY_A));
+      await tx.delete(visitorDocKey).where(eq(visitorDocKey.copropertyId, DEV_COPROPERTY_A));
+      await clearSacTicketsOf(tx, DEV_COPROPERTY_A);
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+      await tx.delete(accessCodes).where(eq(accessCodes.copropertyId, DEV_COPROPERTY_B));
+      await tx.delete(visitEvents).where(eq(visitEvents.copropertyId, DEV_COPROPERTY_B));
+      await tx.delete(visits).where(eq(visits.copropertyId, DEV_COPROPERTY_B));
+      for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
+        await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_B));
+      }
+      await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
+      await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
+      await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    } finally {
+      await tx.execute(sql`ALTER TABLE "visit_events" ENABLE TRIGGER "visit_events_immutable"`);
+      await tx.execute(sql`ALTER TABLE "visitor_log" ENABLE TRIGGER "visitor_log_guard"`);
     }
     await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));

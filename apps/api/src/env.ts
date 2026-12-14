@@ -17,6 +17,7 @@
 // PORT (3000) -> index.ts
 // SHUTDOWN_TIMEOUT_MS (25000; positive integer ms) -> shutdown.ts, read by index.ts at boot
 // GESTIAPH_VERSION (0.1.0) -> health.ts
+// PORTERIA_DOC_MASTER_KEY (unset = visitor document storage refused, 503) -> operations/visitor-document-crypto.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
 // VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
@@ -333,6 +334,10 @@ export const env = {
 		const own = process.env.PARCEL_OTP_PEPPER?.trim();
 		if (own) return own;
 		return createHmac("sha256", required("BETTER_AUTH_SECRET")).update("gestiaph:parcel-otp-pepper:v1").digest("hex");
+	},
+	/** Master key (base64, 32 bytes) that wraps the per-tenant visitor document keys. Read lazily; never stored in the DB. */
+	get PORTERIA_DOC_MASTER_KEY(): string | undefined {
+		return optional("PORTERIA_DOC_MASTER_KEY");
 	},
 	get PUBLIC_SITE_URL() {
 		return required("PUBLIC_SITE_URL");

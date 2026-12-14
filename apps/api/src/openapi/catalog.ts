@@ -49,6 +49,12 @@ import {
   wompiWebhookResponseSchema,
 } from "@gestiaph/contracts/agents";
 import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
+import {
+  openVisitsListSchema,
+  visitCheckOutResponseSchema,
+  visitRegisterBodySchema,
+  visitRegisterResponseSchema,
+} from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
 import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
@@ -1319,6 +1325,29 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List the reservations of the units the resident holds",
     roles: [...RESIDENT_ROLES],
     response: reservationsListSchema,
+  },
+  "POST /v1/porteria/visits": {
+    access: "tenant",
+    tag: "porteria",
+    summary: "Register a walk-in or pre-registered visit at the gatehouse",
+    roles: [Role.PORTERIA, Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    body: visitRegisterBodySchema,
+    response: visitRegisterResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/porteria/visits/open": {
+    access: "tenant",
+    tag: "porteria",
+    summary: "List visits checked in and not yet out",
+    roles: [Role.PORTERIA, Role.ADMIN_PH],
+    response: openVisitsListSchema,
+  },
+  "POST /v1/porteria/visits/:id/check-out": {
+    access: "tenant",
+    tag: "porteria",
+    summary: "Check a visit out at the gatehouse",
+    roles: [Role.PORTERIA, Role.ADMIN_PH],
+    response: visitCheckOutResponseSchema,
   },
   "POST /v1/reservations": {
     access: "tenant",

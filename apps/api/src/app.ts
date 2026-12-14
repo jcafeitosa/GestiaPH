@@ -86,6 +86,9 @@ import {
   handleListSecurityIncidents,
   handleListVisitors,
   handleListWorkTasks,
+  handleCheckOutVisit,
+  handleListOpenVisits,
+  handleRegisterVisit,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
 import {
@@ -380,8 +383,7 @@ const ROUTE_LIST = {
     obligations: "GET /v1/obligations",
     pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/work-task, POST /v1/pqrs/:id/assign, POST /v1/pqrs/:id/answer, POST /v1/pqrs/:id/escalate",
     sac: "GET|POST /v1/sac/tickets, GET /v1/sac/tickets/:id, PATCH /v1/sac/tickets/:id/status, POST /v1/sac/tickets/:id/assign, POST /v1/sac/tickets/:id/comments, PATCH /v1/sac/tickets/:id/priority, POST /v1/sac/tickets/:id/escalate",
-
-    porteria: "GET /v1/porteria/visitors",
+    porteria: "GET /v1/porteria/visitors, GET /v1/porteria/visits/open, POST /v1/porteria/visits, POST /v1/porteria/visits/:id/check-out",
     parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels, POST /v1/parcels/:id/notify, PATCH /v1/parcels/:id/deliver, PATCH /v1/parcels/:id/return",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
@@ -646,6 +648,15 @@ export function createApp() {
     .post("/v1/sac/tickets/:id/escalate", async ({ request, params }) => runInRequestTx(() => handleEscalateSacTicket(request, params.id)))
     .get("/v1/porteria/visitors", async ({ request }) =>
       handleListVisitors(request),
+    )
+    .post("/v1/porteria/visits", async ({ request }) =>
+      handleRegisterVisit(request),
+    )
+    .get("/v1/porteria/visits/open", async ({ request }) =>
+      handleListOpenVisits(request),
+    )
+    .post("/v1/porteria/visits/:id/check-out", async ({ request, params }) =>
+      handleCheckOutVisit(request, params.id),
     )
     .get("/v1/parcels/pending", async ({ request }) =>
       handleListParcels(request),

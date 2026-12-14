@@ -90,7 +90,7 @@ describe("master key from env", () => {
       expect(() => masterKey()).toThrow(DocumentKeyUnavailableError);
       process.env.PORTERIA_DOC_MASTER_KEY = Buffer.alloc(32, 1).toString("base64");
       expect(masterKey().length).toBe(32);
-      expect(env.DOC_KEYS.PORTERIA_DOC_MASTER_KEY).toBe(Buffer.alloc(32, 1).toString("base64"));
+      expect(env.PORTERIA_DOC_MASTER_KEY).toBe(Buffer.alloc(32, 1).toString("base64"));
     } finally {
       if (saved === undefined) delete process.env.PORTERIA_DOC_MASTER_KEY;
       else process.env.PORTERIA_DOC_MASTER_KEY = saved;

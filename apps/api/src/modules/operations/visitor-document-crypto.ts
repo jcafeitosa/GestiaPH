@@ -33,7 +33,7 @@ export class DocumentCryptoError extends Error {
 
 /** The 32-byte master key from env. Throws DocumentKeyUnavailableError when unset or malformed. */
 export function masterKey(): Buffer {
-  const raw = env.DOC_KEYS.PORTERIA_DOC_MASTER_KEY;
+  const raw = env.PORTERIA_DOC_MASTER_KEY;
   if (!raw) throw new DocumentKeyUnavailableError("PORTERIA_DOC_MASTER_KEY is not set");
   const key = Buffer.from(raw, "base64");
   if (key.length !== KEY_BYTES) {
