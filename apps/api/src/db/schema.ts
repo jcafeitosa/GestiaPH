@@ -1432,7 +1432,8 @@ export const reservation = pgTable(
 /**
  * M7 RN-7 blackout windows (migration 0130, spec M7 §5): an admin maintenance block blocks any
  * overlapping reservation at create and confirm. Tenant table: RLS is FORCE and the only policy is
- * TO gestiaph_app on coproperty_id. source 'work_order' is reserved for the M11 feed (#867).
+ * TO gestiaph_app on coproperty_id. source 'work_order' rows are written by the M11 sync (#867,
+ * migration 0137): exactly one per open work order, linked through work_task_id, removed on done.
  */
 export const reservationBlackout = pgTable(
   "reservation_blackout",
@@ -1446,6 +1447,8 @@ export const reservationBlackout = pgTable(
     reason: text("reason"),
     source: text("source").notNull().default("admin"),
     createdByUserId: text("created_by_user_id"),
+    // Migration 0137 (#867): the M11 work order this row mirrors; null for admin blackouts.
+    workTaskId: text("work_task_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -1463,6 +1466,18 @@ export const reservationBlackout = pgTable(
       sql`${t.reason} is null or char_length(${t.reason}) between 1 and 500`,
     ),
     check("reservation_blackout_source_check", sql`${t.source} in ('admin', 'work_order')`),
+    check(
+      "reservation_blackout_source_work_task_check",
+      sql`(${t.source} = 'work_order') = (${t.workTaskId} is not null)`,
+    ),
+    foreignKey({
+      name: "reservation_blackout_work_task_fk",
+      columns: [t.copropertyId, t.workTaskId],
+      foreignColumns: [workTask.copropertyId, workTask.id],
+    }).onDelete("cascade"),
+    uniqueIndex("reservation_blackout_work_order_unique")
+      .on(t.copropertyId, t.workTaskId)
+      .where(sql`${t.workTaskId} is not null`),
     copropertyIsolation("reservation_blackout_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1482,6 +1497,12 @@ export const workTask = pgTable(
     assigneeUserId: text("assignee_user_id"),
     // Migration 0105. The case that created the task (D-3); null for every other source.
     pqrsId: text("pqrs_id"),
+    // Migration 0137 (#867). The common area and window the work blocks for M7 reservations:
+    // all three null (unscheduled, blocks nothing) or all three set (mirrored into
+    // reservation_blackout with source 'work_order' while the task is not done).
+    areaId: text("area_id"),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -1503,6 +1524,20 @@ export const workTask = pgTable(
     uniqueIndex("work_task_pqrs_unique")
       .on(t.copropertyId, t.pqrsId)
       .where(sql`${t.pqrsId} is not null`),
+    foreignKey({
+      name: "work_task_area_fk",
+      columns: [t.copropertyId, t.areaId],
+      foreignColumns: [commonArea.copropertyId, commonArea.id],
+    }).onDelete("restrict"),
+    index("work_task_area_idx").on(t.copropertyId, t.areaId),
+    check(
+      "work_task_schedule_check",
+      sql`(${t.areaId} is null) = (${t.startsAt} is null) and (${t.startsAt} is null) = (${t.endsAt} is null)`,
+    ),
+    check(
+      "work_task_schedule_range_check",
+      sql`${t.startsAt} is null or ${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`,
+    ),
     copropertyIsolation("work_task_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

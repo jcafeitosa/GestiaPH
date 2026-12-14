@@ -84,11 +84,65 @@ export function pqrsTaskSource(
 
 export type WorkOrderWindow = {
   status: WorkTaskStatus;
-  startsAt: Date;
-  endsAt: Date;
+  /** Window of the work (migration 0137). Both null when the order is not tied to an area. */
+  startsAt: Date | null;
+  endsAt: Date | null;
   /** Common area the work blocks. An order without an area blocks no reservation. */
   areaId: string | null;
 };
+
+/** The scheduling triple of a work order: area and window together, or everything null (#867). */
+export type WorkOrderSchedule = {
+  areaId: string | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
+};
+
+/**
+ * #867: the blackout window one open work order contributes to reservation_blackout. An order is
+ * open while it is not done and its window has not ended (D-12); without an area or a full window
+ * it blocks no reservation. M11 writes this window as a source='work_order' row (store sync);
+ * M7 then blocks reservations through the table alone.
+ */
+export function openWorkOrderBlackout(
+  order: WorkOrderWindow,
+  now: Date,
+): (Window & { areaId: string }) | null {
+  if (order.status === "done" || order.areaId === null || order.startsAt === null || order.endsAt === null) {
+    return null;
+  }
+  if (order.endsAt.getTime() <= now.getTime()) return null;
+  return { areaId: order.areaId, startsAt: order.startsAt, endsAt: order.endsAt };
+}
+
+/**
+ * #867: merges a schedule patch over the stored triple. A field left undefined keeps the stored
+ * value; null clears it. The result is either fully scheduled (area and a finite, non-empty
+ * range) or fully null: a partial schedule would block the wrong area or window, so it is refused.
+ */
+export function resolveWorkOrderSchedule(
+  current: WorkOrderSchedule,
+  patch: Partial<WorkOrderSchedule>,
+): { ok: true; schedule: WorkOrderSchedule } | { ok: false; code: "invalid_window" } {
+  const schedule: WorkOrderSchedule = {
+    areaId: patch.areaId !== undefined ? patch.areaId : current.areaId,
+    startsAt: patch.startsAt !== undefined ? patch.startsAt : current.startsAt,
+    endsAt: patch.endsAt !== undefined ? patch.endsAt : current.endsAt,
+  };
+  const parts = [schedule.areaId, schedule.startsAt, schedule.endsAt];
+  if (parts.every((part) => part === null)) return { ok: true, schedule };
+  if (parts.some((part) => part === null)) return { ok: false, code: "invalid_window" };
+  const startsAt = schedule.startsAt as Date;
+  const endsAt = schedule.endsAt as Date;
+  if (
+    !Number.isFinite(startsAt.getTime()) ||
+    !Number.isFinite(endsAt.getTime()) ||
+    startsAt.getTime() >= endsAt.getTime()
+  ) {
+    return { ok: false, code: "invalid_window" };
+  }
+  return { ok: true, schedule };
+}
 
 /**
  * D-12 (spec status: pendente CEO + CPO; spec recommendation: the M7 block and the preventive calendar stay outside M11).
@@ -97,9 +151,12 @@ export type WorkOrderWindow = {
  * [DECIDIDO-CEO 2026-12-10, revogavel]
  */
 export function blackoutsForArea(orders: readonly WorkOrderWindow[], areaId: string, now: Date): Window[] {
-  return orders
-    .filter((o) => o.areaId === areaId && o.status !== "done" && o.endsAt.getTime() > now.getTime())
-    .map((o) => ({ startsAt: o.startsAt, endsAt: o.endsAt }));
+  const windows: Window[] = [];
+  for (const order of orders) {
+    const open = openWorkOrderBlackout(order, now);
+    if (open && open.areaId === areaId) windows.push({ startsAt: open.startsAt, endsAt: open.endsAt });
+  }
+  return windows;
 }
 
 // Legal: M11 encodes no PQRS response deadline (RN-9, Q-3, D-13). The law and the matrix of PQRS types are with counsel.

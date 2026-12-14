@@ -125,6 +125,9 @@ Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, c
 | pqrs_id | text | sí | Indirecto | FK compuesta a `pqrs(coproperty_id, id)`; solo con `source_type = pqrs` (check `work_task_pqrs_link_check`) |
 | assignee_user_id | text | sí | Indirecto | Usuario asignado (migración 0030) |
 | due_at | timestamptz | sí | No | Plazo; en tarea `emergency` de PQRS = `created_at` de la PQRS + 2 h (D-6). Zona `America/Bogota` en UI |
+| area_id | text | sí | No | Área común que la OT bloquea para M7 (migración 0137, #867). FK compuesta a `common_area(coproperty_id, id)` restrict. Los tres campos de agenda van juntos o nulos |
+| starts_at | timestamptz | sí | No | Inicio de la ventana de trabajo (0137). Con `area_id`, se espeja en `reservation_blackout` (`source='work_order'`) mientras la tarea no esté `done` |
+| ends_at | timestamptz | sí | No | Fin de la ventana (0137); check de agenda exige `starts_at` anterior a `ends_at` |
 
 Nota: el esquema no tiene columnas `country_code`, `created_at` ni `updated_at` en `work_task`; quedan como pendiente de modelo (sin decisión registrada).
 

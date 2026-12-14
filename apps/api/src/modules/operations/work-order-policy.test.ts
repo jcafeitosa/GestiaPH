@@ -6,7 +6,9 @@ import {
   checkWorkTaskTransition,
   isOverdue,
   isWorkTaskStatus,
+  openWorkOrderBlackout,
   pqrsTaskSource,
+  resolveWorkOrderSchedule,
   slaDueAt,
   workTaskScope,
   WORK_TASK_STATUSES,
@@ -176,5 +178,90 @@ describe("D-12 blackout export for M7", () => {
     const [w] = blackoutsForArea([{ status: "todo", areaId: areaBbq, ...win(30, 1) }], areaBbq, now);
     expect(w).toBeDefined();
     expect(Object.keys(w ?? {}).sort()).toEqual(["endsAt", "startsAt"]);
+  });
+
+  test("an order without a window (null starts_at/ends_at) blocks nothing", () => {
+    const orders = [{ status: "in_progress" as const, areaId: areaBbq, startsAt: null, endsAt: null }];
+    expect(blackoutsForArea(orders, areaBbq, now)).toEqual([]);
+  });
+});
+
+describe("issue #867: openWorkOrderBlackout is the window a work order contributes to reservation_blackout", () => {
+  const areaBbq = "area-bbq";
+  const win = (startsInH: number, lengthH: number) => ({
+    startsAt: at(startsInH * H),
+    endsAt: at((startsInH + lengthH) * H),
+  });
+
+  test("an open order with area and window contributes exactly that window", () => {
+    expect(openWorkOrderBlackout({ status: "in_progress", areaId: areaBbq, ...win(2, 3) }, now)).toEqual({
+      areaId: areaBbq,
+      ...win(2, 3),
+    });
+  });
+
+  test("every non-done status contributes, done contributes nothing", () => {
+    for (const status of ["todo", "in_progress", "in_review", "blocked"] as const) {
+      expect(openWorkOrderBlackout({ status, areaId: areaBbq, ...win(2, 1) }, now)).not.toBeNull();
+    }
+    expect(openWorkOrderBlackout({ status: "done", areaId: areaBbq, ...win(2, 1) }, now)).toBeNull();
+  });
+
+  test("a window that already ended contributes nothing", () => {
+    expect(
+      openWorkOrderBlackout({ status: "todo", areaId: areaBbq, startsAt: at(-3 * H), endsAt: at(-H) }, now),
+    ).toBeNull();
+  });
+
+  test("no area, or a partial window, contributes nothing", () => {
+    expect(openWorkOrderBlackout({ status: "todo", areaId: null, ...win(2, 1) }, now)).toBeNull();
+    expect(openWorkOrderBlackout({ status: "todo", areaId: areaBbq, startsAt: null, endsAt: at(3 * H) }, now)).toBeNull();
+    expect(openWorkOrderBlackout({ status: "todo", areaId: areaBbq, startsAt: at(H), endsAt: null }, now)).toBeNull();
+  });
+});
+
+describe("issue #867: resolveWorkOrderSchedule merges a patch over the stored schedule", () => {
+  const unscheduled = { areaId: null, startsAt: null, endsAt: null };
+  const scheduled = { areaId: "area-bbq", startsAt: at(2 * H), endsAt: at(5 * H) };
+
+  test("an absent patch keeps the stored schedule (unscheduled stays unscheduled)", () => {
+    expect(resolveWorkOrderSchedule(unscheduled, {})).toEqual({ ok: true, schedule: unscheduled });
+    expect(resolveWorkOrderSchedule(scheduled, {})).toEqual({ ok: true, schedule: scheduled });
+  });
+
+  test("a full schedule can be set, and cleared again with an all-null patch", () => {
+    expect(resolveWorkOrderSchedule(unscheduled, scheduled)).toEqual({ ok: true, schedule: scheduled });
+    expect(resolveWorkOrderSchedule(scheduled, { areaId: null, startsAt: null, endsAt: null })).toEqual({
+      ok: true,
+      schedule: unscheduled,
+    });
+  });
+
+  test("a partial schedule is invalid_window: area and window come together or not at all", () => {
+    for (const patch of [
+      { areaId: "area-bbq" },
+      { startsAt: at(2 * H), endsAt: at(5 * H) },
+      { areaId: "area-bbq", startsAt: at(2 * H), endsAt: null },
+      { areaId: null, startsAt: at(2 * H), endsAt: at(5 * H) },
+    ]) {
+      expect(resolveWorkOrderSchedule(unscheduled, patch)).toEqual({ ok: false, code: "invalid_window" });
+    }
+  });
+
+  test("an inverted or empty range is invalid_window", () => {
+    expect(resolveWorkOrderSchedule(unscheduled, { ...scheduled, startsAt: at(5 * H), endsAt: at(2 * H) })).toEqual({
+      ok: false,
+      code: "invalid_window",
+    });
+    expect(resolveWorkOrderSchedule(unscheduled, { ...scheduled, endsAt: at(2 * H) })).toEqual({
+      ok: false,
+      code: "invalid_window",
+    });
+  });
+
+  test("a non-finite date in the patch is invalid_window", () => {
+    expect(
+      resolveWorkOrderSchedule(unscheduled, { ...scheduled, startsAt: new Date(Number.NaN) }),
+    ).toEqual({ ok: false, code: "invalid_window" });
   });
 });

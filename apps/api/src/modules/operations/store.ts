@@ -57,7 +57,9 @@ import {
 import {
   checkWorkTaskTransition,
   pqrsTaskSource,
+  resolveWorkOrderSchedule,
   slaDueAt,
+  type WorkOrderSchedule,
   type WorkTaskPriority,
   type WorkTaskScope,
   type WorkTaskStatus,
@@ -76,6 +78,7 @@ import {
 } from "./reservation-policy.ts";
 import {
   reservationBlackoutSource,
+  syncWorkOrderBlackout,
   type ReservationBlackoutSource,
 } from "./reservation-blackouts.ts";
 
@@ -148,6 +151,11 @@ export type WorkTask = {
   source_id: string | null;
   due_at: string | null;
   assignee_user_id: string | null;
+  // Migration 0137 (#867): all null when the order blocks no area; all set when it mirrors a
+  // source='work_order' reservation blackout while open.
+  area_id: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
 };
 
 export type SecurityIncident = {
@@ -373,7 +381,15 @@ function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
     source_id: row.sourceId,
     due_at: row.dueAt ? iso(row.dueAt) : null,
     assignee_user_id: row.assigneeUserId,
+    area_id: row.areaId,
+    starts_at: row.startsAt ? iso(row.startsAt) : null,
+    ends_at: row.endsAt ? iso(row.endsAt) : null,
   };
+}
+
+/** The stored scheduling triple of a work task row (#867), in policy shape. */
+function scheduleOf(row: typeof workTask.$inferSelect): WorkOrderSchedule {
+  return { areaId: row.areaId, startsAt: row.startsAt, endsAt: row.endsAt };
 }
 
 function toSecurityIncident(row: typeof securityIncident.$inferSelect): SecurityIncident {
@@ -1156,11 +1172,19 @@ export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   );
 }
 
-export type WorkTaskPatch = { status: WorkTaskStatus; assigneeUserId?: string | null };
+export type WorkTaskPatch = {
+  status: WorkTaskStatus;
+  assigneeUserId?: string | null;
+  // #867 scheduling patch: undefined keeps the stored value, null clears it. All three are
+  // resolved together (resolveWorkOrderSchedule) and mirrored to reservation_blackout.
+  areaId?: string | null;
+  startsAt?: Date | null;
+  endsAt?: Date | null;
+};
 
 export type WorkTaskUpdateResult =
   | { ok: true; task: WorkTask }
-  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" };
+  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" | "invalid_window" | "unknown_area" };
 
 /**
  * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
@@ -1184,10 +1208,30 @@ export function changeWorkTaskStatus(
     if (!current) return { ok: false, code: "not_found" };
     const from = current.status as WorkTaskStatus;
     if (!checkWorkTaskTransition(from, patch.status).ok) return { ok: false, code: "invalid_transition" };
-    // A same-status PATCH that does not change the assignee is not a transition: refuse it so that no spurious
+    // #867: resolve the scheduling triple against the stored one. A partial or inverted window
+    // is refused here; a newly scheduled area must exist in this copropiedad (RLS on tx).
+    const resolved = resolveWorkOrderSchedule(scheduleOf(current), {
+      areaId: patch.areaId,
+      startsAt: patch.startsAt,
+      endsAt: patch.endsAt,
+    });
+    if (!resolved.ok) return { ok: false, code: "invalid_window" };
+    const schedule = resolved.schedule;
+    const scheduleChanged =
+      schedule.areaId !== current.areaId ||
+      (schedule.startsAt?.getTime() ?? null) !== (current.startsAt?.getTime() ?? null) ||
+      (schedule.endsAt?.getTime() ?? null) !== (current.endsAt?.getTime() ?? null);
+    if (schedule.areaId !== null && schedule.areaId !== current.areaId) {
+      const [area] = await tx
+        .select({ id: commonArea.id })
+        .from(commonArea)
+        .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, schedule.areaId)));
+      if (!area) return { ok: false, code: "unknown_area" };
+    }
+    // A same-status PATCH that does not change the assignee or the schedule is not a transition: refuse it so that no spurious
     // status_changed event is written and a racing duplicate request deterministically gets 409.
     const assigneeChanged = patch.assigneeUserId !== undefined && patch.assigneeUserId !== current.assigneeUserId;
-    if (from === patch.status && !assigneeChanged) return { ok: false, code: "invalid_transition" };
+    if (from === patch.status && !assigneeChanged && !scheduleChanged) return { ok: false, code: "invalid_transition" };
     // The assignee must be a member of this copropiedad (membership runs under RLS on tx).
     if (typeof patch.assigneeUserId === "string") {
       const [member] = await selectMembership(tx, patch.assigneeUserId, ctx.copropertyId);
@@ -1196,6 +1240,11 @@ export function changeWorkTaskStatus(
 
     const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
     if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
+    if (scheduleChanged) {
+      set.areaId = schedule.areaId;
+      set.startsAt = schedule.startsAt;
+      set.endsAt = schedule.endsAt;
+    }
     // Guard on the assignee we read too, not only the status: two concurrent assignment-only PATCHes share the
     // starting status, so a status-only guard lets both through and the second silently overwrites the first
     // while both write a history event with the same from_assignee.
@@ -1215,6 +1264,20 @@ export function changeWorkTaskStatus(
       )
       .returning();
     if (!row) return { ok: false, code: "conflict" };
+    // #867: mirror the new state into reservation_blackout in the same transaction, so an open
+    // scheduled order blocks its area and a done (or unscheduled) one releases it atomically.
+    await syncWorkOrderBlackout(tx, {
+      copropertyId: ctx.copropertyId,
+      userId: ctx.userId,
+      task: {
+        id: row.id,
+        title: row.title,
+        status: row.status as WorkTaskStatus,
+        areaId: row.areaId,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+      },
+    });
     await tx.insert(workTaskEvent).values({
       copropertyId: ctx.copropertyId,
       workTaskId: taskId,
@@ -1231,7 +1294,7 @@ export function changeWorkTaskStatus(
 
 export type PqrsTaskResult =
   | { ok: true; task: WorkTask; created: boolean }
-  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" };
+  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" | "invalid_window" | "unknown_area" };
 
 /**
  * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. An advisory lock serializes creation for a case,
@@ -1242,7 +1305,13 @@ export type PqrsTaskResult =
 export function createTaskFromPqrs(
   ctx: TenantContext,
   pqrsId: string,
-  options: { priority: WorkTaskPriority },
+  options: {
+    priority: WorkTaskPriority;
+    // #867: optional scheduled area/window; the new task mirrors it into reservation_blackout.
+    areaId?: string | null;
+    startsAt?: Date | null;
+    endsAt?: Date | null;
+  },
 ): Promise<PqrsTaskResult> {
   return withTenantContext(ctx, async (tx): Promise<PqrsTaskResult> => {
     const [caseRow] = await tx
@@ -1260,10 +1329,41 @@ export function createTaskFromPqrs(
       .select()
       .from(workTask)
       .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.pqrsId, pqrsId)));
-    if (existing) return { ok: true, task: toWorkTask(existing), created: false };
+    if (existing) {
+      // #867: a duplicate call keeps the stored task (RN-10) but re-mirrors its blackout, so a
+      // schedule written before this sync existed still blocks its area.
+      await syncWorkOrderBlackout(tx, {
+        copropertyId: ctx.copropertyId,
+        userId: ctx.userId,
+        task: {
+          id: existing.id,
+          title: existing.title,
+          status: existing.status as WorkTaskStatus,
+          areaId: existing.areaId,
+          startsAt: existing.startsAt,
+          endsAt: existing.endsAt,
+        },
+      });
+      return { ok: true, task: toWorkTask(existing), created: false };
+    }
     // A closed case is terminal (M5 RN-6): it cannot start new maintenance work. An existing task is still returned above.
     if (caseRow.status === "closed") return { ok: false, code: "pqrs_closed" };
 
+    // #867: the optional schedule must be complete (area and non-empty window) and name a real
+    // area of this copropiedad, exactly as in changeWorkTaskStatus.
+    const resolved = resolveWorkOrderSchedule(
+      { areaId: null, startsAt: null, endsAt: null },
+      { areaId: options.areaId, startsAt: options.startsAt, endsAt: options.endsAt },
+    );
+    if (!resolved.ok) return { ok: false, code: "invalid_window" };
+    const schedule = resolved.schedule;
+    if (schedule.areaId !== null) {
+      const [area] = await tx
+        .select({ id: commonArea.id })
+        .from(commonArea)
+        .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, schedule.areaId)));
+      if (!area) return { ok: false, code: "unknown_area" };
+    }
     // D-6: an emergency task's response deadline runs from the moment the case was reported.
     const [row] = await tx
       .insert(workTask)
@@ -1277,6 +1377,9 @@ export function createTaskFromPqrs(
         sourceId: source.source_id,
         pqrsId,
         dueAt: slaDueAt(options.priority, caseRow.createdAt),
+        areaId: schedule.areaId,
+        startsAt: schedule.startsAt,
+        endsAt: schedule.endsAt,
       })
       .onConflictDoNothing()
       .returning();
@@ -1288,6 +1391,19 @@ export function createTaskFromPqrs(
       toStatus: row.status,
       toAssigneeUserId: null,
       actorUserId: ctx.userId,
+    });
+    // #867: an open scheduled task blocks its area from the moment it exists (same transaction).
+    await syncWorkOrderBlackout(tx, {
+      copropertyId: ctx.copropertyId,
+      userId: ctx.userId,
+      task: {
+        id: row.id,
+        title: row.title,
+        status: row.status as WorkTaskStatus,
+        areaId: row.areaId,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+      },
     });
     return { ok: true, task: toWorkTask(row), created: true };
   });

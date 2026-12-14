@@ -379,7 +379,9 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
     await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_A));
-    for (const table of [reservationBlackout, reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
+    // workTask before commonArea: work_task_area_fk (migration 0137, #867) is ON DELETE restrict, so a
+    // scheduled task would block its area's deletion; reservation_blackout already went first above.
+    for (const table of [reservationBlackout, reservation, workTask, commonArea, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // visitor_log (0124) refuses DELETE via `visitor_log_guard`, and visit_events is append-only via

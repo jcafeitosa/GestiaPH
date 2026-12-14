@@ -738,9 +738,9 @@ export async function handlePatchWorkTask(
   // Role gate first (work-order-policy.ts): porteria, accountant and residentes are refused before the body is read.
   if (!workTaskScope(ctxOrErr.roles, false).ok) return errorResponse("forbiddenRole");
 
-  let body: { status?: unknown; assignee_user_id?: unknown };
+  let body: { status?: unknown; assignee_user_id?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   try {
-    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown };
+    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -775,13 +775,39 @@ export async function handlePatchWorkTask(
     assigneeUserId = body.assignee_user_id;
   }
 
+  // #867: scheduling the order (area/window) is a manager act, like assigning: staff gets 403
+  // when any schedule field is present. Types are checked here; completeness and range are the
+  // store's resolveWorkOrderSchedule (400 invalid_window), area existence is unknown_area.
+  let schedule: { areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null } = {};
+  if (body.area_id !== undefined || body.starts_at !== undefined || body.ends_at !== undefined) {
+    if (!workTaskScope(ctxOrErr.roles, true).ok) return errorResponse("forbiddenRole");
+    if (body.area_id !== undefined && body.area_id !== null && typeof body.area_id !== "string") {
+      return Response.json({ error: "invalid_payload", message: "Área inválida." }, { status: 400 });
+    }
+    if (
+      (body.starts_at !== undefined && body.starts_at !== null && typeof body.starts_at !== "string") ||
+      (body.ends_at !== undefined && body.ends_at !== null && typeof body.ends_at !== "string")
+    ) {
+      return Response.json({ error: "invalid_payload", message: "Ventana de la orden inválida." }, { status: 400 });
+    }
+    schedule = {
+      ...(body.area_id !== undefined ? { areaId: body.area_id as string | null } : {}),
+      ...(body.starts_at !== undefined
+        ? { startsAt: body.starts_at === null ? null : new Date(body.starts_at as string) }
+        : {}),
+      ...(body.ends_at !== undefined
+        ? { endsAt: body.ends_at === null ? null : new Date(body.ends_at as string) }
+        : {}),
+    };
+  }
+
   const scope = workTaskScope(ctxOrErr.roles, assigneeUserId !== undefined);
   if (!scope.ok) return errorResponse("forbiddenRole");
 
   const result = await changeWorkTaskStatus(
     ctxOrErr,
     taskId,
-    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}) },
+    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}), ...schedule },
     scope.scope,
   );
   if (!result.ok) {
@@ -799,6 +825,18 @@ export async function handlePatchWorkTask(
         { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
         { status: 400 },
       );
+    }
+    if (result.code === "invalid_window") {
+      return Response.json(
+        {
+          error: "invalid_window",
+          message: "La orden debe tener área y ventana completas, con inicio anterior al fin, o ninguna.",
+        },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "El área común no existe." }, { status: 404 });
     }
     return Response.json(
       { error: "conflict", message: "La tarea cambió mientras se actualizaba. Recargue e intente de nuevo." },
@@ -823,9 +861,9 @@ export async function handleCreateWorkTaskFromPqrs(
 
   if (!workTaskScope(ctxOrErr.roles, true).ok) return errorResponse("forbiddenRole");
 
-  let body: { priority?: unknown };
+  let body: { priority?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   try {
-    body = (await request.json()) as { priority?: unknown };
+    body = (await request.json()) as { priority?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -845,8 +883,27 @@ export async function handleCreateWorkTaskFromPqrs(
     );
   }
 
+  // #867: optional schedule, same type rules as the PATCH route; completeness/range and area
+  // existence are answered by the store (400 invalid_window, 404 unknown_area).
+  if (body.area_id !== undefined && body.area_id !== null && typeof body.area_id !== "string") {
+    return Response.json({ error: "invalid_payload", message: "Área inválida." }, { status: 400 });
+  }
+  if (
+    (body.starts_at !== undefined && body.starts_at !== null && typeof body.starts_at !== "string") ||
+    (body.ends_at !== undefined && body.ends_at !== null && typeof body.ends_at !== "string")
+  ) {
+    return Response.json({ error: "invalid_payload", message: "Ventana de la orden inválida." }, { status: 400 });
+  }
+
   const result = await createTaskFromPqrs(ctxOrErr, pqrsId, {
     priority: body.priority as WorkTaskPriority,
+    ...(body.area_id !== undefined ? { areaId: body.area_id as string | null } : {}),
+    ...(body.starts_at !== undefined
+      ? { startsAt: body.starts_at === null ? null : new Date(body.starts_at as string) }
+      : {}),
+    ...(body.ends_at !== undefined
+      ? { endsAt: body.ends_at === null ? null : new Date(body.ends_at as string) }
+      : {}),
   });
   if (!result.ok) {
     if (result.code === "pqrs_not_found") return pqrsNotFound();
@@ -861,6 +918,18 @@ export async function handleCreateWorkTaskFromPqrs(
         { error: "pqrs_closed", message: "La PQRS está cerrada y no puede generar una tarea nueva." },
         { status: 409 },
       );
+    }
+    if (result.code === "invalid_window") {
+      return Response.json(
+        {
+          error: "invalid_window",
+          message: "La orden debe tener área y ventana completas, con inicio anterior al fin, o ninguna.",
+        },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "El área común no existe." }, { status: 404 });
     }
     return Response.json(
       { error: "conflict", message: "La solicitud cambió mientras se procesaba. Recargue e intente de nuevo." },
