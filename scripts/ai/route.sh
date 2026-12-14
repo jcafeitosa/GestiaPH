@@ -209,17 +209,46 @@ record_usage() {
 }
 
 # Teto de tempo por chamada de lane: sem ele, uma lane pendurada bloqueia o fallback
-# para sempre. `timeout` no Linux/nuvem, `gtimeout` no Mac (coreutils); sem nenhum dos
-# dois, roda sem teto (comportamento anterior) em vez de quebrar.
+# para sempre. `timeout` no Linux/nuvem, `gtimeout` no Mac (coreutils). Sem nenhum dos
+# dois (macOS sem GNU coreutils não tem `timeout`), o teto é imposto por um wrapper
+# python3 — já exigido pelo roteador — que mata o grupo do comando ao vencer o prazo
+# (SIGTERM, SIGKILL após 5 s), com a mesma semântica do GNU timeout. O stdin do comando
+# é herdado intacto (o wrapper não lê stdin), então o heredoc do `python3 -` do NIM e os
+# redirecionamentos de prompt das lanes funcionam igual com ou sem o binário externo.
 with_lane_timeout() {
   local secs="$1"; shift
   local t=""
   t="$(command -v timeout || command -v gtimeout || true)"
   if [[ -n "$t" ]]; then
     "$t" --kill-after=5 "$secs" "$@"
-  else
-    "$@"
+    return $?
   fi
+  python3 -c '
+import os, signal, subprocess, sys
+secs = float(sys.argv[1])
+try:
+    p = subprocess.Popen(sys.argv[2:], start_new_session=True)
+except OSError:
+    sys.exit(127)
+try:
+    sys.exit(p.wait(timeout=secs))
+except subprocess.TimeoutExpired:
+    pass
+try:
+    os.killpg(p.pid, signal.SIGTERM)
+except (ProcessLookupError, PermissionError):
+    pass
+try:
+    p.wait(timeout=5)
+except subprocess.TimeoutExpired:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    p.wait()
+    sys.exit(137)
+sys.exit(124)
+' "$secs" "$@"
 }
 
 run_omp() {
@@ -230,9 +259,11 @@ run_omp() {
 run_nim_direct() {
   # Sem omp (nuvem): chama a API NIM direto com NVIDIA_API_KEY do ambiente.
   # A chave nunca é impressa; erros mostram só a classe da exceção.
-  # Teto total da chamada (timeout do urlopen é por operação, não cobre resposta lenta).
+  # Teto total da chamada (timeout do urlopen é por operação, não cobre resposta lenta):
+  # with_lane_timeout usa timeout/gtimeout ou, sem eles (macOS), o wrapper python3 —
+  # o teto externo vale em qualquer ambiente, nunca um binário `timeout` inexistente.
   local total_s="${ROUTE_NIM_TIMEOUT_S:-120}"
-  timeout --kill-after=5 "$((total_s + 5))" python3 -I - "$1" "$prompt_file" "$2" "${ROUTE_NIM_MAX_TOKENS:-4096}" "$total_s" <<'PY'
+  with_lane_timeout "$((total_s + 5))" python3 -I - "$1" "$prompt_file" "$2" "${ROUTE_NIM_MAX_TOKENS:-4096}" "$total_s" <<'PY'
 import json, os, sys, urllib.error, urllib.request
 model, prompt_path, out_path = sys.argv[1:4]
 max_tokens, timeout_s = int(sys.argv[4]), int(sys.argv[5])
@@ -347,6 +378,50 @@ if [[ "${ROUTE_LIST_MODELS:-0}" == "1" ]]; then
   done
   exit 0
 fi
+
+# Reserva sob lock portável (fcntl, sem flock(1) — ausente no macOS): seleção, tentativa e
+# registro (cooldown/uso) formam uma unidade entre execuções concorrentes no mesmo estado.
+# Um processo Python mantém o flock neste arquivo durante todo o laço; o padrão fcntl do
+# record_failure usa outro arquivo (.lock do cooldown), sem deadlock. O titular observa o
+# pai: se o roteador morrer, o flock é liberado ao sair; no fim, o trap mata e espera o titular.
+route_lock_file="$state/route.lock"
+route_lock_ready="$state/.route.lock-ready.$$"
+route_lock_pid=""
+release_route_lock() {
+  if [[ -n "$route_lock_pid" ]]; then
+    kill "$route_lock_pid" 2>/dev/null || true
+    wait "$route_lock_pid" 2>/dev/null || true
+    route_lock_pid=""
+  fi
+  rm -f "$route_lock_ready"
+}
+acquire_route_lock() {
+  rm -f "$route_lock_ready"
+  python3 - "$route_lock_file" "$route_lock_ready" "$$" >/dev/null <<'PY' &
+import fcntl, os, sys, time
+lock = open(sys.argv[1], "a+")
+fcntl.flock(lock, fcntl.LOCK_EX)
+with open(sys.argv[2], "w"):
+    pass
+parent = int(sys.argv[3])
+while os.getppid() == parent:
+    try:
+        os.kill(parent, 0)
+    except ProcessLookupError:
+        break
+    except PermissionError:
+        pass
+    time.sleep(0.2)
+PY
+  route_lock_pid=$!
+  while [[ ! -e "$route_lock_ready" ]]; do
+    kill -0 "$route_lock_pid" 2>/dev/null || { echo "roteador: titular do lock morreu antes de reservar o estado" >&2; route_lock_pid=""; return 1; }
+    python3 -c 'import time; time.sleep(0.05)'
+  done
+  rm -f "$route_lock_ready"
+}
+acquire_route_lock
+trap 'release_route_lock; rm -rf "$tmp"' EXIT
 
 attempted=""
 chosen=""
