@@ -14,7 +14,7 @@ valid_until: dictamen externo o 2027-06-30 (lo que ocurra primero). Renovado 202
 
 | Uso | Texto es-CO |
 | --- | --- |
-| Headline | Gestión inteligente para tu copropiedad — portería, PQRS con radicado, comunicaciones y cartera. |
+| Headline | Gestión inteligente para su copropiedad — portería, PQRS con radicado, comunicaciones y cartera. |
 | Sub | Herramientas para administradoras y conjuntos en Colombia. Trazabilidad para que su equipo revise plazos y respuestas. |
 | Fiscal | Contabilidad y reportes para su contador. Integración con facturación electrónica vía proveedor tecnológico certificado — según habilitación de su conjunto. |
 | Pagos | Cobro en línea con recaudo trazable. El comprobante de pago no reemplaza la factura electrónica DIAN salvo configuración fiscal del conjunto. |

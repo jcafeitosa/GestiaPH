@@ -84,7 +84,7 @@ Decisión de producto vigente: **CoproIA** / **ConjuntoIA** / **ConjuntAI** (che
 
 **Veredicto:** **sigue viable** para SaaS PH Colombia — mensaje + pacote de dominios intactos. Riesgos: cluster **PH\***, confusión oral con **Gestor PH**, **GESTIA+** si entra LATAM. Antes de lanzar: **SIC**, registro **triplete** el mismo día, identidad visual ≠ SmartPH/PH Fácil.
 
-Tagline ejemplo: *«GestiaPH — gestión inteligente para tu copropiedad»*.
+Tagline ejemplo: *«GestiaPH — gestión inteligente para su copropiedad»* (tratamiento usted, decisión vigente).
 
 ## Verificación **Propiaph** (2026-12-07)
 
