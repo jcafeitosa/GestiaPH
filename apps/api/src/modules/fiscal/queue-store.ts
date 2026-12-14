@@ -1,4 +1,4 @@
-// Persistence of the M13 "a emitir" queue (fiscal_queue_item, migration 0126). The state machine stays in
+// Persistence of the M13 "a emitir" queue (fiscal_queue_item, migration 0128). The state machine stays in
 // providers/queue.ts; this file only loads and saves its result under the tenant's RLS context.
 // A rejection marks the rejected consecutive "anulada" in fiscal_emission_number (store.ts) and records it
 // in the item, so a corrected invoice takes the next number and the old one is never reused (#534).

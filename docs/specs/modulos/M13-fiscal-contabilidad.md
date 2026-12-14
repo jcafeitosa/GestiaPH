@@ -391,11 +391,11 @@ Evidência de código existente (verificada por grep e leitura):
 | Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
 | Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts` | **Não existe**: sem `getMonthClose` nem `MonthCloseSnapshot`; o endpoint responde 501 |
 | Obrigação "Informe exógena DIAN" | `apps/api/src/modules/operations/store.ts:436` | Seed em memória; área `DIAN` |
-| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql`, `0113_fiscal_numbering.sql`, `0126_fiscal_queue_item.sql` | Tabelas de tenant, auth e diretoria (`0003`); numeração DIAN (`fiscal_numbering_range`, `fiscal_emission_number`) e fila fiscal (`fiscal_queue_item`) |
+| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql`, `0113_fiscal_numbering.sql`, `0128_fiscal_queue_item.sql` | Tabelas de tenant, auth e diretoria (`0003`); numeração DIAN (`fiscal_numbering_range`, `fiscal_emission_number`) e fila fiscal (`fiscal_queue_item`) |
 
 Atualização 2026-12-11: o núcleo puro `apps/api/src/modules/fiscal/providers` (port, `manual-dian`, configuração por emissor e fila `a_emitir`) existe nesta branch, sem rotas e sem persistência. Fonte: `docs/fiscal/dian-facturador-gratuito.md`.
 
-Atualização 2026-12-14 (#531/#534): a fila é persistida em `fiscal_queue_item` (migration 0126, FORCE RLS e policy TO `gestiaph_app`) e as rotas HTTP de fila/registro/faturar/evento usam a máquina de estados (`applyQueueEvent`) e as travas de produção (`canMarkBilled`). A rejeição DIAN marca o consecutivo rejeitado como `anulada` em `fiscal_emission_number` com o motivo, então a fatura corrigida toma o próximo número e o antigo nunca é reutilizado (#534).
+Atualização 2026-12-14 (#531/#534): a fila é persistida em `fiscal_queue_item` (migration 0128, FORCE RLS e policy TO `gestiaph_app`) e as rotas HTTP de fila/registro/faturar/evento usam a máquina de estados (`applyQueueEvent`) e as travas de produção (`canMarkBilled`). A rejeição DIAN marca o consecutivo rejeitado como `anulada` em `fiscal_emission_number` com o motivo, então a fatura corrigida toma o próximo número e o antigo nunca é reutilizado (#534).
 
 **Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
 

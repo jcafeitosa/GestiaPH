@@ -63,7 +63,8 @@ const ISO_MS_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{3})Z$/;
 function strictIsoMs(s: string): Date | null {
   const m = ISO_MS_RE.exec(s);
   if (!m) return null;
-  const [, y, mo, d, h, mi, se] = m.map((x) => (x === undefined ? NaN : Number(x)));
+  const groups = m.map((x) => (x === undefined ? NaN : Number(x)));
+  const [, y, mo, d, h, mi, se] = groups as [string, number, number, number, number, number, number];
   if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(h) || !Number.isFinite(mi) || !Number.isFinite(se)) return null;
   if (h > 23 || mi > 59 || se > 59 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
   const probe = new Date(Date.UTC(y, mo - 1, d));

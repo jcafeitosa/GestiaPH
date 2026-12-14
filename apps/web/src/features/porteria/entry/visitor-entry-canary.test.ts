@@ -153,11 +153,15 @@ describe("visitor entry canary", () => {
 				headers: { "content-type": "application/json" },
 			});
 		}) as typeof fetch;
-		(globalThis as { localStorage?: unknown }).localStorage = {
-			getItem: () => "copro-test",
-			setItem() {},
-			removeItem() {},
-		};
+		Object.defineProperty(globalThis, "localStorage", {
+			value: {
+				getItem: () => "copro-test",
+				setItem() {},
+				removeItem() {},
+			},
+			writable: true,
+			configurable: true,
+		});
 		try {
 			const outcome = await submitVisitorEntry(
 				draft,

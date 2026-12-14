@@ -10,11 +10,13 @@ import {
   parseListLimit,
   validateAnnouncementInput,
 } from "./announcement-rules.ts";
+import { parsePreferenceChannel, validatePreferenceInput, PREFERENCE_SOURCE } from "./preference-rules.ts";
 import {
   createAnnouncement,
   listAnnouncementDeliveries,
   listAnnouncements,
   markAnnouncementRead,
+  upsertContactPreference,
 } from "./store.ts";
 
 const MESSAGES: Record<string, { status: number; message: string }> = {
@@ -39,6 +41,15 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
     message: "Esa Idempotency-Key ya se usó con otro aviso.",
   },
   not_found: { status: 404, message: "Ese aviso no existe en este conjunto." },
+  invalid_channel: { status: 422, message: "Canal de contacto no válido." },
+  channel_not_available: { status: 422, message: "Ese canal no está disponible en este conjunto." },
+  invalid_category: { status: 422, message: "Categoría no válida. Usa operativa o comercial." },
+  invalid_opt_in: { status: 422, message: "El campo opt_in debe ser verdadero o falso." },
+  whatsapp_consent_required: {
+    status: 422,
+    message: "Para activar WhatsApp debes aceptar el consentimiento de tratamiento de datos.",
+  },
+  person_not_found: { status: 404, message: "No hay una persona vinculada a tu usuario en este conjunto." },
 };
 
 function fail(code: string): Response {
@@ -113,8 +124,7 @@ export async function handleMarkAnnouncementRead(request: Request, id: string): 
 
 /**
  * GET /v1/communications/announcements/:id/deliveries. Managers only (spec §6: P-ADM, P-COP).
- * Returns READ RECEIPTS (`reads`), not delivery attempts: push/email `delivery_attempt` rows do not
- * exist yet (schema gap), so nothing here proves delivery on any channel.
+ * Returns in-app read receipts (`reads`) and persisted per-channel attempts (`attempts`, `delivery_attempt`).
  */
 export async function handleListAnnouncementDeliveries(request: Request, id: string): Promise<Response> {
   const ctx = await requireTenantContext(request);
@@ -123,5 +133,25 @@ export async function handleListAnnouncementDeliveries(request: Request, id: str
   if (!isAnnouncementId(id)) return fail("not_found");
   const result = await listAnnouncementDeliveries(ctx, id);
   if (!result.ok) return fail(result.error);
-  return Response.json({ reads: result.value });
+  return Response.json(result.value);
+}
+
+/**
+ * PUT /v1/communications/preferences/:channel (US-4, spec §6). Every tenant member manages their own
+ * preference: the person is resolved from the session user, never from the body. Unknown channels are
+ * 422 invalid_channel, unsupported ones (sms) 422 channel_not_available, and a WhatsApp opt-in without
+ * Habeas data consent is 422 whatsapp_consent_required (RN-7).
+ */
+export async function handleUpdateContactPreference(request: Request, channel: string): Promise<Response> {
+  const ctx = await requireTenantContext(request);
+  if (ctx instanceof Response) return ctx;
+  const parsedChannel = parsePreferenceChannel(channel);
+  if (!parsedChannel.ok) return fail(parsedChannel.error);
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const parsed = validatePreferenceInput(parsedChannel.value, body);
+  if (!parsed.ok) return fail(parsed.error);
+  const result = await upsertContactPreference(ctx, parsed.value, PREFERENCE_SOURCE, new Date());
+  if (!result.ok) return fail(result.error);
+  return Response.json({ preference: result.value });
 }
