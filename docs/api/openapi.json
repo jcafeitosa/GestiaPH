@@ -1015,17 +1015,59 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "mockWarning": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "const": "mock",
-                      "type": "string"
+                    "agents": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "agent_id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string"
+                          },
+                          "modules": {
+                            "items": {
+                              "pattern": "^[a-z][a-z_]{1,39}$",
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "status": {
+                            "enum": [
+                              "active",
+                              "suspended",
+                              "revoked"
+                            ],
+                            "type": "string"
+                          },
+                          "tools": {
+                            "items": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[a-z][a-z0-9_.]*$",
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "agent_id",
+                          "status",
+                          "modules",
+                          "tools",
+                          "created_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     }
                   },
                   "required": [
-                    "mockWarning",
-                    "status"
+                    "agents"
                   ],
                   "type": "object"
                 }
@@ -1096,12 +1138,15 @@
             "coproperty": []
           }
         ],
-        "summary": "Placeholder agents listing (not implemented yet)",
+        "summary": "List the agents with a mandate in the coproperty (newest mandate per agent)",
         "tags": [
           "agents"
         ],
         "x-access": "tenant",
-        "x-roles": [],
+        "x-roles": [
+          "admin_ph",
+          "director"
+        ],
         "x-tenant-scoped": true
       }
     },
@@ -16470,6 +16515,303 @@
         "x-roles": [
           "platform_operator"
         ]
+      }
+    },
+    "/v1/gaos/agents": {
+      "get": {
+        "operationId": "getV1GaosAgents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "agents": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "agent_id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string"
+                          },
+                          "modules": {
+                            "items": {
+                              "pattern": "^[a-z][a-z_]{1,39}$",
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "status": {
+                            "enum": [
+                              "active",
+                              "suspended",
+                              "revoked"
+                            ],
+                            "type": "string"
+                          },
+                          "tools": {
+                            "items": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[a-z][a-z0-9_.]*$",
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "agent_id",
+                          "status",
+                          "modules",
+                          "tools",
+                          "created_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "agents"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List the agents with a mandate in the coproperty (newest mandate per agent)",
+        "tags": [
+          "ai"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/gaos/agents/{id}": {
+      "get": {
+        "operationId": "getV1GaosAgentsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "agent": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "agent_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                          "type": "string"
+                        },
+                        "modules": {
+                          "items": {
+                            "pattern": "^[a-z][a-z_]{1,39}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "status": {
+                          "enum": [
+                            "active",
+                            "suspended",
+                            "revoked"
+                          ],
+                          "type": "string"
+                        },
+                        "tools": {
+                          "items": {
+                            "maxLength": 80,
+                            "minLength": 1,
+                            "pattern": "^[a-z][a-z0-9_.]*$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "agent_id",
+                        "status",
+                        "modules",
+                        "tools",
+                        "created_at"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "agent"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read one agent with a mandate in the coproperty (404 when the agent has no mandate here)",
+        "tags": [
+          "ai"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
       }
     },
     "/v1/gaos/approval-requests/{id}/decision": {
@@ -33495,6 +33837,454 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/parcels": {
+      "post": {
+        "operationId": "postV1Parcels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "carrier": {
+                    "anyOf": [
+                      {
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "client_event_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "recipient_unit": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tracking": {
+                    "anyOf": [
+                      {
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "unit_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "recipient_unit"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "client_event_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "received_at": {
+                      "type": "string"
+                    },
+                    "recipient_unit": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "received",
+                        "notified",
+                        "delivered",
+                        "returned"
+                      ],
+                      "type": "string"
+                    },
+                    "tracking": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unit_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "recipient_unit",
+                    "unit_id",
+                    "carrier",
+                    "tracking",
+                    "client_event_id",
+                    "received_at"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Register a parcel received at the gate (portería)",
+        "tags": [
+          "parcels"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "porteria"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/parcels/by-unit": {
+      "get": {
+        "operationId": "getV1ParcelsBy-unit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "carrier": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "client_event_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "copropertyId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "delivered_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "notified_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "received_at": {
+                            "type": "string"
+                          },
+                          "recipient_unit": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "received",
+                              "notified",
+                              "delivered",
+                              "returned"
+                            ],
+                            "type": "string"
+                          },
+                          "tracking": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "unit_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "copropertyId",
+                          "recipient_unit",
+                          "received_at",
+                          "unit_id",
+                          "carrier",
+                          "tracking",
+                          "status",
+                          "notified_at",
+                          "delivered_at",
+                          "client_event_id"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List parcels of a unit (own units only for residents)",
+        "tags": [
+          "parcels"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "porteria",
+          "admin_ph",
+          "staff",
+          "residente",
+          "copropietario"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/parcels/pending": {
       "get": {
         "operationId": "getV1ParcelsPending",
@@ -33614,6 +34404,657 @@
         "x-access": "tenant",
         "x-roles": [
           "porteria",
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/parcels/{id}/deliver": {
+      "patch": {
+        "operationId": "patchV1ParcelsByIdDeliver",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "delivered_to_person": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "proof": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "method": {
+                            "const": "otp",
+                            "type": "string"
+                          },
+                          "otp_code": {
+                            "pattern": "^[0-9]{6}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "otp_code"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "method": {
+                            "const": "signature",
+                            "type": "string"
+                          },
+                          "signature_ref": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "signature_ref"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "delivered_to_person",
+                  "proof"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "client_event_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "received_at": {
+                      "type": "string"
+                    },
+                    "recipient_unit": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "received",
+                        "notified",
+                        "delivered",
+                        "returned"
+                      ],
+                      "type": "string"
+                    },
+                    "tracking": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unit_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "recipient_unit",
+                    "unit_id",
+                    "carrier",
+                    "tracking",
+                    "client_event_id",
+                    "received_at"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Deliver a notified parcel with OTP or signature proof (portería)",
+        "tags": [
+          "parcels"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "porteria"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/parcels/{id}/notify": {
+      "post": {
+        "operationId": "postV1ParcelsByIdNotify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "client_event_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "received_at": {
+                      "type": "string"
+                    },
+                    "recipient_unit": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "received",
+                        "notified",
+                        "delivered",
+                        "returned"
+                      ],
+                      "type": "string"
+                    },
+                    "tracking": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unit_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "recipient_unit",
+                    "unit_id",
+                    "carrier",
+                    "tracking",
+                    "client_event_id",
+                    "received_at"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Notify the resident of a received parcel (portería or admin_ph)",
+        "tags": [
+          "parcels"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "porteria",
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/parcels/{id}/return": {
+      "patch": {
+        "operationId": "patchV1ParcelsByIdReturn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "plazo_vencido",
+                      "rechazo",
+                      "otro"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "client_event_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "received_at": {
+                      "type": "string"
+                    },
+                    "recipient_unit": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "received",
+                        "notified",
+                        "delivered",
+                        "returned"
+                      ],
+                      "type": "string"
+                    },
+                    "tracking": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unit_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "recipient_unit",
+                    "unit_id",
+                    "carrier",
+                    "tracking",
+                    "client_event_id",
+                    "received_at"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Return a notified parcel to the carrier (admin_ph)",
+        "tags": [
+          "parcels"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
           "admin_ph"
         ],
         "x-tenant-scoped": true

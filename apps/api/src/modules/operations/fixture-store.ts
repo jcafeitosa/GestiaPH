@@ -10,6 +10,7 @@ import {
   memberships,
   obligation,
   parcel,
+  parcelEvent,
   pqrs,
   pqrsEvent,
   reservation,
@@ -348,10 +349,14 @@ export async function resetOperationsFixtures(): Promise<void> {
     await tx.execute(sql`ALTER TABLE "convivencia_descargo" DISABLE TRIGGER "convivencia_descargo_append_only"`);
     await tx.execute(sql`ALTER TABLE "convivencia_sanction" DISABLE TRIGGER "convivencia_sanction_append_only"`);
     await tx.execute(sql`ALTER TABLE "convivencia_event" DISABLE TRIGGER "convivencia_event_append_only"`);
+    // parcel_event is append-only (migration 0123) the same way: disable its trigger for the scoped A/B deletes below
+    // and re-enable it before seeding, so fixed client_event_id values in the parcel tests survive a rerun.
+    await tx.execute(sql`ALTER TABLE "parcel_event" DISABLE TRIGGER "parcel_event_append_only"`);
     for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
+    await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_A));
     for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
@@ -363,6 +368,7 @@ export async function resetOperationsFixtures(): Promise<void> {
     await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_B));
 
     await tx.execute(sql`ALTER TABLE "convivencia_descargo" ENABLE TRIGGER "convivencia_descargo_append_only"`);
     await tx.execute(sql`ALTER TABLE "convivencia_sanction" ENABLE TRIGGER "convivencia_sanction_append_only"`);
@@ -372,6 +378,7 @@ export async function resetOperationsFixtures(): Promise<void> {
     await clearSacTicketsOf(tx, DEV_COPROPERTY_B);
 
     await tx.execute(sql`ALTER TABLE "pqrs_event" ENABLE TRIGGER "pqrs_event_immutable"`);
+    await tx.execute(sql`ALTER TABLE "parcel_event" ENABLE TRIGGER "parcel_event_append_only"`);
 
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const [seq, count] of Object.entries(counts)) {

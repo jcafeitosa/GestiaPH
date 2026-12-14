@@ -1,7 +1,7 @@
 ---
-journal_head: 0122
-proximo_slot: 0123
-atualizado_em: 2026-12-13
+journal_head: 0123
+proximo_slot: 0124
+atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
 ---
@@ -38,6 +38,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0120 | porte do #232 | M25 convivencia persistence (caso, consulta, descargo, sanção, evento) | **mergeado** (regra C: 5 policies TO `gestiaph_app`; triggers `convivencia_*_append_only` e `convivencia_sanction_due_process_gate` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`) | — |
 | 0121 | porte do #233 | M33 SAC persistence (sac_ticket, sac_ticket_event, sac_sla_policy, sac_category) | **em turno** (regra C: 3 policies TO `gestiaph_app`; trigger `sac_ticket_event_append_only` e INSERTs de defaults antes do `ENABLE RLS` no SQL hand-written; grants mínimos TO `gestiaph_app`; policies `sac_sla_policy_tenant_isolation`/`sac_category_tenant_isolation` com defaults NULL de plataforma visíveis ao tenant) | — |
 | 0122 | porte do #625 | auth_jwks (tabela `jwks` do plugin jwt do Better Auth) | **em turno** (regra C: sem policy nova — RLS on sem policy e sem grant a `gestiaph_app`, mesmo modelo de 0015; snapshot 0122 derivado do 0121 sem declarar `jwks`, precedente das tabelas better-auth fora do `schema.ts`) | — |
+| 0123 | porte do #220 | M4 parcel persistence (custody nas colunas de `parcel`, `parcel_event` append-only) | **em turno** (regra C: policy `parcel_event_tenant_isolation` TO `gestiaph_app`; triggers `parcel_status_transition_guard` e `parcel_event_append_only` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`: INSERT em `parcel`/`parcel_event` e UPDATE só nas colunas de custody; snapshot encadeado no 0122) | — |
 | — | demais PRs com migration (pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
@@ -108,3 +109,44 @@ COMMIT;
 ```
 
 Na reversão do PR, também saem a entrada `idx 118` do `_journal.json`, o snapshot `0118_snapshot.json` e a linha `0118` desta fila.
+
+## Reversão da 0123 (M4 parcel persistence)
+
+Descarta as colunas/constraints de custody somadas a `parcel` e a tabela
+`parcel_event` inteira. Só execute depois de confirmar que não há produção
+usando o módulo. Rode como `gestiaph_owner`, dono das tabelas, numa
+transação. Não há arquivo `down`; o SQL fica aqui:
+
+```sql
+BEGIN;
+DROP TABLE IF EXISTS "parcel_event" CASCADE;
+DROP FUNCTION IF EXISTS "parcel_status_transition_guard"();
+DROP FUNCTION IF EXISTS "parcel_event_append_only"();
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_unit_fk";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_client_event_unique";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_status_check";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_delivery_proof_method_check";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_delivered_proof_check";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_signature_ref_check";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_otp_pair_check";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_otp_required_check";
+ALTER TABLE "parcel" DROP CONSTRAINT IF EXISTS "parcel_otp_attempts_check";
+DROP INDEX IF EXISTS "parcel_unit_status_idx";
+DROP INDEX IF EXISTS "parcel_status_received_idx";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "unit_id";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "carrier";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "tracking";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "status";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "notified_at";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "delivered_at";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "delivered_to_person";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "delivery_proof_method";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "signature_ref";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "otp_hash";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "otp_expires_at";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "otp_attempts";
+ALTER TABLE "parcel" DROP COLUMN IF EXISTS "client_event_id";
+COMMIT;
+```
+
+Na reversão do PR, também saem a entrada `idx 123` do `_journal.json`, o snapshot `0123_snapshot.json` e a linha `0123` desta fila (`journal_head` volta para o head anterior).

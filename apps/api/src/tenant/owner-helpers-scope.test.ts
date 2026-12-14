@@ -27,6 +27,7 @@ const ALLOWED = new Set([
   "db/seed/modules/pqrs.ts",
   "db/seed/modules/cartera-porteria.ts",
   "db/seed/modules/agent-os.ts",
+  "db/seed/modules/parcel.ts",
   "modules/agent-os/test-fixtures.ts",
   "modules/operations/convivencia-fixtures.ts",
   "modules/operations/fixture-store.ts",

@@ -1,20 +1,19 @@
 // Pure view-model for the agents pages. No React or router imports, so it is unit-testable with bun test.
-import { AGENTES_DATA_IS_MOCK } from "./api.ts";
-import type { AgentDetail, AgentOrigin, AgentSummary } from "./types.ts";
+import type { AgentDetail, AgentSummary } from "./types.ts";
 
-/** Sub-pages filter by these origins; the platform origin is only visible in the full list. */
-export type ListOrigin = Exclude<AgentOrigin, "plataforma">;
+/** Sub-pages of the directory. */
+export type ListOrigin = "personalizado" | "modelo";
 
-/** Single source for the example-data notice. Every page that can show agent data reads this. */
-export function showExampleDataNotice(): boolean {
-  return AGENTES_DATA_IS_MOCK;
-}
-
+/**
+ * Sub-page semantics against the real backend: every agent the directory exposes carries a mandate created by
+ * this copropiedad's administration, so "personalizado" is the full list. The backend exposes no agent template
+ * catalog, so "modelo" is truthfully empty until one exists.
+ */
 export function filterAgentsByOrigin(
   rows: readonly AgentSummary[],
   origin?: ListOrigin,
 ): AgentSummary[] {
-  return origin ? rows.filter((agent) => agent.origin === origin) : [...rows];
+  return origin === "modelo" ? [] : [...rows];
 }
 
 export type ListQuery = {

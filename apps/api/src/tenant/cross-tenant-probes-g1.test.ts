@@ -1,5 +1,5 @@
 // G-TENANT criterion 5, group g1: A→B probes for camera, common_area, memberships, obligation, oncall_contact,
-// oncall_contact_audit, parcel and person. defineProbeSuite (cross-tenant-probe.ts) seeds one row per coproperty through
+// oncall_contact_audit, parcel, parcel_event and person. defineProbeSuite (cross-tenant-probe.ts) seeds one row per coproperty through
 // the owner, then asserts under tenant A: no read of B's row, an INSERT with B's coproperty_id is refused, and UPDATE or
 // DELETE of B's row change 0 rows (or hit the 42501 grant error where the app role has no such privilege).
 //
@@ -20,6 +20,7 @@ import {
   oncallContact,
   oncallContactAudit,
   parcel,
+  parcelEvent,
   persons,
   user,
 } from "../db/schema.ts";
@@ -239,6 +240,36 @@ export const PROBES: Probe[] = [
     },
   },
   {
+    // Append-only custody history (migration 0123): parcel_event has no FK to parcel (schema.ts), so the row needs
+    // no parent. gestiaph_app holds SELECT and INSERT only, so the UPDATE/DELETE probes hit the 42501 grant refusal.
+    // Cleanup disables the append-only trigger for the scoped delete, like fixture-store resetOperationsFixtures.
+    table: "parcel_event",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const parcelId = `g1-pev-${randomUUID().slice(0, 8)}`;
+      await tx.insert(parcelEvent).values({
+        copropertyId: co,
+        parcelId,
+        fromStatus: null,
+        toStatus: "received",
+        actorUserId: "g1-cross",
+        clientEventId: randomUUID(),
+        reason: null,
+      });
+      return sql`parcel_id = ${parcelId}`;
+    },
+    mutate: sql`to_status = 'delivered'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`alter table "parcel_event" disable trigger "parcel_event_append_only"`);
+      try {
+        await tx.execute(sql`delete from parcel_event where parcel_id like 'g1-pev-%'`);
+      } finally {
+        await tx.execute(sql`alter table "parcel_event" enable trigger "parcel_event_append_only"`);
+      }
+    },
+  },
+  {
     table: "person",
     parents: async () => {},
     seedManagementCompany: () => DEV_MC,
@@ -274,6 +305,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5 (g1): tenant A never reads, writes or mov
       "oncall_contact",
       "oncall_contact_audit",
       "parcel",
+      "parcel_event",
       "person",
     ],
   });

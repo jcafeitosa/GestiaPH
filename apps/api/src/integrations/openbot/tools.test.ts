@@ -407,7 +407,7 @@ describe.skipIf(!DB_TESTS)("OpenBot PQRS tools (DB)", () => {
     expect(res.status).toBe(401);
   });
 
-  test("GET /v1/agents with a valid tenant answers 200 with the mockWarning body", async () => {
+  test("GET /v1/agents with a valid tenant answers 200 with the real agents list", async () => {
     const res = await getApp().handle(
       new Request("http://localhost/v1/agents", {
         headers: {
@@ -418,7 +418,7 @@ describe.skipIf(!DB_TESTS)("OpenBot PQRS tools (DB)", () => {
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(typeof body["mockWarning"]).toBe("string");
-    expect(body["status"]).toBe("mock");
+    expect(Array.isArray(body["agents"])).toBe(true);
+    expect(body).not.toHaveProperty("mockWarning");
   });
 });
