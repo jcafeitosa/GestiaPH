@@ -132,23 +132,40 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
     expect((await call("/v1/platform/finance/mrr?period=2031-13", financeId)).status).toBe(400);
   });
 
-  test("a credit note needs a reason, is written once per invoice, and leaves the invoice unchanged", async () => {
+  test("credit notes are partial and several per invoice, capped at the total, and leave the invoice unchanged", async () => {
     const list = (await (await call(`/v1/platform/finance/invoices?period=${PERIOD}`, financeId)).json()) as { invoices: { id: string; total_cents: number }[] };
     const invoice = list.invoices[0]!;
     expect((await call("/v1/platform/finance/credit-notes", financeId, { method: "POST", body: { invoice_id: invoice.id, reason: "corta" }, key: `cn-${RUN}-000001` })).status).toBe(422);
     const first = await call("/v1/platform/finance/credit-notes", financeId, {
       method: "POST",
-      body: { invoice_id: invoice.id, reason: "error de facturación en el plan" },
+      body: { invoice_id: invoice.id, reason: "error de facturación en el plan", amount_cents: 1_000 },
       key: `cn-${RUN}-000002`,
     });
     expect(first.status).toBe(201);
-    const again = await call("/v1/platform/finance/credit-notes", financeId, {
+    // A second note for the same invoice is allowed now (#400), but not above what is left.
+    const above = await call("/v1/platform/finance/credit-notes", financeId, {
       method: "POST",
-      body: { invoice_id: invoice.id, reason: "segunda nota para la misma fatura" },
+      body: { invoice_id: invoice.id, reason: "segunda nota para la misma fatura", amount_cents: invoice.total_cents },
       key: `cn-${RUN}-000003`,
     });
+    expect(above.status).toBe(422);
+    expect(await above.json()).toMatchObject({ error: "credit_exceeds_invoice" });
+    const second = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "segunda nota para la misma fatura", amount_cents: invoice.total_cents - 1_000 },
+      key: `cn-${RUN}-000004`,
+    });
+    expect(second.status).toBe(201);
+    const again = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "tercera nota para la misma fatura", amount_cents: 1 },
+      key: `cn-${RUN}-000005`,
+    });
     expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ error: "already_credited" });
     const mrr = (await (await call(`/v1/platform/finance/mrr?period=${PERIOD}`, financeId)).json()) as { breakdown: { credited_cents: number }[] };
+    // Two notes of one invoice must sum once, not repeat the invoice total per note.
     expect(mrr.breakdown.some((b) => b.credited_cents === invoice.total_cents)).toBe(true);
+    expect(mrr.breakdown.every((b) => b.credited_cents <= invoice.total_cents)).toBe(true);
   });
 });

@@ -2088,6 +2088,113 @@ export const pollBallot = pgTable(
   ],
 ).enableRLS();
 
+// M10 Asambleas (spec docs/specs/modulos/M10-asambleas.md §5). Slice M10-1: assembly, agenda item and the
+// vote identity. D-3 (CEO 2026-12-10): the vote belongs to the unit, so uniqueness is (item, unit), never
+// (item, person): two owners of one unit cannot vote twice. person_id is the actor for the trail only.
+// The remaining M10 tables (attendance, quorum check, result) land with their own slices.
+export const assembly = pgTable(
+  "assembly",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    type: text("type").notNull(),
+    modality: text("modality").notNull(),
+    status: text("status").notNull().default("scheduled"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    convenedAt: timestamp("convened_at", { withTimezone: true }).notNull(),
+    // User ids carry no FK, same as approval_vote: the trail outlives accounts and dev-auth users are not rows of "user".
+    createdByUserId: text("created_by_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // Parent key of the composite FKs in item and vote (one coproperty cannot reference another's assembly).
+    unique("assembly_coproperty_id_id_unique").on(t.copropertyId, t.id),
+    index("assembly_coproperty_scheduled_idx").on(t.copropertyId, t.scheduledAt),
+    check("assembly_type_check", sql`${t.type} in ('ordinaria', 'extraordinaria')`),
+    check("assembly_modality_check", sql`${t.modality} in ('presencial', 'virtual', 'hibrida')`),
+    check(
+      "assembly_status_check",
+      sql`${t.status} in ('scheduled', 'live', 'quorum_check', 'suspended', 'voting', 'closed', 'acta_pending', 'completed')`,
+    ),
+    check("assembly_schedule_check", sql`${t.scheduledAt} >= ${t.convenedAt}`),
+    copropertyIsolation("assembly_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const assemblyItem = pgTable(
+  "assembly_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    assemblyId: uuid("assembly_id").notNull(),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    voteType: text("vote_type").notNull(),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("assembly_item_coproperty_id_id_unique").on(t.copropertyId, t.id),
+    unique("assembly_item_position_unique").on(t.assemblyId, t.position),
+    index("assembly_item_assembly_idx").on(t.copropertyId, t.assemblyId),
+    check("assembly_item_position_check", sql`${t.position} >= 1`),
+    check("assembly_item_title_check", sql`char_length(btrim(${t.title})) between 1 and 500`),
+    check("assembly_item_vote_type_check", sql`${t.voteType} in ('simple', 'calificada', 'uninominal', 'lista')`),
+    check("assembly_item_status_check", sql`${t.status} in ('pending', 'open', 'closed')`),
+    foreignKey({
+      name: "assembly_item_assembly_fk",
+      columns: [t.copropertyId, t.assemblyId],
+      foreignColumns: [assembly.copropertyId, assembly.id],
+    }).onDelete("cascade"),
+    copropertyIsolation("assembly_item_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const assemblyVote = pgTable(
+  "assembly_vote",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    assemblyItemId: uuid("assembly_item_id").notNull(),
+    unitId: uuid("unit_id").notNull(),
+    personId: uuid("person_id").notNull(),
+    choice: text("choice").notNull(),
+    /** Snapshot at cast time (RN-12): a later M1 coefficient change never rewrites this vote. */
+    coefficient: numeric("coefficient", { precision: 10, scale: 6 }).notNull(),
+    coefficientVersionId: uuid("coefficient_version_id").notNull(),
+    castAt: timestamp("cast_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // RN-11 / D-3: one vote per (item, unit). The person is the actor, not the identity of the vote.
+    // The tenant key leads, so the uniqueness is scoped by coproperty like every FK of the table.
+    unique("assembly_vote_item_unit_unique").on(t.copropertyId, t.assemblyItemId, t.unitId),
+    index("assembly_vote_item_idx").on(t.copropertyId, t.assemblyItemId),
+    check("assembly_vote_choice_check", sql`${t.choice} in ('yes', 'no', 'abstain', 'blank')`),
+    check("assembly_vote_coefficient_check", sql`${t.coefficient} > 0 and ${t.coefficient} <= 1`),
+    foreignKey({
+      name: "assembly_vote_item_fk",
+      columns: [t.copropertyId, t.assemblyItemId],
+      foreignColumns: [assemblyItem.copropertyId, assemblyItem.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "assembly_vote_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "assembly_vote_person_fk",
+      columns: [t.personId, t.copropertyId],
+      foreignColumns: [persons.id, persons.copropertyId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "assembly_vote_coefficient_version_fk",
+      columns: [t.coefficientVersionId, t.copropertyId],
+      foreignColumns: [coefficientVersions.id, coefficientVersions.copropertyId],
+    }).onDelete("restrict"),
+    copropertyIsolation("assembly_vote_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M52 staff core: teams and role catalog per coproperty.
 // CEO decision 2026-12-10 (revocable): only employment = 'direct'; no agent, no management_company.
 // The document number is encrypted (document_ciphertext, AES-256-GCM, see security/field-crypto.ts); the plaintext is never stored.

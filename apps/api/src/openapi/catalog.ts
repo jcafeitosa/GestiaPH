@@ -269,7 +269,7 @@ import {
 } from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
 import { approvalVoteRequestSchema, approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
-import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
+import { monthCloseQuerySchema, monthCloseSchema } from "@gestiaph/contracts/finance";
 import {
   callTokenBodySchema,
   callTokenSchema,
@@ -796,9 +796,10 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "finance",
     summary: "Read the month-close checklist for a period",
     roles: [...COUNCIL_SHELL_ROLES, ...FISCAL_OVERSIGHT_ROLES, Role.ADMIN_PH, Role.DIRECTOR],
-    // The handler always answers 501 not_implemented (no persisted close yet). Documented as the only response.
-    response: monthCloseNotImplementedSchema,
-    successStatus: 501,
+    query: monthCloseQuerySchema,
+    // #402: the real checklist (200). A missing/malformed period answers 422 invalid_period.
+    response: monthCloseSchema,
+    successStatus: 200,
   },
   "GET /v1/obligations": {
     access: "tenant",

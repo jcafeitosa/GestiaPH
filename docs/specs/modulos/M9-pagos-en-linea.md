@@ -116,7 +116,7 @@ Reglas:
 - **RN-8** Titular del cobro (específico CO): NIT de la copropiedad en producción v1 (Judge D1, `docs/programa/judge-avaliacao-decisoes.md:38-62`), GestiaPH como plataforma técnica y no como agregador de fondos. Conflicto con conta administradora: `D-2`.
 - **RN-9** El comprobante de pago Wompi no es factura electrónica. Reversos con factura DIAN emitida requieren nota crédito (ADR-002:24; `docs/programa/debates/debate-cfo.md:66-73`). Tratamiento fiscal: `[PENDENTE-ASESOR]` y CFO.
 - **RN-10** Retención de registros de pagos, reversos y reembolsos: `[PENDENTE-ASESOR]` (Q-4). Responsabilidad por chargeback y reembolso: `[PENDENTE-ASESOR]` (Q-5).
-- **RN-11** Orden de aplicación de abonos a cargos: no se resuelve aquí. Depende de la decisión D-1 de M8 (`docs/specs/modulos/M8-cartera.md`). Conflicto con `docs/product/modulo-pagos-residente.md:82` (mora → vigente → extraordinaria).
+- **RN-11** Orden de aplicación de abonos a cargos: una sola regla, la D-1 de M8 (`docs/specs/modulos/M8-cartera.md`): solo el cargo indicado explícitamente (`charge_id`), sin imputación automática por antigüedad ni prioridad ([DECIDIDO-CEO 2026-12-11, revogável]); la parte contable/legal sigue pendiente del contador. `docs/product/modulo-pagos-residente.md:82` (mora → vigente → extraordinaria) queda como propuesta no adoptada.
 - **RN-12** Frescura del evento: el webhook no valida `timestamp` contra reloj (`apps/api/src/wompi/webhook.ts:44-59`). Umbral de tolerancia: `[PENDENTE-ASESOR]` / CTO (Q-8); no se fija número sin fuente.
 
 ## 5. Modelo de datos
@@ -265,7 +265,7 @@ Evidencia (`real` o `parcial` con path:line):
 - `apps/api/src/db/schema.ts`: `wompi_webhook_events` (`:355`) guarda eventos; no hay tabla de PaymentIntent ni de ledger de pagos.
 - `apps/api/db/migrations`: `0000`–`0018`; ninguna migración crea PaymentIntent ni ledger.
 - `packages/contracts/src/finance.ts:3`: solo `monthCloseSchema`; sin contrato de pagos.
-- `apps/api/src/modules/finance/handlers.ts`: `handleMonthClose` responde 501 `not_implemented` tras validar rol; sin fixture.
+- `apps/api/src/modules/finance/handlers.ts`: `handleMonthClose` responde 200 com checklist real do período (#402): `wompi_matched` derivado de `payment_intents`; `bank_reconciled`/`ledger_closed` falsos até persistir essas fontes; período inválido 422. Testes: `month-close.test.ts` (puro) e `month-close-db.test.ts` (Postgres).
 - Conciliación Wompi (`wompi_matched`): sin implementación; no hay fixture en `apps/api/src/modules/domain/dev-fixtures.ts`.
 - `apps/api/src/integrations/openbot/tools.ts:33-37`: **stub** `delinquent_units: 0`.
 

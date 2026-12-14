@@ -7,6 +7,7 @@
  */
 import { sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
+import { sqlStateOf } from "../../db/pg-errors.ts";
 import { runAsPlatformRole } from "./guard.ts";
 
 /** Plan prices in whole pesos (COP). Stored as cents (x100). Placeholder list until the commercial catalog exists. */
@@ -21,7 +22,7 @@ const MAX_LIMIT = 100;
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISSUE_FIELDS = ["account_id", "period"] as const;
-const CREDIT_FIELDS = ["invoice_id", "reason"] as const;
+const CREDIT_FIELDS = ["invoice_id", "reason", "amount_cents"] as const;
 const REASON_MIN = 10;
 const REASON_MAX = 500;
 
@@ -176,8 +177,11 @@ export function handleListInvoices(request: Request): Promise<Response> {
 }
 
 /**
- * POST /v1/platform/finance/credit-notes {invoice_id, reason}. Full credit of the invoice total (RN-1: the invoice
- * itself is never changed). One credit note per invoice. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Double approval: the spec's second approver is not built in this PR; one finance approver issues it for now.
+ * POST /v1/platform/finance/credit-notes {invoice_id, reason, amount_cents?}. A credit note never changes the
+ * invoice itself (RN-1). Partial notes are allowed: several notes per invoice, their sum capped at the invoice
+ * total by the `platform_credit_note_total_guard` trigger (#400). Omitted amount = the whole remaining balance.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Double approval: the spec's second approver is not built in
+ * this PR; one finance approver issues it for now.
  */
 export function handleCreditNote(request: Request): Promise<Response> {
   return runAsPlatformRole(request, [Role.PLATFORM_FINANCE], async (tx, operator) => {
@@ -194,14 +198,18 @@ export function handleCreditNote(request: Request): Promise<Response> {
     if (reason.length < REASON_MIN || reason.length > REASON_MAX) {
       return err("invalid_reason", `reason debe tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`, 422);
     }
+    const requested = body.amount_cents;
+    if (requested !== undefined && (typeof requested !== "number" || !Number.isInteger(requested) || requested <= 0)) {
+      return err("invalid_amount", "amount_cents debe ser un entero positivo.", 422);
+    }
 
     const replay = (await tx.execute(sql`
       select invoice_id, amount_cents from platform_credit_note where idempotency_key = ${key}
-    `)) as unknown as { invoice_id: string }[];
+    `)) as unknown as { invoice_id: string; amount_cents: number }[];
     if (replay.length > 0) {
       const [previous] = replay;
       if (previous?.invoice_id !== invoiceId) return err("idempotency_conflict", "La Idempotency-Key ya se usó con otra nota.", 409);
-      return Response.json({ credit_note: { invoice_id: invoiceId }, replayed: true });
+      return Response.json({ credit_note: { invoice_id: invoiceId, amount_cents: previous.amount_cents }, replayed: true });
     }
 
     const invoices = (await tx.execute(sql`
@@ -210,15 +218,30 @@ export function handleCreditNote(request: Request): Promise<Response> {
     const [invoice] = invoices;
     if (!invoice) return err("not_found", "Fatura no encontrada.", 404);
 
-    const existing = (await tx.execute(sql`select id from platform_credit_note where invoice_id = ${invoiceId}`)) as unknown as unknown[];
-    if (existing.length > 0) return err("already_credited", "Esa fatura ya tiene nota de crédito.", 409);
+    const existing = (await tx.execute(sql`
+      select coalesce(sum(amount_cents), 0)::int as credited from platform_credit_note where invoice_id = ${invoiceId}
+    `)) as unknown as { credited: number }[];
+    const remaining = invoice.total_cents - (existing[0]?.credited ?? 0);
+    if (remaining <= 0) return err("already_credited", "Esa fatura ya está acreditada por completo.", 409);
+    const amount = requested ?? remaining;
+    if (amount > remaining) {
+      return err("credit_exceeds_invoice", "La nota supera el saldo acreditable de la fatura.", 422);
+    }
 
-    await tx.execute(sql`
-      insert into platform_credit_note (invoice_id, amount_cents, reason, idempotency_key, issued_by)
-      values (${invoiceId}, ${invoice.total_cents}, ${reason}, ${key}, ${operator.userId})
-    `);
+    try {
+      await tx.execute(sql`
+        insert into platform_credit_note (invoice_id, amount_cents, reason, idempotency_key, issued_by)
+        values (${invoiceId}, ${amount}, ${reason}, ${key}, ${operator.userId})
+      `);
+    } catch (error) {
+      // The trigger serializes concurrent notes: the loser exceeds the total (23514) or repeats the key (23505).
+      const state = sqlStateOf(error);
+      if (state === "23514") return err("credit_exceeds_invoice", "La nota supera el saldo acreditable de la fatura.", 422);
+      if (state === "23505") return err("idempotency_conflict", "La Idempotency-Key ya se usó con otra nota.", 409);
+      throw error;
+    }
     return Response.json(
-      { credit_note: { invoice_id: invoiceId, amount_cents: invoice.total_cents }, replayed: false },
+      { credit_note: { invoice_id: invoiceId, amount_cents: amount }, replayed: false },
       { status: 201 },
     );
   });
@@ -236,9 +259,15 @@ export function handleMrr(request: Request): Promise<Response> {
       select i.country_code, i.plan_code,
              count(*)::int as invoices,
              coalesce(sum(i.total_cents), 0)::bigint as total_cents,
-             coalesce(sum(c.amount_cents), 0)::bigint as credited_cents
+             coalesce(sum(c.credited_cents), 0)::bigint as credited_cents
       from platform_invoice i
-      left join platform_credit_note c on c.invoice_id = i.id
+      -- One invoice may have several partial credit notes (#400): aggregate them first, or the join would
+      -- repeat the invoice total once per note.
+      left join (
+        select invoice_id, sum(amount_cents)::bigint as credited_cents
+        from platform_credit_note
+        group by invoice_id
+      ) c on c.invoice_id = i.id
       where i.period = ${period}
       group by i.country_code, i.plan_code
       order by i.country_code, i.plan_code

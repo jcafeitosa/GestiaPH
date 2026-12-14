@@ -11,6 +11,7 @@ import { db } from "../client.ts";
 import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
 import { seedAgentOs } from "./modules/agent-os.ts";
 import { seedAi } from "./modules/ai.ts";
+import { seedAssembly } from "./modules/assembly.ts";
 import { seedAttendance } from "./modules/attendance.ts";
 import { seedCarteraPorteria } from "./modules/cartera-porteria.ts";
 import { seedCommunications } from "./modules/communications.ts";
@@ -54,6 +55,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "proveedores", run: ({ users }) => seedProveedores(users) },
 	{ name: "spatial", run: () => seedSpatial() },
 	{ name: "polls", run: () => seedPolls() },
+	{ name: "assembly", run: () => seedAssembly() },
 	{ name: "patrimonio", run: ({ users }) => seedPatrimonio(users) },
 	{ name: "seguros", run: ({ users }) => seedSeguros(users) },
 	{ name: "fiscal", run: () => seedFiscal() },

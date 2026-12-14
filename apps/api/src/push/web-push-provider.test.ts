@@ -48,7 +48,7 @@ describe("WebPushProvider", () => {
     const provider = new WebPushProvider(config, fn);
     await provider.send(sub, { title: "t", body: "b", priority: "high" });
     await provider.send(sub, { title: "t", body: "b" });
-    const urgencyOf = (i: number) => (calls[i]?.[2] as { urgency?: string }).urgency;
+    const urgencyOf = (i: number) => (calls[i]?.[2] as { urgency?: string } | undefined)?.urgency;
     expect(urgencyOf(0)).toBe("high");
     expect(urgencyOf(1)).toBe("normal");
   });
