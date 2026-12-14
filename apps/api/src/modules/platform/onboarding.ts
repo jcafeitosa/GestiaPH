@@ -33,13 +33,44 @@ const WIRED_STEPS: readonly StepCode[] = ["account_linked", "tenant_created"];
 
 type StepOutcome = { ok: true } | { ok: false; code: string };
 
-/** SQLSTATE of the function's raise -> step error code. Anything else is a bug or an outage and rethrows (500). */
+/**
+ * SQLSTATE of the function's raise -> step error code. Anything else is a bug or an outage and rethrows (500).
+ * #682: 42501 also covers RLS denials, not only the function's own role raise, so a 42501 carrying the role message is
+ * pinned to platform_role_required by message, not by SQLSTATE alone.
+ */
 export const TENANT_SHELL_ERRORS: Record<string, string> = {
   "42501": "platform_role_required",
   P0002: "account_not_found",
   "22023": "legal_name_invalid",
   GP001: "account_kind_unsupported",
 };
+
+/** Role-gate message of platform_create_tenant_shell (migration 0104): pins 42501 to platform_role_required. */
+const ROLE_GATE_MESSAGE = "platform_operator role required";
+
+/** Message of err or its first cause that has one (drizzle wraps the driver error). */
+function errorMessageOf(err: unknown): string {
+  let cur: unknown = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    const e = cur as { message?: unknown; cause?: unknown };
+    if (typeof e.message === "string" && e.message.length > 0) return e.message;
+    cur = e.cause;
+  }
+  return "";
+}
+
+/**
+ * Maps an error raised by platform_create_tenant_shell to a step error code, or undefined when it must rethrow (500).
+ * #682: 42501 is ambiguous between the function's role raise and an RLS denial, so the message separates them;
+ * 22023 (name validation) stays mapped to legal_name_invalid; unmapped SQLSTATEs return undefined.
+ */
+export function tenantShellErrorCode(error: unknown): string | undefined {
+  const state = sqlStateOf(error);
+  if (state === "42501") {
+    return errorMessageOf(error).includes(ROLE_GATE_MESSAGE) ? TENANT_SHELL_ERRORS["42501"] : undefined;
+  }
+  return state ? TENANT_SHELL_ERRORS[state] : undefined;
+}
 
 /**
  * tenant_created: creates the management_companies shell through platform_create_tenant_shell (SECURITY DEFINER,
@@ -74,7 +105,7 @@ export async function runTenantCreated(tx: DbTx, accountId: string): Promise<Ste
       await savepoint.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${name})`);
     });
   } catch (error) {
-    const code = TENANT_SHELL_ERRORS[sqlStateOf(error) ?? ""];
+    const code = tenantShellErrorCode(error);
     if (code) return { ok: false, code };
     throw error;
   }

@@ -1,11 +1,21 @@
 // M69 agenda against Postgres: RLS per coproperty, owners-only visibility, RSVP ownership and locking.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
 import { intranetEvent, intranetEventRsvp } from "../../db/schema.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../../tenant/dev-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA, DEV_USER_ZETA } from "../../tenant/dev-store.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { createEvent, EventInvalidTimesError, EventLockedError, listEventsForReader, updateEvent, upsertRsvp } from "./events-service.ts";
+import { encodeCursor } from "./cursor.ts";
+import {
+  createEvent,
+  EventInvalidTimesError,
+  EventLockedError,
+  InvalidCursorError,
+  listEventsForReader,
+  updateEvent,
+  upsertRsvp,
+} from "./events-service.ts";
 import type { EventInput } from "./events-validate.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -18,6 +28,7 @@ const ctxFor = (copropertyId: string, roles: TenantContext["roles"] = [Role.ADMI
 const ctxA = ctxFor(DEV_COPROPERTY_A);
 const ctxB = ctxFor(DEV_COPROPERTY_B);
 const residentA = ctxFor(DEV_COPROPERTY_A, [Role.RESIDENTE], "resident-user-1");
+const residentB = ctxFor(DEV_COPROPERTY_A, [Role.RESIDENTE], "resident-user-2");
 const future = (h: number) => new Date(Date.now() + h * 3600_000);
 const base = (startH: number, extra: Partial<EventInput> = {}): EventInput => ({
   title: `Evento ${startH}`,
@@ -109,5 +120,91 @@ describe.skipIf(!DB_TESTS)("M69 agenda (Postgres, RLS)", () => {
     expect(await updateEvent(ctxB, ev.id, { title: "Hackeo" })).toBeNull();
     const still = await ownerTx(DEV_COPROPERTY_A, (tx) => tx.select().from(intranetEvent));
     expect(still[0]?.title).toBe("Evento 5");
+  });
+
+  test("#661: ICS of an owners-only event is 404 for a resident", async () => {
+    const ownersOnly = await createEvent(ctxA, base(5, { audience: "owners", title: "Solo propietarios" }));
+    const app = createApp();
+    const icsAs = (user: string) =>
+      app.handle(
+        new Request(`http://localhost/v1/intranet/events/${ownersOnly.id}/ics`, {
+          method: "GET",
+          headers: { "x-coproperty-id": DEV_COPROPERTY_A, "x-dev-user-id": user },
+        }),
+      );
+    // DEV_USER_ZETA is the dev-store residente of A; DEV_USER_ALPHA is admin_ph of A.
+    expect((await icsAs(DEV_USER_ZETA)).status).toBe(404);
+    const asAdmin = await icsAs(DEV_USER_ALPHA);
+    expect(asAdmin.status).toBe(200);
+    expect(await asAdmin.text()).toContain("SUMMARY:Solo propietarios");
+  });
+
+  test("#662: one user's RSVP change does not alter another user's row", async () => {
+    const ev = await createEvent(ctxA, base(5));
+    await upsertRsvp(residentA, ev.id, "going", false);
+    await upsertRsvp(residentB, ev.id, "going", false);
+    await upsertRsvp(residentA, ev.id, "not_going", false);
+    const rows = await ownerTx(DEV_COPROPERTY_A, (tx) => tx.select().from(intranetEventRsvp));
+    const byUser = new Map(rows.map((r) => [r.userId, r.response]));
+    expect(rows).toHaveLength(2);
+    expect(byUser.get("resident-user-1")).toBe("not_going");
+    expect(byUser.get("resident-user-2")).toBe("going");
+  });
+
+  test("#664: the composite (event_id, coproperty_id) FK rejects an RSVP pointing at another coproperty's event", async () => {
+    const ev = await createEvent(ctxA, base(5));
+    await expect(
+      ownerTx(DEV_COPROPERTY_B, (tx) =>
+        tx.insert(intranetEventRsvp).values({ copropertyId: DEV_COPROPERTY_B, eventId: ev.id, userId: "resident-user-1", response: "going" }),
+      ),
+    ).rejects.toThrow(/intranet_event_rsvp_event_coproperty_fk|foreign key/i);
+    const inB = await ownerTx(DEV_COPROPERTY_B, (tx) => tx.select().from(intranetEventRsvp));
+    expect(inB).toEqual([]);
+  });
+
+  test("#663: an invalid cursor (malformed, impossible date, bad id) is refused as InvalidCursorError", async () => {
+    const someId = crypto.randomUUID();
+    const iso = future(5).toISOString();
+    for (const cursor of [
+      "not-a-cursor!!!",
+      encodeCursor([1, 2, 3]),
+      encodeCursor(["2027-02-31T10:00:00.000Z", someId]),
+      encodeCursor(["2027-13-15T10:00:00.000Z", someId]),
+      encodeCursor(["2027-01-15T24:00:00.000Z", someId]),
+      encodeCursor([iso, "not-a-uuid"]),
+      encodeCursor([42, someId]),
+    ]) {
+      await expect(listEventsForReader(ctxA, { limit: 20, includeOwnersOnly: true, cursor })).rejects.toBeInstanceOf(InvalidCursorError);
+    }
+  });
+
+  test("#663: two events with the same starts_at are tie-broken by id, with no loss or repeat across pages", async () => {
+    const startsAt = future(5);
+    const endsAt = future(6);
+    const a = await createEvent(ctxA, base(5, { title: "Empate A", startsAt, endsAt }));
+    const b = await createEvent(ctxA, base(5, { title: "Empate B", startsAt, endsAt }));
+    const expected = [a.id, b.id].sort();
+    const whole = await listEventsForReader(ctxA, { limit: 20, includeOwnersOnly: true });
+    expect(whole.items.map((e) => e.id)).toEqual(expected);
+    const page1 = await listEventsForReader(ctxA, { limit: 1, includeOwnersOnly: true });
+    expect(page1.items.map((e) => e.id)).toEqual([expected[0]]);
+    expect(page1.next_cursor).not.toBeNull();
+    const page2 = await listEventsForReader(ctxA, { limit: 1, includeOwnersOnly: true, cursor: page1.next_cursor ?? undefined });
+    expect(page2.items.map((e) => e.id)).toEqual([expected[1]]);
+    expect(page2.next_cursor).toBeNull();
+  });
+
+  test("#663: next_cursor is null when the total is an exact multiple of the limit", async () => {
+    for (const h of [3, 4, 5, 6]) await createEvent(ctxA, base(h));
+    const page1 = await listEventsForReader(ctxA, { limit: 2, includeOwnersOnly: true });
+    expect(page1.items).toHaveLength(2);
+    expect(page1.next_cursor).not.toBeNull();
+    const page2 = await listEventsForReader(ctxA, { limit: 2, includeOwnersOnly: true, cursor: page1.next_cursor ?? undefined });
+    expect(page2.items.map((e) => e.title)).toEqual(["Evento 5", "Evento 6"]);
+    expect(page2.next_cursor).toBeNull();
+    // A single page whose size equals the limit also has no next page.
+    const only = await listEventsForReader(ctxA, { limit: 4, includeOwnersOnly: true });
+    expect(only.items).toHaveLength(4);
+    expect(only.next_cursor).toBeNull();
   });
 });

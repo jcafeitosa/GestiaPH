@@ -328,6 +328,38 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     expect(await refIdOf(f.accountId)).toBeNull();
   });
 
+  test("#573: a SQL raise inside the function is a failed step (not a 500): attempts and last_error_code persist, run stays running", async () => {
+    const f = await fixture({ companyName: `Paso\u2060 ${crypto.randomUUID().slice(0, 8)}` });
+    const first = await post(`/v1/platform/onboarding/runs/${f.runId}/steps/tenant_created/retry`, operatorId, undefined, `onbt-${f.id}-sp1`);
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as { step: { status: string; attempts: number; last_error_code: string | null } };
+    expect(firstBody.step.status).toBe("failed");
+    expect(firstBody.step.attempts).toBe(1);
+    expect(firstBody.step.last_error_code).toBe("legal_name_invalid");
+
+    // RN-4: the run is still in course and the account stays in provisioning; a new key retries and increments attempts.
+    const run = await app.handle(new Request(`http://localhost/v1/platform/onboarding/runs/${f.runId}`, { headers: { "x-dev-user-id": operatorId } }));
+    expect(run.status).toBe(200);
+    const runBody = (await run.json()) as { run: { status: string } };
+    expect(runBody.run.status).toBe("running");
+    const accountStatus = await asOperator((tx) => tx.execute(sql`select status from platform_client_account where id = ${f.accountId}`));
+    expect((accountStatus as unknown as { status: string }[])[0]?.status).toBe("provisioning");
+
+    const second = await post(`/v1/platform/onboarding/runs/${f.runId}/steps/tenant_created/retry`, operatorId, undefined, `onbt-${f.id}-sp2`);
+    expect(second.status).toBe(200);
+    const secondBody = (await second.json()) as { step: { status: string; attempts: number; last_error_code: string | null } };
+    expect(secondBody.step.status).toBe("failed");
+    expect(secondBody.step.attempts).toBe(2);
+    expect(secondBody.step.last_error_code).toBe("legal_name_invalid");
+    // The persisted row agrees with what the endpoint returned.
+    const persistedRows = await asOperator((tx) =>
+      tx.execute(sql`select status, attempts, last_error_code from platform_onboarding_step where run_id = ${f.runId} and step_code = 'tenant_created'`),
+    );
+    const persisted = persistedRows as unknown as { status: string; attempts: number; last_error_code: string | null }[];
+    expect(persisted).toEqual([{ status: "failed", attempts: 2, last_error_code: "legal_name_invalid" }]);
+    expect(await refIdOf(f.accountId)).toBeNull();
+  });
+
   test("the legal name source is the relational link: an outbox event without won_lead_id is not used (lead_not_found)", async () => {
     const f = await fixture({ lead: false });
     const lead = crypto.randomUUID();
@@ -447,6 +479,7 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     const olderLead = crypto.randomUUID();
     const newerLead = crypto.randomUUID();
     const orphanAccount = await freshAccount();
+    const copropertyAccount = await freshAccount("coproperty");
     const id = crypto.randomUUID().slice(0, 8);
     await asOperator(async (tx) => {
       for (const lead of [olderLead, newerLead]) {
@@ -464,15 +497,19 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     // A lead that does not exist is skipped by the join, so the account stays unlinked.
     await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
       values ('platform.lead.won', jsonb_build_object('lead_id', ${crypto.randomUUID()}::text, 'account_id', ${orphanAccount}::text), ${operatorId})`));
+    // A coproperty account is never linked by the backfill (kind guard): its won event picks olderLead, still unlinked.
+    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', ${copropertyAccount}::text), ${operatorId})`));
 
     await asOperator((tx) => tx.execute(sql.raw(backfill)));
 
     const rows = await asOperator((tx) =>
-      tx.execute(sql`select id, won_lead_id from platform_client_account where id in (${accountId}, ${orphanAccount})`),
+      tx.execute(sql`select id, won_lead_id from platform_client_account where id in (${accountId}, ${orphanAccount}, ${copropertyAccount})`),
     );
     const byId = new Map((rows as unknown as { id: string; won_lead_id: string | null }[]).map((r) => [r.id, r.won_lead_id]));
     expect(byId.get(accountId)).toBe(newerLead);
     expect(byId.get(orphanAccount)).toBeNull();
+    expect(byId.get(copropertyAccount)).toBeNull();
   });
 
   test("handleWinLead writes won_lead_id, and tenant_created reads it from the real flow (P1-2)", async () => {
