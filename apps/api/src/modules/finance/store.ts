@@ -13,7 +13,7 @@ export function monthClosePayments(
 ): Promise<MonthClosePayment[]> {
   return withTenantContext(ctx, async (tx) => {
     const rows = await tx
-      .select({ status: paymentIntents.status, amountInCents: paymentIntents.amountInCents })
+      .select({ status: paymentIntents.status, amountInCents: paymentIntents.amountMinor })
       .from(paymentIntents)
       .where(
         and(

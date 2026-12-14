@@ -1,10 +1,10 @@
 // M43 daily integrity job (CEO decision 2026-12-11, condition B). Registered as `vendor-bid-integrity` with a 24 h interval.
 //
-// NOT RUNNING. There is no worker process in this repository yet (docs/specs/apps-api.md lists queues, workers and AiRun as
-// not built), so this module defines the job and its timer, and nothing starts it. The host that calls startScheduledJobs is
-// [PENDENTE, host del worker]. Until that host exists, no daily run happens. The manual entry point
-// (bun run vendor:bid-integrity <coproperty-id>...) stays as it is. The job is a GATE for enabling real bid opening in
-// production (M43 spec, §8 and §9).
+// Hosted by the worker process (src/worker.ts, `bun run --cwd apps/api worker`) when
+// VENDOR_BID_INTEGRITY_JOB_ENABLED=1: it calls startScheduledJobs, so a run happens every 24 h (the first one a full
+// interval after the worker starts) and each run leaves one structured completion line. Off by default. The manual entry
+// point (bun run vendor:bid-integrity <coproperty-id>...) stays as it is and does not replace the scheduled job. The job
+// is a GATE for enabling real bid opening in production (M43 spec, §8 and §9; see opening-gate.ts).
 //
 // Each run enumerates the coproperties that have openings, verifies each one on the owner connection (verifyCoproperty, in a
 // coproperty-scoped owner transaction), and, for every coproperty with a divergence:
@@ -21,7 +21,7 @@ import { enterOwnerTenantScope } from "../../tenant/rls.ts";
 import { vendorBidIntegrityAlerts } from "../../db/schema.ts";
 import { verifyCoproperty, type OpenedBidCheck } from "./vendor-bid-integrity.ts";
 import type { BidSealKeyring } from "./vendor-bid-seal.ts";
-import { logError } from "../../observability/logger.ts";
+import { logError, logInfo } from "../../observability/logger.ts";
 
 /** Name of the scheduled job, as registered. */
 export const VENDOR_BID_INTEGRITY_JOB = "vendor-bid-integrity";
@@ -134,7 +134,15 @@ export function buildScheduledJobs(deps: IntegrityJobDeps): ScheduledJob[] {
       name: VENDOR_BID_INTEGRITY_JOB,
       intervalMs: DAILY_INTERVAL_MS,
       run: async () => {
-        await runVendorBidIntegrityJob(deps);
+        const result = await runVendorBidIntegrityJob(deps);
+        // One structured line per successful run (counts only, never bid values): this is the operational evidence
+        // the opening gate asks for before real opening is enabled in production (M43 spec §9, condition B).
+        logInfo("vendor_bid_integrity_run_completed", {
+          job: VENDOR_BID_INTEGRITY_JOB,
+          coproperties: result.coproperties,
+          checked: result.checked,
+          divergent: result.divergent,
+        });
       },
     },
   ];

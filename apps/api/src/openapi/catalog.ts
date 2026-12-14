@@ -59,7 +59,8 @@ import {
   visitRegisterResponseSchema,
 } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
-import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalCreateRequestSchema, approvalRequestCreateResponseSchema, approvalRequestCreateRequestSchema } from "@gestiaph/contracts/governance";
+import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalCreateRequestSchema, approvalRequestCreateResponseSchema, approvalRequestCreateRequestSchema, evidencePackageResponseSchema, signEnvelopeCreateRequestSchema, signEnvelopeCreateResponseSchema, signEnvelopeDeclineRequestSchema, signEnvelopeResponseSchema, signEnvelopeSignRequestSchema, signOtpIssueResponseSchema } from "@gestiaph/contracts/governance";
+import { SIGN_MANAGE_ROLES, SIGN_READ_ROLES, SIGN_SIGNER_ROLES } from "../modules/signatures/handlers.ts";
 import {
   commonAreasListSchema,
   reservationActionResponseSchema,
@@ -491,6 +492,33 @@ const INTRANET_READ_ROLES = [
 ] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
 
+const accountStatementResponseSchema = z.object({
+  unit_id: z.string(),
+  as_of: z.string(),
+  balance_minor: z.string(),
+  aging_status: z.string(),
+  interest_status: z.enum(["applied", "sin_regla_certificada"]),
+  charges: z.array(z.object({
+    id: z.string(),
+    period: z.string(),
+    concept: z.string(),
+    fund_kind: z.string(),
+    due_date: z.string(),
+    status: z.string(),
+    amount_minor: z.string(),
+    paid_minor: z.string(),
+    outstanding_minor: z.string(),
+    accrued_interest_minor: z.string(),
+  })),
+  allocations: z.array(z.object({
+    id: z.string(),
+    charge_id: z.string(),
+    amount_minor: z.string(),
+    kind: z.string(),
+    created_at: z.string(),
+  })),
+});
+
 /** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
 const VENDOR_TOKEN_PARAM = {
   name: "X-Vendor-Token",
@@ -790,6 +818,58 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: rendicionStatusSchema,
   },
 
+  // M36 signature envelope (#540, #541, #542): order, OTP and evidence
+  "POST /v1/sign/envelopes": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Create a signature envelope with its ordered signers",
+    roles: SIGN_MANAGE_ROLES,
+    body: signEnvelopeCreateRequestSchema,
+    response: signEnvelopeCreateResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/sign/envelopes/:id/send": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Send a draft envelope to its signers (creator only)",
+    roles: SIGN_MANAGE_ROLES,
+    noBody: true,
+    response: signEnvelopeResponseSchema,
+  },
+  "POST /v1/sign/envelopes/:id/otp": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Issue the caller's OTP for an envelope (hash stored, code delivered)",
+    roles: SIGN_SIGNER_ROLES,
+    noBody: true,
+    response: signOtpIssueResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/sign/envelopes/:id/sign": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Sign an envelope with the OTP, respecting the signer turn",
+    roles: SIGN_SIGNER_ROLES,
+    body: signEnvelopeSignRequestSchema,
+    response: signEnvelopeResponseSchema,
+    validationErrors: ["400", "422"],
+  },
+  "POST /v1/sign/envelopes/:id/decline": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Decline an envelope as its signer",
+    roles: SIGN_SIGNER_ROLES,
+    body: signEnvelopeDeclineRequestSchema,
+    response: signEnvelopeResponseSchema,
+  },
+  "GET /v1/sign/envelopes/:id/evidence-package": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Read the sealed evidence package of a completed envelope",
+    roles: SIGN_READ_ROLES,
+    response: evidencePackageResponseSchema,
+  },
+
   // Finance and obligations
   "GET /v1/finance/month-close": {
     access: "tenant",
@@ -1054,6 +1134,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "communications",
     summary: "Mark announcement as read (idempotent)",
+    noBody: true,
     response: noContentSchema,
     successStatus: 204,
   },
@@ -1475,6 +1556,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "porteria",
     summary: "Check a visit out at the gatehouse",
     roles: [Role.PORTERIA, Role.ADMIN_PH],
+    noBody: true,
     response: visitCheckOutResponseSchema,
   },
   "POST /v1/reservations": {
@@ -2577,6 +2659,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_FINANCE, Role.PLATFORM_OPERATOR],
     query: mrrQuerySchema,
     response: mrrResponseSchema,
+  },
+
+  "GET /v1/billing/my-account": {
+    access: "tenant",
+    tag: "platform-finance",
+    summary: "Read resident account statement per unit",
+    roles: [Role.RESIDENTE, Role.ADMIN_PH, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    response: accountStatementResponseSchema,
   },
 
   // Platform: clients

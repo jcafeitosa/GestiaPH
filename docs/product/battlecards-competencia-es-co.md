@@ -8,6 +8,8 @@ parent: auditoria-recompetencia-2026-12-08.md
 
 # Mensajes competitivos (uso comercial — validar Legal R5)
 
+> **Precios y fechas:** la fuente única es [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-08; reverificar antes de usar). Este documento no repite cifras. **Edifia** (edifia.com.co) y **Edifito** (edifito.co) son competidores distintos: no mezclar sus fichas.
+
 > **Regla de demo (Estado hoy):** cite únicamente capacidades con código en `main`. **Prohibido citar en demo, propuesta o publicidad:** «M13 nativo», «5 OEM + MQTT», «M35 multicapa», «M31 traspaso» hasta que exista código y acta de laboratorio que los pruebe. Wompi (intención/firma/webhook en cartera) y conciliación bancaria básica sí existen en código; «multicapa L0–L2», «libro M13» y publicación MQTT a broker no.
 
 | Capacidad citada abajo | Estado hoy |
@@ -103,7 +105,7 @@ parent: auditoria-recompetencia-2026-12-08.md
 | **Pregunta demo** | NIT copropiedad FE; exógena en-app; conciliación cierra período |
 | **GestiaPH** | Igualar **M13** con **G-FISC**; ganar UX |
 | **Estado hoy** | MQTT sin publicar y M31 sin código — no citar en demo |
-| **Precio [V]** | ~$70k–95k/mes (≤20 u., home 2026-12) |
+| **Precio** | No repetir cifras aquí: fuente única [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-08; reverificar). |
 
 ## PH Fácil (phfacil.com)
 
@@ -112,7 +114,7 @@ parent: auditoria-recompetencia-2026-12-08.md
 | **Prometen** | 12+ módulos; PQRS radicado; asambleas; cartera + **Siigo Nube** |
 | **Pregunta demo** | ¿FE nativa o solo sync Siigo? ¿QR portería sin hardware? |
 | **GestiaPH** | **U32** migración; ledger propio; constructoras + API (C-054) |
-| **Precio [V]** | $1.000–$1.500/unidad/mes; freemium agresivo |
+| **Precio** | No repetir cifras aquí: fuente única [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-08; reverificar). |
 
 ## ComunidadFeliz (comunidadfeliz.co)
 

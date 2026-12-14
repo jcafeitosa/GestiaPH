@@ -2,7 +2,7 @@
 
 ## Posicionamento GestiaPH vs soma dos competidores
 
-**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”.
+**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”. Preços e datas de concorrentes: fonte única [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-08; reverificar).
 
 Releitura do mercado PH Colombia (e referência LATAM) para responder:
 
@@ -298,10 +298,10 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 ## 5. Mensagem de mercado (es-CO)
 
 **Propuesta união:**  
-*Todo lo que esperas de PH Fácil, Vecindapp, Edifia y SIPHO — en una sola plataforma para tu empresa administradora.*
+*Todo lo que se espera de PH Fácil, Vecindapp, Edifia y SIPHO — en una sola plataforma para su empresa administradora.*
 
 **Propuesta moat:**  
-*Además: contabilidad y facturación DIAN integradas, estados NIIF y paquete de asamblea en un clic, pagos con Apple Pay y Google Pay, y control de acceso con los principales fabricantes — conectados por IoT.*
+*Además: contabilidad y facturación DIAN integradas, estados NIIF y paquete de asamblea en un clic, pagos con Apple Pay y Google Pay, y control de acceso con los principales fabricantes — conectados por IoT.* (visión de largo plazo: no prometer hasta cerrar G-FISC y G-LEGAL-MKT; ver las exclusiones de la Capa A en §4.1).
 
 ---
 
@@ -351,7 +351,7 @@ Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detall
 
 **GestiaPH** é a camada de **gestão operacional com evidência** e **multi-copropiedad nativa**, com **IoT aberto (MQTT)**, em **español de Colombia**, para quem já tem (ou não precisa ainda) do ERP contábil forte.
 
-Tagline: *Gestión inteligente para tu copropiedad.* ([marca-gestiaph.md](marca-gestiaph.md))
+Tagline: *Gestión inteligente para su copropiedad.* ([marca-gestiaph.md](marca-gestiaph.md))
 
 
 ## O que o mercado “soma” hoje (expectativa do comprador)

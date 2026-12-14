@@ -1,5 +1,5 @@
 {
-  "id": "02a6be55-61ae-4487-b4bc-0cbfb4e1adb2",
+  "id": "f91f7289-5ccf-435f-9c38-6f0b510408bc",
   "prevId": "9a3f9580-b509-4933-8c66-3b4dcf3192c4",
   "version": "7",
   "dialect": "postgresql",
@@ -1760,8 +1760,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "amount_cop": {
-          "name": "amount_cop",
+        "amount_minor": {
+          "name": "amount_minor",
           "type": "bigint",
           "primaryKey": false,
           "notNull": false
@@ -1911,7 +1911,7 @@
         },
         "approval_amount_check": {
           "name": "approval_amount_check",
-          "value": "\"approval\".\"amount_cop\" is null or \"approval\".\"amount_cop\" >= 0"
+          "value": "\"approval\".\"amount_minor\" is null or \"approval\".\"amount_minor\" >= 0"
         },
         "approval_mode_check": {
           "name": "approval_mode_check",
@@ -2773,504 +2773,6 @@
         "approval_vote_ip_hash_check": {
           "name": "approval_vote_ip_hash_check",
           "value": "\"approval_vote\".\"ip_hash\" is null or \"approval_vote\".\"ip_hash\" ~ '^[0-9a-f]{64}$'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.assembly": {
-      "name": "assembly",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "modality": {
-          "name": "modality",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'scheduled'"
-        },
-        "scheduled_at": {
-          "name": "scheduled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "convened_at": {
-          "name": "convened_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by_user_id": {
-          "name": "created_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "assembly_coproperty_scheduled_idx": {
-          "name": "assembly_coproperty_scheduled_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "scheduled_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "assembly_coproperty_id_coproperties_id_fk": {
-          "name": "assembly_coproperty_id_coproperties_id_fk",
-          "tableFrom": "assembly",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "assembly_coproperty_id_id_unique": {
-          "name": "assembly_coproperty_id_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {
-        "assembly_tenant_isolation": {
-          "name": "assembly_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "\"assembly\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"assembly\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "assembly_type_check": {
-          "name": "assembly_type_check",
-          "value": "\"assembly\".\"type\" in ('ordinaria', 'extraordinaria')"
-        },
-        "assembly_modality_check": {
-          "name": "assembly_modality_check",
-          "value": "\"assembly\".\"modality\" in ('presencial', 'virtual', 'hibrida')"
-        },
-        "assembly_status_check": {
-          "name": "assembly_status_check",
-          "value": "\"assembly\".\"status\" in ('scheduled', 'live', 'quorum_check', 'suspended', 'voting', 'closed', 'acta_pending', 'completed')"
-        },
-        "assembly_schedule_check": {
-          "name": "assembly_schedule_check",
-          "value": "\"assembly\".\"scheduled_at\" >= \"assembly\".\"convened_at\""
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.assembly_item": {
-      "name": "assembly_item",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "assembly_id": {
-          "name": "assembly_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vote_type": {
-          "name": "vote_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "assembly_item_assembly_idx": {
-          "name": "assembly_item_assembly_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "assembly_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "assembly_item_coproperty_id_coproperties_id_fk": {
-          "name": "assembly_item_coproperty_id_coproperties_id_fk",
-          "tableFrom": "assembly_item",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "assembly_item_assembly_fk": {
-          "name": "assembly_item_assembly_fk",
-          "tableFrom": "assembly_item",
-          "tableTo": "assembly",
-          "columnsFrom": [
-            "coproperty_id",
-            "assembly_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "assembly_item_coproperty_id_id_unique": {
-          "name": "assembly_item_coproperty_id_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "id"
-          ]
-        },
-        "assembly_item_position_unique": {
-          "name": "assembly_item_position_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "assembly_id",
-            "position"
-          ]
-        }
-      },
-      "policies": {
-        "assembly_item_tenant_isolation": {
-          "name": "assembly_item_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "\"assembly_item\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"assembly_item\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "assembly_item_position_check": {
-          "name": "assembly_item_position_check",
-          "value": "\"assembly_item\".\"position\" >= 1"
-        },
-        "assembly_item_title_check": {
-          "name": "assembly_item_title_check",
-          "value": "char_length(btrim(\"assembly_item\".\"title\")) between 1 and 500"
-        },
-        "assembly_item_vote_type_check": {
-          "name": "assembly_item_vote_type_check",
-          "value": "\"assembly_item\".\"vote_type\" in ('simple', 'calificada', 'uninominal', 'lista')"
-        },
-        "assembly_item_status_check": {
-          "name": "assembly_item_status_check",
-          "value": "\"assembly_item\".\"status\" in ('pending', 'open', 'closed')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.assembly_vote": {
-      "name": "assembly_vote",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "assembly_item_id": {
-          "name": "assembly_item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_id": {
-          "name": "unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "choice": {
-          "name": "choice",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coefficient": {
-          "name": "coefficient",
-          "type": "numeric(10, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coefficient_version_id": {
-          "name": "coefficient_version_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cast_at": {
-          "name": "cast_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "assembly_vote_item_idx": {
-          "name": "assembly_vote_item_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "assembly_item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "assembly_vote_coproperty_id_coproperties_id_fk": {
-          "name": "assembly_vote_coproperty_id_coproperties_id_fk",
-          "tableFrom": "assembly_vote",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "assembly_vote_item_fk": {
-          "name": "assembly_vote_item_fk",
-          "tableFrom": "assembly_vote",
-          "tableTo": "assembly_item",
-          "columnsFrom": [
-            "coproperty_id",
-            "assembly_item_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "assembly_vote_unit_fk": {
-          "name": "assembly_vote_unit_fk",
-          "tableFrom": "assembly_vote",
-          "tableTo": "unit",
-          "columnsFrom": [
-            "unit_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id",
-            "coproperty_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "assembly_vote_person_fk": {
-          "name": "assembly_vote_person_fk",
-          "tableFrom": "assembly_vote",
-          "tableTo": "person",
-          "columnsFrom": [
-            "person_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id",
-            "coproperty_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "assembly_vote_coefficient_version_fk": {
-          "name": "assembly_vote_coefficient_version_fk",
-          "tableFrom": "assembly_vote",
-          "tableTo": "coefficient_version",
-          "columnsFrom": [
-            "coefficient_version_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id",
-            "coproperty_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "assembly_vote_item_unit_unique": {
-          "name": "assembly_vote_item_unit_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "assembly_item_id",
-            "unit_id"
-          ]
-        }
-      },
-      "policies": {
-        "assembly_vote_tenant_isolation": {
-          "name": "assembly_vote_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "\"assembly_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"assembly_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "assembly_vote_choice_check": {
-          "name": "assembly_vote_choice_check",
-          "value": "\"assembly_vote\".\"choice\" in ('yes', 'no', 'abstain', 'blank')"
-        },
-        "assembly_vote_coefficient_check": {
-          "name": "assembly_vote_coefficient_check",
-          "value": "\"assembly_vote\".\"coefficient\" > 0 and \"assembly_vote\".\"coefficient\" <= 1"
         }
       },
       "isRLSEnabled": true
@@ -5432,6 +4934,219 @@
         "bid_openings_users_check": {
           "name": "bid_openings_users_check",
           "value": "\"bid_openings\".\"opened_by_user_id_a\" <> \"bid_openings\".\"opened_by_user_id_b\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.billing_charge": {
+      "name": "billing_charge",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "concept": {
+          "name": "concept",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fund_kind": {
+          "name": "fund_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "billing_charge_open_idx": {
+          "name": "billing_charge_open_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "billing_charge_fund_idx": {
+          "name": "billing_charge_fund_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fund_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "billing_charge_coproperty_id_coproperties_id_fk": {
+          "name": "billing_charge_coproperty_id_coproperties_id_fk",
+          "tableFrom": "billing_charge",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "billing_charge_unit_fk": {
+          "name": "billing_charge_unit_fk",
+          "tableFrom": "billing_charge",
+          "tableTo": "unit",
+          "columnsFrom": [
+            "unit_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "billing_charge_id_coproperty_unique": {
+          "name": "billing_charge_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        },
+        "billing_charge_period_concept_unique": {
+          "name": "billing_charge_period_concept_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "unit_id",
+            "period",
+            "concept"
+          ]
+        }
+      },
+      "policies": {
+        "billing_charge_tenant_isolation": {
+          "name": "billing_charge_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"billing_charge\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"billing_charge\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "billing_charge_amount_check": {
+          "name": "billing_charge_amount_check",
+          "value": "\"billing_charge\".\"amount_minor\" > 0"
+        },
+        "billing_charge_fund_kind_check": {
+          "name": "billing_charge_fund_kind_check",
+          "value": "\"billing_charge\".\"fund_kind\" in ('operativo','imprevistos','extraordinario','inversion','estabilizacion')"
+        },
+        "billing_charge_status_check": {
+          "name": "billing_charge_status_check",
+          "value": "\"billing_charge\".\"status\" in ('open','settled','void')"
+        },
+        "billing_charge_country_check": {
+          "name": "billing_charge_country_check",
+          "value": "\"billing_charge\".\"country_code\" ~ '^[A-Z]{2}$'"
         }
       },
       "isRLSEnabled": true
@@ -9801,8 +9516,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "amount_cop": {
-          "name": "amount_cop",
+        "amount_minor": {
+          "name": "amount_minor",
           "type": "bigint",
           "primaryKey": false,
           "notNull": false
@@ -10019,7 +9734,7 @@
         },
         "fraud_assessment_amount_check": {
           "name": "fraud_assessment_amount_check",
-          "value": "\"fraud_assessment\".\"amount_cop\" is null or \"fraud_assessment\".\"amount_cop\" >= 0"
+          "value": "\"fraud_assessment\".\"amount_minor\" is null or \"fraud_assessment\".\"amount_minor\" >= 0"
         },
         "fraud_assessment_rule_outcome_check": {
           "name": "fraud_assessment_rule_outcome_check",
@@ -14681,6 +14396,200 @@
       },
       "isRLSEnabled": true
     },
+    "public.payment_allocation": {
+      "name": "payment_allocation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settlement_id": {
+          "name": "settlement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "charge_id": {
+          "name": "charge_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fund_kind": {
+          "name": "fund_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interest_amount_minor": {
+          "name": "interest_amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "capital_amount_minor": {
+          "name": "capital_amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'payment'"
+        },
+        "reversal_of": {
+          "name": "reversal_of",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payment_allocation_charge_idx": {
+          "name": "payment_allocation_charge_idx",
+          "columns": [
+            {
+              "expression": "charge_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payment_allocation_settlement_fk": {
+          "name": "payment_allocation_settlement_fk",
+          "tableFrom": "payment_allocation",
+          "tableTo": "payment_settlement",
+          "columnsFrom": [
+            "settlement_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "payment_allocation_charge_fk": {
+          "name": "payment_allocation_charge_fk",
+          "tableFrom": "payment_allocation",
+          "tableTo": "billing_charge",
+          "columnsFrom": [
+            "charge_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payment_allocation_settlement_charge_unique": {
+          "name": "payment_allocation_settlement_charge_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "settlement_id",
+            "charge_id"
+          ]
+        },
+        "payment_allocation_reversal_unique": {
+          "name": "payment_allocation_reversal_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "reversal_of"
+          ]
+        }
+      },
+      "policies": {
+        "payment_allocation_tenant_isolation": {
+          "name": "payment_allocation_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"payment_allocation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"payment_allocation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "payment_allocation_amount_check": {
+          "name": "payment_allocation_amount_check",
+          "value": "\"payment_allocation\".\"amount_minor\" > 0"
+        },
+        "payment_allocation_parts_check": {
+          "name": "payment_allocation_parts_check",
+          "value": "\"payment_allocation\".\"amount_minor\" = \"payment_allocation\".\"interest_amount_minor\" + \"payment_allocation\".\"capital_amount_minor\""
+        },
+        "payment_allocation_parts_sign_check": {
+          "name": "payment_allocation_parts_sign_check",
+          "value": "\"payment_allocation\".\"interest_amount_minor\" >= 0 and \"payment_allocation\".\"capital_amount_minor\" >= 0"
+        },
+        "payment_allocation_fund_kind_check": {
+          "name": "payment_allocation_fund_kind_check",
+          "value": "\"payment_allocation\".\"fund_kind\" in ('operativo','imprevistos','extraordinario','inversion','estabilizacion')"
+        },
+        "payment_allocation_kind_check": {
+          "name": "payment_allocation_kind_check",
+          "value": "\"payment_allocation\".\"kind\" in ('payment','reversal')"
+        },
+        "payment_allocation_reversal_check": {
+          "name": "payment_allocation_reversal_check",
+          "value": "\"payment_allocation\".\"kind\" = 'payment' or (\"payment_allocation\".\"reversal_of\" is not null and length(trim(coalesce(\"payment_allocation\".\"reason\", ''))) > 0)"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.payment_intents": {
       "name": "payment_intents",
       "schema": "",
@@ -14704,8 +14613,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "amount_in_cents": {
-          "name": "amount_in_cents",
+        "amount_minor": {
+          "name": "amount_minor",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
@@ -14723,6 +14632,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_by_user_id": {
           "name": "created_by_user_id",
@@ -14765,6 +14680,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "payment_intents_unit_fk": {
+          "name": "payment_intents_unit_fk",
+          "tableFrom": "payment_intents",
+          "tableTo": "unit",
+          "columnsFrom": [
+            "unit_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -14775,6 +14705,14 @@
           "columns": [
             "coproperty_id",
             "reference"
+          ]
+        },
+        "payment_intents_id_coproperty_unique": {
+          "name": "payment_intents_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
           ]
         }
       },
@@ -14793,7 +14731,7 @@
       "checkConstraints": {
         "payment_intents_amount_check": {
           "name": "payment_intents_amount_check",
-          "value": "\"payment_intents\".\"amount_in_cents\" > 0"
+          "value": "\"payment_intents\".\"amount_minor\" > 0"
         },
         "payment_intents_currency_check": {
           "name": "payment_intents_currency_check",
@@ -14802,6 +14740,156 @@
         "payment_intents_status_check": {
           "name": "payment_intents_status_check",
           "value": "\"payment_intents\".\"status\" in ('pending','approved','declined','voided','error')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.payment_settlement": {
+      "name": "payment_settlement",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_intent_id": {
+          "name": "payment_intent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wompi_transaction_id": {
+          "name": "wompi_transaction_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unapplied_minor": {
+          "name": "unapplied_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'applied'"
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payment_settlement_coproperty_idx": {
+          "name": "payment_settlement_coproperty_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "applied_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payment_settlement_intent_fk": {
+          "name": "payment_settlement_intent_fk",
+          "tableFrom": "payment_settlement",
+          "tableTo": "payment_intents",
+          "columnsFrom": [
+            "payment_intent_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payment_settlement_transaction_unique": {
+          "name": "payment_settlement_transaction_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "wompi_transaction_id"
+          ]
+        },
+        "payment_settlement_intent_unique": {
+          "name": "payment_settlement_intent_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "payment_intent_id"
+          ]
+        },
+        "payment_settlement_id_coproperty_unique": {
+          "name": "payment_settlement_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
+      "policies": {
+        "payment_settlement_tenant_isolation": {
+          "name": "payment_settlement_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"payment_settlement\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"payment_settlement\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "payment_settlement_amount_check": {
+          "name": "payment_settlement_amount_check",
+          "value": "\"payment_settlement\".\"amount_minor\" > 0"
+        },
+        "payment_settlement_unapplied_check": {
+          "name": "payment_settlement_unapplied_check",
+          "value": "\"payment_settlement\".\"unapplied_minor\" >= 0 and \"payment_settlement\".\"unapplied_minor\" <= \"payment_settlement\".\"amount_minor\""
+        },
+        "payment_settlement_status_check": {
+          "name": "payment_settlement_status_check",
+          "value": "\"payment_settlement\".\"status\" in ('applied','reversed')"
         }
       },
       "isRLSEnabled": true

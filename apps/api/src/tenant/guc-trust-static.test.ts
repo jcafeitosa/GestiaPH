@@ -17,6 +17,8 @@ const ALLOWED: Record<string, string> = {
   "tenant/owner-write.ts":
     "owner-only root inserts (migration 0084). Runs with the owner role, never with gestiaph_app. Replaced by B' (ADR-036 stage 2).",
   "tenant/cross-tenant-probe.ts": "test harness for the cross-tenant probes. Not on the request path.",
+  "modules/signatures/store.ts":
+    "resetSignFixtures (test and dev only): sets the coproperty scope on the owner connection to clear the M36 fixtures. Every request path uses withTenantContext; the reset is never imported by a request handler.",
 };
 
 const SET_CALL = /set_config\s*\(\s*'app\./i;

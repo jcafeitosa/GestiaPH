@@ -63,7 +63,7 @@ Público: equipe comercial da GestiaPH (novo papel `platform_sales`, a propor em
 | Tabela | Colunas principais | Tenant | PII | Notas |
 | --- | --- | --- | --- | --- |
 | `platform_lead` | id, company_name, contact_name, contact_email, contact_phone, source, stage, owner_id, country_code, created_at | `platform_id` | sim (contato comercial) | máscara na UI de lista |
-| `platform_opportunity` | id, lead_id, plan_code, amount_cents, stage, expected_close | `platform_id` | não | |
+| `platform_opportunity` | id, lead_id, plan_code, amount_minor, stage, expected_close | `platform_id` | não | |
 | `platform_proposal` | id, opportunity_id, version, status, sent_at, accepted_at | `platform_id` | não | |
 
 Índices: `(stage, owner_id)`; `unique(contact_email, company_name)`.

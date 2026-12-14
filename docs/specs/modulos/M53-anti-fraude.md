@@ -339,7 +339,7 @@ Só nomes planejados; nenhum existe no código (seção 9). Chave de tenant: `co
 
 ### 5.3 Estado real no repo
 
-Só a fatia núcleo existe, com nomes diferentes dos de §5.1: `fraud_assessment`, `fraud_hold`, `fraud_audit_event` e `fraud_council_consumption` (`apps/api/src/db/schema.ts:2046–2177`). `fraud_alert`, `payment_hold`, `kill_switch`, `vendor_bank_change_request`, `owner_panel_snapshot` e as tabelas de §5.2 não existem; a retenção de pagamento virá como `fraud_hold` (N-10). A fatia também usa `amount_cop` (`apps/api/src/modules/fraud/rules.ts:59`; `schema.ts:2085`), em desacordo com o padrão de D-21. Ver seção 9.
+Só a fatia núcleo existe, com nomes diferentes dos de §5.1: `fraud_assessment`, `fraud_hold`, `fraud_audit_event` e `fraud_council_consumption` (`apps/api/src/db/schema.ts:2046–2177`). `fraud_alert`, `payment_hold`, `kill_switch`, `vendor_bank_change_request`, `owner_panel_snapshot` e as tabelas de §5.2 não existem; a retenção de pagamento virá como `fraud_hold` (N-10). A fatia usa `amount_minor` (bigint, centavos COP) em `apps/api/src/modules/fraud/rules.ts` e `schema.ts`, conforme D-21 (#294: a coluna `amount_cop` foi renomeada e convertida ×100). Ver seção 9.
 
 ## 6. API
 
@@ -488,7 +488,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-18 | Caso público com nome de pessoa acusada, empresa ou conjunto: não entra em nenhuma base. | pesquisa §6 | `pendente CEO` + Legal |
 | D-19 | Avaliação preventiva caso a caso: o ato sensível é avaliado antes do efeito, e risco acima do limiar abre votação do consejo no M36, com todos notificados, ciência obrigatória, `BOARD_MAJORITY`, vínculo exclui o votante, sem quórum o ato fica retido. O quórum e o percentual seguem a regra do consejo (reglamento), configurável em `quorum_rule`. Alternativa: `BOARD_ALL`. | requisito Julio 2026-12-10; M36 RN-1 e D-4 | `[DECIDIDO-CEO 2026-12-11, revogável]` `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
 | D-20 | A avaliação preventiva é feita por agente de IA (`AiRun` do M42 sobre o `LlmProvider` do M19): só retém, nunca libera, fail-closed (RN-29). Limiar determinístico de D-3 continua como piso: o agente pode elevar o risco, não reduzi-lo abaixo do limiar. | decisão Julio 2026-12-10; RN-29 | `[DECIDIDO-CEO 2026-12-11, revogável]`; depende de G-AGENT-OPS e G-IA |
-| D-21 | Dinheiro em `amount_minor` bigint (centavos COP), com `currency`, em limiares e agregados desta spec (§5.1 e §5.2). A fatia núcleo usa `amount_cop` (`rules.ts:59`), a corrigir na próxima fatia. Esta spec não referencia decisão anterior sobre o tema; o padrão já aparece em M22 (`:93`) e M43 (D-9, registrado como `[DECIDIDO-CEO 2026-12-10, revogável]`). | padrão do projeto (M22, M43, M75 RN-5) | `[PENDENTE CEO]`, dono CEO |
+| D-21 | Dinheiro em `amount_minor` bigint (centavos COP), com `currency`, em limiares e agregados desta spec (§5.1 e §5.2). A fatia núcleo já usa `amount_minor` desde #294 (`rules.ts`, `schema.ts`). Esta spec não referencia decisão anterior sobre o tema; o padrão já aparece em M22 (`:93`) e M43 (D-9, registrado como `[DECIDIDO-CEO 2026-12-10, revogável]`). | padrão do projeto (M22, M43, M75 RN-5) | `[DECIDIDO-CEO 2026-12-10]` para a unidade; limiares seguem `pendente` |
 | D-KB-1…D-KB-10 | Base compartilhada (ver `mapa §5A.6`). | `mapa:325–338` | pendente (ver mapa) |
 
 ### 11.3 Conflitos de fonte

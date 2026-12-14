@@ -111,7 +111,7 @@ Regra de papel: contrato de locação e alteração de tarifa exigem aprovação
 | RN-6 | Cargo mensal é único por `(lease_id, period)`. Geração repetida devolve o mesmo cargo. `period` é o primeiro dia do mês no fuso `America/Bogota`. | [M8-cartera.md](./M8-cartera.md) L69 (`billing_charges`, unicidade `(coproperty_id, unit_id, period, concept)` de M8); unicidade própria de M51 | aceita (engenharia) |
 | RN-7 | Locação por percentual de faturamento bruto só cobra com relatório auditável do arrendatário. Percentual 5%–15%: hipótese do pedido, não validada para Colômbia. | Pedido do usuário; análise linha 40 | [PENDENTE-ASESOR] (Q-8; D-5) |
 | RN-8 | Receita de locação tem destino de fundo explícito (D-3): por padrão 100% do líquido ao Fondo de inversión y mejoras (FINV), separado de imprevistos; split só com ata de assembleia; não reduz a cuota direto (só via presupuesto aprovado). Sem destino, o lançamento é rejeitado. | D24 (2026-12-13); Análise D-R2; M45 | decidida D24 (D-3) |
-| RN-9 | Valores monetários em `amount_minor bigint` na moeda do `country_pack` (CO: COP). Sem `float`. | [M8](./M8-cartera.md) RN-9 usa `amount_cents`; conflito de nome | pendente CTO (D-12) |
+| RN-9 | Valores monetários em `amount_minor bigint` na moeda do `country_pack` (CO: COP). Sem `float`. | [M8](./M8-cartera.md) RN-9 usa `amount_minor` desde #294; M23 usa `value_ref_minor` (a mapear) | pendente CTO (D-12) |
 | RN-10 | Arrendatário não residente só recebe contrato com autorização expressa (D-7). Sem autorização, a API bloqueia. | Análise R3; D-7 | pendente asesor + CEO (D-7) |
 | RN-11 | Reajuste, rescisão antecipada e multas de contrato ficam sem regra até a resposta do asesor. Não há cálculo padrão. | Análise D-R2 (Q-2, Q-4) | [PENDENTE-ASESOR] (Q-2, Q-4) |
 | RN-12 | Reserva por hora usa a agenda de M7 (sem solapamento). M51 guarda tarifa e política de cancelamento; cobrança de no-show depende de D-6. | [M7](./M7-reservas.md) RN-2, RN-12, RN-13 | pendente CEO + CFO (D-6) |
@@ -383,7 +383,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 | D-9 | Fachadas e empenas como extensão de M20; M51 não trata publicidade externa. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L29–40 (proposta 3, fachadas); [M20](./M20-medios-indoor.md) | pendente CEO + asesor (licencia municipal) |
 | D-10 | Terceiro arrendatário sem login: só recebe contrato e link de pagamento. | Decisão de escopo | pendente CEO + CTO |
 | D-11 | EXCLUDE de período com `btree_gist` e restrição de sobreposição no banco. | Engenharia (padrão de [M7](./M7-reservas.md) EXCLUDE) | aceita (engenharia) |
-| D-12 | Nome do campo monetário: `amount_minor bigint` em todo o domínio de M51; M8 `amount_cents` e M23 `value_ref_minor` ficam para renomear ou mapear. | Pedido (`amount_minor`); [M8](./M8-cartera.md) RN-9; [M23](./M23-patrimonio.md) RN-5 | pendente CTO + CFO |
+| D-12 | Nome do campo monetário: `amount_minor bigint` em todo o domínio de M51; M8 já usa `amount_minor` (#294) e M23 `value_ref_minor` fica para mapear. | Pedido (`amount_minor`); [M8](./M8-cartera.md) RN-9; [M23](./M23-patrimonio.md) RN-5 | pendente CTO + CFO |
 | D-13 | Gates com dois estados em `critico-consolidado.md`: G-PAY (L32 vs L87), G-FISC (L31 vs L86), G-LEGAL-ASM (L29 vs L84), G-LEGAL-MKT (L27 vs L82). Qual estado vale para o plano de M51. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) | pendente CEO |
 | D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) L236 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): estacionamento de visitante fica fora do M51 (M7 ext.): fronteira já definida |
 | D-15 | Vagas ligadas a unidade privada: fora de M51 (RN-1). | Análise R2; RN-1 desta spec | pendente CEO + asesor |
@@ -395,7 +395,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 
 Conflito de fonte sobre a numeração: o pedido cita «D-R5» para o tarifário por espaço; a análise define D-R4 como tarifas e depósitos e D-R5 como rendimentos de fundos de reserva. Esta spec usa D-R4 (D-6) e registra a discrepância.
 
-Conflito de nome: M8 usa `amount_cents`; M23 usa `value_ref_minor`; M51 usa `amount_minor`. Padronizar em `amount_minor` é a proposta desta spec; decisão em D-12.
+Conflito de nome: M8 usa `amount_minor` desde #294; M23 usa `value_ref_minor`; M51 usa `amount_minor`. Padronizar em `amount_minor` é a proposta desta spec; decisão em D-12.
 
 Conflito de gate: `critico-consolidado.md` mostra dois estados para G-PAY, G-FISC, G-LEGAL-ASM e G-LEGAL-MKT (D-13). Esta spec registra os dois e usa `en progreso` para os gates que bloqueiam M51 até decisão.
 

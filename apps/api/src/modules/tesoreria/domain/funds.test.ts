@@ -151,6 +151,14 @@ describe("computeFundBalance", () => {
       "invalid_input",
     );
   });
+
+  test("accepts inversion (FINV, D24) and rejects the operating fund, which is M8's", () => {
+    expect(computeFundBalance(makeFund({ kind: "inversion", openingBalance: 2n }), [])).toBe(2n);
+    expectRuleError(
+      () => computeFundBalance(makeFund({ kind: "operativo" as unknown as Fund["kind"] }), []),
+      "invalid_input",
+    );
+  });
 });
 
 describe("reversal movements against their original", () => {

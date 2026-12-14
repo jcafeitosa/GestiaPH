@@ -1,25 +1,30 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
+import { clusters } from "@/content/clusters";
 import { cn } from "@/lib/utils";
 
 interface Props {
+  // Section links resolved for this page (home page anchors or "/#..." on inner pages).
+  nav: { href: string; label: string }[];
   entrar: string;
   pilot: string;
-  // Prefix for in-page section anchors. Empty on the home page; "/" on legal pages.
-  home?: string;
 }
 
-const { entrar, pilot, home = "" } = Astro.props;
+const { nav, entrar, pilot } = Astro.props;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const linkClass = `inline-flex min-h-11 min-w-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground ${focusRing}`;
 const brandClass = `inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
 const headingClass = "font-display text-sm font-bold text-foreground";
+
+const productLinks = nav.filter((link) => !link.href.endsWith("#confianza"));
+const dataLinks = nav.filter((link) => link.href.endsWith("#confianza"));
+const home = nav[0]?.href.startsWith("/#") ? "/" : "";
 ---
 
 <footer class="border-t border-border bg-background">
   <div class="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8">
-    <div class="grid gap-12 sm:grid-cols-2 xl:grid-cols-4 xl:gap-10">
+    <div class="grid gap-12 sm:grid-cols-2 lg:grid-cols-5 lg:gap-10">
       <div class="sm:col-span-2 lg:col-span-1">
         <a class={brandClass} href="/" aria-label="GestiaPH, inicio">
           <svg class="size-7" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
@@ -31,11 +36,14 @@ const headingClass = "font-display text-sm font-bold text-foreground";
       <div>
         <h2 class={headingClass}>Producto</h2>
         <ul class="mt-3 grid">
-          <li><a class={linkClass} href={`${home}#como`}>Cómo funciona</a></li>
-          <li><a class={linkClass} href={`${home}#modulos`}>Módulos</a></li>
-          <li><a class={linkClass} href={`${home}#perfiles`}>Perfiles</a></li>
-          <li><a class={linkClass} href={`${home}#piloto`}>Piloto de 60 días</a></li>
-          <li><a class={linkClass} href={`${home}#preguntas`}>Preguntas</a></li>
+          {productLinks.map((link) => <li><a class={linkClass} href={link.href}>{link.label}</a></li>)}
+        </ul>
+      </div>
+
+      <div>
+        <h2 class={headingClass}>Recursos</h2>
+        <ul class="mt-3 grid">
+          {clusters.map((cluster) => <li><a class={linkClass} href={`/${cluster.slug}`}>{cluster.eyebrow}</a></li>)}
         </ul>
       </div>
 
@@ -50,17 +58,22 @@ const headingClass = "font-display text-sm font-bold text-foreground";
       <div>
         <h2 class={headingClass}>Datos y accesos</h2>
         <ul class="mt-3 grid">
-          <li><a class={linkClass} href={`${home}#confianza`}>Cómo se protegen los datos</a></li>
+          {dataLinks.map((link) => <li><a class={linkClass} href={link.href}>{link.label}</a></li>)}
           <li><a class={linkClass} href={`${home}#limites`}>Lo que no hace</a></li>
           <li><a class={linkClass} href="/privacidad">Política de tratamiento de datos</a></li>
           <li><a class={linkClass} href="/terminos">Términos y condiciones</a></li>
         </ul>
       </div>
-
     </div>
 
-    <div class="mt-14 border-t border-border pt-6">
+    <div class="mt-14 flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-sm text-muted-foreground">GestiaPH · Propiedad horizontal en Colombia.</p>
+      <a
+        class={cn(buttonVariants({ size: "lg" }), "h-11 w-full transition-transform active:scale-[0.98] sm:w-auto", focusRing)}
+        href={pilot}
+      >
+        Solicitar piloto
+      </a>
     </div>
   </div>
 </footer>
-

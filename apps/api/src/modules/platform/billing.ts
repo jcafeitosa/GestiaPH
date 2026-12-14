@@ -6,11 +6,12 @@
  * are rejected, so the L0 never receives resident payment data (RN-4).
  */
 import { sql } from "drizzle-orm";
+import { applyBps } from "@gestiaph/contracts/money";
 import { Role } from "../../auth/roles.ts";
 import { sqlStateOf } from "../../db/pg-errors.ts";
 import { runAsPlatformRole } from "./guard.ts";
 
-/** Plan prices in whole pesos (COP). Stored as cents (x100). Placeholder list until the commercial catalog exists. */
+/** Plan prices in whole pesos (COP). Stored as minor units (x100). Placeholder list until the commercial catalog exists. */
 export const PLAN_PRICES_COP: Readonly<Record<string, number>> = { basic: 290_000, pro: 590_000 };
 
 /** IVA on SaaS, in basis points (19%). [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: 19% is the general rate (Estatuto Tributario art. 468); the e-invoicing (FE) flow follows the DIAN rules. */
@@ -22,7 +23,7 @@ const MAX_LIMIT = 100;
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISSUE_FIELDS = ["account_id", "period"] as const;
-const CREDIT_FIELDS = ["invoice_id", "reason", "amount_cents"] as const;
+const CREDIT_FIELDS = ["invoice_id", "reason", "amount_minor"] as const;
 const REASON_MIN = 10;
 const REASON_MAX = 500;
 
@@ -31,9 +32,9 @@ export const INVOICE_EXPORT_FIELDS = [
   "number",
   "account_id",
   "period",
-  "subtotal_cents",
-  "tax_cents",
-  "total_cents",
+  "subtotal_minor",
+  "tax_minor",
+  "total_minor",
   "currency",
   "country_code",
   "plan_code",
@@ -44,21 +45,39 @@ function err(code: string, message: string, status: number): Response {
   return Response.json({ error: code, message }, { status });
 }
 
+/** Money fields of an invoice, in minor units. */
+const INVOICE_MONEY_FIELDS = new Set(["subtotal_minor", "tax_minor", "total_minor"]);
+
+/**
+ * A bigint column arrives as a decimal string. Values inside Number's safe
+ * range keep the historical JSON number shape; larger ones stay decimal
+ * strings so no digit is lost.
+ */
+export function jsonMinor(value: unknown): number | string {
+  if (typeof value === "bigint") return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : value.toString();
+  if (typeof value === "number") return value;
+  const text = value === null || value === undefined ? "0" : String(value);
+  if (!/^\d+$/.test(text)) return text;
+  const parsed = BigInt(text);
+  return parsed <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(parsed) : text;
+}
+
 /** Allowlist projection. The idempotency key and the issuing actor never leave the API. */
 export function toInvoiceRow(row: Record<string, unknown>): Record<(typeof INVOICE_EXPORT_FIELDS)[number], string | number> {
   const out = {} as Record<(typeof INVOICE_EXPORT_FIELDS)[number], string | number>;
   for (const field of INVOICE_EXPORT_FIELDS) {
     const value = row[field];
-    if (value instanceof Date) out[field] = value.toISOString();
+    if (INVOICE_MONEY_FIELDS.has(field)) out[field] = jsonMinor(value);
+    else if (value instanceof Date) out[field] = value.toISOString();
     else if (typeof value === "number") out[field] = value;
     else out[field] = value === null || value === undefined ? "" : String(value);
   }
   return out;
 }
 
-/** Tax in cents, rounded half up. Pure, so the rule is testable without a database. */
-export function taxCents(subtotalCents: number): number {
-  return Math.floor((subtotalCents * TAX_RATE_BPS + 5000) / 10_000);
+/** Tax in minor units, truncated to the minor unit. Pure, so the rule is testable without a database. */
+export function taxMinor(subtotalMinor: bigint): bigint {
+  return applyBps(subtotalMinor, TAX_RATE_BPS);
 }
 
 /** Returns the first key outside `allowed`, or null. Unknown fields (for example resident payment data) are refused. */
@@ -104,7 +123,7 @@ export function handleIssueInvoice(request: Request): Promise<Response> {
 
     // Replay: the same key returns the stored invoice; a different request under the same key is a conflict.
     const replay = (await tx.execute(sql`
-      select id, number, account_id, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, issued_at
+      select id, number, account_id, period, subtotal_minor, tax_minor, total_minor, currency, country_code, plan_code, issued_at
       from platform_invoice where idempotency_key = ${key}
     `)) as unknown as Record<string, unknown>[];
     const [replayed] = replay;
@@ -125,8 +144,8 @@ export function handleIssueInvoice(request: Request): Promise<Response> {
     const price = PLAN_PRICES_COP[account.plan_code];
     if (price === undefined) return err("unknown_plan", `No hay precio para el plan ${account.plan_code}.`, 422);
 
-    const subtotal = price * 100;
-    const tax = taxCents(subtotal);
+    const subtotal = BigInt(price) * 100n;
+    const tax = taxMinor(subtotal);
     const total = subtotal + tax;
     const number = `GPH-${period.replace("-", "")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
@@ -137,16 +156,16 @@ export function handleIssueInvoice(request: Request): Promise<Response> {
 
     const inserted = (await tx.execute(sql`
       insert into platform_invoice
-        (account_id, number, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, idempotency_key, issued_by)
+        (account_id, number, period, subtotal_minor, tax_minor, total_minor, currency, country_code, plan_code, idempotency_key, issued_by)
       values
-        (${accountId}, ${number}, ${period}, ${subtotal}, ${tax}, ${total}, 'COP', ${account.country_code}, ${account.plan_code}, ${key}, ${operator.userId})
-      returning id, number, account_id, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, issued_at
+        (${accountId}, ${number}, ${period}, ${subtotal.toString()}, ${tax.toString()}, ${total.toString()}, 'COP', ${account.country_code}, ${account.plan_code}, ${key}, ${operator.userId})
+      returning id, number, account_id, period, subtotal_minor, tax_minor, total_minor, currency, country_code, plan_code, issued_at
     `)) as unknown as Record<string, unknown>[];
     const [invoice] = inserted;
     if (!invoice) throw new Error("invoice insert returned no row");
     await tx.execute(sql`
-      insert into platform_invoice_line (invoice_id, description, amount_cents)
-      values (${invoice.id as string}, ${`Licencia plan ${account.plan_code} ${period}`}, ${subtotal})
+      insert into platform_invoice_line (invoice_id, description, amount_minor)
+      values (${invoice.id as string}, ${`Licencia plan ${account.plan_code} ${period}`}, ${subtotal.toString()})
     `);
     return Response.json({ invoice: toInvoiceRow(invoice), replayed: false }, { status: 201 });
   });
@@ -165,7 +184,7 @@ export function handleListInvoices(request: Request): Promise<Response> {
     if (!(limit >= 1 && limit <= MAX_LIMIT)) return err("invalid_limit", `limit debe estar entre 1 y ${MAX_LIMIT}.`, 400);
 
     const rows = await tx.execute(sql`
-      select id, number, account_id, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, issued_at
+      select id, number, account_id, period, subtotal_minor, tax_minor, total_minor, currency, country_code, plan_code, issued_at
       from platform_invoice
       where (${accountId}::text is null or account_id = ${accountId}::uuid)
         and (${period}::text is null or period = ${period})
@@ -177,7 +196,7 @@ export function handleListInvoices(request: Request): Promise<Response> {
 }
 
 /**
- * POST /v1/platform/finance/credit-notes {invoice_id, reason, amount_cents?}. A credit note never changes the
+ * POST /v1/platform/finance/credit-notes {invoice_id, reason, amount_minor?}. A credit note never changes the
  * invoice itself (RN-1). Partial notes are allowed: several notes per invoice, their sum capped at the invoice
  * total by the `platform_credit_note_total_guard` trigger (#400). Omitted amount = the whole remaining balance.
  * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Double approval: the spec's second approver is not built in
@@ -198,40 +217,40 @@ export function handleCreditNote(request: Request): Promise<Response> {
     if (reason.length < REASON_MIN || reason.length > REASON_MAX) {
       return err("invalid_reason", `reason debe tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`, 422);
     }
-    const requested = body.amount_cents;
+    const requested = body.amount_minor;
     if (requested !== undefined && (typeof requested !== "number" || !Number.isInteger(requested) || requested <= 0)) {
-      return err("invalid_amount", "amount_cents debe ser un entero positivo.", 422);
+      return err("invalid_amount", "amount_minor debe ser un entero positivo.", 422);
     }
 
     const replay = (await tx.execute(sql`
-      select invoice_id, amount_cents from platform_credit_note where idempotency_key = ${key}
-    `)) as unknown as { invoice_id: string; amount_cents: number }[];
+      select invoice_id, amount_minor from platform_credit_note where idempotency_key = ${key}
+    `)) as unknown as { invoice_id: string; amount_minor: string }[];
     if (replay.length > 0) {
       const [previous] = replay;
       if (previous?.invoice_id !== invoiceId) return err("idempotency_conflict", "La Idempotency-Key ya se usó con otra nota.", 409);
-      return Response.json({ credit_note: { invoice_id: invoiceId, amount_cents: previous.amount_cents }, replayed: true });
+      return Response.json({ credit_note: { invoice_id: invoiceId, amount_minor: jsonMinor(previous.amount_minor) }, replayed: true });
     }
 
     const invoices = (await tx.execute(sql`
-      select id, total_cents from platform_invoice where id = ${invoiceId}
-    `)) as unknown as { id: string; total_cents: number }[];
+      select id, total_minor from platform_invoice where id = ${invoiceId}
+    `)) as unknown as { id: string; total_minor: string }[];
     const [invoice] = invoices;
     if (!invoice) return err("not_found", "Fatura no encontrada.", 404);
 
     const existing = (await tx.execute(sql`
-      select coalesce(sum(amount_cents), 0)::int as credited from platform_credit_note where invoice_id = ${invoiceId}
-    `)) as unknown as { credited: number }[];
-    const remaining = invoice.total_cents - (existing[0]?.credited ?? 0);
-    if (remaining <= 0) return err("already_credited", "Esa fatura ya está acreditada por completo.", 409);
-    const amount = requested ?? remaining;
+      select coalesce(sum(amount_minor), 0)::bigint as credited from platform_credit_note where invoice_id = ${invoiceId}
+    `)) as unknown as { credited: string }[];
+    const remaining = BigInt(invoice.total_minor) - BigInt(existing[0]?.credited ?? "0");
+    if (remaining <= 0n) return err("already_credited", "Esa fatura ya está acreditada por completo.", 409);
+    const amount = requested !== undefined ? BigInt(requested) : remaining;
     if (amount > remaining) {
       return err("credit_exceeds_invoice", "La nota supera el saldo acreditable de la fatura.", 422);
     }
 
     try {
       await tx.execute(sql`
-        insert into platform_credit_note (invoice_id, amount_cents, reason, idempotency_key, issued_by)
-        values (${invoiceId}, ${amount}, ${reason}, ${key}, ${operator.userId})
+        insert into platform_credit_note (invoice_id, amount_minor, reason, idempotency_key, issued_by)
+        values (${invoiceId}, ${amount.toString()}, ${reason}, ${key}, ${operator.userId})
       `);
     } catch (error) {
       // The trigger serializes concurrent notes: the loser exceeds the total (23514) or repeats the key (23505).
@@ -241,7 +260,7 @@ export function handleCreditNote(request: Request): Promise<Response> {
       throw error;
     }
     return Response.json(
-      { credit_note: { invoice_id: invoiceId, amount_cents: amount }, replayed: false },
+      { credit_note: { invoice_id: invoiceId, amount_minor: jsonMinor(amount) }, replayed: false },
       { status: 201 },
     );
   });
@@ -258,13 +277,13 @@ export function handleMrr(request: Request): Promise<Response> {
     const rows = (await tx.execute(sql`
       select i.country_code, i.plan_code,
              count(*)::int as invoices,
-             coalesce(sum(i.total_cents), 0)::bigint as total_cents,
-             coalesce(sum(c.credited_cents), 0)::bigint as credited_cents
+             coalesce(sum(i.total_minor), 0)::bigint as total_minor,
+             coalesce(sum(c.credited_minor), 0)::bigint as credited_minor
       from platform_invoice i
       -- One invoice may have several partial credit notes (#400): aggregate them first, or the join would
       -- repeat the invoice total once per note.
       left join (
-        select invoice_id, sum(amount_cents)::bigint as credited_cents
+        select invoice_id, sum(amount_minor)::bigint as credited_minor
         from platform_credit_note
         group by invoice_id
       ) c on c.invoice_id = i.id
@@ -273,18 +292,18 @@ export function handleMrr(request: Request): Promise<Response> {
       order by i.country_code, i.plan_code
     `)) as unknown as Record<string, unknown>[];
     const breakdown = rows.map((r) => {
-      const total = Number(r.total_cents);
-      const credited = Number(r.credited_cents);
+      const total = BigInt(String(r.total_minor ?? "0"));
+      const credited = BigInt(String(r.credited_minor ?? "0"));
       return {
         country_code: String(r.country_code),
         plan_code: String(r.plan_code),
         invoices: Number(r.invoices),
-        total_cents: total,
-        credited_cents: credited,
-        net_cents: total - credited,
+        total_minor: jsonMinor(total),
+        credited_minor: jsonMinor(credited),
+        net_minor: jsonMinor(total - credited),
       };
     });
-    const netCents = breakdown.reduce((sum, b) => sum + b.net_cents, 0);
-    return Response.json({ period, currency: "COP", net_cents: netCents, breakdown });
+    const netMinor = breakdown.reduce((sum, b) => sum + BigInt(String(b.net_minor)), 0n);
+    return Response.json({ period, currency: "COP", net_minor: jsonMinor(netMinor), breakdown });
   });
 }

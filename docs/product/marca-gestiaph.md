@@ -18,8 +18,10 @@ Marca comercial adoptada para la plataforma SaaS de **propiedad horizontal** (me
 | Imágenes GHCR | `ghcr.io/jcafeitosa/gestiaph-api`, `gestiaph-web` |
 | Issues / PR | prefijo `GPH-*` |
 
-**Tagline (es-CO):** *Gestión inteligente para tu copropiedad.*  
-**Propuesta ampliada (es-CO):** *Propiedad horizontal con contabilidad, facturación DIAN y estados NIIF — todo en un solo lugar.*
+**Tagline (es-CO):** *Gestión inteligente para su copropiedad.*
+**Propuesta ampliada (es-CO, interina):** *Portería, PQRS con radicado, reservas y paquetería para administradoras con uno o varios conjuntos.*
+
+Tratamiento: **usted** en todo el material B2B (sitio, correos, propuestas). La tagline y el copy del sitio usan la misma persona. No se prometen contabilidad, facturación electrónica ni estados financieros hasta que el producto y el dictamen legal lo permitan: ver [copy interino](copy-marketing-interino-es-co.md) y el gate G-LEGAL-MKT. La versión anterior de la propuesta ampliada citaba «facturación DIAN y estados NIIF» y quedó retirada (2026-12-14) por ser una promesa que el producto no sostiene hoy.
 
 Investigación y alternativas: [marca-neutra-dominios.md](marca-neutra-dominios.md).
 

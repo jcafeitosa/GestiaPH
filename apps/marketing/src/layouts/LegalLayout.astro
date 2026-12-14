@@ -1,7 +1,6 @@
 ---
-import "@/styles/global.css";
-import Header from "@/components/landing/Header.astro";
-import Footer from "@/components/landing/Footer.astro";
+import Base from "@/layouts/Base.astro";
+import { appLink } from "@/lib/site-links";
 
 interface Props {
   title: string;
@@ -12,31 +11,8 @@ interface Props {
 
 const { title, description, source } = Astro.props;
 
-// Same portal and UTM handling as src/pages/index.astro, so header and footer links stay consistent.
-const appUrl = import.meta.env.PUBLIC_APP_URL;
-const portal = (appUrl ?? "http://127.0.0.1:8080").replace(/\/$/, "");
-const appLink = (path: string, campaign: string) => {
-  const url = new URL(`${portal}${path}`);
-  url.searchParams.set("utm_source", "gestiaph.co");
-  url.searchParams.set("utm_medium", "landing");
-  url.searchParams.set("utm_campaign", campaign);
-  return url.toString();
-};
-const pilotUrl = "/#piloto";
-const entrar = appLink("/entrar", "legal");
-
-// Landing anchors become home-page anchors on legal pages.
-const nav = [
-  { href: "/#como", label: "Cómo funciona" },
-  { href: "/#modulos", label: "Módulos" },
-  { href: "/#perfiles", label: "Perfiles" },
-  { href: "/#piloto", label: "Piloto" },
-  { href: "/#confianza", label: "Datos y accesos" },
-  { href: "/#preguntas", label: "Preguntas" },
-];
-
-const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
 const siteTitle = `${title} · GestiaPH`;
+const entrar = appLink("/entrar", "legal");
 
 // Placeholders are the bracketed uppercase tokens still in the legal text, e.g. [RAZÓN SOCIAL].
 // They no longer block indexing: the text is provisional and is marked as such on the page
@@ -52,52 +28,25 @@ if (pending.length > 0) {
 const provisional = pending.length > 0;
 ---
 
-<!doctype html>
-<html lang="es-CO">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{siteTitle}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={abs(Astro.url.pathname)} />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="es_CO" />
-    <meta property="og:title" content={siteTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={abs(Astro.url.pathname)} />
-    <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%231f4e79' d='M48 48H144A64 64 0 0 0 208 112V208H48Z'/%3E%3C/svg%3E" />
-    <script is:inline>
-      // Apply the saved theme before first paint. Absent key = follow the OS setting.
-      try {
-        const t = localStorage.getItem("gestiaph-theme");
-        const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.toggle("dark", dark);
-      } catch {}
-    </script>
-  </head>
-  <body class="bg-background font-sans text-foreground antialiased">
-    <a
-      href="#contenido"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
-    >Ir al contenido</a>
-
-    <Header nav={nav} entrar={entrar} pilot={pilotUrl} solid />
-
-    <main id="contenido" class="mx-auto w-full max-w-3xl px-5 pt-28 pb-16 sm:px-8 sm:pt-32">
-      {provisional && (
-        <p class="mb-8 rounded-md border border-border bg-muted px-4 py-3 text-sm text-muted-foreground" role="note">
-          Texto provisional: algunos datos de GestiaPH (razón social, NIT, domicilio y correo de privacidad) se confirman antes de la versión definitiva.
-        </p>
-      )}
-      <article class="legal-prose text-base leading-relaxed text-foreground">
-        <slot />
-      </article>
-    </main>
-
-    <Footer entrar={entrar} pilot={pilotUrl} home="/" />
-  </body>
-</html>
+<Base
+  title={siteTitle}
+  description={description}
+  path={Astro.url.pathname}
+  entrar={entrar}
+  pilot="/#piloto"
+  home="/"
+  solid
+  mainClass="mx-auto w-full max-w-3xl px-5 pt-28 pb-16 sm:px-8 sm:pt-32"
+>
+  {provisional && (
+    <p class="mb-8 rounded-md border border-border bg-muted px-4 py-3 text-sm text-muted-foreground" role="note">
+      Texto provisional: algunos datos de GestiaPH (razón social, NIT, domicilio y correo de privacidad) se confirman antes de la versión definitiva.
+    </p>
+  )}
+  <article class="legal-prose text-base leading-relaxed text-foreground">
+    <slot />
+  </article>
+</Base>
 
 <style is:global>
   /* Reading styles for the legal markdown. Scoped to .legal-prose so the landing page is unaffected. */

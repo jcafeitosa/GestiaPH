@@ -42,7 +42,7 @@ describe.skipIf(!enabled)("month-close (Postgres)", () => {
       tx.insert(paymentIntents).values({
         copropertyId,
         reference,
-        amountInCents,
+        amountMinor: amountInCents,
         status,
         createdByUserId: creatorId,
         createdAt,

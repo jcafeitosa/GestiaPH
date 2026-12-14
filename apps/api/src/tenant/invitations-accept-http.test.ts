@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
-import { memberships, membershipInvitations, user } from "../db/schema.ts";
+import { memberships, membershipInvitations, session, user } from "../db/schema.ts";
 import { hashInvitationToken } from "./invitations.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 
@@ -47,7 +47,9 @@ auth.api.getSession = async ({ headers }) => {
   if (!id) return null;
   return {
     user: { id, email: headers.get("x-test-email"), emailVerified: headers.get("x-test-verified") === "1" },
-    session: { id: "s-" + id },
+    // ADR-036 B': the tenant scope is derived in the database from the opaque session token, so the stub session
+    // carries one, and the parent inserts the matching "session" row (see beforeAll).
+    session: { id: "s-" + id, token: "s-" + id },
   };
 };
 const app = createApp();
@@ -173,6 +175,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitation HTTP routes (product
         mk(expiredUser, expiredEmail),
         mk(crossB, crossEmail),
       ]),
+    );
+    // The stub session token of the child ("s-" + user id) must exist in the database for app_enter_tenant_scope.
+    await ownerTx(coA, (tx) =>
+      tx.insert(session).values(
+        [adminA, memberA, adminB, invitee, expiredUser, crossB].map((id) => ({
+          id: `s-${id}`,
+          token: `s-${id}`,
+          userId: id,
+          expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+          createdAt: now,
+          updatedAt: now,
+        })),
+      ),
     );
     await ownerInsertManagementCompanies({ id: mcId, legalName: `Invitaciones HTTP ${RUN}` });
     await ownerInsertCoproperties([

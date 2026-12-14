@@ -89,20 +89,20 @@ CREATE TRIGGER "assembly_vote_no_update_delete" BEFORE UPDATE OR DELETE ON "asse
 -- serialized per invoice with an advisory lock (the app role has no UPDATE on platform_invoice).
 ALTER TABLE "platform_credit_note" DROP CONSTRAINT "platform_credit_note_invoice_id_key";--> statement-breakpoint
 ALTER TABLE "platform_credit_note" DROP CONSTRAINT "platform_credit_note_amount_check";--> statement-breakpoint
-ALTER TABLE "platform_credit_note" ADD CONSTRAINT "platform_credit_note_amount_check" CHECK ("amount_cents" > 0);--> statement-breakpoint
+ALTER TABLE "platform_credit_note" ADD CONSTRAINT "platform_credit_note_amount_check" CHECK ("amount_minor" > 0);--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "platform_credit_note_total_guard"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-  invoice_total integer;
-  credited integer;
+  invoice_total bigint;
+  credited bigint;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext(NEW.invoice_id::text));
-  SELECT total_cents INTO invoice_total FROM platform_invoice WHERE id = NEW.invoice_id;
+  SELECT total_minor INTO invoice_total FROM platform_invoice WHERE id = NEW.invoice_id;
   IF invoice_total IS NULL THEN
     RAISE EXCEPTION 'platform_invoice % does not exist', NEW.invoice_id USING ERRCODE = '23503';
   END IF;
-  SELECT COALESCE(SUM(amount_cents), 0) INTO credited FROM platform_credit_note WHERE invoice_id = NEW.invoice_id;
-  IF credited + NEW.amount_cents > invoice_total THEN
-    RAISE EXCEPTION 'credit notes of invoice % exceed its total (% + % > %)', NEW.invoice_id, credited, NEW.amount_cents, invoice_total
+  SELECT COALESCE(SUM(amount_minor), 0) INTO credited FROM platform_credit_note WHERE invoice_id = NEW.invoice_id;
+  IF credited + NEW.amount_minor > invoice_total THEN
+    RAISE EXCEPTION 'credit notes of invoice % exceed its total (% + % > %)', NEW.invoice_id, credited, NEW.amount_minor, invoice_total
       USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
