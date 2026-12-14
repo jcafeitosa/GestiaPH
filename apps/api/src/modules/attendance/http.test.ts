@@ -118,19 +118,20 @@ describe.skipIf(!enabled)("M39 time entries (HTTP, Postgres)", () => {
   });
 
   test("#360: recording an entry appends attendance.time_entry.recorded.v1 in the same transaction", async () => {
-    const [member] = await db
-      .select({ id: staffMembers.id })
-      .from(staffMembers)
-      .where(eq(staffMembers.userId, DEV_USER_THETA));
+    const [member] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx.select({ id: staffMembers.id }).from(staffMembers).where(eq(staffMembers.userId, DEV_USER_THETA)),
+    );
     expect(member).toBeDefined();
     if (!member) return;
     const res = await call("/v1/attendance/time-entries", { ...asStaff, method: "POST", body: { source: "app" } });
     expect(res.status).toBe(201);
     const entry = timeEntryResponseSchema.parse(await res.json()).time_entry;
-    const events = await db
-      .select()
-      .from(eventStore)
-      .where(and(eq(eventStore.streamId, `staff:${member.id}`), eq(eventStore.type, TIME_ENTRY_RECORDED_EVENT)));
+    const events = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx
+        .select()
+        .from(eventStore)
+        .where(and(eq(eventStore.streamId, `staff:${member.id}`), eq(eventStore.type, TIME_ENTRY_RECORDED_EVENT))),
+    );
     const mine = events
       .map((row) => timeEntryRecordedPayloadSchema.safeParse(row.payload))
       .filter((parsed) => parsed.success && parsed.data.timeEntryId === entry.id);
