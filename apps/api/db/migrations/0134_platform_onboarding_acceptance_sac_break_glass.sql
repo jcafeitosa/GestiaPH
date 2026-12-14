@@ -1,5 +1,5 @@
 -- #300/#301/#302/#304: M62 onboarding steps, real administrator acceptance (terms + DPA, Ley 1581) and the
--- single L0 break-glass mechanism of M33. Slot 0126 of the live migration queue.
+-- single L0 break-glass mechanism of M33. Slot 0134 of the live migration queue.
 --
 -- The tables below are platform data and are not declared in schema.ts (same as platform_client_account and
 -- platform_support_session): their DDL, policies, grants, triggers and functions are hand-written here.
