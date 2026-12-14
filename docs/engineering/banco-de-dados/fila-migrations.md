@@ -1,6 +1,6 @@
 ---
-journal_head: 0131
-proximo_slot: 0132
+journal_head: 0133
+proximo_slot: 0134
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -47,6 +47,8 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0129 | #859 | M6 aprovação de crise (`announcement.approved_by` + check) e RLS de `edge_announce` (policy regra C `TO gestiaph_app`, FORCE) | **em turno** (renumerado de 0126 após #857/#856/#858; regra C: 1 policy TO `gestiaph_app`; GUCs `app.edge_announce_code_hash`/`poll_token_hash` para o pareamento pré-tenant; snapshot 0129 regenerado do schema com `prevId` do 0128 da main) | — |
 | 0130 | este PR (#568/#569/#570) | M7 reservas: `reservation_blackout` + `reservation.motivo` | **em turno** (renumerado de 0126 após #857/#856/#858/#859; regra C: 1 policy `reservation_blackout_tenant_isolation` TO `gestiaph_app`; RLS ENABLE+FORCE; `PK/FK` compostas com `common_area`; grants SELECT/INSERT/DELETE; snapshot 0130 regenerado de schema.ts com `prevId` do 0129 da main, SQL só com as mudanças do turno) | motivo fica só na tabela; evento leva `hasMotivo` (decisão CTO); retenção Q-5 em follow-up |
 | 0131 | #536/#538/#539/#546/#548/#549 | M36 núcleo: `approval` ganha `mode`, `signature_order`, `quorum_rule`, `currency_code`, `created_by`, `decided_at`; `approval_vote` ganha `vote`, `person_id`, `ip_hash`; novas `approval_record` e `approval_request` | **em turno** (renumerado de 0126 após #857–#860; regra C: 2 policies TO `gestiaph_app`, ENABLE+FORCE; grants mínimos; `approval_record` criado na criação e preenchido no fechamento, sem backfill em massa; snapshot 0131 regenerado de schema.ts com `prevId` do 0130 da main, SQL hand-written só com as mudanças do M36) | — |
+| 0132 | #863 (#291) | Integridade da chave de tenant: FK direta `coproperty_id -> coproperties(id)` (`ON DELETE restrict`) nas 41 tabelas que não tinham (NOT VALID + VALIDATE) | **no turno** (sem policy nova; snapshot 0132 regenerado de schema.ts com `prevId` do 0131 da main) | — |
+| 0133 | #863 (#289) | Platform outbox relay: `seq` identity (backfill determinístico) + `published_at`, guard de linha, policies e grants do relay (`gestiaph_relay`, UPDATE só de `published_at`) | **no turno** (regra C: 2 policies TO `gestiaph_relay`, justificadas no header e no PR; snapshot 0133 = 0132, tabela fora do `schema.ts`) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

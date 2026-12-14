@@ -109,6 +109,22 @@ com `OUTBOX_RELAY_ENABLED=true` (desligado por padrão: ligar drena o backlog e
 marca evento sem consumidor como publicado — decisão do operador, não efeito
 de deploy) + `RELAY_DATABASE_URL`.
 
+**Delta outbox (2026-12-14, #289):** a decisão de backlog de 2026-12-14 fica
+registrada, mas o relay continua **desligado no deploy**
+(`OUTBOX_RELAY_ENABLED: "false"` no ConfigMap `gestiaph-api-config`;
+`RELAY_DATABASE_URL` vem do secret `gestiaph-api-secrets`). Ligar drena o
+backlog e marca evento sem consumidor como publicado (perda silenciosa), então
+só liga quando toda família de evento produzida tiver consumidor ou houver
+DLQ. A `platform_outbox_event` deixou de ser fail-closed: a migration 0127 soma
+`seq` (identity, ordenado) e `published_at`, troca o trigger append-only de
+statement por um guard de linha que só permite `published_at NULL -> NOT NULL`
+uma vez, e dá ao relay de plataforma (`gestiaph_relay`, `RELAY_DATABASE_URL`,
+sem tenant) SELECT e UPDATE(published_at) por policies do relay, com UPDATE de
+coluna. `PlatformOutbox` implementa `fetchUnpublished`/`markPublished`; nenhum
+consumidor `platform.*` existe ainda, então o loop não drena essa outbox e,
+quando drenar, deve usar `{ unhandled: "hold" }` (o default marcaria publicado o
+que ninguém consumiu).
+
 ## 10. Testes
 
 Aceite (temático 11): todo produtor com envelope versionado e contrato no CI; consumidor idempotente com DLQ reprocessável; evento sem PII desnecessária. Testes numerados:

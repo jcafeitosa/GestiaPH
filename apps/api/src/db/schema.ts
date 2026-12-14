@@ -609,7 +609,7 @@ export const unitMemberships = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     unitId: uuid("unit_id").notNull(),
     personId: uuid("person_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     role: text("role").notNull(),
     validFrom: date("valid_from").notNull(),
     validTo: date("valid_to"),
@@ -664,7 +664,7 @@ export const coefficientValues = pgTable(
   {
     versionId: uuid("version_id").notNull(),
     unitId: uuid("unit_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     value: numeric("value", { precision: 10, scale: 6 }).notNull(),
   },
   (t) => [
@@ -983,7 +983,7 @@ export const approval = pgTable(
   "approval",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     amountCop: bigint("amount_cop", { mode: "number" }),
     quorum: text("quorum").notNull(),
@@ -1036,7 +1036,7 @@ export const approvalVote = pgTable(
   "approval_vote",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     approvalId: text("approval_id").notNull(),
     voterUserId: text("voter_user_id").notNull(),
     vote: text("vote").notNull().default("approve"),
@@ -1067,7 +1067,7 @@ export const approvalConsumption = pgTable(
   "approval_consumption",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     approvalId: text("approval_id").notNull(),
     subjectType: text("subject_type").notNull(),
     subjectId: text("subject_id").notNull(),
@@ -1091,7 +1091,7 @@ export const approvalRecord = pgTable(
   "approval_record",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     approvalId: text("approval_id").notNull(),
     status: text("status").notNull().default("pending"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -1116,7 +1116,7 @@ export const approvalRequest = pgTable(
   "approval_request",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     requestedByAgentId: text("requested_by_agent_id"),
     ownerPersonId: text("owner_person_id").notNull(),
     subjectType: text("subject_type").notNull(),
@@ -1156,7 +1156,7 @@ export const obligation = pgTable(
   "obligation",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     dueDate: date("due_date", { mode: "string" }).notNull(),
     area: text("area").notNull(),
@@ -1173,7 +1173,7 @@ export const pqrs = pgTable(
   "pqrs",
   {
     id: text("id").notNull().default(sql`'pqrs-' || lpad(nextval('pqrs_id_seq')::text, 3, '0')`),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     // Per-coproperty radicado (#n), assigned by the API under an advisory lock; never reused (migration 0018).
     radicadoNumber: integer("radicado_number").notNull(),
     subject: text("subject").notNull(),
@@ -1233,7 +1233,7 @@ export const commonArea = pgTable(
   "common_area",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
     maxOccupancy: integer("max_occupancy").notNull(),
     approvalMode: text("approval_mode").notNull(),
@@ -1249,7 +1249,7 @@ export const reservation = pgTable(
   "reservation",
   {
     id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     areaId: text("area_id").notNull(),
     // Migration 0065: uuid with composite FK to unit. Null only for legacy rows kept in legacyUnitRef.
     unitId: uuid("unit_id"),
@@ -1300,7 +1300,7 @@ export const reservationBlackout = pgTable(
   "reservation_blackout",
   {
     id: uuid("id").defaultRandom().notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     areaId: text("area_id").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
@@ -1333,7 +1333,7 @@ export const workTask = pgTable(
   "work_task",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     status: text("status").notNull(),
     priority: text("priority").notNull(),
@@ -1373,7 +1373,7 @@ export const securityIncident = pgTable(
   "security_incident",
   {
     id: text("id").notNull().default(sql`'inc-' || lpad(nextval('security_incident_id_seq')::text, 3, '0')`),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     kind: text("kind").notNull(),
     severity: text("severity").notNull(),
     summary: text("summary").notNull(),
@@ -1399,7 +1399,7 @@ export const sacTicket = pgTable(
   "sac_ticket",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     tier: text("tier").notNull(),
     subject: text("subject").notNull(),
     status: text("status").notNull(),
@@ -1429,7 +1429,7 @@ export const visitorLog = pgTable(
   "visitor_log",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     // Null only after the retention purge (purged_at set). See migration 0124.
     visitorName: text("visitor_name"),
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }).notNull(),
@@ -1588,7 +1588,7 @@ export const workTaskEvent = pgTable(
   "work_task_event",
   {
     seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     workTaskId: text("work_task_id").notNull(),
     eventType: text("event_type").notNull(),
     fromStatus: text("from_status"),
@@ -1993,7 +1993,7 @@ export const poll = pgTable(
   "poll",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     kind: text("kind").notNull(),
     status: text("status").notNull().default("draft"),
@@ -2025,7 +2025,7 @@ export const pollOption = pgTable(
   "poll_option",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pollId: uuid("poll_id").notNull(),
     label: text("label").notNull(),
     position: integer("position").notNull(),
@@ -2048,7 +2048,7 @@ export const pollVote = pgTable(
   "poll_vote",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pollId: uuid("poll_id").notNull(),
     unitId: uuid("unit_id").notNull(),
     voterPersonId: uuid("voter_person_id"),
@@ -2072,7 +2072,7 @@ export const pollBallot = pgTable(
   "poll_ballot",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pollId: uuid("poll_id").notNull(),
     receiptId: uuid("receipt_id"),
     optionIds: uuid("option_ids").array().notNull(),
@@ -2271,7 +2271,7 @@ export const announcement = pgTable(
   "announcement",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     layer: text("layer").notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
@@ -2318,7 +2318,7 @@ export const processedEvent = pgTable(
   {
     consumer: text("consumer").notNull(),
     eventId: uuid("event_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -4120,7 +4120,7 @@ export const moveRequest = pgTable(
   "move_request",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitId: uuid("unit_id").notNull(),
     direction: text("direction").notNull(),
@@ -4163,7 +4163,7 @@ export const moveRequest = pgTable(
 export const aiBudget = pgTable(
   "ai_budget",
   {
-    copropertyId: uuid("coproperty_id").primaryKey(),
+    copropertyId: uuid("coproperty_id").primaryKey().references(() => coproperties.id, { onDelete: "restrict" }),
     dailyTokenLimit: integer("daily_token_limit"),
     // Own budget of the fraud_risk_assessment purpose (M19 decision support). NULL means no such calls (fail closed).
     fraudRiskDailyTokenLimit: integer("fraud_risk_daily_token_limit"),
@@ -4183,7 +4183,7 @@ export const aiRun = pgTable(
   "ai_run",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     actorUserId: text("actor_user_id").notNull(),
     purpose: text("purpose").notNull(),
     modelId: text("model_id").notNull(),
@@ -4210,7 +4210,7 @@ export const aiToolCall = pgTable(
   "ai_tool_call",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     aiRunId: uuid("ai_run_id").notNull(),
     toolName: text("tool_name").notNull(),
     status: text("status").notNull(),
@@ -4585,7 +4585,7 @@ export const pqrsEvent = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pqrsId: text("pqrs_id").notNull(),
     kind: text("kind").notNull(),
     fromStatus: text("from_status"),
@@ -4661,7 +4661,7 @@ export const convivenciaHearing = pgTable(
   "convivencia_hearing",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     noticeDeliveredAt: timestamp("notice_delivered_at", { withTimezone: true }),
     noticeFacts: text("notice_facts"),
     noticeNorm: text("notice_norm"),
@@ -4705,7 +4705,7 @@ export const convivenciaDescargo = pgTable(
   "convivencia_descargo",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     seq: integer("seq").notNull(),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull(),
     text: text("text").notNull(),
@@ -4729,7 +4729,7 @@ export const convivenciaSanction = pgTable(
   "convivencia_sanction",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     kind: text("kind").notNull(),
     motivation: text("motivation").notNull(),
     decidedAt: timestamp("decided_at", { withTimezone: true }).notNull(),
@@ -4781,7 +4781,7 @@ export const convivenciaEvent = pgTable(
   "convivencia_event",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     seq: integer("seq").notNull(),
     action: text("action").notNull(),
     fromStatus: text("from_status"),
@@ -4822,7 +4822,7 @@ export const sacTicketEvent = pgTable(
   "sac_ticket_event",
   {
     seq: bigint("seq", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     ticketId: text("ticket_id").notNull(),
     action: text("action").notNull(),
     fromStatus: text("from_status"),
@@ -4864,7 +4864,7 @@ export const sacSlaPolicy = pgTable(
   "sac_sla_policy",
   {
     id: text("id").primaryKey(),
-    copropertyId: uuid("coproperty_id"),
+    copropertyId: uuid("coproperty_id").references(() => coproperties.id, { onDelete: "restrict" }),
     tier: text("tier").notNull(),
     priority: text("priority").notNull(),
     countryCode: text("country_code").notNull().default("CO"),
@@ -4890,7 +4890,7 @@ export const sacCategory = pgTable(
   "sac_category",
   {
     id: text("id").primaryKey(),
-    copropertyId: uuid("coproperty_id"),
+    copropertyId: uuid("coproperty_id").references(() => coproperties.id, { onDelete: "restrict" }),
     tier: text("tier").notNull(),
     key: text("key").notNull(),
     labelKey: text("label_key").notNull(),
@@ -4913,7 +4913,7 @@ export const parcel = pgTable(
   "parcel",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     recipientUnit: text("recipient_unit").notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
     unitId: uuid("unit_id"),
@@ -4966,7 +4966,7 @@ export const parcelEvent = pgTable(
   "parcel_event",
   {
     seq: bigint("seq", { mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     parcelId: text("parcel_id").notNull(),
     fromStatus: text("from_status"),
     toStatus: text("to_status").notNull(),
@@ -4996,7 +4996,7 @@ export const parcelEvent = pgTable(
 export const visitorDocKey = pgTable(
   "visitor_doc_key",
   {
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     keyVersion: integer("key_version").notNull(),
     // Random 16-hex id; the document envelope names it so rotation can pick the key (migration 0124).
     keyId: text("key_id").notNull(),
@@ -5017,7 +5017,7 @@ export const visits = pgTable(
   "visits",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitId: uuid("unit_id").notNull(),
     hostUserId: text("host_user_id"),
@@ -5055,7 +5055,7 @@ export const visitEvents = pgTable(
   "visit_events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     visitId: uuid("visit_id").notNull(),
     type: text("type").notNull(),
@@ -5093,7 +5093,7 @@ export const accessCodes = pgTable(
   "access_codes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     visitId: uuid("visit_id").notNull(),
     codeHash: bytea("code_hash").notNull(),
