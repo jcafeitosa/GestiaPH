@@ -1,10 +1,10 @@
 // M4 parcel demo rows in the legacy development coproperty: one received parcel linked to a unit, one notified,
 // one delivered with OTP proof, and one without an identified unit (RN-6). Synthetic and idempotent: stable ids
 // and fixed client_event_id values make a rerun a no-op. Runs after the operations fixtures, which seed the units.
+import { and, eq, inArray } from "drizzle-orm";
 import { ownerTx } from "../../../tenant/owner-write.ts";
 import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "../../../tenant/dev-store.ts";
-import { parcel, parcelEvent } from "../../schema.ts";
-import { SEED_UNITS } from "../../../modules/operations/fixture-store.ts";
+import { parcel, parcelEvent, units } from "../../schema.ts";
 
 /** Synthetic demo OTP hash: no real one-time code exists for this row (seed data only, never a credential). */
 const DEMO_OTP_HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -18,7 +18,6 @@ const DEMO_PARCELS = [
 	{
 		id: "pkg-demo-001",
 		recipientUnit: "OPS-1204",
-		unitId: SEED_UNITS["1204"],
 		carrier: "Mensajeros Urbanos",
 		tracking: "MU-20261208-014",
 		status: "received",
@@ -27,7 +26,6 @@ const DEMO_PARCELS = [
 	{
 		id: "pkg-demo-002",
 		recipientUnit: "OPS-1501",
-		unitId: SEED_UNITS["1501"],
 		carrier: "Andina Logística",
 		tracking: "AL-9988776655",
 		status: "notified",
@@ -39,7 +37,6 @@ const DEMO_PARCELS = [
 	{
 		id: "pkg-demo-003",
 		recipientUnit: "OPS-2001",
-		unitId: SEED_UNITS["2001"],
 		carrier: "Transportes del Valle",
 		tracking: "TV-20261207-221",
 		status: "delivered",
@@ -81,9 +78,30 @@ const DEMO_EVENTS: Array<{
 
 export async function seedParcel(): Promise<void> {
 	await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+		// The operations fixtures step (seed/index.ts) ran first and seeded the units; resolve their ids by code
+		// here instead of importing the fixture store, which the request-path boundary keeps to tests and that step.
+		const unitRows = await tx
+			.select({ id: units.id, unitCode: units.unitCode })
+			.from(units)
+			.where(
+				and(
+					eq(units.copropertyId, DEV_COPROPERTY_A),
+					inArray(
+						units.unitCode,
+						DEMO_PARCELS.map((r) => r.recipientUnit),
+					),
+				),
+			);
+		const unitIdByCode = new Map(unitRows.map((r) => [r.unitCode, r.id]));
 		await tx
 			.insert(parcel)
-			.values(DEMO_PARCELS.map((row) => ({ ...row, copropertyId: DEV_COPROPERTY_A })))
+			.values(
+				DEMO_PARCELS.map((row) => ({
+					...row,
+					unitId: unitIdByCode.get(row.recipientUnit) ?? null,
+					copropertyId: DEV_COPROPERTY_A,
+				})),
+			)
 			.onConflictDoNothing();
 		await tx
 			.insert(parcelEvent)
