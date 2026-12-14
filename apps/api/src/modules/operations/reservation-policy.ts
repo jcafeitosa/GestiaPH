@@ -119,7 +119,13 @@ export const MOTIVO_LAWFUL_BASIS = {
   titularNotice: "El titular recibe aviso de la reserva creada en su nombre (consumidor M6).",
 } as const;
 
-/** Derechos del titular sobre el motivo (Ley 1581 art. 8). */
+/**
+ * Derechos del titular sobre el motivo (Ley 1581 art. 8). Inventory of the full art. 8 set;
+ * the API exposes access (`conocer_y_acceder`) and suppression (`solicitar_supresion`) today.
+ * `actualizar_y_rectificar` has no endpoint yet (Q-5 known gap) — the motivo is an audit
+ * record of who booked in the titular's name, so rectification is expected to run through
+ * the admin SAC/manual path until an endpoint lands; do not read this list as "all live".
+ */
 export const MOTIVO_DATA_SUBJECT_RIGHTS = [
   "conocer_y_acceder",
   "actualizar_y_rectificar",

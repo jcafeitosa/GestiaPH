@@ -1202,6 +1202,12 @@ export function getReservationMotivo(ctx: TenantContext, id: string) {
  * Q-5/#868 retention purge: anonymises motivo texts whose reservation ended more than
  * RESERVATION_MOTIVO_RETENTION_MONTHS ago (Ley 1581: no indefinite retention of personal data).
  * Runs the SQL function of migration 0139 inside the tenant context. Returns rows anonymised.
+ *
+ * Known wiring gap (documented, same pattern as the visitor purge and the RN-8 reminder
+ * producer): no production scheduler calls this yet — only tests do. Per the retention
+ * resolutions the purge stays effectively off until the external legal review settles the
+ * period, so the 12-month value is a coded policy ceiling, not yet an enforced maximum.
+ * Early suppression at the titular's request (eraseReservationMotivo) is live today.
  */
 export function purgeExpiredReservationMotivos(ctx: TenantContext) {
   return withTenantContext(ctx, async (tx) => {
