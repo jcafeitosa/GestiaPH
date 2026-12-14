@@ -17,6 +17,7 @@ import { seedFiscal } from "./modules/fiscal.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
 import { seedMoves } from "./modules/moves.ts";
+import { seedParcel } from "./modules/parcel.ts";
 import { seedPatrimonio } from "./modules/patrimonio.ts";
 import { seedPlataforma } from "./modules/plataforma.ts";
 import { seedPolls } from "./modules/polls.ts";
@@ -63,6 +64,7 @@ const SEED_STEPS: SeedStep[] = [
 		run: () =>
 			db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A)),
 	},
+	{ name: "parcel", run: () => seedParcel() },
 	{ name: "pqrs", run: () => seedPqrs() },
 	{
 		name: "governance",

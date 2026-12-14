@@ -149,3 +149,59 @@ export const parcelPendingSchema = z.object({
 export const parcelsPendingListSchema = z.object({
   items: z.array(parcelPendingSchema),
 });
+
+export const parcelStatusValues = ["received", "notified", "delivered", "returned"] as const;
+
+/** Body of POST /v1/parcels (parcel-handlers.ts): recipient_unit is required; the rest are optional (absent or null means null). */
+export const parcelCreateBodySchema = z.object({
+  recipient_unit: z.string().trim().min(1).max(32),
+  unit_id: z.string().uuid().nullish(),
+  carrier: z.string().trim().max(80).nullish(),
+  tracking: z.string().trim().max(80).nullish(),
+  client_event_id: z.string().uuid().nullish(),
+});
+
+/** Parcel as answered by the custody routes (parcelBody in parcel-handlers.ts). */
+export const parcelRecordSchema = z.object({
+  id: z.string(),
+  status: z.enum(parcelStatusValues),
+  recipient_unit: z.string(),
+  unit_id: z.string().uuid().nullable(),
+  carrier: z.string().nullable(),
+  tracking: z.string().nullable(),
+  client_event_id: z.string().uuid().nullable(),
+  received_at: z.string(),
+});
+
+/** Parcel row as listed by GET /v1/parcels/by-unit (toParcel in operations/store.ts). */
+export const parcelByUnitSchema = z.object({
+  id: z.string(),
+  copropertyId: z.string().uuid(),
+  recipient_unit: z.string(),
+  received_at: z.string(),
+  unit_id: z.string().uuid().nullable(),
+  carrier: z.string().nullable(),
+  tracking: z.string().nullable(),
+  status: z.enum(parcelStatusValues),
+  notified_at: z.string().nullable(),
+  delivered_at: z.string().nullable(),
+  client_event_id: z.string().uuid().nullable(),
+});
+
+export const parcelsByUnitListSchema = z.object({
+  items: z.array(parcelByUnitSchema),
+});
+
+/** PATCH /v1/parcels/:id/deliver. The Idempotency-Key header (a UUID) is also required by the handler. */
+export const parcelDeliverBodySchema = z.object({
+  delivered_to_person: z.string().trim().min(1).max(120),
+  proof: z.discriminatedUnion("method", [
+    z.object({ method: z.literal("otp"), otp_code: z.string().regex(/^[0-9]{6}$/) }),
+    z.object({ method: z.literal("signature"), signature_ref: z.string().trim().min(1).max(200) }),
+  ]),
+});
+
+/** PATCH /v1/parcels/:id/return. The Idempotency-Key header (a UUID) is also required by the handler. */
+export const parcelReturnBodySchema = z.object({
+  reason: z.enum(["plazo_vencido", "rechazo", "otro"]),
+});

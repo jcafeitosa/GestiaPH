@@ -31,7 +31,6 @@ import {
   handleTenantPing,
   authHandler,
 } from "./tenant/routes.ts";
-import { requireTenantContext } from "./tenant/guard.ts";
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
@@ -50,6 +49,13 @@ import {
   handleVoteApproval,
 } from "./modules/governance/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
+import {
+  handleDeliverParcel,
+  handleListParcelsByUnit,
+  handleNotifyParcel,
+  handleRegisterParcel,
+  handleReturnParcel,
+} from "./modules/operations/parcel-handlers.ts";
 import {
   handleAnswerPqrs,
   handleAssignPqrs,
@@ -259,6 +265,8 @@ import {
   handleGaosAdminUsage,
   handleListAiApprovals,
   handleListAiTasks,
+  handleListAgents,
+  handleGetAgent,
   handleCreateMandate,
   handleChangeMandateStatus,
   handleIssueAgentToken,
@@ -374,7 +382,7 @@ const ROUTE_LIST = {
     sac: "GET|POST /v1/sac/tickets, GET /v1/sac/tickets/:id, PATCH /v1/sac/tickets/:id/status, POST /v1/sac/tickets/:id/assign, POST /v1/sac/tickets/:id/comments, PATCH /v1/sac/tickets/:id/priority, POST /v1/sac/tickets/:id/escalate",
 
     porteria: "GET /v1/porteria/visitors",
-    parcels: "GET /v1/parcels/pending",
+    parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels, POST /v1/parcels/:id/notify, PATCH /v1/parcels/:id/deliver, PATCH /v1/parcels/:id/return",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
     reservationsMine: "GET /v1/reservations/mine",
@@ -642,6 +650,15 @@ export function createApp() {
     .get("/v1/parcels/pending", async ({ request }) =>
       handleListParcels(request),
     )
+    .get("/v1/parcels/by-unit", async ({ request }) =>
+      handleListParcelsByUnit(request),
+    )
+    .post("/v1/parcels", async ({ request }) =>
+      handleRegisterParcel(request),
+    )
+    .post("/v1/parcels/:id/notify", async ({ request, params }) => handleNotifyParcel(request, params.id))
+    .patch("/v1/parcels/:id/deliver", async ({ request, params }) => handleDeliverParcel(request, params.id))
+    .patch("/v1/parcels/:id/return", async ({ request, params }) => handleReturnParcel(request, params.id))
     .get("/v1/common-areas", async ({ request }) =>
       handleListCommonAreas(request),
     )
@@ -899,6 +916,8 @@ export function createApp() {
       runInRequestTx(() => handleRequestKillSwitchRelease(request, params.id)),
     )
     .get("/v1/gaos/tasks", async ({ request }) => runInRequestTx(() => handleListAiTasks(request)))
+    .get("/v1/gaos/agents", async ({ request }) => runInRequestTx(() => handleListAgents(request)))
+    .get("/v1/gaos/agents/:id", async ({ request, params }) => runInRequestTx(() => handleGetAgent(request, params.id)))
     .post("/v1/gaos/drafts/:id/confirm", async ({ request, params }) =>
       runInRequestTx(() => handleConfirmDraft(request, params.id)),
     )
@@ -1022,26 +1041,8 @@ export function createApp() {
     .post("/v1/agents/oauth/authorize", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/register", () => runInRequestTx(() => handleOAuthNotReady()))
-    // GET /v1/agents — gated by requireTenantContext (401 no session, 403 no org)
-    .get("/v1/agents", async ({ request }) => {
-      const ctxOrErr = await requireTenantContext(request);
-      if (ctxOrErr instanceof Response) {
-        return ctxOrErr;
-      }
-      // Authenticated valid tenant: placeholder until the agents listing is implemented.
-      return new Response(
-        JSON.stringify({
-          mockWarning:
-            "Endpoint /v1/agents sin implementar con autenticación completa. " +
-            "Use el portal o el agente tool endpoint /v1/agents/tool/:toolId.",
-          status: "mock",
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    })
+    // GET /v1/agents — tenant agents directory (mandates projection; same payload as /v1/gaos/agents).
+    .get("/v1/agents", async ({ request }) => runInRequestTx(() => handleListAgents(request)))
     .post("/v1/agents/tool/:toolId", async ({ request, params }) =>
       handleToolInvoke(request, params.toolId),
     )
