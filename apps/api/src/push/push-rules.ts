@@ -39,7 +39,17 @@ export function validatePushSubscription(body: unknown): PushSubscriptionValidat
 }
 
 /** Provider seam: Web Push now; FCM and APNs implement the same contract later. */
-export type PushMessage = { title: string; body: string; url?: string };
+export type PushMessage = {
+  title: string;
+  body: string;
+  url?: string;
+  /**
+   * Urgent priority (US-5): `high` asks the provider for priority delivery (web push `urgency: "high"`;
+   * FCM/APNs plug in behind the same field later). Absent = normal priority. Providers that cannot
+   * honor it still deliver; it is a request, not a guarantee.
+   */
+  priority?: "normal" | "high";
+};
 export type PushDeliveryResult = { delivered: boolean; gone: boolean };
 export interface PushProvider {
   readonly name: "web-push" | "fcm" | "apns";

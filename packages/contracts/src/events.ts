@@ -26,6 +26,11 @@ export const noticePublishedPayloadSchema = z.object({
   published_at: z.string().datetime({ offset: true }),
 });
 
+/** Read receipt written by POST /v1/communications/announcements/:id/read on the announcement stream. */
+export const noticeReadPayloadSchema = z.object({
+  announcement_id: uuid,
+});
+
 export const pollPublishedPayloadSchema = z.object({
   poll_id: uuid,
   option_count: z.number().int().min(0),
@@ -61,6 +66,7 @@ export const documentEventPayloadSchema = z.object({
 /** Payloads verified against the producer on main (2026-12-12). */
 export const DOMAIN_EVENT_PAYLOADS = {
   "communications.notice.published.v1": noticePublishedPayloadSchema,
+  "communications.notice.read.v1": noticeReadPayloadSchema,
   "poll.poll.published.v1": pollPublishedPayloadSchema,
   "poll.poll.closed.v1": pollClosedPayloadSchema,
   "reservation.booking.confirmed.v1": reservationBookingPayloadSchema,

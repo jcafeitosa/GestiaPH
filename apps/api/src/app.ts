@@ -107,7 +107,9 @@ import {
 import { handleAiAsk, handleAiUsage } from "./modules/ai/handlers.ts";
 import {
   handleCreateAnnouncement,
+  handleListAnnouncementDeliveries,
   handleListAnnouncements,
+  handleMarkAnnouncementRead,
 } from "./modules/communications/handlers.ts";
 import {
   handleCountersignVendorBidOpening,
@@ -597,6 +599,12 @@ export function createApp() {
     .post("/v1/pqrs/:id/escalate", async ({ request, params }) => runInRequestTx(() => handleEscalatePqrs(request, params.id)))
     .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
     .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
+    .post("/v1/communications/announcements/:id/read", async ({ request, params }) =>
+      runInRequestTx(() => handleMarkAnnouncementRead(request, params.id)),
+    )
+    .get("/v1/communications/announcements/:id/deliveries", async ({ request, params }) =>
+      runInRequestTx(() => handleListAnnouncementDeliveries(request, params.id)),
+    )
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
     .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))

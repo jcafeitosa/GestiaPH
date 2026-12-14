@@ -24,7 +24,8 @@ import {
 	ownerInsertManagementCompanies,
 	ownerTx,
 } from "../../tenant/owner-write.ts";
-import { NOTICE_PUBLISHED_EVENT } from "./store.ts";
+import { announcementDeliveriesResponseSchema } from "@gestiaph/contracts/communications";
+import { NOTICE_PUBLISHED_EVENT, NOTICE_READ_EVENT } from "./store.ts";
 
 const app = createApp();
 const KEY_A = "http-key-aaaaaaaa";
@@ -182,6 +183,27 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
 			expect(res.status).toBe(400);
 			expect(await res.json()).toMatchObject({ error: "invalid_limit" });
 		}
+	});
+
+	test("POST /:id/read answers 404 for a non-uuid id before any query (no database)", async () => {
+		const res = await call(
+			"POST",
+			"/v1/communications/announcements/no-es-uuid/read",
+			DEV_USER_ZETA,
+		);
+		expect(res.status).toBe(404);
+		expect(await res.json()).toMatchObject({ error: "not_found" });
+	});
+
+	test("GET /:id/deliveries: a resident gets 403 forbidden_role before any query (no database)", async () => {
+		const id = crypto.randomUUID();
+		const res = await call(
+			"GET",
+			`/v1/communications/announcements/${id}/deliveries`,
+			DEV_USER_ZETA,
+		);
+		expect(res.status).toBe(403);
+		expect(await res.json()).toMatchObject({ error: "forbidden_role" });
 	});
 });
 
@@ -431,5 +453,99 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 			(await asAdmin.json()) as { items: Array<{ id: string }> }
 		).items;
 		expect(adminItems.some((i) => i.id === id)).toBe(true);
+	});
+
+	test("POST /:id/read: resident marks 204, a repeat stays 204 and writes one read event; foreign id is 404", async () => {
+		const made = await create({ body: announcementBody({ title: "Lectura" }) });
+		const { announcement: row } = (await made.json()) as {
+			announcement: { id: string };
+		};
+
+		const first = await call(
+			"POST",
+			`/v1/communications/announcements/${row.id}/read`,
+			DEV_USER_ZETA,
+		);
+		expect(first.status).toBe(204);
+		expect(await first.text()).toBe("");
+
+		const repeat = await call(
+			"POST",
+			`/v1/communications/announcements/${row.id}/read`,
+			DEV_USER_ZETA,
+		);
+		expect(repeat.status).toBe(204);
+
+		const foreign = await call(
+			"POST",
+			`/v1/communications/announcements/${crypto.randomUUID()}/read`,
+			DEV_USER_ZETA,
+		);
+		expect(foreign.status).toBe(404);
+
+		// Cross-tenant: the same mark from B on A's announcement is 404, and B writes nothing.
+		const cross = await call(
+			"POST",
+			`/v1/communications/announcements/${row.id}/read`,
+			DEV_USER_BETA,
+			{ copropertyId: DEV_COPROPERTY_B },
+		);
+		expect(cross.status).toBe(404);
+
+		const reads = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx
+				.select({ type: eventStore.type, actor: eventStore.actorUserId })
+				.from(eventStore)
+				.where(eq(eventStore.streamId, `announcement:${row.id}`)),
+		);
+		const readEvents = reads.filter((r) => r.type === NOTICE_READ_EVENT);
+		expect(readEvents).toHaveLength(1);
+		expect(readEvents[0]?.actor).toBe(DEV_USER_ZETA);
+	});
+
+	test("GET /:id/deliveries: admin sees the in-app read receipt; a resident gets 403; unknown id 404", async () => {
+		const made = await create({ body: announcementBody({ title: "Recibos" }) });
+		const { announcement: row } = (await made.json()) as {
+			announcement: { id: string };
+		};
+		await call(
+			"POST",
+			`/v1/communications/announcements/${row.id}/read`,
+			DEV_USER_ZETA,
+		);
+
+		const asAdmin = await call(
+			"GET",
+			`/v1/communications/announcements/${row.id}/deliveries`,
+			DEV_USER_ALPHA,
+		);
+		expect(asAdmin.status).toBe(200);
+		// `reads`, not `items`: these are read receipts, not delivery attempts (no delivery_attempt table).
+		const items = announcementDeliveriesResponseSchema.parse(await asAdmin.json()).reads;
+		expect(items).toHaveLength(1);
+		expect(items[0]).toMatchObject({ channel: "in-app", user_id: DEV_USER_ZETA });
+
+		const asResident = await call(
+			"GET",
+			`/v1/communications/announcements/${row.id}/deliveries`,
+			DEV_USER_ZETA,
+		);
+		expect(asResident.status).toBe(403);
+
+		const unknown = await call(
+			"GET",
+			`/v1/communications/announcements/${crypto.randomUUID()}/deliveries`,
+			DEV_USER_ALPHA,
+		);
+		expect(unknown.status).toBe(404);
+
+		// Cross-tenant: admin of B cannot see A's receipts (403 from the header guard).
+		const cross = await call(
+			"GET",
+			`/v1/communications/announcements/${row.id}/deliveries`,
+			DEV_USER_BETA,
+			{ copropertyId: DEV_COPROPERTY_A },
+		);
+		expect(cross.status).toBe(403);
 	});
 });

@@ -82,7 +82,12 @@ export function validateAnnouncementInput(body: unknown): ValidationResult<Annou
   };
 }
 
-/** RN-6 (spec M6 §4): crisis needs a physical-safety category and a written justification. */
+/**
+ * RN-6 (spec M6 §4): crisis needs a physical-safety category and a written justification.
+ * Gap (QA M6 F-08): the spec §3 matrix also requires a registered approver, but `announcement` has no
+ * approver column (migration 0094) and there is nowhere honest to persist one without a schema change.
+ * Pending D-3 + that column; the creator is NOT recorded as the approver.
+ */
 function crisisRequirements(
   category: unknown,
   justification: unknown,
@@ -124,6 +129,11 @@ export function decideAnnounceRoles(layer: AnnouncementLayer, roles: readonly Ro
   if (!roles.some((r) => ANNOUNCE_ROLES.includes(r))) return { ok: false, error: "forbidden_role" };
   if (layer === "crisis" && !roles.some((r) => CRISIS_ROLES.includes(r))) return { ok: false, error: "forbidden_role" };
   return { ok: true };
+}
+
+/** Announcement ids are uuids; anything else cannot name a row and answers 404 before any query. */
+export function isAnnouncementId(value: string): boolean {
+  return UUID_RE.test(value);
 }
 
 /** Managers read unpublished rows; everyone else reads published rows only (spec M6 §3). */

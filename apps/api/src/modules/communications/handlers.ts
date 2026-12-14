@@ -5,11 +5,17 @@ import {
   canReadUnpublished,
   decideAnnounceRoles,
   fingerprintAnnouncement,
+  isAnnouncementId,
   parseIdempotencyKey,
   parseListLimit,
   validateAnnouncementInput,
 } from "./announcement-rules.ts";
-import { createAnnouncement, listAnnouncements } from "./store.ts";
+import {
+  createAnnouncement,
+  listAnnouncementDeliveries,
+  listAnnouncements,
+  markAnnouncementRead,
+} from "./store.ts";
 
 const MESSAGES: Record<string, { status: number; message: string }> = {
   invalid_body: { status: 400, message: "Cuerpo de la solicitud inválido." },
@@ -32,6 +38,7 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
     status: 409,
     message: "Esa Idempotency-Key ya se usó con otro aviso.",
   },
+  not_found: { status: 404, message: "Ese aviso no existe en este conjunto." },
 };
 
 function fail(code: string): Response {
@@ -89,4 +96,32 @@ export async function handleListAnnouncements(request: Request): Promise<Respons
     now: new Date(),
   });
   return Response.json({ items });
+}
+
+/** POST /v1/communications/announcements/:id/read. Every tenant member marks their own read (spec §3); 204, idempotent. */
+export async function handleMarkAnnouncementRead(request: Request, id: string): Promise<Response> {
+  const ctx = await requireTenantContext(request);
+  if (ctx instanceof Response) return ctx;
+  if (!isAnnouncementId(id)) return fail("not_found");
+  const result = await markAnnouncementRead(ctx, id, {
+    includeUnpublished: canReadUnpublished(ctx.roles),
+    now: new Date(),
+  });
+  if (!result.ok) return fail(result.error);
+  return new Response(null, { status: 204 });
+}
+
+/**
+ * GET /v1/communications/announcements/:id/deliveries. Managers only (spec §6: P-ADM, P-COP).
+ * Returns READ RECEIPTS (`reads`), not delivery attempts: push/email `delivery_attempt` rows do not
+ * exist yet (schema gap), so nothing here proves delivery on any channel.
+ */
+export async function handleListAnnouncementDeliveries(request: Request, id: string): Promise<Response> {
+  const ctx = await requireTenantContext(request);
+  if (ctx instanceof Response) return ctx;
+  if (!canReadUnpublished(ctx.roles)) return errorResponse("forbiddenRole");
+  if (!isAnnouncementId(id)) return fail("not_found");
+  const result = await listAnnouncementDeliveries(ctx, id);
+  if (!result.ok) return fail(result.error);
+  return Response.json({ reads: result.value });
 }
