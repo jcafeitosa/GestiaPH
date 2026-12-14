@@ -57,7 +57,21 @@ function toDto(r: Row, myRsvp: RsvpResponse | null): EventDto {
   };
 }
 
-const ISO_MS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const ISO_MS_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{3})Z$/;
+
+/** Reject impossible components (Feb 31, 24:00, month 13) that Date would silently normalize. */
+function strictIsoMs(s: string): Date | null {
+  const m = ISO_MS_RE.exec(s);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, se] = m.map((x) => (x === undefined ? NaN : Number(x)));
+  if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(h) || !Number.isFinite(mi) || !Number.isFinite(se)) return null;
+  if (h > 23 || mi > 59 || se > 59 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return null;
+  const at = new Date(s);
+  if (Number.isNaN(at.getTime()) || at.toISOString() !== s) return null;
+  return at;
+}
 
 /** Upcoming agenda (not yet ended), chronological. Cancelled events stay visible so residents see the change. */
 export function listEventsForReader(
@@ -69,11 +83,11 @@ export function listEventsForReader(
     if (!q.includeOwnersOnly) conds.push(eq(intranetEvent.audience, "all"));
     if (q.cursor) {
       const c = decodeCursor(q.cursor, 2);
-      if (!c || typeof c[0] !== "string" || typeof c[1] !== "string" || !ISO_MS_RE.test(c[0]) || !UUID_RE.test(c[1])) {
+      if (!c || typeof c[0] !== "string" || typeof c[1] !== "string" || !UUID_RE.test(c[1])) {
         throw new InvalidCursorError();
       }
-      const at = new Date(c[0]);
-      if (Number.isNaN(at.getTime())) throw new InvalidCursorError();
+      const at = strictIsoMs(c[0]);
+      if (!at) throw new InvalidCursorError();
       conds.push(sql`(${intranetEvent.startsAt}, ${intranetEvent.id}) > (${at.toISOString()}::timestamptz, ${c[1]}::uuid)`);
     }
     const rows = await tx

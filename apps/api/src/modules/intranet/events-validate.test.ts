@@ -21,6 +21,28 @@ describe("M69 agenda validation", () => {
     expect(parseEventInput({ ...valid, ends_at: "2026-12-20T14:00:00Z" }, now)).toBeNull();
     expect(parseEventInput({ ...valid, ends_at: "2027-02-01T00:00:00Z" }, now)).toBeNull();
   });
+  test("impossible components (month 00/13, day 00, Apr 31, minute/second 60, Feb 29 non-leap) are refused", () => {
+    for (const starts_at of [
+      "2027-00-15T10:00:00Z",
+      "2027-13-15T10:00:00Z",
+      "2027-01-00T10:00:00Z",
+      "2027-04-31T10:00:00Z",
+      "2027-01-15T10:60:00Z",
+      "2027-01-15T10:00:60Z",
+      "2027-02-29T10:00:00Z",
+    ]) {
+      expect(parseEventInput({ ...valid, starts_at }, now)).toBeNull();
+      // A patch's starts_at goes through the same instant() gate.
+      expect(parseEventPatch({ starts_at })).toBeNull();
+    }
+  });
+  test("Feb 29 in a leap year and 23:59:59 are accepted", () => {
+    const e = parseEventInput(
+      { ...valid, starts_at: "2028-02-29T23:59:59Z", ends_at: "2028-03-01T00:30:00Z" },
+      now,
+    );
+    expect(e?.startsAt.toISOString()).toBe("2028-02-29T23:59:59.000Z");
+  });
   test("an impossible calendar date or time is refused, not normalized to another day", () => {
     expect(parseEventInput({ ...valid, starts_at: "2027-02-31T10:00:00Z", ends_at: "2027-02-31T11:00:00Z" }, now)).toBeNull();
     expect(parseEventInput({ ...valid, starts_at: "2026-12-20T24:00:00Z" }, now)).toBeNull();

@@ -13,17 +13,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
 import { Input } from "@/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/native-select";
 import { Textarea } from "@/ui/textarea";
+import { bogotaLocalToMs } from "../bogota-time.ts";
 import { cancelEvent, createEvent, fetchEventsPage } from "../api.ts";
 
 const t = intranetEs.agendaAdmin;
-
-// The form's datetime-local values are wall time in the copropiedad (America/Bogota,
-// fixed UTC-05:00, no DST), not in the admin's browser zone: an admin outside Bogota
-// must create the event at the hour residents will see. Returns epoch ms, NaN if invalid.
-function bogotaLocalToMs(value: string): number {
-  const withSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00` : value;
-  return Date.parse(`${withSeconds}-05:00`);
-}
 
 export default function AdminAgendaPage() {
   const copropertyId = useActiveCopropertyId();

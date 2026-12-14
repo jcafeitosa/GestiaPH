@@ -3484,7 +3484,7 @@ export const intranetEvent = pgTable(
   },
   (t) => [
     unique("intranet_event_id_coproperty_unique").on(t.id, t.copropertyId),
-    index("intranet_event_agenda_idx").on(t.copropertyId, t.status, t.startsAt, t.id),
+    index("intranet_event_agenda_idx").on(t.copropertyId, t.startsAt, t.id),
     check("intranet_event_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
     check("intranet_event_description_check", sql`char_length(${t.description}) <= 5000`),
     check("intranet_event_location_check", sql`${t.location} is null or char_length(btrim(${t.location})) between 1 and 200`),
