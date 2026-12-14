@@ -136,6 +136,7 @@ import {
   handleRequestVendorBidOpening,
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
+import { openingDisabledResponse, vendorBidOpeningEnabled } from "./modules/procurement/opening-gate.ts";
 import {
   handleUnblockVendor,
   handleCreateContract,
@@ -486,7 +487,14 @@ const ROUTE_LIST = {
   },
 };
 
-export function createApp(options: { isDraining?: () => boolean } = {}) {
+export function createApp(
+  options: { isDraining?: () => boolean; isOpeningEnabled?: () => boolean } = {},
+) {
+  // M43 opening gate (spec §8/§9, condition B): off means the two opening routes answer 503 before auth or any DB
+  // access. The default reads the flag per request; tests pass their own function.
+  const isOpeningEnabled = options.isOpeningEnabled ?? (() => vendorBidOpeningEnabled());
+  const openingDisabled = (): Response | null => openingDisabledResponse(isOpeningEnabled());
+
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
     // Registered before the global CORS so its preflight is answered here.
@@ -1133,9 +1141,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/public/vendor-bids/submit", ({ request }) => handleSubmitVendorBid(request))
     .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
     .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
-      runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
+      openingDisabled() ?? runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
     .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
-      runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
+      openingDisabled() ?? runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
     .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     // M24 proveedores, slice 1 (vendors and contracts). The path coproperty_id must equal the X-Coproperty-Id header.
     .post("/v1/coproperties/:coproperty_id/vendors", ({ request, params }) =>

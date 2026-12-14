@@ -729,6 +729,13 @@
       "when": 1798007400000,
       "tag": "0136_m36_sign_envelope",
       "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798007500000,
+      "tag": "0137_tenant_scope_session_token",
+      "breakpoints": true
     }
   ]
 }

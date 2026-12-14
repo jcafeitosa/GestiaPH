@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "../db/client.ts";
 import { sql } from "drizzle-orm";
+import { withoutQueryParams } from "../db/pg-errors.ts";
 
 /** Non-owner, non-superuser role created by db/migrations/0001_tenant_rls.sql. RLS applies to it. */
 export const RLS_APP_ROLE = "gestiaph_app";
@@ -48,6 +49,74 @@ const requestTx = new AsyncLocalStorage<DbTx>();
 
 export function runInRequestTx<T>(fn: () => T | Promise<T>): Promise<T> {
   return db.transaction((tx) => requestTx.run(tx, async () => fn()));
+}
+
+/** Message of the database refusal in app_enter_tenant_scope (migration 0137): one message for every refusal. */
+export const TENANT_SCOPE_DENIED = "tenant_scope_denied";
+
+/** True for the refusal itself or any wrapper around it (Drizzle wraps driver errors with the query text). */
+export function isTenantScopeDenied(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
+    if (current.message.includes(TENANT_SCOPE_DENIED)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/** The tenant identity the database derived from the session token. Nothing here comes from the request body. */
+export type DerivedTenantScope = {
+  userId: string;
+  copropertyId: string;
+  managementCompanyId: string;
+  roles: string[];
+};
+
+/**
+ * ADR-036 stage 2 (B', slice): the identity is derived by app_enter_tenant_scope (migration 0137) from the opaque
+ * Better Auth session token and the coproperty header. Call inside a transaction only. The function sets the three
+ * tenant GUCs; this helper returns the derived row.
+ */
+export async function enterDerivedTenantScope(
+  tx: DbTx,
+  sessionToken: string,
+  copropertyId: string,
+): Promise<DerivedTenantScope> {
+  // The session token is a credential: a Drizzle query error would carry it in "params: ...", so failures are
+  // rethrown without the parameters (the driver cause keeps the refusal message isTenantScopeDenied walks).
+  const rows = (await tx.execute(sql`select * from app_enter_tenant_scope(${sessionToken}, ${copropertyId})`).catch(
+    (err: unknown) => {
+      throw withoutQueryParams(err);
+    },
+  )) as unknown as Array<{ user_id: string; coproperty_id: string; management_company_id: string; roles: string[] }>;
+  const row = rows[0];
+  if (!row) throw new Error(TENANT_SCOPE_DENIED);
+  return {
+    userId: row.user_id,
+    copropertyId: row.coproperty_id,
+    managementCompanyId: row.management_company_id,
+    roles: row.roles,
+  };
+}
+
+/**
+ * Runs `fn` in a transaction where the tenant identity comes from the database (session token), joining the request
+ * transaction when there is one. Switches to the RLS role first, like withTenantContext, then derives.
+ */
+export async function withDerivedTenantScope<T>(
+  sessionToken: string,
+  copropertyId: string,
+  fn: (tx: DbTx, scope: DerivedTenantScope) => Promise<T>,
+): Promise<T> {
+  const run = async (tx: DbTx) => {
+    // The app role is the only caller: the API login reaches data only through it (app-login-role test).
+    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+    const scope = await enterDerivedTenantScope(tx, sessionToken, copropertyId);
+    return fn(tx, scope);
+  };
+  const outer = requestTx.getStore();
+  if (outer) return outer.transaction((sub) => requestTx.run(sub, () => run(sub)));
+  return db.transaction(run);
 }
 
 /**
