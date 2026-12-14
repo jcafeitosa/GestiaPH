@@ -4524,11 +4524,8 @@ export const parcelEvent = pgTable(
       "parcel_event_return_reason_check",
       sql`(${t.toStatus} = 'returned') = (${t.reason} is not null)`,
     ),
-    copropertyIsolation("parcel_event_tenant_isolation", t.copropertyId),
-// M3 portería (migration 0124). Pre-authorized visits, the append-only visit event log, one-time access codes and the
-// per-tenant data keys for the walk-in document. Spec: docs/specs/modulos/M3-porteria.md section 5.
-
-/** Per-tenant data keys for the visitor document, wrapped by the master key from env (never stored in clear). */
+  ],
+).enableRLS();/** Per-tenant data keys for the visitor document, wrapped by the master key from env (never stored in clear). */
 export const visitorDocKey = pgTable(
   "visitor_doc_key",
   {
