@@ -17,9 +17,9 @@ export interface SplitBeneficiary {
 
 export interface SplitInput {
   env: WompiEnv;
-  grossCents: bigint;
+  grossMinor: bigint;
   /** Wompi fee for this transaction, as reported by the sandbox. Must be below the gross amount. */
-  wompiFeeCents: bigint;
+  wompiFeeMinor: bigint;
   /** Platform commission on the net amount, in basis points (0..10000). Injected per contract. */
   platformCommissionBps: number;
   beneficiaries: readonly SplitBeneficiary[];
@@ -27,15 +27,15 @@ export interface SplitInput {
 
 export interface SplitAllocation {
   id: string;
-  amountCents: bigint;
+  amountMinor: bigint;
 }
 
 export interface SplitPlan {
-  grossCents: bigint;
-  wompiFeeCents: bigint;
-  netCents: bigint;
-  platformCommissionCents: bigint;
-  distributableCents: bigint;
+  grossMinor: bigint;
+  wompiFeeMinor: bigint;
+  netMinor: bigint;
+  platformCommissionMinor: bigint;
+  distributableMinor: bigint;
   allocations: readonly SplitAllocation[];
 }
 
@@ -51,9 +51,9 @@ export function planSplit(input: SplitInput): SplitPlan {
   if (input.env !== "sandbox") {
     throw new PaymentRuleError("split planning runs only in the Wompi sandbox (G-PAY)");
   }
-  if (input.grossCents <= 0n) throw new PaymentRuleError("grossCents must be positive");
-  if (input.wompiFeeCents < 0n || input.wompiFeeCents >= input.grossCents) {
-    throw new PaymentRuleError("wompiFeeCents must be >= 0 and below grossCents");
+  if (input.grossMinor <= 0n) throw new PaymentRuleError("grossMinor must be positive");
+  if (input.wompiFeeMinor < 0n || input.wompiFeeMinor >= input.grossMinor) {
+    throw new PaymentRuleError("wompiFeeMinor must be >= 0 and below grossMinor");
   }
   assertBps(input.platformCommissionBps, "platformCommissionBps");
   if (input.beneficiaries.length === 0) throw new PaymentRuleError("at least one beneficiary is required");
@@ -71,35 +71,35 @@ export function planSplit(input: SplitInput): SplitPlan {
   }
   if (shareTotal !== 10_000) throw new PaymentRuleError("beneficiary shares must sum to 10000 bps");
 
-  const netCents = input.grossCents - input.wompiFeeCents;
-  const platformCommissionCents = (netCents * BigInt(input.platformCommissionBps)) / BPS_TOTAL;
-  const distributableCents = netCents - platformCommissionCents;
-  if (distributableCents <= 0n) {
+  const netMinor = input.grossMinor - input.wompiFeeMinor;
+  const platformCommissionMinor = (netMinor * BigInt(input.platformCommissionBps)) / BPS_TOTAL;
+  const distributableMinor = netMinor - platformCommissionMinor;
+  if (distributableMinor <= 0n) {
     throw new PaymentRuleError("distributable amount must be positive after fee and commission");
   }
 
   const allocations: SplitAllocation[] = beneficiaries.map((b) => ({
     id: b.id,
-    amountCents: (distributableCents * BigInt(b.shareBps)) / BPS_TOTAL,
+    amountMinor: (distributableMinor * BigInt(b.shareBps)) / BPS_TOTAL,
   }));
 
   // Rounding remainder goes to the largest share; ties resolved by id for determinism.
-  const assigned = allocations.reduce((sum, a) => sum + a.amountCents, 0n);
-  const remainder = distributableCents - assigned;
+  const assigned = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  const remainder = distributableMinor - assigned;
   if (remainder > 0n) {
     const largest = [...beneficiaries].sort((a, b) =>
       b.shareBps !== a.shareBps ? b.shareBps - a.shareBps : a.id < b.id ? -1 : 1,
     )[0];
     const target = allocations.find((a) => a.id === largest?.id);
-    if (target) target.amountCents += remainder;
+    if (target) target.amountMinor += remainder;
   }
 
   return {
-    grossCents: input.grossCents,
-    wompiFeeCents: input.wompiFeeCents,
-    netCents,
-    platformCommissionCents,
-    distributableCents,
+    grossMinor: input.grossMinor,
+    wompiFeeMinor: input.wompiFeeMinor,
+    netMinor,
+    platformCommissionMinor,
+    distributableMinor,
     allocations,
   };
 }

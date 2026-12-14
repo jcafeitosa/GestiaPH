@@ -985,7 +985,7 @@ export const approval = pgTable(
     id: text("id").notNull(),
     copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
-    amountCop: bigint("amount_cop", { mode: "number" }),
+    amountMinor: bigint("amount_minor", { mode: "number" }),
     quorum: text("quorum").notNull(),
     votesRequired: integer("votes_required").notNull(),
     status: text("status").notNull().default("pending"),
@@ -1015,7 +1015,7 @@ export const approval = pgTable(
     check("approval_votes_required_check", sql`${t.votesRequired} > 0`),
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
     check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
-    check("approval_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check("approval_amount_check", sql`${t.amountMinor} is null or ${t.amountMinor} >= 0`),
     check(
       "approval_mode_check",
       sql`${t.mode} in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')`,
@@ -3542,7 +3542,7 @@ export const fraudAssessment = pgTable(
     subjectType: text("subject_type").notNull(),
     subjectId: uuid("subject_id").notNull(),
     payeeId: uuid("payee_id"),
-    amountCop: bigint("amount_cop", { mode: "number" }),
+    amountMinor: bigint("amount_minor", { mode: "number" }),
     actorUserId: text("actor_user_id").notNull(),
     ruleOutcome: text("rule_outcome").notNull(),
     rules: jsonb("rules").notNull(),
@@ -3569,7 +3569,7 @@ export const fraudAssessment = pgTable(
       "fraud_assessment_subject_type_check",
       sql`${t.subjectType} in ('vendor','payment_intent','membership','billing_charge','fund_movement')`,
     ),
-    check("fraud_assessment_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check("fraud_assessment_amount_check", sql`${t.amountMinor} is null or ${t.amountMinor} >= 0`),
     check("fraud_assessment_rule_outcome_check", sql`${t.ruleOutcome} in ('hold','allow')`),
     check("fraud_assessment_final_decision_check", sql`${t.finalDecision} in ('hold','allow')`),
     check(
@@ -3697,11 +3697,13 @@ export const paymentIntents = pgTable(
     copropertyId: uuid("coproperty_id")
       .notNull()
       .references(() => coproperties.id, { onDelete: "cascade" }),
-    /** Merchant reference sent to Wompi. Unique per coproperty. */
+    /** Merchant reference sent to Wompi. Unique per coproperty. Embeds the coproperty id (payments/reference.ts). */
     reference: text("reference").notNull(),
-    amountInCents: bigint("amount_in_cents", { mode: "bigint" }).notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
     currency: text("currency").notNull().default("COP"),
     status: text("status").notNull().default("pending"),
+    /** Unit that owes the charges. Null only for intents created before M8 persistence; settlement requires it. */
+    unitId: uuid("unit_id"),
     createdByUserId: text("created_by_user_id")
       .notNull()
       .references(() => user.id),
@@ -3709,13 +3711,149 @@ export const paymentIntents = pgTable(
   },
   (table) => [
     unique("payment_intents_reference_unique").on(table.copropertyId, table.reference),
+    unique("payment_intents_id_coproperty_unique").on(table.id, table.copropertyId),
+    foreignKey({
+      name: "payment_intents_unit_fk",
+      columns: [table.unitId, table.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
     copropertyIsolation("payment_intents_tenant_isolation", table.copropertyId),
-    check("payment_intents_amount_check", sql`${table.amountInCents} > 0`),
+    check("payment_intents_amount_check", sql`${table.amountMinor} > 0`),
     check("payment_intents_currency_check", sql`${table.currency} = 'COP'`),
     check(
       "payment_intents_status_check",
       sql`${table.status} in ('pending','approved','declined','voided','error')`,
     ),
+  ],
+).enableRLS();
+
+/**
+ * M8 cargo: one amount owed by a unit for a period and concept, with the fund
+ * that receives the money. The balance is derived from the allocations, never
+ * stored. `fund_kind` uses the shared vocabulary (packages/contracts/src/funds.ts).
+ */
+export const billingCharges = pgTable(
+  "billing_charge",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    unitId: uuid("unit_id").notNull(),
+    /** First day of the month, YYYY-MM-DD. */
+    period: date("period", { mode: "string" }).notNull(),
+    concept: text("concept").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    /** Destination fund: operativo, imprevistos, extraordinario, inversion or estabilizacion. */
+    fundKind: text("fund_kind").notNull(),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    status: text("status").notNull().default("open"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("billing_charge_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("billing_charge_period_concept_unique").on(t.copropertyId, t.unitId, t.period, t.concept),
+    foreignKey({
+      name: "billing_charge_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
+    index("billing_charge_open_idx").on(t.copropertyId, t.status, t.dueDate),
+    index("billing_charge_fund_idx").on(t.copropertyId, t.fundKind),
+    check("billing_charge_amount_check", sql`${t.amountMinor} > 0`),
+    check(
+      "billing_charge_fund_kind_check",
+      sql`${t.fundKind} in ('operativo','imprevistos','extraordinario','inversion','estabilizacion')`,
+    ),
+    check("billing_charge_status_check", sql`${t.status} in ('open','settled','void')`),
+    check("billing_charge_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("billing_charge_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * M8 settlement: one Wompi transaction applied at most once (RN-1). The unique
+ * transaction id is the idempotency key of the ledger, not the webhook dedupe.
+ * `unapplied_minor` is the credit left on the unit after all open charges.
+ */
+export const paymentSettlements = pgTable(
+  "payment_settlement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    paymentIntentId: uuid("payment_intent_id").notNull(),
+    /** Wompi transaction id. Globally unique: a redelivery can never apply twice. */
+    wompiTransactionId: text("wompi_transaction_id").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    unappliedMinor: bigint("unapplied_minor", { mode: "bigint" }).notNull().default(sql`0`),
+    status: text("status").notNull().default("applied"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("payment_settlement_transaction_unique").on(t.wompiTransactionId),
+    unique("payment_settlement_intent_unique").on(t.paymentIntentId),
+    unique("payment_settlement_id_coproperty_unique").on(t.id, t.copropertyId),
+    foreignKey({
+      name: "payment_settlement_intent_fk",
+      columns: [t.paymentIntentId, t.copropertyId],
+      foreignColumns: [paymentIntents.id, paymentIntents.copropertyId],
+    }).onDelete("restrict"),
+    index("payment_settlement_coproperty_idx").on(t.copropertyId, t.appliedAt),
+    check("payment_settlement_amount_check", sql`${t.amountMinor} > 0`),
+    check("payment_settlement_unapplied_check", sql`${t.unappliedMinor} >= 0 and ${t.unappliedMinor} <= ${t.amountMinor}`),
+    check("payment_settlement_status_check", sql`${t.status} in ('applied','reversed')`),
+    copropertyIsolation("payment_settlement_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * M8 ledger allocation: the append-only split of a settlement across charges,
+ * with the fund kind snapshot of the charge. A reversal is a new row linked to
+ * the original, never an edit.
+ */
+export const paymentAllocations = pgTable(
+  "payment_allocation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    settlementId: uuid("settlement_id").notNull(),
+    chargeId: uuid("charge_id").notNull(),
+    fundKind: text("fund_kind").notNull(),
+    interestAmountMinor: bigint("interest_amount_minor", { mode: "bigint" }).notNull().default(sql`0`),
+    capitalAmountMinor: bigint("capital_amount_minor", { mode: "bigint" }).notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    kind: text("kind").notNull().default("payment"),
+    reversalOf: uuid("reversal_of"),
+    reason: text("reason"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("payment_allocation_settlement_charge_unique").on(t.settlementId, t.chargeId),
+    unique("payment_allocation_reversal_unique").on(t.reversalOf),
+    foreignKey({
+      name: "payment_allocation_settlement_fk",
+      columns: [t.settlementId, t.copropertyId],
+      foreignColumns: [paymentSettlements.id, paymentSettlements.copropertyId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "payment_allocation_charge_fk",
+      columns: [t.chargeId, t.copropertyId],
+      foreignColumns: [billingCharges.id, billingCharges.copropertyId],
+    }).onDelete("restrict"),
+    index("payment_allocation_charge_idx").on(t.chargeId),
+    check("payment_allocation_amount_check", sql`${t.amountMinor} > 0`),
+    check("payment_allocation_parts_check", sql`${t.amountMinor} = ${t.interestAmountMinor} + ${t.capitalAmountMinor}`),
+    check("payment_allocation_parts_sign_check", sql`${t.interestAmountMinor} >= 0 and ${t.capitalAmountMinor} >= 0`),
+    check("payment_allocation_fund_kind_check", sql`${t.fundKind} in ('operativo','imprevistos','extraordinario','inversion','estabilizacion')`),
+    check("payment_allocation_kind_check", sql`${t.kind} in ('payment','reversal')`),
+    check(
+      "payment_allocation_reversal_check",
+      sql`${t.kind} = 'payment' or (${t.reversalOf} is not null and length(trim(coalesce(${t.reason}, ''))) > 0)`,
+    ),
+    copropertyIsolation("payment_allocation_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

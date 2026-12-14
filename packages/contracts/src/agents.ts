@@ -159,20 +159,20 @@ export const wompiMerchantConfigSchema = z.object({
 
 /**
  * POST /v1/payments/wompi/checkout-signature (tenant). The amount and currency are read from the stored payment intent,
- * never from the body: amountInCents is an optional hint, and a value that differs from the intent answers 422.
+ * never from the body: amountMinor is an optional hint, and a value that differs from the intent answers 422.
  * Invalid input answers 400 invalid_input; an intent of another coproperty answers 404 (RLS hides it).
  */
 export const wompiCheckoutSignatureBodySchema = z
   .looseObject({
     reference: z.string().trim().min(1).max(120),
     currency: z.literal("COP"),
-    amountInCents: z.number().int().positive().optional(),
+    amountMinor: z.number().int().positive().optional(),
     amount_in_cents: z.number().int().positive().optional(),
   });
 
 export const wompiCheckoutSignatureSchema = z.object({
   reference: z.string(),
-  amountInCents: z.number().int().positive(),
+  amountMinor: z.number().int().positive(),
   currency: z.literal("COP"),
   environment: z.enum(["sandbox", "production"]),
   publicKey: z.string(),

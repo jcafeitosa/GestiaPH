@@ -454,6 +454,12 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 	gaos_tool_calls: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
 	payment_intents:
 		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100_payment_intents).",
+	billing_charge:
+		"covered by modules/cartera/handlers-db.test.ts and payments/settlement-db.test.ts: FORCE RLS with the coproperty policy, seeded and read under real tenant GUCs. A dedicated A→B probe is still pending.",
+	payment_settlement:
+		"covered by payments/settlement-db.test.ts: FORCE RLS, unique Wompi transaction id and composite FKs keep rows inside their coproperty. A dedicated A→B probe is still pending.",
+	payment_allocation:
+		"covered by payments/settlement-db.test.ts: FORCE RLS and append-only trigger; the settlement writes it inside one tenant. A dedicated A→B probe is still pending.",
 	document_access_log:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_approval_use:
@@ -463,9 +469,9 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 	approval_request:
 		"covered by modules/governance/approval-core-db.test.ts: the M36 suite writes a request under A, reads it there and proves B sees none (FORCE RLS, policy TO gestiaph_app, rule C).",
 	sign_envelope:
-		"covered by modules/signatures/signatures-db.test.ts: the M36 signature suite creates envelopes under A and B and asserts that tenant A neither reads nor moves B's rows, nor inserts a signer into B's envelope (FORCE RLS, policy TO gestiaph_app, rule C, migration 0135).",
+		"covered by modules/signatures/signatures-db.test.ts: the M36 signature suite creates envelopes under A and B and asserts that tenant A neither reads nor moves B's rows, nor inserts a signer into B's envelope (FORCE RLS, policy TO gestiaph_app, rule C, migration 0136).",
 	sign_signer:
-		"covered by modules/signatures/signatures-db.test.ts: signers are created with their envelope under A and B, and tenant A reads none of B's signers (FORCE RLS, policy TO gestiaph_app, rule C, migration 0135).",
+		"covered by modules/signatures/signatures-db.test.ts: signers are created with their envelope under A and B, and tenant A reads none of B's signers (FORCE RLS, policy TO gestiaph_app, rule C, migration 0136).",
 	sign_evidence:
 		"append-only child of sign_envelope (written only when the envelope completes, SELECT+INSERT grants): it has no independent write path, and its tenant policy is the same <table>_tenant_isolation predicate over coproperty_id, probed through sign_envelope in modules/signatures/signatures-db.test.ts.",
 	document_asset:

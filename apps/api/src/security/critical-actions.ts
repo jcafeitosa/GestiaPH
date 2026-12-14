@@ -1054,7 +1054,7 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		holdMode: "conditional",
 		humanOnly: true,
 		reason:
-			"Drafts a proposal with an optional amount_cents, which sets the price offered and so allows a discount; draft only. Platform pricing: human only (ADR-019 section 3).",
+			"Drafts a proposal with an optional amount_minor, which sets the price offered and so allows a discount; draft only. Platform pricing: human only (ADR-019 section 3).",
 	},
 	{
 		method: "PATCH",

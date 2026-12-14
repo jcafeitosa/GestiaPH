@@ -66,10 +66,10 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 | Tabela | Colunas principais | Tenant | PII | Notas |
 | --- | --- | --- | --- | --- |
 | `platform_subscription` | id, account_id, plan_code, period, status, starts_at, ends_at | `platform_id` | não | FK `platform_client_account` (M59) |
-| `platform_invoice` | id, account_id, number, period, subtotal_cents, tax_cents, total_cents, currency, country_code, status, issued_at, fe_cufe | `platform_id` | não | imutável após emissão |
-| `platform_invoice_line` | id, invoice_id, description, amount_cents | `platform_id` | não | |
-| `platform_payment` | id, invoice_id, provider_ref, amount_cents, status, received_at | `platform_id` | não | `provider_ref` sem dado de cartão |
-| `platform_credit_note` | id, invoice_id, amount_cents, reason, approved_by | `platform_id` | não | dupla aprovação |
+| `platform_invoice` | id, account_id, number, period, subtotal_minor, tax_minor, total_minor, currency, country_code, status, issued_at, fe_cufe | `platform_id` | não | imutável após emissão; valores `bigint` em unidade menor (#295) |
+| `platform_invoice_line` | id, invoice_id, description, amount_minor | `platform_id` | não | |
+| `platform_payment` | id, invoice_id, provider_ref, amount_minor, status, received_at | `platform_id` | não | `provider_ref` sem dado de cartão |
+| `platform_credit_note` | id, invoice_id, amount_minor, reason, approved_by | `platform_id` | não | dupla aprovação |
 
 Índices: `unique(account_id, period)` em `platform_subscription`; `unique(number)` em `platform_invoice`.
 
@@ -93,11 +93,11 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 
 ## 8. Requisitos não funcionais
 
-Auditoria de toda emissão e nota (M34). Retenção de documentos fiscais conforme Código de Comércio, art. 28 (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`). Fuso `America/Bogota`. Valores em centavos inteiros. Textos ao cliente em es-CO.
+Auditoria de toda emissão e nota (M34). Retenção de documentos fiscais conforme Código de Comércio, art. 28 (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`). Fuso `America/Bogota`. Valores em unidade menor inteira (`amount_minor`, `bigint`; helper `packages/contracts/src/money.ts`). Textos ao cliente em es-CO.
 
 ## 9. Estado real no repo
 
-Nada específico de assinatura L0. Pagamento de cliente existe em `apps/api` para Wompi (`docs/engineering/integracion-wompi.md`), voltado a cotas e não a assinatura.
+Faturamento L0 real em `apps/api/src/modules/platform/billing.ts` (emitir, listar, nota de crédito, MRR) com valores `bigint` em unidade menor (#295). O split de receita própria e o adaptador de FE estão em `apps/api/src/modules/pagos/domain/platform-split.ts` e `apps/api/src/modules/platform/billing-fiscal.ts` (#297), em sandbox e com dependências externas registradas em `docs/engineering/integracion-wompi.md` (NIT, conta Wompi da GestiaPH, resolução DIAN, IVA/retenções).
 
 ## 10. Testes
 
@@ -151,7 +151,7 @@ C-1 (Crítico): fatura de um cliente aparecer no painel de outro. Resposta: a fa
 
 ## Critérios de aceite (verificação 2026-12-12)
 
-- [ ] **US-1:** `platform_finance` emite a fatura mensal da assinatura por cliente/período com linhas, subtotal, imposto e total em centavos inteiros; período já faturado retorna 409 e a emissão publica `platform.invoice.issued` via outbox.
+- [ ] **US-1:** `platform_finance` emite a fatura mensal da assinatura por cliente/período com linhas, subtotal, imposto e total em unidade menor inteira (`bigint`, `amount_minor`); período já faturado retorna 409 e a emissão publica `platform.invoice.issued` via outbox. Valor acima de 2^31 é aceito (#295).
 - [ ] **RN-1 (T-1):** fatura emitida é imutável — alterar retorna 409; correção é nota de crédito com dupla aprovação (`platform_finance` emite, `platform_compliance` aprova) mais nova fatura, nunca edição da original.
 - [ ] **RN-2 (T-5):** cada fatura carrega `country_code` e moeda do pacote (COP nesta fase), soma das linhas igual ao total (divergência é rejeitada) e documento fiscal/`fe_cufe` quando aplicável, com retenção conforme a regra fiscal vigente.
 - [ ] **RN-3 (T-2):** POST de fatura e de nota de crédito exigem `Idempotency-Key` por período; repetir a mesma chave não emite segunda fatura nem segundo crédito.

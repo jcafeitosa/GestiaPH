@@ -108,7 +108,7 @@ export async function handleCreateApproval(request: Request): Promise<Response> 
     const record = await createApproval(ctxOrErr, {
       id,
       title: body.title,
-      amountCop: body.amount_cop === undefined ? 0 : body.amount_cop,
+      amountMinor: body.amount_minor === undefined ? 0 : body.amount_minor,
       quorum: (body.quorum ?? "double") as ApprovalQuorum,
       votesRequired: body.votes_required ?? 2,
       moduleRef: body.module_ref ?? "M36",

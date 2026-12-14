@@ -50,6 +50,23 @@ export function runInRequestTx<T>(fn: () => T | Promise<T>): Promise<T> {
   return db.transaction((tx) => requestTx.run(tx, async () => fn()));
 }
 
+/**
+ * System tenant context for a verified machine event (Wompi webhook): app role
+ * plus the coproperty GUC, with no user. Used only where the caller proved the
+ * tenant from signed data (the reference embeds the coproperty id); policies
+ * that need app.user_id stay closed.
+ */
+export function withSystemTenantContext<T>(
+  copropertyId: string,
+  fn: (tx: DbTx) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+    await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
+    return fn(tx);
+  });
+}
+
 export function withUserContext<T>(
   userId: string,
   fn: (tx: DbTx) => Promise<T>,
