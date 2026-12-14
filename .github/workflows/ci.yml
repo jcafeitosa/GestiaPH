@@ -179,7 +179,7 @@ jobs:
 
       - name: Test focused suites
         working-directory: apps/agent-runtime
-        run: bun test src/runtime-database.test.ts contract-tests adapters/nats adapters/catalog
+        run: bun test src/runtime-database.test.ts contract-tests adapters/nats adapters/catalog adapters/gates
 
       # apps/agent-runtime is the bun workspace root and excludes upstream/apps/*, so the installs
       # above never install apps/mobile deps. Without them, mobile codegen (expo customize via the
