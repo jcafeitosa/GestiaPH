@@ -133,11 +133,11 @@ const TRUE_POLICY_ALLOW: { [key: string]: string } = {
   user: "auth lookups TO gestiaph_auth only (migration 0116); UPDATE limited to email_verified, two_factor_enabled, updated_at.",
   verification:
     "auth lookups TO gestiaph_auth only (migration 0116); DELETE kept for consumed tokens, no UPDATE grant.",
-  // Migration 0127 (#289): the platform outbox relay runs on the owner connection with no tenant and no
-  // platform user, so it cannot match the operator policy. Both policies are TO gestiaph_owner only; the app
-  // role keeps its insert-only grants and never matches them.
+  // Migration 0127 (#289): the platform outbox relay runs on the relay login (gestiaph_relay) with no tenant
+  // and no platform user, so it cannot match the operator policy. Both policies are TO gestiaph_relay only;
+  // the app role keeps its insert-only grants and never matches them.
   platform_outbox_event:
-    "owner-only relay policies (0127): SELECT USING (true) and UPDATE USING (published_at is null) for the platform relay; no other role matches them.",
+    "relay policies (0127): SELECT USING (true) and UPDATE USING (published_at is null) TO gestiaph_relay for the platform relay; no other role matches them.",
 };
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does

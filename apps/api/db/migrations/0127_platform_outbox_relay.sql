@@ -5,13 +5,15 @@
 --   2. adds seq (deterministic backfill by created_at, id) and published_at;
 --   3. installs a row-level guard that allows exactly one transition, published_at NULL -> NOT NULL,
 --      and still refuses DELETE and every other change;
---   4. gives the platform relay (owner connection, no tenant) SELECT and UPDATE(published_at) through
---      owner-only policies. Rule C exception, justified: the relay is not a tenant and runs as the
---      owner, like the M43 integrity job (see docs/engineering/banco-de-dados/fila-migrations.md).
+--   4. gives the platform relay SELECT and UPDATE(published_at) through policies for the relay login
+--      (gestiaph_relay, RELAY_DATABASE_URL). Rule C exception ordered by the CTO, justified: the relay
+--      is not a tenant, has no tenant context, and gets only SELECT plus a column-scoped UPDATE that
+--      the row-level guard below limits to one published_at transition.
 --
--- Who marks: the platform relay process on the owner connection. The API role keeps its current
--- privileges (SELECT/INSERT with the platform-role policies, no UPDATE, no DELETE), so a tenant or
--- platform session cannot silently mark platform events as delivered.
+-- Who marks: the platform relay process on the relay connection (gestiaph_relay), never a tenant
+-- session. The API role keeps its current privileges (SELECT/INSERT with the platform-role policies,
+-- no UPDATE, no DELETE), so a tenant or platform session cannot silently mark platform events as
+-- delivered.
 DROP TRIGGER "platform_outbox_event_no_update_delete" ON "platform_outbox_event";--> statement-breakpoint
 ALTER TABLE "platform_outbox_event" ADD COLUMN "seq" bigint;--> statement-breakpoint
 -- Deterministic backfill: existing rows get created_at order (id breaks ties), never physical order.
@@ -50,7 +52,11 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "platform_outbox_event_guard" BEFORE UPDATE OR DELETE ON "platform_outbox_event"
   FOR EACH ROW EXECUTE FUNCTION "platform_outbox_event_append_only"();--> statement-breakpoint
--- Owner-only relay policies (rule C exception, see header). gestiaph_app is not a member of the owner, so a
--- tenant or platform session never matches them; it keeps its existing policies and grants.
-CREATE POLICY "platform_outbox_event_relay_select" ON "platform_outbox_event" AS PERMISSIVE FOR SELECT TO gestiaph_owner USING (true);--> statement-breakpoint
-CREATE POLICY "platform_outbox_event_relay_update" ON "platform_outbox_event" AS PERMISSIVE FOR UPDATE TO gestiaph_owner USING ("published_at" IS NULL) WITH CHECK ("published_at" IS NOT NULL);
+-- Relay policies (rule C exception ordered by the CTO, see header). The relay process connects with
+-- RELAY_DATABASE_URL as gestiaph_relay, so the policies name that login: it gets SELECT and a
+-- column-scoped UPDATE(published_at), the guard above still allows exactly one NULL -> NOT NULL
+-- transition per row, and gestiaph_app keeps its insert-only grants.
+GRANT SELECT ON "platform_outbox_event" TO gestiaph_relay;--> statement-breakpoint
+GRANT UPDATE ("published_at") ON "platform_outbox_event" TO gestiaph_relay;--> statement-breakpoint
+CREATE POLICY "platform_outbox_event_relay_select" ON "platform_outbox_event" AS PERMISSIVE FOR SELECT TO gestiaph_relay USING (true);--> statement-breakpoint
+CREATE POLICY "platform_outbox_event_relay_update" ON "platform_outbox_event" AS PERMISSIVE FOR UPDATE TO gestiaph_relay USING ("published_at" IS NULL) WITH CHECK ("published_at" IS NOT NULL);

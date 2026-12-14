@@ -1,8 +1,9 @@
-// Platform outbox adapter against Postgres (migration 0127): the DB suite is gated on TEST_DATABASE_URL.
-// The relay runs on the owner connection with no tenant context, so these tests do the same.
+// Platform outbox adapter against Postgres (migration 0127): the DB suite is gated on TEST_DATABASE_URL
+// and TEST_RELAY_DATABASE_URL. The relay runs on the relay connection (gestiaph_relay, no tenant
+// context), so these tests do the same.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { db, relayDb } from "../db/client.ts";
 import { platformRoleGrants, user } from "../db/schema.ts";
 import type { DbTx } from "../tenant/rls.ts";
 import type { OutboxEvent } from "./outbox-relay.ts";
@@ -13,7 +14,7 @@ import {
   PlatformOutbox,
 } from "./platform-outbox.ts";
 
-const enabled = Boolean(process.env.TEST_DATABASE_URL);
+const enabled = Boolean(process.env.TEST_DATABASE_URL && process.env.TEST_RELAY_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
 
 describe("mapPlatformOutboxRow", () => {
@@ -45,7 +46,7 @@ describe.skipIf(!enabled)("PlatformOutbox (Postgres)", () => {
   const salesId = crypto.randomUUID();
   const operatorId = crypto.randomUUID();
   const outbox = new PlatformOutbox(<R>(fn: (tx: DbTx) => Promise<R>): Promise<R> =>
-    db.transaction((tx) => fn(tx as unknown as DbTx)),
+    relayDb.transaction((tx) => fn(tx as unknown as DbTx)),
   );
 
   /** Inserts one platform outbox event as the sales session, the way the platform modules do. */
@@ -67,7 +68,8 @@ describe.skipIf(!enabled)("PlatformOutbox (Postgres)", () => {
   }
 
   async function rowOf(eventId: string): Promise<{ seq: string; published_at: Date | null } | undefined> {
-    const rows = await db.execute<{ seq: string; published_at: Date | null }>(
+    // Read as the relay (SELECT policy USING (true)), which also sees already published rows.
+    const rows = await relayDb.execute<{ seq: string; published_at: Date | null }>(
       sql`select seq, published_at from platform_outbox_event where id = ${eventId}::uuid`,
     );
     return rows[0] as { seq: string; published_at: Date | null } | undefined;
@@ -121,24 +123,44 @@ describe.skipIf(!enabled)("PlatformOutbox (Postgres)", () => {
     await insertEvent(topic, { n: 1 });
     const event = findEvent(await outbox.fetchUnpublished(1000), topic);
     const seq = event.seq.toString();
-
-    // Any other column change is refused, even before the row is marked.
-    const changeTopic = async () => {
+    const refusal = async (statement: () => Promise<unknown>): Promise<string> => {
       try {
-        await db.execute(sql`update platform_outbox_event set topic = topic where seq = ${seq}::bigint`);
+        await statement();
         return "";
       } catch (e) {
         return (e as { cause?: { message?: string } }).cause?.message ?? String(e);
       }
     };
-    expect(await changeTopic()).toContain("only setting published_at once");
 
-    await outbox.markPublished([event.seq]);
-    expect((await rowOf(event.eventId))?.published_at).not.toBeNull();
+    // The owner inherits gestiaph_app, not gestiaph_relay, and has no DELETE policy, so without these
+    // temporary owner policies RLS would silently filter the row out and the guard would never run.
+    // SELECT is needed too: an UPDATE or DELETE only reaches rows visible through a SELECT policy.
+    // With them the statements reach the row-level trigger, which is what must refuse.
+    await db.execute(sql`create policy platform_outbox_guard_probe_select on platform_outbox_event for select to gestiaph_owner using (true)`);
+    await db.execute(sql`create policy platform_outbox_guard_probe_update on platform_outbox_event for update to gestiaph_owner using (true) with check (true)`);
+    await db.execute(sql`create policy platform_outbox_guard_probe_delete on platform_outbox_event for delete to gestiaph_owner using (true)`);
+    try {
+      // Any other column change is refused, even before the row is marked.
+      expect(await refusal(() => db.execute(sql`update platform_outbox_event set topic = topic where seq = ${seq}::bigint`))).toContain(
+        "only setting published_at once",
+      );
+      // DELETE is refused by the guard itself, not by a missing policy.
+      expect(await refusal(() => db.execute(sql`delete from platform_outbox_event where seq = ${seq}::bigint`))).toContain(
+        "platform_outbox_event is append-only",
+      );
+      expect(await rowOf(event.eventId)).toBeDefined();
 
-    // No role has a DELETE policy or grant, and the row-level guard refuses it if one ever appears.
-    await db.execute(sql`delete from platform_outbox_event where seq = ${seq}::bigint`);
-    expect(await rowOf(event.eventId)).toBeDefined();
+      await outbox.markPublished([event.seq]);
+      expect((await rowOf(event.eventId))?.published_at).not.toBeNull();
+      // A second write to published_at is refused after the first.
+      expect(await refusal(() => db.execute(sql`update platform_outbox_event set published_at = now() where seq = ${seq}::bigint`))).toContain(
+        "only setting published_at once",
+      );
+    } finally {
+      await db.execute(sql`drop policy platform_outbox_guard_probe_select on platform_outbox_event`);
+      await db.execute(sql`drop policy platform_outbox_guard_probe_update on platform_outbox_event`);
+      await db.execute(sql`drop policy platform_outbox_guard_probe_delete on platform_outbox_event`);
+    }
   });
 
   test("the app role cannot mark platform events: UPDATE and DELETE stay without grant", async () => {

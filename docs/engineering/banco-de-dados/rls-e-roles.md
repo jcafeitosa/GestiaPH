@@ -29,7 +29,7 @@ menciona "tenant" distingue `coproperty_id` de `management_company_id`
 | --- | --- |
 | `gestiaph_owner` | dono dos objetos; bootstrap e policies owner/definer justificadas; nunca a conexão da app |
 | `gestiaph_app` | NOLOGIN (migration 0001); a app faz `SET LOCAL ROLE gestiaph_app` por transação; alvo de toda policy nova (regra C) |
-| `gestiaph_relay` | LOGIN NOBYPASSRLS, list-only do outbox (0091): SELECT em `event_store_pending_tenant`, nada mais |
+| `gestiaph_relay` | LOGIN NOBYPASSRLS; list-only do `event_store` (0091) e, desde 0127, SELECT + UPDATE(`published_at`) em `platform_outbox_event` (marcação de entrega do relay de plataforma, limitada pelo guard de linha) |
 
 ## Contexto e fail-closed
 

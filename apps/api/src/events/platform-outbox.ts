@@ -12,11 +12,11 @@
 //   (none)      -> streamVersion: 0 (not applicable), correlationId: null
 //   actor_id    -> not mapped (OutboxEvent has no actor field)
 //
-// Scope: platform events are not tenant data, so the relay runs on the owner connection with no tenant
-// context (like the M43 integrity job), in a transaction the caller provides. Migration 0127 adds
-// owner-only SELECT and UPDATE(published_at) policies; the row-level guard allows exactly one update per
-// row (published_at NULL -> NOT NULL) and refuses DELETE. The app role keeps its insert-only grants, so a
-// tenant or platform session cannot mark platform events delivered.
+// Scope: platform events are not tenant data, so the relay runs on the relay connection
+// (RELAY_DATABASE_URL, gestiaph_relay) with no tenant context, in a transaction the caller provides.
+// Migration 0127 adds SELECT and UPDATE(published_at) policies for that login; the row-level guard
+// allows exactly one update per row (published_at NULL -> NOT NULL) and refuses DELETE. The app role
+// keeps its insert-only grants, so a tenant or platform session cannot mark platform events delivered.
 //
 // Wiring: no platform.* consumer exists yet, so the relay loop does not drain this outbox. When one is
 // registered, run it with `{ unhandled: "hold" }`: the relay default marks unhandled events published,
@@ -57,7 +57,8 @@ type PlatformOutboxDbRow = { seq: string; id: string; topic: string; payload: un
 
 export class PlatformOutbox implements OutboxStore {
   /**
-   * @param runInTx opens a transaction with the platform (owner) scope: no tenant context, see the header.
+   * @param runInTx opens a transaction on the relay connection (gestiaph_relay, no tenant context), see
+   * the header. In the API process that is `relayDb.transaction`.
    */
   constructor(readonly runInTx: <R>(fn: (tx: DbTx) => Promise<R>) => Promise<R>) {}
 

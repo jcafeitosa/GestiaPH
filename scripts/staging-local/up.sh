@@ -107,7 +107,8 @@ require_key gestiaph-db-secrets POSTGRES_API_PASSWORD
 require_key gestiaph-db-secrets POSTGRES_AUTH_PASSWORD
 require_key gestiaph-api-secrets AUTH_DATABASE_URL
 require_key gestiaph-api-secrets DATABASE_URL
-# The relay is enabled in gestiaph-api-config (OUTBOX_RELAY_ENABLED); without this key it never drains.
+# The outbox relay is off in gestiaph-api-config (OUTBOX_RELAY_ENABLED=false) until every produced event
+# family has a consumer; the key is required as soon as it is enabled (and by the platform outbox relay).
 require_key gestiaph-api-secrets RELAY_DATABASE_URL
 require_key gestiaph-migrate-secrets MIGRATE_DATABASE_URL
 [[ "$missing" -eq 0 ]] || exit 1

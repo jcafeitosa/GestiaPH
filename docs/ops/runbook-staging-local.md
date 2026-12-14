@@ -88,8 +88,10 @@ kubectl -n "$NS" create secret generic gestiaph-db-secrets \
   --from-literal=POSTGRES_AUTH_PASSWORD="$AUTH_PW"
 
 # DATABASE_URL is the runtime login gestiaph_api (P0 G-TENANT). The owner lives only in gestiaph-migrate-secrets,
-# which the migrate Job mounts and the API pod does not. RELAY_DATABASE_URL is the list-only relay login
-# (gestiaph_relay, migration 0091): the relay is enabled in gestiaph-api-config (OUTBOX_RELAY_ENABLED).
+# which the migrate Job mounts and the API pod does not. RELAY_DATABASE_URL is the relay login
+# (gestiaph_relay, migration 0091): list-only for event_store, and it marks platform_outbox_event
+# published since 0127. The outbox relay stays off in gestiaph-api-config (OUTBOX_RELAY_ENABLED=false)
+# until every produced event family has a consumer.
 kubectl -n "$NS" create secret generic gestiaph-api-secrets \
   --from-literal=DATABASE_URL="postgres://gestiaph_api:${API_PW}@db:5432/gestiaph" \
   --from-literal=AUTH_DATABASE_URL="postgres://gestiaph_auth:${AUTH_PW}@db:5432/gestiaph" \
