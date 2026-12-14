@@ -28,7 +28,10 @@ const port = env.PORT;
 // Read at boot so an invalid SHUTDOWN_TIMEOUT_MS stops the process before it starts listening.
 const shutdownTimeoutMs = env.SHUTDOWN_TIMEOUT_MS;
 
-const app = createApp();
+// Readiness flips to not-ready the moment shutdown starts, before the listener closes, so
+// load balancers stop routing here while in-flight requests drain (see app.ts GET /health).
+let draining = false;
+const app = createApp({ isDraining: () => draining });
 const outboxRelay = startOutboxRelayFromEnv();
 
 // M34-1: signed checkpoints of the audit chain. Off unless AUDIT_CHECKPOINT_URL is set (see checkpoint-scheduler.ts).
@@ -45,6 +48,7 @@ app.listen({ port, hostname: "0.0.0.0" });
 
 const shutdownDeps = {
   stopServer: () => {
+    draining = true;
     stopCheckpoints();
     return app.stop();
   },
