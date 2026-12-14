@@ -50,7 +50,7 @@ console.log(JSON.stringify(out));
       PATH: process.env.PATH ?? "",
       HOME: process.env.HOME ?? "",
       APP_ENV: "development",
-      NODE_ENV: "development",
+      NODE_ENV: "test",
       GESTIAPH_E0_DEV_AUTH: "1",
       DATABASE_URL: urls.apiDatabaseUrl,
       AUTH_DATABASE_URL: urls.authDatabaseUrl,

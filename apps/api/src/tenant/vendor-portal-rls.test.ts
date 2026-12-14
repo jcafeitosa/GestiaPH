@@ -2,7 +2,7 @@
 // Runs only when TEST_DATABASE_URL is set and migrations are applied. Without it: skipped.
 // Fixtures are written through the owner connection (ownerTx); reads and writes that must be policed run as the app
 // role through withTenantContext / withUserContext.
-import { describe, expect, test, beforeAll } from "bun:test";
+import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -557,6 +557,16 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       withTenantContext(scopeB, (tx) => tx.execute(sql`update access_audit_log set action = 'invitation.accept'`)),
     );
     expect(update).toMatch(/permission denied/i);
+  });
+
+  afterAll(async () => {
+    // Cleanup vendor portal test fixtures.
+    for (const table of MIGRATED_TABLES) {
+      await db.execute(sql`delete from ${sql.identifier(table)} where coproperty_id in (${coA}, ${coB})`);
+    }
+    await db.delete(user).where(sql`id in (${adminA}, ${adminB}, ${vendorX}, ${vendorY}, ${presB}, ${secB})`);
+    await db.execute(sql`delete from coproperties where id in (${coA}, ${coB})`);
+    await db.execute(sql`delete from management_companies where id = ${mcId}`);
   });
 
   // Creates an invitation in a coproperty and returns its id, so each bid in a test has its own (one bid per token).

@@ -41,8 +41,13 @@ console.log(JSON.stringify(out));
 process.exit(0);
 `;
   const childEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) if (value !== undefined) childEnv[key] = value;
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
+      childEnv[key] = value;
+  }
   childEnv.GESTIAPH_E0_DEV_AUTH = "0";
+  childEnv.NODE_ENV = "test";
+  childEnv.APP_ENV = "development";
   const proc = Bun.spawn([process.execPath, "-e", script], {
     cwd: apiRoot,
     env: childEnv,

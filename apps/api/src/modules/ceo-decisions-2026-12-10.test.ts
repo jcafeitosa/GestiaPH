@@ -70,12 +70,16 @@ describe("CEO 2026-12-10: staff and accountant refusals that need no database", 
   });
 
   test("staff cannot create a reservation", async () => {
+    // Relative slot (not a fixed calendar date): a hard-coded date turns into a past date
+    // and the refusal check would then depend on validation order instead of the role gate.
+    const startsAt = new Date(Date.now() + 7 * 86_400_000);
+    const endsAt = new Date(startsAt.getTime() + 2 * 3_600_000);
     const res = await app.handle(
       req("POST", "/v1/reservations", DEV_USER_THETA, {
         area_id: "a0000000-0000-4000-8000-000000000001",
         unit_id: "b0000000-0000-4000-8000-000000000001",
-        starts_at: "2026-12-20T10:00:00Z",
-        ends_at: "2026-12-20T12:00:00Z",
+        starts_at: startsAt.toISOString(),
+        ends_at: endsAt.toISOString(),
         guest_count: 2,
       }),
     );
