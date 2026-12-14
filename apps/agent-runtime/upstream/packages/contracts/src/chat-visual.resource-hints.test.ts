@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { withoutResourceHints } from "./chat-visual";
+import { withoutResourceHints } from "./chat-visual-resource-hints";
 
 describe("withoutResourceHints", () => {
   test("removes resource hint links", () => {

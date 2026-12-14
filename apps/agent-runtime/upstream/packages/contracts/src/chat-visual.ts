@@ -1,4 +1,5 @@
 import { CHAT_HTML_PREVIEW_POLICY } from "./chat-preview";
+import { withoutResourceHints } from "./chat-visual-resource-hints";
 import { INPUT_LIMITS } from "./input-limits";
 import { type AvatarColor, isAvatarColor } from "./ipc-agent-identity";
 import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
@@ -590,14 +591,7 @@ export function chatVisualStaticFrameUrl(src: string, appearance: ChatVisualAppe
 
 export const CHAT_VISUAL_NO_DNS_PREFETCH = '<meta http-equiv="x-dns-prefetch-control" content="off">';
 
-// Two linear steps instead of one backtracking pattern: find each <link> tag, then test it.
-// No length cap, so a long tag is still neutralized (fail-closed).
-const LINK_TAG = /<link\b[^>]*>/giu;
-const RESOURCE_HINT_REL = /\brel\s*=\s*["']?[^"'>]*\b(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)\b/iu;
-
-export function withoutResourceHints(html: string): string {
-  return html.replace(LINK_TAG, (tag) => (RESOURCE_HINT_REL.test(tag) ? "" : tag));
-}
+export { withoutResourceHints };
 
 export function chatVisualStaticDocument(html: string, options: ChatVisualDocumentOptions = {}): string {
   return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CHAT_HTML_PREVIEW_POLICY}">${CHAT_VISUAL_NO_DNS_PREFETCH}${chatVisualDocument(withoutResourceHints(html), { ...options, bootstrap: false })}`;
