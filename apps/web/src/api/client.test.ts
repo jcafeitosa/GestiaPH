@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createServer } from "node:net";
 import { esCO } from "../locales/es-CO.ts";
 import { guestPasswordSchema } from "@gestiaph/contracts/directorio";
-import { apiGet, apiGetParsed, apiPostRaw, ApiError, errorMessage, errorReference, InvalidResponseError, shouldRetryQuery } from "./client.ts";
+import { apiGet, apiGetParsed, apiGetRaw, apiPostRaw, ApiError, errorMessage, errorReference, InvalidResponseError, setUnauthorizedHandler, shouldRetryQuery } from "./client.ts";
 
 // Bun has no localStorage; the active-coproperty helper reads it on every request.
 const store = new Map<string, string>();
@@ -156,6 +156,63 @@ describe("apiPostRaw loopback response boundary", () => {
         await closed.promise;
       }
     }
+  });
+});
+
+describe("unauthorized handler (401)", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(() => {});
+  });
+
+  test("runs the registered handler on 401 and still throws ApiError", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    mockJson({ error: "unauthenticated" }, 401);
+    let caught: unknown;
+    try {
+      await apiGet("/v1/session/memberships");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).status).toBe(401);
+    expect(calls).toBe(1);
+  });
+
+  test("skipUnauthorizedHandler suppresses the handler but still throws", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    mockJson({ error: "unauthenticated" }, 401);
+    let caught: unknown;
+    try {
+      await apiGet("/v1/session/memberships", { skipUnauthorizedHandler: true });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).status).toBe(401);
+    expect(calls).toBe(0);
+  });
+
+  test("apiGetRaw runs the handler on 401 too", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    mockJson({ error: "unauthenticated" }, 401);
+    let caught: unknown;
+    try {
+      await apiGetRaw("/v1/session/memberships");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).status).toBe(401);
+    expect(calls).toBe(1);
   });
 });
 

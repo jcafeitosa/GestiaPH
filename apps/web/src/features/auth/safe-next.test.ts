@@ -1,5 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { safeNext } from "./safe-next.ts";
+import { loginPathFor, safeNext } from "./safe-next.ts";
+
+describe("loginPathFor (sign-in URL carrying the deep link)", () => {
+  test("carries the current path, query and hash as next", () => {
+    const deepLink = "/admin/pqrs/123?tab=programada#detalle";
+    expect(loginPathFor(deepLink)).toBe(`/entrar?next=${encodeURIComponent(deepLink)}`);
+  });
+
+  test("falls back to plain /entrar at the root or for unsafe targets", () => {
+    expect(loginPathFor("/")).toBe("/entrar");
+    expect(loginPathFor("")).toBe("/entrar");
+    expect(loginPathFor("https://evil.example/admin")).toBe("/entrar");
+    expect(loginPathFor("//evil.example/admin")).toBe("/entrar");
+  });
+
+  test("never points next back at an auth-entry page (login loop)", () => {
+    expect(loginPathFor("/entrar?next=%2Fadmin")).toBe("/entrar");
+    expect(loginPathFor("/registro?next=%2Fadmin")).toBe("/entrar");
+    expect(loginPathFor("/mfa?next=%2Fadmin")).toBe("/entrar");
+    expect(loginPathFor("/cadastro")).toBe("/entrar");
+  });
+});
 
 describe("safeNext (open-redirect guard after sign-in)", () => {
   test("keeps same-origin paths with query and hash", () => {

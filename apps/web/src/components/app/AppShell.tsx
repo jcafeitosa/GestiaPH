@@ -8,9 +8,11 @@ import { SidebarAccount } from "@/auth/SidebarAccount";
 import { copropertyLabel, useActiveMembership, usePlatformOperator, usePlatformTwoFactor } from "@/auth/session";
 import { switchCoproperty } from "@/auth/switch-coproperty";
 import { DevSessionPanel } from "@/components/DevSessionPanel";
-import { breadcrumbFor, routeAccess, visibleGroups } from "@/components/app/nav";
+import { breadcrumbFor, dashboardFor, routeAccess, visibleGroups } from "@/components/app/nav";
+import { PageHeader } from "@/components/app/PageHeader";
 import { StateMessage } from "@/components/app/StateMessage";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
 import { esCO } from "@/locales/es-CO";
 import { porteriaEs } from "@/locales/es-CO/porteria";
@@ -93,11 +95,21 @@ function RouteGate({ children }: { children: ReactNode }) {
   }
   const access = routeAccess(pathname, membership.active?.roles ?? [], operator.data === true);
   if (access.allowed) return <>{children}</>;
+  const home = dashboardFor(membership.active?.roles ?? [], operator.data === true);
   return (
-    <StateMessage
-      variant="empty"
-      message={access.group === "porteria" ? porteriaEs.noAccess : esCO.errors.codes.forbidden_role}
-    />
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={esCO.shell.noAccessTitle}
+        description={access.group === "porteria" ? porteriaEs.noAccess : esCO.shell.noAccessMessage}
+      />
+      {home === "/" ? null : (
+        <div>
+          <Button asChild>
+            <Link to={home}>{esCO.shell.goToMyHome}</Link>
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 

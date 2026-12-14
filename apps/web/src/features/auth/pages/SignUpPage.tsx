@@ -16,8 +16,8 @@ const socialProviders = enabledSocialProviders();
 
 export default function SignUpPage() {
   const [params] = useSearchParams();
-  const next = params.get("next");
-  const signInHref = next ? `/entrar?next=${encodeURIComponent(next)}` : "/entrar";
+  const next = safeNext(params.get("next"));
+  const signInHref = next === "/" ? "/entrar" : `/entrar?next=${encodeURIComponent(next)}`;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
