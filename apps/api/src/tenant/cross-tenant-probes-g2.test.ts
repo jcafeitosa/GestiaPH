@@ -52,6 +52,8 @@ const PROBES: Probe[] = [
         typeCode: "PQRS-QUE",
         routedTo: "M5",
         status: "open",
+        receivedAt: new Date(),
+        responseDaysBusiness: 15,
       });
       return sql`id = ${id}`;
     },

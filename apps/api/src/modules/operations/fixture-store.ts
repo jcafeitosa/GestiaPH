@@ -6,6 +6,7 @@ import {
   obligation,
   parcel,
   pqrs,
+  pqrsEvent,
   reservation,
   sacTicket,
   securityIncident,
@@ -135,6 +136,8 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     routedTo: row.route,
     status: row.status,
     createdAt: fixtureSlot(-row.offsetDays, 17, now),
+    receivedAt: fixtureSlot(-row.offsetDays, 17, now),
+    responseDaysBusiness: 15,
   }));
   await tx.insert(pqrs).values(pqrsRows).onConflictDoNothing();
 
@@ -286,11 +289,12 @@ export async function resetOperationsFixtures(): Promise<void> {
     // truncated instead. This test-only reset truncates history for EVERY coproperty, not only DEV_COPROPERTY_A.
     // TRUNCATE is global (not row-level), gestiaph_app does not hold it, and assertOwnerHelperAllowed above must stay intact.
     await tx.execute(sql`truncate "work_task_event"`);
-    for (const table of [reservation, commonArea, workTask, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
     await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
+    await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const [seq, count] of Object.entries(counts)) {

@@ -2,9 +2,13 @@ import { requireTenantContext } from "../../tenant/guard.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { hasAnyRole, Role } from "../../auth/roles.ts";
 import {
+  answerPqrs,
+  assignPqrs,
   changePqrsStatus,
   createPqrs,
-  getPqrs,
+  escalatePqrs,
+  getPqrsAccess,
+  listPqrsEvents,
   createReservation,
   createSecurityIncident,
   listReservationsForUnits,
@@ -21,13 +25,20 @@ import {
   createTaskFromPqrs,
   listWorkTasks,
 } from "./store.ts";
-import {
-  normalizePqrsTypeCode,
-  routeForPqrsType,
-  suggestsWorkOrderFromSubject,
-} from "./routing.ts";
+import { normalizePqrsTypeCode } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
-import { canReadPqrsCases } from "./pqrs-read-roles.ts";
+import {
+  canAssignPqrs,
+  canAuthorFinalResponse,
+  canChangePqrsStatus,
+  canCreatePqrs,
+  canEscalatePqrs,
+  canReadPqrs,
+  isEscalationTarget,
+  planPqrsEscalation,
+  pqrsReadScope,
+  storedRoutedTo,
+} from "./pqrs-policy.ts";
 import {
   isWorkTaskStatus,
   WORK_TASK_PRIORITIES,
@@ -41,12 +52,17 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
 const UNIT_WIDE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
 
-const PQRS_STATUS_ROLES: string[] = [Role.ADMIN_PH, Role.STAFF];
-
 function pqrsNotFound(): Response {
   return Response.json(
     { error: "pqrs_not_found", message: "PQRS no encontrada." },
     { status: 404 },
+  );
+}
+
+function pqrsClosed(): Response {
+  return Response.json(
+    { error: "pqrs_closed", message: "La PQRS está cerrada." },
+    { status: 409 },
   );
 }
 
@@ -101,24 +117,27 @@ export async function handleListPqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canReadPqrsCases(ctxOrErr.roles)) {
-    return errorResponse("forbiddenRole");
-  }
-
-  return Response.json({ items: await listPqrs(ctxOrErr) });
+  const scope = pqrsReadScope(ctxOrErr.roles);
+  if (scope === "none") return errorResponse("forbiddenRole");
+  const items = await listPqrs(
+    ctxOrErr,
+    scope === "own" ? { requesterUserId: ctxOrErr.userId } : {},
+  );
+  return Response.json({ items });
 }
 
 export async function handleGetPqrs(request: Request, id: string): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canReadPqrsCases(ctxOrErr.roles)) {
+  if (pqrsReadScope(ctxOrErr.roles) === "none") return errorResponse("forbiddenRole");
+
+  const found = await getPqrsAccess(ctxOrErr, id);
+  if (!found) return pqrsNotFound();
+  if (!canReadPqrs(ctxOrErr.roles, ctxOrErr.userId, found.requesterUserId)) {
     return errorResponse("forbiddenRole");
   }
-
-  const row = await getPqrs(ctxOrErr, id);
-  if (!row) return pqrsNotFound();
-  return Response.json({ pqrs: row });
+  return Response.json({ pqrs: found.record, events: await listPqrsEvents(ctxOrErr, id) });
 }
 
 export async function handleChangePqrsStatus(
@@ -128,9 +147,7 @@ export async function handleChangePqrsStatus(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => PQRS_STATUS_ROLES.includes(r))) {
-    return errorResponse("forbiddenRole");
-  }
+  if (!canChangePqrsStatus(ctxOrErr.roles)) return errorResponse("forbiddenRole");
 
   let body: { to_status?: unknown };
   try {
@@ -172,14 +189,11 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const allowed: string[] = [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO];
-  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
-    return errorResponse("forbiddenRole");
-  }
+  if (!canCreatePqrs(ctxOrErr.roles)) return errorResponse("forbiddenRole");
 
-  let body: { subject?: string; type_code?: string };
+  let body: { subject?: string; type_code?: string; unit_id?: unknown };
   try {
-    body = (await request.json()) as { subject?: string; type_code?: string };
+    body = (await request.json()) as { subject?: string; type_code?: string; unit_id?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -211,13 +225,120 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  let routed_to = routeForPqrsType(type_code);
-  if (suggestsWorkOrderFromSubject(subject)) {
-    routed_to = "M11";
+  // Optional unit. A resident may name only a unit they live in (M1 user -> unit link); admin_ph may name any unit of
+  // the coproperty, which the composite FK (unit_id, coproperty_id) enforces.
+  let unitId: string | null = null;
+  if (body.unit_id !== undefined && body.unit_id !== null) {
+    if (typeof body.unit_id !== "string" || !UUID_RE.test(body.unit_id)) {
+      return Response.json({ error: "invalid_unit", message: "Unidad inválida." }, { status: 400 });
+    }
+    const isAdmin = ctxOrErr.roles.includes(Role.ADMIN_PH);
+    if (!isAdmin) {
+      const linked = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+      if (!linked.includes(body.unit_id)) {
+        return Response.json(
+          { error: "unit_not_linked", message: "La unidad no está vinculada a su usuario." },
+          { status: 403 },
+        );
+      }
+    }
+    unitId = body.unit_id;
   }
 
-  const row = await createPqrs(ctxOrErr, subject, type_code, routed_to);
+  const plan = planPqrsEscalation({ typeCode: type_code, subject });
+  const row = await createPqrs(ctxOrErr, subject, type_code, storedRoutedTo(plan), {
+    requesterUserId: ctxOrErr.userId,
+    unitId,
+  });
   return Response.json({ pqrs: row }, { status: 201 });
+}
+
+/** POST /v1/pqrs/:id/assign  { assignee_user_id }. admin_ph and staff (spec section 3). */
+export async function handleAssignPqrs(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!canAssignPqrs(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+
+  let body: { assignee_user_id?: unknown };
+  try {
+    body = (await request.json()) as { assignee_user_id?: unknown };
+  } catch {
+    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  if (typeof body.assignee_user_id !== "string" || body.assignee_user_id.length === 0) {
+    return Response.json({ error: "invalid_assignee", message: "Responsable inválido." }, { status: 400 });
+  }
+
+  const result = await assignPqrs(ctxOrErr, id, body.assignee_user_id);
+  if (!result.ok) {
+    if (result.code === "not_found") return pqrsNotFound();
+    if (result.code === "closed") return pqrsClosed();
+    return Response.json(
+      { error: "assignee_not_eligible", message: "El responsable no es personal de la copropiedad." },
+      { status: 422 },
+    );
+  }
+  return Response.json({ pqrs: result.pqrs });
+}
+
+/**
+ * POST /v1/pqrs/:id/answer  { answer }. The final answer is written by a human admin_ph (D-12, RN-8). It closes the case.
+ */
+export async function handleAnswerPqrs(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const author = canAuthorFinalResponse({ kind: "human", roles: ctxOrErr.roles });
+  if (!author.ok) return errorResponse("forbiddenRole");
+
+  let body: { answer?: unknown };
+  try {
+    body = (await request.json()) as { answer?: unknown };
+  } catch {
+    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  const answer = typeof body.answer === "string" ? body.answer.trim() : "";
+  if (answer.length < 1 || answer.length > 10000) {
+    return Response.json(
+      { error: "invalid_answer", message: "La respuesta debe tener entre 1 y 10000 caracteres." },
+      { status: 400 },
+    );
+  }
+
+  const result = await answerPqrs(ctxOrErr, id, answer);
+  if (!result.ok) {
+    if (result.code === "not_found") return pqrsNotFound();
+    return pqrsClosed();
+  }
+  return Response.json({ pqrs: result.pqrs });
+}
+
+/** POST /v1/pqrs/:id/escalate  { target_module }. Target is one of M11, M21, M25, M33; M5 keeps the radicado. */
+export async function handleEscalatePqrs(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!canEscalatePqrs(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+
+  let body: { target_module?: unknown };
+  try {
+    body = (await request.json()) as { target_module?: unknown };
+  } catch {
+    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  if (!isEscalationTarget(body.target_module)) {
+    return Response.json({ error: "invalid_target", message: "Módulo de destino inválido." }, { status: 400 });
+  }
+
+  const result = await escalatePqrs(ctxOrErr, id, body.target_module);
+  if (!result.ok) {
+    if (result.code === "not_found") return pqrsNotFound();
+    if (result.code === "closed") return pqrsClosed();
+    return Response.json(
+      { error: "already_escalated", message: "La PQRS ya fue escalada." },
+      { status: 409 },
+    );
+  }
+  return Response.json({ pqrs: result.pqrs });
 }
 
 export async function handleListCommonAreas(
