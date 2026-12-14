@@ -36,6 +36,7 @@
     "./ai": "./src/ai.ts",
     "./agent-os": "./src/agent-os.ts",
     "./access": "./src/access.ts",
+    "./id-document": "./src/id-document/index.ts",
     "./proveedores": "./src/proveedores.ts",
     "./polls": "./src/polls.ts",
     "./push": "./src/push.ts",

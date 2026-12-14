@@ -183,7 +183,7 @@ export type SacTicketEvent = {
 export type VisitorLog = {
   id: string;
   copropertyId: string;
-  visitor_name: string;
+  visitor_name: string | null;
   checked_in_at: string;
 };
 

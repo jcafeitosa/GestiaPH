@@ -125,7 +125,7 @@ export function checkVisitTransition(from: VisitStatus, to: VisitStatus, actor: 
 
 /**
  * Coded reasons for the visit bitácora (CISO review P2). Free text is not stored: visit_events.reason takes only these
- * values (CHECK in migration 0067). Keep this list identical to visit_events_reason_code_check.
+ * values (CHECK in migration 0124). Keep this list identical to visit_events_reason_code_check.
  */
 export const VISIT_EVENT_REASON_CODES = [
   "security_incident",
@@ -168,7 +168,7 @@ export function checkWalkInIdentity(input: { visitor_name?: unknown; document_nu
 /**
  * Strict body of a walk-in (CISO review P1). Only these keys are accepted; any other key, including the raw scan
  * (`raw`), RH, minutiae, birth date or photo, is refused. `unit_id` is the unit that receives the visitor and
- * `destination` a short desk note (1 to 80 characters, migration 0067). Neither is echoed in an error.
+ * `destination` a short desk note (1 to 80 characters, migration 0124). Neither is echoed in an error.
  */
 export const WALK_IN_ALLOWED_FIELDS: readonly string[] = [
   "document_type",
@@ -180,7 +180,7 @@ export const WALK_IN_ALLOWED_FIELDS: readonly string[] = [
   "destination",
 ];
 
-/** [DECIDIDO-CEO 2026-12-10, revogavel] Maximum length of the walk-in destination (CHECK in migration 0067, same bound). */
+/** [DECIDIDO-CEO 2026-12-10, revogavel] Maximum length of the walk-in destination (CHECK in migration 0124, same bound). */
 export const DESTINATION_MAX_LENGTH = 80;
 
 /**

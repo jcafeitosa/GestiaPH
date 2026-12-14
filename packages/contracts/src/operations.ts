@@ -131,12 +131,95 @@ export const sacTicketEscalationBodySchema = z.object({
 export const visitorLogSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
-  visitor_name: z.string(),
+  // Null only after the retention purge anonymises the row (migration 0124).
+  visitor_name: z.string().nullable(),
   checked_in_at: z.string(),
 });
 
 export const visitorsListSchema = z.object({
   items: z.array(visitorLogSchema),
+});
+
+/** Walk-in body (POST /v1/porteria/visits, kind omitted or "walk_in"). The API allow-list refuses any other key. */
+export const walkInVisitBodySchema = z.object({
+  kind: z.literal("walk_in").optional(),
+  document_type: z.literal("CC").optional(),
+  document_number: z.string().trim().min(1),
+  visitor_name: z.string().trim().min(1),
+  client_event_id: z.string().uuid().optional(),
+  unit_id: z.string().uuid().optional(),
+  destination: z.string().trim().min(1).max(80).optional(),
+});
+
+/** Pre-authorized body (POST /v1/porteria/visits, kind "pre_registered"). No document number is sent or stored. */
+export const preRegisteredVisitBodySchema = z.object({
+  kind: z.literal("pre_registered"),
+  unit_id: z.string().uuid(),
+  visitor_name: z.string().trim().min(1),
+  valid_from: z.string().datetime(),
+  valid_to: z.string().datetime(),
+  client_event_id: z.string().uuid().optional(),
+});
+
+/** POST /v1/porteria/visits body: a walk-in (default kind) or a pre-authorization.
+ *
+ * Consumed by the OpenAPI catalog (ROUTE_CATALOG body/response meta in src/api/src/openapi/catalog.ts).
+ * Runtime field validation stays in visitor-policy.ts (`checkWalkInFields` /
+ * `checkPreAuthorizationFields`, then `checkWalkInIdentity`) because CISO review P1 requires 400 answers to name
+ * no key and no value, and the policy functions emit the exact error codes asserted by visitor-routes.test.ts
+ * (`invalid_field`, `document_required`, `name_required`, `invalid_client_event_id`, ...). Swapping runtime
+ * validation to Zod would change observable behavior and echo field names in errors.
+ */
+export const visitRegisterBodySchema = z.union([preRegisteredVisitBodySchema, walkInVisitBodySchema]);
+
+/** Answered walk-in visit: checked in only. No document data ever leaves the gatehouse. */
+export const walkInVisitSchema = z.object({
+  id: z.string(),
+  kind: z.literal("walk_in"),
+  status: z.literal("checked_in"),
+  visitor_name: z.string().nullable(),
+  checked_in_at: z.string(),
+});
+
+/** Answered pre-authorized visit (planned at creation, or the stored row on an idempotent replay). */
+export const preRegisteredVisitSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.literal("pre_registered"),
+  unit_id: z.string().uuid(),
+  visitor_name: z.string(),
+  status: z.string(),
+  valid_from: z.string(),
+  valid_to: z.string(),
+});
+
+/** POST /v1/porteria/visits response (201 created, 200 on idempotent replay). */
+export const visitRegisterResponseSchema = z.object({
+  visit: z.union([walkInVisitSchema, preRegisteredVisitSchema]),
+});
+
+/** One open visit at the gate (GET /v1/porteria/visits/open). No document data. */
+export const openVisitSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["walk_in", "pre_registered"]),
+  status: z.literal("checked_in"),
+  unit_id: z.string().uuid().nullable(),
+  visitor_name: z.string(),
+  destination: z.string().nullable(),
+  checked_in_at: z.string(),
+});
+
+export const openVisitsListSchema = z.object({
+  items: z.array(openVisitSchema),
+});
+
+/** POST /v1/porteria/visits/:id/check-out response. Repeated calls answer the original instant (200). */
+export const visitCheckOutResponseSchema = z.object({
+  visit: z.object({
+    id: z.string(),
+    kind: z.enum(["walk_in", "pre_registered"]),
+    status: z.literal("checked_out"),
+    checked_out_at: z.string(),
+  }),
 });
 
 export const parcelPendingSchema = z.object({
