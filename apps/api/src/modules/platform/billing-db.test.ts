@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
+import { sqlStateOf } from "../../db/pg-errors.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -26,7 +27,8 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
   // Per-run period and keys: the test database is not reset between runs, so every run uses fresh values.
   const RUN = crypto.randomUUID().slice(0, 8);
   const PERIOD = `${2040 + Math.floor(Math.random() * 50)}-${String(1 + Math.floor(Math.random() * 11)).padStart(2, "0")}`;
-  const PERIOD_NEXT = `${PERIOD.slice(0, 4)}-${String(Number(PERIOD.slice(5)) === 12 ? 1 : Number(PERIOD.slice(5)) + 1).padStart(2, "0")}`;
+  const PERIOD_NEXT_YEAR = Number(PERIOD.slice(5)) === 12 ? Number(PERIOD.slice(0, 4)) + 1 : Number(PERIOD.slice(0, 4));
+  const PERIOD_NEXT = `${PERIOD_NEXT_YEAR}-${String(Number(PERIOD.slice(5)) === 12 ? 1 : Number(PERIOD.slice(5)) + 1).padStart(2, "0")}`;
 
   beforeAll(async () => {
     const now = new Date();
@@ -167,5 +169,42 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
     // Two notes of one invoice must sum once, not repeat the invoice total per note.
     expect(mrr.breakdown.some((b) => b.credited_cents === invoice.total_cents)).toBe(true);
     expect(mrr.breakdown.every((b) => b.credited_cents <= invoice.total_cents)).toBe(true);
+  });
+
+  // The API pre-checks the remaining balance, but the cap that survives a race is the trigger, so exercise it
+  // directly: a raw insert above the total must be refused by platform_credit_note_total_guard (23514).
+  test("the total guard trigger refuses a note above the invoice total even bypassing the API", async () => {
+    const issued = await call("/v1/platform/finance/invoices", financeId, {
+      method: "POST",
+      body: { account_id: accountId, period: PERIOD_NEXT },
+      key: `cn-${RUN}-000101`,
+    });
+    expect(issued.status).toBe(201);
+    const { invoice } = (await issued.json()) as { invoice: { id: string; total_cents: number } };
+
+    // Same RLS context the API runs in (app.user_id + platform_finance grant); without it the guard's own
+    // SELECT sees no invoice under FORCE RLS and raises 23503 instead.
+    const over = await db
+      .transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.user_id', ${financeId}, true)`);
+        await tx.execute(sql`
+          insert into platform_credit_note (invoice_id, amount_cents, reason, idempotency_key, issued_by)
+          values (${invoice.id}, ${invoice.total_cents + 1}, ${"direct insert above the total"}, ${`cn-${RUN}-000102`}, ${financeId})
+        `);
+      })
+      .catch((error: unknown) => error);
+    expect(sqlStateOf(over)).toBe("23514");
+
+    // Omitted amount still means the whole remaining balance (full reversal regression, #400).
+    const full = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "error de facturación en el plan" },
+      key: `cn-${RUN}-000103`,
+    });
+    expect(full.status).toBe(201);
+    expect(await full.json()).toMatchObject({
+      credit_note: { invoice_id: invoice.id, amount_cents: invoice.total_cents },
+      replayed: false,
+    });
   });
 });
