@@ -33,3 +33,16 @@ export const announcementRecordSchema = z.object({
 export const announcementCreateResponseSchema = z.object({ announcement: announcementRecordSchema });
 
 export const announcementListResponseSchema = z.object({ items: z.array(announcementRecordSchema) });
+
+/**
+ * GET /v1/communications/announcements/:id/deliveries returns READ RECEIPTS (`reads`), not delivery
+ * attempts: `delivery_attempt` (spec M6 §5) has no table yet, so no push/email delivery can be
+ * reported, and an in-app read must never be read as proof that another channel delivered.
+ */
+export const announcementDeliverySchema = z.object({
+  channel: z.literal("in-app"),
+  user_id: z.string(),
+  read_at: z.string().datetime({ offset: true }),
+});
+
+export const announcementDeliveriesResponseSchema = z.object({ reads: z.array(announcementDeliverySchema) });

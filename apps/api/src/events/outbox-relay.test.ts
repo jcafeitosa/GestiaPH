@@ -115,6 +115,36 @@ describe("relayOnce", () => {
     expect(s2.published.size).toBe(0);
   });
 
+  // RN-2 durability (M6 T-3): a crash between handling an event and marking it published must lose
+  // nothing — the row stays unpublished and the next pass redelivers it (at-least-once). Handlers are
+  // idempotent (key on eventId, e.g. the notification consumer's processed_event claim), so the
+  // redelivery repeats the handler call but never the side effect.
+  test("crash after handling but before markPublished redelivers on the next pass, nothing is lost", async () => {
+    const seen: string[] = [];
+    const r = new HandlerRegistry();
+    r.register("a.b", "h", (e) => void seen.push(e.eventId));
+    const base = memoryStore([ev(1, "a.b.c.v1")]);
+    let crashOnce = true;
+    const crashingStore: OutboxStore = {
+      fetchUnpublished: (limit) => base.fetchUnpublished(limit),
+      markPublished: async (seqs) => {
+        if (crashOnce) {
+          crashOnce = false;
+          throw new Error("simulated kill -9 before mark");
+        }
+        await base.markPublished(seqs);
+      },
+    };
+    await expect(relayOnce(crashingStore, r)).rejects.toThrow("simulated kill -9 before mark");
+    expect(seen).toEqual(["e1"]); // handler ran, mark never landed
+    expect(base.published.size).toBe(0); // still unpublished: the event survived the "crash"
+
+    const res = await relayOnce(crashingStore, r);
+    expect(res.published).toBe(1);
+    expect(seen).toEqual(["e1", "e1"]); // redelivered exactly once more; idempotent handler absorbs it
+    expect(base.published.has(1n)).toBe(true);
+  });
+
   test("respects batch size", async () => {
     const r = new HandlerRegistry();
     r.register("a.b", "h", () => {});

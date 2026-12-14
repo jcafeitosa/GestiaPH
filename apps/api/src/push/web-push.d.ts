@@ -7,6 +7,7 @@ declare module "web-push" {
       vapidDetails?: { subject: string; publicKey: string; privateKey: string };
       TTL?: number;
       timeout?: number;
+      urgency?: "very-low" | "low" | "normal" | "high";
     },
   ): Promise<unknown>;
 }

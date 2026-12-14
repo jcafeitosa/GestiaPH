@@ -43,6 +43,16 @@ describe("WebPushProvider", () => {
     expect(options.vapidDetails.subject).toBe(config.subject);
   });
 
+  test("high priority maps to web-push urgency=high; absent priority maps to normal (US-5)", async () => {
+    const { fn, calls } = sender(async () => ({}));
+    const provider = new WebPushProvider(config, fn);
+    await provider.send(sub, { title: "t", body: "b", priority: "high" });
+    await provider.send(sub, { title: "t", body: "b" });
+    const urgencyOf = (i: number) => (calls[i]?.[2] as { urgency?: string }).urgency;
+    expect(urgencyOf(0)).toBe("high");
+    expect(urgencyOf(1)).toBe("normal");
+  });
+
   test("404 and 410 mean the subscription is gone", async () => {
     for (const statusCode of [404, 410]) {
       const { fn } = sender(async () => {

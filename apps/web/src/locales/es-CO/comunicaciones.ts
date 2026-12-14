@@ -29,4 +29,8 @@ export const comunicacionesEs = {
   creating: "Publicando…",
   created: "Aviso publicado para los destinatarios elegidos.",
   noUnits: "No hay unidades registradas para elegir.",
+  markRead: "Marcar como leído",
+  markingRead: "Marcando…",
+  markedRead: "Leído",
+  markReadError: "No se pudo marcar como leído. Inténtalo de nuevo.",
 } as const;

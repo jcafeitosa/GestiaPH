@@ -1,15 +1,24 @@
 // M6 PR 1 store: every statement runs through withTenantContext (FORCE RLS per coproperty_id).
 // The announcement row and its outbox event (event_store, ADR-020) are written in the same transaction.
 // Idempotency: announcement(coproperty_id, idempotency_key) is UNIQUE; a duplicate insert does nothing and returns the stored row.
-import { and, desc, eq, lte, sql } from "drizzle-orm";
-import { appendEvents } from "../../events/event-store.ts";
-import { announcement, coproperties, processedEvent } from "../../db/schema.ts";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
+import {
+  appendEvents,
+  currentStreamVersion,
+  StreamVersionConflictError,
+} from "../../events/event-store.ts";
+import { announcement, coproperties, eventStore, processedEvent } from "../../db/schema.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import type { AnnouncementInput, Audience } from "./announcement-rules.ts";
 
 // Event types follow <context>.<aggregate>.<fact>.v<n> (ADR-020, enforced by EVENT_TYPE_PATTERN).
 export const NOTICE_PUBLISHED_EVENT = "communications.notice.published.v1";
+// US-3 read receipts live on the same stream as the notice event: there is no read-receipt table yet
+// (spec §5 `delivery_attempt` does not exist), and the event store is already tenant-scoped and durable.
+export const NOTICE_READ_EVENT = "communications.notice.read.v1";
+
+export type AnnouncementDelivery = { channel: "in-app"; user_id: string; read_at: string };
 
 export type AnnouncementRecord = {
   id: string;
@@ -134,8 +143,114 @@ export function listAnnouncements(
 }
 
 /**
+ * Marks an announcement as read by the caller (US-3, spec §6: POST /:id/read -> 204).
+ * Idempotent: a repeat mark writes no second event. Visibility matches the feed: unpublished rows are
+ * only visible to managers (`includeUnpublished`), and an invisible or foreign row answers `not_found`
+ * so existence does not leak across coproperties. Concurrent marks retry on stream-version conflict;
+ * the loser re-checks inside its new transaction and sees the winner's read event.
+ */
+export function markAnnouncementRead(
+  ctx: TenantContext,
+  announcementId: string,
+  opts: { includeUnpublished: boolean; now: Date },
+): Promise<StoreResult<{ alreadyRead: boolean }>> {
+  const streamId = `announcement:${announcementId}`;
+  const attempt = (): Promise<StoreResult<{ alreadyRead: boolean }>> =>
+    withTenantContext(ctx, async (tx) => {
+      const [row] = await tx
+        .select({ publishedAt: announcement.publishedAt })
+        .from(announcement)
+        .where(and(eq(announcement.copropertyId, ctx.copropertyId), eq(announcement.id, announcementId)));
+      if (!row || (!opts.includeUnpublished && row.publishedAt > opts.now)) {
+        return { ok: false, error: "not_found" } as const;
+      }
+      const [seen] = await tx
+        .select({ eventId: eventStore.eventId })
+        .from(eventStore)
+        .where(
+          and(
+            eq(eventStore.copropertyId, ctx.copropertyId),
+            eq(eventStore.streamId, streamId),
+            eq(eventStore.type, NOTICE_READ_EVENT),
+            eq(eventStore.actorUserId, ctx.userId),
+          ),
+        )
+        .limit(1);
+      if (seen) return { ok: true, value: { alreadyRead: true } } as const;
+      await appendEvents(tx, {
+        copropertyId: ctx.copropertyId,
+        countryCode: await countryOf(tx, ctx.copropertyId),
+        streamId,
+        expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
+        events: [
+          {
+            type: NOTICE_READ_EVENT,
+            payload: { announcement_id: announcementId },
+            actorUserId: ctx.userId,
+          },
+        ],
+      });
+      return { ok: true, value: { alreadyRead: false } } as const;
+    });
+  return (async () => {
+    let lastConflict: StreamVersionConflictError | null = null;
+    for (let i = 0; i < 4; i += 1) {
+      try {
+        return await attempt();
+      } catch (err) {
+        if (!(err instanceof StreamVersionConflictError)) throw err;
+        lastConflict = err;
+      }
+    }
+    throw lastConflict ?? new Error("markAnnouncementRead: unreachable");
+  })();
+}
+
+/**
+ * In-app read receipts for one announcement (US-6, spec §6), earliest read per reader.
+ * Gap (QA M6 F-04): per-channel push/email receipts are NOT persisted — there is no `delivery_attempt`
+ * table (spec §5) and the push consumer only logs counters — so this returns in-app reads only and
+ * must not be read as proof of push delivery.
+ */
+export function listAnnouncementDeliveries(
+  ctx: TenantContext,
+  announcementId: string,
+): Promise<StoreResult<AnnouncementDelivery[]>> {
+  const streamId = `announcement:${announcementId}`;
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ id: announcement.id })
+      .from(announcement)
+      .where(and(eq(announcement.copropertyId, ctx.copropertyId), eq(announcement.id, announcementId)));
+    if (!row) return { ok: false, error: "not_found" } as const;
+    const rows = await tx
+      .select({ actorUserId: eventStore.actorUserId, occurredAt: eventStore.occurredAt })
+      .from(eventStore)
+      .where(
+        and(
+          eq(eventStore.copropertyId, ctx.copropertyId),
+          eq(eventStore.streamId, streamId),
+          eq(eventStore.type, NOTICE_READ_EVENT),
+        ),
+      )
+      .orderBy(asc(eventStore.seq));
+    const byReader = new Map<string, AnnouncementDelivery>();
+    for (const r of rows) {
+      if (!r.actorUserId || byReader.has(r.actorUserId)) continue;
+      byReader.set(r.actorUserId, {
+        channel: "in-app",
+        user_id: r.actorUserId,
+        read_at: r.occurredAt.toISOString(),
+      });
+    }
+    return { ok: true, value: [...byReader.values()] } as const;
+  });
+}
+
+/**
  * Consumer idempotency (spec M6 §5). Returns true the first time a consumer handles an event and false on a repeat.
- * No consumer exists in PR 1; the function is here so the table and its RLS are exercised.
+ * The production consumer (events/notification-consumer.ts, registered in events/composition.ts) claims
+ * through `processed_event` directly; this helper stays for module-local callers and its RLS tests.
  */
 export function recordProcessedEvent(ctx: TenantContext, consumer: string, eventId: string, now: Date): Promise<boolean> {
   return withTenantContext(ctx, async (tx) => {

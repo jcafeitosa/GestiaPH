@@ -18,6 +18,7 @@ import {
   comunicacionesKeys,
   createAnnouncement,
   fetchAnnouncements,
+  markAnnouncementRead,
   type Announcement,
   type AnnouncementLayer,
 } from "../api.ts";
@@ -34,6 +35,11 @@ function audienceLabel(item: Announcement): string {
 
 function AnnouncementCard({ item }: { item: Announcement }) {
   const layer = t.layer[item.layer as keyof typeof t.layer] ?? item.layer;
+  const [marked, setMarked] = useState(false);
+  const mark = useMutation({
+    mutationFn: () => markAnnouncementRead(item.id),
+    onSuccess: () => setMarked(true),
+  });
   return (
     <Card>
       <CardHeader>
@@ -46,6 +52,14 @@ function AnnouncementCard({ item }: { item: Announcement }) {
         <p className="text-muted-foreground">
           {audienceLabel(item)} · {t.publishedAt}: {formatDateTime(item.published_at)}
         </p>
+        {marked ? (
+          <p className="text-sm text-muted-foreground">{t.markedRead}</p>
+        ) : (
+          <Button type="button" variant="outline" size="sm" disabled={mark.isPending} onClick={() => mark.mutate()}>
+            {mark.isPending ? t.markingRead : t.markRead}
+          </Button>
+        )}
+        {mark.isError ? <p className="text-sm text-destructive">{t.markReadError}</p> : null}
       </CardContent>
     </Card>
   );
