@@ -1433,7 +1433,7 @@ export const reservation = pgTable(
  * M7 RN-7 blackout windows (migration 0130, spec M7 §5): an admin maintenance block blocks any
  * overlapping reservation at create and confirm. Tenant table: RLS is FORCE and the only policy is
  * TO gestiaph_app on coproperty_id. source 'work_order' rows are written by the M11 sync (#867,
- * migration 0137): exactly one per open work order, linked through work_task_id, removed on done.
+ * migration 0138): exactly one per open work order, linked through work_task_id, removed on done.
  */
 export const reservationBlackout = pgTable(
   "reservation_blackout",
@@ -1447,7 +1447,7 @@ export const reservationBlackout = pgTable(
     reason: text("reason"),
     source: text("source").notNull().default("admin"),
     createdByUserId: text("created_by_user_id"),
-    // Migration 0137 (#867): the M11 work order this row mirrors; null for admin blackouts.
+    // Migration 0138 (#867): the M11 work order this row mirrors; null for admin blackouts.
     workTaskId: text("work_task_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -1497,7 +1497,7 @@ export const workTask = pgTable(
     assigneeUserId: text("assignee_user_id"),
     // Migration 0105. The case that created the task (D-3); null for every other source.
     pqrsId: text("pqrs_id"),
-    // Migration 0137 (#867). The common area and window the work blocks for M7 reservations:
+    // Migration 0138 (#867). The common area and window the work blocks for M7 reservations:
     // all three null (unscheduled, blocks nothing) or all three set (mirrored into
     // reservation_blackout with source 'work_order' while the task is not done).
     areaId: text("area_id"),

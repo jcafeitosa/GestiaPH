@@ -84,7 +84,7 @@ export function pqrsTaskSource(
 
 export type WorkOrderWindow = {
   status: WorkTaskStatus;
-  /** Window of the work (migration 0137). Both null when the order is not tied to an area. */
+  /** Window of the work (migration 0138). Both null when the order is not tied to an area. */
   startsAt: Date | null;
   endsAt: Date | null;
   /** Common area the work blocks. An order without an area blocks no reservation. */

@@ -61,7 +61,7 @@ const app = createApp();
 function call(method: string, path: string, body?: unknown) {
   const headers = new Headers({ "x-dev-user-id": DEV_USER_ALPHA, "x-coproperty-id": DEV_COPROPERTY_A });
   return app.handle(
-    new Request("http://localhost" + path, {
+    new Request(`http://localhost${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

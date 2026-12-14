@@ -151,7 +151,7 @@ export type WorkTask = {
   source_id: string | null;
   due_at: string | null;
   assignee_user_id: string | null;
-  // Migration 0137 (#867): all null when the order blocks no area; all set when it mirrors a
+  // Migration 0138 (#867): all null when the order blocks no area; all set when it mirrors a
   // source='work_order' reservation blackout while open.
   area_id: string | null;
   starts_at: string | null;

@@ -2,7 +2,7 @@
 // port and decides with checkBlackout (reservation-policy.ts); where the windows come from is the
 // adapter. Storage is reservation_blackout (migration 0130, spec M7 §5): admin maintenance blocks
 // written by POST /v1/common-areas/:id/blackouts, and source 'work_order' rows mirrored from M11
-// work orders by syncWorkOrderBlackout below (#867, migration 0137): the store calls it in the
+// work orders by syncWorkOrderBlackout below (#867, migration 0138): the store calls it in the
 // same tenant transaction as every work-task creation and change, so an open order blocks its
 // area and a done order stops blocking, with no row left behind.
 //

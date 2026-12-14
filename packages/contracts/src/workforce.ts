@@ -22,7 +22,7 @@ export const workTaskSchema = z.object({
   source_id: z.string().nullable(),
   due_at: z.string().nullable(),
   assignee_user_id: z.string().nullable(),
-  // Migration 0137 (#867): the area and window the order blocks for M7 reservations. All three
+  // Migration 0138 (#867): the area and window the order blocks for M7 reservations. All three
   // null when unscheduled; all three set (and mirrored as a source='work_order' blackout while
   // the order is open) otherwise.
   area_id: z.string().nullable(),

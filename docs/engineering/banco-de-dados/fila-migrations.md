@@ -1,6 +1,6 @@
 ---
-journal_head: 0137
-proximo_slot: 0138
+journal_head: 0138
+proximo_slot: 0139
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -53,6 +53,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0135 | frente dinheiro (#293–#299) | Convenção monetária única (`amount_minor` em todas as tabelas; `platform_invoice`/linha/nota de crédito `integer` → `bigint`, #294/#295) + M8 ledger (`billing_charge` com `fund_kind`, `payment_settlement` por transação Wompi única, `payment_allocation` append-only, `payment_intents.unit_id`) + regras `interest.late`/`cartera.funds` (#293/#298/#299) | **mergeado** (renumerado de 0130 após #864 mergear; regra C: 3 policies TO `gestiaph_app`; grants mínimos; trigger append-only; FORCE RLS; snapshot regenerado sobre 0134) | — |
 | 0136 | este PR (#540/#541/#542) | M36 assinatura: `sign_envelope`, `sign_signer`, `sign_evidence` (envelope, signatários com OTP em hash, evidência selada) | **no turno** (renumerado de 0135 após #866 mergear; regra C: 3 policies TO `gestiaph_app`, ENABLE+FORCE; grants mínimos, `sign_evidence` append-only sem UPDATE/DELETE; FK compostas de tenant e a `approval`; snapshot 0136 regenerado de `schema.ts` com `prevId` do 0135 da main) | entrega real do OTP depende de D-5; pipeline do PDF selado em M36-4 |
 | 0137 | este PR (#555, #556, #557) | ADR-036 B' fatia: função `app_enter_tenant_scope(text, uuid)` que deriva a identidade do tenant do token opaco de sessão | **no turno** (renumerado de 0135 após #866/#869 mergearem; regra C: nenhuma policy nova; função `SECURITY DEFINER` do dono com `search_path` fixado, `EXECUTE` só para `gestiaph_api`/`gestiaph_app`; sem mudança em `schema.ts`; snapshot 0137 = cópia do 0136 com `prevId` do 0136 da main, função fora do `schema.ts`) | revogação de `set_config` do `gestiaph_app` segue como etapa de go-live |
+| 0138 | #867 | M7/M11: `work_task` ganha `area_id`/`starts_at`/`ends_at` (FK composta restrita a `common_area`, checks de coerência e faixa) e `reservation_blackout` ganha `work_task_id` (FK cascade a `work_task`, índice único parcial, check source↔work_task_id); a OT aberta espelha uma linha `source='work_order'` na mesma transação | **no turno** (renumerado de 0137 após #871 mergear; sem policy nova: valem as de 0130 e 0030/0105; grants SELECT/INSERT/DELETE existentes no blackout; snapshot 0138 regenerado de `schema.ts` com `prevId` do 0137 da main, SQL só com as mudanças do turno) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
