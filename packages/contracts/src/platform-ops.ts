@@ -289,6 +289,8 @@ export const complianceSupportSessionsResponseSchema = z.object({
 export const startSupportSessionBodySchema = z.object({
   coproperty_id: z.string().regex(UUID_V4_RE),
   reason: reasonField,
+  /** #304: open the audited session as break-glass (requires support_break_glass). */
+  break_glass: z.boolean().optional(),
 });
 
 /** GET /v1/platform/support-sessions/active query. Own unexpired sessions only (B1.2). */
@@ -297,7 +299,12 @@ export const activeSupportSessionsQuerySchema = z.object({
 });
 
 export const activeSupportSessionsResponseSchema = z.object({
-  support_sessions: z.array(supportSessionRowSchema),
+  support_sessions: z.array(
+    supportSessionRowSchema.extend({
+      /** #304: break-glass session (full PII), allowed only with the support_break_glass grant. */
+      break_glass: z.boolean(),
+    }),
+  ),
 });
 
 export const startSupportSessionResponseSchema = z.object({
@@ -306,6 +313,7 @@ export const startSupportSessionResponseSchema = z.object({
     country_code: z.string().regex(COUNTRY_RE),
     reason: z.string(),
     expires_at: z.string(),
+    break_glass: z.boolean(),
     operator: z.object({
       id: z.string(),
       name: z.string(),

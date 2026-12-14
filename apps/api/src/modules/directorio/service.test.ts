@@ -7,6 +7,8 @@ import {
   coefficientValues,
   coefficientVersions,
   memberships,
+  persons,
+  unitMemberships,
 } from "../../db/schema.ts";
 import {
   AreaOutOfRangeError,
@@ -139,7 +141,7 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       { row: 3, unitCode: "201", unitType: "apartamento", floor: 2, areaM2: null },
     ];
     const res = await importUnits(scopeA, batch);
-    expect(res).toEqual({ ok: false, existingCodes: [{ row: 3, unitCode: "201" }] });
+    expect(res).toMatchObject({ ok: false, existingCodes: [{ row: 3, unitCode: "201" }] });
 
     const all = await listUnits(scopeA, { limit: 100, offset: 0 });
     expect(all.map((u) => u.unitCode)).not.toContain("710");
@@ -151,10 +153,103 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       { row: 3, unitCode: "802", unitType: "local", floor: null, areaM2: null },
     ];
     const res = await importUnits(scopeA, batch);
-    expect(res).toEqual({ ok: true, inserted: 2 });
+    expect(res).toMatchObject({ ok: true, dryRun: false, plan: { units: 2 } });
 
     const codes = (await listUnits(scopeA, { limit: 100, offset: 0 })).map((u) => u.unitCode);
     expect(codes).toEqual(expect.arrayContaining(["801", "802"]));
+  });
+
+  // #302: owners, residents and coefficients in the same all-or-nothing import.
+  test("import with owner, resident and coefficients writes persons, memberships and a draft version", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const owner = { documentType: "CC", documentNumber: `own-${tag}`, fullName: "Ana Dueña", email: null, phone: null };
+    const resident = { documentType: "CE", documentNumber: `res-${tag}`, fullName: "Luis Residente", email: null, phone: null };
+    const res = await importUnits(
+      scopeA,
+      [
+        { row: 2, unitCode: `901-${tag}`, unitType: "apartamento", floor: 9, areaM2: null, owner, resident, coefficient: "60" },
+        { row: 3, unitCode: `902-${tag}`, unitType: "local", floor: null, areaM2: null, owner, resident: null, coefficient: "40" },
+      ],
+      { validFrom: "2027-01-01" },
+    );
+    expect(res).toMatchObject({
+      ok: true,
+      dryRun: false,
+      plan: { units: 2, persons: 2, memberships: 3, coefficientSum: "100.000000" },
+    });
+    if (!res.ok) return;
+    expect(res.coefficientVersionId).not.toBeNull();
+
+    const version = await ownerTx(coA, (tx) =>
+      tx.select().from(coefficientVersions).where(eq(coefficientVersions.id, res.coefficientVersionId ?? "")),
+    );
+    expect(version[0]?.status).toBe("draft");
+    const values = await ownerTx(coA, (tx) =>
+      tx.select().from(coefficientValues).where(eq(coefficientValues.versionId, res.coefficientVersionId ?? "")),
+    );
+    expect(values.length).toBe(2);
+
+    const stored = await ownerTx(coA, (tx) =>
+      tx
+        .select()
+        .from(persons)
+        .where(and(eq(persons.copropertyId, coA), eq(persons.documentNumber, owner.documentNumber))),
+    );
+    expect(stored.length).toBe(1);
+    const links = await ownerTx(coA, (tx) =>
+      tx
+        .select()
+        .from(unitMemberships)
+        .where(
+          and(
+            eq(unitMemberships.copropertyId, coA),
+            eq(unitMemberships.role, "copropietario"),
+            eq(unitMemberships.personId, stored[0]?.id ?? ""),
+          ),
+        ),
+    );
+    expect(links.length).toBe(2);
+    const residentLinks = await ownerTx(coA, (tx) =>
+      tx
+        .select()
+        .from(unitMemberships)
+        .where(and(eq(unitMemberships.copropertyId, coA), eq(unitMemberships.role, "residente"))),
+    );
+    expect(residentLinks.length).toBe(1);
+  });
+
+  test("dry run plans the same import and writes nothing", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const before = await listUnits(scopeA, { limit: 500, offset: 0 });
+    const res = await importUnits(
+      scopeA,
+      [
+        {
+          row: 2,
+          unitCode: `dry-${tag}`,
+          unitType: "apartamento",
+          floor: null,
+          areaM2: null,
+          owner: { documentType: "CC", documentNumber: `dry-own-${tag}`, fullName: "Dry Owner", email: null, phone: null },
+          resident: null,
+          coefficient: null,
+        },
+      ],
+      { dryRun: true },
+    );
+    expect(res).toMatchObject({ ok: true, dryRun: true, plan: { units: 1, persons: 1, memberships: 1 } });
+    const after = await listUnits(scopeA, { limit: 500, offset: 0 });
+    expect(after.length).toBe(before.length);
+  });
+
+  test("a coefficient set that does not sum 100 is refused before any write", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const res = await importUnits(scopeA, [
+      { row: 2, unitCode: `bad-${tag}`, unitType: "apartamento", floor: null, areaM2: null, coefficient: "99" },
+    ]);
+    expect(res).toMatchObject({ ok: false, code: "coefficient_sum", sum: "99.000000" });
+    const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
+    expect(codes).not.toContain(`bad-${tag}`);
   });
 
   test("area_m2 at or above the column range is rejected before any write", async () => {

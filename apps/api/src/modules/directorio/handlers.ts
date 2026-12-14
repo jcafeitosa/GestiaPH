@@ -304,7 +304,7 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
   }
 }
 
-/** POST /v1/onboarding/imports: text/csv body; all rows validated and written in one transaction (RN-5). */
+/** POST /v1/onboarding/imports?dry_run=true: text/csv body; all rows validated and written in one transaction (RN-5). */
 export async function handleImportUnits(request: Request): Promise<Response> {
   const ctxOrErr = await unitWriteContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
@@ -315,9 +315,13 @@ export async function handleImportUnits(request: Request): Promise<Response> {
     if (parsed.kind === "format") return errorResponse("validationFailed", { message: parsed.message });
     return errorResponse("importRowsInvalid", { errors: parsed.errors });
   }
+  const dryRun = ["1", "true"].includes(new URL(request.url).searchParams.get("dry_run") ?? "");
   try {
-    const result = await importUnits(ctxOrErr, parsed.rows);
+    const result = await importUnits(ctxOrErr, parsed.rows, { dryRun });
     if (!result.ok) {
+      if (result.code === "coefficient_sum") {
+        return errorResponse("coefficientSumInvalid", { sum: result.sum });
+      }
       return errorResponse("importRowsInvalid", {
         errors: result.existingCodes.map((c) => ({
           row: c.row,
@@ -326,7 +330,17 @@ export async function handleImportUnits(request: Request): Promise<Response> {
         })),
       });
     }
-    return Response.json({ inserted: result.inserted }, { status: 201 });
+    if (dryRun) return Response.json({ dry_run: true, ...result.plan });
+    return Response.json(
+      {
+        inserted: result.plan.units,
+        persons: result.plan.persons,
+        memberships: result.plan.memberships,
+        coefficient_version_id: result.coefficientVersionId,
+        coefficient_sum: result.plan.coefficientSum,
+      },
+      { status: 201 },
+    );
   } catch (err) {
     return writeErrorResponse(err);
   }

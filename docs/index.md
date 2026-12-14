@@ -192,6 +192,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Status page GAP-18](ops/status-page-publica-gestiaph.md)
 - [Crisis PH GAP-23](ops/playbook-comunicacion-crisis-ph.md)
 - [runbook SAC-L0](ops/runbook-sac-l0.md)
+- [Runbook de incidente de privacidade (Ley 1581)](ops/runbook-incidente-privacidad.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Runbook — staging local (I0, ADR-033)](ops/runbook-staging-local.md)
 - [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)

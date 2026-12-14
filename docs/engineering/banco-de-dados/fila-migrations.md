@@ -1,6 +1,6 @@
 ---
-journal_head: 0133
-proximo_slot: 0134
+journal_head: 0134
+proximo_slot: 0135
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -49,6 +49,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0131 | #536/#538/#539/#546/#548/#549 | M36 núcleo: `approval` ganha `mode`, `signature_order`, `quorum_rule`, `currency_code`, `created_by`, `decided_at`; `approval_vote` ganha `vote`, `person_id`, `ip_hash`; novas `approval_record` e `approval_request` | **em turno** (renumerado de 0126 após #857–#860; regra C: 2 policies TO `gestiaph_app`, ENABLE+FORCE; grants mínimos; `approval_record` criado na criação e preenchido no fechamento, sem backfill em massa; snapshot 0131 regenerado de schema.ts com `prevId` do 0130 da main, SQL hand-written só com as mudanças do M36) | — |
 | 0132 | #863 (#291) | Integridade da chave de tenant: FK direta `coproperty_id -> coproperties(id)` (`ON DELETE restrict`) nas 41 tabelas que não tinham (NOT VALID + VALIDATE) | **no turno** (sem policy nova; snapshot 0132 regenerado de schema.ts com `prevId` do 0131 da main) | — |
 | 0133 | #863 (#289) | Platform outbox relay: `seq` identity (backfill determinístico) + `published_at`, guard de linha, policies e grants do relay (`gestiaph_relay`, UPDATE só de `published_at`) | **no turno** (regra C: 2 policies TO `gestiaph_relay`, justificadas no header e no PR; snapshot 0133 = 0132, tabela fora do `schema.ts`) | — |
+| 0134 | este PR (#300/#301/#302/#304) | M62 onboarding (convite/aceite do administrador: `platform_admin_invitation`/`platform_admin_acceptance`, contagens do tenant) + M33 break-glass (`platform_support_session.break_glass`, fila L0) | **no turno** (renumerado de 0126 após #857–#863; regra C: policies novas TO `gestiaph_app`, exceção definer TO `gestiaph_owner` justificada no PR; tabelas de plataforma fora do `schema.ts`; snapshot 0134 derivado do 0133 da main com o CHECK de `platform_role_grant`) | #303/#306 parciais: roster/drill e tabletop dependem de ação humana |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

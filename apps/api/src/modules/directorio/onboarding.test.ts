@@ -80,4 +80,45 @@ describe("parseUnitImport", () => {
     if (res.ok || !("errors" in res)) throw new Error("expected row errors");
     expect(res.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["2:unit_type", "3:area_m2"]);
   });
+
+  // #302: owners, residents and coefficients.
+  test("reads owner, resident and coefficient columns", () => {
+    const res = parseUnitImport(
+      "unit_code,unit_type,coefficient,owner_document_type,owner_document,owner_name,owner_email,resident_document_type,resident_document,resident_name\n" +
+        "101,apartamento,60.5,CC,10203040,Ana Pérez,ana@example.co,CE,55667788,Luis Gómez\n",
+    );
+    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
+    expect(res.rows[0]?.coefficient).toBe("60.5");
+    expect(res.rows[0]?.owner).toEqual({
+      documentType: "CC",
+      documentNumber: "10203040",
+      fullName: "Ana Pérez",
+      email: "ana@example.co",
+      phone: null,
+    });
+    expect(res.rows[0]?.resident?.documentType).toBe("CE");
+    expect(res.rows[0]?.resident?.email).toBeNull();
+  });
+
+  test("owner group is all-or-nothing and document type is from the catalogue", () => {
+    const missingName = parseUnitImport("unit_code,unit_type,owner_document\n101,apartamento,123\n");
+    if (missingName.ok || !("errors" in missingName)) throw new Error("expected row errors");
+    expect(missingName.errors.map((e) => e.field)).toContain("owner_name");
+
+    const badType = parseUnitImport("unit_code,unit_type,owner_document_type,owner_document,owner_name\n101,apartamento,XX,123,Ana\n");
+    if (badType.ok || !("errors" in badType)) throw new Error("expected row errors");
+    expect(badType.errors.map((e) => e.field)).toContain("owner_document_type");
+  });
+
+  test("a coefficient file must carry the coefficient on every row and a valid decimal", () => {
+    const partial = parseUnitImport("unit_code,unit_type,coefficient\n101,apartamento,50\n102,local,\n");
+    if (partial.ok || !("errors" in partial)) throw new Error("expected row errors");
+    expect(partial.errors).toEqual([
+      { row: 3, field: "coefficient", message: "Falta el coeficiente: si una fila lo trae, todas deben traerlo" },
+    ]);
+
+    const invalid = parseUnitImport("unit_code,unit_type,coefficient\n101,apartamento,-5\n102,local,abc\n");
+    if (invalid.ok || !("errors" in invalid)) throw new Error("expected row errors");
+    expect(invalid.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["2:coefficient", "3:coefficient"]);
+  });
 });

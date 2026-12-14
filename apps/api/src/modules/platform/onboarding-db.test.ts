@@ -82,11 +82,12 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     expect(other.status).toBe(409);
   });
 
-  test("T-4 / RN-4: an unwired step fails and the account stays in provisioning with no ready event", async () => {
+  test("T-4 / RN-4: a step whose prerequisite is missing fails and the account stays in provisioning", async () => {
     const res = await post(`/v1/platform/onboarding/runs/${runId}/steps/admin_invited/retry`, operatorId, undefined, `onb-${RUN}-admin`);
     const body = (await res.json()) as { step: { status: string; last_error_code: string } };
     expect(body.step.status).toBe("failed");
-    expect(body.step.last_error_code).toBe("handler_not_wired");
+    // tenant_created has not linked a shell to this account yet: the invitation needs it (ADR-050).
+    expect(body.step.last_error_code).toBe("tenant_not_created");
     expect(await accountStatus(accountId)).toBe("provisioning");
   });
 
@@ -98,8 +99,11 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     expect(body.missing.checklist).toContain("admin_accepted");
   });
 
-  test("the checklist can be completed and ready is still blocked by the failed steps", async () => {
-    for (const item of ["admin_accepted", "units_checked", "sedes_checked", "go_live_reviewed"]) {
+  test("the checklist can be completed except admin_accepted, which needs the real acceptance", async () => {
+    const refused = await post(`/v1/platform/onboarding/runs/${runId}/checklist/admin_accepted`, operatorId, undefined);
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: string }).error).toBe("admin_acceptance_required");
+    for (const item of ["units_checked", "sedes_checked", "go_live_reviewed"]) {
       expect((await post(`/v1/platform/onboarding/runs/${runId}/checklist/${item}`, operatorId, undefined)).status).toBe(200);
     }
     expect((await post(`/v1/platform/onboarding/runs/${runId}/ready`, operatorId, undefined)).status).toBe(422);
@@ -120,8 +124,19 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
         update platform_onboarding_step set status = 'done'
         where run_id = ${runId} and step_code <> 'account_linked'
       `);
+      // #301: admin_accepted needs a stored acceptance; the owner seeds one for this ready-path test.
+      await tx.execute(sql`
+        insert into platform_admin_invitation (account_id, email, token_hash, created_by, expires_at)
+        values (${accountId}, 'admin@test.local', repeat('a', 64), ${operatorId}, now() + interval '1 day')
+      `);
+      await tx.execute(sql`
+        insert into platform_admin_acceptance
+          (account_id, invitation_id, accepted_by_user_id, accepted_by_email, terms_version, dpa_version, ip_address, user_agent, payload_hash)
+        select account_id, id, ${operatorId}, email, '2026-12-14', '2026-12-14', '127.0.0.1', 'test', repeat('b', 64)
+        from platform_admin_invitation where account_id = ${accountId} limit 1
+      `);
     });
-    // Operator-side step completion for the tests: the handlers are not wired, so these rows are set directly.
+    expect((await post(`/v1/platform/onboarding/runs/${runId}/checklist/admin_accepted`, operatorId, undefined)).status).toBe(200);
     const res = await post(`/v1/platform/onboarding/runs/${runId}/ready`, operatorId, undefined);
     expect(res.status).toBe(200);
     expect(await accountStatus(accountId)).toBe("active");

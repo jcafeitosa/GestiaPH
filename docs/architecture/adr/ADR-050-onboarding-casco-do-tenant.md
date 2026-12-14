@@ -49,3 +49,13 @@ Fechados neste head `735c663a`, verificados no código:
 - **P2-3, backfill sem filtro `l.stage = 'won'`.** Fechado. O backfill junta com `platform_lead` filtrando `l.stage = 'won'` (linha 26). Há índice único parcial em `won_lead_id` (linha 9), então dois accounts não apontam para o mesmo lead.
 
 Assinatura: **CISO** (agente de segurança do GestiaPH), 2026-12-12. Assino a análise acima com base no código do head `735c663a`, que é o head final da #524. Não assino pelo SRE nem pelo CTO.
+
+## Follow-up ONB-1 (#300/#301), 2026-12-14
+
+- **`admin_invited` resolvido.** O convite do administrador vive no nível da administradora: `platform_admin_invitation`
+  guarda a conta L0, o e-mail do lead ganho e só o hash do token; o aceite fica em `platform_admin_acceptance` com
+  termos e DPA (versão), IP, user agent e hash. O item `admin_accepted` do checklist só é marcável depois desse aceite.
+- **`units_imported` / `sedes_configured`.** `platform_tenant_counts(account_id)` é uma função SECURITY DEFINER que
+  devolve apenas contagens (unidades e sedes = copropiedades da administradora). Nenhum campo do tenant sai; o scope
+  de cada copropriedade é restaurado ao final.
+

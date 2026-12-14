@@ -76,13 +76,13 @@ RBAC planejado (produto, `modulo-atencion-sac-multinivel.md`, seção «Roles y 
 | Papel (id em código) | Cola | Permissão |
 | --- | --- | --- |
 | `platform_operator` (existente) | SAC-L0 | Atende fila L0; impersonação auditada para L1/L2 (M34); vê PII mascarada. |
-| `platform_support` (não existe; D-5) | SAC-L0 | Mesma cola que `platform_operator`, sem impersonação. |
+| `platform_support` (existente desde 0021) | SAC-L0 | Mesma cola que `platform_operator`, sem impersonação. |
 | `director` (existente) | SAC-L1 | Fila L1 e leitura de tickets L2 escalados do seu portfólio. |
 | `helpdesk_admin` (não existe; D-5) | SAC-L1 | Fila L1 do portfólio da administradora. |
 | `admin_ph` (existente) | SAC-L2 | Fila L2 do conjunto ativo. |
 | `sac_agent` (não existe) | SAC-L2 | Fila L2 do conjunto ativo, sem administração de categorias. |
 | `residente` (existente) | SAC-L2 próprio | Cria e vê apenas os próprios tickets L2; não vê L0 nem L1. |
-| `support_break_glass` (não existe; M34) | SAC-L0 | Visão completa de PII somente com sessão auditada. Ver D-5 e Q-4. |
+| `support_break_glass` (existente desde #304, 2026-12-14) | SAC-L0 | Visão completa de PII somente com sessão de suporte break-glass auditada. Ver D-5 e Q-4. |
 
 Regras de isolamento (produto):
 - Agente L2 não lista tickets de outro `coproperty_id`.
@@ -125,10 +125,10 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Status: parcial. Existe a tabela `sac_ticket` (`apps/api/src/db/schema.ts:660`, migration `0013_operations_tenant_tables.sql`) com RLS e `tier` restrito a `L2` por `CHECK`. As demais tabelas desta seção são planejadas.
+Status: parcial. Existe a tabela `sac_ticket` (`apps/api/src/db/schema.ts:660`, migration `0013_operations_tenant_tables.sql`) com RLS; a 0121 já aceita `tier` L0/L1/L2. As demais tabelas desta seção são planejadas.
 
 Evidência atual (fixture):
-- `SacTicket` (`apps/api/src/modules/operations/store.ts:77`) com `tier: "L2"` e `status: "open" | "escalated"`. Sem L0 e L1, sem prioridade, sem SLA, sem histórico.
+- `SacTicket` (`apps/api/src/modules/operations/store.ts:77`) com `tier: "L2"` na criação; leitura por tier desde #304. Prioridade, SLA e histórico existem desde a 0121.
 - Semente de desenvolvimento `sac-001` «Demora en respuesta PQRS» em `seedOperationsFixtures` (`store.ts:381`).
 
 Tabelas planejadas (todas com RLS por escopo, ADR-001; entidades com regra ou valor de jurisdição têm `country_code`):
@@ -164,6 +164,11 @@ Planejado (não implementado; nenhum contrato em `packages/contracts/src/`):
 | GET | `/v1/sac/kb` | conforme audiência | Artigos KB-0, KB-1, KB-2. |
 
 Erros: `forbiddenRole` (papel fora da lista), `notFound` para ticket de outro escopo (não revela existência, RN-1).
+
+Implementado em 2026-12-14 (#304):
+- `GET /v1/platform/sac/queue?coproperty_id=...` serve a fila **L0** da plataforma somente dentro de uma sessão de suporte ativa (`platform_support_session_active`). PII mascarada; completo só com sessão break-glass e papel `support_break_glass` (cada leitura completa grava `access.break_glass.read.v1`).
+- `GET /v1/platform/sac/tickets/:id` lê um ticket L0 dentro da sessão ativa; ticket de outro tier responde 404.
+- Separação de tiers: as rotas de tenant só devolvem os tiers que o ator pode ver (`canViewTier`) e nunca L0; a rota de plataforma só L0. Teste de fuga em `apps/api/src/modules/operations/sac-tier-isolation.test.ts`.
 
 ## 7. Eventos
 

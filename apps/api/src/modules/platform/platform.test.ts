@@ -153,6 +153,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
       country_code: "EC",
       reason,
       expires_at: expect.any(String),
+      break_glass: false,
       operator: { id: operatorId, name: "O*** P***", email: "o***@test.local" },
     });
 
