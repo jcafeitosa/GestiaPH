@@ -8,7 +8,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { coproperties, platformRoleGrants, sacTicket } from "../../db/schema.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
-import { setTenantScope, type DbTx } from "../../tenant/rls.ts";
+import { setTenantScope, enterTenantContext, type DbTx } from "../../tenant/rls.ts";
 import { Role } from "../../auth/roles.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import { maskDocument, maskEmail, maskPhone, SAC_TIERS, type SacTier } from "../operations/sac-policy.ts";
@@ -75,13 +75,14 @@ function l0Ticket(row: TicketRow, fullPii: boolean) {
 /** Appends the break-glass read to the actor's access stream with ids only (never PII). */
 async function auditBreakGlassRead(tx: DbTx, access: PlatformAccess, copropertyId: string, ticketId: string): Promise<void> {
   if (!access.fullPii) return;
-  await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
   const [co] = await tx
-    .select({ countryCode: coproperties.countryCode })
+    .select({ countryCode: coproperties.countryCode, managementCompanyId: coproperties.managementCompanyId })
     .from(coproperties)
     .where(eq(coproperties.id, copropertyId))
     .limit(1);
   if (!co) return;
+  // ADR-036: tenant GUCs are set through the middleware helpers, never by a handler.
+  await enterTenantContext(tx, { userId: access.userId, copropertyId, managementCompanyId: co.managementCompanyId });
   const streamId = `access:${access.userId}`;
   await appendEvents(tx, {
     copropertyId,
@@ -125,15 +126,16 @@ export function handleListPlatformSacTickets(request: Request): Promise<Response
       return platformError("forbidden_tier", "La mesa de plataforma atiende solo el nivel L0.", 403);
     }
 
-    await setTenantScope(tx, { userId: operator.userId, copropertyId, managementCompanyId: "" });
     const [co] = await tx
       .select({ managementCompanyId: coproperties.managementCompanyId })
       .from(coproperties)
       .where(eq(coproperties.id, copropertyId))
       .limit(1);
-    if (co) {
-      await tx.execute(sql`select set_config('app.management_company_id', ${co.managementCompanyId}, true)`);
-    }
+    await setTenantScope(tx, {
+      userId: operator.userId,
+      copropertyId,
+      managementCompanyId: co?.managementCompanyId ?? "",
+    });
     const rows = await tx
       .select()
       .from(sacTicket)

@@ -8,6 +8,7 @@ import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { platformRoleGrants, sacTicket, user } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_USER_ALPHA, DEV_USER_ETA } from "../../tenant/dev-store.ts";
+import { withUserContext } from "../../tenant/rls.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { resetOperationsFixtures } from "./fixture-store.ts";
 
@@ -131,5 +132,24 @@ describe.skipIf(!enabled)("M33 SAC tier separation + break-glass (#304, Postgres
       `),
     );
     expect(Number((events as unknown as { n: number }[])[0]?.n)).toBe(1);
+  });
+
+  test("the database refuses break-glass without the grant, not only the HTTP handler", async () => {
+    let failed = false;
+    let message = "";
+    try {
+      await withUserContext(operatorId, (tx) =>
+        tx.execute(sql`
+          insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at, break_glass)
+          values (${operatorId}, ${DEV_COPROPERTY_A}, ${`Prueba de trigger ${RUN}`}, now(), now() + interval '1 hour', true)
+        `),
+      );
+    } catch (error) {
+      failed = true;
+      // drizzle wraps the driver error: the Postgres message lives in the cause chain.
+      for (let e: unknown = error; e instanceof Error; e = e.cause) message += `${e.message} `;
+    }
+    expect(failed).toBe(true);
+    expect(message).toMatch(/support_break_glass role required/);
   });
 });

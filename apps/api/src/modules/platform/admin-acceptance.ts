@@ -17,6 +17,7 @@ import { env } from "../../env.ts";
 import { clientIp } from "../../tenant/audit.ts";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
+import { enterUserContext } from "../../tenant/rls.ts";
 
 /** Invitation validity, same 7-day window as a tenant membership invitation. */
 export const ADMIN_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -168,8 +169,8 @@ export async function handleAcceptAdminInvitation(request: Request): Promise<Res
 
   try {
     const accountId = await db.transaction(async (tx) => {
-      await tx.execute(sql`select set_config('app.user_id', ${caller.userId}, true)`);
-      await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+      // ADR-036: the tenant middleware is the only setter of app.user_id, never a handler.
+      await enterUserContext(tx, caller.userId);
       const rows = (await tx.execute(sql`
         select platform_accept_admin_invitation(
           ${tokenHash}, ${caller.userId}, ${caller.email}, ${termsVersion}, ${dpaVersion}, ${ip}, ${userAgent}, ${payloadHash}

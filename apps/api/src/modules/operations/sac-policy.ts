@@ -82,6 +82,14 @@ export function canViewTier(roles: readonly string[], tier: SacTier): boolean {
   return hasAnyRole(roles, TIER_VIEWERS[tier]);
 }
 
+/**
+ * Tiers a tenant route may serve. L0 is always excluded: it is the platform desk, reachable only through the audited
+ * support session, so a tenant membership that happens to hold a platform role must not open it on a tenant route.
+ */
+export function tenantViewableTiers(roles: readonly string[]): SacTier[] {
+  return SAC_TIERS.filter((tier) => tier !== "L0" && canViewTier(roles, tier));
+}
+
 export function canAssignInTier(roles: readonly string[], tier: SacTier): boolean {
   return hasAnyRole(roles, TIER_ASSIGNERS[tier]);
 }
