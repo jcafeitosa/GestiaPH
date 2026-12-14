@@ -1,20 +1,49 @@
-import { describe, expect, test } from "bun:test";
-import { AGENTES_DATA_IS_MOCK, agentesApi } from "./api.ts";
-import { MOCK_AGENTS } from "./mock-data.ts";
-import { detailState, filterAgentsByOrigin, listState, showExampleDataNotice } from "./view-model.ts";
+import { afterEach, describe, expect, test } from "bun:test";
+import { ApiError } from "@/api/client.ts";
+import { agentesApi } from "./api.ts";
+import { detailState, filterAgentsByOrigin, listState } from "./view-model.ts";
+import type { AgentSummary } from "./types.ts";
 
-// The app has no component test setup (no DOM or testing library in apps/web), so page states
-// are tested through their pure view-model functions.
-
-describe("example-data notice", () => {
-  test("is driven by the same flag the mock API exposes", () => {
-    expect(showExampleDataNotice()).toBe(AGENTES_DATA_IS_MOCK);
-    expect(AGENTES_DATA_IS_MOCK).toBe(true);
+const realFetch = globalThis.fetch;
+// The client reads localStorage for the active coproperty; bun test has no DOM.
+if (!("localStorage" in globalThis)) {
+  Object.defineProperty(globalThis, "localStorage", {
+    value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    configurable: true,
+    writable: true,
   });
+}
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
 });
 
+function mockFetch(handler: (url: string, init?: RequestInit) => Promise<Response> | Response): void {
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    return Promise.resolve(handler(url, init));
+  };
+}
+
+const AGENT_ID = "11e8b9d4-3d3a-4c6d-a6b2-1a2b3c4d5e6f";
+
+function summary(overrides: Partial<AgentSummary> = {}): AgentSummary {
+  return {
+    id: AGENT_ID,
+    status: "activo",
+    modules: ["pqrs"],
+    tools: ["ledger.read"],
+    createdAt: "2026-12-10T12:00:00-05:00",
+    ...overrides,
+  };
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
 describe("list view-model", () => {
-  const rows = MOCK_AGENTS.map(({ description: _d, scopes: _s, ...summary }) => summary);
+  const row = summary();
 
   test("loading while the query is pending", () => {
     expect(listState({ isPending: true, isError: false, data: undefined })).toBe("loading");
@@ -24,26 +53,23 @@ describe("list view-model", () => {
     expect(listState({ isPending: false, isError: true, data: undefined })).toBe("error");
   });
 
-  test("empty state when the origin filter matches nothing", () => {
+  test("empty state when the list is empty", () => {
     expect(listState({ isPending: false, isError: false, data: [] })).toBe("empty");
-    const onlyPlatform = rows.filter((row) => row.origin === "plataforma");
-    expect(listState({ isPending: false, isError: false, data: onlyPlatform }, "modelo")).toBe("empty");
+  });
+
+  test("empty state when the origin filter matches nothing", () => {
+    expect(listState({ isPending: false, isError: false, data: [row] }, "modelo")).toBe("empty");
   });
 
   test("ready when rows exist for the origin", () => {
-    expect(listState({ isPending: false, isError: false, data: rows }, "personalizado")).toBe("ready");
+    expect(listState({ isPending: false, isError: false, data: [row] }, "personalizado")).toBe("ready");
   });
 
-  test("origin filter keeps only the requested origin", () => {
-    const custom = filterAgentsByOrigin(rows, "personalizado");
-    expect(custom.length).toBeGreaterThan(0);
-    expect(custom.every((row) => row.origin === "personalizado")).toBe(true);
+  test("origin filter keeps the full list for personalizado and nothing for modelo", () => {
+    const rows = [row, summary({ id: "22e8b9d4-3d3a-4c6d-a6b2-1a2b3c4d5e6f" })];
+    expect(filterAgentsByOrigin(rows, "personalizado")).toHaveLength(rows.length);
+    expect(filterAgentsByOrigin(rows, "modelo")).toHaveLength(0);
     expect(filterAgentsByOrigin(rows)).toHaveLength(rows.length);
-  });
-
-  test("list rows from the API contain no detail-only fields", async () => {
-    const apiRows = await agentesApi.listAgents();
-    expect(apiRows.some((row) => "scopes" in row)).toBe(false);
   });
 });
 
@@ -56,13 +82,46 @@ describe("detail view-model", () => {
     expect(detailState({ isPending: false, isError: true, data: undefined })).toBe("error");
   });
 
-  test("404 state for an unknown agent id (API returns null)", async () => {
-    const agent = await agentesApi.getAgent("unknown-id");
-    expect(detailState({ isPending: false, isError: false, data: agent })).toBe("not-found");
+  test("not-found when the API answers null (404 mapped by the client)", () => {
+    expect(detailState({ isPending: false, isError: false, data: null })).toBe("not-found");
   });
 
-  test("ready for a known agent id", async () => {
-    const agent = await agentesApi.getAgent(MOCK_AGENTS[0]!.id);
-    expect(detailState({ isPending: false, isError: false, data: agent })).toBe("ready");
+  test("ready for a loaded agent", () => {
+    expect(detailState({ isPending: false, isError: false, data: summary() })).toBe("ready");
+  });
+});
+
+describe("agentes api client", () => {
+  test("listAgents maps the contract payload into the directory shape", async () => {
+    mockFetch(() =>
+      jsonResponse(200, {
+        agents: [
+          { agent_id: AGENT_ID, status: "active", modules: ["pqrs"], tools: ["ledger.read"], created_at: "2026-12-10T12:00:00Z" },
+        ],
+      }),
+    );
+    const rows = await agentesApi.listAgents();
+    expect(rows).toEqual([
+      { id: AGENT_ID, status: "activo", modules: ["pqrs"], tools: ["ledger.read"], createdAt: "2026-12-10T12:00:00Z" },
+    ]);
+  });
+
+  test("getAgent returns null on 404", async () => {
+    mockFetch(() =>
+      jsonResponse(404, { error: "agent_not_found", message: "El agente no tiene mandato en esta copropiedad." }),
+    );
+    await expect(agentesApi.getAgent(AGENT_ID)).resolves.toBeNull();
+  });
+
+  test("getAgent rethrows a 403 instead of reporting not found", async () => {
+    mockFetch(() =>
+      jsonResponse(403, { error: "forbidden_role", message: "Tu rol no tiene acceso." }),
+    );
+    await expect(agentesApi.getAgent(AGENT_ID)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  test("a payload missing the contract fields is rejected, not silently rendered", async () => {
+    mockFetch(() => jsonResponse(200, { agents: [{ agent_id: "nope" }] }));
+    await expect(agentesApi.listAgents()).rejects.toThrow();
   });
 });
