@@ -1,6 +1,6 @@
 ---
-journal_head: 0120
-proximo_slot: 0121
+journal_head: 0121
+proximo_slot: 0122
 atualizado_em: 2026-12-13
 status: accepted
 owner: Banco de dados C
@@ -35,7 +35,8 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0117 | recorte do #348 | M42 Agent OS | **em revisão** (patch para Main; não mergeado; regra C: 13 policies TO `gestiaph_app`, 0 TO public, nenhuma TO `gestiaph_platform`; snapshot regenerado; tabelas `gaos_*`, rotas `/v1/gaos/*`, sem colidir com M19. Conversão regra C: as 7 policies de plataforma são TO `gestiaph_app` AND predicado platform-operator (precedente `coproperties_platform_operator_read`), escopadas por estado/escopo; a auditoria só tem SELECT+INSERT) | — |
 | 0118 | recorte do #348 (slice 2) | M42 usage aggregate | **em revisão** (exceção regra C documentada no header da migration: função SECURITY DEFINER `gaos_platform_usage` do owner agrega por tenant via GUC; role `gestiaph_platform` só EXECUTE, sem policy nova e sem leitura de linhas de `gaos_ai_runs`; snapshot regenerado) | — |
 | 0119 | porte do #231 | M5 pqrs persistence (assign/answer/escalate, pqrs_event) | **mergeado via porte** (regra C: policy `pqrs_event_tenant_isolation` TO `gestiaph_app`; snapshot regenerado via drizzle-kit; grants de coluna em `pqrs` aditivos ao grant 0013) | — |
-| 0120 | porte do #232 | M25 convivencia persistence (caso, consulta, descargo, sanção, evento) | **em turno** (regra C: 5 policies TO `gestiaph_app`; triggers `convivencia_*_append_only` e `convivencia_sanction_due_process_gate` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`) | — |
+| 0120 | porte do #232 | M25 convivencia persistence (caso, consulta, descargo, sanção, evento) | **mergeado** (regra C: 5 policies TO `gestiaph_app`; triggers `convivencia_*_append_only` e `convivencia_sanction_due_process_gate` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`) | — |
+| 0121 | porte do #233 | M33 SAC persistence (sac_ticket, sac_ticket_event, sac_sla_policy, sac_category) | **em turno** (regra C: 3 policies TO `gestiaph_app`; trigger `sac_ticket_event_append_only` e INSERTs de defaults antes do `ENABLE RLS` no SQL hand-written; grants mínimos TO `gestiaph_app`; policies `sac_sla_policy_tenant_isolation`/`sac_category_tenant_isolation` com defaults NULL de plataforma visíveis ao tenant) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

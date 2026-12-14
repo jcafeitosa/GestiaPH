@@ -4095,7 +4095,6 @@ export const pqrsEvent = pgTable(
   ],
 ).enableRLS();
 
-
 // M25 convivencia persistence (migration 0120). Case state is split across these tables; see convivencia-pg-repository.ts.
 export const convivenciaCase = pgTable(
   "convivencia_case",

@@ -812,6 +812,7 @@ export async function handleListSacTickets(
   return Response.json({ items: await listSacTickets(ctxOrErr) });
 }
 
+  if (!canAssignInTier(ctxOrErr.roles, "L2") && !canAssignInTier(ctxOrErr.roles, "L1")) return errorResponse("forbiddenRole");
 export async function handleListVisitors(
   request: Request,
 ): Promise<Response> {

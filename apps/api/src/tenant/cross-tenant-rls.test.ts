@@ -699,6 +699,9 @@ describe.skipIf(!DB_TESTS)(
         });
       });
     }
+        });
+      });
+    }
 
     // M39: one staff member and one time entry per coproperty (time_entries references staff_members by coproperty).
     for (const co of [A, B]) {

@@ -329,7 +329,6 @@ export async function resetOperationsFixtures(): Promise<void> {
     for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
-    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
