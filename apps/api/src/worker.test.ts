@@ -28,6 +28,13 @@ describe("integrity worker host", () => {
     expect(scheduled).toEqual([]);
   });
 
+  test("disabled without a keyring stays off; enabled without one refuses to start", () => {
+    const { scheduled, timers } = recordingTimers();
+    expect(startIntegrityWorker(false, { timers })).toBeNull();
+    expect(scheduled).toEqual([]);
+    expect(() => startIntegrityWorker(true, { timers })).toThrow("bid seal keyring");
+  });
+
   test("enabled: the daily job is scheduled and stop clears it", () => {
     const { scheduled, cleared, timers } = recordingTimers();
     const stop = startIntegrityWorker(true, { keyring, timers });

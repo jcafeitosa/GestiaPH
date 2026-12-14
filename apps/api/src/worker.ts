@@ -20,7 +20,8 @@ import { vendorBidIntegrityJobEnabled } from "./modules/procurement/opening-gate
 import { loadBidSealKeyring, type BidSealKeyring } from "./modules/procurement/vendor-bid-seal.ts";
 
 export type IntegrityWorkerDeps = {
-  keyring: BidSealKeyring;
+  /** Required only when the worker is enabled; a disabled worker must not need seal keys to stay off. */
+  keyring?: BidSealKeyring;
   timers?: SchedulerTimers;
 };
 
@@ -30,6 +31,7 @@ export type IntegrityWorkerDeps = {
  */
 export function startIntegrityWorker(enabled: boolean, deps: IntegrityWorkerDeps): (() => void) | null {
   if (!enabled) return null;
+  if (!deps.keyring) throw new Error("integrity worker requires the bid seal keyring when enabled");
   const jobs = buildScheduledJobs({ keyring: deps.keyring, alert: logIntegrityAlert });
   return startScheduledJobs(jobs, deps.timers);
 }
@@ -38,9 +40,11 @@ function main(): void {
   let faultDrain: (() => Promise<unknown>) | undefined;
   installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDrain?.() ?? Promise.resolve());
 
-  // The worker needs the database and the M43 seal keys, not the HTTP server variables (no assertServerEnv).
-  const keyring = loadBidSealKeyring(env.VENDOR_BID_SEAL, env.NODE_ENV);
-  const stop = startIntegrityWorker(vendorBidIntegrityJobEnabled(), { keyring });
+  // The worker needs the database and, only when enabled, the M43 seal keys; not the HTTP server variables
+  // (no assertServerEnv). A disabled worker loads no keyring, so it can idle off in a deployment without seal keys.
+  const enabled = vendorBidIntegrityJobEnabled();
+  const keyring = enabled ? loadBidSealKeyring(env.VENDOR_BID_SEAL, env.NODE_ENV) : undefined;
+  const stop = startIntegrityWorker(enabled, { keyring });
   if (stop) {
     logInfo("integrity_worker_started", { job: "vendor-bid-integrity", interval_ms: DAILY_INTERVAL_MS });
   } else {

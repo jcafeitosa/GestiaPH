@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "../db/client.ts";
 import { sql } from "drizzle-orm";
+import { withoutQueryParams } from "../db/pg-errors.ts";
 
 /** Non-owner, non-superuser role created by db/migrations/0001_tenant_rls.sql. RLS applies to it. */
 export const RLS_APP_ROLE = "gestiaph_app";
@@ -81,8 +82,12 @@ export async function enterDerivedTenantScope(
   sessionToken: string,
   copropertyId: string,
 ): Promise<DerivedTenantScope> {
-  const rows = (await tx.execute(
-    sql`select * from app_enter_tenant_scope(${sessionToken}, ${copropertyId})`,
+  // The session token is a credential: a Drizzle query error would carry it in "params: ...", so failures are
+  // rethrown without the parameters (the driver cause keeps the refusal message isTenantScopeDenied walks).
+  const rows = (await tx.execute(sql`select * from app_enter_tenant_scope(${sessionToken}, ${copropertyId})`).catch(
+    (err: unknown) => {
+      throw withoutQueryParams(err);
+    },
   )) as unknown as Array<{ user_id: string; coproperty_id: string; management_company_id: string; roles: string[] }>;
   const row = rows[0];
   if (!row) throw new Error(TENANT_SCOPE_DENIED);
