@@ -3,7 +3,8 @@ import { auth } from "../auth/auth.ts";
 import { copropertyManagements, coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
 import { authDb } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
-import { findDbMembership, requireTenantContext } from "./guard.ts";
+import { findDbMembership, requireTenantContext, resolveSessionCaller } from "./guard.ts";
+import { getSessionForRequest } from "../auth/session.ts";
 import { withTenantRequest } from "./request-tx.ts";
 import {
   getActiveCoproperty,
@@ -33,6 +34,8 @@ const betterAuthVersion: string = (() => {
     dir = parent;
   }
 })();
+
+type MembershipStatus = (typeof MEMBERSHIP_STATUS_IDS)[number];
 
 /**
  * Platform roles and the second factor for the web shell (CEO decision 2026-12-10). The web reads
@@ -68,10 +71,9 @@ async function devTwoFactorEnabled(userId: string): Promise<boolean> {
 /**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
  * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
- * Each coproperty name is read inside its own tenant context, because coproperties_tenant_isolation hides the rest.
+ * Each coproperty name + management-link status is read inside ONE per-membership withTenantContext (not two),
+ * using the memoized session from auth/session.ts.
  */
-export type MembershipStatus = (typeof MEMBERSHIP_STATUS_IDS)[number];
-
 export async function handleListMemberships(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) {
     const userOrErr = resolveUserIdFromRequest(req);
@@ -89,10 +91,13 @@ export async function handleListMemberships(req: Request): Promise<Response> {
     });
   }
 
-  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
+  // Use per-request memoized session lookup (#288/#353) — no X-Coproperty-Id required for this endpoint.
+  const session = await getSessionForRequest(req);
   if (!session?.user) return errorResponse("unauthenticated");
   const userId = session.user.id;
+  const twoFactorEnabled = session.user.twoFactorEnabled === true;
 
+  // Read all memberships for this user under user context (RLS self-select).
   const rows = await withUserContext(userId, (tx) =>
     tx
       .select({
@@ -111,44 +116,51 @@ export async function handleListMemberships(req: Request): Promise<Response> {
     status: MembershipStatus;
     roles: CopropertyRole[];
   }[] = [];
+
+  // Per membership: ONE withTenantContext that reads BOTH coproperty name and management link status.
+  // This avoids N transactions and respects RLS — each call sets app.coproperty_id for that membership's coproperty.
   for (const m of rows) {
     const tenant = { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId };
-    const [co] = await withTenantContext(tenant, (tx) =>
+    const [copropertyAndLink] = await withTenantContext(tenant, (tx) =>
       tx
-        .select({ displayName: coproperties.displayName })
+        .select({
+          displayName: coproperties.displayName,
+          linkStatus: copropertyManagements.status,
+        })
         .from(coproperties)
-        .where(eq(coproperties.id, m.copropertyId))
-        .limit(1),
-    );
-    // Deleted after the membership read: the FK cascade removes its membership too.
-    if (!co) continue;
-    // The open link between this management company and the coproperty decides the status. No open link means
-    // the membership is still listed but reported as UNLINKED, so the client can show it as not usable.
-    const [link] = await withTenantContext(tenant, (tx) =>
-      tx
-        .select({ status: copropertyManagements.status })
-        .from(copropertyManagements)
-        .where(
+        .leftJoin(
+          copropertyManagements,
           and(
-            eq(copropertyManagements.copropertyId, m.copropertyId),
+            eq(copropertyManagements.copropertyId, coproperties.id),
             eq(copropertyManagements.managementCompanyId, m.managementCompanyId),
             isNull(copropertyManagements.endedAt),
           ),
         )
+        .where(eq(coproperties.id, m.copropertyId))
         .limit(1),
     );
+
+    const copropertyName = copropertyAndLink?.displayName ?? "Unknown";
+    const linkStatus = copropertyAndLink?.linkStatus ?? null;
+    // Deleted coproperty after the membership read: the FK cascade removes its membership too.
+    if (!copropertyAndLink) continue;
+
+    // The open link between this management company and the coproperty decides the status.
+    // No open link means the membership is still listed but reported as UNLINKED.
+    const status: MembershipStatus = (linkStatus as MembershipStatus | undefined) ?? "UNLINKED";
+
     result.push({
       management_company_id: m.managementCompanyId,
       coproperty_id: m.copropertyId,
-      coproperty_name: co.displayName,
-      // status is text in SQL, constrained by coproperty_management_status_check to the link states listed above.
-      status: (link?.status as MembershipStatus | undefined) ?? "UNLINKED",
+      coproperty_name: copropertyName,
+      status,
       roles: m.roles as CopropertyRole[],
     });
   }
+
   return Response.json({
     memberships: result,
-    ...(await readPlatformSession(userId, session.user.twoFactorEnabled === true)),
+    ...(await readPlatformSession(userId, twoFactorEnabled)),
   });
 }
 
@@ -180,9 +192,9 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
  * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request.
  */
 async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
-  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
-  if (!session?.user) return errorResponse("unauthenticated");
-  const userId = session.user.id;
+  const caller = await resolveSessionCaller(req);
+  if (caller instanceof Response) return caller;
+  const userId = caller.userId;
 
   const json: unknown = await req.json().catch(() => undefined);
   const parsed = activeCopropertyBodySchema.safeParse(json);
