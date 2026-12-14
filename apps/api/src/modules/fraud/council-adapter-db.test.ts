@@ -51,6 +51,7 @@ const M1 = randomUUID(); // presidente_consejo
 const M2 = randomUUID(); // consejero — the act's proposer (linked member)
 const M3 = randomUUID(); // tesorero_consejo
 const M4 = randomUUID(); // consejero
+const M5 = randomUUID(); // secretario_consejo: council member notified, but not a voter (denominator excludes him)
 const B1 = randomUUID(); // sole council member of B
 
 async function seedUser(id: string, emailTag: string): Promise<void> {
@@ -78,6 +79,7 @@ async function seedCouncil(): Promise<void> {
 		[M2, "m2"],
 		[M3, "m3"],
 		[M4, "m4"],
+		[M5, "m5"],
 		[B1, "b1"],
 	] as const) {
 		await seedUser(id, tag);
@@ -87,6 +89,7 @@ async function seedCouncil(): Promise<void> {
 		{ userId: M2, copropertyId: CO_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["consejero"] },
 		{ userId: M3, copropertyId: CO_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["tesorero_consejo"] },
 		{ userId: M4, copropertyId: CO_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["consejero"] },
+		{ userId: M5, copropertyId: CO_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["secretario_consejo"] },
 		{ userId: B1, copropertyId: CO_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["presidente_consejo"] },
 	];
 	for (const row of rows) {
@@ -138,7 +141,8 @@ describe.skipIf(!DB_TESTS)("#545: fraud alert opens the council vote (Postgres)"
 			votesRequired: 2,
 		});
 
-		// The alert event and the M6 notification: one request, one in-app attempt per council member.
+		// The alert event and the M6 notification: one request, one in-app attempt per council member,
+		// secretario included (ciencia), while votesRequired above stays 2 of the 3 eligible voters.
 		const alerts = await ownerTx(CO_A, (tx) =>
 			tx
 				.select()
@@ -163,7 +167,7 @@ describe.skipIf(!DB_TESTS)("#545: fraud alert opens the council vote (Postgres)"
 				.from(deliveryAttempt)
 				.where(eq(deliveryAttempt.requestId, requests[0]?.id ?? "")),
 		);
-		expect(attempts.map((a) => a.recipientId).sort()).toEqual([M1, M2, M3, M4].sort());
+		expect(attempts.map((a) => a.recipientId).sort()).toEqual([M1, M2, M3, M4, M5].sort());
 		expect(attempts.every((a) => a.channel === "in-app")).toBe(true);
 
 		// The linked member (proposer M2) is refused at vote time; the flow stays pending.
@@ -204,6 +208,21 @@ describe.skipIf(!DB_TESTS)("#545: fraud alert opens the council vote (Postgres)"
 		await expect(
 			releaseHold(member(M3, CO_A, ["tesorero_consejo"]), hold.id, approvalId),
 		).rejects.toBeInstanceOf(FraudHoldNotOpenError);
+
+		// Exactly one completed event for this flow across every stream: M36 emits it at the vote
+		// conclusion; the M53 release must not re-emit governance.approval.completed.v1.
+		const allCompleted = await ownerTx(CO_A, (tx) =>
+			tx
+				.select()
+				.from(eventStore)
+				.where(
+					and(eq(eventStore.copropertyId, CO_A), eq(eventStore.type, "governance.approval.completed.v1")),
+				),
+		);
+		const forThisFlowAfterRelease = allCompleted.filter(
+			(e) => (e.payload as { approval_id?: string }).approval_id === approvalId,
+		);
+		expect(forThisFlowAfterRelease).toHaveLength(1);
 	});
 
 	test("adapter is idempotent per hold and other tenants see nothing", async () => {

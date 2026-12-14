@@ -3,9 +3,11 @@
 // one in-app delivery_attempt per member) and reads the vote back when M53 releases the hold.
 //
 // The vote is BOARD_MAJORITY (D-19) with module_ref M53 and subject (fraud_hold, hold id). The action's proposer
-// is the linked member: excluded from the eligible denominator here and refused at vote time in
-// governance/store.ts (castApprovalVote), but still notified like every other member. With no eligible member
-// the adapter opens nothing and the hold stays open (fail-closed), exactly like the unwired default.
+// is the linked member: excluded from the eligible voter denominator here and refused at vote time in
+// governance/store.ts (castApprovalVote), but still notified like every other member. Notification reaches the
+// whole council shell (presidente, consejeros, tesorero and secretario); only voting roles form the denominator,
+// so the non-voting secretario receives ciencia without altering the majority. With no eligible voter the adapter
+// opens nothing and the hold stays open (fail-closed), exactly like the unwired default.
 import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import {
@@ -15,6 +17,7 @@ import {
 	memberships,
 	notificationRequest,
 } from "../../db/schema.ts";
+import { COUNCIL_SHELL_ROLES } from "../../auth/roles.ts";
 import { copropertyCountryCode } from "../../tenant/country.ts";
 import type { DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -26,14 +29,18 @@ import type {
 	CouncilVoteRecord,
 } from "./council-port.ts";
 
-/** Council members of the coproperty: memberships holding a voting role (governance/handlers VOTING_ROLES). */
-async function councilMemberIds(tx: DbTx, copropertyId: string): Promise<string[]> {
+/** Council members of the coproperty whose membership holds any of the given roles. */
+async function councilMemberIds(
+	tx: DbTx,
+	copropertyId: string,
+	roles: readonly string[],
+): Promise<string[]> {
 	const rows = await tx
 		.select({ userId: memberships.userId, roles: memberships.roles })
 		.from(memberships)
 		.where(eq(memberships.copropertyId, copropertyId));
 	const ids = rows
-		.filter((r) => r.roles.some((role) => VOTING_ROLES.includes(role)))
+		.filter((r) => r.roles.some((role) => roles.includes(role)))
 		.map((r) => r.userId);
 	return [...new Set(ids)];
 }
@@ -71,9 +78,11 @@ async function openVote(tx: DbTx, input: CouncilOpenInput): Promise<{ approvalId
 		.limit(1);
 	if (existing) return { approvalId: existing.id };
 
-	const members = await councilMemberIds(tx, input.copropertyId);
-	const eligible = members.filter((userId) => userId !== input.actorUserId);
+	// Eligible voters: voting roles only, minus the proposer (linked member). Notification set below is wider.
+	const voters = await councilMemberIds(tx, input.copropertyId, VOTING_ROLES);
+	const eligible = voters.filter((userId) => userId !== input.actorUserId);
 	if (eligible.length === 0) return null;
+	const members = await councilMemberIds(tx, input.copropertyId, COUNCIL_SHELL_ROLES);
 
 	const ctx: TenantContext = {
 		userId: input.actorUserId,

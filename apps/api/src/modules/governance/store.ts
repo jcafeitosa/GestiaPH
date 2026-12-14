@@ -243,7 +243,9 @@ export function getVerifiedApprovalRecord(
         subjectId: approval.subjectId,
       })
       .from(approval)
-      .where(eq(approval.id, approvalId))
+      // RLS scopes the tenant; the explicit coproperty predicate keeps the lookup tenant-scoped
+      // even if a future caller runs it under a broader role.
+      .where(and(eq(approval.copropertyId, ctx.copropertyId), eq(approval.id, approvalId)))
       .limit(1);
     return row ?? null;
   });
@@ -258,7 +260,9 @@ export function hasApprovedRendicionApproval(ctx: TenantContext): Promise<boolea
     const [row] = await tx
       .select({ n: count() })
       .from(approval)
-      .where(and(eq(approval.moduleRef, "M32"), eq(approval.status, "approved")));
+      .where(
+        and(eq(approval.copropertyId, ctx.copropertyId), eq(approval.moduleRef, "M32"), eq(approval.status, "approved")),
+      );
     return (row?.n ?? 0) > 0;
   });
 }

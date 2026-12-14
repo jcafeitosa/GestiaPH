@@ -643,26 +643,9 @@ export async function releaseHold(
 		// If the status update below matches no row, the throw rolls the consumption back, so the approval stays unconsumed.
 		await consumeCouncilApproval(tx, ctx, now, councilApprovalId, holdId);
 
-		// RN-12 / T-11: the council decision on this hold is published so M36 (and notifiers) see the outcome.
-		const decisionStreamId = `fraud:alert:${holdId}`;
-		await appendEvents(tx, {
-			copropertyId: ctx.copropertyId,
-			countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
-			streamId: decisionStreamId,
-			expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, decisionStreamId),
-			events: [
-				{
-					type: "governance.approval.completed.v1",
-					payload: {
-						approval_id: councilApprovalId,
-						status: "approved",
-						subject_type: "fraud_hold",
-						subject_id: holdId,
-					},
-					actorUserId: ctx.userId,
-				},
-			],
-		});
+		// RN-12 / T-11: no second governance.approval.completed.v1 here. M36 already emitted it (with
+		// module_ref/decision) when the vote concluded; M53 only consumes that outcome to release the hold,
+		// so re-emitting the same type on the fraud stream would double-notify consumers at release time.
 
 		const updated = await tx
 			.update(fraudHold)
