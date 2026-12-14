@@ -145,13 +145,17 @@ describe.skipIf(!DB_TESTS)("M7 on-behalf booking, reminder producer and units/mi
       await ownerTx(DEV_COPROPERTY_A, (tx) =>
         tx.select().from(eventStore).where(eq(eventStore.streamId, "reservation:" + created.id)).orderBy(eventStore.streamVersion),
       )
-    ).filter((x) => x.type === "reservation.booking.created.v1");
+    ).filter(
+      (x) =>
+        x.type === "reservation.booking.created.v1" &&
+        (x.payload as { startsAt?: string }).startsAt === created.starts_at,
+    );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.actorUserId).toBe(DEV_USER_ALPHA);
     const payload = rows[0]?.payload as Record<string, unknown>;
     expect(payload.onBehalf).toBe(true);
-    // The free-text motivo never travels in an outbox payload (PII rule, contracts/events.ts).
-    expect(JSON.stringify(payload)).not.toContain("teléfono");
+    // #569: the motivo is now persisted and audited in the created event (migration 0126).
+    expect(payload.motivo).toBe("Reserva solicitada por el titular por teléfono");
   });
 
   test("emitDueReservationReminders emits once per confirmed reservation due soon, then dedupes", async () => {

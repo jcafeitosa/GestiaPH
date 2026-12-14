@@ -1,6 +1,6 @@
 ---
-journal_head: 0125
-proximo_slot: 0126
+journal_head: 0126
+proximo_slot: 0127
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -40,7 +40,8 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0122 | porte do #625 | auth_jwks (tabela `jwks` do plugin jwt do Better Auth) | **em turno** (regra C: sem policy nova — RLS on sem policy e sem grant a `gestiaph_app`, mesmo modelo de 0015; snapshot 0122 derivado do 0121 sem declarar `jwks`, precedente das tabelas better-auth fora do `schema.ts`) | — |
 | 0123 | porte do #220 | M4 parcel persistence (custody nas colunas de `parcel`, `parcel_event` append-only) | **em turno** (regra C: policy `parcel_event_tenant_isolation` TO `gestiaph_app`; triggers `parcel_status_transition_guard` e `parcel_event_append_only` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`: INSERT em `parcel`/`parcel_event` e UPDATE só nas colunas de custody; snapshot encadeado no 0122) | — |
 | 0124 | porte do #219 | M3 portería (visits pré-autorizadas, `visit_events` append-only, `access_codes` de uso único, campos walk-in cifrados em `visitor_log`, `visitor_doc_key`) | **em turno** (regra C: 4 policies TO `gestiaph_app`; triggers `visit_events_immutable`/`visitor_log_guard` e função `visitor_log_purge_expired` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`; snapshot regenerado via drizzle-kit a partir de 0121) | slots 0122/0123 reservados aos portes anteriores na fila serial; `when` = max `when` da main (0121) + 300000 |
-| 0125 | #665 | M69 intranet: corrige a ordem de `intranet_event_agenda_idx` para `(coproperty_id, starts_at, id)` — ordem da query da agenda; 0102 criava com `status` no meio | **em turno** (`DROP INDEX` + `CREATE INDEX`; snapshot 0125 derivado do 0124 só com o índice ajustado) | — |
+| 0125 | #665 | M69 intranet: corrige a ordem de `intranet_event_agenda_idx` para `(coproperty_id, starts_at, id)` — ordem da query da agenda; 0102 criava com `status` no meio | **mergeado** (`DROP INDEX` + `CREATE INDEX`; snapshot 0125 derivado do 0124 só com o índice ajustado) | — |
+| 0126 | este PR (#568/#569/#570) | M7 reservas: `reservation_blackout` + `reservation.motivo` | **em turno** (regra C: 1 policy `reservation_blackout_tenant_isolation` TO `gestiaph_app`; RLS ENABLE+FORCE; `PK/FK` compostas com `common_area`; grants SELECT/INSERT/DELETE; snapshot 0126 regenerado de schema.ts sobre 0125, SQL só com as mudanças do turno) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

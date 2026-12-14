@@ -189,6 +189,8 @@ export const PATH_PARAMETER_DESCRIPTIONS: Descriptions = {
   "/v1/platform/sales/proposals/:id": "Identifier of the sales proposal.",
   "/v1/polls/:id": "Identifier of the poll.",
   "/v1/pqrs/:id": "Identifier of the PQRS request.",
+  "/v1/common-areas/:id": "Identifier of the common area.",
+  "/v1/common-areas/:id/blackouts/:blackoutId": "Identifier of the blackout window.",
   "/v1/reservations/:id": "Identifier of the common-area reservation.",
   "/v1/units/:id": "Identifier of the unit.",
   "/v1/vendor-bids/:id": "Identifier of the sealed vendor bid.",
