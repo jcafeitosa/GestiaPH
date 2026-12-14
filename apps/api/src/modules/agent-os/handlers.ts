@@ -31,6 +31,7 @@ import {
   decideApproval,
   confirmDraft,
   engageGlobalKillSwitch,
+  getMandateByAgent,
   getPlatformUsage,
   engageKillSwitch,
   getAiRunDetail,
@@ -38,6 +39,7 @@ import {
   listAiRuns,
   listApprovals,
   listKillSwitches,
+  listMandates,
   openAiRun,
   pauseRun,
   recordToolCall,
@@ -369,6 +371,29 @@ export async function handleGaosAdminUsage(request: Request) {
       const end = new Date(Date.UTC(parts[0] ?? 0, parts[1] ?? 1, 1));
       return Response.json(await getPlatformUsage(tx, start, end));
     });
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+// ---------- Tenant catalog: mandates (read-only; persistence and versions stay out of this list) ----------
+
+export async function handleListAgents(request: Request): Promise<Response> {
+  const ctxOrErr = await humanContext(request, RUN_READ_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  try {
+    return Response.json({ agents: await listMandates(ctxOrErr) });
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+export async function handleGetAgent(request: Request, agentId: string): Promise<Response> {
+  const ctxOrErr = await humanContext(request, RUN_READ_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!UUID_RE.test(agentId)) return aiErrorResponse(aiErrors.agentNotFound());
+  try {
+    return Response.json({ agent: await getMandateByAgent(ctxOrErr, agentId) });
   } catch (err) {
     return aiErrorResponse(err);
   }

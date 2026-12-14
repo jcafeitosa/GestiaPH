@@ -321,6 +321,8 @@ import {
 import {
   agentTokenResponseSchema,
   aiMandateResponseSchema,
+  agentMandateListResponseSchema,
+  agentMandateResponseSchema,
   aiRunDetailResponseSchema,
   aiRunResponseSchema,
   approvalDecisionBodySchema,
@@ -514,12 +516,6 @@ const DOCUMENT_ARCHIVE_ROLES = [Role.DIRECTOR, Role.ADMIN_PH] as const;
 const signatureFlowUnavailableSchema = z.object({
   error: z.literal("signature_flow_unavailable"),
   message: z.string(),
-});
-
-/** GET /v1/agents placeholder: no agents listing exists yet, so an authenticated tenant always gets this mock answer. */
-const agentsPlaceholderSchema = z.object({
-  mockWarning: z.string(),
-  status: z.literal("mock"),
 });
 
 /** Google Drive bridge refusal: nothing is connected yet (G-GOOGLE-WORKSPACE), so the route always answers 409. */
@@ -2180,6 +2176,20 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     successStatus: 201,
   },
 
+  "GET /v1/gaos/agents": {
+    access: "tenant",
+    tag: "ai",
+    summary: "List the agents with a mandate in the coproperty (newest mandate per agent)",
+    roles: AI_SUPERVISOR_ROLES,
+    response: agentMandateListResponseSchema,
+  },
+  "GET /v1/gaos/agents/:id": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Read one agent with a mandate in the coproperty (404 when the agent has no mandate here)",
+    roles: AI_SUPERVISOR_ROLES,
+    response: agentMandateResponseSchema,
+  },
   "GET /v1/gaos/tasks": {
     access: "tenant",
     tag: "ai",
@@ -2586,8 +2596,9 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "GET /v1/agents": {
     access: "tenant",
     tag: "agents",
-    summary: "Placeholder agents listing (not implemented yet)",
-    response: agentsPlaceholderSchema,
+    summary: "List the agents with a mandate in the coproperty (newest mandate per agent)",
+    roles: AI_SUPERVISOR_ROLES,
+    response: agentMandateListResponseSchema,
   },
   "POST /v1/agents/mcp": {
     access: "public",
