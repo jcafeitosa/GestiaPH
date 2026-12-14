@@ -56,7 +56,7 @@ import {
   visitRegisterResponseSchema,
 } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
-import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
+import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalRequestCreateResponseSchema } from "@gestiaph/contracts/governance";
 import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
@@ -712,6 +712,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: APPROVAL_READ_ROLES,
     response: approvalsListSchema,
   },
+  "POST /v1/governance/approvals": {
+    access: "tenant",
+    tag: "governance",
+    summary: "Create a governance approval",
+    roles: APPROVAL_READ_ROLES,
+    response: approvalCreateResponseSchema,
+    successStatus: 201,
+  },
   "POST /v1/governance/approvals/:id/vote": {
     access: "tenant",
     tag: "governance",
@@ -719,6 +727,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: COUNCIL_VOTING_ROLES,
     noBody: true,
     response: approvalVoteResponseSchema,
+  },
+  "POST /v1/governance/approval-requests": {
+    access: "tenant",
+    tag: "governance",
+    summary: "Create a governance approval request",
+    roles: COUNCIL_VOTING_ROLES,
+    response: approvalRequestCreateResponseSchema,
+    successStatus: 201,
   },
   "GET /v1/governance/rendicion-status": {
     access: "tenant",

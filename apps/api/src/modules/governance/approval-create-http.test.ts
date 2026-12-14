@@ -6,6 +6,7 @@ import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
   DEV_USER_GAMMA,
+  DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 
@@ -76,7 +77,8 @@ describe.skipIf(!DB_TESTS)("M36 create approval over HTTP", () => {
       req("POST", "/v1/governance/approvals", DEV_USER_GAMMA, { title: "X", mode: "NOPE" }),
     );
     expect(res.status).toBe(422);
-    expect((await res.json()).error).toBe("invalid_mode");
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("invalid_mode");
   });
 });
 
@@ -103,7 +105,8 @@ describe.skipIf(!DB_TESTS)("M36 approval-requests over HTTP (RN-8)", () => {
       ),
     );
     expect(res.status).toBe(201);
-    expect((await res.json()).approval_request_id).toBe("ar-42");
+    const body = (await res.json()) as { approval_request_id: string };
+    expect(body.approval_request_id).toBe("ar-42");
   });
 
   test("missing owner is 422 owner_required", async () => {
@@ -116,7 +119,8 @@ describe.skipIf(!DB_TESTS)("M36 approval-requests over HTTP (RN-8)", () => {
       }),
     );
     expect(res.status).toBe(422);
-    expect((await res.json()).error).toBe("owner_required");
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("owner_required");
   });
 
   test("invalid subject is 422 invalid_subject", async () => {
@@ -129,6 +133,7 @@ describe.skipIf(!DB_TESTS)("M36 approval-requests over HTTP (RN-8)", () => {
       }),
     );
     expect(res.status).toBe(422);
-    expect((await res.json()).error).toBe("invalid_subject");
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("invalid_subject");
   });
 });

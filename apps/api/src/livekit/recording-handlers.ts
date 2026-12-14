@@ -1,7 +1,7 @@
 // Recording routes (M65 §5 slice 4, G-LK-REC): consent per participant, then the egress start only through
 // decideRecordingStart. Every write runs in a tenant transaction and is appended to the event store.
 import { EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient } from "livekit-server-sdk";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { recordingConsents } from "../db/schema.ts";
 import { appendEvents, currentStreamVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";

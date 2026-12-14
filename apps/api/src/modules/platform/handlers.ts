@@ -3,7 +3,7 @@ import { asc, count, eq, sql } from "drizzle-orm";
 import { coproperties } from "../../db/schema.ts";
 import { appendEvents, currentStreamVersion, StreamVersionConflictError } from "../../events/event-store.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
-import { setTenantScope, type DbTx } from "../../tenant/rls.ts";
+import { setTenantScope } from "../../tenant/rls.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import { Role } from "../../auth/roles.ts";
 import { maskEmail, maskName } from "./mask.ts";
