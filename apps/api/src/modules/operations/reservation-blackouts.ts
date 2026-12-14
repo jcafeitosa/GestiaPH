@@ -49,7 +49,7 @@ export class InMemoryReservationBlackouts implements ReservationBlackoutSource {
     }
   }
 
-  listForArea(copropertyId: string, areaId: string, now: Date): Promise<readonly Window[]> {
+  listForArea(copropertyId: string, areaId: string, now: Date): Promise<readonly BlackoutWindow[]> {
     const list = this.#windows.get(this.#key(copropertyId, areaId)) ?? [];
     return Promise.resolve(list.filter((w) => w.endsAt.getTime() > now.getTime()));
   }
