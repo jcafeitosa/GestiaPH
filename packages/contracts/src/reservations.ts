@@ -42,6 +42,8 @@ export const reservationCreateBodySchema = z.object({
   starts_at: z.string().min(1),
   ends_at: z.string().min(1),
   guest_count: z.number().int().min(1),
+  // RN-6: required by the handler only when a unit-wide actor books for a unit they do not hold.
+  motivo: z.string().min(1).max(500).optional(),
 });
 
 export const reservationCreateResponseSchema = z.object({

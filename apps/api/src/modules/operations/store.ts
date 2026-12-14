@@ -63,12 +63,19 @@ import {
 import {
   checkActiveLimit,
   checkAnticipation,
+  checkBlackout,
   checkDuration,
   checkTransition,
   initialStatus,
+  isReminderDue,
+  RESERVATION_REMINDER_LEAD_MS,
   type ReservationActor,
   type ReservationStatus,
 } from "./reservation-policy.ts";
+import {
+  reservationBlackoutSource,
+  type ReservationBlackoutSource,
+} from "./reservation-blackouts.ts";
 
 export type ObligationRecord = {
   id: string;
@@ -207,6 +214,19 @@ export type ReservationCreateInput = {
   starts_at: string;
   ends_at: string;
   guest_count: number;
+  /**
+   * On-behalf booking (RN-6, US-5): set by the handler when a unit-wide actor books for a unit
+   * they do not hold. SCHEMA-GAP: there is no reservation.motivo column yet, so the motivo text
+   * is validated at the API and NOT persisted here; only the on-behalf act is audited, in the
+   * reservation.booking.created.v1 event (actorUserId plus the onBehalf flag in its payload).
+   */
+  motivo?: string | null;
+  onBehalf?: boolean;
+};
+
+/** Injectable reservation dependencies. `blackouts` defaults to the in-memory port (SCHEMA-GAP). */
+export type ReservationStoreOptions = {
+  blackouts?: ReservationBlackoutSource;
 };
 
 export type ReservationCreateResult =
@@ -222,17 +242,20 @@ export type ReservationCreateResult =
         | "capacity"
         | "active_limit"
         | "unknown_area"
-        | "unknown_unit";
+        | "unknown_unit"
+        | "blackout";
     };
 
 export type ReservationTransitionResult =
   | { ok: true; reservation: Reservation }
-  | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" };
+  | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" | "blackout" };
 
 export const RESERVATION_EVENT = {
+  created: "reservation.booking.created.v1",
   confirmed: "reservation.booking.confirmed.v1",
   cancelled: "reservation.booking.cancelled.v1",
   rescheduled: "reservation.booking.rescheduled.v1",
+  reminderDue: "reservation.booking.reminder_due.v1",
 } as const;
 export type ReservationEventKind = keyof typeof RESERVATION_EVENT;
 
@@ -730,6 +753,7 @@ export function createReservation(
   ctx: TenantContext,
   input: ReservationCreateInput,
   now: Date = new Date(),
+  options: ReservationStoreOptions = {},
 ): Promise<ReservationCreateResult> {
   const startsAt = new Date(input.starts_at);
   const endsAt = new Date(input.ends_at);
@@ -761,6 +785,15 @@ export function createReservation(
       .from(units)
       .where(and(eq(units.copropertyId, ctx.copropertyId), eq(units.id, input.unit_id)));
     if (!unit) return { ok: false, code: "unknown_unit" };
+
+    // RN-7 (US-6 / T-11): a blackout covering the window blocks creation before any slot logic.
+    const blackouts = await (options.blackouts ?? reservationBlackoutSource).listForArea(
+      ctx.copropertyId,
+      input.area_id,
+      now,
+    );
+    const blackout = checkBlackout(window, blackouts);
+    if (!blackout.ok) return { ok: false, code: "blackout" };
 
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`reservation:${ctx.copropertyId}:${input.area_id}`}, 0))`,
@@ -813,6 +846,9 @@ export function createReservation(
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
+    // RN-6 audit: every creation is audited in its stream; on-behalf creations carry the flag
+    // (and the actorUserId the append stamps), never the free-text motivo (see the input type).
+    await appendReservationEvent(tx, ctx, row, "created", { onBehalf: input.onBehalf ?? false });
     if (row.status === "confirmed") await appendReservationEvent(tx, ctx, row, "confirmed");
     return { ok: true, reservation: toReservation(row) };
   }).catch((err: unknown): ReservationCreateResult => {
@@ -831,6 +867,7 @@ export function transitionReservation(
   id: string,
   to: ReservationStatus,
   actor: ReservationActor,
+  options: ReservationStoreOptions = {},
 ): Promise<ReservationTransitionResult> {
   return withTenantContext(ctx, async (tx): Promise<ReservationTransitionResult> => {
     const [row] = await tx
@@ -847,6 +884,16 @@ export function transitionReservation(
     const check = checkTransition(row.status as ReservationStatus, to, actor);
     if (!check.ok) {
       return { ok: false, code: check.code === "forbidden" ? "forbidden" : "invalid_transition" };
+    }
+    // RN-7 (US-6 / T-11): confirming inside a blackout is refused and the reservation stays pending.
+    if (to === "confirmed") {
+      const blackouts = await (options.blackouts ?? reservationBlackoutSource).listForArea(
+        ctx.copropertyId,
+        row.areaId,
+        new Date(),
+      );
+      const blackout = checkBlackout({ startsAt: row.startsAt, endsAt: row.endsAt }, blackouts);
+      if (!blackout.ok) return { ok: false, code: "blackout" };
     }
     const [updated] = await tx
       .update(reservation)
@@ -868,12 +915,61 @@ export function transitionReservation(
   });
 }
 
+/**
+ * RN-8 producer (US-7): emits one reservation.booking.reminder_due.v1 per confirmed reservation
+ * starting within the lead window. Dedupe without new storage: a reminder already in the
+ * reservation stream (same event type) suppresses a second one. The M6 consumer registered in
+ * events/composition.ts turns the event into the resident reminder push. No route calls this
+ * yet: a scheduler wiring it periodically is the remaining ops step (documented gap).
+ */
+export function emitDueReservationReminders(
+  ctx: TenantContext,
+  now: Date = new Date(),
+  leadMs: number = RESERVATION_REMINDER_LEAD_MS,
+): Promise<{ emitted: number; reservationIds: string[] }> {
+  const until = new Date(now.getTime() + leadMs);
+  return withTenantContext(ctx, async (tx): Promise<{ emitted: number; reservationIds: string[] }> => {
+    const rows = await tx
+      .select()
+      .from(reservation)
+      .where(
+        and(
+          eq(reservation.copropertyId, ctx.copropertyId),
+          eq(reservation.status, "confirmed"),
+          gt(reservation.startsAt, now),
+          lte(reservation.startsAt, until),
+        ),
+      );
+    const reservationIds: string[] = [];
+    for (const row of rows) {
+      if (!isReminderDue({ status: row.status as ReservationStatus, startsAt: row.startsAt }, now, leadMs)) continue;
+      const streamId = "reservation:" + row.id;
+      const [already] = await tx
+        .select({ eventId: eventStore.eventId })
+        .from(eventStore)
+        .where(
+          and(
+            eq(eventStore.copropertyId, ctx.copropertyId),
+            eq(eventStore.streamId, streamId),
+            eq(eventStore.type, RESERVATION_EVENT.reminderDue),
+          ),
+        )
+        .limit(1);
+      if (already) continue;
+      await appendReservationEvent(tx, ctx, row, "reminderDue");
+      reservationIds.push(row.id);
+    }
+    return { emitted: reservationIds.length, reservationIds };
+  });
+}
+
 /** Appends a booking event to the reservation's stream, in the transaction of the change (ADR-024). */
 async function appendReservationEvent(
   tx: DbTx,
   ctx: TenantContext,
   row: typeof reservation.$inferSelect,
   kind: ReservationEventKind,
+  extra: { onBehalf?: boolean } = {},
 ): Promise<void> {
   const [co] = await tx
     .select({ countryCode: coproperties.countryCode })
@@ -905,6 +1001,7 @@ async function appendReservationEvent(
           startsAt: row.startsAt.toISOString(),
           endsAt: row.endsAt.toISOString(),
           maxOccupancy: area?.maxOccupancy ?? null,
+          ...(extra.onBehalf === undefined ? {} : { onBehalf: extra.onBehalf }),
         },
         actorUserId: ctx.userId,
       },

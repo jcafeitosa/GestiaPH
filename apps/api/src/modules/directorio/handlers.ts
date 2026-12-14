@@ -13,6 +13,7 @@ import {
   getCurrentCoefficients,
   importUnits,
   listUnits,
+  listUnitsOfUser,
   publishCoefficientVersion,
   VersionAlreadyPublishedError,
   VersionOrderError,
@@ -171,6 +172,20 @@ export async function handleListUnits(request: Request): Promise<Response> {
   if (!page) return errorResponse("validationFailed");
   const rows = await listUnits(ctxOrErr, page);
   return Response.json({ units: rows, limit: page.limit, offset: page.offset });
+}
+
+/**
+ * GET /v1/units/mine: only the units the signed-in residente/copropietario holds (M1 link).
+ * The resident booking screen needs the unit ids it may book for; GET /v1/units stays staff-only.
+ */
+export async function handleListMyUnits(request: Request) {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, [Role.RESIDENTE, Role.COPROPIETARIO])) {
+    return errorResponse("forbiddenRole");
+  }
+  const rows = await listUnitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+  return Response.json({ units: rows, limit: rows.length, offset: 0 });
 }
 
 export async function handleCreateUnit(request: Request): Promise<Response> {

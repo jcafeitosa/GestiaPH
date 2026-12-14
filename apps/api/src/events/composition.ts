@@ -9,13 +9,15 @@ import { env } from "../env.ts";
 import { registerWifiEventHandlers } from "../modules/wifi/event-handlers.ts";
 import { logError, logInfo } from "../observability/logger.ts";
 import { relayPendingTenants } from "./event-store-outbox.ts";
-import { registerNotificationConsumers } from "./notification-consumer.ts";
+import { defaultNotificationDeps, registerNotificationConsumers } from "./notification-consumer.ts";
+import { registerReservationNotificationConsumers } from "./reservation-notification-consumer.ts";
 import { HandlerRegistry } from "./outbox-relay.ts";
 
 export function buildEventRegistry(): HandlerRegistry {
   const registry = new HandlerRegistry();
   registerWifiEventHandlers(registry);
   registerNotificationConsumers(registry);
+  registerReservationNotificationConsumers(registry, defaultNotificationDeps());
   return registry;
 }
 
