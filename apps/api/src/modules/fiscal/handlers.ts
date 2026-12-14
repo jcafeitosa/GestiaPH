@@ -39,7 +39,7 @@ import {
 	fiscalQueueQuerySchema,
 	registerQueueEventSchema,
 	billQueueEventSchema,
-	queueEventSchema,
+	operatorQueueEventSchema,
 	type BuildPreInvoiceInput,
 } from "@gestiaph/contracts/fiscal";
 
@@ -323,12 +323,9 @@ export async function handleFiscalQueueEvent(
 	const body = await readJson(request);
 	if (body instanceof Response) return body;
 
-	const validated = queueEventSchema.safeParse(body);
+	const validated = operatorQueueEventSchema.safeParse(body);
 	if (!validated.success) return fail("validation_failed");
 	const event = validated.data;
-	// Register and bill own numbering checks in their dedicated routes; this route never bypasses them.
-	if (event.type === "register" || event.type === "bill")
-		return fail("validation_failed");
 
 	const item = await getQueueItem(
 		ctx,

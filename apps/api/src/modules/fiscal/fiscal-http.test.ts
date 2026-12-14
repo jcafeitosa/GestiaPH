@@ -235,6 +235,43 @@ describe.skipIf(!DB_TESTS)("M13 fiscal queue over HTTP (#531, #534)", () => {
     expect(await again.json()).toMatchObject({ error: "invalid_transition" });
   });
 
+  test("the list filters by state", async () => {
+    const billed = await call("GET", `/v1/fiscal/emisores/${EMISOR}/fila?state=faturada`, DEV_USER_IOTA);
+    expect(billed.status).toBe(200);
+    expect(((await billed.json()) as { items: Array<{ id: string }> }).items.map((i) => i.id)).toContain(itemId);
+
+    const pending = await call("GET", `/v1/fiscal/emisores/${EMISOR}/fila?state=a_emitir`, DEV_USER_IOTA);
+    expect(pending.status).toBe(200);
+    expect(((await pending.json()) as { items: Array<{ id: string }> }).items.map((i) => i.id)).not.toContain(itemId);
+
+    const invalid = await call("GET", `/v1/fiscal/emisores/${EMISOR}/fila?state=nope`, DEV_USER_IOTA);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: "validation_failed" });
+  });
+
+  test("the event route never registers or bills (those routes own the numbering checks)", async () => {
+    const created = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila`, DEV_USER_IOTA, preInvoiceBody());
+    const { item } = (await created.json()) as { item: { id: string } };
+
+    const viaRegister = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${item.id}/event`, DEV_USER_IOTA, {
+      type: "register",
+      record: record("30"),
+    });
+    expect(viaRegister.status).toBe(400);
+    expect(await viaRegister.json()).toMatchObject({ error: "validation_failed" });
+
+    const viaBill = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${item.id}/event`, DEV_USER_IOTA, {
+      type: "bill",
+      fiscalFlagOn: true,
+      habilitated: true,
+    });
+    expect(viaBill.status).toBe(400);
+    expect(await viaBill.json()).toMatchObject({ error: "validation_failed" });
+
+    // The refused attempts changed nothing: no number was consumed for the item.
+    expect(await numberRow(30n)).toBeUndefined();
+  });
+
   test("a rejection voids the rejected consecutive, never reuses it, and the next invoice takes the next number (#534)", async () => {
     const created = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila`, DEV_USER_IOTA, preInvoiceBody());
     const { item } = (await created.json()) as { item: { id: string } };

@@ -237,6 +237,18 @@ export const queueEventSchema = z.discriminatedUnion("type", [
 ]);
 export type QueueEvent = z.infer<typeof queueEventSchema>;
 
+/**
+ * Events the operator applies to an existing item. Register and bill are excluded on purpose: they run
+ * through their own routes, which validate the numbering range, the consumed consecutives and the
+ * production locks (RN-5, RN-6), so the event route can never bypass them.
+ */
+export const operatorQueueEventSchema = z.discriminatedUnion("type", [
+  contingencyQueueEventSchema.extend({ type: z.literal("contingency") }),
+  rejectQueueEventSchema.extend({ type: z.literal("reject") }),
+  cancelQueueEventSchema.extend({ type: z.literal("cancel") }),
+]);
+export type OperatorQueueEvent = z.infer<typeof operatorQueueEventSchema>;
+
 /** Query string of the queue list: optional state filter (all states when omitted). */
 export const fiscalQueueQuerySchema = z
   .object({

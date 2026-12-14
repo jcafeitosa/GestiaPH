@@ -15589,103 +15589,7 @@
               "schema": {
                 "oneOf": [
                   {
-                    "properties": {
-                      "record": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "consecutive": {
-                            "pattern": "^\\d+$",
-                            "type": "string"
-                          },
-                          "contingency": {
-                            "type": "boolean"
-                          },
-                          "contingencyReference": {
-                            "anyOf": [
-                              {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "consecutive": {
-                                    "pattern": "^\\d+$",
-                                    "type": "string"
-                                  },
-                                  "cufe": {
-                                    "pattern": "^[0-9a-f]{96}$",
-                                    "type": "string"
-                                  },
-                                  "issuedOn": {
-                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                                    "type": "string"
-                                  },
-                                  "prefix": {
-                                    "pattern": "^[A-Z0-9]{1,4}$",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "prefix",
-                                  "consecutive",
-                                  "issuedOn",
-                                  "cufe"
-                                ],
-                                "type": "object"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "cufe": {
-                            "pattern": "^[0-9a-f]{96}$",
-                            "type": "string"
-                          },
-                          "issuedOn": {
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                            "type": "string"
-                          },
-                          "operatorUserId": {
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                            "type": "string"
-                          },
-                          "pdfSha256": {
-                            "pattern": "^[0-9a-f]{64}$",
-                            "type": "string"
-                          },
-                          "prefix": {
-                            "pattern": "^[A-Z0-9]{1,4}$",
-                            "type": "string"
-                          },
-                          "xmlSha256": {
-                            "pattern": "^[0-9a-f]{64}$",
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "prefix",
-                          "consecutive",
-                          "cufe",
-                          "xmlSha256",
-                          "pdfSha256",
-                          "issuedOn",
-                          "operatorUserId",
-                          "contingency",
-                          "contingencyReference"
-                        ],
-                        "type": "object"
-                      },
-                      "type": {
-                        "const": "register",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "type",
-                      "record"
-                    ],
-                    "type": "object"
-                  },
-                  {
+                    "additionalProperties": false,
                     "properties": {
                       "reason": {
                         "maxLength": 500,
@@ -15698,12 +15602,13 @@
                       }
                     },
                     "required": [
-                      "type",
-                      "reason"
+                      "reason",
+                      "type"
                     ],
                     "type": "object"
                   },
                   {
+                    "additionalProperties": false,
                     "properties": {
                       "reason": {
                         "maxLength": 500,
@@ -15716,32 +15621,13 @@
                       }
                     },
                     "required": [
-                      "type",
-                      "reason"
+                      "reason",
+                      "type"
                     ],
                     "type": "object"
                   },
                   {
-                    "properties": {
-                      "fiscalFlagOn": {
-                        "type": "boolean"
-                      },
-                      "habilitated": {
-                        "type": "boolean"
-                      },
-                      "type": {
-                        "const": "bill",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "type",
-                      "fiscalFlagOn",
-                      "habilitated"
-                    ],
-                    "type": "object"
-                  },
-                  {
+                    "additionalProperties": false,
                     "properties": {
                       "type": {
                         "const": "cancel",
