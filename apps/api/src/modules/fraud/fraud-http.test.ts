@@ -121,7 +121,7 @@ const validBody = () => ({
 	act_type: "payment.outgoing",
 	subject_type: "payment_intent",
 	subject_id: randomUUID(),
-	amount_cop: 1000,
+	amount_minor: 1000,
 	payee_account_registered: true,
 	device_known: true,
 	ip_known: true,

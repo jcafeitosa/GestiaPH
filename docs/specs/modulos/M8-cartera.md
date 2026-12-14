@@ -10,7 +10,7 @@ prioridade: P0
 
 > **Estado auditado (2026-12-12):** `dominio` · 18% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio puro testado (aging, alocação, mora, dunning); zero tabela/rota/tela/seed próprios. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-Status de evidência: `spec-only`. Não existe módulo de cartera no código.
+Status de evidência: `parcial` (atualização 2026-12-14, #293/#298: domínio + persistência base de cartera + liquidação Wompi + estado de conta; ainda sem cargo pela API, reversão nem acordos). O parágrafo abaixo é o registro da revisão anterior.
 Status de preparação: `bloqueado` (decisões pendentes: D-1 (CEO + contador) e D-2 (CEO + asesor); gates abaixo).
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1) (D-9); ver Requisitos não funcionais, seção "Jurisdição (multi-país)".
 
@@ -79,8 +79,9 @@ Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95
 - RN-6: un acuerdo vigente cambia el estado de la unidad a `acuerdo` mientras cumple; incumplimiento lleva a `prejuridico` solo con política aprobada. Fuente: `modulo-dashboard-asesoria-juridica-cobranza.md:147-153`. Autorización de prejurídico y judicial `[PENDENTE-ASESOR]`.
 - RN-7: contacto de cobranza respeta franjas horarias de Ley 2300/2023 (regra de CO, em `jurisdiction_rule`). Valores en el doc de producto (`modulo-dashboard-asesoria-juridica-cobranza.md:185`) no son validez jurídica: `[PENDENTE-ASESOR]`.
 - RN-8: honorarios por caso (`fee_per_collection_case`) con tope y acta: `[PENDENTE-ASESOR]` (G-LEGAL-COBRANZA).
-- RN-9: los montos se guardan en centavos de la moneda de la jurisdicción (CO: COP) como entero (`bigint`), igual que Wompi (`integracion-wompi.md`, paso 2). Sin `float`.
+- RN-9: los montos se guardan en centavos de la moneda de la jurisdicción (CO: COP) como entero (`bigint`), igual que Wompi (`integracion-wompi.md`, paso 2). Sin `float`. Nombre único de columna y campo: `amount_minor`; el helper compartido es `packages/contracts/src/money.ts` (#294).
 - RN-10: receita extra do conjunto (locação, concessões, antenas/energia/telecom e afins) vai 100% líquida ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos (≥1%); split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto — só via presupuesto aprovado; multas/juros ficam fora do orçamento de receita extra (D24, 2026-12-13; destino registrado em M45, lançamento em M13). M8 não compensa receita extra contra cargos da unidad.
+- RN-11: juros de mora = 1,5 × `interés bancario corriente` certificado (Ley 675 art. 30), nunca acima da usura certificada pela Superfinanciera. A taxa e o teto vêm da linha `jurisdiction_rule` `interest.late` (`annualRateBps`, `usuryAnnualRateBps`, `source_ref`, `valid_from`); sem taxa certificada o cálculo falha com código estável, nunca usa default. A função pura é `apps/api/src/modules/cartera/domain/late-interest.ts` (#298). [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
 
 ## 5. Modelo de dados
 
@@ -90,10 +91,12 @@ Tabelas planejadas (proposta de engenharia, `D-7`):
 
 | Tabela | Colunas principais | Tenant | Índice / unicidade |
 | --- | --- | --- | --- |
-| `billing_charges` | `id`, `coproperty_id`, `country_code`, `unit_id`, `period` (date, primeiro dia do mês), `concept`, `amount_cents` bigint > 0, `due_date`, `status` (`open`, `settled`, `void`), `created_by`, `created_at` | `coproperty_id` | `(coproperty_id, unit_id, period, concept)` único; índice `(coproperty_id, status, due_date)` |
-| `payment_intents` | Definida em M9. M8 só lê: `id`, `country_code`, `wompi_transaction_id` (único), `status`, `amount_cents`, `coproperty_id`, `unit_id` | `coproperty_id` | `wompi_transaction_id` único (RN-1) |
-| `ledger_allocations` | `id`, `coproperty_id`, `country_code`, `charge_id`, `payment_intent_id` nulo, `amount_cents` bigint, `kind` (`payment`, `reversal`), `reversal_of` nulo, `reason` nulo (obrigatório se `reversal`), `created_by`, `created_at` | `coproperty_id` | índice `(charge_id)`; `reversal_of` único; check `kind='reversal' ⇒ reason <> ''` |
-| `payment_agreements` (P2) | `id`, `coproperty_id`, `country_code`, `unit_id`, `total_cents`, `installments`, `status` (`proposed`, `active`, `breached`, `closed`), `accepted_by`, `accepted_at` | `coproperty_id` | índice `(unit_id, status)` |
+| `billing_charges` | `id`, `coproperty_id`, `country_code`, `unit_id`, `period` (date, primeiro dia do mês), `concept`, `amount_minor` bigint > 0, `fund_kind` (vocabulário único: `operativo`, `imprevistos`, `extraordinario`, `inversion`, `estabilizacion`), `due_date`, `status` (`open`, `settled`, `void`), `created_by`, `created_at` | `coproperty_id` | `(coproperty_id, unit_id, period, concept)` único; índice `(coproperty_id, status, due_date)`; índice `(coproperty_id, fund_kind)` |
+| `payment_intents` | Definida em M9. M8 só lê: `id`, `country_code`, `wompi_transaction_id` (único), `status`, `amount_minor`, `coproperty_id`, `unit_id` | `coproperty_id` | `wompi_transaction_id` único (RN-1) |
+| `ledger_allocations` | `id`, `coproperty_id`, `country_code`, `charge_id`, `payment_intent_id` nulo, `amount_minor` bigint, `fund_kind` (snapshot do cargo), `kind` (`payment`, `reversal`), `reversal_of` nulo, `reason` nulo (obrigatório se `reversal`), `created_by`, `created_at` | `coproperty_id` | índice `(charge_id)`; `reversal_of` único; check `kind='reversal' ⇒ reason <> ''` |
+| `payment_agreements` (P2) | `id`, `coproperty_id`, `country_code`, `unit_id`, `total_minor`, `installments`, `status` (`proposed`, `active`, `breached`, `closed`), `accepted_by`, `accepted_at` | `coproperty_id` | índice `(unit_id, status)` |
+
+Convenção monetária (CEO, 2026-12-10): todo valor é inteiro em unidade menor (`amount_minor`, `bigint`) com a moeda da jurisdição; nunca `float`, nunca `numeric` decimal. O helper compartilhado é `packages/contracts/src/money.ts`. O vocabulário de fundos é `packages/contracts/src/funds.ts` (`FUND_KIND`): M8, M45 e M13 usam os mesmos valores, sem enum local. `fund_kind` no cargo é o destino do capital; a alocação grava o snapshot para que uma mudança posterior de regra não reescreva o histórico (#299).
 
 `AccountStatement` é leitura derivada (view ou consulta), não tabela no P1. Decisão de materializar fica para D-8.
 
@@ -109,10 +112,11 @@ Nenhuma rota de cartera existe (`apps/api/src/app.ts`). `packages/contracts/src/
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/billing/units/:unitId/statement` | residente (própria), admin, contador | `period_from?`, `period_to?` | `{ unit_id, balance_cents, aging_status, charges[], allocations[] }` | 403 unidad ajena; 404 unidad |
-| GET | `/v1/billing/coproperties/:id/aging` | admin, contador, consejo, administradora | `as_of` (date) | lista por unidad con `aging_status`, `balance_cents`, `days_overdue` | 403 |
-| POST | `/v1/billing/charges` | admin | `unit_id`, `period`, `concept`, `amount_cents`, `due_date` | 201 `charge` | 409 cargo duplicado; 422 monto ≤ 0 |
-| POST | `/v1/billing/allocations` | admin, contador | `charge_id`, `payment_intent_id` ou `amount_cents` | 201 `allocation` | 409 `Idempotency-Key` repetida con cuerpo distinto; 422 excede saldo |
+| GET | `/v1/billing/my-account` | residente | `as_of?` | `{ units: [{ unit_id, as_of, balance_minor, aging_status, interest_status, charges[], allocations[] }] }` | 200 com lista vazia sem unidade; 401 sem sessão |
+| GET | `/v1/billing/units/:unitId/statement` | residente (própria), admin, contador, consejo | `as_of?` | `{ unit_id, as_of, balance_minor, aging_status, interest_status, charges[], allocations[] }` | 403 unidad ajena; 404 unidad |
+| GET | `/v1/billing/coproperties/:id/aging` | admin, contador, consejo, administradora | `as_of` (date) | lista por unidad con `aging_status`, `balance_minor`, `days_overdue` | 403 |
+| POST | `/v1/billing/charges` | admin | `unit_id`, `period`, `concept`, `amount_minor`, `due_date` | 201 `charge` | 409 cargo duplicado; 422 monto ≤ 0 |
+| POST | `/v1/billing/allocations` | admin, contador | `charge_id`, `payment_intent_id` ou `amount_minor` | 201 `allocation` | 409 `Idempotency-Key` repetida con cuerpo distinto; 422 excede saldo |
 | POST | `/v1/billing/allocations/:id/reversal` | contador | `reason` (obrigatório) | 201 `allocation` reversa | 400 sin motivo (RN-3); 403 otro papel |
 | POST | `/v1/webhooks/wompi` | Wompi (checksum) | evento Wompi | 200 | 403 checksum inválido (ya existe, `wompi-routes.ts:98-106`) |
 
@@ -156,11 +160,13 @@ Jurisdição aplicável: `CO`, implementação atual. Expansão para América La
 
 ## 9. Estado real no repo (evidência)
 
-- `apps/api/src/payments/wompi-routes.ts`: checksum validado (403); persistencia idempotente en `:137-149`; mapeo a cartera pendiente.
-- `apps/api/src/app.ts:185`: rota `POST /v1/webhooks/wompi`.
-- `apps/api/src/integrations/openbot/tools.ts:33-37`: stub de fixture.
-- `apps/api/src/modules/finance/handlers.ts`: `month-close` lê snapshot de fixture; não é cartera.
-- Sem `billing_charges`, `ledger_allocations` ou rota `/v1/billing` em `apps/api/src`.
+- Domínio puro em `apps/api/src/modules/cartera/domain/` (aging, alocação, mora com usura, dunning) com testes.
+- Persistência base (#293): `billing_charge`, `payment_settlement` e `payment_allocation` em `apps/api/src/db/schema.ts` (migration 0135, ver `docs/engineering/banco-de-dados/fila-migrations.md`), RLS por `coproperty_id`.
+- Liquidação Wompi: `apps/api/src/payments/settlement.ts` consome o evento assinado (referência embute a copropriedade), aplica a transação uma única vez (`wompi_transaction_id` único) e emite `finance.payment.confirmed.v1` no event store.
+- Rotas: `GET /v1/billing/my-account` e `GET /v1/billing/units/:unitId/statement` (`apps/api/src/modules/cartera/handlers.ts`); `POST /v1/webhooks/wompi` segue em `apps/api/src/app.ts`.
+- Mora (#298): `apps/api/src/modules/cartera/domain/late-interest.ts` lê `jurisdiction_rule` `interest.late` e nunca excede a usura; `apps/api/src/modules/cartera/service.ts` carrega a regra.
+- `apps/api/src/modules/finance/handlers.ts`: `month-close` segue 501 (não é cartera).
+- A criar cargo pela API, reversão de alocação e acordos de pagamento ainda não existem (M8-1 em diante).
 
 ## 10. Testes
 
@@ -255,6 +261,7 @@ Objeções do Crítico (C-n):
 - [ ] RN-5/T-5 + RN-6/T-6: aging/mora segue a classificação decidida (D-2) por dias de vencimento; acordo vigente (US-5) marca `acuerdo` e descumprimento só vai a `prejuridico` com política aprovada.
 - [ ] RN-7/RN-8: contato de cobrança respeita franjas da Ley 2300/2023 via `jurisdiction_rule` e sai pelo SAC (D21: saída registrada, voz transcrita); honorários de cobrança nunca são pagos pelo residente no app (D20).
 - [ ] RN-9/T-8,T-9: montos em centavos inteiros COP (`bigint`, sem `float`; decimal na API é recusado) e nenhum valor de produção vem de fixture; D20: no app só se paga o condomínio (cuota/extraordinária), nunca serviço de terceiro.
+- [ ] RN-11 (#298): cálculo de mora lê `jurisdiction_rule` `interest.late` com `source_ref`; teste prova que nunca excede a usura, mesmo com regra acima do teto, e que taxa não certificada falha sem default.
 - [ ] Seed demo es-CO: unidad `A-101` com cuota fija, cuota variable liquidada, extraordinária aprovada em assembleia, um pago parcial, um acordo vigente e mora de 31/61/91 días em COP; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog (IDs `<ID>-<n>`)

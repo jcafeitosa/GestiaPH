@@ -985,7 +985,7 @@ export const approval = pgTable(
     id: text("id").notNull(),
     copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
-    amountCop: bigint("amount_cop", { mode: "number" }),
+    amountMinor: bigint("amount_minor", { mode: "number" }),
     quorum: text("quorum").notNull(),
     votesRequired: integer("votes_required").notNull(),
     status: text("status").notNull().default("pending"),
@@ -1015,7 +1015,7 @@ export const approval = pgTable(
     check("approval_votes_required_check", sql`${t.votesRequired} > 0`),
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
     check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
-    check("approval_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check("approval_amount_check", sql`${t.amountMinor} is null or ${t.amountMinor} >= 0`),
     check(
       "approval_mode_check",
       sql`${t.mode} in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')`,
@@ -1141,6 +1141,144 @@ export const approvalRequest = pgTable(
     check("approval_request_signature_order_check", sql`${t.signatureOrder} in ('sequential', 'parallel', 'hybrid')`),
     check("approval_request_status_check", sql`${t.status} in ('pending', 'approved', 'rejected', 'expired')`),
     copropertyIsolation("approval_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// ---- M36 signature envelope (#540, #541, #542) -------------------------------------------------
+// sign_envelope is the signature act; sign_signer holds the ordered signers (one turn per order index in
+// sequential/hybrid, all at once in parallel, RN-3) and the OTP state (hash only, never the code, RN-6);
+// sign_evidence is the sealed package (hashes only, RN-11). Every table carries coproperty_id, FORCE RLS and
+// a policy TO gestiaph_app (rule C). The OTP hash is an HMAC keyed by a server secret: a stored hash cannot be
+// replayed elsewhere and a six-digit code cannot be brute-forced offline from it.
+
+export const SIGN_ENVELOPE_STATUSES = [
+  "draft",
+  "sent",
+  "partially_signed",
+  "completed",
+  "declined",
+  "expired",
+  "voided",
+] as const;
+
+export const signEnvelope = pgTable(
+  "sign_envelope",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    // The approval this envelope backs, when it exists (RN-1). Composite FK below keeps it in the same coproperty.
+    approvalId: text("approval_id"),
+    // The document being signed (M16/M10/M32 id). Nullable and not an FK: M36 is generic over document modules.
+    documentId: uuid("document_id"),
+    // SHA-256 of the original document. The bytes never enter the database (RN-5, RN-11).
+    documentSha256: char("document_sha256", { length: 64 }).notNull(),
+    status: text("status").notNull().default("draft"),
+    // RN-3: sequential, parallel, hybrid (`order` is a SQL keyword, so the column is `signature_order`).
+    signatureOrder: text("signature_order").notNull().default("sequential"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdBy: text("created_by").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    declinedAt: timestamp("declined_at", { withTimezone: true }),
+    declineReason: text("decline_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("sign_envelope_coproperty_id_unique").on(t.copropertyId, t.id),
+    index("sign_envelope_status_idx").on(t.copropertyId, t.status),
+    check(
+      "sign_envelope_status_check",
+      sql`${t.status} in ('draft','sent','partially_signed','completed','declined','expired','voided')`,
+    ),
+    check("sign_envelope_signature_order_check", sql`${t.signatureOrder} in ('sequential','parallel','hybrid')`),
+    check("sign_envelope_document_sha_check", sql`${t.documentSha256} ~ '^[0-9a-f]{64}$'`),
+    check("sign_envelope_expiry_check", sql`${t.expiresAt} > ${t.createdAt}`),
+    // declined_at and reason only on a declined envelope; completed_at only on a completed one.
+    check("sign_envelope_declined_check", sql`(${t.status} = 'declined') = (${t.declinedAt} is not null)`),
+    check("sign_envelope_completed_check", sql`(${t.status} = 'completed') = (${t.completedAt} is not null)`),
+    foreignKey({
+      columns: [t.copropertyId, t.approvalId],
+      foreignColumns: [approval.copropertyId, approval.id],
+      name: "sign_envelope_approval_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("sign_envelope_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// One row per signer. person_id is the person/user identity (text, like approval_request.owner_person_id:
+// no FK to "user", the history outlives accounts). otp_hash is the HMAC of the code; the code is never stored.
+export const signSigner = pgTable(
+  "sign_signer",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    envelopeId: uuid("envelope_id").notNull(),
+    personId: text("person_id").notNull(),
+    orderIndex: integer("order_index").notNull(),
+    status: text("status").notNull().default("pending"),
+    otpHash: char("otp_hash", { length: 64 }),
+    otpExpiresAt: timestamp("otp_expires_at", { withTimezone: true }),
+    otpUsedAt: timestamp("otp_used_at", { withTimezone: true }),
+    otpAttempts: integer("otp_attempts").notNull().default(0),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    declinedAt: timestamp("declined_at", { withTimezone: true }),
+    // Evidence of the signature: hashes of IP and user agent, never the values (RN-11).
+    ipHash: char("ip_hash", { length: 64 }),
+    userAgentHash: char("user_agent_hash", { length: 64 }),
+    signatureKind: text("signature_kind"),
+    signatureRef: text("signature_ref"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("sign_signer_envelope_person_unique").on(t.copropertyId, t.envelopeId, t.personId),
+    index("sign_signer_envelope_order_idx").on(t.copropertyId, t.envelopeId, t.orderIndex),
+    check("sign_signer_person_check", sql`length(btrim(${t.personId})) > 0`),
+    check("sign_signer_order_check", sql`${t.orderIndex} >= 1`),
+    check("sign_signer_status_check", sql`${t.status} in ('pending','signed','declined')`),
+    check("sign_signer_otp_hash_check", sql`${t.otpHash} is null or ${t.otpHash} ~ '^[0-9a-f]{64}$'`),
+    check("sign_signer_ip_hash_check", sql`${t.ipHash} is null or ${t.ipHash} ~ '^[0-9a-f]{64}$'`),
+    check("sign_signer_ua_hash_check", sql`${t.userAgentHash} is null or ${t.userAgentHash} ~ '^[0-9a-f]{64}$'`),
+    check("sign_signer_attempts_check", sql`${t.otpAttempts} >= 0`),
+    check(
+      "sign_signer_signature_kind_check",
+      sql`${t.signatureKind} is null or ${t.signatureKind} in ('drawn','typed','image')`,
+    ),
+    check("sign_signer_signed_check", sql`(${t.status} = 'signed') = (${t.signedAt} is not null)`),
+    check("sign_signer_declined_check", sql`(${t.status} = 'declined') = (${t.declinedAt} is not null)`),
+    check("sign_signer_otp_used_check", sql`${t.otpUsedAt} is null or ${t.otpHash} is not null`),
+    foreignKey({
+      columns: [t.copropertyId, t.envelopeId],
+      foreignColumns: [signEnvelope.copropertyId, signEnvelope.id],
+      name: "sign_signer_envelope_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("sign_signer_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Sealed evidence of a completed envelope: one row per envelope, hashes only, append-only for the app role
+// (SELECT and INSERT grants, no UPDATE/DELETE). Built by the completion act, never edited afterwards.
+export const signEvidence = pgTable(
+  "sign_evidence",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    envelopeId: uuid("envelope_id").notNull(),
+    originalPdfSha256: char("original_pdf_sha256", { length: 64 }).notNull(),
+    sealedPdfSha256: char("sealed_pdf_sha256", { length: 64 }).notNull(),
+    sealedAt: timestamp("sealed_at", { withTimezone: true }).defaultNow().notNull(),
+    evidenceObjectRef: text("evidence_object_ref"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("sign_evidence_envelope_unique").on(t.copropertyId, t.envelopeId),
+    check("sign_evidence_original_sha_check", sql`${t.originalPdfSha256} ~ '^[0-9a-f]{64}$'`),
+    check("sign_evidence_sealed_sha_check", sql`${t.sealedPdfSha256} ~ '^[0-9a-f]{64}$'`),
+    foreignKey({
+      columns: [t.copropertyId, t.envelopeId],
+      foreignColumns: [signEnvelope.copropertyId, signEnvelope.id],
+      name: "sign_evidence_envelope_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("sign_evidence_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -3404,7 +3542,7 @@ export const fraudAssessment = pgTable(
     subjectType: text("subject_type").notNull(),
     subjectId: uuid("subject_id").notNull(),
     payeeId: uuid("payee_id"),
-    amountCop: bigint("amount_cop", { mode: "number" }),
+    amountMinor: bigint("amount_minor", { mode: "number" }),
     actorUserId: text("actor_user_id").notNull(),
     ruleOutcome: text("rule_outcome").notNull(),
     rules: jsonb("rules").notNull(),
@@ -3431,7 +3569,7 @@ export const fraudAssessment = pgTable(
       "fraud_assessment_subject_type_check",
       sql`${t.subjectType} in ('vendor','payment_intent','membership','billing_charge','fund_movement')`,
     ),
-    check("fraud_assessment_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check("fraud_assessment_amount_check", sql`${t.amountMinor} is null or ${t.amountMinor} >= 0`),
     check("fraud_assessment_rule_outcome_check", sql`${t.ruleOutcome} in ('hold','allow')`),
     check("fraud_assessment_final_decision_check", sql`${t.finalDecision} in ('hold','allow')`),
     check(
@@ -3559,11 +3697,13 @@ export const paymentIntents = pgTable(
     copropertyId: uuid("coproperty_id")
       .notNull()
       .references(() => coproperties.id, { onDelete: "cascade" }),
-    /** Merchant reference sent to Wompi. Unique per coproperty. */
+    /** Merchant reference sent to Wompi. Unique per coproperty. Embeds the coproperty id (payments/reference.ts). */
     reference: text("reference").notNull(),
-    amountInCents: bigint("amount_in_cents", { mode: "bigint" }).notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
     currency: text("currency").notNull().default("COP"),
     status: text("status").notNull().default("pending"),
+    /** Unit that owes the charges. Null only for intents created before M8 persistence; settlement requires it. */
+    unitId: uuid("unit_id"),
     createdByUserId: text("created_by_user_id")
       .notNull()
       .references(() => user.id),
@@ -3571,13 +3711,149 @@ export const paymentIntents = pgTable(
   },
   (table) => [
     unique("payment_intents_reference_unique").on(table.copropertyId, table.reference),
+    unique("payment_intents_id_coproperty_unique").on(table.id, table.copropertyId),
+    foreignKey({
+      name: "payment_intents_unit_fk",
+      columns: [table.unitId, table.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
     copropertyIsolation("payment_intents_tenant_isolation", table.copropertyId),
-    check("payment_intents_amount_check", sql`${table.amountInCents} > 0`),
+    check("payment_intents_amount_check", sql`${table.amountMinor} > 0`),
     check("payment_intents_currency_check", sql`${table.currency} = 'COP'`),
     check(
       "payment_intents_status_check",
       sql`${table.status} in ('pending','approved','declined','voided','error')`,
     ),
+  ],
+).enableRLS();
+
+/**
+ * M8 cargo: one amount owed by a unit for a period and concept, with the fund
+ * that receives the money. The balance is derived from the allocations, never
+ * stored. `fund_kind` uses the shared vocabulary (packages/contracts/src/funds.ts).
+ */
+export const billingCharges = pgTable(
+  "billing_charge",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    unitId: uuid("unit_id").notNull(),
+    /** First day of the month, YYYY-MM-DD. */
+    period: date("period", { mode: "string" }).notNull(),
+    concept: text("concept").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    /** Destination fund: operativo, imprevistos, extraordinario, inversion or estabilizacion. */
+    fundKind: text("fund_kind").notNull(),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    status: text("status").notNull().default("open"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("billing_charge_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("billing_charge_period_concept_unique").on(t.copropertyId, t.unitId, t.period, t.concept),
+    foreignKey({
+      name: "billing_charge_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
+    index("billing_charge_open_idx").on(t.copropertyId, t.status, t.dueDate),
+    index("billing_charge_fund_idx").on(t.copropertyId, t.fundKind),
+    check("billing_charge_amount_check", sql`${t.amountMinor} > 0`),
+    check(
+      "billing_charge_fund_kind_check",
+      sql`${t.fundKind} in ('operativo','imprevistos','extraordinario','inversion','estabilizacion')`,
+    ),
+    check("billing_charge_status_check", sql`${t.status} in ('open','settled','void')`),
+    check("billing_charge_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("billing_charge_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * M8 settlement: one Wompi transaction applied at most once (RN-1). The unique
+ * transaction id is the idempotency key of the ledger, not the webhook dedupe.
+ * `unapplied_minor` is the credit left on the unit after all open charges.
+ */
+export const paymentSettlements = pgTable(
+  "payment_settlement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    paymentIntentId: uuid("payment_intent_id").notNull(),
+    /** Wompi transaction id. Globally unique: a redelivery can never apply twice. */
+    wompiTransactionId: text("wompi_transaction_id").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    unappliedMinor: bigint("unapplied_minor", { mode: "bigint" }).notNull().default(sql`0`),
+    status: text("status").notNull().default("applied"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("payment_settlement_transaction_unique").on(t.wompiTransactionId),
+    unique("payment_settlement_intent_unique").on(t.paymentIntentId),
+    unique("payment_settlement_id_coproperty_unique").on(t.id, t.copropertyId),
+    foreignKey({
+      name: "payment_settlement_intent_fk",
+      columns: [t.paymentIntentId, t.copropertyId],
+      foreignColumns: [paymentIntents.id, paymentIntents.copropertyId],
+    }).onDelete("restrict"),
+    index("payment_settlement_coproperty_idx").on(t.copropertyId, t.appliedAt),
+    check("payment_settlement_amount_check", sql`${t.amountMinor} > 0`),
+    check("payment_settlement_unapplied_check", sql`${t.unappliedMinor} >= 0 and ${t.unappliedMinor} <= ${t.amountMinor}`),
+    check("payment_settlement_status_check", sql`${t.status} in ('applied','reversed')`),
+    copropertyIsolation("payment_settlement_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * M8 ledger allocation: the append-only split of a settlement across charges,
+ * with the fund kind snapshot of the charge. A reversal is a new row linked to
+ * the original, never an edit.
+ */
+export const paymentAllocations = pgTable(
+  "payment_allocation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    settlementId: uuid("settlement_id").notNull(),
+    chargeId: uuid("charge_id").notNull(),
+    fundKind: text("fund_kind").notNull(),
+    interestAmountMinor: bigint("interest_amount_minor", { mode: "bigint" }).notNull().default(sql`0`),
+    capitalAmountMinor: bigint("capital_amount_minor", { mode: "bigint" }).notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    kind: text("kind").notNull().default("payment"),
+    reversalOf: uuid("reversal_of"),
+    reason: text("reason"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("payment_allocation_settlement_charge_unique").on(t.settlementId, t.chargeId),
+    unique("payment_allocation_reversal_unique").on(t.reversalOf),
+    foreignKey({
+      name: "payment_allocation_settlement_fk",
+      columns: [t.settlementId, t.copropertyId],
+      foreignColumns: [paymentSettlements.id, paymentSettlements.copropertyId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "payment_allocation_charge_fk",
+      columns: [t.chargeId, t.copropertyId],
+      foreignColumns: [billingCharges.id, billingCharges.copropertyId],
+    }).onDelete("restrict"),
+    index("payment_allocation_charge_idx").on(t.chargeId),
+    check("payment_allocation_amount_check", sql`${t.amountMinor} > 0`),
+    check("payment_allocation_parts_check", sql`${t.amountMinor} = ${t.interestAmountMinor} + ${t.capitalAmountMinor}`),
+    check("payment_allocation_parts_sign_check", sql`${t.interestAmountMinor} >= 0 and ${t.capitalAmountMinor} >= 0`),
+    check("payment_allocation_fund_kind_check", sql`${t.fundKind} in ('operativo','imprevistos','extraordinario','inversion','estabilizacion')`),
+    check("payment_allocation_kind_check", sql`${t.kind} in ('payment','reversal')`),
+    check(
+      "payment_allocation_reversal_check",
+      sql`${t.kind} = 'payment' or (${t.reversalOf} is not null and length(trim(coalesce(${t.reason}, ''))) > 0)`,
+    ),
+    copropertyIsolation("payment_allocation_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

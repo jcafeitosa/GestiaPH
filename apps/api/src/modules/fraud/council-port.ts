@@ -16,7 +16,7 @@ export type CouncilOpenInput = {
 	/** Always "BOARD_MAJORITY" for M53 (D-19). The quorum comes from the council's rule (quorum_rule). */
 	policy: "BOARD_MAJORITY";
 	moduleRef: "M53";
-	amountCop: number | null;
+	amountMinor: number | null;
 };
 
 export type CouncilVoteRecord = {

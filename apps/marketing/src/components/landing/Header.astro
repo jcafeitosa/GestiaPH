@@ -27,7 +27,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
       GestiaPH
     </a>
 
-    <nav aria-label="Principal" class="hidden xl:block">
+    <nav aria-label="Principal" class="hidden lg:block">
       <ul class="flex items-center gap-1">
         {nav.map((n) => <li><a class={linkClass} href={n.href}>{n.label}</a></li>)}
       </ul>
@@ -46,11 +46,11 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
         <svg data-icon="dark" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
         <svg data-icon="system" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
       </button>
-      <a class={cn(buttonVariants({ variant: "ghost" }), "hdr-fg hidden h-11 sm:inline-flex sm:h-9")} href={entrar}>Ya tengo cuenta</a>
-      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={pilot}>Solicitar piloto</a>
+      <a class={cn(buttonVariants({ variant: "ghost" }), "hdr-fg hidden h-9 xl:inline-flex")} href={entrar}>Ya tengo cuenta</a>
+      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-9 sm:inline-flex")} href={pilot}>Solicitar piloto</a>
       <button
         type="button"
-        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 xl:hidden")}
+        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 lg:hidden")}
         aria-expanded="false"
         aria-controls="menu-movil"
         aria-label="Abrir menú"
@@ -62,7 +62,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
     </div>
   </div>
 
-  <nav id="menu-movil" class="border-t border-border bg-background xl:hidden" aria-label="Principal, móvil" hidden>
+  <nav id="menu-movil" class="border-t border-border bg-background lg:hidden" aria-label="Principal, móvil" hidden>
     <div class="mx-auto w-full max-w-6xl px-5 py-4 sm:px-8">
       <ul class="grid gap-1">
         {nav.map((n) => <li><a class={mobileLinkClass} href={n.href}>{n.label}</a></li>)}
@@ -170,7 +170,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
     if (!toggle || !menu) return;
     const openIcon = toggle.querySelector("[data-icon-open]");
     const closeIcon = toggle.querySelector("[data-icon-close]");
-    const desktop = matchMedia("(min-width: 1280px)");
+    const desktop = matchMedia("(min-width: 1024px)");
 
     const setOpen = (open) => {
       toggle.setAttribute("aria-expanded", String(open));

@@ -51,7 +51,7 @@ export function runInRequestTx<T>(fn: () => T | Promise<T>): Promise<T> {
   return db.transaction((tx) => requestTx.run(tx, async () => fn()));
 }
 
-/** Message of the database refusal in app_enter_tenant_scope (migration 0135): one message for every refusal. */
+/** Message of the database refusal in app_enter_tenant_scope (migration 0137): one message for every refusal. */
 export const TENANT_SCOPE_DENIED = "tenant_scope_denied";
 
 /** True for the refusal itself or any wrapper around it (Drizzle wraps driver errors with the query text). */
@@ -73,7 +73,7 @@ export type DerivedTenantScope = {
 };
 
 /**
- * ADR-036 stage 2 (B', slice): the identity is derived by app_enter_tenant_scope (migration 0135) from the opaque
+ * ADR-036 stage 2 (B', slice): the identity is derived by app_enter_tenant_scope (migration 0137) from the opaque
  * Better Auth session token and the coproperty header. Call inside a transaction only. The function sets the three
  * tenant GUCs; this helper returns the derived row.
  */
@@ -117,6 +117,23 @@ export async function withDerivedTenantScope<T>(
   const outer = requestTx.getStore();
   if (outer) return outer.transaction((sub) => requestTx.run(sub, () => run(sub)));
   return db.transaction(run);
+}
+
+/**
+ * System tenant context for a verified machine event (Wompi webhook): app role
+ * plus the coproperty GUC, with no user. Used only where the caller proved the
+ * tenant from signed data (the reference embeds the coproperty id); policies
+ * that need app.user_id stay closed.
+ */
+export function withSystemTenantContext<T>(
+  copropertyId: string,
+  fn: (tx: DbTx) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+    await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
+    return fn(tx);
+  });
 }
 
 export function withUserContext<T>(

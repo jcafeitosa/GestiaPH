@@ -15,7 +15,7 @@ import { getSessionForRequest } from "../auth/session.ts";
 
 /**
  * Production caller from the Better Auth session and X-Coproperty-Id. No database access. The opaque session token
- * travels to the database function that derives the tenant identity (ADR-036 B', migration 0135).
+ * travels to the database function that derives the tenant identity (ADR-036 B', migration 0137).
  */
 export type SessionCaller = { userId: string; copropertyId: string; sessionToken: string };
 

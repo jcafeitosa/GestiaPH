@@ -41,7 +41,9 @@
     "./polls": "./src/polls.ts",
     "./push": "./src/push.ts",
     "./events": "./src/events.ts",
-    "./fiscal": "./src/fiscal.ts"
+    "./fiscal": "./src/fiscal.ts",
+    "./money": "./src/money.ts",
+    "./funds": "./src/funds.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

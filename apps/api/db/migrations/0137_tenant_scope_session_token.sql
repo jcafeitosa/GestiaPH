@@ -1,4 +1,4 @@
--- 0135: tenant scope derived in the database from the opaque session token (ADR-036 stage 2, option B', slice).
+-- 0137: tenant scope derived in the database from the opaque session token (ADR-036 stage 2, option B', slice).
 --
 -- The gap (G-TENANT, M43 RN-2/§8): the policies read app.user_id and app.coproperty_id, but the application sets
 -- them from JavaScript, so any SQL session of gestiaph_app can choose them with set_config. Option B' moves the

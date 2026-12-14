@@ -16,6 +16,9 @@ export const DEV_USER_THETA = "00000000-0000-4000-8000-000000000008";
 export const DEV_USER_IOTA = "00000000-0000-4000-8000-000000000009";
 // M12 PR 1: security supervisor for POST /v1/access/doors/:id/unlock (dev auth only; no DB membership yet).
 export const DEV_USER_KAPPA = "00000000-0000-4000-8000-00000000000a";
+// M36 envelope: second council signer (secretario_consejo) so the sequential turn and multi-signer flow have two
+// distinct people in coproperty A.
+export const DEV_USER_LAMBDA = "00000000-0000-4000-8000-00000000000b";
 
 const memberships: MembershipRecord[] = [
   {
@@ -78,6 +81,12 @@ const memberships: MembershipRecord[] = [
     managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
     copropertyId: DEV_COPROPERTY_A,
     roles: ["supervisor_seguridad"],
+  },
+  {
+    userId: DEV_USER_LAMBDA,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["secretario_consejo"],
   },
 ];
 

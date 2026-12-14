@@ -94,7 +94,7 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M33 | SAC multinivel | parcial | 20 | P2 | SEG | [defasada](../specs/modulos/M33-sac.md) |
 | M34 | Compliance y auditoría | dominio | 25 | P0 | SEG | [defasada (diz spec-only)](../specs/modulos/M34-compliance.md) |
 | M35 | Finanzas y conciliación | dominio | 22 | P1 | SEG | [defasada (fixture)](../specs/modulos/M35-finanzas-conciliacion.md) |
-| M36 | Aprobaciones y firma | parcial | 45 | P0 | SEG | [vigente](../specs/modulos/M36-firma-aprobaciones.md) |
+| M36 | Aprobaciones y firma | parcial | 55 | P0 | SEG | [vigente](../specs/modulos/M36-firma-aprobaciones.md) |
 | M37 | Observabilidad dashboards | parcial | 30 | P1 | SEG | [defasada (diz spec-only)](../specs/modulos/M37-observabilidad.md) |
 | M38 | Google Workspace | planejado | 5 | P2 | SEG | [vigente](../specs/modulos/M38-google-workspace.md) |
 | M39 | Control de asistencia | parcial | 20 | P1 | SEG | [vigente](../specs/modulos/M39-asistencia.md) |

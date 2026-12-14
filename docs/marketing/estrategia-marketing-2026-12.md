@@ -16,7 +16,7 @@ updated: 2026-12-10
 ## 1. Posicionamento
 
 - **Frase de categoria (interna):** software de operação para propiedad horizontal na Colômbia, com portaria digital, PQRS com radicado, comunicação e trilha de auditoria, para administradoras e conjuntos.
-- **Tagline (es-CO, já adotada):** *Gestión inteligente para tu copropiedad.*
+- **Tagline (es-CO, já adotada):** *Gestión inteligente para su copropiedad.* (usted, material B2B)
 - **Diferencial que vamos sustentar:** operação com evidência (quem entrou, qual PQRS, qual prazo, quem respondeu) e multi-copropiedad para a administradora.
 - **O que não somos (e não dizemos):** não substituímos o contador, não garantimos conformidade DIAN, NIIF ou Lei 675. Ver seção 5.
 
@@ -24,9 +24,9 @@ updated: 2026-12-10
 
 | Prioridade | Perfil | Dor principal | Ponto de entrada |
 | --- | --- | --- | --- |
-| **1 — Track A** | Administradora com **2 a 15** copropiedades | Padronizar portaria e PQRS em vários conjuntos; trabalhar com um painel só | Demo + piloto de 60 dias (portaria + PQRS) |
+| **1 — Track A** | Administradora com **2 a 15** copropiedades | Padronizar portaria e PQRS em vários conjuntos; trabalhar com um acesso só | Demo + piloto de 60 dias (portaria + PQRS) |
 | **2 — Track B** | Conjunto único com **80 a 400** unidades | Menos WhatsApp, trilha de decisões para o conselho | Webinar para conselho; piloto |
-| **3 — Canal** | Contador aliado da administradora | Exportes e borradores sem retrabalho | Programa de contadores (meta de 15 % no ano 1, já registrada no GTM; a validar) |
+| **3 — Canal** | Contador aliado da administradora | Exportes e borradores sem retrabalho | **Congelado**: programa de contadores suspenso até o módulo fiscal (M13) estar completo (decisão 4 do CEO). Sem meta numérica. |
 
 Fora de foco agora: residente como comprador (a app do residente vai **incluída** na licença da administradora; sem freemium B2C).
 
@@ -34,7 +34,7 @@ Fora de foco agora: residente como comprador (a app do residente vai **incluída
 
 | Segmento | Mensagem | Prova que podemos mostrar |
 | --- | --- | --- |
-| Administradora | «Un panel para todos sus conjuntos: portería y PQRS con el mismo estándar.» | Demo multi-copropiedad com dados de teste |
+| Administradora | «Un acceso, varios conjuntos: portería y PQRS con el mismo estándar.» | Demo multi-copropiedad com dados de teste |
 | Conjunto (consejo) | «El consejo deja de enterarse por chat: PQRS con radicado, visitas y paquetes en un solo lugar.» | Trilha de PQRS e relatório para assembleia |
 | Contador aliado | «Exportes y borradores para su trabajo; usted sigue firmando.» | Export de exemplo (sem promessa de cumprimento) |
 
@@ -46,7 +46,7 @@ Fora de foco agora: residente como comprador (a app do residente vai **incluída
 2. **Demos e piloto de 60 dias** com contrato sem fidelização agressiva. Métrica de sucesso acordada antes do piloto.
 3. **Conteúdo SEO em espanhol colombiano**, clusters: PQRS e plazos; portería digital; mora y cartera (sem promessa de resultado); multi-administración; comparativa factual com ferramentas do mercado.
 4. **Webinars para conselhos** de conjuntos (track B).
-5. **Programa de contadores** (depende de decisão de produto sobre exports fiscais).
+5. **Programa de contadores** — **congelado** até M13 completo (decisão 4); sem metas.
 6. **Marketplace do conjunto (M27/M30)** só como mensagem secundária: «serviços dentro da sua copropiedad, com controle do conselho». Não é rede de anúncios aberta.
 
 **Não faremos agora:** campanha paga em massa, freemium residente, publicação de preços.
@@ -98,7 +98,7 @@ Nenhuma meta numérica entra em apresentação externa antes de ter linha de bas
 | 1 | Primeiro comprador | Administradora. Conjunto único vem depois |
 | 2 | Piloto | 60 dias sem cobrança, com coorte limitada e contrato de conversão definido |
 | 3 | Preço | Nenhuma faixa de preço no site por enquanto; preço só em reunião |
-| 4 | Programa de contadores | Entra depois que o módulo fiscal (M13) estiver completo |
+| 4 | Programa de contadores | **Congelado** até M13 completo (decisão 4); sem meta de 15 % nem de despachos piloto |
 | 5 | Analytics e SEO | Analytics self-hosted e SEO orgânico, sem custo. Qualquer gasto pago exige aprovação de Julio, com proposta e valores |
 
 ## 10. Perguntas respondidas (histórico do brainstorm)

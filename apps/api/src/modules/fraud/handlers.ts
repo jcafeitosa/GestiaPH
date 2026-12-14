@@ -76,7 +76,7 @@ function assessmentSummary(assessment: AssessmentRow): FraudHold["assessment"] {
 		subject_type:
 			assessment.subjectType as FraudHold["assessment"]["subject_type"],
 		subject_id: assessment.subjectId,
-		amount_cop: assessment.amountCop ?? null,
+		amount_minor: assessment.amountMinor ?? null,
 		rule_outcome:
 			assessment.ruleOutcome as FraudHold["assessment"]["rule_outcome"],
 		rules: rules.success ? rules.data : [],

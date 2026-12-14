@@ -24,10 +24,15 @@ const properties = ["transaction.id", "transaction.status", "transaction.amount_
 function signedRequest(
   transactionId: string,
   status = "APPROVED",
-  opts: { timestamp?: number; environment?: string | null; amountInCents?: number } = {},
+  opts: { timestamp?: number; environment?: string | null; amountMinor?: number; reference?: string } = {},
 ): { req: Request; checksum: string } {
   const data = {
-    transaction: { id: transactionId, status, amount_in_cents: opts.amountInCents ?? 4490000 },
+    transaction: {
+      id: transactionId,
+      status,
+      amount_in_cents: opts.amountMinor ?? 4490000,
+      ...(opts.reference === undefined ? {} : { reference: opts.reference }),
+    },
   };
   const timestamp = opts.timestamp ?? Math.floor(Date.now() / 1000);
   const checksum = wompiEventChecksum({
@@ -143,8 +148,8 @@ describe("handleWompiWebhook persistence (store)", () => {
   test("divergent-amount redelivery of an APPROVED transaction is a duplicate: the settlement applies once", async () => {
     const store = memoryStore();
     const ts = Math.floor(Date.now() / 1000);
-    const first = signedRequest("tx-divergent-1", "APPROVED", { timestamp: ts, amountInCents: 4490000 });
-    const second = signedRequest("tx-divergent-1", "APPROVED", { timestamp: ts, amountInCents: 999 });
+    const first = signedRequest("tx-divergent-1", "APPROVED", { timestamp: ts, amountMinor: 4490000 });
+    const second = signedRequest("tx-divergent-1", "APPROVED", { timestamp: ts, amountMinor: 999 });
     expect(first.checksum).not.toBe(second.checksum);
     const r1 = await handleWompiWebhook(first.req, config, store);
     const r2 = await handleWompiWebhook(second.req, config, store);
@@ -312,5 +317,47 @@ describe.skipIf(!enabled)("wompi_webhook_events RLS (deny-all for gestiaph_app)"
     const rows = await db.select().from(wompiWebhookEvents).where(eq(wompiWebhookEvents.checksum, checksum));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.payload).toEqual(record.payload);
+  });
+});
+
+describe("handleWompiWebhook settlement consumer", () => {
+  test("hands the verified transaction to the consumer on every delivery", async () => {
+    const store = memoryStore();
+    const calls: { transactionId: string; reference: string; amountMinor: bigint; status: string }[] = [];
+    const settle = async (input: { transactionId: string; reference: string; amountMinor: bigint; status: string }) => {
+      calls.push(input);
+      return { result: "applied" as const, settlementId: "s-1", allocatedMinor: input.amountMinor, unappliedMinor: 0n, allocations: 1 };
+    };
+    const timestamp = Math.floor(Date.now() / 1000);
+    const reference = "GPH-11111111-2222-4333-8444-555555555555-ABCD1234";
+    const first = await handleWompiWebhook(signedRequest("tx-settle-1", "APPROVED", { timestamp, reference }).req, config, store, { settle });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ settlement: "applied" });
+    // Same signed payload again: the store may dedupe, the ledger consumer still runs and is idempotent.
+    const second = await handleWompiWebhook(signedRequest("tx-settle-1", "APPROVED", { timestamp, reference }).req, config, store, { settle });
+    expect(second.status).toBe(200);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual({ transactionId: "tx-settle-1", reference, amountMinor: 4_490_000n, status: "APPROVED" });
+  });
+
+  test("does not apply money when the amount is not covered by the signature", async () => {
+    let called = 0;
+    const settle = async () => {
+      called += 1;
+      return { result: "applied" as const, settlementId: "s-1", allocatedMinor: 1n, unappliedMinor: 0n, allocations: 1 };
+    };
+    const data = { transaction: { id: "tx-unsigned", status: "APPROVED", amount_in_cents: 4_490_000, reference: "GPH-11111111-2222-4333-8444-555555555555-ABCD1234" } };
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = { properties: ["transaction.id", "transaction.status", "transaction.reference"], checksum: "" };
+    const checksum = wompiEventChecksum({ data, signature, timestamp, eventsSecret: config.eventsSecret });
+    const req = new Request("http://localhost/v1/webhooks/wompi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Event-Checksum": checksum },
+      body: JSON.stringify({ event: "transaction.updated", environment: "test", data, timestamp, signature: { ...signature, checksum } }),
+    });
+    const res = await handleWompiWebhook(req, config, memoryStore(), { settle });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ received: true, settlement: null });
+    expect(called).toBe(0);
   });
 });

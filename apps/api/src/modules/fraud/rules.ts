@@ -21,8 +21,8 @@ export type FraudRuleConfig = {
 	velocity: { windowMinutes: number; maxActs: number };
 	/** A payout to a payee whose account changed this many minutes ago or fewer is held. */
 	payoutAfterPayeeChangeMinutes: number;
-	/** Value above which an act is held, in COP. An act type without an entry has no value rule. */
-	valueThresholdCop: Partial<Record<ActType, number>>;
+	/** Value above which an act is held, in minor units (COP centavos). An act type without an entry has no value rule. */
+	valueThresholdMinor: Partial<Record<ActType, number>>;
 };
 
 /** [INFERÊNCIA] placeholders for D-3. Replace after CFO and Legal calibration; the tests pin the boundaries, not the values. */
@@ -30,11 +30,12 @@ export const FRAUD_RULE_CONFIG: FraudRuleConfig = {
 	businessHours: { startHour: 7, endHour: 19 },
 	velocity: { windowMinutes: 60, maxActs: 5 },
 	payoutAfterPayeeChangeMinutes: 24 * 60,
-	valueThresholdCop: {
-		"payment.outgoing": 5_000_000,
-		"payment.reversal": 2_000_000,
-		"billing.charge_waived": 1_000_000,
-		"fund.movement": 3_000_000,
+	valueThresholdMinor: {
+		// The placeholders were written in whole pesos; minor units keep the same amounts (x100).
+		"payment.outgoing": 500_000_000,
+		"payment.reversal": 200_000_000,
+		"billing.charge_waived": 100_000_000,
+		"fund.movement": 300_000_000,
 	},
 };
 
@@ -56,7 +57,7 @@ export function isPrivilegedRole(roles: readonly string[]): boolean {
 
 export type ActFacts = {
 	actType: ActType;
-	amountCop: number | null;
+	amountMinor: number | null;
 	/** null = unknown. A payment to an account that is not registered on the payee is held; unknown counts as not registered. */
 	payeeAccountRegistered: boolean | null;
 	actorIsPrivileged: boolean;
@@ -138,7 +139,7 @@ export function evaluateRules(
 	const minutesOfDay = hour * 60 + minute;
 	const openAt = config.businessHours.startHour * 60;
 	const closeAt = config.businessHours.endHour * 60;
-	const threshold = config.valueThresholdCop[facts.actType];
+	const threshold = config.valueThresholdMinor[facts.actType];
 
 	const rules: RuleResult[] = [];
 
@@ -198,16 +199,16 @@ export function evaluateRules(
 	let valueOutcome: RuleResult["outcome"] = "not_applicable";
 	let valueSummary = NOT_APPLICABLE;
 	if (threshold !== undefined) {
-		if (facts.amountCop === null) {
+		if (facts.amountMinor === null) {
 			valueOutcome = "hold";
 			valueSummary =
 				"El monto no fue informado en un acto con límite de valor: la retención queda por defecto.";
-		} else if (facts.amountCop > threshold) {
+		} else if (facts.amountMinor > threshold) {
 			valueOutcome = "hold";
-			valueSummary = `Monto por encima del límite de su tipo de acto (${threshold} COP).`;
+			valueSummary = `Monto por encima del límite de su tipo de acto (${threshold} centavos COP).`;
 		} else {
 			valueOutcome = "allow";
-			valueSummary = `Monto dentro del límite de su tipo de acto (${threshold} COP).`;
+			valueSummary = `Monto dentro del límite de su tipo de acto (${threshold} centavos COP).`;
 		}
 	}
 	rules.push({
@@ -272,7 +273,7 @@ export function featuresFor(
 	config: FraudRuleConfig = FRAUD_RULE_CONFIG,
 ) {
 	const { hour } = bogotaLocalHourMinute(facts.occurredAt);
-	const threshold = config.valueThresholdCop[facts.actType];
+	const threshold = config.valueThresholdMinor[facts.actType];
 	return {
 		act_type: facts.actType,
 		actor_privileged: facts.actorIsPrivileged ? 1 : 0,
@@ -282,9 +283,9 @@ export function featuresFor(
 		amount_over_threshold:
 			threshold === undefined
 				? -1
-				: facts.amountCop === null
+				: facts.amountMinor === null
 					? 2
-					: facts.amountCop > threshold
+					: facts.amountMinor > threshold
 						? 1
 						: 0,
 		prior_acts_window: facts.priorActsInWindow,
@@ -311,7 +312,7 @@ export function factsFromBody(
 ): ActFacts {
 	return {
 		actType: body.act_type,
-		amountCop: body.amount_cop ?? null,
+		amountMinor: body.amount_minor ?? null,
 		payeeAccountRegistered: body.payee_account_registered ?? null,
 		actorIsPrivileged: isPrivilegedRole(computed.actorRoles),
 		deviceKnown: body.device_known ?? null,

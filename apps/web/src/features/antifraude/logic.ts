@@ -29,11 +29,12 @@ export function holdingRules(hold: FraudHold) {
   return hold.assessment.rules.filter((r) => r.outcome === "hold");
 }
 
+/** Formats a minor-unit amount (COP centavos) as whole pesos; the division by 100 happens only here. */
 export function formatCop(amount: number | null): string | null {
   if (amount === null) return null;
   return new Intl.NumberFormat("es-CO", {
     style: "currency",
     currency: "COP",
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(amount / 100);
 }

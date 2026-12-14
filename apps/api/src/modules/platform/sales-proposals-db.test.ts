@@ -48,7 +48,7 @@ describe.skipIf(!enabled)("M61 proposals and contact reveal (Postgres)", () => {
   });
 
   test("RBAC: only sales drafts proposals; finance can read them; operator cannot reveal contacts", async () => {
-    const body = { plan_code: "basic", amount_cents: 0 };
+    const body = { plan_code: "basic", amount_minor: 0 };
     expect((await post(`/v1/platform/sales/leads/${qualifiedLeadId}/proposals`, operatorId, body)).status).toBe(403);
     expect((await call(`/v1/platform/sales/leads/${qualifiedLeadId}/proposals`, financeId)).status).toBe(200);
     expect((await post(`/v1/platform/sales/leads/${qualifiedLeadId}/contact-reveal`, operatorId, { reason: "Revisión de cuenta comercial" })).status).toBe(403);
@@ -59,12 +59,12 @@ describe.skipIf(!enabled)("M61 proposals and contact reveal (Postgres)", () => {
     expect(newLead.status).toBe(409);
     expect(((await newLead.json()) as { error: string }).error).toBe("invalid_stage");
 
-    const v1 = await post(`/v1/platform/sales/leads/${qualifiedLeadId}/proposals`, salesId, { plan_code: "basic", amount_cents: 29000000 });
+    const v1 = await post(`/v1/platform/sales/leads/${qualifiedLeadId}/proposals`, salesId, { plan_code: "basic", amount_minor: 29000000 });
     expect(v1.status).toBe(201);
-    const v1Body = (await v1.json()) as { proposal: { version: number; status: string; amount_cents: string } };
+    const v1Body = (await v1.json()) as { proposal: { version: number; status: string; amount_minor: string } };
     expect(v1Body.proposal.version).toBe(1);
     expect(v1Body.proposal.status).toBe("draft");
-    expect(v1Body.proposal.amount_cents).toBe("29000000");
+    expect(v1Body.proposal.amount_minor).toBe("29000000");
 
     const v2 = (await (await post(`/v1/platform/sales/leads/${qualifiedLeadId}/proposals`, salesId, { plan_code: "pro" })).json()) as { proposal: { version: number } };
     expect(v2.proposal.version).toBe(2);

@@ -9,7 +9,7 @@ import type { CopropertyRole, TenantContext } from "./types.ts";
  * One database transaction per tenant request (production path).
  *
  * Inside the transaction: derive the caller's identity in the database from the opaque session token
- * (app_enter_tenant_scope, ADR-036 B' slice, migration 0135), switch to the RLS role, then run `handler` on the same
+ * (app_enter_tenant_scope, ADR-036 B' slice, migration 0137), switch to the RLS role, then run `handler` on the same
  * `tx`: commit when it resolves, rollback and rethrow when it throws. Transaction-local settings end at commit or
  * rollback, so a pooled connection never carries one request's tenant into the next.
  *

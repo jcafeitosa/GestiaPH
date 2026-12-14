@@ -55,7 +55,7 @@ Duas etapas, com datas e gates distintos.
 
 Primeira fatia verificável da opção B', sem fechar o gate de go-live:
 
-- **Função dona:** `app_enter_tenant_scope(p_session_token text, p_coproperty_id uuid)` na migração 0135. É `SECURITY DEFINER` do dono da migração (não superusuário), com `search_path` fixado e timeouts. Recebe só o token opaco da sessão e a copropiedade; deriva `user_id`, a membresía e o vínculo ACTIVE de `coproperty_management` no próprio banco, e então define `app.user_id`, `app.coproperty_id` e `app.management_company_id`. Nenhum parâmetro nomeia um usuário.
+- **Função dona:** `app_enter_tenant_scope(p_session_token text, p_coproperty_id uuid)` na migração 0137. É `SECURITY DEFINER` do dono da migração (não superusuário), com `search_path` fixado e timeouts. Recebe só o token opaco da sessão e a copropiedade; deriva `user_id`, a membresía e o vínculo ACTIVE de `coproperty_management` no próprio banco, e então define `app.user_id`, `app.coproperty_id` e `app.management_company_id`. Nenhum parâmetro nomeia um usuário.
 - **Recusas:** uma mensagem única, `tenant_scope_denied` (SQLSTATE 28000), para token desconhecido ou vencido, sem membresía e sem vínculo ativo; os GUC definidos antes da recusa são limpos.
 - **Uso:** `requireTenantContext` (`tenant/guard.ts`) e `withTenantRequest` (`tenant/request-tx.ts`) derivam a identidade por essa função no caminho de produção. Teste com Postgres: `apps/api/src/tenant/tenant-scope-function.test.ts`.
 - **O que falta para o go-live:** revogar `EXECUTE` de `set_config` do `gestiaph_app`, depois de mover os GUC restantes (hash de token da convocatória, pareamento edge) e a trava do abridor M43 para funções próprias. Até lá, a etapa 1 (opção A) continua sendo a defesa contra SQL arbitrário.
