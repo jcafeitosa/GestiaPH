@@ -6,10 +6,15 @@ import {
   FISCAL_OVERSIGHT_ROLES,
   hasAnyRole,
 } from "../../auth/roles.ts";
+import { buildMonthClose, MONTH_CLOSE_PERIOD, periodBounds } from "./month-close.ts";
+import { monthClosePayments } from "./store.ts";
 
 /**
- * Month close needs bank reconciliation, Wompi matching and ledger close (M8/M9).
- * None of them is persisted yet, so the endpoint answers 501 instead of fabricating a close status.
+ * GET /v1/finance/month-close?period=YYYY-MM.
+ *
+ * Returns the real month-close checklist for the period: Wompi matching is computed from the persisted
+ * payment intents (no pending payment left), while bank reconciliation and the ledger close stay false
+ * because those sources are not persisted yet. Never a fabricated close (issue #402).
  */
 export async function handleMonthClose(
   request: Request,
@@ -26,11 +31,24 @@ export async function handleMonthClose(
 
   if (!canRead) return errorResponse("forbiddenRole");
 
+  const period = new URL(request.url).searchParams.get("period") ?? "";
+  if (!MONTH_CLOSE_PERIOD.test(period)) {
+    return Response.json(
+      { error: "invalid_period", message: "period debe tener formato YYYY-MM." },
+      { status: 422 },
+    );
+  }
+
+  const { start, end } = periodBounds(period);
+  const payments = await monthClosePayments(ctxOrErr, start, end);
   return Response.json(
-    {
-      error: "not_implemented",
-      message: "Cierre mensual aún no está disponible.",
-    },
-    { status: 501 },
+    buildMonthClose({
+      period,
+      copropertyId: ctxOrErr.copropertyId,
+      payments,
+      // No bank statement and no M8 ledger are persisted yet: a check without evidence stays false.
+      bankReconciled: false,
+      ledgerClosed: false,
+    }),
   );
 }

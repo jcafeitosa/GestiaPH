@@ -1,20 +1,19 @@
 // Assembly token admission (M65 slice 7 hardening). A join token for an assembly room is only issued when the
 // assembly exists in the caller's coproperty and the caller is entitled to attend it.
 import { and, eq, sql } from "drizzle-orm";
-import { persons, unitMemberships } from "../db/schema.ts";
+import { assembly, persons, unitMemberships } from "../db/schema.ts";
 import type { DbTx } from "../tenant/rls.ts";
 
 /** Roles that attend without owning or living in a unit: the administrator and the fiscal reviewer. */
 export const NON_UNIT_ASSEMBLY_ROLES = ["admin_ph", "revisor_fiscal"] as const;
 
 /**
- * Existence check for an assembly under the caller's coproperty (RLS scopes the table).
- * FAIL CLOSED: the M10 `assembly` table does not exist yet (spec-only), so no assembly can be proven to exist and no
- * assembly token is issued. Replace the body with a select on that table when the M10 schema lands; the handler and
- * the decision below do not change.
+ * Existence check for an assembly under the caller's coproperty (RLS scopes the table, so another tenant's
+ * assembly is not found). Fail closed: no row, no assembly token.
  */
-export async function assemblyExists(_tx: DbTx, _assemblyId: string): Promise<boolean> {
-  return false;
+export async function assemblyExists(tx: DbTx, assemblyId: string): Promise<boolean> {
+  const [row] = await tx.select({ id: assembly.id }).from(assembly).where(eq(assembly.id, assemblyId)).limit(1);
+  return row !== undefined;
 }
 
 /** The caller holds at least one active unit membership (valid today) in this coproperty. RLS scopes both tables. */

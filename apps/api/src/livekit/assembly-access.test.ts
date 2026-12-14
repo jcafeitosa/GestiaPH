@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { assemblyExists, decideAssemblyAdmission } from "./assembly-access.ts";
+import { decideAssemblyAdmission } from "./assembly-access.ts";
 
 describe("assembly admission", () => {
   test("an unknown assembly is refused for every role", () => {
@@ -32,7 +32,5 @@ describe("assembly admission", () => {
     }
   });
 
-  test("until the M10 table exists nothing is found (fail closed)", async () => {
-    expect(await assemblyExists(undefined as never, "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")).toBe(false);
-  });
+  // assemblyExists hits Postgres; it is covered with the M10 tables in modules/assembly/assembly-vote-db.test.ts.
 });

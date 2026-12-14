@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
+import { sqlStateOf } from "../../db/pg-errors.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -26,7 +27,8 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
   // Per-run period and keys: the test database is not reset between runs, so every run uses fresh values.
   const RUN = crypto.randomUUID().slice(0, 8);
   const PERIOD = `${2040 + Math.floor(Math.random() * 50)}-${String(1 + Math.floor(Math.random() * 11)).padStart(2, "0")}`;
-  const PERIOD_NEXT = `${PERIOD.slice(0, 4)}-${String(Number(PERIOD.slice(5)) === 12 ? 1 : Number(PERIOD.slice(5)) + 1).padStart(2, "0")}`;
+  const PERIOD_NEXT_YEAR = Number(PERIOD.slice(5)) === 12 ? Number(PERIOD.slice(0, 4)) + 1 : Number(PERIOD.slice(0, 4));
+  const PERIOD_NEXT = `${PERIOD_NEXT_YEAR}-${String(Number(PERIOD.slice(5)) === 12 ? 1 : Number(PERIOD.slice(5)) + 1).padStart(2, "0")}`;
 
   beforeAll(async () => {
     const now = new Date();
@@ -165,23 +167,77 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
     expect((await call("/v1/platform/finance/mrr?period=2031-13", financeId)).status).toBe(400);
   });
 
-  test("a credit note needs a reason, is written once per invoice, and leaves the invoice unchanged", async () => {
+  test("credit notes are partial and several per invoice, capped at the total, and leave the invoice unchanged", async () => {
     const list = (await (await call(`/v1/platform/finance/invoices?period=${PERIOD}`, financeId)).json()) as { invoices: { id: string; total_minor: number }[] };
     const invoice = list.invoices[0]!;
     expect((await call("/v1/platform/finance/credit-notes", financeId, { method: "POST", body: { invoice_id: invoice.id, reason: "corta" }, key: `cn-${RUN}-000001` })).status).toBe(422);
     const first = await call("/v1/platform/finance/credit-notes", financeId, {
       method: "POST",
-      body: { invoice_id: invoice.id, reason: "error de facturación en el plan" },
+      body: { invoice_id: invoice.id, reason: "error de facturación en el plan", amount_minor: 1_000 },
       key: `cn-${RUN}-000002`,
     });
     expect(first.status).toBe(201);
-    const again = await call("/v1/platform/finance/credit-notes", financeId, {
+    // A second note for the same invoice is allowed now (#400), but not above what is left.
+    const above = await call("/v1/platform/finance/credit-notes", financeId, {
       method: "POST",
-      body: { invoice_id: invoice.id, reason: "segunda nota para la misma fatura" },
+      body: { invoice_id: invoice.id, reason: "segunda nota para la misma fatura", amount_minor: invoice.total_minor },
       key: `cn-${RUN}-000003`,
     });
+    expect(above.status).toBe(422);
+    expect(await above.json()).toMatchObject({ error: "credit_exceeds_invoice" });
+    const second = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "segunda nota para la misma fatura", amount_minor: invoice.total_minor - 1_000 },
+      key: `cn-${RUN}-000004`,
+    });
+    expect(second.status).toBe(201);
+    const again = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "tercera nota para la misma fatura", amount_minor: 1 },
+      key: `cn-${RUN}-000005`,
+    });
     expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ error: "already_credited" });
     const mrr = (await (await call(`/v1/platform/finance/mrr?period=${PERIOD}`, financeId)).json()) as { breakdown: { credited_minor: number }[] };
+    // Two notes of one invoice must sum once, not repeat the invoice total per note.
     expect(mrr.breakdown.some((b) => b.credited_minor === invoice.total_minor)).toBe(true);
+    expect(mrr.breakdown.every((b) => b.credited_minor <= invoice.total_minor)).toBe(true);
+  });
+
+  // The API pre-checks the remaining balance, but the cap that survives a race is the trigger, so exercise it
+  // directly: a raw insert above the total must be refused by platform_credit_note_total_guard (23514).
+  test("the total guard trigger refuses a note above the invoice total even bypassing the API", async () => {
+    const issued = await call("/v1/platform/finance/invoices", financeId, {
+      method: "POST",
+      body: { account_id: accountId, period: PERIOD_NEXT },
+      key: `cn-${RUN}-000101`,
+    });
+    expect(issued.status).toBe(201);
+    const { invoice } = (await issued.json()) as { invoice: { id: string; total_minor: number } };
+
+    // Same RLS context the API runs in (app.user_id + platform_finance grant); without it the guard's own
+    // SELECT sees no invoice under FORCE RLS and raises 23503 instead.
+    const over = await db
+      .transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.user_id', ${financeId}, true)`);
+        await tx.execute(sql`
+          insert into platform_credit_note (invoice_id, amount_minor, reason, idempotency_key, issued_by)
+          values (${invoice.id}, ${invoice.total_minor + 1}, ${"direct insert above the total"}, ${`cn-${RUN}-000102`}, ${financeId})
+        `);
+      })
+      .catch((error: unknown) => error);
+    expect(sqlStateOf(over)).toBe("23514");
+
+    // Omitted amount still means the whole remaining balance (full reversal regression, #400).
+    const full = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "error de facturación en el plan" },
+      key: `cn-${RUN}-000103`,
+    });
+    expect(full.status).toBe(201);
+    expect(await full.json()).toMatchObject({
+      credit_note: { invoice_id: invoice.id, amount_minor: invoice.total_minor },
+      replayed: false,
+    });
   });
 });

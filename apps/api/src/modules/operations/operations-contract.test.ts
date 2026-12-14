@@ -35,7 +35,7 @@ import {
   securityIncidentCreateResponseSchema,
 } from "@gestiaph/contracts/security";
 import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
-import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
+import { monthCloseSchema } from "@gestiaph/contracts/finance";
 import {
   callTokenBodySchema,
   callTokenSchema,
@@ -273,10 +273,13 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     expect(denied.status).toBe(403);
   });
 
-  test("GET /v1/finance/month-close: the documented 501 not_implemented body matches the contract", async () => {
+  test("GET /v1/finance/month-close: the real checklist matches the contract (200, #402)", async () => {
     const res = await call("GET", "/v1/finance/month-close?period=2026-11", asAdmin);
-    expect(res.status).toBe(501);
-    expect(monthCloseNotImplementedSchema.parse(await res.json()).error).toBe("not_implemented");
+    expect(res.status).toBe(200);
+    const body = monthCloseSchema.parse(await res.json());
+    expect(body.period).toBe("2026-11");
+    expect(body.bank_reconciled).toBe(false);
+    expect(body.ledger_closed).toBe(false);
   });
 
   test("GET /v1/calls/walkie/channels: the default channels match the contract (200)", async () => {

@@ -17830,7 +17830,135 @@
     "/v1/finance/month-close": {
       "get": {
         "operationId": "getV1FinanceMonth-close",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bank_reconciled": {
+                      "type": "boolean"
+                    },
+                    "closable": {
+                      "type": "boolean"
+                    },
+                    "coproperty_id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "ledger_closed": {
+                      "type": "boolean"
+                    },
+                    "payments": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "approved": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "approved_cents": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "declined": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "error": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "pending": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "pending_cents": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "total": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "voided": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "pending",
+                        "approved",
+                        "declined",
+                        "voided",
+                        "error",
+                        "approved_cents",
+                        "pending_cents"
+                      ],
+                      "type": "object"
+                    },
+                    "period": {
+                      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                      "type": "string"
+                    },
+                    "wompi_matched": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "coproperty_id",
+                    "bank_reconciled",
+                    "wompi_matched",
+                    "ledger_closed",
+                    "closable",
+                    "payments"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "content": {
               "application/json": {
@@ -17867,7 +17995,7 @@
               }
             }
           },
-          "500": {
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -17875,7 +18003,7 @@
                 }
               }
             },
-            "description": "Internal error",
+            "description": "Validation failed",
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
@@ -17885,29 +18013,15 @@
               }
             }
           },
-          "501": {
+          "500": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "const": "not_implemented",
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error",
-                    "message"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             },
-            "description": "Success",
+            "description": "Internal error",
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
@@ -48242,6 +48356,11 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "amount_cents": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
                   "invoice_id": {
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                     "type": "string"

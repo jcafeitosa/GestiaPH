@@ -231,6 +231,11 @@ export const issueInvoiceResponseSchema = z.object({
 export const creditNoteBodySchema = z.strictObject({
   invoice_id: uuid,
   reason: reasonField,
+  /**
+   * Partial credit in minor units. Omitted = the whole remaining balance of the invoice.
+   * Several notes may exist for one invoice; their sum never exceeds its total (#400).
+   */
+  amount_minor: z.number().int().positive().optional(),
 });
 
 /**

@@ -74,7 +74,7 @@ Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95
 - RN-1: un `transaction.id` de Wompi se aplica como máximo una vez. Fuente: `docs/engineering/integracion-wompi.md` (Idempotencia).
 - RN-2: solo transacciones con `APPROVED` generan `LedgerAllocation`; `DECLINED`, `VOIDED` y `ERROR` actualizan el `PaymentIntent` pero no reducen saldo. Fuente: `integracion-wompi.md` (estados finales).
 - RN-3: todo reverso exige motivo no vacío y registra usuario y fecha. Fuente: `modulo-pagos-residente.md:88`.
-- RN-4: orden de aplicación de pagos a cargos: **pendiente, ver D-1**. Las dos fuentes divergen.
+- RN-4: orden de aplicación de pagos a cargos: **una sola regla**, la de D-1: el pago se aplica solo al cargo indicado explícitamente por `charge_id` (o a la lista explícita, en su orden), sin imputación automática por antigüedad ni por prioridad. `allocatePayment` no reordena; la vista de cartera puede ordenar por antigüedad con `compareChargesByDueDate` solo para mostrar. La parte contable/legal sigue pendiente del contador (PA-102).
 - RN-5: clasificación de mora por días de vencimiento: **pendiente, ver D-2**.
 - RN-6: un acuerdo vigente cambia el estado de la unidad a `acuerdo` mientras cumple; incumplimiento lleva a `prejuridico` solo con política aprobada. Fuente: `modulo-dashboard-asesoria-juridica-cobranza.md:147-153`. Autorización de prejurídico y judicial `[PENDENTE-ASESOR]`.
 - RN-7: contacto de cobranza respeta franjas horarias de Ley 2300/2023 (regra de CO, em `jurisdiction_rule`). Valores en el doc de producto (`modulo-dashboard-asesoria-juridica-cobranza.md:185`) no son validez jurídica: `[PENDENTE-ASESOR]`.
@@ -165,7 +165,8 @@ Jurisdição aplicável: `CO`, implementação atual. Expansão para América La
 - Liquidação Wompi: `apps/api/src/payments/settlement.ts` consome o evento assinado (referência embute a copropriedade), aplica a transação uma única vez (`wompi_transaction_id` único) e emite `finance.payment.confirmed.v1` no event store.
 - Rotas: `GET /v1/billing/my-account` e `GET /v1/billing/units/:unitId/statement` (`apps/api/src/modules/cartera/handlers.ts`); `POST /v1/webhooks/wompi` segue em `apps/api/src/app.ts`.
 - Mora (#298): `apps/api/src/modules/cartera/domain/late-interest.ts` lê `jurisdiction_rule` `interest.late` e nunca excede a usura; `apps/api/src/modules/cartera/service.ts` carrega a regra.
-- `apps/api/src/modules/finance/handlers.ts`: `month-close` segue 501 (não é cartera).
+- `apps/api/src/modules/finance/handlers.ts`: `month-close` já responde checklist real (200) do período: `wompi_matched` pelos `payment_intents` persistidos; `bank_reconciled`/`ledger_closed` falsos até essas fontes existirem (#402). `apps/api/src/modules/finance/month-close.ts` é puro; `store.ts` lê sob RLS.
+- `apps/api/src/modules/cartera/domain/cartera.ts`: `allocatePayment` aplica na ordem explícita informada (sem reordenar); `compareChargesByDueDate` é só exibição.
 - A criar cargo pela API, reversão de alocação e acordos de pagamento ainda não existem (M8-1 em diante).
 
 ## 10. Testes
@@ -206,7 +207,7 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Orden de aplicación de pagos: antigüedad (este doc) vs mora → vigente → extraordinaria (`modulo-pagos-residente.md:82`). | conflito entre fontes | `pendente CEO` + contador |
+| D-1 | Orden de aplicación de pagos: antigüedad (este doc) vs mora → vigente → extraordinaria (`modulo-pagos-residente.md:82`). | conflito entre fontes | `decidida-provisória` [DECIDIDO-CEO 2026-12-11, revogável]: solo cargo explícito (`charge_id`), sin orden automática; parte contable/legal `pendente contador` (PA-102) |
 | D-2 | Faixas de mora: M8 diz "31 días = mora"; dashboard usa 1–30 / 31–60 / 61–90. | conflito entre fontes | `pendente CEO` + asesor |
 | D-3 | Pago parcial só em P2. | `modulo-pagos-residente.md:125` | `aceita` |
 | D-4 | Idempotência por `transaction.id` único. | `integracion-wompi.md` | `aceita` |

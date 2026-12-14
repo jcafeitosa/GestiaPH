@@ -302,7 +302,7 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
     expect(none.invoices).toEqual([]);
   });
 
-  test("credit note: reason 422 when short or long, unknown field 422, unknown invoice 404, then 201 for the full total", async () => {
+  test("credit note: reason 422 when short or long, unknown field 422, invalid amount 422, unknown invoice 404, then 201 for a partial amount", async () => {
     const list = (await (await call(`${invPath}?account_id=${accountId}`, financeId)).json()) as { invoices: { id: string; total_minor: number }[] };
     const invoice = list.invoices[0];
     expect(invoice).toBeDefined();
@@ -314,32 +314,43 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
     expect(long.status).toBe(422);
     const extra = await call(cnPath, financeId, {
       method: "POST",
-      body: { invoice_id: invoiceId, reason: "error de facturación", amount_minor: 1 },
+      body: { invoice_id: invoiceId, reason: "error de facturación", extra: 1 },
       key: `${RUN}-cn-extra`,
     });
     expect(extra.status).toBe(422);
     expect(await extra.json()).toMatchObject({ error: "unknown_field" });
+    for (const amount of [0, -5, 1.5]) {
+      const bad = await call(cnPath, financeId, {
+        method: "POST",
+        body: { invoice_id: invoiceId, reason: "monto inválido en la nota", amount_minor: amount },
+        key: `${RUN}-cn-bad-${amount}`,
+      });
+      expect(bad.status).toBe(422);
+      expect(await bad.json()).toMatchObject({ error: "invalid_amount" });
+    }
     const unknown = await call(cnPath, financeId, { method: "POST", body: { invoice_id: crypto.randomUUID(), reason: "factura inexistente" }, key: `${RUN}-cn-404` });
     expect(unknown.status).toBe(404);
 
     const created = await call(cnPath, financeId, {
       method: "POST",
-      body: { invoice_id: invoiceId, reason: "error de facturación en el plan" },
+      body: { invoice_id: invoiceId, reason: "error de facturación en el plan", amount_minor: 1_000 },
       key: `${RUN}-cn-01`,
     });
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ credit_note: { invoice_id: invoiceId, amount_minor: invoice?.total_minor }, replayed: false });
+    expect(await created.json()).toMatchObject({ credit_note: { invoice_id: invoiceId, amount_minor: 1_000 }, replayed: false });
   });
 
-  test("credit note replay and conflicts: same key replays (200); same key other invoice 409; second note for the invoice 409", async () => {
-    const invoiceId = ((await (await call(`${invPath}?account_id=${accountId}`, financeId)).json()) as { invoices: { id: string }[] }).invoices[0]?.id ?? "";
+  test("credit note replay and partial notes: same key replays (200); partial notes accumulate up to the total; above it 422; fully credited 409", async () => {
+    const invoice = ((await (await call(`${invPath}?account_id=${accountId}`, financeId)).json()) as { invoices: { id: string; total_minor: number }[] }).invoices[0];
+    const invoiceId = invoice?.id ?? "";
+    const total = invoice?.total_minor ?? 0;
     const replay = await call(cnPath, financeId, {
       method: "POST",
-      body: { invoice_id: invoiceId, reason: "error de facturación en el plan" },
+      body: { invoice_id: invoiceId, reason: "error de facturación en el plan", amount_minor: 1_000 },
       key: `${RUN}-cn-01`,
     });
     expect(replay.status).toBe(200);
-    expect(await replay.json()).toMatchObject({ replayed: true });
+    expect(await replay.json()).toMatchObject({ credit_note: { amount_minor: 1_000 }, replayed: true });
     const otherInvoice = await call(cnPath, financeId, {
       method: "POST",
       body: { invoice_id: crypto.randomUUID(), reason: "error de facturación en el plan" },
@@ -347,10 +358,20 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
     });
     expect(otherInvoice.status).toBe(409);
     expect(await otherInvoice.json()).toMatchObject({ error: "idempotency_conflict" });
+
+    // Second partial note: the UNIQUE(invoice_id) is gone (#400).
+    const second = await call(cnPath, financeId, {
+      method: "POST",
+      body: { invoice_id: invoiceId, reason: "segunda nota parcial", amount_minor: total - 1_000 },
+      key: `${RUN}-cn-02`,
+    });
+    expect(second.status).toBe(201);
+    expect(await second.json()).toMatchObject({ credit_note: { amount_minor: total - 1_000 }, replayed: false });
+
     const again = await call(cnPath, financeId, {
       method: "POST",
-      body: { invoice_id: invoiceId, reason: "segunda nota para la misma fatura" },
-      key: `${RUN}-cn-02`,
+      body: { invoice_id: invoiceId, reason: "tercera nota para la misma fatura", amount_minor: 1 },
+      key: `${RUN}-cn-03`,
     });
     expect(again.status).toBe(409);
     expect(await again.json()).toMatchObject({ error: "already_credited" });
