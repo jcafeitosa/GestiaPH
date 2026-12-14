@@ -19,7 +19,7 @@ import {
   jurisdictionRules,
   securityIncident,
 } from "../../db/schema.ts";
-import { appendEvents } from "../../events/event-store.ts";
+import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { tenantErrors } from "../../tenant/errors.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
@@ -133,14 +133,11 @@ async function emit(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const streamId = `${stream.kind}:${stream.id}`;
-  const [{ v } = { v: 0 }] = await tx.execute<{ v: number }>(
-    sql`select coalesce(max(stream_version), 0)::int as v from event_store where coproperty_id = ${copropertyId}::uuid and stream_id = ${streamId}`,
-  );
   await appendEvents(tx, {
     copropertyId,
     countryCode,
     streamId,
-    expectedVersion: v,
+    expectedVersion: await currentStreamVersion(tx, copropertyId, streamId),
     events: [
       {
         type,

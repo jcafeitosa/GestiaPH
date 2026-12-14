@@ -3,7 +3,6 @@ import { and, eq, gt, gte, inArray, isNull, lt, lte, max, notInArray, sql } from
 import {
   commonArea,
   coproperties,
-  eventStore,
   memberships,
   obligation,
   parcel,
@@ -23,7 +22,8 @@ import {
 } from "../../db/schema.ts";
 import { colombianHolidays } from "../../comms/contact-window.ts";
 import { isExclusionViolation } from "../../db/pg-errors.ts";
-import { appendEvents, type NewEvent } from "../../events/event-store.ts";
+import { appendEvents, currentStreamVersion, type NewEvent } from "../../events/event-store.ts";
+import { copropertyCountryCode } from "../../tenant/country.ts";
 import { selectMembership } from "../../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -549,15 +549,6 @@ async function appendPqrsEvent(
   });
 }
 
-/** Stream version before an append (same rule as the livekit and security handlers). */
-async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
-}
-
 export type PqrsStatusChangeResult =
   | { ok: true; pqrs: PqrsRecord }
   | { ok: false; code: "not_found" }
@@ -711,9 +702,9 @@ export function escalatePqrs(
     await appendEvents(tx, {
       copropertyId: ctx.copropertyId,
       // pqrs has no country column; the M5 rules (pqrs-policy.ts) are the Colombian package, as in security/alert-handlers.
-      countryCode: "CO",
+      countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
       streamId,
-      expectedVersion: await currentStreamVersion(tx, streamId),
+      expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
       events: [
         {
           type: "pqrs.case.escalated.v1",
@@ -981,15 +972,11 @@ async function appendReservationEvent(
     .from(commonArea)
     .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, row.areaId)));
   const streamId = `reservation:${row.id}`;
-  const [v] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(and(eq(eventStore.copropertyId, ctx.copropertyId), eq(eventStore.streamId, streamId)));
   await appendEvents(tx, {
     copropertyId: ctx.copropertyId,
     countryCode: co.countryCode,
     streamId,
-    expectedVersion: Number(v?.max ?? 0),
+    expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
     events: [
       {
         type: RESERVATION_EVENT[kind],
@@ -1374,15 +1361,11 @@ async function appendParcelDomainEvents(tx: DbTx, ctx: TenantContext, parcelId: 
     .limit(1);
   if (!property) throw new Error("parcel event: coproperty not found");
   const streamId = `parcel:${parcelId}`;
-  const [current] = await tx
-    .select({ current: max(eventStore.streamVersion) })
-    .from(eventStore)
-    .where(and(eq(eventStore.copropertyId, ctx.copropertyId), eq(eventStore.streamId, streamId)));
   await appendEvents(tx, {
     copropertyId: ctx.copropertyId,
     countryCode: property.countryCode,
     streamId,
-    expectedVersion: Number(current?.current ?? 0),
+    expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
     events: events.map((e) => ({ ...e, actorUserId: ctx.userId })),
   });
 }

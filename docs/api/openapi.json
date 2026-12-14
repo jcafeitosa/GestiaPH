@@ -22519,6 +22519,106 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/governance/approval-requests": {
+      "post": {
+        "operationId": "postV1GovernanceApproval-requests",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "approval_request_id": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "approval_request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a governance approval request",
+        "tags": [
+          "governance"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/governance/approvals": {
       "get": {
         "operationId": "getV1GovernanceApprovals",
@@ -22549,6 +22649,24 @@
                           },
                           "id": {
                             "type": "string"
+                          },
+                          "mode": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "SINGLE",
+                                  "DUAL",
+                                  "TRIPLE",
+                                  "BOARD_ALL",
+                                  "BOARD_MAJORITY",
+                                  "BOARD_QUORUM"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "module_ref": {
                             "enum": [
@@ -22597,7 +22715,8 @@
                           "votes_required",
                           "votes_cast",
                           "status",
-                          "module_ref"
+                          "module_ref",
+                          "mode"
                         ],
                         "type": "object"
                       },
@@ -22691,24 +22810,11 @@
           "accountant"
         ],
         "x-tenant-scoped": true
-      }
-    },
-    "/v1/governance/approvals/{id}/vote": {
+      },
       "post": {
-        "operationId": "postV1GovernanceApprovalsByIdVote",
-        "parameters": [
-          {
-            "description": "Identifier of the approval to vote on.",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "postV1GovernanceApprovals",
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -22730,6 +22836,24 @@
                         },
                         "id": {
                           "type": "string"
+                        },
+                        "mode": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "SINGLE",
+                                "DUAL",
+                                "TRIPLE",
+                                "BOARD_ALL",
+                                "BOARD_MAJORITY",
+                                "BOARD_QUORUM"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "module_ref": {
                           "enum": [
@@ -22778,7 +22902,206 @@
                         "votes_required",
                         "votes_cast",
                         "status",
-                        "module_ref"
+                        "module_ref",
+                        "mode"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "approval"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a governance approval",
+        "tags": [
+          "governance"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo",
+          "admin_ph",
+          "revisor_fiscal",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/governance/approvals/{id}/vote": {
+      "post": {
+        "operationId": "postV1GovernanceApprovalsByIdVote",
+        "parameters": [
+          {
+            "description": "Identifier of the approval to vote on.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "approval": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amountCop": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "copropertyId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "SINGLE",
+                                "DUAL",
+                                "TRIPLE",
+                                "BOARD_ALL",
+                                "BOARD_MAJORITY",
+                                "BOARD_QUORUM"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "module_ref": {
+                          "enum": [
+                            "M36",
+                            "M32",
+                            "M10"
+                          ],
+                          "type": "string"
+                        },
+                        "quorum": {
+                          "enum": [
+                            "double",
+                            "triple",
+                            "plenary"
+                          ],
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected"
+                          ],
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "votes_cast": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "votes_required": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "copropertyId",
+                        "title",
+                        "amountCop",
+                        "quorum",
+                        "votes_required",
+                        "votes_cast",
+                        "status",
+                        "module_ref",
+                        "mode"
                       ],
                       "type": "object"
                     }

@@ -4,8 +4,8 @@
 // coproperty without a policy row still has a row to lock. The clear plate never leaves this module: only its HMAC is stored.
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Role, type RoleId } from "../../auth/roles.ts";
-import { appendEvents } from "../../events/event-store.ts";
-import { coproperties, eventStore, movePolicy, moveRequest, persons, unitMemberships, units } from "../../db/schema.ts";
+import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
+import { coproperties, movePolicy, moveRequest, persons, unitMemberships, units } from "../../db/schema.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
@@ -103,14 +103,6 @@ async function countryOf(tx: DbTx, copropertyId: string): Promise<string> {
   const [row] = await tx.select({ countryCode: coproperties.countryCode }).from(coproperties).where(eq(coproperties.id, copropertyId));
   if (!row) throw new Error("coproperty not visible in tenant scope");
   return row.countryCode;
-}
-
-async function currentStreamVersion(tx: DbTx, copropertyId: string, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(and(eq(eventStore.copropertyId, copropertyId), eq(eventStore.streamId, streamId)));
-  return Number(row?.max ?? 0);
 }
 
 /** Active unit memberships of the caller's person in this coproperty. RLS scopes the rows. */

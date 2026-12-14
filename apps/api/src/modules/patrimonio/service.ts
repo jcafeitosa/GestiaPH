@@ -19,7 +19,7 @@ import {
   workTask,
 } from "../../db/schema.ts";
 import type { AssetStatus, AssetCategory, AssetChangeType } from "../../db/schema.ts";
-import { appendEvents } from "../../events/event-store.ts";
+import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
@@ -280,14 +280,11 @@ async function emit(
     | "asset.inventory.exported.v1",
   payload: Record<string, unknown>,
 ): Promise<void> {
-  const [{ v } = { v: 0 }] = await tx.execute<{ v: number }>(
-    sql`select coalesce(max(stream_version), 0)::int as v from event_store where coproperty_id = ${ctx.copropertyId}::uuid and stream_id = ${streamId}`,
-  );
   await appendEvents(tx, {
     copropertyId: ctx.copropertyId,
     countryCode,
     streamId,
-    expectedVersion: v,
+    expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
     events: [
       {
         type,

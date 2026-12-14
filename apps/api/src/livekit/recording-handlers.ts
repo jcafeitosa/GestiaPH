@@ -1,9 +1,9 @@
 // Recording routes (M65 §5 slice 4, G-LK-REC): consent per participant, then the egress start only through
 // decideRecordingStart. Every write runs in a tenant transaction and is appended to the event store.
 import { EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient } from "livekit-server-sdk";
-import { and, eq, sql } from "drizzle-orm";
-import { eventStore, recordingConsents } from "../db/schema.ts";
-import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
+import { and, eq } from "drizzle-orm";
+import { recordingConsents } from "../db/schema.ts";
+import { appendEvents, currentStreamVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
@@ -37,14 +37,6 @@ export const RECORDING_CONSENTED = "call.recording.consented.v1";
 export const RECORDING_STARTED = "call.recording.started.v1";
 for (const t of [RECORDING_CONSENTED, RECORDING_STARTED]) {
   if (!EVENT_TYPE_PATTERN.test(t)) throw new Error(`invalid event type ${t}`);
-}
-
-async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
 }
 
 /** POST /v1/calls/recording/consent. The caller records that they saw the notice for this assembly room. */
@@ -82,7 +74,7 @@ export async function handleRecordingConsent(request: Request): Promise<Response
         copropertyId: ctxOrErr.copropertyId,
         countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: RECORDING_CONSENTED,
@@ -178,7 +170,7 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
         copropertyId: ctxOrErr.copropertyId,
         countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: RECORDING_STARTED,
