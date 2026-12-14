@@ -58,6 +58,23 @@ services:
       start_period: 5s
     networks: [app]
 
+  # Agent event bus (ADR-020 section 14, ADR-026 section 4): JetStream self-hosted.
+  # Only with `--profile agents`. Per-organization accounts are issued from the rendered
+  # broker config (apps/api/src/platform/nats/permissions.ts); this base config holds the
+  # provisioner user from .env. The API reaches it at nats://nats:4222 inside the network.
+  nats:
+    profiles: ["agents"]
+    image: nats:2.15.3
+    command: ["-c", "/etc/nats/nats.conf"]
+    environment:
+      NATS_PROVISIONER_USER: ${NATS_PROVISIONER_USER:-provisioner}
+      NATS_PROVISIONER_PASSWORD: ${NATS_PROVISIONER_PASSWORD:-}
+    volumes:
+      - ./infra/nats/nats.conf:/etc/nats/nats.conf:ro
+      - nats-data:/data
+    ports:
+      - "127.0.0.1:${NATS_PORT:-4222}:4222"
+    networks: [app]
   # M70 fatia 1-2: FreeRADIUS multi-tenant (NAS por copropiedad). Imagem fixada na latest estável 3.2.x (Docker Hub).
   # Clientes NAS e a leitura de credenciais chegam na fatia 2; aqui só sobe o daemon com a configuração padrão.
   radius:
@@ -96,6 +113,9 @@ services:
       DATABASE_URL: *api-database-url
       AUTH_DATABASE_URL: *auth-database-url
       MQTT_BROKER: ${MQTT_BROKER:-}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      NATS_PROVISIONER_USER: ${NATS_PROVISIONER_USER:-provisioner}
+      NATS_PROVISIONER_PASSWORD: ${NATS_PROVISIONER_PASSWORD:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${WEB_PORT:-8080}}
@@ -451,6 +471,7 @@ services:
     networks: [analytics]
 
 volumes:
+  nats-data:
   analytics-db-data:
   redis-data:
   seaweedfs-data:
