@@ -1,13 +1,21 @@
 // M39 time entries (capacidad 1). Every call runs in withTenantContext, so RLS limits rows to the caller's coproperty.
 // The write locks the staff row (FOR UPDATE) so two taps cannot both read the same last kind and both insert an entry.
 // The server clock sets occurred_at (RN-1). The table is append-only: no UPDATE or DELETE is granted.
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { AttendanceSource, CreateTimeEntryBody, TimeEntryDto } from "@gestiaph/contracts/attendance";
+import {
+  TIME_ENTRY_RECORDED_EVENT,
+  type AttendanceSource,
+  type CreateTimeEntryBody,
+  type TimeEntryDto,
+  type TimeEntryRecordedPayload,
+} from "@gestiaph/contracts/attendance";
 import { staffMembers, timeEntries } from "../../db/schema.ts";
+import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import type { tenantErrors } from "../../tenant/errors.ts";
-import { nextKindFor, requireHumanEmployment } from "./rules.ts";
+import { nextKindFor, parseEmployment } from "./rules.ts";
 
 export type AttendanceErrorKey = Extract<
   keyof typeof tenantErrors,
@@ -50,8 +58,8 @@ export function recordTimeEntry(ctx: TenantContext, body: CreateTimeEntryBody): 
       .where(and(eq(staffMembers.copropertyId, ctx.copropertyId), eq(staffMembers.userId, ctx.userId)));
     if (!member) throw new AttendanceDomainError("staffMemberNotFound");
     if (!member.active) throw new AttendanceDomainError("staffMemberInactive");
-    const human = requireHumanEmployment(member.employment);
-    if (!human.ok) throw new AttendanceDomainError("humanOnlyAction");
+    const employment = parseEmployment(member.employment);
+    if (!employment?.isHuman) throw new AttendanceDomainError("humanOnlyAction");
 
     const [last] = await tx
       .select({ kind: timeEntries.kind })
@@ -74,6 +82,23 @@ export function recordTimeEntry(ctx: TenantContext, body: CreateTimeEntryBody): 
       })
       .returning();
     if (!row) throw new Error("time entry insert returned no row");
+    // #360: the mutation and its domain event commit in this same transaction, on the staff stream
+    // workforce already uses for assignment changes (staff:ID).
+    const streamId = `staff:${member.id}`;
+    const payload: TimeEntryRecordedPayload = {
+      timeEntryId: row.id,
+      staffMemberId: member.id,
+      kind: row.kind as TimeEntryDto["kind"],
+      source: row.source as AttendanceSource,
+      occurredAt: row.occurredAt.toISOString(),
+    };
+    await appendEvents(tx, {
+      copropertyId: ctx.copropertyId,
+      countryCode: row.countryCode,
+      streamId,
+      expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
+      events: [{ type: TIME_ENTRY_RECORDED_EVENT, payload, actorUserId: ctx.userId, correlationId: randomUUID() }],
+    });
     return toTimeEntryDto(row);
   });
 }

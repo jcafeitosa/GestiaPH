@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { checkDeviceClock, checkRequestedKind, MAX_DEVICE_SKEW_MS, nextKindFor, requireHumanEmployment } from "./rules.ts";
+import {
+  checkDeviceClock,
+  checkRequestedKind,
+  MAX_DEVICE_SKEW_MS,
+  isHumanEmployment,
+  nextKindFor,
+  parseEmployment,
+  requireHumanEmployment,
+} from "./rules.ts";
 
 describe("M39 capacidade 1: pure time-entry rules", () => {
   test("RN-17: only a direct (human) employment may mark; an agent is refused", () => {
@@ -29,5 +37,36 @@ describe("M39 capacidade 1: pure time-entry rules", () => {
     expect(checkRequestedKind("exit", "exit")).toEqual({ ok: false, error: { error: "exit_without_entry" } });
     expect(checkRequestedKind("entry", "exit")).toEqual({ ok: true });
     expect(checkRequestedKind("exit", "entry")).toEqual({ ok: true });
+  });
+});
+
+describe("RN-17 employment semantics (#554): a domain value, not a bare literal", () => {
+  test("parseEmployment derives isHuman from the kind; only direct is human", () => {
+    expect(parseEmployment("direct")).toEqual({ kind: "direct", isHuman: true });
+    expect(parseEmployment("agent")).toEqual({ kind: "agent", isHuman: false });
+    expect(parseEmployment("management_company")).toEqual({ kind: "management_company", isHuman: false });
+  });
+
+  test("parseEmployment fails closed on unknown or malformed values", () => {
+    expect(parseEmployment("contractor")).toBeNull();
+    expect(parseEmployment("")).toBeNull();
+    expect(parseEmployment(null)).toBeNull();
+    expect(parseEmployment(undefined)).toBeNull();
+    expect(parseEmployment(42)).toBeNull();
+    expect(parseEmployment({})).toBeNull();
+    expect(parseEmployment({ kind: 42 })).toBeNull();
+  });
+
+  test("a forged isHuman flag never overrides the kind", () => {
+    expect(parseEmployment({ kind: "agent", isHuman: true })).toEqual({ kind: "agent", isHuman: false });
+    expect(isHumanEmployment({ kind: "agent", isHuman: true })).toBe(false);
+    expect(requireHumanEmployment({ kind: "direct", isHuman: false })).toEqual({ ok: true });
+  });
+
+  test("isHumanEmployment accepts the domain value and the raw column text alike", () => {
+    expect(isHumanEmployment("direct")).toBe(true);
+    expect(isHumanEmployment("agent")).toBe(false);
+    expect(isHumanEmployment(null)).toBe(false);
+    expect(isHumanEmployment(undefined)).toBe(false);
   });
 });
