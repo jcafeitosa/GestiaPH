@@ -10,6 +10,7 @@ import {
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
   DEV_USER_BETA,
+  DEV_USER_DELTA,
   DEV_USER_GAMMA,
   DEV_USER_ZETA,
   resetDevTenantStore,
@@ -183,10 +184,11 @@ describe.skipIf(!DB_TESTS)("M5 read one case: GET /v1/pqrs/:id", () => {
   });
 });
 
-// C-1 (spec section 11): until D-4 decides case ownership, pqrs has no requester column, so the API
-// cannot tell a resident's own case from a neighbour's. Residents and copropietarios therefore get
-// 403 on the list and on read-one; admin_ph, staff and the council keep their access.
-describe.skipIf(!DB_TESTS)("M5 C-1: a resident does not read cases of other residents (until D-4)", () => {
+// C-1 (spec section 11, D-4 decided 2026-12-10): pqrs.requester_user_id (0119) makes ownership known, so
+// residents and copropietarios get a scoped list (200, only their own radicados) and 403 on read-one of
+// another resident's case; roles outside every read scope (e.g. porteria) still get 403 on the list.
+// admin_ph, staff and the council keep full access.
+describe.skipIf(!DB_TESTS)("M5 C-1: a resident does not read cases of other residents (D-4 scoped list)", () => {
   test("residente gets 403 forbidden_role on GET /v1/pqrs/:id of another resident's case", async () => {
     // Radicado by admin_ph on behalf of another unit: not the resident's case.
     const other = await radicar("Mi vecino del 302 me debe dinero", "PQRS-QUE", DEV_USER_ALPHA);
@@ -197,14 +199,22 @@ describe.skipIf(!DB_TESTS)("M5 C-1: a resident does not read cases of other resi
     expect(JSON.stringify(body)).not.toContain("302");
   });
 
-  test("residente listing GET /v1/pqrs does not return another resident's case", async () => {
+  test("residente listing GET /v1/pqrs returns 200 with only their own cases, never another resident's", async () => {
     const other = await radicar("Datos personales de otro residente", "PQRS-PET", DEV_USER_ALPHA);
+    const own = await radicar("Caso propio del residente consultante", "PQRS-PET", DEV_USER_ZETA);
     const res = await call("GET", "/v1/pqrs", DEV_USER_ZETA);
+    expect(res.status).toBe(200);
     const body = (await res.json()) as { items?: PqrsBody[] };
-    expect((body.items ?? []).map((p) => p.id)).not.toContain(other.id);
-    expect((body.items ?? []).map((p) => p.id)).not.toContain("pqrs-001");
+    const ids = (body.items ?? []).map((p) => p.id);
+    expect(ids).toContain(own.id);
+    expect(ids).not.toContain(other.id);
+    expect(ids).not.toContain("pqrs-001");
+  });
+
+  test("a role outside every PQRS read scope (porteria) gets 403 forbidden_role on GET /v1/pqrs", async () => {
+    const res = await call("GET", "/v1/pqrs", DEV_USER_DELTA);
     expect(res.status).toBe(403);
-    expect(body).toMatchObject({ error: "forbidden_role" });
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
   });
 
   test("admin_ph and the council keep reading the list and one case", async () => {

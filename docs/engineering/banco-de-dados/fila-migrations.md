@@ -1,6 +1,6 @@
 ---
-journal_head: 0118
-proximo_slot: 0119
+journal_head: 0119
+proximo_slot: 0120
 atualizado_em: 2026-12-12
 status: accepted
 owner: Banco de dados C
@@ -34,6 +34,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0116 | identidade gestiaph_auth (grants e policies do pool de auth) | `auth_grants_policies` | **no turno** (PR de identidade; regra C: policies TO gestiaph_auth; snapshot regenerado do schema da `main` a partir de 0115) | — |
 | 0117 | recorte do #348 | M42 Agent OS | **em revisão** (patch para Main; não mergeado; regra C: 13 policies TO `gestiaph_app`, 0 TO public, nenhuma TO `gestiaph_platform`; snapshot regenerado; tabelas `gaos_*`, rotas `/v1/gaos/*`, sem colidir com M19. Conversão regra C: as 7 policies de plataforma são TO `gestiaph_app` AND predicado platform-operator (precedente `coproperties_platform_operator_read`), escopadas por estado/escopo; a auditoria só tem SELECT+INSERT) | — |
 | 0118 | recorte do #348 (slice 2) | M42 usage aggregate | **em revisão** (exceção regra C documentada no header da migration: função SECURITY DEFINER `gaos_platform_usage` do owner agrega por tenant via GUC; role `gestiaph_platform` só EXECUTE, sem policy nova e sem leitura de linhas de `gaos_ai_runs`; snapshot regenerado) | — |
+| 0119 | porte do #231 | M5 pqrs persistence (assign/answer/escalate, pqrs_event) | **mergeado via porte** (regra C: policy `pqrs_event_tenant_isolation` TO `gestiaph_app`; snapshot regenerado via drizzle-kit; grants de coluna em `pqrs` aditivos ao grant 0013) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

@@ -15,6 +15,8 @@ export async function seedPqrs(): Promise<void> {
 				typeCode: "PQRS-PET",
 				routedTo: "M5",
 				status: "open",
+				receivedAt: new Date(),
+				responseDaysBusiness: 15,
 			})
 			.onConflictDoNothing();
 	});

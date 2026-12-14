@@ -27,6 +27,8 @@ import {
 	eventStore,
 	membershipInvitations,
 	processedEvent,
+	pqrs,
+	pqrsEvent,
 	pushSubscriptions,
 	staffAssignments,
 	staffChangeLog,
@@ -411,6 +413,7 @@ const SEEDED_TABLES: string[] = [
 	"staff_role_catalog",
 	"staff_teams",
 	"work_task_event",
+	"pqrs_event",
 ];
 
 /**
@@ -582,6 +585,33 @@ describe.skipIf(!DB_TESTS)(
           toStatus: "todo",
           fromAssigneeUserId: null,
           toAssigneeUserId: null,
+          actorUserId: DEV_USER_ALPHA,
+        });
+      });
+    }
+
+    // M5 PQRS history (0119): one case and its created event per coproperty. Append-only, so the rows stay in the
+    // test database as work_task_event does; the composite FK needs the case row first. INSERT is allowed.
+    for (const co of [A, B]) {
+      const pqrsCaseId = `cross-pqrs-${randomUUID().slice(0, 8)}`;
+      await ownerTx(co, async (tx) => {
+        await tx.insert(pqrs).values({
+          id: pqrsCaseId,
+          copropertyId: co,
+          radicadoNumber: 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000),
+          subject: "cross-tenant probe",
+          typeCode: "PQRS-PET",
+          routedTo: "M5",
+          status: "open",
+          receivedAt: new Date(),
+          responseDaysBusiness: 15,
+        });
+        await tx.insert(pqrsEvent).values({
+          copropertyId: co,
+          pqrsId: pqrsCaseId,
+          kind: "created",
+          fromStatus: null,
+          toStatus: "open",
           actorUserId: DEV_USER_ALPHA,
         });
       });

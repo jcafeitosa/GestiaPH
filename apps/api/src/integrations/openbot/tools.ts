@@ -85,7 +85,7 @@ export async function invokeOpenBotTool(
       // Validate intent is one of the closed enum values
       const validIntents: readonly string[] = ["acknowledge", "request_info", "in_progress", "resolved"];
       if (b.intent === undefined || !validIntents.includes(b.intent as string)) {
-        return { ok: false, error: "invalid_input", message: "El campo intent debe ser uno de: " + validIntents.join(", ") + "." };
+        return { ok: false, error: "invalid_input", message: `El campo intent debe ser uno de: ${validIntents.join(", ")}.` };
       }
 
       // Check that the user can read PQRS (shared gate)
@@ -99,16 +99,16 @@ export async function invokeOpenBotTool(
 
       if (!targetPqrs) {
         // PQRS not found / from other organization → same response, no leak
-        return { ok: false, error: "not_found", message: "No se encontró el PQRS con radicado " + b.pqrs_id + "." };
+        return { ok: false, error: "not_found", message: `No se encontró el PQRS con radicado ${b.pqrs_id}.` };
       }
 
       // Build es-CO template response (no free-text intent echo, no subject, no deadline)
       // Template fixed per intent value, includes radicado, no plazo legal, no eco de input
       const templates: Record<string, string> = {
-        acknowledge: "PQRS " + targetPqrs.radicado_number + ": recibido. No se requiere acción adicional.",
-        request_info: "PQRS " + targetPqrs.radicado_number + ": se solicita información complementaria.",
-        in_progress: "PQRS " + targetPqrs.radicado_number + ": en progreso.",
-        resolved: "PQRS " + targetPqrs.radicado_number + ": resuelto.",
+        acknowledge: `PQRS ${targetPqrs.radicado_number}: recibido. No se requiere acción adicional.`,
+        request_info: `PQRS ${targetPqrs.radicado_number}: se solicita información complementaria.`,
+        in_progress: `PQRS ${targetPqrs.radicado_number}: en progreso.`,
+        resolved: `PQRS ${targetPqrs.radicado_number}: resuelto.`,
       };
 
       // Use Object.assign instead of spread to avoid TS2698

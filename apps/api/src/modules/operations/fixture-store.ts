@@ -6,6 +6,7 @@ import {
   obligation,
   parcel,
   pqrs,
+  pqrsEvent,
   reservation,
   sacTicket,
   securityIncident,
@@ -135,8 +136,32 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     routedTo: row.route,
     status: row.status,
     createdAt: fixtureSlot(-row.offsetDays, 17, now),
+    receivedAt: fixtureSlot(-row.offsetDays, 17, now),
+    responseDaysBusiness: 15,
   }));
   await tx.insert(pqrs).values(pqrsRows).onConflictDoNothing();
+
+  // Append-only history (0119): one "created" event per fixture case, only when this coproperty has none yet
+  // (same guard as workTaskEvent below), so seeded cases read back with their creation row and the
+  // cross-tenant coverage check finds real pqrs_event rows. INSERT is allowed; the trigger blocks change.
+  const existingPqrsEvents = await tx
+    .select({ seq: pqrsEvent.seq })
+    .from(pqrsEvent)
+    .where(eq(pqrsEvent.copropertyId, copropertyId))
+    .limit(1);
+  if (existingPqrsEvents.length === 0) {
+    await tx.insert(pqrsEvent).values(
+      pqrsRows.map((row) => ({
+        copropertyId,
+        pqrsId: row.id,
+        kind: "created",
+        fromStatus: null,
+        toStatus: "open",
+        actorUserId: DEV_USER_ALPHA,
+        occurredAt: row.createdAt,
+      })),
+    );
+  }
 
   const areas = [
     { id: "area-bbq", copropertyId, name: "Zona BBQ", maxOccupancy: 12, approvalMode: "auto" },
@@ -286,12 +311,19 @@ export async function resetOperationsFixtures(): Promise<void> {
     // truncated instead. This test-only reset truncates history for EVERY coproperty, not only DEV_COPROPERTY_A.
     // TRUNCATE is global (not row-level), gestiaph_app does not hold it, and assertOwnerHelperAllowed above must stay intact.
     await tx.execute(sql`truncate "work_task_event"`);
-    for (const table of [reservation, commonArea, workTask, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+    // pqrs_event is append-only (migration 0119): its BEFORE DELETE trigger refuses every role, so this test-only
+    // cleanup disables that trigger (the table owner may) and re-enables it before seeding. Plain DELETEs under
+    // session_replication_role = replica would be nicer, but that GUC is superuser-only: the owner connection used
+    // by CI/local tests gets 42501 (verified on PG 19). The deletes stay scoped per coproperty below (A, then B).
+    await tx.execute(sql`ALTER TABLE "pqrs_event" DISABLE TRIGGER "pqrs_event_immutable"`);
+    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
     await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
+    await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await tx.execute(sql`ALTER TABLE "pqrs_event" ENABLE TRIGGER "pqrs_event_immutable"`);
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const [seq, count] of Object.entries(counts)) {
       if (count === 0) continue;
