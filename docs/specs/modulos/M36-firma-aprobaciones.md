@@ -111,7 +111,7 @@ Regras de negócio:
 
 Existente (Postgres): `ApprovalRecord` (`apps/api/src/modules/governance/store.ts:11`); `listApprovals` (`:42`); `countPendingApprovals` (`:57`); `castApprovalVote` (`:71`). A fixture `domain/dev-fixtures.ts` foi removida. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
 
-Widget: `apps/api/src/modules/council/handlers.ts:33-35` (`pending_approvals_m36`, de `countPendingApprovals` no Postgres).
+Widget: `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` (`pending_approvals_m36`, de `countPendingApprovals` no Postgres).
 
 Planejado:
 
@@ -183,7 +183,7 @@ Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
 - `apps/api/src/modules/governance/handlers.ts:13-26`: lista de aprovações. `:29-40`: voto (só council shell).
 - `apps/api/src/app.ts:127`: `GET /v1/governance/approvals`. `app.ts:130`: `POST .../vote`.
 - `apps/api/src/modules/governance/store.ts:11` tipo `ApprovalRecord`; `:42` `listApprovals`; `:57` `countPendingApprovals`; `:71` `castApprovalVote` (Postgres).
-- `apps/api/src/modules/council/handlers.ts:33-35`: widget `pending_approvals_m36`.
+- `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary`: widget `pending_approvals_m36`.
 - `packages/contracts/src/governance.ts:3-13`: `approvalRecordSchema` (sem modos de M36).
 - `apps/api/src/signatures/`: não existe.
 - Não existe: envelope, signatário, OTP, selo, pacote de evidência, `approval_flow`, `approval_vote`, `approval_request`.

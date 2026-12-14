@@ -10,7 +10,8 @@ Fuente única de la forma de la API: los schemas Zod de `packages/contracts`
 (28 módulos por dominio, export por subpath, sin build) más el catálogo manual
 `apps/api/src/openapi/catalog.ts` (metadatos por ruta). De ahí se genera
 [openapi.json](openapi.json) (OpenAPI 3.1.0, 159 paths, 188 operaciones),
-que **sí está versionado** y no se edita a mano.
+que **sí está versionado** y no se edita a mano. Los residuos y decisiones
+pendientes de la spec viven en [openapi-residuals.md](openapi-residuals.md).
 
 ## Cómo se genera y cómo se verifica
 

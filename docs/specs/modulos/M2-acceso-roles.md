@@ -111,7 +111,7 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-3** Sin membership en la copropiedad solicitada responde 403 `forbidden_coproperty` (`errors.ts:18-23`; `guard.ts:43-52`). No revela si la copropiedad existe.
 **RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:20-46`; ADR-001 "Tenant context").
 **RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
-**RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
+**RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts` — `handleCouncilDashboardSummary`, guarda `errorResponse("forbiddenRole")`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
 **RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:16`, verificado 2026-12-10). A versão anterior desta spec dizia `false`, e estava errada. Exceção por `country_code`: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] y D-3 (CTO/CEO).
 **RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3).
 **RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
@@ -156,7 +156,7 @@ Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rl
 | POST | `/v1/session/active-coproperty` | sesión + membership | `{coproperty_id: uuid v4}` (`packages/contracts/src/tenant.ts:3-5`) | copropiedad activa | 400 `invalid_coproperty_id`, 403 `forbidden_coproperty`, 401 | `app.ts:120`; `tenant/routes.ts:28-46` |
 | GET | `/v1/tenant/ping` | sesión + membership | header de copropiedad | readback RLS (`routes.ts:70-84`) | 400, 401, 403 | `app.ts:123`; `routes.ts:48-94` |
 | GET | `/v1/dev/auth-status` | público en dev | — | `better_auth: "e0_2_scaffold"` (`routes.ts:96-101`) | — | `app.ts:61` |
-| GET | `/v1/council/dashboard-summary` | consejo, fiscal, accountant, admin_ph | header de copropiedad | resumen | 403 `forbidden_role`, 400, 401, 403 | `app.ts:124`; `council/handlers.ts:19-31` |
+| GET | `/v1/council/dashboard-summary` | consejo, fiscal, accountant, admin_ph | header de copropiedad | resumen | 403 `forbidden_role`, 400, 401, 403 | `app.ts` (rota `GET /v1/council/dashboard-summary`); `council/handlers.ts` — `handleCouncilDashboardSummary` |
 
 Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). Ninguna escritura financiera ni de pago en este módulo; `Idempotency-Key` no aplica.
 
@@ -190,8 +190,8 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - RLS: `apps/api/src/tenant/rls.ts:20-46`; migrations `0001_tenant_rls.sql`.
 - Esquema con RLS: `apps/api/src/db/schema.ts`.
 - Rutas: `apps/api/src/app.ts:55-178`; `apps/api/src/tenant/routes.ts:15-104`.
-- Handler consejo: `apps/api/src/modules/council/handlers.ts:19-31`.
-- Seed: entrada `apps/api/src/db/seed.ts:1-3`, registro de etapas `apps/api/src/db/seed/index.ts:25-50`; exige `SEED_DEV_PASSWORD` ≥12 e `NODE_ENV` dev/test (guardas em `seed/context.ts`, importado primeiro em `seed/index.ts:6`).
+- Handler consejo: `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary`.
+- Seed: entrada `apps/api/src/db/seed.ts` (ponto de entrada: `import "./seed/index.ts"`), registro de etapas `apps/api/src/db/seed/index.ts:25-50`; exige `SEED_DEV_PASSWORD` ≥12 e `NODE_ENV` dev/test (guardas em `seed/context.ts`, importado primeiro em `seed/index.ts:6`).
 
 **Fixture (no es producto):**
 - `apps/api/src/tenant/dev-store.ts:1-91`: IDs DEV (`:4-12`), usuarios ALPHA/BETA/GAMMA/DELTA/EPSILON/ZETA, memberships en memoria (`:14-51`), `activeSessions` (`:53`).
@@ -232,7 +232,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | CTO | Test de fuga RLS como merge blocker; nada en producción sin G-TENANT. | Dev-store no sale de dev; verificación de e-mail (D-3). |
 | SD | Contexto de identidad y tenant en una sola capa (guard + RLS). | Handlers no deben repetir la lógica de membership. |
 | SA | Caminho único de escrita de membership. | Invitaciones y remoción pasan por servicio único. |
-| DP | Autorización centralizada, no por handler. | Matriz de rol × ruta en un solo lugar (hoy `council/handlers.ts:29-31`). |
+| DP | Autorización centralizada, no por handler. | Matriz de rol × ruta en un solo lugar (hoy `council/handlers.ts` — guarda de `handleCouncilDashboardSummary`). |
 | CPO | Mapeo P-* → roles antes de E1. | Sin mapeo, residente y copropietario se confunden (Q-1). |
 | CFO | Sin impacto directo; el acceso de tesorero y revisor fiscal a finanzas depende de M9/M32. | Acceso financiero debe citar el módulo dueño. |
 | COO | Provisionamiento de admin_ph y contador es operación, no autoservicio. | Invitación con aprobación del admin_ph (planeado). |

@@ -10,7 +10,7 @@ prioridade: P0
 
 > **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Shells web reais agregando APIs; sem registro de widgets/grants/layout; DB-D com widgets `null`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, com M36 vindo do Postgres e widgets M32 `null` até a persistência de rendición (`apps/api/src/modules/council/handlers.ts:15-42`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
+Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, com M36 vindo do Postgres e widgets M32 `null` até a persistência de rendición (`apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
 Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-20 abaixo, com dono em §11).
 Jurisdição aplicável: `CO`. Expansão a outros países por pacote de país (ver §8; D-J1 pendente). Brasil fora do sistema (D-O1).
 
@@ -65,7 +65,7 @@ Legenda: ✔ permitido · ✖ negado · ✔ própria unidade · ✔ agregado = s
 | Editar layout de escopo | ✖ | ✔ portfolio | ✔ copropiedad | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Ver registro de uso de widgets (M37) | ✔ sem conteúdo PII | ✔ portfolio | ✔ copropiedad | ✖ | ✖ | ✖ | ✖ | ✖ |
 
-Fontes: `docs/programa/modelo-clientes-dashboards-integrados.md:150-156`; `docs/product/personas-consejo-roles-rbac.md:14-37`; `apps/api/src/modules/council/handlers.ts:23-30` (admin_ph lê o resumo do DB-D). Linhas de layout e registro de uso são proposta deste spec.
+Fontes: `docs/programa/modelo-clientes-dashboards-integrados.md:150-156`; `docs/product/personas-consejo-roles-rbac.md:14-37`; `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (admin_ph lê o resumo do DB-D). Linhas de layout e registro de uso são proposta deste spec.
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
@@ -192,7 +192,7 @@ Todos os caminhos são planejados. A única rota existente está em `apps/api/sr
 Idempotência: `Idempotency-Key` não se aplica. Não há escrita financeira. O `PUT` é idempotente pelo `expected_version`.
 Limite de taxa: não há API pública.
 Mensagens de erro: `apps/api/src/tenant/errors.ts` (es-CO).
-Rota existente a substituir (D-8): `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts:428`), contrato do shell `DB-D` com widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` (`apps/api/src/modules/council/handlers.ts:29-41`).
+Rota existente a substituir (D-8): `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts`, rota `GET /v1/council/dashboard-summary`), contrato do shell `DB-D` com widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` (`apps/api/src/modules/council/handlers.ts` — payload de `handleCouncilDashboardSummary`).
 
 ## 7. Eventos
 
@@ -242,8 +242,8 @@ Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por pa�
 | Item | Evidência | Estado |
 | --- | --- | --- |
 | Rota `GET /v1/council/dashboard-summary` | `apps/api/src/app.ts:124-126`; listagem em `app.ts:73` | `fixture` |
-| Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts:15-42` (403 `forbidden_role` em `:25-27`) | `parcial` (M36 real; M32 `null`) |
-| Widgets | `apps/api/src/modules/governance/store.ts:57` (`countPendingApprovals`, Postgres); `rendicion_period_open_m32`, `prestacion_administradora_pending` e `portal_transparencia_nivel` são `null` em `apps/api/src/modules/council/handlers.ts:36-39` (fixture `domain/dev-fixtures.ts` removida; nenhum dado de fixture é servido) | `parcial` |
+| Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (403 `forbidden_role` em `errorResponse("forbiddenRole")`) | `parcial` (M36 real; M32 `null`) |
+| Widgets | `apps/api/src/modules/governance/store.ts:57` (`countPendingApprovals`, Postgres); `rendicion_period_open_m32`, `prestacion_administradora_pending` e `portal_transparencia_nivel` são `null` em `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` (fixture `domain/dev-fixtures.ts` não existe mais; nenhum dado de fixture é servido) | `parcial` |
 | Papéis de consejo e fiscalização | `apps/api/src/auth/roles.ts:7` (`platform_operator`), `:25` (`COUNCIL_SHELL_ROLES`), `:32` (`FISCAL_OVERSIGHT_ROLES`) | `real` |
 | Testes do resumo | `apps/api/src/modules/council/council-routes.test.ts:25,41,54,67`; `apps/api/src/modules/p0-p1-routes.test.ts:35` | `real` (testes sobre fixture) |
 | Rota web do consejo | `apps/web/src/App.tsx:58` (`/consejo`), `:60-67` (`/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, sem documentação em `wireframes-texto-db-d-consejo.md`), `apps/web/src/features/consejo/pages/ConsejoPage.tsx`, `apps/web/src/api/council.ts:5` | `fixture` |
