@@ -3,6 +3,7 @@ import {
   announcementCreateBodySchema,
   announcementCreateResponseSchema,
   announcementListResponseSchema,
+  announcementDeliveriesResponseSchema,
 } from "@gestiaph/contracts/communications";
 import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
 import {
@@ -993,6 +994,19 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: announcementCreateBodySchema,
     response: announcementCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/communications/announcements/:id/read": {
+    access: "tenant",
+    tag: "communications",
+    summary: "Mark announcement as read (idempotent)",
+    response: noContentSchema,
+    successStatus: 204,
+  },
+  "GET /v1/communications/announcements/:id/deliveries": {
+    access: "tenant",
+    tag: "communications",
+    summary: "List read receipts for an announcement",
+    response: announcementDeliveriesResponseSchema,
   },
   "POST /v1/access/doors/:id/unlock": {
     access: "tenant",

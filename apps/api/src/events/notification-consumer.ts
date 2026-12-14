@@ -75,6 +75,9 @@ export async function onNoticePublished(event: OutboxEvent, deps: NotificationDe
   const row = await deps.loadAnnouncement(event.copropertyId, payload.announcement_id);
   if (!row) { deps.log("m74_notice_missing", { coproperty_id: event.copropertyId }); return; }
 
+  // US-5: the urgente layer asks for high-priority push (PushMessage.priority; web push urgency=high). Crisis
+  // already bypasses the contact window (PA-75) and stays high priority too.
+  const urgent = row.layer === "urgente";
   const crisis = row.layer === "crisis" && row.crisisCategory === "physical_safety";
   const decision = evaluateOutboundContact({
     at: deps.now(),
@@ -100,6 +103,7 @@ export async function onNoticePublished(event: OutboxEvent, deps: NotificationDe
   const result = await deliver(deps, event.copropertyId, subs, {
     title: crisis ? "Aviso urgente de tu conjunto" : "Nuevo aviso en tu conjunto",
     body: "Ábrelo en la aplicación para ver el detalle.",
+    priority: urgent || crisis ? "high" : "normal",
   });
   deps.log("m74_notice_push", { coproperty_id: event.copropertyId, recipients: subs.length, ...result });
 }

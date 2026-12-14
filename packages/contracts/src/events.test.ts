@@ -12,6 +12,12 @@ describe("domain event catalog", () => {
     expect(parsed.known).toBe(true);
   });
 
+  test("notice read payload as emitted by communications/store.ts parses", () => {
+    const parsed = parseDomainEvent("communications.notice.read.v1", { announcement_id: uuid });
+    expect(parsed.known).toBe(true);
+    expect(() => parseDomainEvent("communications.notice.read.v1", { announcement_id: "x" })).toThrow();
+  });
+
   test("reservation payload as emitted by operations/store.ts parses (no wifi buffer fields)", () => {
     const parsed = parseDomainEvent("reservation.booking.confirmed.v1", {
       reservationId: uuid, commonAreaId: uuid, unitId: uuid, bookerUserId: "user-1",

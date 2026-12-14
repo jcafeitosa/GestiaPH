@@ -47,6 +47,11 @@ export async function createAnnouncement(input: CreateAnnouncementInput): Promis
   return announcementCreateResponseSchema.parse(raw).announcement;
 }
 
+/** US-3: mark one announcement as read for the signed-in member. 204, idempotent on the server. */
+export async function markAnnouncementRead(id: string): Promise<void> {
+  await apiPostJson(`/v1/communications/announcements/${id}/read`, {}, {});
+}
+
 /** Roles per action, mirroring announcement-rules.ts in the API (spec M6 §3). */
 export const ANNOUNCE_ROLES = ["admin_ph", "presidente_consejo"] as const;
 export const CRISIS_ROLES = ["admin_ph"] as const;

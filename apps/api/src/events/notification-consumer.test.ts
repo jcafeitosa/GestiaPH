@@ -88,6 +88,26 @@ describe("notice push consumer (M74 slice)", () => {
     expect(sent[0]?.title).toContain("urgente");
   });
 
+  test("urgente layer pushes high priority; informativo pushes normal (US-5)", async () => {
+    async function priorityOf(layer: string) {
+      const messages: Array<{ priority?: string }> = [];
+      const { deps: d } = deps({
+        provider: {
+          name: "web-push" as const,
+          send: async (_sub: unknown, message: { priority?: string }) => {
+            messages.push(message);
+            return { delivered: true, gone: false };
+          },
+        } as NotificationDeps["provider"],
+        loadAnnouncement: async () => ({ layer, crisisCategory: null, createdBy: "admin-1", audience: { kind: "conjunto" } }),
+      });
+      await onNoticePublished(ev("communications.notice.published.v1", { ...noticePayload, layer }), d);
+      return messages[0]?.priority;
+    }
+    expect(await priorityOf("urgente")).toBe("high");
+    expect(await priorityOf("informativo")).toBe("normal");
+  });
+
   test("already processed event sends nothing (idempotent under at-least-once)", async () => {
     const { deps: d, sent } = deps({ claim: async () => false });
     await onNoticePublished(ev("communications.notice.published.v1", noticePayload), d);
