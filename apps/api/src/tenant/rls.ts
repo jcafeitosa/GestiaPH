@@ -13,13 +13,18 @@ export type TenantScope = {
   managementCompanyId: string;
 };
 
-/**
- * Sets app.user_id (transaction-local) and switches to the RLS role for the rest of the
+/** Sets app.user_id (transaction-local) and switches to the RLS role for the rest of the
  * transaction. Must run first inside a transaction. The role switch makes policies apply
  * even when the connection itself is privileged.
  */
 export async function enterUserContext(tx: DbTx, userId: string): Promise<void> {
   await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+  await enterAppRole(tx);
+}
+
+/** Switches to the RLS role for the rest of the transaction, without setting any tenant GUC.
+ *  Used by the B' slice (ADR-036 stage 2), where app_enter_session_context derives the GUCs. */
+export async function enterAppRole(tx: DbTx): Promise<void> {
   await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
 }
 

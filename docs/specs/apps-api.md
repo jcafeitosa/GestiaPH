@@ -224,7 +224,7 @@ Problemas observados:
 
 ## Fora de escopo nesta fase
 - Persistencia de módulos de dominio en tablas (sólo planeado en E1–E5).
-- Colas, workers y AiRun (M42/G-AGENT-OS).
+- Colas, workers y AiRun (M42/G-AGENT-OS). Excepción: el host del job diario de integridad M43 (`apps/api/src/worker.ts`, servicio `worker` del compose, #556); no es una cola general.
 - Bus de eventos, Redis, MQTT, NATS.
 - Endpoint de contacto de marketing (`/v1/public/contact`): no existe.
 - Firma electrónica (M36 GestiaPH Sign) y conciliación bancaria (M35).

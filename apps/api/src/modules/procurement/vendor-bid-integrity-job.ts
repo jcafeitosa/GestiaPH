@@ -1,10 +1,10 @@
 // M43 daily integrity job (CEO decision 2026-12-11, condition B). Registered as `vendor-bid-integrity` with a 24 h interval.
 //
-// NOT RUNNING. There is no worker process in this repository yet (docs/specs/apps-api.md lists queues, workers and AiRun as
-// not built), so this module defines the job and its timer, and nothing starts it. The host that calls startScheduledJobs is
-// [PENDENTE, host del worker]. Until that host exists, no daily run happens. The manual entry point
-// (bun run vendor:bid-integrity <coproperty-id>...) stays as it is. The job is a GATE for enabling real bid opening in
-// production (M43 spec, §8 and §9).
+// Host: apps/api/src/worker.ts (bun run worker, compose service `worker`) starts it with startScheduledJobs. The API
+// process does not start it. The job is a GATE for enabling real bid opening in production: the API opening routes
+// answer 503 until VENDOR_BID_INTEGRITY_JOB_ENABLED=true, which the deployment sets only after this worker is running
+// and has completed a run (M43 spec, §8 and §9). The manual entry point (bun run vendor:bid-integrity <coproperty-id>...)
+// stays as it is and does not replace the job as gate.
 //
 // Each run enumerates the coproperties that have openings, verifies each one on the owner connection (verifyCoproperty, in a
 // coproperty-scoped owner transaction), and, for every coproperty with a divergence:

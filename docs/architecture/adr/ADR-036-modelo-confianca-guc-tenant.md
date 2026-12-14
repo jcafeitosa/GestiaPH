@@ -51,6 +51,14 @@ Duas etapas, com datas e gates distintos.
 - Implementação da C: backlog, sem prioridade.
 - Parecer do QA sobre os dois testes de regressão: especificação entregue no commit b446621; implementação no CI pendente.
 
+## Fatia da B' implementada (2026-12-14, M43 #557)
+
+A migração `0135_app_session_context.sql` adiciona `app_enter_session_context(p_session_token text, p_coproperty_id uuid)`, uma função `SECURITY DEFINER` do dono, com `search_path` fixo e timeouts, `EXECUTE` revogado de `PUBLIC` e concedido só a `gestiaph_app`. Ela lê a linha da sessão do Better Auth pelo token opaco (recusando sessão vencida), exige membresía do usuário na copropriedade e um vínculo `coproperty_management` ACTIVE e não encerrado, deriva a administradora do vínculo (nunca do chamador) e só então define `app.user_id`, `app.coproperty_id` e `app.management_company_id` na transação. Em qualquer recusa ela limpa os três e não devolve linha (fail closed). O caminho de requisição de tenant (`apps/api/src/tenant/request-tx.ts`) passou a usá-la no lugar de `set_config` com valores resolvidos pela aplicação.
+
+Testes: `apps/api/src/tenant/session-context.test.ts` (Postgres real) cobre token válido com escopo derivado e leitura isolada, token de outra copropriedade sem membresía, token vencido, membresía sem vínculo ACTIVE, usuário sem membresía, token vazio/desconhecido, e a negação de leitura direta da tabela de sessão ao papel do app; `apps/api/src/tenant/request-tx.test.ts` cobre o caminho HTTP completo.
+
+O que falta para fechar a B': revogar `EXECUTE` de `set_config` para `gestiaph_app` e migrar todos os demais pontos que definem GUC (guard, `owner-write`, repositório de contra-assinatura M43, testes e harnesses). Esta fatia não declara a B' completa nem muda o estado do gate de go-live.
+
 ## Fechamento do gate G-TENANT (2026-12-11)
 
 - **Decisão:** G-TENANT cumprida de novo, [DECIDIDO-CEO 2026-12-11, revogável], com a assinatura do CISO sobre a main `8d9152ed`.

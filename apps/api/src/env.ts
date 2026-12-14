@@ -22,6 +22,8 @@
 // VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
+// VENDOR_BID_INTEGRITY_JOB_ENABLED (production: off unless "true"; the M43 opening routes answer 503 until it is set
+//   after the daily integrity worker has run) -> modules/procurement/vendor-bid-opening-gate.ts
 // MOVE_PLATE_HMAC_KEY (unset = plates refused with 503; min 32 chars) -> modules/moves/move-rules.ts (plate HMAC, M18)
 // AI_DECISION_SUPPORT_ENABLED (off; "1" enables, read per call) -> modules/ai/service runDecisionSupport (M19 gate)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption

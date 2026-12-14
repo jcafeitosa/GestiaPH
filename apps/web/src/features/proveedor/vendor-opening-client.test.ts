@@ -1,7 +1,12 @@
 // M43 two-step opening on the web (D-12): the requests the admin page sends. The token never travels in a path, and the
 // second opener sends no body that names a person.
 import { describe, expect, test } from "bun:test";
-import { countersignVendorBidOpening, fetchPendingVendorBidOpenings, requestVendorBidOpening } from "./vendor-client.ts";
+import {
+  countersignVendorBidOpening,
+  fetchOpenedVendorBidOpenings,
+  fetchPendingVendorBidOpenings,
+  requestVendorBidOpening,
+} from "./vendor-client.ts";
 
 const BID = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
 
@@ -61,6 +66,27 @@ describe("opener B countersigns in his own session", () => {
     expect(call?.url).toBe(`/v1/vendor-bids/${BID}/opening/countersign`);
     expect(call?.init.method).toBe("POST");
     expect(call?.init.body).toBeUndefined();
+  });
+});
+
+describe("opened bids (QA finding F-01, #555)", () => {
+  test("GET ?status=opened returns the items, so the list survives a reload", async () => {
+    const item = {
+      bid_id: BID,
+      amount_minor: 150000000,
+      currency: "COP",
+      document_ref: "LIC-2026-014",
+      submitted_at: "t",
+      opened_at: "t2",
+      opened_by_roles: ["presidente_consejo", "secretario_consejo"],
+    };
+    let result: unknown;
+    const calls = await capture(async () => {
+      result = await fetchOpenedVendorBidOpenings();
+    }, { items: [item] });
+    expect(calls[0]?.url).toBe("/v1/vendor-bids?status=opened");
+    expect(calls[0]?.init.method).toBe("GET");
+    expect(result).toEqual([item]);
   });
 });
 

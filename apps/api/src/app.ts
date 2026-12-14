@@ -126,6 +126,7 @@ import {
   handleRequestVendorBidOpening,
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
+import { bidOpeningGate } from "./modules/procurement/vendor-bid-opening-gate.ts";
 import {
   handleUnblockVendor,
   handleCreateContract,
@@ -468,7 +469,25 @@ const ROUTE_LIST = {
   },
 };
 
-export function createApp(options: { isDraining?: () => boolean } = {}) {
+export function createApp(
+  options: { isDraining?: () => boolean; bidOpeningEnabled?: boolean } = {},
+) {
+  // M43 opening gate (#556): in production the two opening routes answer 503 until the deployment sets
+  // VENDOR_BID_INTEGRITY_JOB_ENABLED=true, which it does only after the daily integrity worker has run.
+  const bidOpeningEnabled =
+    options.bidOpeningEnabled ??
+    bidOpeningGate({
+      NODE_ENV: env.NODE_ENV,
+      VENDOR_BID_INTEGRITY_JOB_ENABLED: process.env.VENDOR_BID_INTEGRITY_JOB_ENABLED,
+    }).enabled;
+  const openingDisabled = () =>
+    Response.json(
+      {
+        error: "vendor_bid_opening_disabled",
+        message: "La apertura de propuestas no está habilitada. Contacta a la administración.",
+      },
+      { status: 503 },
+    );
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
     // Registered before the global CORS so its preflight is answered here.
@@ -1099,9 +1118,13 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/public/vendor-bids/submit", ({ request }) => handleSubmitVendorBid(request))
     .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
     .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
-      runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
+      bidOpeningEnabled
+        ? runInRequestTx(() => handleRequestVendorBidOpening(request, params.id))
+        : openingDisabled())
     .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
-      runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
+      bidOpeningEnabled
+        ? runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id))
+        : openingDisabled())
     .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     // M24 proveedores, slice 1 (vendors and contracts). The path coproperty_id must equal the X-Coproperty-Id header.
     .post("/v1/coproperties/:coproperty_id/vendors", ({ request, params }) =>

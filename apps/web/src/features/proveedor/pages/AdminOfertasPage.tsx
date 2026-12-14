@@ -18,10 +18,10 @@ import { proveedorStrings } from "../strings.ts";
 import {
   countersignVendorBidOpening,
   createIdempotencyKey,
+  fetchOpenedVendorBidOpenings,
   fetchPendingVendorBidOpenings,
   requestVendorBidOpening,
   type PendingVendorBidOpening,
-  type VendorBidOpening,
   type VendorBidOpeningRequest,
   type VendorRole,
 } from "../vendor-client.ts";
@@ -32,6 +32,7 @@ const common = proveedorStrings.common;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES: VendorRole[] = ["presidente_consejo", "secretario_consejo"];
 const PENDING_KEY = ["vendor-pending-openings"] as const;
+const OPENED_KEY = ["vendor-opened-bids"] as const;
 
 /** Maps a failed opening step to a user-facing message. 409 is split by the error code the API sends. */
 function openingError(err: unknown): string {
@@ -94,7 +95,6 @@ export default function AdminOfertasPage() {
   const [bidError, setBidError] = useState<string | undefined>();
   const [lastRequest, setLastRequest] = useState<VendorBidOpeningRequest | null>(null);
   const [confirming, setConfirming] = useState<PendingVendorBidOpening | null>(null);
-  const [opened, setOpened] = useState<VendorBidOpening[]>([]);
   const [lastOpened, setLastOpened] = useState<string | null>(null);
 
   // A retry of the same request reuses its key; changing the bid or the role starts a new logical request.
@@ -112,6 +112,14 @@ export default function AdminOfertasPage() {
   });
   const pendingIsForbidden = pending.error instanceof ApiError && pending.error.status === 403;
 
+  // The opened list comes from GET /v1/vendor-bids?status=opened: it survives a reload, unlike the in-memory list
+  // that only the countersign response filled (QA finding F-01, #555).
+  const opened = useQuery({
+    queryKey: OPENED_KEY,
+    queryFn: fetchOpenedVendorBidOpenings,
+    retry: false,
+  });
+
   const requestMutation = useMutation({
     mutationFn: (input: { bidId: string; role: VendorRole }) => requestVendorBidOpening(input.bidId, input.role, keyFor(input)),
     onSuccess: (result) => {
@@ -125,9 +133,9 @@ export default function AdminOfertasPage() {
   const countersignMutation = useMutation({
     mutationFn: (row: PendingVendorBidOpening) => countersignVendorBidOpening(row.bid_id),
     onSuccess: (result) => {
-      setOpened((current) => [result, ...current.filter((item) => item.bid_id !== result.bid_id)]);
       setLastOpened(result.reference_code ?? result.bid_id);
       void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+      void queryClient.invalidateQueries({ queryKey: OPENED_KEY });
     },
   });
 
@@ -266,7 +274,16 @@ export default function AdminOfertasPage() {
         </CardContent>
       </Card>
 
-      <VendorBidsTable rows={opened} isLoading={countersignMutation.isPending} />
+      {opened.isError ? (
+        <StateMessage
+          variant="error"
+          message={t.openedLoadError}
+          retryLabel={common.retry}
+          onRetry={() => void opened.refetch()}
+        />
+      ) : (
+        <VendorBidsTable rows={opened.data ?? []} isLoading={opened.isPending || countersignMutation.isPending} />
+      )}
 
       <ConfirmDialog
         open={confirming !== null}

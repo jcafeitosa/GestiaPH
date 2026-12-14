@@ -158,6 +158,9 @@ services:
       VENDOR_BID_SEAL_KEY_VERSION: ${VENDOR_BID_SEAL_KEY_VERSION:-}
       VENDOR_BID_SEAL_RETIRED_KEYS: ${VENDOR_BID_SEAL_RETIRED_KEYS:-}
       VENDOR_BID_SEAL_ALLOW_DEV_KEY: ${VENDOR_BID_SEAL_ALLOW_DEV_KEY:-}
+      # M43 opening gate (#556): the API answers 503 on the opening routes until this is true. Set it only after the
+      # `worker` service is running and the daily integrity job has completed successfully (see the M43 spec, §9 B).
+      VENDOR_BID_INTEGRITY_JOB_ENABLED: ${VENDOR_BID_INTEGRITY_JOB_ENABLED:-false}
       # Wi-Fi NAS RADIUS secrets (M70) are encrypted at rest with this key: 32 random bytes, base64 (openssl rand -base64 32).
       # Empty = storing a NAS secret fails closed; API-key authentication of the NAS is not affected. Never commit a real value.
       RADIUS_NAS_SECRET_KEY: ${RADIUS_NAS_SECRET_KEY:-}
@@ -179,6 +182,27 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    networks: [app]
+
+  # M43 integrity worker host (#556): the process that actually schedules the daily vendor-bid-integrity job. It is the
+  # host the M43 spec used to list as PENDENTE. The API keeps the opening routes closed (503) until
+  # VENDOR_BID_INTEGRITY_JOB_ENABLED=true, set only after this service has run the job successfully once.
+  worker:
+    build: *api-build
+    command: ["bun", "run", "worker"]
+    stop_grace_period: 30s
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
+      DATABASE_URL: *api-database-url
+      VENDOR_BID_SEAL_KEY: ${VENDOR_BID_SEAL_KEY:-}
+      VENDOR_BID_SEAL_KEY_VERSION: ${VENDOR_BID_SEAL_KEY_VERSION:-}
+      VENDOR_BID_SEAL_RETIRED_KEYS: ${VENDOR_BID_SEAL_RETIRED_KEYS:-}
+      VENDOR_BID_SEAL_ALLOW_DEV_KEY: ${VENDOR_BID_SEAL_ALLOW_DEV_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     networks: [app]
 
   redis:

@@ -178,6 +178,17 @@ export async function fetchPendingVendorBidOpenings(): Promise<PendingVendorBidO
   return body.items;
 }
 
+/**
+ * GET /v1/vendor-bids?status=opened. Opened bids, for the viewer roles (admin_ph, consejo and audit).
+ * Read-only: the API only returns bids whose opening is registered (RN-2).
+ */
+export async function fetchOpenedVendorBidOpenings(): Promise<VendorBidOpening[]> {
+  const body = await send<{ items: VendorBidOpening[] }>("GET", "/v1/vendor-bids?status=opened", {
+    authenticated: true,
+  });
+  return body.items;
+}
+
 /** Fresh key for one logical submission. Create it once per form mount and reuse it on retries. */
 export function createIdempotencyKey(): string {
   return newIdempotencyKey();

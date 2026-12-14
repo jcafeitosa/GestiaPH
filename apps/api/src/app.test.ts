@@ -141,3 +141,34 @@ describe("request id contract", () => {
     expect(await res.json()).toEqual({ error: "not_found", message: "Recurso no encontrado." });
   });
 });
+
+describe("M43 bid-opening gate (#556)", () => {
+  const BID = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
+  const opening = (route: string) =>
+    new Request(`http://localhost/v1/vendor-bids/${BID}/${route}`, { method: "POST" });
+
+  test("closed: both opening routes answer 503 before any auth or work", async () => {
+    const app = createApp({ bidOpeningEnabled: false });
+    for (const route of ["opening", "opening/countersign"]) {
+      const res = await app.handle(opening(route));
+      expect(res.status).toBe(503);
+      expect(await res.json()).toMatchObject({ error: "vendor_bid_opening_disabled" });
+    }
+  });
+
+  test("closed: the read-only lists are not gated", async () => {
+    const app = createApp({ bidOpeningEnabled: false });
+    for (const query of ["", "?status=opened", "?status=pending_opening"]) {
+      const res = await app.handle(new Request(`http://localhost/v1/vendor-bids${query}`));
+      expect(res.status).not.toBe(503);
+    }
+  });
+
+  test("open: the opening routes reach the handler (auth answers, not the gate)", async () => {
+    const app = createApp({ bidOpeningEnabled: true });
+    for (const route of ["opening", "opening/countersign"]) {
+      const res = await app.handle(opening(route));
+      expect(res.status).not.toBe(503);
+    }
+  });
+});
