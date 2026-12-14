@@ -253,6 +253,13 @@ import {
   handleListOwnTimeEntries,
 } from "./modules/attendance/handlers.ts";
 import {
+  handleListFiscalQueue,
+  handleCreateFiscalQueueItem,
+  handleRegisterFiscalQueueItem,
+  handleBillFiscalQueueItem,
+  handleFiscalQueueEvent,
+} from "./modules/fiscal/handlers.ts";
+import {
   handleCancelAiRun,
   handleCompleteRun,
   handleDecideApproval,
@@ -884,6 +891,11 @@ export function createApp() {
     .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
     .post("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleCreateTimeEntry(request)))
     .get("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleListOwnTimeEntries(request)))
+    .get("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleListFiscalQueue(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleCreateFiscalQueueItem(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request }) => runInRequestTx(() => handleBillFiscalQueueItem(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request }) => runInRequestTx(() => handleFiscalQueueEvent(request)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )
