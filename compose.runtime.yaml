@@ -1,6 +1,10 @@
 # GestiaPH — runtime headless do agente (opt-in). Não entra no `docker compose up` padrão.
 # Uso: docker compose -f compose.yaml -f compose.runtime.yaml up agent-runtime
 # Exige a pasta do closure verificado (GESTIAPH_RUNTIME_CLOSURE_DIR) e o escopo do chamador.
+# GESTIAPH_API_URL é opcional: quando presente, o /health do runtime sonda o GET /health público
+# da API e reporta api.status em ok/unconfigured/unreachable sem derrubar o próprio /health.
+# Sem ela o serviço sobe igual (unconfigured); para alcançar a API o valor precisa ser um endereço
+# acessível a partir da rede agent-runtime (o runtime não depende do serviço da API).
 services:
   agent-runtime:
     build:
@@ -14,6 +18,7 @@ services:
       GESTIAPH_DATA_DIR: /app/data
       GESTIAPH_ORGANIZATION_ID: ${GESTIAPH_ORGANIZATION_ID:?set the caller organization scope}
       GESTIAPH_USER_ID: ${GESTIAPH_USER_ID:?set the caller user scope}
+      GESTIAPH_API_URL: ${GESTIAPH_API_URL:-}
     volumes:
       - agent-runtime-data:/app/data
     expose:

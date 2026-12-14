@@ -14,6 +14,100 @@ export interface RuntimeServiceOptions {
   volumeRoot: string;
   organizationId: string;
   userId: string;
+  /** GestiaPH API base URL (falls back to GESTIAPH_API_URL per health probe). */
+  apiUrl?: string;
+  /** Deadline for the API health probe; falls back to GESTIAPH_API_TIMEOUT_MS or the default. */
+  apiTimeoutMs?: number;
+}
+
+export type ApiConnectionStatus = "ok" | "unconfigured" | "unreachable";
+
+export interface ApiHealthOptions {
+  apiUrl?: string | null;
+  timeoutMs?: number;
+  fetchFn?: typeof fetch;
+}
+
+export interface ApiHealthResult {
+  status: ApiConnectionStatus;
+  configured: boolean;
+  /** Sanitized failure code only; never carries URLs, credentials, paths or upstream messages. */
+  reason?: "invalid_url" | "timeout" | "unreachable" | "http_error";
+  httpStatus?: number;
+}
+
+export const DEFAULT_API_HEALTH_TIMEOUT_MS = 2_000;
+
+function healthTimeoutMs(explicit: number | undefined): number {
+  if (explicit !== undefined && Number.isFinite(explicit) && explicit > 0) {
+    return Math.min(Math.floor(explicit), 10_000);
+  }
+  const fromEnv = Number(process.env.GESTIAPH_API_TIMEOUT_MS);
+  if (Number.isFinite(fromEnv) && fromEnv > 0) return Math.min(Math.floor(fromEnv), 10_000);
+  return DEFAULT_API_HEALTH_TIMEOUT_MS;
+}
+
+function apiHealthEndpoint(raw: string): string | null {
+  let base: URL;
+  try {
+    base = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if ((base.protocol !== "http:" && base.protocol !== "https:") || base.username || base.password) {
+    return null;
+  }
+  base.hash = "";
+  base.search = "";
+  if (base.pathname.endsWith("/health")) return base.href;
+  const prefix = base.href.endsWith("/") ? base.href : `${base.href}/`;
+  return new URL("health", prefix).href;
+}
+
+/**
+ * Minimal probe of the platform API's public `GET /health` (apps/api, no auth).
+ * Never throws and never leaks the configured URL or upstream error text:
+ * failures collapse to a sanitized `reason` code.
+ */
+export async function checkApiHealth(options: ApiHealthOptions = {}): Promise<ApiHealthResult> {
+  const raw = options.apiUrl !== undefined ? options.apiUrl : process.env.GESTIAPH_API_URL;
+  if (!raw?.trim()) return { status: "unconfigured", configured: false };
+  const endpoint = apiHealthEndpoint(raw);
+  if (!endpoint) return { status: "unreachable", configured: true, reason: "invalid_url" };
+
+  const fetchFn = options.fetchFn ?? globalThis.fetch;
+  if (typeof fetchFn !== "function") {
+    return { status: "unreachable", configured: true, reason: "unreachable" };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), healthTimeoutMs(options.timeoutMs));
+  try {
+    const response = await fetchFn(endpoint, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: controller.signal,
+    });
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Body is unused; a cancel failure must not change the probe outcome.
+    }
+    if (response.ok) return { status: "ok", configured: true };
+    return {
+      status: "unreachable",
+      configured: true,
+      reason: "http_error",
+      ...(Number.isInteger(response.status) ? { httpStatus: response.status } : {}),
+    };
+  } catch (error) {
+    const aborted =
+      controller.signal.aborted ||
+      (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError"));
+    return { status: "unreachable", configured: true, reason: aborted ? "timeout" : "unreachable" };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface RuntimeService {
@@ -34,7 +128,10 @@ export async function startRuntimeService(options: RuntimeServiceOptions): Promi
     scopeDirectory(userId),
   );
   const database = new GestiaPHDatabase(userDataPath);
-  const managed = createManagedHeadlessServer(() => database.close());
+  const managed = createManagedHeadlessServer(() => database.close(), {
+    apiUrl: options.apiUrl,
+    timeoutMs: options.apiTimeoutMs,
+  });
   try {
     try {
       await runCauseEffect(database.initialize());
@@ -101,11 +198,30 @@ function scopeDirectory(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function createManagedHeadlessServer(onClose?: () => void): { server: Server; cleanup: () => void } {
+function createManagedHeadlessServer(
+  onClose?: () => void,
+  apiOptions?: ApiHealthOptions,
+): { server: Server; cleanup: () => void } {
   const server = createServer((request, response) => {
     if (request.url === "/health") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ status: "ok", runtime: "headless" }));
+      // The runtime's own health never depends on the API: a configured-but-down
+      // API degrades only the `api` field, the response stays 200.
+      void (async () => {
+        let api: ApiHealthResult;
+        try {
+          api = await checkApiHealth({
+            apiUrl: apiOptions?.apiUrl,
+            timeoutMs: apiOptions?.timeoutMs,
+            fetchFn: apiOptions?.fetchFn,
+          });
+        } catch {
+          api = { status: "unreachable", configured: Boolean(apiOptions?.apiUrl?.trim() || process.env.GESTIAPH_API_URL?.trim()), reason: "unreachable" };
+        }
+        if (!response.headersSent) {
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(JSON.stringify({ status: "ok", runtime: "headless", api }));
+        }
+      })();
       return;
     }
 
@@ -152,8 +268,9 @@ export async function startHeadlessService(
   port = Number(process.env.PORT ?? 3100),
   host = defaultHost(),
   onClose?: () => void,
+  apiOptions?: ApiHealthOptions,
 ): Promise<Server> {
-  const managed = createManagedHeadlessServer(onClose);
+  const managed = createManagedHeadlessServer(onClose, apiOptions);
   try {
     await listenAndWait(managed.server, port, host);
     logger.info("Headless service started.");
