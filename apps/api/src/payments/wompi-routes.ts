@@ -15,6 +15,7 @@ import { requireTenantContext } from "../tenant/guard.ts";
 import type { TenantContext } from "../tenant/types.ts";
 import type { TenantScope } from "../tenant/rls.ts";
 import { findPaymentIntent, type PaymentIntentRow } from "./intents.ts";
+import type { SettlementOutcome, WompiSettlementInput } from "./settlement.ts";
 import { logError } from "../observability/logger.ts";
 import { requestIdOf } from "../observability/http.ts";
 
@@ -106,7 +107,7 @@ export async function handleWompiCheckoutSignature(
   const record = body as Record<string, unknown>;
   const reference = typeof record.reference === "string" ? record.reference.trim() : "";
   const currency = record.currency;
-  const hint = record.amountInCents ?? record.amount_in_cents;
+  const hint = record.amountMinor ?? record.amount_in_cents;
   if (!reference || reference.length > 120) {
     return json({ error: "invalid_input", message: "La referencia es obligatoria." }, 400);
   }
@@ -128,22 +129,22 @@ export async function handleWompiCheckoutSignature(
     return json({ error: "intent_not_payable", message: "Este pago ya no se puede iniciar." }, 409);
   }
   // Money is bigint minor units. A value above Number's safe range would be signed with a different number.
-  if (intent.amountInCents > BigInt(Number.MAX_SAFE_INTEGER)) {
+  if (intent.amountMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
     return json({ error: "amount_too_large", message: "El monto excede el máximo que se puede firmar." }, 422);
   }
-  const amountInCents = Number(intent.amountInCents);
-  if (hint !== undefined && hint !== amountInCents) {
+  const amountMinor = Number(intent.amountMinor);
+  if (hint !== undefined && hint !== amountMinor) {
     return json({ error: "amount_mismatch", message: "El monto no coincide con el pago registrado." }, 422);
   }
   return json({
     reference: intent.reference,
-    amountInCents,
+    amountMinor,
     currency: "COP",
     environment: config.environment,
     publicKey: config.publicKey,
     signature: wompiCheckoutIntegritySignature({
       reference: intent.reference,
-      amountInCents,
+      amountMinor,
       currency: "COP",
       integritySecret: config.integritySecret,
     }),
@@ -152,7 +153,17 @@ export async function handleWompiCheckoutSignature(
 
 export type WompiWebhookDeps = {
   nowSeconds?: () => number;
+  /**
+   * Applies the verified event to the M8 ledger (payment/settlement.ts). The
+   * consumer is idempotent by Wompi transaction id, so it is called on every
+   * delivery, also a redelivery, to survive a transient failure. Absent in
+   * store-only tests; app.ts wires the real one.
+   */
+  settle?: (input: WompiSettlementInput) => Promise<SettlementOutcome>;
 };
+
+/** Fields of `data` the handler acts on. They must be covered by the Wompi signature. */
+const CRITICAL_SIGNED_PROPERTIES = ["transaction.id", "transaction.status", "transaction.amount_in_cents"] as const;
 
 export async function handleWompiWebhook(
   req: Request,
@@ -240,13 +251,41 @@ export async function handleWompiWebhook(
     return json({ error: "persist_failed", message: "No pudimos registrar el evento. Intenta de nuevo más tarde.", request_id: requestId }, 500);
   }
 
-  // Events are stored only: mapping to PaymentIntent and the ledger (M8/M9) is not implemented (E3 NO-GO).
+  // Events are stored before any money moves. The ledger consumer is idempotent by
+  // Wompi transaction id, so it also runs on a redelivery (a transient failure is
+  // retried by Wompi) and never applies a transaction twice.
+  let settlement: SettlementOutcome | undefined;
+  if (deps.settle && transactionId !== null && status !== null) {
+    const signedProperties = new Set(properties);
+    const unsigned = CRITICAL_SIGNED_PROPERTIES.filter((property) => !signedProperties.has(property));
+    const reference = transaction?.reference == null ? null : String(transaction.reference);
+    const amount = transaction?.amount_in_cents;
+    // Amount and status are signed; the reference is the routing key and the intent's
+    // stored amount is checked again before any allocation, so a tampered reference
+    // can only match an intent with the same signed amount.
+    if (unsigned.length === 0 && reference !== null && typeof amount === "number" && Number.isSafeInteger(amount) && amount > 0) {
+      try {
+        settlement = await deps.settle({
+          transactionId,
+          reference,
+          amountMinor: BigInt(amount),
+          status,
+        });
+      } catch (error) {
+        const requestId = requestIdOf(req);
+        logError("wompi_settlement_failed", { event: envelope.event, request_id: requestId }, error);
+        return json({ error: "settlement_failed", message: "No pudimos aplicar el pago. Wompi puede reintentar.", request_id: requestId }, 500);
+      }
+    }
+  }
+
   return json({
     received: true,
     duplicate: !inserted,
     event: envelope.event,
     status,
     dedupeKey,
+    settlement: settlement?.result ?? null,
   });
 }
 

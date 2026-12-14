@@ -108,20 +108,20 @@ export const salesPipelineSchema = z.object({
 
 // ---------- Proposals ----------
 
-/** POST /v1/platform/sales/leads/:id/proposals. amount_cents is an integer from 0 to 10^12, or omitted. */
+/** POST /v1/platform/sales/leads/:id/proposals. amount_minor is an integer from 0 to 10^12, or omitted. */
 export const salesProposalCreateBodySchema = z.object({
   plan_code: z.enum(SALES_PLAN_CODES),
-  amount_cents: z.number().int().min(0).max(AMOUNT_MAX).nullish(),
+  amount_minor: z.number().int().min(0).max(AMOUNT_MAX).nullish(),
 });
 
-/** A proposal row. amount_cents is a string of digits so bigint values survive JSON. */
+/** A proposal row. amount_minor is a string of digits so bigint values survive JSON. */
 export const salesProposalSchema = z.object({
   id: z.string().uuid(),
   lead_id: z.string().uuid(),
   version: z.number().int().min(1),
   status: z.enum(PROPOSAL_STATUSES),
   plan_code: z.enum(SALES_PLAN_CODES),
-  amount_cents: z.string().regex(/^\d+$/).nullable(),
+  amount_minor: z.string().regex(/^\d+$/).nullable(),
   sent_at: z.string().nullable(),
   accepted_at: z.string().nullable(),
   created_at: z.string(),

@@ -69,7 +69,7 @@ describe("request and response schemas", () => {
 		subject_type: "vendor",
 		subject_id: "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7c",
 		payee_id: "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7d",
-		amount_cop: null,
+		amount_minor: null,
 	};
 
 	test("an evaluation body is accepted with optional facts left out", () => {
@@ -84,10 +84,10 @@ describe("request and response schemas", () => {
 
 	test("a negative or absurd amount is refused", () => {
 		expect(
-			fraudAssessmentBodySchema.safeParse({ ...act, amount_cop: -1 }).success,
+			fraudAssessmentBodySchema.safeParse({ ...act, amount_minor: -1 }).success,
 		).toBe(false);
 		expect(
-			fraudAssessmentBodySchema.safeParse({ ...act, amount_cop: 1e15 }).success,
+			fraudAssessmentBodySchema.safeParse({ ...act, amount_minor: 1e15 }).success,
 		).toBe(false);
 	});
 
@@ -113,7 +113,7 @@ describe("request and response schemas", () => {
 					act_type: "vendor.bank_changed",
 					subject_type: "vendor",
 					subject_id: "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7c",
-					amount_cop: null,
+					amount_minor: null,
 					rule_outcome: "hold",
 					rules: [
 						{ code: "FR-01", outcome: "hold", summary: "Cambio de cuenta." },

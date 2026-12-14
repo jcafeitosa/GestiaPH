@@ -75,10 +75,10 @@ export async function handleCreateApproval(request: Request): Promise<Response> 
   const body = await readJsonBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   const title = typeof body.title === "string" ? body.title : "";
-  const amountCop =
-    typeof body.amount_cop === "number" && Number.isFinite(body.amount_cop)
-      ? body.amount_cop
-      : body.amount_cop === null
+  const amountMinor =
+    typeof body.amount_minor === "number" && Number.isFinite(body.amount_minor)
+      ? body.amount_minor
+      : body.amount_minor === null
         ? null
         : 0;
   const quorumRaw = body.quorum === "double" || body.quorum === "triple" || body.quorum === "plenary"
@@ -99,7 +99,7 @@ export async function handleCreateApproval(request: Request): Promise<Response> 
     const record = await createApproval(ctxOrErr, {
       id,
       title,
-      amountCop,
+      amountMinor,
       quorum: quorumRaw as ApprovalQuorum,
       votesRequired,
       moduleRef: moduleRef as "M36" | "M32" | "M10",

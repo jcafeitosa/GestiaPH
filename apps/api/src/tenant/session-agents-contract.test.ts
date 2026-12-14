@@ -422,7 +422,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       }
     });
 
-    const checkoutFixture = { reference: "contract-ref-1", amountInCents: 150000, currency: "COP" };
+    const checkoutFixture = { reference: "contract-ref-1", amountMinor: 150000, currency: "COP" };
     const config: WompiConfig = {
       environment: "sandbox",
       apiBaseUrl: "https://sandbox.wompi.co/v1",

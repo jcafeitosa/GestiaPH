@@ -58,7 +58,7 @@ export type ProposalRow = {
   version: number;
   status: ProposalStatus;
   plan_code: string;
-  amount_cents: string | null;
+  amount_minor: string | null;
   sent_at: string | null;
   accepted_at: string | null;
   created_at: string;
@@ -69,7 +69,7 @@ function toIso(value: unknown): string | null {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-/** Shape a proposal row for output. amount_cents stays a string so bigint values survive JSON. */
+/** Shape a proposal row for output. amount_minor stays a string so bigint values survive JSON. */
 export function toProposalRow(row: Record<string, unknown>): ProposalRow {
   return {
     id: String(row.id),
@@ -77,7 +77,7 @@ export function toProposalRow(row: Record<string, unknown>): ProposalRow {
     version: Number(row.version),
     status: String(row.status) as ProposalStatus,
     plan_code: String(row.plan_code),
-    amount_cents: row.amount_cents === null || row.amount_cents === undefined ? null : String(row.amount_cents),
+    amount_minor: row.amount_minor === null || row.amount_minor === undefined ? null : String(row.amount_minor),
     sent_at: toIso(row.sent_at),
     accepted_at: toIso(row.accepted_at),
     created_at: toIso(row.created_at) ?? "",
@@ -93,12 +93,12 @@ export function checkProposalTransition(from: ProposalStatus, to: ProposalStatus
 export function parseAmount(value: unknown): number | null | Response {
   if (value === undefined || value === null) return null;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > AMOUNT_MAX) {
-    return err("invalid_amount", "amount_cents debe ser un entero entre 0 y 10^12.", 422);
+    return err("invalid_amount", "amount_minor debe ser un entero entre 0 y 10^12.", 422);
   }
   return value;
 }
 
-/** POST /v1/platform/sales/leads/:id/proposals {plan_code, amount_cents?}. Drafts the next version for the lead. */
+/** POST /v1/platform/sales/leads/:id/proposals {plan_code, amount_minor?}. Drafts the next version for the lead. */
 export function handleCreateProposal(request: Request, leadId: string): Promise<Response> {
   return runAsPlatformRole(request, SALES_ROLES, async (tx: DbTx) => {
     if (!UUID_RE.test(leadId)) return err("not_found", "Lead no encontrado.", 404);
@@ -108,7 +108,7 @@ export function handleCreateProposal(request: Request, leadId: string): Promise<
     if (typeof plan !== "string" || !(SALES_PLAN_CODES as readonly string[]).includes(plan)) {
       return err("invalid_plan", `plan_code debe ser uno de: ${SALES_PLAN_CODES.join(", ")}.`, 422);
     }
-    const amount = parseAmount(body.amount_cents);
+    const amount = parseAmount(body.amount_minor);
     if (amount instanceof Response) return amount;
 
     const leads = await tx.execute(sql`select stage from platform_lead where id = ${leadId}`);
@@ -122,9 +122,9 @@ export function handleCreateProposal(request: Request, leadId: string): Promise<
     `);
     const next = Number((versions as unknown as { next: number }[])[0]?.next ?? 1);
     const rows = await tx.execute(sql`
-      insert into platform_proposal (lead_id, version, status, plan_code, amount_cents)
+      insert into platform_proposal (lead_id, version, status, plan_code, amount_minor)
       values (${leadId}, ${next}, 'draft', ${plan}, ${amount})
-      returning id, lead_id, version, status, plan_code, amount_cents, sent_at, accepted_at, created_at
+      returning id, lead_id, version, status, plan_code, amount_minor, sent_at, accepted_at, created_at
     `);
     const [row] = rows as unknown as Record<string, unknown>[];
     if (!row) return err("internal_error", "No se pudo crear la propuesta.", 500);
@@ -139,7 +139,7 @@ export function handleListProposals(request: Request, leadId: string): Promise<R
     const leads = await tx.execute(sql`select id from platform_lead where id = ${leadId}`);
     if ((leads as unknown as unknown[]).length === 0) return err("not_found", "Lead no encontrado.", 404);
     const rows = await tx.execute(sql`
-      select id, lead_id, version, status, plan_code, amount_cents, sent_at, accepted_at, created_at
+      select id, lead_id, version, status, plan_code, amount_minor, sent_at, accepted_at, created_at
       from platform_proposal where lead_id = ${leadId} order by version desc
     `);
     return Response.json({
@@ -169,7 +169,7 @@ export function handleSetProposalStatus(request: Request, id: string): Promise<R
           sent_at = case when ${to} = 'sent' then now() else sent_at end,
           accepted_at = case when ${to} = 'accepted' then now() else accepted_at end
       where id = ${id} and status = ${row.status}
-      returning id, lead_id, version, status, plan_code, amount_cents, sent_at, accepted_at, created_at
+      returning id, lead_id, version, status, plan_code, amount_minor, sent_at, accepted_at, created_at
     `);
     const [next] = updated as unknown as Record<string, unknown>[];
     if (!next) return err("invalid_transition", "La propuesta cambió de estado; reintenta.", 409);

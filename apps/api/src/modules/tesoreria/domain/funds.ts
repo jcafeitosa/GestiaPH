@@ -1,3 +1,5 @@
+import { FUND_KIND, FUND_KINDS, type FundKind } from "@gestiaph/contracts/funds";
+
 /**
  * Tesoreria del consejo (M45) domain core: pure functions, no I/O, no provider vocabulary.
  *
@@ -8,19 +10,24 @@
  * Currency, approver roles, reconciler roles and the spending threshold are
  * injected. Nothing here is a country constant (M45 "Jurisdição").
  *
- * Scope (M45 section 1): only imprevistos and extraordinario funds. Reserve
- * funds and investment income are out of scope (D-1, D-R5), so no kind exists
- * for them here. The Ley 675 art. 35 minimum for the contingency fund is
- * checked by validateReservePolicy (provisional, see its comment).
+ * Scope (M45 section 1): imprevistos, extraordinario and inversion funds. The
+ * operating fund is M8's and reserve funds stay out until D-1/D-R5, so M45
+ * accepts only its own kinds even though the shared vocabulary is wider.
  */
 
 export type Cents = bigint;
 
-export const FUND_KIND = {
-  IMPREVISTOS: "imprevistos",
-  EXTRAORDINARIO: "extraordinario",
-} as const;
-export type FundKind = (typeof FUND_KIND)[keyof typeof FUND_KIND];
+export { FUND_KIND, type FundKind };
+
+/**
+ * Kinds M45 owns: imprevistos, extraordinario and inversion (FINV, D24). The
+ * operating fund belongs to M8 and reserve funds are out (D-1, D-R5).
+ */
+export const M45_FUND_KINDS: readonly FundKind[] = [
+  FUND_KIND.CONTINGENCY,
+  FUND_KIND.EXTRAORDINARY,
+  FUND_KIND.INVESTMENT,
+];
 
 export const FUND_STATUS = {
   ABIERTO: "abierto",
@@ -202,7 +209,7 @@ function requireText(value: string | null | undefined, code: FundsRuleCode, labe
 function assertFundShape(fund: Fund): void {
   requireText(fund.id, "invalid_input", "fund id");
   requireText(fund.coPropertyId, "invalid_input", "coPropertyId");
-  if (!(Object.values(FUND_KIND) as string[]).includes(fund.kind)) {
+  if (!(M45_FUND_KINDS as string[]).includes(fund.kind)) {
     throw new FundsRuleError("invalid_input", `unknown fund kind: ${String(fund.kind)}`);
   }
   if (!CURRENCY_CODE.test(fund.currency)) {
@@ -378,7 +385,7 @@ export function assertFundAllowedForExpense(
   fundKind: FundKind,
   allowedKinds: readonly FundKind[],
 ): void {
-  const known = Object.values(FUND_KIND) as string[];
+  const known = FUND_KINDS as readonly string[];
   if (!known.includes(fundKind)) {
     throw new FundsRuleError("invalid_input", `unknown fund kind: ${String(fundKind)}`);
   }

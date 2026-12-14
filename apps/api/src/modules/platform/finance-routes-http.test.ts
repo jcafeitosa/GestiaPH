@@ -251,13 +251,13 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
     expect(res.status).toBe(201);
     const text = await res.text();
     const { invoice, replayed } = JSON.parse(text) as {
-      invoice: { id: string; number: string; subtotal_cents: number; tax_cents: number; total_cents: number; country_code: string; plan_code: string };
+      invoice: { id: string; number: string; subtotal_minor: number; tax_minor: number; total_minor: number; country_code: string; plan_code: string };
       replayed: boolean;
     };
     expect(replayed).toBe(false);
-    expect(invoice.subtotal_cents).toBe(29_000_000);
-    expect(invoice.tax_cents).toBe(5_510_000);
-    expect(invoice.total_cents).toBe(34_510_000);
+    expect(invoice.subtotal_minor).toBe(29_000_000);
+    expect(invoice.tax_minor).toBe(5_510_000);
+    expect(invoice.total_minor).toBe(34_510_000);
     expect(invoice.country_code).toBe("CO");
     expect(invoice.plan_code).toBe("basic");
     expect(invoice.number.startsWith(`GPH-${PERIOD.replace("-", "")}-`)).toBe(true);
@@ -303,7 +303,7 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
   });
 
   test("credit note: reason 422 when short or long, unknown field 422, unknown invoice 404, then 201 for the full total", async () => {
-    const list = (await (await call(`${invPath}?account_id=${accountId}`, financeId)).json()) as { invoices: { id: string; total_cents: number }[] };
+    const list = (await (await call(`${invPath}?account_id=${accountId}`, financeId)).json()) as { invoices: { id: string; total_minor: number }[] };
     const invoice = list.invoices[0];
     expect(invoice).toBeDefined();
     const invoiceId = invoice?.id ?? "";
@@ -314,7 +314,7 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
     expect(long.status).toBe(422);
     const extra = await call(cnPath, financeId, {
       method: "POST",
-      body: { invoice_id: invoiceId, reason: "error de facturación", amount_cents: 1 },
+      body: { invoice_id: invoiceId, reason: "error de facturación", amount_minor: 1 },
       key: `${RUN}-cn-extra`,
     });
     expect(extra.status).toBe(422);
@@ -328,7 +328,7 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
       key: `${RUN}-cn-01`,
     });
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ credit_note: { invoice_id: invoiceId, amount_cents: invoice?.total_cents }, replayed: false });
+    expect(await created.json()).toMatchObject({ credit_note: { invoice_id: invoiceId, amount_minor: invoice?.total_minor }, replayed: false });
   });
 
   test("credit note replay and conflicts: same key replays (200); same key other invoice 409; second note for the invoice 409", async () => {
@@ -362,16 +362,16 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
     const body = (await res.json()) as {
       period: string;
       currency: string;
-      net_cents: number;
-      breakdown: { country_code: string; plan_code: string; invoices: number; total_cents: number; credited_cents: number; net_cents: number }[];
+      net_minor: number;
+      breakdown: { country_code: string; plan_code: string; invoices: number; total_minor: number; credited_minor: number; net_minor: number }[];
     };
     expect(body.period).toBe(PERIOD);
     expect(body.currency).toBe("COP");
     // The period is unique to this run, so the only row is this run's invoice.
     expect(body.breakdown).toEqual([
-      { country_code: "CO", plan_code: "basic", invoices: 1, total_cents: 34_510_000, credited_cents: 34_510_000, net_cents: 0 },
+      { country_code: "CO", plan_code: "basic", invoices: 1, total_minor: 34_510_000, credited_minor: 34_510_000, net_minor: 0 },
     ]);
-    expect(body.net_cents).toBe(0);
+    expect(body.net_minor).toBe(0);
     const payload = JSON.stringify(body);
     expect(payload).not.toContain(accountId);
   });

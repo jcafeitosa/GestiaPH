@@ -183,6 +183,9 @@ export const financeCopropertiesResponseSchema = z.object({
   coproperties: z.number().int().nonnegative(),
 });
 
+/** Minor units cross JSON as a number when safe, or a decimal string for a bigint above 2^53. */
+const minorUnitsJson = z.union([z.number().int(), z.string().regex(/^\d+$/)]);
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Finance (M60)
 // ---------------------------------------------------------------------------------------------------------------------
@@ -192,9 +195,9 @@ export const invoiceSchema = z.object({
   number: z.string(),
   account_id: uuid,
   period: z.string().regex(PERIOD_RE),
-  subtotal_cents: z.number().int().nonnegative(),
-  tax_cents: z.number().int().nonnegative(),
-  total_cents: z.number().int().nonnegative(),
+  subtotal_minor: minorUnitsJson,
+  tax_minor: minorUnitsJson,
+  total_minor: minorUnitsJson,
   currency: z.string(),
   country_code: z.string(),
   plan_code: z.string(),
@@ -231,13 +234,13 @@ export const creditNoteBodySchema = z.strictObject({
 });
 
 /**
- * 201 with amount_cents for a new credit note. A replay (200, replayed: true) returns only invoice_id,
- * so amount_cents is optional here.
+ * 201 with amount_minor for a new credit note. A replay (200, replayed: true) returns only invoice_id,
+ * so amount_minor is optional here.
  */
 export const creditNoteResponseSchema = z.object({
   credit_note: z.object({
     invoice_id: uuid,
-    amount_cents: z.number().int().nonnegative().optional(),
+    amount_minor: minorUnitsJson.optional(),
   }),
   replayed: z.boolean(),
 });
@@ -250,15 +253,15 @@ export const mrrQuerySchema = z.object({
 export const mrrResponseSchema = z.object({
   period: z.string(),
   currency: z.string(),
-  net_cents: z.number().int(),
+  net_minor: minorUnitsJson,
   breakdown: z.array(
     z.object({
       country_code: z.string(),
       plan_code: z.string(),
       invoices: z.number().int().nonnegative(),
-      total_cents: z.number().int().nonnegative(),
-      credited_cents: z.number().int().nonnegative(),
-      net_cents: z.number().int(),
+      total_minor: minorUnitsJson,
+      credited_minor: minorUnitsJson,
+      net_minor: minorUnitsJson,
     }),
   ),
 });

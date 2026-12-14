@@ -32,7 +32,7 @@ describe("GET approvals response builder (unit; not an HTTP route test)", () => 
       id: "appr-001",
       copropertyId: DEV_COPROPERTY_A,
       title: "Reparar ascensor",
-      amountCop: 100_000,
+      amountMinor: 100_000,
       quorum: "double" as const,
       votes_required: 3,
       votes_cast: 1,

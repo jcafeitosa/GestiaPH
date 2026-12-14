@@ -4,7 +4,7 @@ export const approvalRecordSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
   title: z.string(),
-  amountCop: z.number().nullable(),
+  amountMinor: z.number().nullable(),
   quorum: z.enum(["double", "triple", "plenary"]),
   votes_required: z.number().int().positive(),
   votes_cast: z.number().int().nonnegative(),
