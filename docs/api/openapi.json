@@ -5258,6 +5258,437 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/billing/my-account": {
+      "get": {
+        "operationId": "getV1BillingMy-account",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "units": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "aging_status": {
+                            "type": "string"
+                          },
+                          "allocations": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amount_minor": {
+                                  "type": "string"
+                                },
+                                "charge_id": {
+                                  "type": "string"
+                                },
+                                "created_at": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "charge_id",
+                                "amount_minor",
+                                "kind",
+                                "created_at"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "as_of": {
+                            "type": "string"
+                          },
+                          "balance_minor": {
+                            "type": "string"
+                          },
+                          "charges": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "accrued_interest_minor": {
+                                  "type": "string"
+                                },
+                                "amount_minor": {
+                                  "type": "string"
+                                },
+                                "concept": {
+                                  "type": "string"
+                                },
+                                "due_date": {
+                                  "type": "string"
+                                },
+                                "fund_kind": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "outstanding_minor": {
+                                  "type": "string"
+                                },
+                                "paid_minor": {
+                                  "type": "string"
+                                },
+                                "period": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "period",
+                                "concept",
+                                "fund_kind",
+                                "due_date",
+                                "status",
+                                "amount_minor",
+                                "paid_minor",
+                                "outstanding_minor",
+                                "accrued_interest_minor"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "interest_status": {
+                            "enum": [
+                              "applied",
+                              "sin_regla_certificada"
+                            ],
+                            "type": "string"
+                          },
+                          "unit_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "unit_id",
+                          "as_of",
+                          "balance_minor",
+                          "aging_status",
+                          "interest_status",
+                          "charges",
+                          "allocations"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "units"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read own account statements per unit",
+        "tags": [
+          "finance"
+        ],
+        "x-access": "tenant",
+        "x-roles": [],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/billing/units/{unitId}/statement": {
+      "get": {
+        "operationId": "getV1BillingUnitsByUnitIdStatement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "aging_status": {
+                      "type": "string"
+                    },
+                    "allocations": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount_minor": {
+                            "type": "string"
+                          },
+                          "charge_id": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "charge_id",
+                          "amount_minor",
+                          "kind",
+                          "created_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "balance_minor": {
+                      "type": "string"
+                    },
+                    "charges": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accrued_interest_minor": {
+                            "type": "string"
+                          },
+                          "amount_minor": {
+                            "type": "string"
+                          },
+                          "concept": {
+                            "type": "string"
+                          },
+                          "due_date": {
+                            "type": "string"
+                          },
+                          "fund_kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "outstanding_minor": {
+                            "type": "string"
+                          },
+                          "paid_minor": {
+                            "type": "string"
+                          },
+                          "period": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "period",
+                          "concept",
+                          "fund_kind",
+                          "due_date",
+                          "status",
+                          "amount_minor",
+                          "paid_minor",
+                          "outstanding_minor",
+                          "accrued_interest_minor"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "interest_status": {
+                      "enum": [
+                        "applied",
+                        "sin_regla_certificada"
+                      ],
+                      "type": "string"
+                    },
+                    "unit_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "unit_id",
+                    "as_of",
+                    "balance_minor",
+                    "aging_status",
+                    "interest_status",
+                    "charges",
+                    "allocations"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read account statement of one unit",
+        "tags": [
+          "finance"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario",
+          "admin_ph",
+          "director",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo",
+          "revisor_fiscal",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/calls/recording/consent": {
       "post": {
         "operationId": "postV1CallsRecordingConsent",
@@ -7031,6 +7462,498 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/common-areas/{id}/blackouts": {
+      "get": {
+        "operationId": "getV1Common-areasByIdBlackouts",
+        "parameters": [
+          {
+            "description": "Identifier of the common area.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "area_id": {
+                            "type": "string"
+                          },
+                          "copropertyId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "ends_at": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source": {
+                            "enum": [
+                              "admin",
+                              "work_order"
+                            ],
+                            "type": "string"
+                          },
+                          "starts_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "copropertyId",
+                          "area_id",
+                          "starts_at",
+                          "ends_at",
+                          "reason",
+                          "source"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List the blackout windows of a common area",
+        "tags": [
+          "reservations"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director",
+          "porteria",
+          "staff"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1Common-areasByIdBlackouts",
+        "parameters": [
+          {
+            "description": "Identifier of the common area.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ends_at": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "starts_at": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "starts_at",
+                  "ends_at"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "blackout": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "area_id": {
+                          "type": "string"
+                        },
+                        "copropertyId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "ends_at": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source": {
+                          "enum": [
+                            "admin",
+                            "work_order"
+                          ],
+                          "type": "string"
+                        },
+                        "starts_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "copropertyId",
+                        "area_id",
+                        "starts_at",
+                        "ends_at",
+                        "reason",
+                        "source"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "blackout"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a blackout window for a common area",
+        "tags": [
+          "reservations"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/common-areas/{id}/blackouts/{blackoutId}": {
+      "delete": {
+        "operationId": "deleteV1Common-areasByIdBlackoutsByBlackoutId",
+        "parameters": [
+          {
+            "description": "Identifier of the common area.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifier of the blackout window.",
+            "in": "path",
+            "name": "blackoutId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "removed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "removed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Remove a blackout window from a common area",
+        "tags": [
+          "reservations"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/communications/announcements": {
       "get": {
         "operationId": "getV1CommunicationsAnnouncements",
@@ -7045,6 +7968,12 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "approved_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "audience": {
                             "oneOf": [
                               {
@@ -7145,6 +8074,7 @@
                           "audience",
                           "crisis_category",
                           "justification",
+                          "approved_by",
                           "published_at",
                           "created_at"
                         ],
@@ -7251,6 +8181,18 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "approverId": {
+                    "anyOf": [
+                      {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "audience": {
                     "oneOf": [
                       {
@@ -7367,6 +8309,12 @@
                     "announcement": {
                       "additionalProperties": false,
                       "properties": {
+                        "approved_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "audience": {
                           "oneOf": [
                             {
@@ -7467,6 +8415,7 @@
                         "audience",
                         "crisis_category",
                         "justification",
+                        "approved_by",
                         "published_at",
                         "created_at"
                       ],
@@ -20111,7 +21060,7 @@
                     ],
                     "type": "string"
                   },
-                  "amount_cop": {
+                  "amount_minor": {
                     "anyOf": [
                       {
                         "maximum": 1000000000000,
@@ -20371,7 +21320,7 @@
                                   ],
                                   "type": "object"
                                 },
-                                "amount_cop": {
+                                "amount_minor": {
                                   "anyOf": [
                                     {
                                       "maximum": 9007199254740991,
@@ -20438,7 +21387,7 @@
                                 "act_type",
                                 "subject_type",
                                 "subject_id",
-                                "amount_cop",
+                                "amount_minor",
                                 "rule_outcome",
                                 "rules",
                                 "ai"
@@ -20810,7 +21759,7 @@
                                 ],
                                 "type": "object"
                               },
-                              "amount_cop": {
+                              "amount_minor": {
                                 "anyOf": [
                                   {
                                     "maximum": 9007199254740991,
@@ -20877,7 +21826,7 @@
                               "act_type",
                               "subject_type",
                               "subject_id",
-                              "amount_cop",
+                              "amount_minor",
                               "rule_outcome",
                               "rules",
                               "ai"
@@ -21172,7 +22121,7 @@
                           ],
                           "type": "object"
                         },
-                        "amount_cop": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "maximum": 9007199254740991,
@@ -21239,7 +22188,7 @@
                         "act_type",
                         "subject_type",
                         "subject_id",
-                        "amount_cop",
+                        "amount_minor",
                         "rule_outcome",
                         "rules",
                         "ai"
@@ -21511,7 +22460,7 @@
                           ],
                           "type": "object"
                         },
-                        "amount_cop": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "maximum": 9007199254740991,
@@ -21578,7 +22527,7 @@
                         "act_type",
                         "subject_type",
                         "subject_id",
-                        "amount_cop",
+                        "amount_minor",
                         "rule_outcome",
                         "rules",
                         "ai"
@@ -21881,7 +22830,7 @@
                           ],
                           "type": "object"
                         },
-                        "amount_cop": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "maximum": 9007199254740991,
@@ -21948,7 +22897,7 @@
                         "act_type",
                         "subject_type",
                         "subject_id",
-                        "amount_cop",
+                        "amount_minor",
                         "rule_outcome",
                         "rules",
                         "ai"
@@ -28131,6 +29080,49 @@
     "/v1/governance/approval-requests": {
       "post": {
         "operationId": "postV1GovernanceApproval-requests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "due_at": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "id": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "order": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "owner_person_id": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "subject_id": {
+                    "type": "string"
+                  },
+                  "subject_type": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -28151,6 +29143,24 @@
               }
             },
             "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -28179,6 +29189,24 @@
               }
             },
             "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
@@ -28245,7 +29273,7 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
-                          "amountCop": {
+                          "amountMinor": {
                             "type": [
                               "number",
                               "null"
@@ -28260,28 +29288,29 @@
                             "type": "string"
                           },
                           "mode": {
-                            "anyOf": [
-                              {
-                                "enum": [
-                                  "SINGLE",
-                                  "DUAL",
-                                  "TRIPLE",
-                                  "BOARD_ALL",
-                                  "BOARD_MAJORITY",
-                                  "BOARD_QUORUM"
-                                ],
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
+                            "enum": [
+                              "SINGLE",
+                              "DUAL",
+                              "TRIPLE",
+                              "BOARD_ALL",
+                              "BOARD_MAJORITY",
+                              "BOARD_QUORUM"
+                            ],
+                            "type": "string"
                           },
                           "module_ref": {
                             "enum": [
                               "M36",
                               "M32",
                               "M10"
+                            ],
+                            "type": "string"
+                          },
+                          "order": {
+                            "enum": [
+                              "sequential",
+                              "parallel",
+                              "hybrid"
                             ],
                             "type": "string"
                           },
@@ -28301,6 +29330,18 @@
                             ],
                             "type": "string"
                           },
+                          "subject_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "subject_type": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "title": {
                             "type": "string"
                           },
@@ -28319,13 +29360,16 @@
                           "id",
                           "copropertyId",
                           "title",
-                          "amountCop",
+                          "amountMinor",
                           "quorum",
                           "votes_required",
                           "votes_cast",
                           "status",
                           "module_ref",
-                          "mode"
+                          "mode",
+                          "order",
+                          "subject_type",
+                          "subject_id"
                         ],
                         "type": "object"
                       },
@@ -28422,6 +29466,80 @@
       },
       "post": {
         "operationId": "postV1GovernanceApprovals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "amount_minor": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "module_ref": {
+                    "enum": [
+                      "M36",
+                      "M32",
+                      "M10"
+                    ],
+                    "type": "string"
+                  },
+                  "order": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "quorum": {
+                    "enum": [
+                      "double",
+                      "triple",
+                      "plenary"
+                    ],
+                    "type": "string"
+                  },
+                  "subject_id": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "subject_type": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "votes_required": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -28432,7 +29550,7 @@
                     "approval": {
                       "additionalProperties": false,
                       "properties": {
-                        "amountCop": {
+                        "amountMinor": {
                           "type": [
                             "number",
                             "null"
@@ -28447,28 +29565,29 @@
                           "type": "string"
                         },
                         "mode": {
-                          "anyOf": [
-                            {
-                              "enum": [
-                                "SINGLE",
-                                "DUAL",
-                                "TRIPLE",
-                                "BOARD_ALL",
-                                "BOARD_MAJORITY",
-                                "BOARD_QUORUM"
-                              ],
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
+                          "enum": [
+                            "SINGLE",
+                            "DUAL",
+                            "TRIPLE",
+                            "BOARD_ALL",
+                            "BOARD_MAJORITY",
+                            "BOARD_QUORUM"
+                          ],
+                          "type": "string"
                         },
                         "module_ref": {
                           "enum": [
                             "M36",
                             "M32",
                             "M10"
+                          ],
+                          "type": "string"
+                        },
+                        "order": {
+                          "enum": [
+                            "sequential",
+                            "parallel",
+                            "hybrid"
                           ],
                           "type": "string"
                         },
@@ -28488,6 +29607,18 @@
                           ],
                           "type": "string"
                         },
+                        "subject_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "subject_type": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "title": {
                           "type": "string"
                         },
@@ -28506,13 +29637,16 @@
                         "id",
                         "copropertyId",
                         "title",
-                        "amountCop",
+                        "amountMinor",
                         "quorum",
                         "votes_required",
                         "votes_cast",
                         "status",
                         "module_ref",
-                        "mode"
+                        "mode",
+                        "order",
+                        "subject_type",
+                        "subject_id"
                       ],
                       "type": "object"
                     }
@@ -28525,6 +29659,24 @@
               }
             },
             "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -28553,6 +29705,24 @@
               }
             },
             "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
@@ -28620,6 +29790,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "vote": {
+                    "enum": [
+                      "approve",
+                      "reject",
+                      "abstain"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -28630,7 +29820,7 @@
                     "approval": {
                       "additionalProperties": false,
                       "properties": {
-                        "amountCop": {
+                        "amountMinor": {
                           "type": [
                             "number",
                             "null"
@@ -28645,28 +29835,29 @@
                           "type": "string"
                         },
                         "mode": {
-                          "anyOf": [
-                            {
-                              "enum": [
-                                "SINGLE",
-                                "DUAL",
-                                "TRIPLE",
-                                "BOARD_ALL",
-                                "BOARD_MAJORITY",
-                                "BOARD_QUORUM"
-                              ],
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
+                          "enum": [
+                            "SINGLE",
+                            "DUAL",
+                            "TRIPLE",
+                            "BOARD_ALL",
+                            "BOARD_MAJORITY",
+                            "BOARD_QUORUM"
+                          ],
+                          "type": "string"
                         },
                         "module_ref": {
                           "enum": [
                             "M36",
                             "M32",
                             "M10"
+                          ],
+                          "type": "string"
+                        },
+                        "order": {
+                          "enum": [
+                            "sequential",
+                            "parallel",
+                            "hybrid"
                           ],
                           "type": "string"
                         },
@@ -28686,6 +29877,18 @@
                           ],
                           "type": "string"
                         },
+                        "subject_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "subject_type": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "title": {
                           "type": "string"
                         },
@@ -28704,13 +29907,16 @@
                         "id",
                         "copropertyId",
                         "title",
-                        "amountCop",
+                        "amountMinor",
                         "quorum",
                         "votes_required",
                         "votes_cast",
                         "status",
                         "module_ref",
-                        "mode"
+                        "mode",
+                        "order",
+                        "subject_type",
+                        "subject_id"
                       ],
                       "type": "object"
                     }
@@ -28723,6 +29929,24 @@
               }
             },
             "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -28751,6 +29975,24 @@
               }
             },
             "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
@@ -39177,6 +40419,180 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/onboarding/admin-invitation/accept": {
+      "post": {
+        "operationId": "postV1OnboardingAdmin-invitationAccept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dpa_version": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "terms_version": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "token": {
+                    "maxLength": 200,
+                    "minLength": 20,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token",
+                  "terms_version",
+                  "dpa_version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accepted": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "account_id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "dpa_version": {
+                      "type": "string"
+                    },
+                    "terms_version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "accepted",
+                    "account_id",
+                    "terms_version",
+                    "dpa_version"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Accept the administrator invitation with terms and DPA versions",
+        "tags": [
+          "platform-onboarding"
+        ],
+        "x-access": "session",
+        "x-roles": []
+      }
+    },
     "/v1/onboarding/imports": {
       "post": {
         "operationId": "postV1OnboardingImports",
@@ -44916,7 +46332,7 @@
               "schema": {
                 "additionalProperties": {},
                 "properties": {
-                  "amountInCents": {
+                  "amountMinor": {
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991,
                     "type": "integer"
@@ -44953,7 +46369,7 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "amountInCents": {
+                    "amountMinor": {
                       "exclusiveMinimum": 0,
                       "maximum": 9007199254740991,
                       "type": "integer"
@@ -44982,7 +46398,7 @@
                   },
                   "required": [
                     "reference",
-                    "amountInCents",
+                    "amountMinor",
                     "currency",
                     "environment",
                     "publicKey",
@@ -47287,10 +48703,18 @@
                     "credit_note": {
                       "additionalProperties": false,
                       "properties": {
-                        "amount_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "amount_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         },
                         "invoice_id": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -47495,20 +48919,44 @@
                           "plan_code": {
                             "type": "string"
                           },
-                          "subtotal_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "subtotal_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
-                          "tax_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "tax_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
-                          "total_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "total_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -47516,9 +48964,9 @@
                           "number",
                           "account_id",
                           "period",
-                          "subtotal_cents",
-                          "tax_cents",
-                          "total_cents",
+                          "subtotal_minor",
+                          "tax_minor",
+                          "total_minor",
                           "currency",
                           "country_code",
                           "plan_code",
@@ -47709,20 +49157,44 @@
                         "plan_code": {
                           "type": "string"
                         },
-                        "subtotal_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "subtotal_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         },
-                        "tax_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "tax_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         },
-                        "total_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "total_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -47730,9 +49202,9 @@
                         "number",
                         "account_id",
                         "period",
-                        "subtotal_cents",
-                        "tax_cents",
-                        "total_cents",
+                        "subtotal_minor",
+                        "tax_minor",
+                        "total_minor",
                         "currency",
                         "country_code",
                         "plan_code",
@@ -47889,37 +49361,61 @@
                           "country_code": {
                             "type": "string"
                           },
-                          "credited_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "credited_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "invoices": {
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
                           },
-                          "net_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": -9007199254740991,
-                            "type": "integer"
+                          "net_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "plan_code": {
                             "type": "string"
                           },
-                          "total_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "total_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           }
                         },
                         "required": [
                           "country_code",
                           "plan_code",
                           "invoices",
-                          "total_cents",
-                          "credited_cents",
-                          "net_cents"
+                          "total_minor",
+                          "credited_minor",
+                          "net_minor"
                         ],
                         "type": "object"
                       },
@@ -47928,10 +49424,18 @@
                     "currency": {
                       "type": "string"
                     },
-                    "net_cents": {
-                      "maximum": 9007199254740991,
-                      "minimum": -9007199254740991,
-                      "type": "integer"
+                    "net_minor": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "pattern": "^\\d+$",
+                          "type": "string"
+                        }
+                      ]
                     },
                     "period": {
                       "type": "string"
@@ -47940,7 +49444,7 @@
                   "required": [
                     "period",
                     "currency",
-                    "net_cents",
+                    "net_minor",
                     "breakdown"
                   ],
                   "type": "object"
@@ -48255,6 +49759,37 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "administrator_acceptance": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accepted_at": {
+                              "type": "string"
+                            },
+                            "accepted_by_user_id": {
+                              "type": "string"
+                            },
+                            "dpa_version": {
+                              "type": "string"
+                            },
+                            "terms_version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "terms_version",
+                            "dpa_version",
+                            "accepted_by_user_id",
+                            "accepted_at"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "checklist": {
                       "items": {
                         "additionalProperties": false,
@@ -49751,6 +51286,398 @@
         ]
       }
     },
+    "/v1/platform/sac/queue": {
+      "get": {
+        "operationId": "getV1PlatformSacQueue",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assignee_user_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "coproperty_id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "first_response_due_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "opened_at": {
+                            "type": "string"
+                          },
+                          "pii": {
+                            "enum": [
+                              "masked",
+                              "full"
+                            ],
+                            "type": "string"
+                          },
+                          "priority": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "P0",
+                                  "P1",
+                                  "P2",
+                                  "P3"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "requester_user_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "resolution_due_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "enum": [
+                              "nuevo",
+                              "en_proceso",
+                              "pendiente_cliente",
+                              "escalado",
+                              "resuelto",
+                              "cerrado"
+                            ],
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "tier": {
+                            "const": "L0",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "coproperty_id",
+                          "tier",
+                          "status",
+                          "priority",
+                          "subject",
+                          "requester_user_id",
+                          "assignee_user_id",
+                          "opened_at",
+                          "first_response_due_at",
+                          "resolution_due_at",
+                          "pii"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "tier": {
+                      "const": "L0",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tier",
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "L0 SAC queue of a client inside an active support session (PII masked unless break-glass)",
+        "tags": [
+          "sac"
+        ],
+        "x-access": "platform",
+        "x-roles": [
+          "platform_operator",
+          "platform_support"
+        ]
+      }
+    },
+    "/v1/platform/sac/tickets/{id}": {
+      "get": {
+        "operationId": "getV1PlatformSacTicketsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ticket": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "assignee_user_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "coproperty_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "first_response_due_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "opened_at": {
+                          "type": "string"
+                        },
+                        "pii": {
+                          "enum": [
+                            "masked",
+                            "full"
+                          ],
+                          "type": "string"
+                        },
+                        "priority": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "P0",
+                                "P1",
+                                "P2",
+                                "P3"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "requester_user_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "resolution_due_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "nuevo",
+                            "en_proceso",
+                            "pendiente_cliente",
+                            "escalado",
+                            "resuelto",
+                            "cerrado"
+                          ],
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "tier": {
+                          "const": "L0",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "coproperty_id",
+                        "tier",
+                        "status",
+                        "priority",
+                        "subject",
+                        "requester_user_id",
+                        "assignee_user_id",
+                        "opened_at",
+                        "first_response_due_at",
+                        "resolution_due_at",
+                        "pii"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "ticket"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Read one L0 SAC ticket inside an active support session",
+        "tags": [
+          "sac"
+        ],
+        "x-access": "platform",
+        "x-roles": [
+          "platform_operator",
+          "platform_support"
+        ]
+      }
+    },
     "/v1/platform/sales/leads": {
       "post": {
         "operationId": "postV1PlatformSalesLeads",
@@ -50209,7 +52136,7 @@
                               "null"
                             ]
                           },
-                          "amount_cents": {
+                          "amount_minor": {
                             "anyOf": [
                               {
                                 "pattern": "^\\d+$",
@@ -50267,7 +52194,7 @@
                           "version",
                           "status",
                           "plan_code",
-                          "amount_cents",
+                          "amount_minor",
                           "sent_at",
                           "accepted_at",
                           "created_at"
@@ -50375,7 +52302,7 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "amount_cents": {
+                  "amount_minor": {
                     "anyOf": [
                       {
                         "maximum": 1000000000000,
@@ -50420,7 +52347,7 @@
                             "null"
                           ]
                         },
-                        "amount_cents": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "pattern": "^\\d+$",
@@ -50478,7 +52405,7 @@
                         "version",
                         "status",
                         "plan_code",
-                        "amount_cents",
+                        "amount_minor",
                         "sent_at",
                         "accepted_at",
                         "created_at"
@@ -51286,7 +53213,7 @@
                             "null"
                           ]
                         },
-                        "amount_cents": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "pattern": "^\\d+$",
@@ -51344,7 +53271,7 @@
                         "version",
                         "status",
                         "plan_code",
-                        "amount_cents",
+                        "amount_minor",
                         "sent_at",
                         "accepted_at",
                         "created_at"
@@ -51475,6 +53402,9 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "break_glass": {
+                    "type": "boolean"
+                  },
                   "coproperty_id": {
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                     "type": "string"
@@ -51505,6 +53435,9 @@
                     "support_session": {
                       "additionalProperties": false,
                       "properties": {
+                        "break_glass": {
+                          "type": "boolean"
+                        },
                         "coproperty_id": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                           "type": "string"
@@ -51545,6 +53478,7 @@
                         "country_code",
                         "reason",
                         "expires_at",
+                        "break_glass",
                         "operator"
                       ],
                       "type": "object"
@@ -51691,6 +53625,9 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "break_glass": {
+                            "type": "boolean"
+                          },
                           "coproperty_id": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                             "type": "string"
@@ -51718,7 +53655,8 @@
                           "coproperty_id",
                           "reason",
                           "started_at",
-                          "expires_at"
+                          "expires_at",
+                          "break_glass"
                         ],
                         "type": "object"
                       },
@@ -56444,6 +58382,8 @@
                             "type": "string"
                           },
                           "unit_id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                             "type": "string"
                           }
                         },
@@ -56577,7 +58517,8 @@
                     "type": "string"
                   },
                   "unit_id": {
-                    "minLength": 1,
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "type": "string"
                   }
                 },
@@ -56636,6 +58577,8 @@
                           "type": "string"
                         },
                         "unit_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                           "type": "string"
                         }
                       },
@@ -56820,6 +58763,8 @@
                             "type": "string"
                           },
                           "unit_id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                             "type": "string"
                           }
                         },
@@ -56922,6 +58867,112 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/reservations/reminders": {
+      "post": {
+        "operationId": "postV1ReservationsReminders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "emitted": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "reservationIds": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "emitted",
+                    "reservationIds"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Emit due reservation reminders for the caller's coproperty (scheduler entry point)",
+        "tags": [
+          "reservations"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/reservations/{id}/approve": {
       "post": {
         "operationId": "postV1ReservationsByIdApprove",
@@ -56978,6 +59029,8 @@
                           "type": "string"
                         },
                         "unit_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                           "type": "string"
                         }
                       },
@@ -57133,6 +59186,8 @@
                           "type": "string"
                         },
                         "unit_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                           "type": "string"
                         }
                       },
@@ -57290,6 +59345,8 @@
                           "type": "string"
                         },
                         "unit_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                           "type": "string"
                         }
                       },
@@ -59956,6 +62013,7 @@
                                 "platform_finance",
                                 "platform_compliance",
                                 "platform_sales",
+                                "support_break_glass",
                                 "director",
                                 "admin_ph",
                                 "accountant",
@@ -60002,7 +62060,8 @@
                           "platform_support",
                           "platform_finance",
                           "platform_compliance",
-                          "platform_sales"
+                          "platform_sales",
+                          "support_break_glass"
                         ],
                         "type": "string"
                       },
@@ -61006,6 +63065,7 @@
                           "platform_finance",
                           "platform_compliance",
                           "platform_sales",
+                          "support_break_glass",
                           "director",
                           "admin_ph",
                           "accountant",

@@ -104,6 +104,8 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "PUT /v1/intranet/events/:id/rsvp": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/intranet/events/:id/ics": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/agents/mcp": { checks: ["401"], reason: DB_BEFORE_AUTH },
+  "GET /v1/billing/my-account": { checks: ["401"], reason: DB_BEFORE_AUTH },
+  "GET /v1/billing/units/:unitId/statement": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/convivencia/cases": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/convivencia/cases/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/convivencia/cases/:id/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },

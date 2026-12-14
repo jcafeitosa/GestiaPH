@@ -518,6 +518,23 @@ const accountStatementResponseSchema = z.object({
   })),
 });
 
+/** GET /v1/billing/my-account: one statement per unit of the caller (handleMyAccount returns { units }). */
+const myAccountResponseSchema = z.object({ units: z.array(accountStatementResponseSchema) });
+
+/**
+ * GET /v1/billing/units/:unitId/statement readers: the residente/copropietario of that unit, or a
+ * staff reader per staffCanRead in modules/cartera/handlers.ts — council shell, fiscal oversight
+ * (revisor_fiscal, accountant), admin_ph and director.
+ */
+const UNIT_STATEMENT_READ_ROLES = [
+  Role.RESIDENTE,
+  Role.COPROPIETARIO,
+  Role.ADMIN_PH,
+  Role.DIRECTOR,
+  ...COUNCIL_SHELL_ROLES,
+  ...FISCAL_OVERSIGHT_ROLES,
+] as const;
+
 /** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
 const VENDOR_TOKEN_PARAM = {
   name: "X-Vendor-Token",
@@ -2607,16 +2624,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
 
   "GET /v1/billing/my-account": {
     access: "tenant",
-    tag: "platform-finance",
-    summary: "Read resident account statement per unit",
-    roles: [Role.RESIDENTE, Role.ADMIN_PH, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
-    response: accountStatementResponseSchema,
+    tag: "finance",
+    summary: "Read own account statements per unit",
+    response: myAccountResponseSchema,
   },
   "GET /v1/billing/units/:unitId/statement": {
     access: "tenant",
-    tag: "platform-finance",
-    summary: "Read resident account statement per unit",
-    roles: [Role.RESIDENTE, Role.ADMIN_PH, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    tag: "finance",
+    summary: "Read account statement of one unit",
+    roles: UNIT_STATEMENT_READ_ROLES,
     response: accountStatementResponseSchema,
   },
 
