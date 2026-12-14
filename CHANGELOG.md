@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+
+### Features
+
+* **operations:** convivencia due-process persistence (port of [#232](https://github.com/jcafeitosa/GestiaPH/issues/232)) ([#820](https://github.com/jcafeitosa/GestiaPH/issues/820)) ([48d3d42](https://github.com/jcafeitosa/GestiaPH/commit/48d3d429a7360e4771fb2aea3591b05b9a47108c))
+* **operations:** SAC tiers, SLA and ticket policy (port of [#233](https://github.com/jcafeitosa/GestiaPH/issues/233)) ([#821](https://github.com/jcafeitosa/GestiaPH/issues/821)) ([6d1e471](https://github.com/jcafeitosa/GestiaPH/commit/6d1e471c0bf08c3abef2373e3eebc8c54f53798b))
+* **pqrs:** assign/answer/escalate with append-only history (port of [#231](https://github.com/jcafeitosa/GestiaPH/issues/231)) ([#818](https://github.com/jcafeitosa/GestiaPH/issues/818)) ([d49e574](https://github.com/jcafeitosa/GestiaPH/commit/d49e574176cbc4cb55537cbe005dc4d3cdff2032))
+* **web:** LiveKit ingress/SIP compose services and nginx CSP template ([#142](https://github.com/jcafeitosa/GestiaPH/issues/142)) ([#142](https://github.com/jcafeitosa/GestiaPH/issues/142)) ([516a0bb](https://github.com/jcafeitosa/GestiaPH/commit/516a0bbdbf9c4402bd09c228ed21913b15cf01ee))
+
+
+### Bug Fixes
+
+* **web:** merge duplicate /proveedor/ nginx location ([#816](https://github.com/jcafeitosa/GestiaPH/issues/816)) ([ad7870f](https://github.com/jcafeitosa/GestiaPH/commit/ad7870f4df633f319d66191a0e39016c2b8eccab))
+
 ## [0.6.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.5.0...v0.6.0) (2026-12-14)
 
 
