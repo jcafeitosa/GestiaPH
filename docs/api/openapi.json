@@ -14481,6 +14481,2784 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/fiscal/emisores/{emisorId}/fila": {
+      "get": {
+        "operationId": "getV1FiscalEmisoresByEmisorIdFila",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emisorId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "enum": [
+                "a_emitir",
+                "contingencia",
+                "registrada",
+                "faturada",
+                "cancelada"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "anuladas": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "consecutive": {
+                                  "type": "string"
+                                },
+                                "prefix": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "prefix",
+                                "consecutive",
+                                "reason"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "issuerNit": {
+                            "type": "string"
+                          },
+                          "preInvoice": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "customerDocNumber": {
+                                "type": "string"
+                              },
+                              "customerDocType": {
+                                "type": "string"
+                              },
+                              "customerName": {
+                                "type": "string"
+                              },
+                              "documentType": {
+                                "enum": [
+                                  "factura",
+                                  "nota_credito",
+                                  "nota_debito"
+                                ],
+                                "type": "string"
+                              },
+                              "issueDate": {
+                                "type": "string"
+                              },
+                              "issuerName": {
+                                "type": "string"
+                              },
+                              "issuerNit": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "baseMinor": {
+                                      "pattern": "^\\d+$",
+                                      "type": "string"
+                                    },
+                                    "description": {
+                                      "type": "string"
+                                    },
+                                    "quantity": {
+                                      "type": "number"
+                                    },
+                                    "taxMinor": {
+                                      "pattern": "^\\d+$",
+                                      "type": "string"
+                                    },
+                                    "taxRateBps": {
+                                      "type": "number"
+                                    },
+                                    "unitCode": {
+                                      "type": "string"
+                                    },
+                                    "unitPriceMinor": {
+                                      "pattern": "^\\d+$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "description",
+                                    "quantity",
+                                    "unitCode",
+                                    "unitPriceMinor",
+                                    "baseMinor",
+                                    "taxRateBps",
+                                    "taxMinor"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "paymentMeans": {
+                                "type": "string"
+                              },
+                              "portalChecklist": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "provider": {
+                                "enum": [
+                                  "manual-dian"
+                                ],
+                                "type": "string"
+                              },
+                              "referencedDocument": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "consecutive": {
+                                        "pattern": "^\\d+$",
+                                        "type": "string"
+                                      },
+                                      "cufe": {
+                                        "pattern": "^[0-9a-f]{96}$",
+                                        "type": "string"
+                                      },
+                                      "issuedOn": {
+                                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                        "type": "string"
+                                      },
+                                      "prefix": {
+                                        "pattern": "^[A-Z0-9]{1,4}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "prefix",
+                                      "consecutive",
+                                      "cufe",
+                                      "issuedOn"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "subtotalMinor": {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              },
+                              "taxMinor": {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              },
+                              "totalMinor": {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "provider",
+                              "documentType",
+                              "issuerNit",
+                              "issuerName",
+                              "customerDocType",
+                              "customerDocNumber",
+                              "customerName",
+                              "currency",
+                              "issueDate",
+                              "paymentMeans",
+                              "referencedDocument",
+                              "lines",
+                              "subtotalMinor",
+                              "taxMinor",
+                              "totalMinor",
+                              "portalChecklist"
+                            ],
+                            "type": "object"
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "record": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "consecutive": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "contingency": {
+                                    "type": "boolean"
+                                  },
+                                  "contingencyReference": {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "consecutive": {
+                                            "pattern": "^\\d+$",
+                                            "type": "string"
+                                          },
+                                          "cufe": {
+                                            "pattern": "^[0-9a-f]{96}$",
+                                            "type": "string"
+                                          },
+                                          "issuedOn": {
+                                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                            "type": "string"
+                                          },
+                                          "prefix": {
+                                            "pattern": "^[A-Z0-9]{1,4}$",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "prefix",
+                                          "consecutive",
+                                          "issuedOn",
+                                          "cufe"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "cufe": {
+                                    "pattern": "^[0-9a-f]{96}$",
+                                    "type": "string"
+                                  },
+                                  "issuedOn": {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                    "type": "string"
+                                  },
+                                  "operatorUserId": {
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                    "type": "string"
+                                  },
+                                  "pdfSha256": {
+                                    "pattern": "^[0-9a-f]{64}$",
+                                    "type": "string"
+                                  },
+                                  "prefix": {
+                                    "pattern": "^[A-Z0-9]{1,4}$",
+                                    "type": "string"
+                                  },
+                                  "xmlSha256": {
+                                    "pattern": "^[0-9a-f]{64}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "prefix",
+                                  "consecutive",
+                                  "cufe",
+                                  "xmlSha256",
+                                  "pdfSha256",
+                                  "issuedOn",
+                                  "operatorUserId",
+                                  "contingency",
+                                  "contingencyReference"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "a_emitir",
+                              "contingencia",
+                              "registrada",
+                              "faturada",
+                              "cancelada"
+                            ],
+                            "type": "string"
+                          },
+                          "tenantId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tenantId",
+                          "issuerNit",
+                          "state",
+                          "preInvoice",
+                          "record",
+                          "reason",
+                          "anuladas"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List emission queue items with pre-invoices and portal checklists, optionally filtered by state",
+        "tags": [
+          "fiscal"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "accountant",
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1FiscalEmisoresByEmisorIdFila",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emisorId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "currency": {
+                    "pattern": "^[A-Z]{3}$",
+                    "type": "string"
+                  },
+                  "customerDocNumber": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "customerDocType": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "customerName": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "enum": [
+                      "factura",
+                      "nota_credito",
+                      "nota_debito"
+                    ],
+                    "type": "string"
+                  },
+                  "issueDate": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": "string"
+                  },
+                  "issuerName": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "issuerNit": {
+                    "pattern": "^\\d{6,12}$",
+                    "type": "string"
+                  },
+                  "lines": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "description": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "taxRateBps": {
+                          "maximum": 10000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "unitCode": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "unitPriceMinor": {
+                          "anyOf": [
+                            {
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^[1-9]\\d{0,30}$",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "quantity",
+                        "unitCode",
+                        "unitPriceMinor",
+                        "taxRateBps"
+                      ],
+                      "type": "object"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "paymentMeans": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "referencedDocument": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "consecutive": {
+                            "pattern": "^\\d+$",
+                            "type": "string"
+                          },
+                          "cufe": {
+                            "pattern": "^[0-9a-f]{96}$",
+                            "type": "string"
+                          },
+                          "issuedOn": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "type": "string"
+                          },
+                          "prefix": {
+                            "pattern": "^[A-Z0-9]{1,4}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "prefix",
+                          "consecutive",
+                          "cufe",
+                          "issuedOn"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "documentType",
+                  "issuerNit",
+                  "issuerName",
+                  "customerDocType",
+                  "customerDocNumber",
+                  "customerName",
+                  "currency",
+                  "issueDate",
+                  "paymentMeans",
+                  "referencedDocument",
+                  "lines"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "item": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "anuladas": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "consecutive": {
+                                "type": "string"
+                              },
+                              "prefix": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "prefix",
+                              "consecutive",
+                              "reason"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "issuerNit": {
+                          "type": "string"
+                        },
+                        "preInvoice": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "customerDocNumber": {
+                              "type": "string"
+                            },
+                            "customerDocType": {
+                              "type": "string"
+                            },
+                            "customerName": {
+                              "type": "string"
+                            },
+                            "documentType": {
+                              "enum": [
+                                "factura",
+                                "nota_credito",
+                                "nota_debito"
+                              ],
+                              "type": "string"
+                            },
+                            "issueDate": {
+                              "type": "string"
+                            },
+                            "issuerName": {
+                              "type": "string"
+                            },
+                            "issuerNit": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "baseMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "number"
+                                  },
+                                  "taxMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "taxRateBps": {
+                                    "type": "number"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  },
+                                  "unitPriceMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "description",
+                                  "quantity",
+                                  "unitCode",
+                                  "unitPriceMinor",
+                                  "baseMinor",
+                                  "taxRateBps",
+                                  "taxMinor"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "paymentMeans": {
+                              "type": "string"
+                            },
+                            "portalChecklist": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "provider": {
+                              "enum": [
+                                "manual-dian"
+                              ],
+                              "type": "string"
+                            },
+                            "referencedDocument": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "consecutive": {
+                                      "pattern": "^\\d+$",
+                                      "type": "string"
+                                    },
+                                    "cufe": {
+                                      "pattern": "^[0-9a-f]{96}$",
+                                      "type": "string"
+                                    },
+                                    "issuedOn": {
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                      "type": "string"
+                                    },
+                                    "prefix": {
+                                      "pattern": "^[A-Z0-9]{1,4}$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "prefix",
+                                    "consecutive",
+                                    "cufe",
+                                    "issuedOn"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "subtotalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "taxMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "totalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "provider",
+                            "documentType",
+                            "issuerNit",
+                            "issuerName",
+                            "customerDocType",
+                            "customerDocNumber",
+                            "customerName",
+                            "currency",
+                            "issueDate",
+                            "paymentMeans",
+                            "referencedDocument",
+                            "lines",
+                            "subtotalMinor",
+                            "taxMinor",
+                            "totalMinor",
+                            "portalChecklist"
+                          ],
+                          "type": "object"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "record": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "consecutive": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                },
+                                "contingency": {
+                                  "type": "boolean"
+                                },
+                                "contingencyReference": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "consecutive": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "cufe": {
+                                          "pattern": "^[0-9a-f]{96}$",
+                                          "type": "string"
+                                        },
+                                        "issuedOn": {
+                                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                          "type": "string"
+                                        },
+                                        "prefix": {
+                                          "pattern": "^[A-Z0-9]{1,4}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "prefix",
+                                        "consecutive",
+                                        "issuedOn",
+                                        "cufe"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "cufe": {
+                                  "pattern": "^[0-9a-f]{96}$",
+                                  "type": "string"
+                                },
+                                "issuedOn": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                  "type": "string"
+                                },
+                                "operatorUserId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "pdfSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "prefix": {
+                                  "pattern": "^[A-Z0-9]{1,4}$",
+                                  "type": "string"
+                                },
+                                "xmlSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "prefix",
+                                "consecutive",
+                                "cufe",
+                                "xmlSha256",
+                                "pdfSha256",
+                                "issuedOn",
+                                "operatorUserId",
+                                "contingency",
+                                "contingencyReference"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "a_emitir",
+                            "contingencia",
+                            "registrada",
+                            "faturada",
+                            "cancelada"
+                          ],
+                          "type": "string"
+                        },
+                        "tenantId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tenantId",
+                        "issuerNit",
+                        "state",
+                        "preInvoice",
+                        "record",
+                        "reason",
+                        "anuladas"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a pre-invoice queue item for manual DIAN entry",
+        "tags": [
+          "fiscal"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "accountant",
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/fiscal/emisores/{emisorId}/fila/{itemId}/event": {
+      "post": {
+        "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdEvent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emisorId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "properties": {
+                      "record": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "consecutive": {
+                            "pattern": "^\\d+$",
+                            "type": "string"
+                          },
+                          "contingency": {
+                            "type": "boolean"
+                          },
+                          "contingencyReference": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "consecutive": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "cufe": {
+                                    "pattern": "^[0-9a-f]{96}$",
+                                    "type": "string"
+                                  },
+                                  "issuedOn": {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                    "type": "string"
+                                  },
+                                  "prefix": {
+                                    "pattern": "^[A-Z0-9]{1,4}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "prefix",
+                                  "consecutive",
+                                  "issuedOn",
+                                  "cufe"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "cufe": {
+                            "pattern": "^[0-9a-f]{96}$",
+                            "type": "string"
+                          },
+                          "issuedOn": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "type": "string"
+                          },
+                          "operatorUserId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "pdfSha256": {
+                            "pattern": "^[0-9a-f]{64}$",
+                            "type": "string"
+                          },
+                          "prefix": {
+                            "pattern": "^[A-Z0-9]{1,4}$",
+                            "type": "string"
+                          },
+                          "xmlSha256": {
+                            "pattern": "^[0-9a-f]{64}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "prefix",
+                          "consecutive",
+                          "cufe",
+                          "xmlSha256",
+                          "pdfSha256",
+                          "issuedOn",
+                          "operatorUserId",
+                          "contingency",
+                          "contingencyReference"
+                        ],
+                        "type": "object"
+                      },
+                      "type": {
+                        "const": "register",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "record"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "reason": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "contingency",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "reason": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "reject",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "fiscalFlagOn": {
+                        "type": "boolean"
+                      },
+                      "habilitated": {
+                        "type": "boolean"
+                      },
+                      "type": {
+                        "const": "bill",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "fiscalFlagOn",
+                      "habilitated"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "type": {
+                        "const": "cancel",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "item": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "anuladas": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "consecutive": {
+                                "type": "string"
+                              },
+                              "prefix": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "prefix",
+                              "consecutive",
+                              "reason"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "issuerNit": {
+                          "type": "string"
+                        },
+                        "preInvoice": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "customerDocNumber": {
+                              "type": "string"
+                            },
+                            "customerDocType": {
+                              "type": "string"
+                            },
+                            "customerName": {
+                              "type": "string"
+                            },
+                            "documentType": {
+                              "enum": [
+                                "factura",
+                                "nota_credito",
+                                "nota_debito"
+                              ],
+                              "type": "string"
+                            },
+                            "issueDate": {
+                              "type": "string"
+                            },
+                            "issuerName": {
+                              "type": "string"
+                            },
+                            "issuerNit": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "baseMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "number"
+                                  },
+                                  "taxMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "taxRateBps": {
+                                    "type": "number"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  },
+                                  "unitPriceMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "description",
+                                  "quantity",
+                                  "unitCode",
+                                  "unitPriceMinor",
+                                  "baseMinor",
+                                  "taxRateBps",
+                                  "taxMinor"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "paymentMeans": {
+                              "type": "string"
+                            },
+                            "portalChecklist": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "provider": {
+                              "enum": [
+                                "manual-dian"
+                              ],
+                              "type": "string"
+                            },
+                            "referencedDocument": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "consecutive": {
+                                      "pattern": "^\\d+$",
+                                      "type": "string"
+                                    },
+                                    "cufe": {
+                                      "pattern": "^[0-9a-f]{96}$",
+                                      "type": "string"
+                                    },
+                                    "issuedOn": {
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                      "type": "string"
+                                    },
+                                    "prefix": {
+                                      "pattern": "^[A-Z0-9]{1,4}$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "prefix",
+                                    "consecutive",
+                                    "cufe",
+                                    "issuedOn"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "subtotalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "taxMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "totalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "provider",
+                            "documentType",
+                            "issuerNit",
+                            "issuerName",
+                            "customerDocType",
+                            "customerDocNumber",
+                            "customerName",
+                            "currency",
+                            "issueDate",
+                            "paymentMeans",
+                            "referencedDocument",
+                            "lines",
+                            "subtotalMinor",
+                            "taxMinor",
+                            "totalMinor",
+                            "portalChecklist"
+                          ],
+                          "type": "object"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "record": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "consecutive": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                },
+                                "contingency": {
+                                  "type": "boolean"
+                                },
+                                "contingencyReference": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "consecutive": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "cufe": {
+                                          "pattern": "^[0-9a-f]{96}$",
+                                          "type": "string"
+                                        },
+                                        "issuedOn": {
+                                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                          "type": "string"
+                                        },
+                                        "prefix": {
+                                          "pattern": "^[A-Z0-9]{1,4}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "prefix",
+                                        "consecutive",
+                                        "issuedOn",
+                                        "cufe"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "cufe": {
+                                  "pattern": "^[0-9a-f]{96}$",
+                                  "type": "string"
+                                },
+                                "issuedOn": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                  "type": "string"
+                                },
+                                "operatorUserId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "pdfSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "prefix": {
+                                  "pattern": "^[A-Z0-9]{1,4}$",
+                                  "type": "string"
+                                },
+                                "xmlSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "prefix",
+                                "consecutive",
+                                "cufe",
+                                "xmlSha256",
+                                "pdfSha256",
+                                "issuedOn",
+                                "operatorUserId",
+                                "contingency",
+                                "contingencyReference"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "a_emitir",
+                            "contingencia",
+                            "registrada",
+                            "faturada",
+                            "cancelada"
+                          ],
+                          "type": "string"
+                        },
+                        "tenantId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tenantId",
+                        "issuerNit",
+                        "state",
+                        "preInvoice",
+                        "record",
+                        "reason",
+                        "anuladas"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Apply a queue event: contingency, reject (DIAN rejection), or cancel",
+        "tags": [
+          "fiscal"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "accountant",
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/fiscal/emisores/{emisorId}/fila/{itemId}/faturar": {
+      "post": {
+        "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdFaturar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emisorId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "fiscalFlagOn": {
+                    "type": "boolean"
+                  },
+                  "habilitated": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "fiscalFlagOn",
+                  "habilitated"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "item": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "anuladas": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "consecutive": {
+                                "type": "string"
+                              },
+                              "prefix": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "prefix",
+                              "consecutive",
+                              "reason"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "issuerNit": {
+                          "type": "string"
+                        },
+                        "preInvoice": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "customerDocNumber": {
+                              "type": "string"
+                            },
+                            "customerDocType": {
+                              "type": "string"
+                            },
+                            "customerName": {
+                              "type": "string"
+                            },
+                            "documentType": {
+                              "enum": [
+                                "factura",
+                                "nota_credito",
+                                "nota_debito"
+                              ],
+                              "type": "string"
+                            },
+                            "issueDate": {
+                              "type": "string"
+                            },
+                            "issuerName": {
+                              "type": "string"
+                            },
+                            "issuerNit": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "baseMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "number"
+                                  },
+                                  "taxMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "taxRateBps": {
+                                    "type": "number"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  },
+                                  "unitPriceMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "description",
+                                  "quantity",
+                                  "unitCode",
+                                  "unitPriceMinor",
+                                  "baseMinor",
+                                  "taxRateBps",
+                                  "taxMinor"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "paymentMeans": {
+                              "type": "string"
+                            },
+                            "portalChecklist": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "provider": {
+                              "enum": [
+                                "manual-dian"
+                              ],
+                              "type": "string"
+                            },
+                            "referencedDocument": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "consecutive": {
+                                      "pattern": "^\\d+$",
+                                      "type": "string"
+                                    },
+                                    "cufe": {
+                                      "pattern": "^[0-9a-f]{96}$",
+                                      "type": "string"
+                                    },
+                                    "issuedOn": {
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                      "type": "string"
+                                    },
+                                    "prefix": {
+                                      "pattern": "^[A-Z0-9]{1,4}$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "prefix",
+                                    "consecutive",
+                                    "cufe",
+                                    "issuedOn"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "subtotalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "taxMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "totalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "provider",
+                            "documentType",
+                            "issuerNit",
+                            "issuerName",
+                            "customerDocType",
+                            "customerDocNumber",
+                            "customerName",
+                            "currency",
+                            "issueDate",
+                            "paymentMeans",
+                            "referencedDocument",
+                            "lines",
+                            "subtotalMinor",
+                            "taxMinor",
+                            "totalMinor",
+                            "portalChecklist"
+                          ],
+                          "type": "object"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "record": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "consecutive": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                },
+                                "contingency": {
+                                  "type": "boolean"
+                                },
+                                "contingencyReference": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "consecutive": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "cufe": {
+                                          "pattern": "^[0-9a-f]{96}$",
+                                          "type": "string"
+                                        },
+                                        "issuedOn": {
+                                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                          "type": "string"
+                                        },
+                                        "prefix": {
+                                          "pattern": "^[A-Z0-9]{1,4}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "prefix",
+                                        "consecutive",
+                                        "issuedOn",
+                                        "cufe"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "cufe": {
+                                  "pattern": "^[0-9a-f]{96}$",
+                                  "type": "string"
+                                },
+                                "issuedOn": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                  "type": "string"
+                                },
+                                "operatorUserId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "pdfSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "prefix": {
+                                  "pattern": "^[A-Z0-9]{1,4}$",
+                                  "type": "string"
+                                },
+                                "xmlSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "prefix",
+                                "consecutive",
+                                "cufe",
+                                "xmlSha256",
+                                "pdfSha256",
+                                "issuedOn",
+                                "operatorUserId",
+                                "contingency",
+                                "contingencyReference"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "a_emitir",
+                            "contingencia",
+                            "registrada",
+                            "faturada",
+                            "cancelada"
+                          ],
+                          "type": "string"
+                        },
+                        "tenantId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tenantId",
+                        "issuerNit",
+                        "state",
+                        "preInvoice",
+                        "record",
+                        "reason",
+                        "anuladas"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Mark a registered emission as billed (requires fiscal flag on + issuer habilitado)",
+        "tags": [
+          "fiscal"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "accountant",
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/fiscal/emisores/{emisorId}/fila/{itemId}/registro": {
+      "post": {
+        "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdRegistro",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emisorId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "record": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "consecutive": {
+                        "pattern": "^\\d+$",
+                        "type": "string"
+                      },
+                      "contingency": {
+                        "type": "boolean"
+                      },
+                      "contingencyReference": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "consecutive": {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              },
+                              "cufe": {
+                                "pattern": "^[0-9a-f]{96}$",
+                                "type": "string"
+                              },
+                              "issuedOn": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                "type": "string"
+                              },
+                              "prefix": {
+                                "pattern": "^[A-Z0-9]{1,4}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "prefix",
+                              "consecutive",
+                              "issuedOn",
+                              "cufe"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "cufe": {
+                        "pattern": "^[0-9a-f]{96}$",
+                        "type": "string"
+                      },
+                      "issuedOn": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "type": "string"
+                      },
+                      "operatorUserId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      "pdfSha256": {
+                        "pattern": "^[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "prefix": {
+                        "pattern": "^[A-Z0-9]{1,4}$",
+                        "type": "string"
+                      },
+                      "xmlSha256": {
+                        "pattern": "^[0-9a-f]{64}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "prefix",
+                      "consecutive",
+                      "cufe",
+                      "xmlSha256",
+                      "pdfSha256",
+                      "issuedOn",
+                      "operatorUserId",
+                      "contingency",
+                      "contingencyReference"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "record"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "item": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "anuladas": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "consecutive": {
+                                "type": "string"
+                              },
+                              "prefix": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "prefix",
+                              "consecutive",
+                              "reason"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "issuerNit": {
+                          "type": "string"
+                        },
+                        "preInvoice": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "customerDocNumber": {
+                              "type": "string"
+                            },
+                            "customerDocType": {
+                              "type": "string"
+                            },
+                            "customerName": {
+                              "type": "string"
+                            },
+                            "documentType": {
+                              "enum": [
+                                "factura",
+                                "nota_credito",
+                                "nota_debito"
+                              ],
+                              "type": "string"
+                            },
+                            "issueDate": {
+                              "type": "string"
+                            },
+                            "issuerName": {
+                              "type": "string"
+                            },
+                            "issuerNit": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "baseMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "number"
+                                  },
+                                  "taxMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "taxRateBps": {
+                                    "type": "number"
+                                  },
+                                  "unitCode": {
+                                    "type": "string"
+                                  },
+                                  "unitPriceMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "description",
+                                  "quantity",
+                                  "unitCode",
+                                  "unitPriceMinor",
+                                  "baseMinor",
+                                  "taxRateBps",
+                                  "taxMinor"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "paymentMeans": {
+                              "type": "string"
+                            },
+                            "portalChecklist": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "provider": {
+                              "enum": [
+                                "manual-dian"
+                              ],
+                              "type": "string"
+                            },
+                            "referencedDocument": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "consecutive": {
+                                      "pattern": "^\\d+$",
+                                      "type": "string"
+                                    },
+                                    "cufe": {
+                                      "pattern": "^[0-9a-f]{96}$",
+                                      "type": "string"
+                                    },
+                                    "issuedOn": {
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                      "type": "string"
+                                    },
+                                    "prefix": {
+                                      "pattern": "^[A-Z0-9]{1,4}$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "prefix",
+                                    "consecutive",
+                                    "cufe",
+                                    "issuedOn"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "subtotalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "taxMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            },
+                            "totalMinor": {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "provider",
+                            "documentType",
+                            "issuerNit",
+                            "issuerName",
+                            "customerDocType",
+                            "customerDocNumber",
+                            "customerName",
+                            "currency",
+                            "issueDate",
+                            "paymentMeans",
+                            "referencedDocument",
+                            "lines",
+                            "subtotalMinor",
+                            "taxMinor",
+                            "totalMinor",
+                            "portalChecklist"
+                          ],
+                          "type": "object"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "record": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "consecutive": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                },
+                                "contingency": {
+                                  "type": "boolean"
+                                },
+                                "contingencyReference": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "consecutive": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "cufe": {
+                                          "pattern": "^[0-9a-f]{96}$",
+                                          "type": "string"
+                                        },
+                                        "issuedOn": {
+                                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                          "type": "string"
+                                        },
+                                        "prefix": {
+                                          "pattern": "^[A-Z0-9]{1,4}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "prefix",
+                                        "consecutive",
+                                        "issuedOn",
+                                        "cufe"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "cufe": {
+                                  "pattern": "^[0-9a-f]{96}$",
+                                  "type": "string"
+                                },
+                                "issuedOn": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                  "type": "string"
+                                },
+                                "operatorUserId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "pdfSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "prefix": {
+                                  "pattern": "^[A-Z0-9]{1,4}$",
+                                  "type": "string"
+                                },
+                                "xmlSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "prefix",
+                                "consecutive",
+                                "cufe",
+                                "xmlSha256",
+                                "pdfSha256",
+                                "issuedOn",
+                                "operatorUserId",
+                                "contingency",
+                                "contingencyReference"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "a_emitir",
+                            "contingencia",
+                            "registrada",
+                            "faturada",
+                            "cancelada"
+                          ],
+                          "type": "string"
+                        },
+                        "tenantId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tenantId",
+                        "issuerNit",
+                        "state",
+                        "preInvoice",
+                        "record",
+                        "reason",
+                        "anuladas"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Register an emission record (prefix, consecutive, CUFE, hashes) from the DIAN portal",
+        "tags": [
+          "fiscal"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "accountant",
+          "admin_ph",
+          "director"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/fraud/assessments": {
       "post": {
         "operationId": "postV1FraudAssessments",
@@ -57472,6 +60250,9 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "dedupeKey": {
+                      "type": "string"
+                    },
                     "duplicate": {
                       "type": "boolean"
                     },
@@ -61281,6 +64062,9 @@
     {
       "description": "Coproperty month-close information.",
       "name": "finance"
+    },
+    {
+      "name": "fiscal"
     },
     {
       "description": "Pre-execution risk assessment and review of actions placed on hold.",

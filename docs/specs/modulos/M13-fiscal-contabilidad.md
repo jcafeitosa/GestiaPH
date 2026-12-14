@@ -309,9 +309,11 @@ Todas as rotas são planejadas, exceto a indicada. Escrita financeira exige `Ide
 | POST | `/v1/accounting/periods/:period/close` | accountant, accountant_reviewer | — | `200` `closed` | `validation` (lançamentos abertos), `conflict` |
 | POST | `/v1/fiscal/documents` | accountant | `source_type`, `source_id`, `document_type` | `202` `pending` | `fiscalFlagOff`, `providerRejected`, `conflict` |
 | POST | `/v1/fiscal/documents/:id/void` | accountant | `reason` | `202` nota de crédito pendente | `providerRejected`, `conflict` |
-| GET | `/v1/fiscal/emisores/:emisorId/fila` | accountant | — | lista `a_emitir` com pré-fatura e checklist (planejado) | `forbiddenRole` |
-| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/registro` | accountant | `prefix`, `consecutive`, `cufe`, `xml_sha256`, `pdf_sha256`, `issued_on`, `contingency` | `200` `registrada` (planejado) | `validation`, `conflict`, `providerRejected` (fora da faixa) |
-| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar` | accountant | — | `200` `faturada` (planejado) | `fiscalFlagOff`, `conflict` |
+| GET | `/v1/fiscal/emisores/:emisorId/fila` | accountant, admin_ph, director | query: `state` (opcional) | 200 `{items}` da fila persistida, com pré-fatura e checklist | `forbiddenRole` |
+| POST | `/v1/fiscal/emisores/:emisorId/fila` | accountant, admin_ph, director | pré-fatura | 201 item `a_emitir` persistido | `validation`, `forbiddenRole` |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/registro` | accountant, admin_ph, director | `prefix`, `consecutive`, `cufe`, `xml_sha256`, `pdf_sha256`, `issued_on`, `contingency` | 200 `registrada` | `validation`, `conflict`, `providerRejected` (fora da faixa) |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar` | accountant, admin_ph, director | `fiscalFlagOn`, `habilitated` | 200 `faturada` (só com flag e habilitação, RN-6) | `fiscalFlagOff`, `providerRejected`, `conflict` |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/event` | accountant, admin_ph, director | `type`: contingency, reject ou cancel | 200 item atualizado; reject marca o consecutivo rejeitado `anulada` (nunca reutilizado, #534) | `validation`, `conflict`, `providerRejected` |
 | GET | `/v1/fiscal/documents/:id` | accountant, admin_ph, director, revisor_fiscal | — | estado, CUFE, hashes | `forbiddenRole` |
 | GET | `/v1/fiscal/exogena-exports?year=YYYY` | accountant, accountant_reviewer, revisor_fiscal | `year` | `200` arquivo pré-validado | `validation`, `forbiddenRole` |
 | POST | `/v1/accounting/financial-statements/runs` | accountant, accountant_reviewer | `period` | `202` run `draft` (`certified=false`) | `periodClosed` |
@@ -389,9 +391,11 @@ Evidência de código existente (verificada por grep e leitura):
 | Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
 | Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts` | **Não existe**: sem `getMonthClose` nem `MonthCloseSnapshot`; o endpoint responde 501 |
 | Obrigação "Informe exógena DIAN" | `apps/api/src/modules/operations/store.ts:436` | Seed em memória; área `DIAN` |
-| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` | Tablas de tenant, auth y directorio (`0003`); sin tabla fiscal |
+| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql`, `0113_fiscal_numbering.sql`, `0126_fiscal_queue_item.sql` | Tabelas de tenant, auth e diretoria (`0003`); numeração DIAN (`fiscal_numbering_range`, `fiscal_emission_number`) e fila fiscal (`fiscal_queue_item`) |
 
 Atualização 2026-12-11: o núcleo puro `apps/api/src/modules/fiscal/providers` (port, `manual-dian`, configuração por emissor e fila `a_emitir`) existe nesta branch, sem rotas e sem persistência. Fonte: `docs/fiscal/dian-facturador-gratuito.md`.
+
+Atualização 2026-12-14 (#531/#534): a fila é persistida em `fiscal_queue_item` (migration 0126, FORCE RLS e policy TO `gestiaph_app`) e as rotas HTTP de fila/registro/faturar/evento usam a máquina de estados (`applyQueueEvent`) e as travas de produção (`canMarkBilled`). A rejeição DIAN marca o consecutivo rejeitado como `anulada` em `fiscal_emission_number` com o motivo, então a fatura corrigida toma o próximo número e o antigo nunca é reutilizado (#534).
 
 **Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
 
