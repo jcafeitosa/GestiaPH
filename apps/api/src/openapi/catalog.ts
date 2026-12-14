@@ -206,6 +206,11 @@ import {
   sacTicketsListSchema,
   visitorsListSchema,
   parcelsPendingListSchema,
+  parcelCreateBodySchema,
+  parcelDeliverBodySchema,
+  parcelRecordSchema,
+  parcelReturnBodySchema,
+  parcelsByUnitListSchema,
 } from "@gestiaph/contracts/operations";
 import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
 import {
@@ -1257,6 +1262,46 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List pending parcels",
     roles: [Role.PORTERIA, Role.ADMIN_PH],
     response: parcelsPendingListSchema,
+  },
+  "GET /v1/parcels/by-unit": {
+    access: "tenant",
+    tag: "parcels",
+    summary: "List parcels of a unit (own units only for residents)",
+    roles: [Role.PORTERIA, Role.ADMIN_PH, Role.STAFF, Role.RESIDENTE, Role.COPROPIETARIO],
+    response: parcelsByUnitListSchema,
+  },
+  "POST /v1/parcels": {
+    access: "tenant",
+    tag: "parcels",
+    summary: "Register a parcel received at the gate (portería)",
+    roles: [Role.PORTERIA],
+    body: parcelCreateBodySchema,
+    response: parcelRecordSchema,
+    successStatus: 201,
+  },
+  "POST /v1/parcels/:id/notify": {
+    access: "tenant",
+    tag: "parcels",
+    summary: "Notify the resident of a received parcel (portería or admin_ph)",
+    roles: [Role.PORTERIA, Role.ADMIN_PH],
+    noBody: true,
+    response: parcelRecordSchema,
+  },
+  "PATCH /v1/parcels/:id/deliver": {
+    access: "tenant",
+    tag: "parcels",
+    summary: "Deliver a notified parcel with OTP or signature proof (portería)",
+    roles: [Role.PORTERIA],
+    body: parcelDeliverBodySchema,
+    response: parcelRecordSchema,
+  },
+  "PATCH /v1/parcels/:id/return": {
+    access: "tenant",
+    tag: "parcels",
+    summary: "Return a notified parcel to the carrier (admin_ph)",
+    roles: [Role.ADMIN_PH],
+    body: parcelReturnBodySchema,
+    response: parcelRecordSchema,
   },
   "GET /v1/common-areas": {
     access: "tenant",

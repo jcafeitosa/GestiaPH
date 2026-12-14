@@ -19,6 +19,7 @@ export const PROBED_TABLES: readonly string[] = [
   "oncall_contact",
   "oncall_contact_audit",
   "parcel",
+  "parcel_event",
   "person",
   "pqrs",
   "recording_consent",
