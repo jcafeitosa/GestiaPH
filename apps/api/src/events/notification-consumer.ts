@@ -11,6 +11,13 @@ import { announcement, memberships, persons, processedEvent, pushSubscriptions, 
 import { logInfo } from "../observability/logger.ts";
 import type { PushMessage, PushProvider, PushSubscriptionInput } from "../push/push-rules.ts";
 import { loadVapidConfig, WebPushProvider } from "../push/web-push-provider.ts";
+import {
+  ensureNotificationRequest,
+  recordDeliveryAttempts,
+  usersOptedOut,
+  type DeliveryAttemptInput,
+  type NotificationRequestInput,
+} from "../modules/communications/store.ts";
 import { withTenantContext } from "../tenant/rls.ts";
 import type { HandlerRegistry, OutboxEvent } from "./outbox-relay.ts";
 
@@ -36,6 +43,20 @@ export interface NotificationDeps {
   now: () => Date;
   /** Claims (consumer,event) in processed_event under the event's tenant. False = already handled. */
   claim: (copropertyId: string, consumer: string, eventId: string) => Promise<boolean>;
+  /** Writes the notification intent (idempotent by dedupe key); created=false on a re-delivery. */
+  ensureNotificationRequest: (
+    copropertyId: string,
+    input: NotificationRequestInput,
+  ) => Promise<{ id: string; created: boolean }>;
+  /** Persists per-recipient/channel attempts, ignoring repeats on (channel, provider_ref). */
+  recordDeliveryAttempts: (copropertyId: string, rows: DeliveryAttemptInput[]) => Promise<number>;
+  /** User ids that opted out of a channel and category (contact_preference). */
+  optedOutUsers: (
+    copropertyId: string,
+    channel: "push",
+    category: "operativa",
+    userIds: string[],
+  ) => Promise<Set<string>>;
   loadAnnouncement: (copropertyId: string, announcementId: string) => Promise<{
     layer: string; crisisCategory: string | null; createdBy: string;
     audience: { kind: string; unitId?: string; tower?: string };
@@ -57,15 +78,24 @@ export class ContactWindowClosedError extends Error {
   }
 }
 
-async function deliver(deps: NotificationDeps, copropertyId: string, subs: SubscriptionRow[], message: PushMessage) {
-  if (!deps.provider) return { sent: 0, gone: 0, skipped: "push_not_configured" as const };
+export type PushOutcome = { sub: SubscriptionRow; delivered: boolean; gone: boolean };
+
+async function deliver(
+  deps: NotificationDeps,
+  copropertyId: string,
+  subs: SubscriptionRow[],
+  message: PushMessage,
+): Promise<{ sent: number; gone: number; skipped: "push_not_configured" | null; outcomes: PushOutcome[] }> {
+  if (!deps.provider) return { sent: 0, gone: 0, skipped: "push_not_configured" as const, outcomes: [] };
   let sent = 0, gone = 0;
+  const outcomes: PushOutcome[] = [];
   for (const sub of subs) {
     const result = await deps.provider.send(sub, message);
+    outcomes.push({ sub, delivered: result.delivered, gone: result.gone });
     if (result.delivered) sent += 1;
     if (result.gone) { gone += 1; await deps.deleteSubscription(copropertyId, sub.id); }
   }
-  return { sent, gone, skipped: null };
+  return { sent, gone, skipped: null, outcomes };
 }
 
 export async function onNoticePublished(event: OutboxEvent, deps: NotificationDeps): Promise<void> {
@@ -88,6 +118,17 @@ export async function onNoticePublished(event: OutboxEvent, deps: NotificationDe
   });
   if (!decision.allowed) throw new ContactWindowClosedError(decision.nextAllowedAt);
 
+  // #563: the notification request is written before any delivery. Its dedupe key is unique per
+  // coproperty, so a re-delivered event finds the stored request and stops (no second notification).
+  const request = await deps.ensureNotificationRequest(event.copropertyId, {
+    countryCode: event.countryCode,
+    category: "operativa",
+    dedupeKey: `${event.type}:${payload.announcement_id}`,
+    sourceEventId: event.eventId,
+    announcementId: payload.announcement_id,
+  });
+  if (!request.created) return;
+
   if (!(await deps.claim(event.copropertyId, NOTICE_CONSUMER, event.eventId))) return;
 
   let userIds: string[];
@@ -99,13 +140,49 @@ export async function onNoticePublished(event: OutboxEvent, deps: NotificationDe
     deps.log("m74_notice_audience_unresolved", { coproperty_id: event.copropertyId, kind: row.audience.kind });
     return;
   }
-  const subs = await deps.subscriptionsOf(event.copropertyId, [...new Set(userIds)]);
+  const recipients = [...new Set(userIds)];
+
+  // #561: in-app reaches every recipient of the request; push is attempted per subscription and
+  // skips people who opted out of push (RN-4: in-app stays the official channel).
+  const attempts: DeliveryAttemptInput[] = recipients.map((userId) => ({
+    countryCode: event.countryCode,
+    requestId: request.id,
+    recipientId: userId,
+    channel: "in-app",
+    status: "delivered",
+    providerRef: `in-app:${request.id}:${userId}`,
+  }));
+
+  const optedOut = await deps.optedOutUsers(event.copropertyId, "push", "operativa", recipients);
+  const pushUsers = recipients.filter((userId) => !optedOut.has(userId));
+  const subs = await deps.subscriptionsOf(event.copropertyId, pushUsers);
   const result = await deliver(deps, event.copropertyId, subs, {
     title: crisis ? "Aviso urgente de tu conjunto" : "Nuevo aviso en tu conjunto",
     body: "Ábrelo en la aplicación para ver el detalle.",
     priority: urgent || crisis ? "high" : "normal",
   });
-  deps.log("m74_notice_push", { coproperty_id: event.copropertyId, recipients: subs.length, ...result });
+  for (const sub of subs) {
+    const outcome = result.outcomes.find((o) => o.sub.id === sub.id);
+    attempts.push({
+      countryCode: event.countryCode,
+      requestId: request.id,
+      recipientId: sub.userId,
+      channel: "push",
+      // No provider configured: the push is queued, never reported as sent.
+      status: outcome ? (outcome.delivered ? "sent" : "failed") : "queued",
+      providerRef: `push:${request.id}:${sub.id}`,
+    });
+  }
+  const written = await deps.recordDeliveryAttempts(event.copropertyId, attempts);
+  deps.log("m74_notice_push", {
+    coproperty_id: event.copropertyId,
+    recipients: subs.length,
+    sent: result.sent,
+    gone: result.gone,
+    skipped: result.skipped,
+    in_app: recipients.length,
+    attempts: written,
+  });
 }
 
 export async function onPollEvent(event: OutboxEvent, deps: NotificationDeps): Promise<void> {
@@ -121,12 +198,18 @@ export async function onPollEvent(event: OutboxEvent, deps: NotificationDeps): P
     title: published ? "Nueva encuesta en tu conjunto" : "Encuesta cerrada en tu conjunto",
     body: published ? "Tu opinión cuenta: respóndela en la aplicación." : "Ya puedes ver los resultados en la aplicación.",
   });
-  deps.log("m74_poll_push", { coproperty_id: event.copropertyId, recipients: subs.length, ...result });
+  deps.log("m74_poll_push", {
+    coproperty_id: event.copropertyId,
+    recipients: subs.length,
+    sent: result.sent,
+    gone: result.gone,
+    skipped: result.skipped,
+  });
 }
 
 /** System actor, like the relay: no membership matches it, RLS still scopes every query to the event tenant. */
 function consumerScope(copropertyId: string) {
-  return { userId: "m74-notification-consumer", copropertyId, managementCompanyId: "" };
+  return { userId: "m74-notification-consumer", copropertyId, managementCompanyId: "", roles: [] };
 }
 
 export function defaultNotificationDeps(): NotificationDeps {
@@ -143,6 +226,12 @@ export function defaultNotificationDeps(): NotificationDeps {
           .returning({ eventId: processedEvent.eventId });
         return rows.length === 1;
       }),
+    ensureNotificationRequest: (copropertyId, input) =>
+      ensureNotificationRequest(consumerScope(copropertyId), input, new Date()),
+    recordDeliveryAttempts: (copropertyId, rows) =>
+      recordDeliveryAttempts(consumerScope(copropertyId), rows, new Date()),
+    optedOutUsers: (copropertyId, channel, category, userIds) =>
+      usersOptedOut(consumerScope(copropertyId), channel, category, userIds),
     loadAnnouncement: (copropertyId, announcementId) =>
       withTenantContext(consumerScope(copropertyId), async (tx) => {
         const [row] = await tx.select().from(announcement)

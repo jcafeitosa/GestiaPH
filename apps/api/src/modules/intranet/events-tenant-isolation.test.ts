@@ -153,11 +153,17 @@ describe.skipIf(!DB_TESTS)("M69 agenda (Postgres, RLS)", () => {
 
   test("#664: the composite (event_id, coproperty_id) FK rejects an RSVP pointing at another coproperty's event", async () => {
     const ev = await createEvent(ctxA, base(5));
-    await expect(
-      ownerTx(DEV_COPROPERTY_B, (tx) =>
-        tx.insert(intranetEventRsvp).values({ copropertyId: DEV_COPROPERTY_B, eventId: ev.id, userId: "resident-user-1", response: "going" }),
-      ),
-    ).rejects.toThrow(/intranet_event_rsvp_event_coproperty_fk|foreign key/i);
+    // Drizzle wraps the driver error: its message is only "Failed query: ...". The real cause is the
+    // PostgresError in `cause`, so assert the SQLSTATE and the named constraint there, not the wrapper text.
+    const err = await ownerTx(DEV_COPROPERTY_B, (tx) =>
+      tx.insert(intranetEventRsvp).values({ copropertyId: DEV_COPROPERTY_B, eventId: ev.id, userId: "resident-user-1", response: "going" }),
+    ).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    const cause = (err as { cause?: { errno?: string; constraint?: string } } | null)?.cause;
+    expect(cause?.errno).toBe("23503"); // foreign_key_violation
+    expect(cause?.constraint).toBe("intranet_event_rsvp_event_coproperty_fk");
     const inB = await ownerTx(DEV_COPROPERTY_B, (tx) => tx.select().from(intranetEventRsvp));
     expect(inB).toEqual([]);
   });
@@ -183,14 +189,14 @@ describe.skipIf(!DB_TESTS)("M69 agenda (Postgres, RLS)", () => {
     const endsAt = future(6);
     const a = await createEvent(ctxA, base(5, { title: "Empate A", startsAt, endsAt }));
     const b = await createEvent(ctxA, base(5, { title: "Empate B", startsAt, endsAt }));
-    const expected = [a.id, b.id].sort();
+    const expected = [a.id, b.id].sort() as [string, string];
     const whole = await listEventsForReader(ctxA, { limit: 20, includeOwnersOnly: true });
     expect(whole.items.map((e) => e.id)).toEqual(expected);
     const page1 = await listEventsForReader(ctxA, { limit: 1, includeOwnersOnly: true });
     expect(page1.items.map((e) => e.id)).toEqual([expected[0]]);
     expect(page1.next_cursor).not.toBeNull();
     const page2 = await listEventsForReader(ctxA, { limit: 1, includeOwnersOnly: true, cursor: page1.next_cursor ?? undefined });
-    expect(page2.items.map((e) => e.id)).toEqual([expected[1]]);
+    expect(page2.items.map((e) => e.id)).toEqual([expected[1] as string]);
     expect(page2.next_cursor).toBeNull();
   });
 
