@@ -40,7 +40,8 @@
     "./proveedores": "./src/proveedores.ts",
     "./polls": "./src/polls.ts",
     "./push": "./src/push.ts",
-    "./events": "./src/events.ts"
+    "./events": "./src/events.ts",
+    "./fiscal": "./src/fiscal.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -73,6 +73,13 @@ import {
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import { createTimeEntryBodySchema, timeEntryListResponseSchema, timeEntryResponseSchema } from "@gestiaph/contracts/attendance";
 import {
+  billQueueEventSchema,
+  buildPreInvoiceInputSchema,
+  queueEventSchema,
+  queueItemResponseSchema,
+  registerQueueEventSchema,
+} from "@gestiaph/contracts/fiscal";
+import {
   createAssignmentBodySchema,
   createAssignmentResponseSchema,
   createStaffInputSchema,
@@ -1528,6 +1535,49 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List the caller's own time entries, newest first",
     roles: [Role.STAFF],
     response: timeEntryListResponseSchema,
+  },
+  "GET /v1/fiscal/emisores/:emisorId/fila": {
+    access: "tenant",
+    tag: "fiscal",
+    summary: "List emission queue items with pre-invoices and portal checklists",
+    roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
+    response: queueItemResponseSchema,
+  },
+  "POST /v1/fiscal/emisores/:emisorId/fila": {
+    access: "tenant",
+    tag: "fiscal",
+    summary: "Create a pre-invoice queue item for manual DIAN entry",
+    roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
+    body: buildPreInvoiceInputSchema,
+    successStatus: 201,
+    response: queueItemResponseSchema,
+  },
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/registro": {
+    access: "tenant",
+    tag: "fiscal",
+    summary: "Register an emission record (prefix, consecutive, CUFE, hashes) from the DIAN portal",
+    roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
+    body: registerQueueEventSchema,
+    successStatus: 200,
+    response: queueItemResponseSchema,
+  },
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/faturar": {
+    access: "tenant",
+    tag: "fiscal",
+    summary: "Mark a registered emission as billed (requires fiscal flag on + issuer habilitado)",
+    roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
+    body: billQueueEventSchema,
+    successStatus: 200,
+    response: queueItemResponseSchema,
+  },
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/event": {
+    access: "tenant",
+    tag: "fiscal",
+    summary: "Apply a queue event: contingency, reject (DIAN rejection), or cancel",
+    roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
+    body: queueEventSchema,
+    successStatus: 200,
+    response: queueItemResponseSchema,
   },
   "GET /v1/workforce/staff/me": {
     access: "tenant",

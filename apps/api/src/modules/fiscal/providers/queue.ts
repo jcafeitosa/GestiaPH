@@ -104,3 +104,17 @@ export function applyQueueEvent(item: QueueItem, event: QueueEvent, tenantId: st
   if (item.tenantId !== tenantId) throw new FiscalProviderError("queue item belongs to another tenant");
   return transitionQueueItem(item, event);
 }
+
+/** Creates a fresh queue item in a_emitir state for a given pre-invoice. */
+export function newQueueItem(input: { tenantId: string; issuerNit: string; preInvoice: PreInvoice }): QueueItem {
+  return {
+    id: crypto.randomUUID(),
+    tenantId: input.tenantId,
+    issuerNit: input.issuerNit,
+    state: "a_emitir",
+    preInvoice: input.preInvoice,
+    record: null,
+    reason: null,
+    anuladas: [],
+  };
+}
