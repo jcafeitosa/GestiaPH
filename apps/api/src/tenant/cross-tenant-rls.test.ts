@@ -35,6 +35,10 @@ import {
 	pqrs,
 	pqrsEvent,
 	pushSubscriptions,
+	sacCategory,
+	sacSlaPolicy,
+	sacTicket,
+	sacTicketEvent,
 	staffAssignments,
 	staffChangeLog,
 	staffMembers,
@@ -419,11 +423,17 @@ const SEEDED_TABLES: string[] = [
 	"staff_teams",
 	"work_task_event",
 	"pqrs_event",
+
 	"convivencia_case",
 	"convivencia_hearing",
 	"convivencia_descargo",
 	"convivencia_sanction",
 	"convivencia_event",
+
+	"sac_ticket_event",
+	"sac_sla_policy",
+	"sac_category",
+
 ];
 
 /**
@@ -627,6 +637,7 @@ describe.skipIf(!DB_TESTS)(
       });
     }
 
+
     // M25 convivencia (0120): one case with its hearing, descargo, sanction and event per coproperty. The descargo,
     // sanction and event tables are append-only, so the rows stay in the test database as pqrs_event does; the
     // composite FKs need the case row first, then the hearing (notice + committee act) and a descargo, so the
@@ -696,6 +707,46 @@ describe.skipIf(!DB_TESTS)(
           toStatus: "reported",
           actorRole: "admin_ph",
           occurredAt: new Date("2026-01-01T15:00:00Z"),
+        });
+      });
+    }
+
+    // M33 SAC (0121): one ticket and its open event, plus one tenant-scoped SLA policy and category, per coproperty.
+    // The ticket/event rows stay in the test database (append-only, as pqrs_event); the policy/category rows are
+    // tenant overrides beside the platform defaults (coproperty_id NULL) the migration seeds.
+    for (const co of [A, B]) {
+      const ticketId = `cross-sac-${randomUUID().slice(0, 8)}`;
+      const suffix = randomUUID().slice(0, 8);
+      await ownerTx(co, async (tx) => {
+        await tx.insert(sacTicket).values({
+          id: ticketId,
+          copropertyId: co,
+          tier: "L2",
+          subject: "cross-tenant probe",
+          status: "nuevo",
+        });
+        await tx.insert(sacTicketEvent).values({
+          copropertyId: co,
+          ticketId,
+          action: "open",
+          toStatus: "nuevo",
+          actorUserId: DEV_USER_ALPHA,
+        });
+        await tx.insert(sacSlaPolicy).values({
+          id: `cross-sla-${suffix}`,
+          copropertyId: co,
+          tier: "L2",
+          priority: "P3",
+          firstResponseMinutes: 600,
+          resolutionMinutes: 3000,
+        });
+        await tx.insert(sacCategory).values({
+          id: `cross-sacc-${suffix}`,
+          copropertyId: co,
+          tier: "L2",
+          key: "cross_probe",
+          labelKey: "sac.category.cross_probe",
+
         });
       });
     }

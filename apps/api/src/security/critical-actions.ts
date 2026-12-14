@@ -1217,6 +1217,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/sac/tickets",
+		module: "M33",
+		action: "sac.ticket.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Opens one SAC ticket; no money or access effect. The ticket is a controlled record, but creation only records the requester's own complaint.",
+	},
+	{
+		method: "POST",
 		path: "/v1/convivencia/cases/:id/notify",
 		module: "M25",
 		action: "convivencia.case.notify",
@@ -1227,6 +1240,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: false,
 		reason:
 			"Records notice to the affected unit (admin_ph only); it opens the descargos period but decides nothing.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/sac/tickets/:id/status",
+		module: "M33",
+		action: "sac.ticket.status.change",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Workflow status of a SAC ticket, role-gated (admin or sac_agent) and audited in the append-only history; no money, access or data effect.",
 	},
 	{
 		method: "POST",
@@ -1240,6 +1266,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: false,
 		reason:
 			"The affected party submits their own defence text; append-only input to the record, with no decision or money effect.",
+	},
+	{
+		method: "POST",
+		path: "/v1/sac/tickets/:id/assign",
+		module: "M33",
+		action: "sac.ticket.assign",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Assigns handling of a SAC ticket to a coproperty member, role-gated (admin or sac_agent) and audited in the append-only history; same weight as a status change, no money or access effect.",
 	},
 	{
 		method: "POST",
@@ -1310,6 +1349,46 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: true,
 		reason:
 			"Human closure ends the case; a case closed as sanctioned with an asamblea acta is what makes a fine chargeable to M8, so it is critical by the fail-closed rule.",
+	},
+	{
+		method: "POST",
+		path: "/v1/sac/tickets/:id/comments",
+		module: "M33",
+		action: "sac.ticket.comment",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Appends one comment to the ticket's append-only history, role-gated (admin or sac_agent); no money, access or data effect.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/sac/tickets/:id/priority",
+		module: "M33",
+		action: "sac.ticket.priority.change",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Sets P0 to P3 priority by an agent (the COO SLA matrix), role-gated (admin_ph, sac_agent, director or helpdesk_admin) and audited in the append-only history; no money, access or data effect.",
+	},
+	{
+		method: "POST",
+		path: "/v1/sac/tickets/:id/escalate",
+		module: "M33",
+		action: "sac.ticket.escalate",
+		classification: "critical",
+		risk: "medium",
+		signals: ["sac_escalation"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Escalates a ticket to the next tier (L2 -> L1 -> L0) keeping its id and history, role-gated and audited; it moves ownership of a controlled record between tiers, so it is critical by the fail-closed rule.",
 	},
 	{
 		method: "POST",
