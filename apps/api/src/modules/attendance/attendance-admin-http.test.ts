@@ -412,6 +412,23 @@ describe.skipIf(!enabled)("M39 attendance admin (HTTP, Postgres)", () => {
     expect(bySupervisor.status).toBe(200);
   });
 
+  test("malformed path ids are a 400, never a database error", async () => {
+    const shift = await call("/v1/attendance/shifts/not-a-uuid", { ...asAdmin, method: "PATCH", body: { status: "cancelled" } });
+    expect(shift.status).toBe(400);
+    const exception = await call("/v1/attendance/exceptions/not-a-uuid/decision", {
+      ...asAdmin,
+      method: "POST",
+      body: { decision: "approve" },
+    });
+    expect(exception.status).toBe(400);
+    const overtime = await call("/v1/attendance/overtime-pre-approvals/not-a-uuid/decision", {
+      ...asAdmin,
+      method: "POST",
+      body: { decision: "approve" },
+    });
+    expect(overtime.status).toBe(400);
+  });
+
   test("cross-tenant: B cannot read or decide A's rows through RLS", async () => {
     const created = await call("/v1/attendance/overtime-pre-approvals", {
       ...asAdmin,

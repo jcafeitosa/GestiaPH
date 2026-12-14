@@ -15,6 +15,7 @@ import {
 } from "@gestiaph/contracts/attendance";
 import type { z } from "zod";
 import { requireTenantContext } from "../../tenant/guard.ts";
+import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { hasAnyRole, Role } from "../../auth/roles.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -143,6 +144,7 @@ export async function handleListAttendanceShifts(request: Request): Promise<Resp
 export async function handleUpdateAttendanceShift(request: Request, shiftId: string): Promise<Response> {
   const ctxOrErr = await tenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!isUuidV4(shiftId)) return errorResponse("validationFailed");
   const roleErr = requireRoles(ctxOrErr, CONFIGURE_ROLES);
   if (roleErr) return roleErr;
   const bodyOrErr = await parseBody(request, updateAttendanceShiftBodySchema);
@@ -171,6 +173,7 @@ export async function handleListAttendanceExceptions(request: Request): Promise<
 export async function handleDecideAttendanceException(request: Request, exceptionId: string): Promise<Response> {
   const ctxOrErr = await tenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!isUuidV4(exceptionId)) return errorResponse("validationFailed");
   const roleErr = requireRoles(ctxOrErr, CONFIGURE_ROLES);
   if (roleErr) return roleErr;
   const bodyOrErr = await parseBody(request, decideAttendanceExceptionBodySchema);
@@ -203,6 +206,7 @@ export async function handleListOvertimePreApprovals(request: Request): Promise<
 export async function handleDecideOvertimePreApproval(request: Request, requestId: string): Promise<Response> {
   const ctxOrErr = await tenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!isUuidV4(requestId)) return errorResponse("validationFailed");
   const roleErr = requireRoles(ctxOrErr, CONFIGURE_ROLES);
   if (roleErr) return roleErr;
   const bodyOrErr = await parseBody(request, decideOvertimePreApprovalBodySchema);
