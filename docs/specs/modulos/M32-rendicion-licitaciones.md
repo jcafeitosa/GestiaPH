@@ -275,7 +275,7 @@ Verificado com grep e leitura em `apps/api/src`, `apps/web/src`, `packages/contr
 
 - Fixture antiga removida: `apps/api/src/modules/domain/dev-fixtures.ts` não existe mais; nenhum dado de fixture de rendición é servido. Seed de aprovações com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:111` (`seedApprovalFixtures`).
 - Rota real: `apps/api/src/app.ts:133-134` (`GET /v1/governance/rendicion-status`); handler em `apps/api/src/modules/governance/handlers.ts:54-73` (RBAC council, `admin_ph`, `revisor_fiscal`; resposta `{open_period, status, prestacion_administradora_required}`).
-- Widgets: `apps/api/src/modules/council/handlers.ts:36-39` — os três (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`) retornam `null` até a persistência de rendición; a fixture `domain/dev-fixtures.ts` foi removida e nenhum dado de fixture é servido.
+- Widgets: `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` — os três (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`) retornam `null` até a persistência de rendición; a fixture `domain/dev-fixtures.ts` não existe mais e nenhum dado de fixture é servido.
 - Contratos: `packages/contracts/src/governance.ts:19-23` (`rendicionStatusSchema`); `packages/contracts/src/council.ts:9-11`.
 - Web: `apps/web/src/features/consejo/pages/ConsejoRendicionPage.tsx`; `apps/web/src/api/governance.ts` (`fetchApprovals`, `voteApproval`).
 - Stub de M43 (não é M32): `apps/api/src/modules/procurement/handlers.ts:1-21` (`GET /v1/public/vendor-bids/:token`, rota em `apps/api/src/app.ts:174`). O stub responde `coproperty_id` sem sessão e carrega `_note: "Stub E1"`.
@@ -375,7 +375,7 @@ Conflitos de fonte (sem escolha silenciosa): D-1, D-2, D-4, D-5 e D-6.
 - R-2: Publicação de rendición sem M36 completo ou com campos de borrador. Mitigação: RN-2 no servidor; T-1 e T-8.
 - R-3: Dependências M13, M35, M36, M10, M8 e M24 não implementadas; a rendición não tem dado real para compor o paquete. Mitigação: M32-1 entrega modelo e versão; M32-2 espera M13 e G-FISC.
 - R-4: Umbrales e copy sem dictamen. Mitigação: D-2, D-3 e Q-2; nenhum claim de conformidade (C-3).
-- R-5: Fixture de cotización (`getVendorBidByToken` en `domain/dev-fixtures.ts`, activa solo con `DEV_FIXTURES_ENABLED`) contiene `copropertyId`. El handler público `handlePublicVendorBid` (`procurement/handlers.ts`) hoy responde 404, 410 o 501 y no devuelve datos de la cotización; el riesgo es que lo haga sin revisar la fixture. Mitigación: sustituir fixture (T-14); M43 remove `coproperty_id` de la respuesta pública.
+- R-5: La fixture de cotización (`getVendorBidByToken` en `domain/dev-fixtures.ts`) ya no existe: el archivo fue removido y `DEV_FIXTURES_ENABLED` no aparece en el código. El handler público actual `handlePublicVendorBidLookup` (`procurement/handlers.ts:231`) usa repositorio inyectado y responde 404 (`bid_not_found`) para token desconocido, expirado o usado y 410 (`bid_closed`) con ventana cerrada, sin devolver `coproperty_id` en la respuesta (M43 ya lo removió). El riesgo residual es que una futura exposición al vendor vuelva a incluir datos internos sin revisar el contrato público. Mitigación: T-14 (sustituir tests que pinan fixture).
 
 ## 14. Fora de escopo
 
