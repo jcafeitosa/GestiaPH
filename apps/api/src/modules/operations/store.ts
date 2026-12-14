@@ -219,8 +219,8 @@ export type ReservationCreateInput = {
   guest_count: number;
   /**
    * On-behalf booking (RN-6, US-5): set by the handler when a unit-wide actor books for a unit they
-   * do not hold. Persisted in reservation.motivo (migration 0126) and carried in the created event
-   * payload so the audit trail keeps the reason next to the actor.
+   * do not hold. Persisted in reservation.motivo (migration 0130); the created event carries only
+   * hasMotivo, never the text (CTO decision, #313).
    */
   motivo?: string | null;
   onBehalf?: boolean;
@@ -252,7 +252,7 @@ export type ReservationTransitionResult =
   | { ok: true; reservation: Reservation }
   | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" | "blackout" };
 
-/** One blackout window of an area (reservation_blackout, migration 0126). */
+/** One blackout window of an area (reservation_blackout, migration 0130). */
 export type ReservationBlackout = {
   id: string;
   copropertyId: string;
@@ -967,9 +967,9 @@ export function createReservation(
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
-    // RN-6 audit: every creation is audited in its stream; on-behalf creations carry the flag,
-    // the motivo and the actorUserId the append stamps.
-    await appendReservationEvent(tx, ctx, row, "created", { onBehalf: input.onBehalf ?? false, motivo: row.motivo });
+    // RN-6 audit: every creation is audited in its stream; on-behalf creations carry the flag and
+    // whether a motivo was recorded (the text stays in the tenant row), plus the actorUserId.
+    await appendReservationEvent(tx, ctx, row, "created", { onBehalf: input.onBehalf ?? false, hasMotivo: row.motivo != null });
     if (row.status === "confirmed") await appendReservationEvent(tx, ctx, row, "confirmed");
     return { ok: true, reservation: toReservation(row) };
   }).catch((err: unknown): ReservationCreateResult => {
@@ -1039,9 +1039,10 @@ export function transitionReservation(
 
 /**
  * RN-8 producer (US-7): emits one reservation.booking.reminder_due.v1 per confirmed reservation
- * starting within the lead window. Dedupe without new storage: a reminder already in the
- * reservation stream (same event type) suppresses a second one. The M6 consumer registered in
- * events/composition.ts turns the event into the resident reminder push. POST
+ * starting within the lead window. Dedupe without new storage: the reminder event in the
+ * reservation stream is the idempotency record, and a transaction-scoped advisory lock on the
+ * stream is the claim, so two concurrent scheduler runs cannot both emit it. The M6 consumer
+ * registered in events/composition.ts turns the event into the resident reminder push. POST
  * /v1/reservations/reminders is the per-tenant scheduler entry point (the scheduler host itself
  * stays external), so the producer is reachable in production.
  */
@@ -1062,11 +1063,18 @@ export function emitDueReservationReminders(
           gt(reservation.startsAt, now),
           lte(reservation.startsAt, until),
         ),
-      );
+      )
+      // Claim order: two runs lock the same streams in the same order, so they cannot deadlock.
+      .orderBy(reservation.id);
     const reservationIds: string[] = [];
     for (const row of rows) {
       if (!isReminderDue({ status: row.status as ReservationStatus, startsAt: row.startsAt }, now, leadMs)) continue;
       const streamId = "reservation:" + row.id;
+      // Atomic claim: a concurrent run blocks here until this transaction commits, then its
+      // dedupe read below sees the reminder and skips it instead of failing on expectedVersion.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-reminder:${ctx.copropertyId}:${row.id}`}, 0))`,
+      );
       const [already] = await tx
         .select({ eventId: eventStore.eventId })
         .from(eventStore)
@@ -1092,7 +1100,7 @@ async function appendReservationEvent(
   ctx: TenantContext,
   row: typeof reservation.$inferSelect,
   kind: ReservationEventKind,
-  extra: { onBehalf?: boolean; motivo?: string | null } = {},
+  extra: { onBehalf?: boolean; hasMotivo?: boolean } = {},
 ): Promise<void> {
   const [co] = await tx
     .select({ countryCode: coproperties.countryCode })
@@ -1121,7 +1129,7 @@ async function appendReservationEvent(
           endsAt: row.endsAt.toISOString(),
           maxOccupancy: area?.maxOccupancy ?? null,
           ...(extra.onBehalf === undefined ? {} : { onBehalf: extra.onBehalf }),
-          ...(extra.motivo == null ? {} : { motivo: extra.motivo }),
+          ...(extra.hasMotivo === undefined ? {} : { hasMotivo: extra.hasMotivo }),
         },
         actorUserId: ctx.userId,
       },

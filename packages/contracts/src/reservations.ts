@@ -50,7 +50,7 @@ export const reservationCreateResponseSchema = z.object({
   reservation: reservationSchema,
 });
 
-/** One blackout window of a common area (reservation_blackout, migration 0126). */
+/** One blackout window of a common area (reservation_blackout, migration 0130). */
 export const reservationBlackoutSchema = z.object({
   id: z.string().uuid(),
   copropertyId: z.string().uuid(),

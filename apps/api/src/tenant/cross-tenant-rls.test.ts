@@ -442,7 +442,7 @@ const SEEDED_TABLES: string[] = [
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 	reservation_blackout:
-		"covered by modules/operations/reservation-blackout-db.test.ts: the M7 suite seeds blackouts for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE, migration 0126).",
+		"covered by modules/operations/reservation-blackout-db.test.ts: the M7 suite seeds blackouts for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE, migration 0130).",
 	audit_log:
 		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	audit_log_head:

@@ -64,7 +64,7 @@ Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado
 | Criar reserva para unidad ajena | ✔ | ✖ hoje ✔ (lacuna) | ✖ hoje ✔ (lacuna) | ✖ | ✖ | planejado; hoje aceita qualquer `unit_id` |
 | Aprovar ou rechazar | ✔ | ✖ | ✖ | ✖ | ✖ | planejado |
 | Cancelar própria reserva | ✔ | ✔ | ✔ | ✖ | ✖ | planejado |
-| Reserva em nome de residente (com motivo) | ✔ | ✖ | ✖ | ✖ | ✖ | planejado (COO) |
+| Reserva em nome de residente (com motivo) | ✔ | ✖ | ✖ | ✖ | ✖ | implementado: motivo obrigatório e persistido em `reservation.motivo`; o evento leva só `hasMotivo` |
 | Blackout e RuleSet por zona | ✔ | ✖ | ✖ | ✖ | ✖ | blackout implementado (admin/director); RuleSet planejado |
 
 Papéis mencionados no código: `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`, `STAFF` (enum em `apps/api/src/auth/roles.ts` L6–20). Nota: `copropietario` não residente não deve pagar nem reservar como residente (CPO, [debate-cpo.md](../../archive/2026-12/programa/debates/debate-cpo.md) L56–57).
@@ -90,8 +90,8 @@ Papéis mencionados no código: `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTE
 | US-2 | Como residente, quero reservar uma zona livre para meu horário. | RN-2: sem solapamento com reservas `pending` ou `confirmed` da mesma zona. RN-3: `guest_count` ≤ `max_occupancy`. RN-4: zona `auto` → `confirmed`; `manual` → `pending`. | Fixture: `dev-fixtures.ts` L389–395 (`rangesOverlap`), L414–441 (`createReservation`). Risco de aprovação automática: [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L78. |
 | US-3 | Como administrador, quero aprovar ou rechazar reservas pendentes. | RN-4b: só `ADMIN_PH` transita `pending` → `confirmed` ou `rejected`. | Planejado. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (cola admin). |
 | US-4 | Como titular, quero cancelar minha reserva. | RN-5: cancelación libera o horário. RN-5b: política de prazo de cancelación em Q-7. | Planejado. Fixture ignora `cancelled` no solapamento (`dev-fixtures.ts` L389–395 via `createReservation`). |
-| US-5 | Como administrador, quero reservar em nome de um residente com motivo registrado. | RN-6: gravar `created_by_user_id`, motivo em es-CO e notificar o titular. | Implementado: motivo obrigatório na rota, persistido em `reservation.motivo` (migration 0126) e auditado no evento `reservation.booking.created.v1`; o titular é notificado pelo consumidor M6. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (reserva en nombre); [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L86. |
-| US-6 | Como administrador, quero bloquear franjas (manutenção, OT ativa). | RN-7: blackout impede criação e confirmação no intervalo. | Implementado: `reservation_blackout` (migration 0126), rotas `GET/POST /v1/common-areas/:id/blackouts` e `DELETE .../:blackoutId`, checagem em `createReservation` e `transitionReservation`; o feed de OT ativa de M11 grava `source = 'work_order'`. |
+| US-5 | Como administrador, quero reservar em nome de um residente com motivo registrado. | RN-6: gravar `created_by_user_id`, motivo em es-CO e notificar o titular. | Implementado: motivo obrigatório na rota, persistido em `reservation.motivo` (migration 0130) e auditado no evento `reservation.booking.created.v1`; o titular é notificado pelo consumidor M6. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (reserva en nombre); [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L86. |
+| US-6 | Como administrador, quero bloquear franjas (manutenção, OT ativa). | RN-7: blackout impede criação e confirmação no intervalo. | Blackout admin implementado: `reservation_blackout` (migration 0130), rotas `GET/POST /v1/common-areas/:id/blackouts` e `DELETE .../:blackoutId`, checagem em `createReservation` e `transitionReservation`. O feed de OT ativa de M11 NÃO está ligado em produção (só o seam `addWorkOrderBlackouts`, não chamado): follow-up #867. |
 | US-7 | Como residente, quero receber confirmação e recordatorio. | RN-8: notificação de confirmação e recordatorio via M6. Horário de envio em Q-9. | Implementado: eventos `reservation.booking.confirmed.v1` e `reservation.booking.reminder_due.v1`; `POST /v1/reservations/reminders` é o ponto de entrada por tenant do agendador (o host do agendador é externo). [M6-comunicaciones.md](./M6-comunicaciones.md); ADR-020. |
 
 Regras de parâmetro (não jurídicas; valores sem fonte legal, parametrizáveis por zona):
@@ -106,13 +106,13 @@ Regras de parâmetro (não jurídicas; valores sem fonte legal, parametrizáveis
 
 ## 5. Modelo de dados
 
-Parcial. Existem `common_area`, `reservation` (com `motivo`, migration 0126) e `reservation_blackout` (migration 0126), com RLS FORCE, `CHECK` de intervalo (`starts_at < ends_at`), FK compostas e `id` gerado (zonas/reservas pela migration `0013_operations_tenant_tables.sql`, blackout pela 0126). As demais entidades desta seção são planejadas. Não há tabela de unidades (`memberships` não tem `unit_id`; ver [M1-directorio.md](./M1-directorio.md)).
+Parcial. Existem `common_area`, `reservation` (com `motivo`, migration 0130) e `reservation_blackout` (migration 0130), com RLS FORCE, `CHECK` de intervalo (`starts_at < ends_at`), FK compostas e `id` gerado (zonas/reservas pela migration `0013_operations_tenant_tables.sql`, blackout pela 0130). As demais entidades desta seção são planejadas. Não há tabela de unidades (`memberships` não tem `unit_id`; ver [M1-directorio.md](./M1-directorio.md)).
 
 | Tabela | Colunas principais | Tenant | Restrições |
 | --- | --- | --- | --- |
 | `common_areas` | `id uuid`, `coproperty_id uuid`, `country_code char(2)`, `name`, `max_occupancy int > 0`, `approval_mode enum(auto, manual)`, `status`. | `coproperty_id` obrigatório | RLS FORCE ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)); implementada como `common_area` com `id text`. |
-| `reservations` | `id uuid`, `coproperty_id uuid`, `country_code char(2)`, `area_id FK`, `unit_id FK` (hoje texto livre: `dev-fixtures.ts` L227, valor `"1204"`), `created_by_user_id`, `guest_count int ≥ 0`, `starts_at timestamptz`, `ends_at timestamptz`, `status enum(pending, confirmed, rejected, cancelled, completed)`, `motivo text` nulo, `created_at`. | `coproperty_id` obrigatório | `CHECK (ends_at > starts_at)`; `EXCLUDE USING gist (coproperty_id WITH =, area_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status IN ('pending','confirmed'))` (migration 0055). `motivo` implementado na 0126. |
-| `blackouts` | `id`, `coproperty_id`, `country_code char(2)`, `area_id`, `starts_at`, `ends_at`, `reason`, `source` (admin ou M11) | `coproperty_id` obrigatório | Implementada como `reservation_blackout` (0126): `CHECK (ends_at > starts_at)`, FK composta para `common_area`, RLS FORCE com policy `TO gestiaph_app`. |
+| `reservations` | `id uuid`, `coproperty_id uuid`, `country_code char(2)`, `area_id FK`, `unit_id FK` (hoje texto livre: `dev-fixtures.ts` L227, valor `"1204"`), `created_by_user_id`, `guest_count int ≥ 0`, `starts_at timestamptz`, `ends_at timestamptz`, `status enum(pending, confirmed, rejected, cancelled, completed)`, `motivo text` nulo, `created_at`. | `coproperty_id` obrigatório | `CHECK (ends_at > starts_at)`; `EXCLUDE USING gist (coproperty_id WITH =, area_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status IN ('pending','confirmed'))` (migration 0055). `motivo` implementado na 0130. |
+| `blackouts` | `id`, `coproperty_id`, `country_code char(2)`, `area_id`, `starts_at`, `ends_at`, `reason`, `source` (admin ou M11) | `coproperty_id` obrigatório | Implementada como `reservation_blackout` (0130): `CHECK (ends_at > starts_at)`, FK composta para `common_area`, RLS FORCE com policy `TO gestiaph_app`. |
 | `reservation_rules` | `area_id`, `country_code char(2)`, `min_lead_hours`, `max_lead_days`, `max_active_per_unit`, `max_duration_hours` | `coproperty_id` obrigatório | Valores em D-2 e D-4. Sem default de país: `country_code` vem da copropiedad. |
 
 Observação: o código compara ISO como texto (`dev-fixtures.ts` L389–395: `aStart < bEnd && bStart < aEnd`). Ao migrar, usar `timestamptz`; comparação de texto com offsets distintos (`Z` e `-05:00`) dá resultado errado (T-13).
@@ -127,7 +127,7 @@ Existente (fixture, `apps/api/src/app.ts` L153–160):
 | --- | --- | --- | --- |
 | `GET /v1/common-areas` | 200 `{ items: CommonArea[] }` | 400 `missing_coproperty_id`, 401 `unauthenticated`, 403 `forbidden_role` | `handlers.ts` L110–128 |
 | `GET /v1/reservations` | 200 `{ items: Reservation[] }` | 400, 401, 403 | `handlers.ts` L130–147 |
-| `POST /v1/reservations` | 201 `{ reservation }` | 400 `invalid_json`; 400 `invalid_payload` ("Faltan campos de reserva."); 403 `forbidden_role`; 409 `overlap` ("Este horario ya no está disponible."); 409 `capacity` ("El número de invitados supera el aforo de la zona."); 409 `unknown_area` ("Zona común no encontrada.") | `handlers.ts` |
+| `POST /v1/reservations` | 201 `{ reservation }` | 400 `invalid_json`; 400 `invalid_payload` ("Faltan campos de reserva."); 403 `forbidden_role`; 409 `overlap` ("Este horario ya no está disponible."); 409 `capacity` ("El número de invitados supera el aforo de la zona."); 409 `unknown_area` ("Zona común no encontrada."); 409 `blackout` ("Este horario está bloqueado por mantenimiento o por una orden de trabajo vigente.") | `handlers.ts` |
 | `GET /v1/common-areas/:id/blackouts` | 200 `{ items: ReservationBlackout[] }` | 403 `forbidden_role` | `handlers.ts` |
 | `POST /v1/common-areas/:id/blackouts` | 201 `{ blackout }` | 400 `invalid_range`/`invalid_reason`; 404 `unknown_area`; 409 `blackout_overlap`; 403 | `handlers.ts` |
 | `DELETE /v1/common-areas/:id/blackouts/:blackoutId` | 200 `{ removed: true }` | 404 `not_found`; 403 | `handlers.ts` |
@@ -148,7 +148,7 @@ Planejado (não existe):
 
 ## 7. Integrações e eventos
 
-Hoje: as mudanças de reserva emitem eventos de domínio no stream `reservation:<id>`: `reservation.booking.created.v1` (com `onBehalf` e `motivo`), `confirmed.v1`, `cancelled.v1` e `reminder_due.v1` (`store.ts`, ADR-024). O blackout ainda não emite evento (a criação é auditada pela rota e pela tabela).
+Hoje: as mudanças de reserva emitem eventos de domínio no stream `reservation:<id>`: `reservation.booking.created.v1` (com `onBehalf` e `hasMotivo`; o texto do motivo fica só em `reservation.motivo`, nunca no event store), `confirmed.v1`, `cancelled.v1` e `reminder_due.v1` (`store.ts`, ADR-024). O blackout ainda não emite evento (a criação é auditada pela rota e pela tabela).
 
 Planejado (após commit, via outbox, [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md)):
 
@@ -264,7 +264,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | Q-2 | Quais zonas são sensíveis (aprovação manual)? | CEO + COO |
 | Q-3 | Confirmar 2 reservas activas, 24 h a 90 dias e 4 h (D-2, D-4). | CEO + COO |
 | Q-4 | Penalidad por no-show: base em reglamento Ley 675 e via M25. | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
-| Q-5 | Retención de registros e base legal do motivo de reserva (Ley 1581). | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
+| Q-5 | Retención de registros e base legal do motivo de reserva (Ley 1581). | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] — follow-up #868 |
 | Q-6 | Notificação ao titular em reserva feita por terceiro: é PII adicional? | CSO + Legal |
 | Q-7 | Política de cancelación (prazo e penalidad). | CEO; penalidad [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | Q-8 | Reconciliação de `modulo-reservas.md` "Completo" (D-5). | CEO |
@@ -293,8 +293,8 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 - [ ] RN-3/T-5,T-6 + T-3: `guest_count` > `max_occupancy`, ≤0 ou `ends_at` ≤ `starts_at` são recusados sem criar reserva.
 - [ ] RN-4/T-7: zona `auto` confirma na criação; zona `manual` nasce `pending` até decisão do admin (US-3).
 - [ ] US-4/RN-5/T-14: cancelar libera o horário para nova reserva; reserva `cancelled` nunca bloqueia solapamento.
-- [x] US-5/RN-6/T-12 + T-8: reserva em nome de terceiro só por admin, com `created_by_user_id`, motivo em es-CO e notificação ao titular; residente com `unit_id` alheio é recusado. (Motivo persistido e auditado desde a migration 0126.)
-- [x] US-6/RN-7/T-11 + RN-9/RN-10/T-9: blackout (manutenção/OT M11) impede criar/confirmar no intervalo; antecipação e reservas ativas por unidad seguem parâmetros da zona. (`reservation_blackout` e rotas de admin na migration 0126.)
+- [x] US-5/RN-6/T-12 + T-8: reserva em nome de terceiro só por admin, com `created_by_user_id`, motivo em es-CO e notificação ao titular; residente com `unit_id` alheio é recusado. (Motivo persistido em `reservation.motivo` desde a 0130; o evento `created.v1` leva só `hasMotivo` — decisão CTO de não pôr texto livre no event store; retenção Q-5 em #868.)
+- [x] US-6/RN-7/T-11 + RN-9/RN-10/T-9: blackout (manutenção/OT M11) impede criar/confirmar no intervalo; antecipação e reservas ativas por unidad seguem parâmetros da zona. (`reservation_blackout` e rotas de admin na migration 0130.)
 - [ ] US-7/RN-8 + D20/D21: confirmação/recordatorio via M6/M74 (WhatsApp só Baileys não oficial, D6, nunca oficial); depósito/multa de reserva, se aprovado, é cargo do condomínio em M8 — nenhum pagamento a terceiro no app; contestação via SAC.
 - [ ] Seed demo es-CO: salón social, BBQ, cancha y piscina de conjunto fictício em Medellín com aforos, uma reserva `confirmed`, uma `pending`, um blackout de mantenimiento e horários em `America/Bogota`; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 

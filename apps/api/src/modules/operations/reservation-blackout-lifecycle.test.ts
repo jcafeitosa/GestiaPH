@@ -154,8 +154,11 @@ describe.skipIf(!DB_TESTS)("M7 on-behalf booking, reminder producer and units/mi
     expect(rows[0]?.actorUserId).toBe(DEV_USER_ALPHA);
     const payload = rows[0]?.payload as Record<string, unknown>;
     expect(payload.onBehalf).toBe(true);
-    // #569: the motivo is now persisted and audited in the created event (migration 0126).
-    expect(payload.motivo).toBe("Reserva solicitada por el titular por teléfono");
+    // #569 + CTO decision: the motivo stays in the tenant row; the event only says one exists
+    // and never carries the free text (PII in the append-only store, #313).
+    expect(payload.hasMotivo).toBe(true);
+    expect(payload.motivo).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toContain("teléfono");
   });
 
   test("emitDueReservationReminders emits once per confirmed reservation due soon, then dedupes", async () => {

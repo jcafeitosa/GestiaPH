@@ -1168,7 +1168,7 @@ export const reservation = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
     status: text("status").notNull(),
-    // Migration 0126: RN-6 on-behalf motivo (es-CO), persisted for the holder and the audit trail.
+    // Migration 0130: RN-6 on-behalf motivo (es-CO), persisted for the holder and the audit trail.
     motivo: text("motivo"),
   },
   (t) => [
@@ -1200,9 +1200,9 @@ export const reservation = pgTable(
 ).enableRLS();
 
 /**
- * M7 RN-7 blackout windows (migration 0126, spec M7 §5): an admin maintenance block or the M11
- * work-order feed blocks any overlapping reservation at create and confirm. Tenant table: RLS is
- * FORCE and the only policy is TO gestiaph_app on coproperty_id.
+ * M7 RN-7 blackout windows (migration 0130, spec M7 §5): an admin maintenance block blocks any
+ * overlapping reservation at create and confirm. Tenant table: RLS is FORCE and the only policy is
+ * TO gestiaph_app on coproperty_id. source 'work_order' is reserved for the M11 feed (#867).
  */
 export const reservationBlackout = pgTable(
   "reservation_blackout",

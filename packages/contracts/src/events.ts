@@ -53,9 +53,11 @@ export const reservationBookingPayloadSchema = z.object({
   // they do not hold; the titular is then notified. Optional so .v1 payloads emitted before
   // this field existed keep parsing unchanged.
   onBehalf: z.boolean().optional(),
-  // RN-6 motivo (migration 0126), persisted on the reservation and audited in the created
-  // event. Optional because only on-behalf creations carry it and old payloads have none.
-  motivo: z.string().max(500).optional(),
+  // RN-6 motivo: the text stays in reservation.motivo (migration 0130, tenant table); the event
+  // carries only the fact that one was recorded. CTO decision: no free text in the append-only
+  // store (PII without suppression, #313). Optional because only on-behalf creations set it and
+  // old payloads have none.
+  hasMotivo: z.boolean().optional(),
 });
 
 export const securityAlertRaisedPayloadSchema = z.object({

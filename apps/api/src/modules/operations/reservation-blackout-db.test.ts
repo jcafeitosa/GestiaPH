@@ -1,10 +1,10 @@
 // M7 RN-7/RN-8/RN-6 against Postgres and HTTP (issues #568, #569, #570): the Drizzle blackout
 // adapter blocks create and confirm, the admin blackout routes are tenant scoped, the on-behalf
-// motivo is persisted and audited, and the reminder scheduler entry point is idempotent.
-// Runs only when TEST_DATABASE_URL is set.
+// motivo is persisted while the event only flags it, and the reminder producer is idempotent
+// under concurrency. Runs only when TEST_DATABASE_URL is set.
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
 import { commonArea, eventStore, reservation, reservationBlackout } from "../../db/schema.ts";
@@ -23,6 +23,7 @@ import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts
 import {
   createReservation,
   createReservationBlackout,
+  emitDueReservationReminders,
   listReservationBlackouts,
   removeReservationBlackout,
   transitionReservation,
@@ -229,7 +230,7 @@ describe.skipIf(!DB_TESTS)("M7 blackout storage and admin routes (RN-7, #568)", 
   });
 });
 
-describe.skipIf(!DB_TESTS)("M7 on-behalf motivo persisted and audited (RN-6, #569)", () => {
+describe.skipIf(!DB_TESTS)("M7 on-behalf motivo persisted, event flags it (RN-6, #569)", () => {
   const app = createApp();
 
   function call(method: string, path: string, user: string, body?: unknown): Promise<Response> {
@@ -247,7 +248,7 @@ describe.skipIf(!DB_TESTS)("M7 on-behalf motivo persisted and audited (RN-6, #56
 
   beforeEach(resetOperationsFixtures);
 
-  test("the motivo of an on-behalf booking is stored on the row and in the created event", async () => {
+  test("the motivo of an on-behalf booking stays on the row; the created event only flags it", async () => {
     const w = windowAt(20);
     const motivo = "  Reserva pedida por el titular por teléfono  ";
     const res = await call("POST", "/v1/reservations", DEV_USER_ALPHA, {
@@ -274,7 +275,10 @@ describe.skipIf(!DB_TESTS)("M7 on-behalf motivo persisted and audited (RN-6, #56
     expect(events).toHaveLength(1);
     const payload = events[0]?.payload as Record<string, unknown>;
     expect(payload.onBehalf).toBe(true);
-    expect(payload.motivo).toBe(motivo.trim());
+    // CTO decision: no free text in the append-only event store (#313); the event flags it only.
+    expect(payload.hasMotivo).toBe(true);
+    expect(payload.motivo).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toContain("teléfono");
   });
 
   test("without on-behalf there is no motivo: the row and the event carry none", async () => {
@@ -290,11 +294,25 @@ describe.skipIf(!DB_TESTS)("M7 on-behalf motivo persisted and audited (RN-6, #56
         motivo: "ignored for own booking",
       });
       expect(res.status).toBe(201);
-      const created = ((await res.json()) as { reservation: { id: string } }).reservation;
+      const created = ((await res.json()) as { reservation: { id: string; starts_at: string } }).reservation;
       const stored = await ownerTx(DEV_COPROPERTY_A, (tx) =>
         tx.select().from(reservation).where(eq(reservation.id, created.id)),
       );
       expect(stored[0]?.motivo).toBeNull();
+      const events = (
+        await ownerTx(DEV_COPROPERTY_A, (tx) =>
+          tx.select().from(eventStore).where(eq(eventStore.streamId, "reservation:" + created.id)).orderBy(eventStore.streamVersion),
+        )
+      ).filter(
+        (e) =>
+          e.type === "reservation.booking.created.v1" &&
+          (e.payload as { startsAt?: string }).startsAt === created.starts_at,
+      );
+      expect(events).toHaveLength(1);
+      const payload = events[0]?.payload as Record<string, unknown>;
+      expect(payload.onBehalf).toBe(false);
+      expect(payload.hasMotivo).toBe(false);
+      expect(payload.motivo).toBeUndefined();
     } finally {
       await unlinkResidentFixture(DEV_USER_ZETA);
     }
@@ -336,5 +354,43 @@ describe.skipIf(!DB_TESTS)("M7 reminder scheduler entry point (RN-8, #570)", () 
     expect(await first.json()).toEqual({ emitted: 1, reservationIds: [reservationId] });
     const second = await call("POST", "/v1/reservations/reminders", DEV_USER_ALPHA);
     expect(await second.json()).toEqual({ emitted: 0, reservationIds: [] });
+  });
+
+  test("two concurrent runs emit the reminder once: the stream claim serialises them", async () => {
+    const reservationId = "res-" + randomUUID();
+    const startsAt = new Date(Date.now() + 2 * H);
+    await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx.insert(reservation).values({
+        id: reservationId,
+        copropertyId: DEV_COPROPERTY_A,
+        areaId: "area-bbq",
+        unitId: SEED_UNITS["2001"],
+        bookedByUserId: DEV_USER_ALPHA,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 2 * H),
+        guestCount: 2,
+        status: "confirmed",
+      }),
+    );
+
+    const now = new Date();
+    const [a, b] = await Promise.all([
+      emitDueReservationReminders(ctxA, now),
+      emitDueReservationReminders(ctxA, now),
+    ]);
+    // One run claims the stream and emits; the other waits on the advisory lock, then dedupes.
+    expect([a.emitted, b.emitted].sort()).toEqual([0, 1]);
+    const reminders = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx
+        .select({ eventId: eventStore.eventId })
+        .from(eventStore)
+        .where(
+          and(
+            eq(eventStore.streamId, "reservation:" + reservationId),
+            eq(eventStore.type, "reservation.booking.reminder_due.v1"),
+          ),
+        ),
+    );
+    expect(reminders).toHaveLength(1);
   });
 });

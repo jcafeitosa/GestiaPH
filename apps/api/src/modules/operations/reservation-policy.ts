@@ -63,8 +63,9 @@ export function checkActiveLimit(
 
 /**
  * RN-6 (US-5): booking on behalf of the unit holder requires a motivo in es-CO. Since migration
- * 0126 the motivo is persisted in reservation.motivo and audited in the created event payload;
- * retention and legal basis stay provisional (Q-5, legal review pending).
+ * 0130 the texto is persisted in reservation.motivo (tenant table) and the created event carries
+ * only a hasMotivo flag: no free text in the append-only event store (CTO decision, #313).
+ * Retention and legal basis stay provisional (Q-5, legal review pending).
  */
 export const MAX_MOTIVO_LENGTH = 500;
 
