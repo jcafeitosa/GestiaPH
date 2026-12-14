@@ -47,9 +47,10 @@ function req(method: string, path: string, user: string, body?: unknown): Reques
 const cases: Array<{ method: string; path: string; user: string; body?: unknown }> = [
   // Allowed: council shell, fiscal oversight, admin_ph.
   { method: "GET", path: "/v1/obligations", user: DEV_USER_ZETA },
-  // Allowed: admin_ph, staff, presidente, consejero. Residente/copropietario blocked until D-4 (C-1).
+  // Allowed: admin_ph, staff, presidente, consejero (all cases); residente/copropietario scoped to own (D-4, C-1),
+  // so only a role outside every read scope (porteria here) is blocked on the list. The scoped-200 contract is
+  // asserted in pqrs.test.ts (M5 C-1).
   { method: "GET", path: "/v1/pqrs", user: DEV_USER_DELTA },
-  { method: "GET", path: "/v1/pqrs", user: DEV_USER_ZETA },
   // Allowed: admin_ph, residente, copropietario.
   {
     method: "POST",

@@ -141,6 +141,28 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   }));
   await tx.insert(pqrs).values(pqrsRows).onConflictDoNothing();
 
+  // Append-only history (0119): one "created" event per fixture case, only when this coproperty has none yet
+  // (same guard as workTaskEvent below), so seeded cases read back with their creation row and the
+  // cross-tenant coverage check finds real pqrs_event rows. INSERT is allowed; the trigger blocks change.
+  const existingPqrsEvents = await tx
+    .select({ seq: pqrsEvent.seq })
+    .from(pqrsEvent)
+    .where(eq(pqrsEvent.copropertyId, copropertyId))
+    .limit(1);
+  if (existingPqrsEvents.length === 0) {
+    await tx.insert(pqrsEvent).values(
+      pqrsRows.map((row) => ({
+        copropertyId,
+        pqrsId: row.id,
+        kind: "created",
+        fromStatus: null,
+        toStatus: "open",
+        actorUserId: DEV_USER_ALPHA,
+        occurredAt: row.createdAt,
+      })),
+    );
+  }
+
   const areas = [
     { id: "area-bbq", copropertyId, name: "Zona BBQ", maxOccupancy: 12, approvalMode: "auto" },
     { id: "area-salon", copropertyId, name: "Salón comunal", maxOccupancy: 40, approvalMode: "manual" },
