@@ -1,6 +1,7 @@
 // M7 rules as pure functions. Each test fails with a plausible defect if the rule is removed or inverted.
 import { describe, expect, test } from "bun:test";
 import {
+  MAX_MOTIVO_LENGTH,
   RESERVATION_POLICY,
   checkActiveLimit,
   checkAnticipation,
@@ -10,6 +11,8 @@ import {
   checkTransition,
   initialStatus,
   isBlocking,
+  isReminderDue,
+  validateMotivo,
 } from "./reservation-policy.ts";
 
 const H = 60 * 60 * 1000;
@@ -111,5 +114,35 @@ describe("RN-2: blocking statuses", () => {
     expect(isBlocking("confirmed")).toBe(true);
     expect(isBlocking("rejected")).toBe(false);
     expect(isBlocking("cancelled")).toBe(false);
+  });
+});
+
+describe("RN-6: motivo for on-behalf bookings", () => {
+  test("a missing, blank or non-string motivo is required", () => {
+    expect(validateMotivo(undefined)).toEqual({ ok: false, code: "motivo_required" });
+    expect(validateMotivo("   ")).toEqual({ ok: false, code: "motivo_required" });
+    expect(validateMotivo(42)).toEqual({ ok: false, code: "motivo_required" });
+  });
+
+  test("a motivo over the cap is refused, one at the cap passes trimmed", () => {
+    expect(validateMotivo("x".repeat(MAX_MOTIVO_LENGTH + 1))).toEqual({ ok: false, code: "motivo_too_long" });
+    expect(validateMotivo("  " + "x".repeat(MAX_MOTIVO_LENGTH) + "  ")).toEqual({
+      ok: true,
+      motivo: "x".repeat(MAX_MOTIVO_LENGTH),
+    });
+  });
+});
+
+describe("RN-8: reminder due window", () => {
+  test("confirmed starting within 24 h is due; at exactly 24 h is due; later is not", () => {
+    expect(isReminderDue({ status: "confirmed", startsAt: at(H) }, now)).toBe(true);
+    expect(isReminderDue({ status: "confirmed", startsAt: at(D) }, now)).toBe(true);
+    expect(isReminderDue({ status: "confirmed", startsAt: at(D + H) }, now)).toBe(false);
+  });
+
+  test("pending, cancelled and already-started reservations are never due", () => {
+    expect(isReminderDue({ status: "pending", startsAt: at(H) }, now)).toBe(false);
+    expect(isReminderDue({ status: "cancelled", startsAt: at(H) }, now)).toBe(false);
+    expect(isReminderDue({ status: "confirmed", startsAt: at(-H) }, now)).toBe(false);
   });
 });

@@ -79,7 +79,11 @@ export async function handleRegisterParcel(request: Request): Promise<Response> 
   if (!carrier.ok) return Response.json(FIELD_INVALID, { status: 400 });
   const tracking = checkOptionalText(body.tracking);
   if (!tracking.ok) return Response.json(FIELD_INVALID, { status: 400 });
-  const clientEventId = checkClientEventId(body.client_event_id);
+  // J1 offline queue: the stable event id may arrive as the Idempotency-Key header when the
+  // body omits client_event_id. The header only fills the absent body value.
+  const rawEventId =
+    body.client_event_id ?? request.headers.get("idempotency-key") ?? undefined;
+  const clientEventId = checkClientEventId(rawEventId);
   if (!clientEventId.ok) return Response.json(FIELD_INVALID, { status: 400 });
 
   const result = await insertParcel(ctxOrErr, {
@@ -192,6 +196,20 @@ export async function handleNotifyParcel(request: Request, rawParcelId: string):
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   if (!canRunAction("notify", ctxOrErr.roles)) return Response.json(FORBIDDEN_ACTION, { status: 403 });
+
+  // J1 offline: notify is idempotent by construction (a repeat notify answers the stored parcel
+  // and sends nothing). An Idempotency-Key header is accepted for the offline retry contract
+  // and validated when present; a malformed key is refused before any write.
+  const notifyKey = request.headers.get("idempotency-key");
+  if (notifyKey !== null) {
+    const checked = checkClientEventId(notifyKey);
+    if (!checked.ok || !checked.clientEventId) {
+      return Response.json(
+        { error: "validation_error", message: "El encabezado Idempotency-Key no es un UUID válido." },
+        { status: 400 },
+      );
+    }
+  }
 
   const result = await notifyParcel(ctxOrErr, parcelIdOf(rawParcelId), env.PARCEL_OTP_PEPPER, new Date());
   return custodyResponse(result, 200);

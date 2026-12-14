@@ -61,6 +61,41 @@ export function checkActiveLimit(
   return { ok: true };
 }
 
+/**
+ * RN-6 (US-5): booking on behalf of the unit holder requires a motivo in es-CO. Persisting the
+ * motivo text needs a reservation.motivo column (schema gap, Q-5 retention/legal basis pending),
+ * so the API records the on-behalf act in the created event; the motivo text itself never goes
+ * into an outbox payload (free text / PII, contracts/events.ts rule).
+ */
+export const MAX_MOTIVO_LENGTH = 500;
+
+export type MotivoResult =
+  | { ok: true; motivo: string }
+  | { ok: false; code: "motivo_required" | "motivo_too_long" };
+
+export function validateMotivo(value: unknown): MotivoResult {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    return { ok: false, code: "motivo_required" };
+  }
+  const motivo = value.trim();
+  if (motivo.length > MAX_MOTIVO_LENGTH) return { ok: false, code: "motivo_too_long" };
+  return { ok: true, motivo };
+}
+
+/** RN-8 (US-7): a confirmed reservation gets one reminder when it starts within this lead window. */
+export const RESERVATION_REMINDER_LEAD_MS = 24 * 60 * 60 * 1000;
+
+/** True only for a confirmed reservation starting soon (strictly after now, within the lead window). */
+export function isReminderDue(
+  reservation: { status: ReservationStatus; startsAt: Date },
+  now: Date,
+  leadMs: number = RESERVATION_REMINDER_LEAD_MS,
+): boolean {
+  if (reservation.status !== "confirmed") return false;
+  const delta = reservation.startsAt.getTime() - now.getTime();
+  return delta > 0 && leadMs >= delta;
+}
+
 /** RN-7: a blackout (maintenance, active work order) blocks any overlapping reservation. */
 export function checkBlackout(w: Window, blackouts: readonly Window[]): PolicyResult {
   const hit = blackouts.some(

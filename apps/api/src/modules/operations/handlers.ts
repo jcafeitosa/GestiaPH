@@ -42,6 +42,7 @@ import {
   UnknownUnitError,
 } from "./porteria-store.ts";
 import { DocumentKeyUnavailableError } from "./visitor-document-crypto.ts";
+import { validateMotivo, MAX_MOTIVO_LENGTH } from "./reservation-policy.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
   canPreAuthorize,
@@ -454,6 +455,7 @@ export async function handleCreateReservation(
     starts_at?: string;
     ends_at?: string;
     guest_count?: number;
+    motivo?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -503,14 +505,34 @@ export async function handleCreateReservation(
     );
   }
   // Residents book only for units they hold (M1 user link); admin_ph and director book for any unit of the coproperty.
-  if (!ctxOrErr.roles.some((r) => UNIT_WIDE_ROLES.includes(r))) {
-    const mine = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
-    if (!mine.includes(body.unit_id)) {
+  // RN-6 (US-5): when a unit-wide actor books for a unit they do not hold, the reservation is on
+  // behalf of the holder: a motivo in es-CO is required, the creation is audited in its event
+  // stream (store), and the titular is notified (M6 consumer of reservation.booking.created.v1).
+  const unitWide = ctxOrErr.roles.some((r) => UNIT_WIDE_ROLES.includes(r));
+  const heldUnits = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+  const onBehalf = unitWide && !heldUnits.includes(body.unit_id);
+  if (!unitWide && !heldUnits.includes(body.unit_id)) {
+    return Response.json(
+      { error: "unit_not_held", message: "Solo puede reservar en unidades de las que es titular o residente." },
+      { status: 403 },
+    );
+  }
+  let motivo: string | null = null;
+  if (onBehalf) {
+    const checked = validateMotivo(body.motivo);
+    if (!checked.ok) {
       return Response.json(
-        { error: "unit_not_held", message: "Solo puede reservar en unidades de las que es titular o residente." },
-        { status: 403 },
+        {
+          error: checked.code,
+          message:
+            checked.code === "motivo_required"
+              ? "Indique el motivo de la reserva en nombre del titular."
+              : "El motivo no puede superar los " + MAX_MOTIVO_LENGTH + " caracteres.",
+        },
+        { status: 400 },
       );
     }
+    motivo = checked.motivo;
   }
 
   const result = await createReservation(ctxOrErr, {
@@ -519,6 +541,8 @@ export async function handleCreateReservation(
     starts_at: body.starts_at,
     ends_at: body.ends_at,
     guest_count: body.guest_count,
+    motivo,
+    onBehalf,
   });
 
   if (!result.ok) {
@@ -533,6 +557,7 @@ export async function handleCreateReservation(
       too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
       active_limit: "La unidad ya tiene el máximo de reservas activas.",
       unknown_unit: "Unidad no encontrada.",
+      blackout: "Este horario está bloqueado por mantenimiento o por una orden de trabajo vigente.",
     };
     const status =
       result.code === "invalid_range" || result.code.startsWith("too_") || result.code === "unknown_unit"
@@ -572,6 +597,12 @@ async function handleReservationAction(
       return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
     }
     if (result.code === "forbidden") return errorResponse("forbiddenRole");
+    if (result.code === "blackout") {
+      return Response.json(
+        { error: "blackout", message: "Este horario está bloqueado por mantenimiento o por una orden de trabajo vigente." },
+        { status: 409 },
+      );
+    }
     return Response.json(
       { error: "invalid_transition", message: "La reserva no puede cambiar a ese estado." },
       { status: 409 },
@@ -1110,6 +1141,14 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
+  // J1 offline queue: an offline client may send its stable event id as the Idempotency-Key
+  // header instead of the body field. The header only fills an absent body value; the existing
+  // checkClientEventId validation below still decides validity (400 invalid_client_event_id).
+  if (body.client_event_id === undefined) {
+    const headerKey = request.headers.get("idempotency-key");
+    if (headerKey !== null) body.client_event_id = headerKey;
+  }
+
   // Strict schema first (CISO review P1): any key outside the allow-list is refused before anything else runs.
   // The answer names no key and no value, so a raw scan sent by mistake is never echoed.
   const fields =
@@ -1317,6 +1356,17 @@ export async function handleCheckOutVisit(
 	const ctxOrErr = await requireTenantContext(request);
 	if (ctxOrErr instanceof Response) return ctxOrErr;
 	if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+
+	// J1 offline: checkout is idempotent by construction (checked_out_at is written once and a
+	// replay answers the original instant). An Idempotency-Key header is accepted for the offline
+	// retry contract and validated when present; a malformed key is refused before any write.
+	const checkoutKey = request.headers.get("idempotency-key");
+	if (checkoutKey !== null && !checkClientEventId(checkoutKey).ok) {
+		return Response.json(
+			{ error: "invalid_client_event_id", message: "El identificador del evento no es válido." },
+			{ status: 400 },
+		);
+	}
 
 	const actor = ctxOrErr.roles.includes(Role.PORTERIA) ? "porteria" : "admin";
 	const result = id.startsWith("vis-")

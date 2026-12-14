@@ -182,6 +182,8 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
       starts_at: start.toISOString(),
       ends_at: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
       guest_count: 2,
+      // Admin ALPHA holds no unit, so this is an on-behalf booking and RN-6 requires the motivo.
+      motivo: "Reserva de prueba del contrato",
     };
     expect(reservationCreateBodySchema.parse(body)).toBeDefined();
     const res = await call("POST", "/v1/reservations", { ...asAdmin, body });

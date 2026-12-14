@@ -206,6 +206,7 @@ import {
   handleCreatePerson,
   handleCreateUnit,
   handleListPersons,
+  handleListMyUnits,
   handleListUnits,
   handleImportUnits,
   handleUpdateUnit,
@@ -625,6 +626,7 @@ export function createApp() {
     )
     .post("/v1/ai/ask", async ({ request }) => runInRequestTx(() => handleAiAsk(request)))
     .get("/v1/ai/usage", async ({ request }) => runInRequestTx(() => handleAiUsage(request)))
+    .get("/v1/units/mine", async ({ request }) => handleListMyUnits(request))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))

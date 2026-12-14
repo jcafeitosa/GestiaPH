@@ -2,7 +2,7 @@ import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { MapPin } from "lucide-react";
+import { CalendarDays, MapPin } from "lucide-react";
 import { FormField } from "@/components/app/FormField.tsx";
 import { PqrsSuccessStatus } from "../components/PqrsSuccessStatus.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
@@ -109,6 +109,12 @@ export default function ResidentePage() {
               <Link to="/residente/zonas">
                 <MapPin aria-hidden="true" />
                 {t.shortcuts.zonas}
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="min-h-11 w-full justify-start md:min-h-9">
+              <Link to="/residente/reservas">
+                <CalendarDays aria-hidden="true" />
+                {t.shortcuts.reservas}
               </Link>
             </Button>
           </CardContent>

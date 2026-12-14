@@ -31,6 +31,8 @@ export type CreateReservationInput = {
   starts_at: string;
   ends_at: string;
   guest_count: number;
+  /** Required by the API only when the actor books for a unit they do not hold (RN-6). */
+  motivo?: string;
 };
 
 export async function fetchReservations() {

@@ -44,6 +44,10 @@ export const reservationBookingPayloadSchema = z.object({
   startsAt: z.string().datetime({ offset: true }),
   endsAt: z.string().datetime({ offset: true }),
   maxOccupancy: z.number().int().positive().nullable(),
+  // RN-6: present on reservation.booking.created.v1 when a unit-wide actor booked for a unit
+  // they do not hold; the titular is then notified. Optional so .v1 payloads emitted before
+  // this field existed keep parsing unchanged.
+  onBehalf: z.boolean().optional(),
 });
 
 export const securityAlertRaisedPayloadSchema = z.object({
@@ -63,9 +67,11 @@ export const DOMAIN_EVENT_PAYLOADS = {
   "communications.notice.published.v1": noticePublishedPayloadSchema,
   "poll.poll.published.v1": pollPublishedPayloadSchema,
   "poll.poll.closed.v1": pollClosedPayloadSchema,
+  "reservation.booking.created.v1": reservationBookingPayloadSchema,
   "reservation.booking.confirmed.v1": reservationBookingPayloadSchema,
   "reservation.booking.cancelled.v1": reservationBookingPayloadSchema,
   "reservation.booking.rescheduled.v1": reservationBookingPayloadSchema,
+  "reservation.booking.reminder_due.v1": reservationBookingPayloadSchema,
   "security.alert.raised.v1": securityAlertRaisedPayloadSchema,
   "staff.assignment.changed.v1": staffAssignmentChangedPayloadSchema,
   "document.version.created.v1": documentEventPayloadSchema,

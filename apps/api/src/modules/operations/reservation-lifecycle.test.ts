@@ -231,8 +231,8 @@ describe.skipIf(!DB_TESTS)("M7 holder cancel, unit checks and events", () => {
         tx.select().from(eventStore).where(eq(eventStore.streamId, `reservation:${r.reservation.id}`)).orderBy(eventStore.streamVersion),
       )
     ).filter((x) => (x.payload as { startsAt?: string }).startsAt === r.reservation.starts_at);
-    expect(rows.map((x) => x.type)).toEqual(["reservation.booking.confirmed.v1", "reservation.booking.cancelled.v1"]);
-    const payload = rows[1]?.payload as Record<string, unknown>;
+    expect(rows.map((x) => x.type)).toEqual(["reservation.booking.created.v1", "reservation.booking.confirmed.v1", "reservation.booking.cancelled.v1"]);
+    const payload = rows[2]?.payload as Record<string, unknown>;
     expect(payload).toMatchObject({ reservationId: r.reservation.id, commonAreaId: "area-bbq", unitId: SEED_UNITS["2001"], maxOccupancy: 12 });
     expect(String(payload.startsAt)).toMatch(/Z$/);
   });
