@@ -17,6 +17,8 @@ import {
 	jurisdictionRules,
 } from "../../db/schema.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
+import { approvalConsumptionStore } from "../approvals-signature/consumption-store.ts";
+import { DomainError } from "../approvals-signature/domain.ts";
 import { type DbTx, withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
@@ -791,6 +793,20 @@ export function approveAsset(
 			.onConflictDoNothing()
 			.returning({ id: documentApprovalUses.id });
 		if (used.length === 0) throw new QuorumNotMetError();
+		// M36 RN-13 single-use consumption, in this same transaction: the generic record proves the
+		// approval was spent by this act, so another act cannot spend it even if its own guard is bypassed.
+		try {
+			await approvalConsumptionStore.consumeApproval(tx, {
+				approvalId,
+				copropertyId: ctx.copropertyId,
+				subjectType: "document_asset",
+				subjectId: assetId,
+			});
+		} catch (err) {
+			// The API answers quorum_not_met for an approval that is not consumable by this act.
+			if (err instanceof DomainError) throw new QuorumNotMetError();
+			throw err;
+		}
 		return { approvalId };
 	});
 }

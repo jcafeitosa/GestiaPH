@@ -1,16 +1,20 @@
 import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
-import { approval, approvalVote } from "../../db/schema.ts";
+import { approval, approvalRecord, approvalRequest, approvalVote } from "../../db/schema.ts";
+import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { copropertyCountryCode } from "../../tenant/country.ts";
-import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
+import { assertSubjectRef } from "../approvals-signature/consumption.ts";
 import {
   assertApprovalFlowInput,
   assertApprovalRequestOwner,
+  DomainError,
   type ApprovalMode,
+  type SignatureOrder,
   type VoteChoice,
 } from "../approvals-signature/domain.ts";
 
@@ -26,10 +30,15 @@ export type ApprovalRecord = {
   votes_cast: number;
   status: "pending" | "approved" | "rejected";
   module_ref: "M36" | "M32" | "M10";
-  mode: ApprovalMode | null;
+  mode: ApprovalMode;
+  order: SignatureOrder;
+  subject_type: string | null;
+  subject_id: string | null;
 };
 
 export class ApprovalAlreadyVotedError extends Error {}
+
+export class ApprovalAlreadyExistsError extends Error {}
 
 export class ApprovalNotFoundError extends Error {}
 
@@ -38,6 +47,11 @@ export class ApprovalNotPendingError extends Error {}
 export class ApprovalAlreadyConsumedError extends Error {}
 
 type ApprovalRow = typeof approval.$inferSelect;
+
+/** Session ids are text; `person_id` is the spec's uuid identity and stays null when the id is not a uuid. */
+function uuidOrNull(value: string): string | null {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null;
+}
 
 function toRecord(row: ApprovalRow, votesCast: number): ApprovalRecord {
   return {
@@ -50,7 +64,10 @@ function toRecord(row: ApprovalRow, votesCast: number): ApprovalRecord {
     votes_cast: votesCast,
     status: row.status as ApprovalRecord["status"],
     module_ref: row.moduleRef as ApprovalRecord["module_ref"],
-    mode: null,
+    mode: row.mode as ApprovalMode,
+    order: row.signatureOrder as SignatureOrder,
+    subject_type: row.subjectType,
+    subject_id: row.subjectId,
   };
 }
 
@@ -70,6 +87,26 @@ async function appendGovernanceEvent(
   });
 }
 
+/** M34 RN-5: every creation, vote and conclusion of an approval leaves one audit entry in the same transaction. */
+async function appendGovernanceAudit(
+  tx: DbTx,
+  ctx: TenantContext,
+  action: string,
+  entityRef: string,
+): Promise<void> {
+  await appendAuditEntry(
+    tx,
+    ctx.copropertyId,
+    {
+      actorType: ctx.principalKind === "agent" ? "agent" : "user",
+      actorId: ctx.userId,
+      action,
+      entityRef,
+    },
+    loadAuditChainKey(),
+  );
+}
+
 /** Approvals of the caller's coproperty. votes_cast is the count of approval_vote rows. */
 export function listApprovals(ctx: TenantContext): Promise<ApprovalRecord[]> {
   return withTenantContext(ctx, async (tx) => {
@@ -86,7 +123,7 @@ export function listApprovals(ctx: TenantContext): Promise<ApprovalRecord[]> {
   });
 }
 
-/** Creates an approval and emits governance.approval.created.v1. Schema gap: `approval.mode` column missing. */
+/** Creates an approval flow and emits governance.approval.created.v1. */
 export async function createApproval(
   ctx: TenantContext,
   input: {
@@ -98,43 +135,69 @@ export async function createApproval(
     moduleRef: "M36" | "M32" | "M10";
     mode: string;
     order: string;
+    subjectType?: string | null;
+    subjectId?: string | null;
   },
 ): Promise<ApprovalRecord> {
   assertApprovalFlowInput({ mode: input.mode, order: input.order });
-  return withTenantContext(ctx, async (tx) => {
-    const [row] = await tx
-      .insert(approval)
-      .values({
-        id: input.id,
-        copropertyId: ctx.copropertyId,
-        title: input.title,
-        amountCop: input.amountCop,
-        quorum: input.quorum,
-        votesRequired: input.votesRequired,
-        status: "pending",
-        moduleRef: input.moduleRef,
-      })
-      .returning();
-    if (!row) throw new Error("create_approval_insert_returned_no_row");
-    await appendGovernanceEvent(tx, ctx, "governance.approval.created.v1", {
-      approval_id: row.id,
-      title: row.title,
-      module_ref: row.moduleRef,
+  const subjectType = input.subjectType ?? null;
+  const subjectId = input.subjectId ?? null;
+  if ((subjectType === null) !== (subjectId === null)) {
+    throw new DomainError("invalid_subject", "subject_type and subject_id are set together");
+  }
+  if (subjectType !== null && subjectId !== null) assertSubjectRef({ subjectType, subjectId });
+  try {
+    return await withTenantContext(ctx, async (tx) => {
+      const [row] = await tx
+        .insert(approval)
+        .values({
+          id: input.id,
+          copropertyId: ctx.copropertyId,
+          title: input.title,
+          amountCop: input.amountCop,
+          quorum: input.quorum,
+          votesRequired: input.votesRequired,
+          status: "pending",
+          moduleRef: input.moduleRef,
+          mode: input.mode,
+          signatureOrder: input.order,
+          subjectType,
+          subjectId,
+          createdBy: ctx.userId,
+        })
+        .returning();
+      if (!row) throw new Error("create_approval_insert_returned_no_row");
+      await tx
+        .insert(approvalRecord)
+        .values({ copropertyId: ctx.copropertyId, approvalId: row.id, status: "pending" })
+        .onConflictDoNothing();
+      await appendGovernanceEvent(tx, ctx, "governance.approval.created.v1", {
+        approval_id: row.id,
+        title: row.title,
+        module_ref: row.moduleRef,
+        mode: row.mode,
+        order: row.signatureOrder,
+      });
+      await appendGovernanceAudit(tx, ctx, "approval.created", `approval:${row.id}`);
+      return toRecord(row, 0);
     });
-    return toRecord(row, 0);
-  });
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new ApprovalAlreadyExistsError();
+    throw err;
+  }
 }
 
 /**
- * Records the caller's vote (approve/reject/abstain) and closes the approval when quorum is reached.
- * Schema gap: approval_vote has no `vote` column, so only `approve` rows enter the tally table;
- * reject/abstain are recorded in the approval.voted event payload (and audit) but never count
- * toward votesRequired. SELECT ... FOR UPDATE serializes concurrent voters.
+ * Records the caller's vote (approve/reject/abstain) and closes the flow when the mode's rule is met.
+ * The vote row keeps the choice, so the count and the decision come from the same rows. RN-4: a rejection
+ * closes BOARD_ALL; in the other modes a partial rejection does not end the flow. SELECT ... FOR UPDATE
+ * serializes concurrent voters.
  */
 export async function castApprovalVote(
   ctx: TenantContext,
   approvalId: string,
   vote: VoteChoice = "approve",
+  options: { ipHash?: string | null } = {},
 ): Promise<ApprovalRecord | null> {
   try {
     return await withTenantContext(ctx, async (tx) => {
@@ -145,40 +208,55 @@ export async function castApprovalVote(
         .for("update");
       if (!row || row.status !== "pending") return null;
 
-      // Only approve rows are tally rows; reject/abstain must not inflate votes_cast.
-      if (vote === "approve") {
-        await tx.insert(approvalVote).values({
-          copropertyId: ctx.copropertyId,
-          approvalId,
-          voterUserId: ctx.userId,
-        });
-      }
-      const [tally] = await tx
-        .select({ n: count() })
+      await tx.insert(approvalVote).values({
+        copropertyId: ctx.copropertyId,
+        approvalId,
+        voterUserId: ctx.userId,
+        vote,
+        personId: uuidOrNull(ctx.userId),
+        ipHash: options.ipHash ?? null,
+      });
+      const tally = await tx
+        .select({ vote: approvalVote.vote, n: count() })
         .from(approvalVote)
-        .where(and(eq(approvalVote.copropertyId, ctx.copropertyId), eq(approvalVote.approvalId, approvalId)));
-      const votesCast = tally?.n ?? 0;
+        .where(and(eq(approvalVote.copropertyId, ctx.copropertyId), eq(approvalVote.approvalId, approvalId)))
+        .groupBy(approvalVote.vote);
+      const byVote = new Map(tally.map((t) => [t.vote, Number(t.n)]));
+      const approves = byVote.get("approve") ?? 0;
+      const votesCast = [...byVote.values()].reduce((sum, n) => sum + n, 0);
 
       let newStatus: ApprovalRecord["status"] = row.status as ApprovalRecord["status"];
-      if (vote === "approve" && votesCast >= row.votesRequired) {
-        newStatus = "approved";
+      if (vote === "approve" && approves >= row.votesRequired) newStatus = "approved";
+      else if (vote === "reject" && row.mode === "BOARD_ALL") newStatus = "rejected";
+
+      if (newStatus !== "pending") {
+        const decidedAt = new Date();
         await tx
           .update(approval)
-          .set({ status: "approved" })
+          .set({ status: newStatus, decidedAt })
           .where(and(eq(approval.copropertyId, ctx.copropertyId), eq(approval.id, approvalId)));
+        await tx
+          .insert(approvalRecord)
+          .values({ copropertyId: ctx.copropertyId, approvalId, status: newStatus, decidedAt })
+          .onConflictDoUpdate({
+            target: [approvalRecord.copropertyId, approvalRecord.approvalId],
+            set: { status: newStatus, decidedAt },
+          });
         await appendGovernanceEvent(tx, ctx, "governance.approval.completed.v1", {
           approval_id: approvalId,
-          status: "approved",
+          status: newStatus,
           votes_cast: votesCast,
         });
+        await appendGovernanceAudit(tx, ctx, "approval.completed", `approval:${approvalId}`);
       }
 
-      await appendGovernanceEvent(tx, ctx, "approval.voted", {
+      await appendGovernanceEvent(tx, ctx, "governance.approval.voted.v1", {
         approval_id: approvalId,
         voter: ctx.userId,
         vote,
         new_status: newStatus,
       });
+      await appendGovernanceAudit(tx, ctx, "approval.voted", `approval:${approvalId}`);
 
       return toRecord({ ...row, status: newStatus }, votesCast);
     });
@@ -205,6 +283,8 @@ export async function createApprovalRequest(
     subjectId: string;
     mode: string;
     order: string;
+    reason?: string | null;
+    dueAt?: Date | null;
   },
 ): Promise<void> {
   assertApprovalRequestOwner({
@@ -213,8 +293,20 @@ export async function createApprovalRequest(
     subjectId: input.subjectId,
   });
   assertApprovalFlowInput({ mode: input.mode, order: input.order });
-  // Schema gap: no approval_request table exists; persistence is pending migration.
   await withTenantContext(ctx, async (tx) => {
+    await tx.insert(approvalRequest).values({
+      id: input.id,
+      copropertyId: ctx.copropertyId,
+      requestedByAgentId: ctx.principalKind === "agent" ? ctx.userId : null,
+      ownerPersonId: input.ownerPersonId,
+      subjectType: input.subjectType,
+      subjectId: input.subjectId,
+      mode: input.mode,
+      signatureOrder: input.order,
+      reason: input.reason ?? null,
+      dueAt: input.dueAt ?? null,
+      status: "pending",
+    });
     await appendGovernanceEvent(tx, ctx, "governance.approval_request.created.v1", {
       approval_request_id: input.id,
       owner_person_id: input.ownerPersonId,
@@ -223,6 +315,7 @@ export async function createApprovalRequest(
       mode: input.mode,
       order: input.order,
     });
+    await appendGovernanceAudit(tx, ctx, "approval_request.created", `approval_request:${input.id}`);
   });
 }
 
@@ -232,28 +325,58 @@ export async function seedApprovalFixtures(tx: DbTx, copropertyId: string): Prom
   await tx
     .insert(approval)
     .values([
-      { id: "appr-001", copropertyId, title: "Pago vigilancia Noviembre 2025", amountCop: 18_500_000, quorum: "double", votesRequired: 2, moduleRef: "M36" },
-      { id: "appr-002", copropertyId, title: "Aprobación rendición Q3 2025", amountCop: null, quorum: "plenary", votesRequired: 5, moduleRef: "M32" },
+      { id: "appr-001", copropertyId, title: "Pago vigilancia Noviembre 2025", amountCop: 18_500_000, quorum: "double", votesRequired: 2, moduleRef: "M36", mode: "DUAL", signatureOrder: "sequential" },
+      { id: "appr-002", copropertyId, title: "Aprobación rendición Q3 2025", amountCop: null, quorum: "plenary", votesRequired: 5, moduleRef: "M32", mode: "BOARD_ALL", signatureOrder: "parallel" },
     ])
     .onConflictDoNothing();
   await tx
     .insert(approvalVote)
     .values([
-      { copropertyId, approvalId: "appr-001", voterUserId: "seed-voter-1" },
-      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-1" },
-      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-2" },
-      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-3" },
+      { copropertyId, approvalId: "appr-001", voterUserId: "seed-voter-1", vote: "approve" },
+      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-1", vote: "approve" },
+      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-2", vote: "approve" },
+      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-3", vote: "approve" },
     ])
+    .onConflictDoNothing();
+  await tx
+    .insert(approvalRequest)
+    .values({
+      id: "ar-seed-001",
+      copropertyId,
+      ownerPersonId: "seed-owner-1",
+      subjectType: "payment_intent",
+      subjectId: "pay-seed-1",
+      mode: "DUAL",
+      signatureOrder: "sequential",
+      reason: "Excepción de agente para pago recurrente",
+      status: "pending",
+    })
     .onConflictDoNothing();
 }
 
 /** Dev and test only: runs on the owner connection (approval_vote has no DELETE grant for the app role). */
 export async function resetApprovalFixtures(): Promise<void> {
+  // The dev tenant store is in memory, but the governance events read the coproperty country from Postgres, so the
+  // DB suites need the two dev coproperties as real rows. Idempotent, owner connection, tests/dev only.
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.management_company_id', ${DEV_MANAGEMENT_COMPANY_ID}, true)`);
+    await tx.execute(
+      sql`insert into management_companies (id, legal_name) values (${DEV_MANAGEMENT_COMPANY_ID}::uuid, 'GestiaPH dev') on conflict (id) do nothing`,
+    );
+    for (const co of [DEV_COPROPERTY_A, DEV_COPROPERTY_B]) {
+      await tx.execute(sql`select set_config('app.coproperty_id', ${co}, true)`);
+      await tx.execute(
+        sql`insert into coproperties (id, management_company_id, display_name, country_code)
+            values (${co}::uuid, ${DEV_MANAGEMENT_COMPANY_ID}::uuid, ${`Dev ${co.slice(0, 1).toUpperCase()}`}, 'CO')
+            on conflict (id) do nothing`,
+      );
+    }
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+    await tx.delete(approvalRecord).where(eq(approvalRecord.copropertyId, DEV_COPROPERTY_A));
     await tx.execute(sql`delete from approval_consumption where coproperty_id = ${DEV_COPROPERTY_A}::uuid`);
     await tx.delete(approvalVote).where(eq(approvalVote.copropertyId, DEV_COPROPERTY_A));
     await tx.delete(approval).where(eq(approval.copropertyId, DEV_COPROPERTY_A));
+    await tx.delete(approvalRequest).where(eq(approvalRequest.copropertyId, DEV_COPROPERTY_A));
     await seedApprovalFixtures(tx, DEV_COPROPERTY_A);
   });
 }
