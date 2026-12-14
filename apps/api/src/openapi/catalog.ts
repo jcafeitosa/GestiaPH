@@ -59,7 +59,7 @@ import {
   visitRegisterResponseSchema,
 } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
-import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalRequestCreateResponseSchema } from "@gestiaph/contracts/governance";
+import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalCreateRequestSchema, approvalRequestCreateResponseSchema, approvalRequestCreateRequestSchema } from "@gestiaph/contracts/governance";
 import {
   commonAreasListSchema,
   reservationActionResponseSchema,
@@ -268,7 +268,7 @@ import {
   workTaskResponseSchema,
 } from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
-import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
+import { approvalVoteRequestSchema, approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
 import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
 import {
   callTokenBodySchema,
@@ -759,6 +759,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "Create a governance approval",
     roles: APPROVAL_READ_ROLES,
+    body: approvalCreateRequestSchema,
     response: approvalCreateResponseSchema,
     successStatus: 201,
   },
@@ -767,7 +768,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "Cast the caller's vote on an approval",
     roles: COUNCIL_VOTING_ROLES,
-    noBody: true,
+    body: approvalVoteRequestSchema,
     response: approvalVoteResponseSchema,
   },
   "POST /v1/governance/approval-requests": {
@@ -775,6 +776,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "Create a governance approval request",
     roles: COUNCIL_VOTING_ROLES,
+    body: approvalRequestCreateRequestSchema,
     response: approvalRequestCreateResponseSchema,
     successStatus: 201,
   },

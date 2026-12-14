@@ -687,6 +687,13 @@
       "when": 1798006800000,
       "tag": "0130_m7_blackouts_motivo",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798006900000,
+      "tag": "0131_m36_approval_core",
+      "breakpoints": true
     }
   ]
 }

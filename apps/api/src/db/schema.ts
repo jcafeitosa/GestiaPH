@@ -972,8 +972,12 @@ export const auditLogHead = pgTable(
   ],
 ).enableRLS();
 
-// M36 approvals. votes_cast is not stored: it is the count of approval_vote rows, so the counter and the votes
-// cannot disagree. Ids keep the fixture format (`appr-001`) and are unique per coproperty (same as the operations tables).
+// M36 approval flow (spec §5 `approval_flow`). The physical name stays `approval`: M16/M51 (documents), M23, M26, M53
+// and M36 query it, and the per-act consumption tables store `approval_id`, so a rename would touch all those modules
+// without functional gain (ADR-005 amendment, 2026-12-14; the vendor portal's `bid_opening_approvals` is unaffected).
+// It carries the flow metadata (mode, order, quorum rule) now; `approval_record` holds the decision and `approval_vote` the votes.
+// votes_cast is not stored: it is the count of approval_vote rows, so the counter and the votes cannot disagree.
+// Ids keep the fixture format (`appr-001`) and are unique per coproperty (same as the operations tables).
 // No FK on coproperty_id: the dev tenant store is the source of truth for copropertyId in dev auth.
 export const approval = pgTable(
   "approval",
@@ -986,6 +990,16 @@ export const approval = pgTable(
     votesRequired: integer("votes_required").notNull(),
     status: text("status").notNull().default("pending"),
     moduleRef: text("module_ref").notNull(),
+    // RN-1 / T-1: SINGLE, DUAL, TRIPLE, BOARD_ALL, BOARD_MAJORITY, BOARD_QUORUM. Persisted, not only validated.
+    mode: text("mode").notNull().default("DUAL"),
+    // RN-3: sequential, parallel, hybrid (`order` is a SQL keyword, so the column is `signature_order`).
+    signatureOrder: text("signature_order").notNull().default("sequential"),
+    // Rule set of the mode (BOARD_MAJORITY ratio, BOARD_QUORUM source). Null means the mode's default rule.
+    quorumRule: jsonb("quorum_rule"),
+    currencyCode: char("currency_code", { length: 3 }).notNull().default("COP"),
+    createdBy: text("created_by"),
+    // Set together with a non-pending status by the vote that closes the flow.
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
     // The act this approval authorizes (M36 RN-1, single-use consumption). Null for approvals created before subjects.
     subjectType: text("subject_type"),
     subjectId: text("subject_id"),
@@ -1002,11 +1016,22 @@ export const approval = pgTable(
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
     check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
     check("approval_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check(
+      "approval_mode_check",
+      sql`${t.mode} in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')`,
+    ),
+    check("approval_signature_order_check", sql`${t.signatureOrder} in ('sequential', 'parallel', 'hybrid')`),
+    check("approval_currency_code_check", sql`${t.currencyCode} ~ '^[A-Z]{3}$'`),
+    // decided_at is only allowed on a closed approval. Not the reverse: legacy fixtures insert a
+    // closed status without a decision timestamp (the migration backfills the record, not the flow).
+    check("approval_decided_check", sql`${t.decidedAt} is null or ${t.status} <> 'pending'`),
     copropertyIsolation("approval_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
 // One vote per (approval, voter). The composite FK ties a vote to an approval of the same coproperty.
+// `vote` is persisted (approve/reject/abstain); person_id is the spec identity when the session id is a UUID,
+// and ip_hash is the SHA-256 of the client IP (never the IP itself).
 export const approvalVote = pgTable(
   "approval_vote",
   {
@@ -1014,10 +1039,18 @@ export const approvalVote = pgTable(
     copropertyId: uuid("coproperty_id").notNull(),
     approvalId: text("approval_id").notNull(),
     voterUserId: text("voter_user_id").notNull(),
+    vote: text("vote").notNull().default("approve"),
+    personId: uuid("person_id"),
+    ipHash: char("ip_hash", { length: 64 }),
     votedAt: timestamp("voted_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     unique("approval_vote_approval_voter_unique").on(t.copropertyId, t.approvalId, t.voterUserId),
+    uniqueIndex("approval_vote_approval_person_unique")
+      .on(t.copropertyId, t.approvalId, t.personId)
+      .where(sql`${t.personId} is not null`),
+    check("approval_vote_vote_check", sql`${t.vote} in ('approve', 'reject', 'abstain')`),
+    check("approval_vote_ip_hash_check", sql`${t.ipHash} is null or ${t.ipHash} ~ '^[0-9a-f]{64}$'`),
     foreignKey({
       columns: [t.copropertyId, t.approvalId],
       foreignColumns: [approval.copropertyId, approval.id],
@@ -1049,6 +1082,65 @@ export const approvalConsumption = pgTable(
       name: "approval_consumption_approval_fk",
     }).onDelete("restrict"),
     copropertyIsolation("approval_consumption_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M36 §5 `approval_record`: the decision of one flow (pending, approved, rejected), one row per approval. Kept apart
+// from `approval` so the flow can be read without its outcome and the outcome is written once, when the vote closes it.
+export const approvalRecord = pgTable(
+  "approval_record",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    approvalId: text("approval_id").notNull(),
+    status: text("status").notNull().default("pending"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("approval_record_approval_unique").on(t.copropertyId, t.approvalId),
+    foreignKey({
+      columns: [t.copropertyId, t.approvalId],
+      foreignColumns: [approval.copropertyId, approval.id],
+      name: "approval_record_approval_fk",
+    }).onDelete("restrict"),
+    check("approval_record_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
+    check("approval_record_decided_check", sql`(${t.status} = 'pending') = (${t.decidedAt} is null)`),
+    copropertyIsolation("approval_record_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M36 §5 `approval_request` (RN-8): the agent's exception request (ADR-019), a separate entity from the human vote.
+// Ids are text per coproperty (fixture format `ar-42`), as in `approval`.
+export const approvalRequest = pgTable(
+  "approval_request",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    requestedByAgentId: text("requested_by_agent_id"),
+    ownerPersonId: text("owner_person_id").notNull(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id").notNull(),
+    mode: text("mode").notNull().default("DUAL"),
+    signatureOrder: text("signature_order").notNull().default("sequential"),
+    reason: text("reason"),
+    status: text("status").notNull().default("pending"),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    index("approval_request_owner_status_idx").on(t.ownerPersonId, t.status),
+    check("approval_request_owner_check", sql`length(btrim(${t.ownerPersonId})) > 0`),
+    check("approval_request_subject_type_check", sql`${t.subjectType} ~ '^[a-z][a-z_]*$'`),
+    check("approval_request_subject_id_check", sql`length(btrim(${t.subjectId})) > 0`),
+    check(
+      "approval_request_mode_check",
+      sql`${t.mode} in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')`,
+    ),
+    check("approval_request_signature_order_check", sql`${t.signatureOrder} in ('sequential', 'parallel', 'hybrid')`),
+    check("approval_request_status_check", sql`${t.status} in ('pending', 'approved', 'rejected', 'expired')`),
+    copropertyIsolation("approval_request_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

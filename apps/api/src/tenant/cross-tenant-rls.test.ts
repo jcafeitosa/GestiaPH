@@ -458,6 +458,10 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_approval_use:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	approval_record:
+		"covered by modules/governance/approval-core-db.test.ts: the M36 suite creates a record under A, reads it there and proves B sees none (FORCE RLS, policy TO gestiaph_app, rule C).",
+	approval_request:
+		"covered by modules/governance/approval-core-db.test.ts: the M36 suite writes a request under A, reads it there and proves B sees none (FORCE RLS, policy TO gestiaph_app, rule C).",
 	document_asset:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_download_grant:
