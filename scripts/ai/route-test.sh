@@ -5,7 +5,7 @@
 set -uo pipefail
 # Ambiente isolado: nada herdado do shell de quem roda.
 for v in $(env | grep -o '^ROUTE_[A-Z_]*' ); do unset "$v"; done
-unset NVIDIA_API_KEY FAKE_LOG FAKE_PROMPT FAKE_OMP_FAIL FAKE_OMP_EMPTY FAKE_CODEX_FAIL FAKE_CODEX_USED FAKE_USAGE_JSON
+unset NVIDIA_API_KEY FAKE_LOG FAKE_PROMPT FAKE_OMP_FAIL FAKE_OMP_EMPTY FAKE_OMP_SLEEP FAKE_CODEX_FAIL FAKE_CODEX_USED FAKE_USAGE_JSON FAKE_USAGE_SEQ_FILE
 
 # Estado isolado: nada escrito no HOME real de quem roda.
 export HOME="$(mktemp -d "${TMPDIR:-/tmp}/route-home.XXXXXX")"
@@ -21,6 +21,23 @@ mkdir -p "$work/mac-bin"
 cat > "$work/mac-bin/omp" <<'OMP'
 #!/usr/bin/env bash
 if [[ "${1:-}" == "usage" && "${2:-}" == "--json" ]]; then
+  # Sequenciável por estado em arquivo: cada leitura devolve a linha N do arquivo
+  # (JSON por linha) e avança o contador em <arquivo>.count; além do fim, repete a última.
+  if [[ -n "${FAKE_USAGE_SEQ_FILE:-}" ]]; then
+    seq_idx=0
+    if [[ -f "$FAKE_USAGE_SEQ_FILE.count" ]]; then IFS= read -r seq_idx < "$FAKE_USAGE_SEQ_FILE.count" || seq_idx=0; fi
+    [[ "$seq_idx" =~ ^[0-9]+$ ]] || seq_idx=0
+    seq_line=""; seq_last=""; seq_i=0; seq_l=""
+    while IFS= read -r seq_l || [[ -n "$seq_l" ]]; do
+      [[ -n "$seq_l" ]] || continue
+      seq_last="$seq_l"
+      if [[ "$seq_i" == "$seq_idx" ]]; then seq_line="$seq_l"; fi
+      seq_i=$((seq_i + 1))
+    done < "$FAKE_USAGE_SEQ_FILE"
+    printf '%s\n' "$((seq_idx + 1))" > "$FAKE_USAGE_SEQ_FILE.count"
+    printf '%s' "${seq_line:-$seq_last}"
+    exit 0
+  fi
   if [[ -n "${FAKE_USAGE_JSON:-}" ]]; then printf '%s' "$FAKE_USAGE_JSON"; exit 0; fi
   cat <<JSON
 {"reports":[
@@ -34,6 +51,7 @@ if [[ "${1:-}" == "-p" ]]; then
   model=""; prev=""
   for a in "$@"; do [[ "$prev" == "--model" ]] && model="$a"; prev="$a"; done
   echo "omp $*" >> "$FAKE_LOG"
+  if [[ -n "${FAKE_OMP_SLEEP:-}" ]]; then python3 -c 'import time,sys; time.sleep(float(sys.argv[1]))' "$FAKE_OMP_SLEEP"; fi
   if [[ -n "${FAKE_OMP_FAIL:-}" && " $FAKE_OMP_FAIL " == *" $model "* ]]; then echo "falha simulada" >&2; exit 1; fi
   cat > "$FAKE_PROMPT"
   if [[ -n "${FAKE_OMP_EMPTY:-}" && " $FAKE_OMP_EMPTY " == *" $model "* ]]; then exit 0; fi
@@ -66,19 +84,43 @@ export FAKE_PROMPT="$work/prompt-seen.txt"
 
 # Nuvem: PATH sem omp, só python3 e utilitários básicos.
 mkdir -p "$work/cloud-bin"
-ln -sf "$(command -v python3)" "$work/cloud-bin/python3"
-cat > "$work/cloud-bin/timeout" <<'TO'
-#!/usr/bin/env bash
-# Shim só de teste: ignora --kill-after=N e a duração, depois executa o comando.
-while [[ "${1:-}" == --* ]]; do shift; done
-shift
-exec "$@"
-TO
-chmod +x "$work/cloud-bin/timeout"
-for tool in bash date cat mktemp chmod mkdir rm dirname sed awk grep tr cut env; do
-  t="$(command -v "$tool" 2>/dev/null || true)"
+ln -sf "$(type -P python3)" "$work/cloud-bin/python3"
+# type -P (não command -v): ignora funções/aliases do shell de quem roda, que
+# resolveriam para nomes nus ("awk") e gerariam symlinks em loop (awk -> awk).
+for tool in bash date cat mktemp chmod mkdir rm dirname sed awk grep tr cut env sleep seq; do
+  t="$(type -P "$tool" 2>/dev/null || true)"
   [[ -n "$t" ]] && ln -sf "$t" "$work/cloud-bin/$tool"
 done
+# Shim de timeout que ENFORÇA a duração (substitui o shim antigo, que a ignorava):
+# parseia --kill-after e o prazo, roda o comando em segundo plano e o mata ao vencer.
+# É o stand-in do GNU timeout para o ambiente sem ele — mas o teste do #642 roda
+# deliberadamente SEM este shim (bin "sem-timeout" abaixo), provando o wrapper python3.
+cat > "$work/cloud-bin/timeout" <<'TO'
+#!/usr/bin/env bash
+kill_after=5
+while [[ "${1:-}" == --kill-after=* ]]; do kill_after="${1#--kill-after=}"; shift; done
+secs="${1:?}"; shift
+# <&0 explícito: sem ele, o shell desvia o stdin de comando em segundo plano para
+# /dev/null, quebrando o heredoc do NIM e o prompt redirecionado das lanes.
+"$@" <&0 &
+cmd_pid=$!
+( sleep "$secs"; kill "$cmd_pid" 2>/dev/null; sleep "$kill_after"; kill -9 "$cmd_pid" 2>/dev/null ) &
+watch_pid=$!
+wait "$cmd_pid" 2>/dev/null; rc=$?
+kill "$watch_pid" 2>/dev/null; wait "$watch_pid" 2>/dev/null
+# wait devolve 143/137 quando o prazo venceu; normaliza para tal apenas se ainda vivo ao fim
+if [[ $rc -eq 0 ]]; then exit 0; fi
+exit "$rc"
+TO
+chmod +x "$work/cloud-bin/timeout"
+# Binário "macOS sem GNU coreutils": os mesmos utilitários, mas SEM timeout nem gtimeout.
+# Prova que with_lane_timeout impõe o teto pelo wrapper python3 (#642), sem o binário.
+mkdir -p "$work/no-gtimeout-bin"
+for tool in bash date cat mktemp chmod mkdir rm dirname sed awk grep tr cut env seq sleep; do
+  t="$(type -P "$tool" 2>/dev/null || true)"
+  [[ -n "$t" ]] && ln -sf "$t" "$work/no-gtimeout-bin/$tool"
+done
+ln -sf "$(type -P python3)" "$work/no-gtimeout-bin/python3"
 
 # Servidor NIM local (127.0.0.1) que registra cada requisição e responde sem rede externa.
 cat > "$work/nim_server.py" <<'PY'
@@ -87,10 +129,20 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(n))
+        # Loga o valor exato do Authorization: o harness injeta a chave falsa test-only,
+        # então dá para assertar o Bearer sem vazar segredo real.
         with open(sys.argv[2], "a") as f:
             f.write(json.dumps({"path": self.path, "model": body.get("model"),
-                                "auth": bool(self.headers.get("Authorization")),
+                                "auth": self.headers.get("Authorization"),
                                 "prompt": body["messages"][0]["content"]}) + "\n")
+        # Recusa chave diferente da esperada: só o Bearer exato passa daqui.
+        if self.headers.get("Authorization") != "Bearer test-only":
+            err = json.dumps({"error": "invalid api key (simulado)"}).encode()
+            self.send_response(401)
+            self.send_header("Content-Length", str(len(err)))
+            self.end_headers()
+            self.wfile.write(err)
+            return
         if "lightning" in str(body.get("model")):
             err = json.dumps({"error": "rate limit (simulado)"}).encode()
             self.send_response(429)
@@ -115,21 +167,32 @@ class H(http.server.BaseHTTPRequestHandler):
         self.wfile.write(resp)
     def log_message(self, *a):
         pass
-http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+server = http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H)
+with open(sys.argv[3], "w") as f:
+    f.write(str(server.server_address[1]))
+server.serve_forever()
 PY
-nim_port=$(( 20000 + RANDOM % 20000 ))
 nim_log="$work/nim-req.log"
-python3 "$work/nim_server.py" "$nim_port" "$nim_log" >/dev/null 2>&1 &
+nim_port_file="$work/nim-port.txt"
+nim_port=""
+# Porta 0: o sistema atribui uma livre (sem sorteio/colisão em paralelo) e o
+# servidor grava a porta real em nim_port_file, lida abaixo.
+python3 "$work/nim_server.py" 0 "$nim_log" "$nim_port_file" >/dev/null 2>&1 &
 nim_pid=$!
 cleanup() {  # preserva o código de saída do teste
   local rc=$?
-  kill -9 "$nim_pid" 2>/dev/null; rm -rf "$work"
+  kill -9 "$nim_pid" 2>/dev/null
+  # titulares de lock do roteador se encerram sozinhos ao perder o pai (ver route.sh)
+  rm -rf "$work"
   exit "$rc"
 }
 trap cleanup EXIT
 nim_ready=0
 for _ in $(seq 1 50); do
-  if python3 -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 0.2)" "$nim_port" 2>/dev/null; then nim_ready=1; break; fi
+  if [[ -s "$nim_port_file" ]]; then
+    nim_port="$(cat "$nim_port_file")"
+    if python3 -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 0.2)" "$nim_port" 2>/dev/null; then nim_ready=1; break; fi
+  fi
   sleep 0.1
 done
 if [[ "$nim_ready" -ne 1 ]]; then echo "FAIL servidor NIM local não subiu"; exit 1; fi
@@ -257,7 +320,7 @@ route_run "$nst" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0
 check "execucao real nuvem: NIM-VL responde sem omp nem codex" "resposta-nim" "$(cat "$work/out")"
 check "execucao real nuvem: modelo NIM-VL real na requisicao" "1" \
   "$(grep -c 'nvidia/nemotron-3.5-super-vl-120b-a12b' "$nim_log" || true)"
-check "execucao real nuvem: requisicao autenticada" "1" "$(grep -c '"auth": true' "$nim_log")"
+check "execucao real nuvem: requisicao autenticada com o Bearer exato esperado" "1" "$(grep -c '"auth": "Bearer test-only"' "$nim_log")"
 check "execucao real nuvem: prompt exato na requisicao NIM" "teste" \
   "$(python3 -c "import json,sys; print(json.loads(open(sys.argv[1]).readline())['prompt'])" "$nim_log")"
 check "ledger de uso sem prompt nem chave" "0" \
@@ -275,6 +338,17 @@ check "falha real do NIM: registrada no uso (conta no orcamento)" "1" \
   "$(grep -c '"lane":"nim-lightning","ok":false' "$nst2/usage.jsonl")"
 check "falha real do NIM: cooldown gravado" "1" \
   "$(python3 -c "import json,sys; print(1 if 'nim-lightning' in json.load(open(sys.argv[1])) else 0)" "$nst2/cooldown.json")"
+# Chave errada é recusada pelo servidor (401), não só registrada diferente no log.
+: > "$nim_log"
+wk_st="$(S)"
+route_run "$wk_st" "PATH=$work/cloud-bin" NVIDIA_API_KEY=chave-errada ROUTE_DRY_RUN=0 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- review
+check "644 chave errada: servidor recusa (401), saida 1" "1" "$(code_of)"
+check "644 chave errada: HTTP 401 no erro da lane" "1" "$(grep -c 'nim: HTTP 401' "$work/err" || true)"
+check "644 chave errada: valor exato registrado no log do servidor" "1" \
+  "$(grep -c '"auth": "Bearer chave-errada"' "$nim_log" || true)"
+check "644 chave errada: o Bearer esperado nao aparece para a chave errada" "0" \
+  "$(grep -c '"auth": "Bearer test-only"' "$nim_log" || true)"
 route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
   ROUTE_NIM_URL="https://exemplo.invalido/v1" -- worker
 set +e
@@ -373,6 +447,68 @@ check "302 para host externo: recusado, sem seguir o Location" "1" \
 check "302 para host externo: so o endereco validado recebeu a requisicao" "1" \
   "$(grep -c '/redireciona/v1' "$nim_log" || true)"
 
+# ---------- 2d. Teto externo portátil sem timeout/gtimeout (#642) ----------
+# env -i: sem funções exportadas do shell de quem roda (um `timeout` definido como
+# função mascararia o caminho do wrapper python3 que este teste precisa exercitar).
+check "sem timeout/gtimeout no PATH: nenhum dos dois resolve" "0" \
+  "$(env -i PATH="$work/mac-bin:$work/no-gtimeout-bin" bash -c 'type -P timeout || type -P gtimeout' >/dev/null 2>&1 && echo 1 || echo 0)"
+# Lane omp dorme 4 s com teto de 1 s: o wrapper python3 corta ~1 s, registra a falha
+# e a próxima lane (codex exec, sem dormir) responde — sem o wrapper, demoraria os 4 s.
+ft="$(S)"; exhaust_nim "$ft"
+t0=$(date +%s)
+set +e
+env -i PATH="$work/mac-bin:$work/no-gtimeout-bin" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+  FAKE_LOG="$FAKE_LOG" FAKE_PROMPT="$FAKE_PROMPT" FAKE_OMP_SLEEP=4 \
+  ROUTE_DRY_RUN=0 ROUTE_LANE_TIMEOUT_S=1 ROUTE_STATE_DIR="$ft" \
+  "$route" worker "$work/teste.txt" > "$work/out" 2> "$work/err"
+echo $? > "$work/code"
+set -e
+t_elapsed=$(( $(date +%s) - t0 ))
+check "642 sem gtimeout: lane lenta cortada pelo wrapper, cli-luna responde" \
+  "resposta-codex-gpt-6-luna" "$(cat "$work/out")"
+check "642 sem gtimeout: teto externo de 1 s venceu (nao esperou os 4 s)" "1" \
+  "$([[ $t_elapsed -lt 4 ]] && echo 1 || echo 0)"
+check "642 sem gtimeout: corte registrado como falha da primaria" "1" \
+  "$(grep -c '"lane":"codex-luna","ok":false' "$ft/usage.jsonl")"
+# Caminho rápido e o heredoc do NIM sobrevivem ao wrapper (stdin herdado intacto).
+: > "$nim_log"
+set +e
+env -i PATH="$work/no-gtimeout-bin" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+  NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_STATE_DIR="$(S)" \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" \
+  "$route" review "$work/teste.txt" > "$work/out" 2> "$work/err"
+echo $? > "$work/code"
+set -e
+check "642 sem gtimeout: NIM direto responde pelo wrapper (heredoc intacto)" "resposta-nim" "$(cat "$work/out")"
+
+# ---------- 2e. Concorrência: seleção+registro atômicos sob lock portável (#652) ----------
+# Orçamento NIM = 1 e a lane NIM falha (429): serializadas pelo lock, a 1ª execução
+# registra a única tentativa e sai 1; a 2ª relê o registro, vê o orçamento cheio e
+# sai 75 sem tentar. Sem lock, as duas escolheriam a lane antes de registrar (2 linhas).
+conc_st="$(S)"
+set +e
+env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_HOURLY_BUDGET=1 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" ROUTE_STATE_DIR="$conc_st" \
+  "$route" worker "$work/teste.txt" > "$work/conc1.out" 2> "$work/conc1.err" &
+conc_p1=$!
+env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_HOURLY_BUDGET=1 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" ROUTE_STATE_DIR="$conc_st" \
+  "$route" worker "$work/teste.txt" > "$work/conc2.out" 2> "$work/conc2.err" &
+conc_p2=$!
+wait "$conc_p1"; conc_c1=$?
+wait "$conc_p2"; conc_c2=$?
+set -e
+check "652 concorrencia: exatamente 1 tentativa NIM registrada (orcamento=1)" "1" \
+  "$(grep -c '"lane":"nim-lightning"' "$conc_st/usage.jsonl" 2>/dev/null || echo 0)"
+check "652 concorrencia: uma execucao sai 1 e a outra 75 (sem tentativa)" "1 75" \
+  "$(printf '%s\n%s\n' "$conc_c1" "$conc_c2" | sort -n | tr '\n' ' ' | sed 's/ $//')"
+check "652 concorrencia: nenhum lock orfao (.route.lock-ready*) no estado" "0" \
+  "$(ls -a "$conc_st" | grep -c 'route\.lock-ready' || true)"
+# Execuções sequenciais seguintes reutilizam o estado sem travar (lock liberado ao sair).
+route_run "$conc_st" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_HOURLY_BUDGET=1 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- worker
+check "652: execucao seguinte no mesmo estado nao trava (orcamento cheio, saida 75)" "75" "$(code_of)"
+
 # ---------- 3. Execução, fallback, recálculo e cooldown ----------
 st="$(S)"; exhaust_nim "$st"
 route_run "$st" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_FAIL="codex-luna" -- worker
@@ -389,6 +525,23 @@ st2="$(S)"
 python3 -c "import json,sys,time; json.dump({'codex-luna': time.time()+1800}, open(sys.argv[1],'w'))" "$st2/cooldown.json" 2>/dev/null || { mkdir -p "$st2"; python3 -c "import json,sys,time; json.dump({'codex-luna': time.time()+1800}, open(sys.argv[1],'w'))" "$st2/cooldown.json"; }
 p="$(plan "$st2" "PATH=$work/mac-bin:$work/cloud-bin" -- worker)"
 check "cooldown ativo tira a primaria do plano" "0" "$(has_lane "$p" codex-luna)"
+
+# Recálculo com leitura nova do usage após a falha (omp falso sequenciável por arquivo):
+# a 1ª leitura (0.10) elege a primária, que falha; a 2ª leitura (0.90) tira as lanes Codex
+# restantes — sem reler o usage, cli-luna responderia. NIM esgotado isola o efeito.
+seq_file="$work/fake-usage-seq.jsonl"
+cat > "$seq_file" <<'SEQEOF'
+{"reports":[{"provider":"openai-codex","metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}}]}]}
+{"reports":[{"provider":"openai-codex","metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.90}}]}]}
+SEQEOF
+rm -f "$seq_file.count"
+seq_st="$(S)"; exhaust_nim "$seq_st"
+route_run "$seq_st" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_FAIL="codex-luna" FAKE_USAGE_SEQ_FILE="$seq_file" -- worker
+check "recalculo apos falha: releitura alta do usage tira cli-luna, saida 1" "1" "$(code_of)"
+check "recalculo apos falha: nenhuma lane responde" "" "$(cat "$work/out")"
+check "recalculo apos falha: cli-luna nao foi tentada" "0" \
+  "$(grep -c '"lane":"cli-luna"' "$seq_st/usage.jsonl" || true)"
+check "omp falso sequenciavel: duas leituras de usage (contador em arquivo)" "2" "$(cat "$seq_file.count")"
 
 # Todas as lanes falham: saída 1, nada escrito na saída, todas registradas como falha.
 st3="$(S)"
