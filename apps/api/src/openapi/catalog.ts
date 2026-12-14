@@ -99,8 +99,10 @@ import {
 import {
   billQueueEventSchema,
   buildPreInvoiceInputSchema,
-  queueEventSchema,
+  fiscalQueueQuerySchema,
+  operatorQueueEventSchema,
   queueItemResponseSchema,
+  queueListResponseSchema,
   registerQueueEventSchema,
 } from "@gestiaph/contracts/fiscal";
 import {
@@ -1701,9 +1703,10 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "GET /v1/fiscal/emisores/:emisorId/fila": {
     access: "tenant",
     tag: "fiscal",
-    summary: "List emission queue items with pre-invoices and portal checklists",
+    summary: "List emission queue items with pre-invoices and portal checklists, optionally filtered by state",
     roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
-    response: queueItemResponseSchema,
+    query: fiscalQueueQuerySchema,
+    response: queueListResponseSchema,
   },
   "POST /v1/fiscal/emisores/:emisorId/fila": {
     access: "tenant",
@@ -1737,7 +1740,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "fiscal",
     summary: "Apply a queue event: contingency, reject (DIAN rejection), or cancel",
     roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
-    body: queueEventSchema,
+    body: operatorQueueEventSchema,
     successStatus: 200,
     response: queueItemResponseSchema,
   },

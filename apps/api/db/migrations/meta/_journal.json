@@ -666,6 +666,13 @@
       "when": 1798006500000,
       "tag": "0127_m39_attendance_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798006600000,
+      "tag": "0128_fiscal_queue_item",
+      "breakpoints": true
     }
   ]
 }

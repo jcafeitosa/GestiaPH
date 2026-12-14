@@ -3898,6 +3898,37 @@ export const fiscalEmissionNumber = pgTable(
   ],
 ).enableRLS();
 
+// M13 fiscal "a emitir" queue (manual DIAN provider). Persists the state machine of
+// modules/fiscal/providers/queue.ts so the HTTP routes act on the same item: register the portal record,
+// bill it, reject it (the rejected consecutive stays anulada and is never reused, #534) or cancel it.
+// pre_invoice/record/anuladas are JSON; money is stored as decimal strings because JSON has no bigint.
+export const fiscalQueueItem = pgTable(
+  "fiscal_queue_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    issuerNit: text("issuer_nit").notNull(),
+    prefix: text("prefix").notNull(),
+    state: text("state").notNull(),
+    preInvoice: jsonb("pre_invoice").notNull(),
+    record: jsonb("record"),
+    reason: text("reason"),
+    anuladas: jsonb("anuladas").notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check(
+      "fiscal_queue_item_state_check",
+      sql`${t.state} in ('a_emitir','contingencia','registrada','faturada','cancelada')`,
+    ),
+    index("fiscal_queue_item_issuer_idx").on(t.copropertyId, t.issuerNit, t.prefix, t.state),
+    copropertyIsolation("fiscal_queue_item_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M18 Mudanzas (PR 1, move core). Spec docs/specs/modulos/M18-mudanzas-censos.md §5.
 // move_policy: one row per coproperty. A NULL limit means that rule is off; no legal default lives in code (C-3).
 // [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] values for quota, lead time and blackout are set by the administration.
