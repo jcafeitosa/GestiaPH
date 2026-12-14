@@ -1,6 +1,4 @@
 ---
-import "@/styles/global.css";
-import Header from "@/components/landing/Header.astro";
 import Hero from "@/components/landing/Hero.astro";
 import Steps from "@/components/landing/Steps.astro";
 import Modules from "@/components/landing/Modules.astro";
@@ -9,50 +7,17 @@ import Piloto from "@/components/landing/Piloto.astro";
 import Trust from "@/components/landing/Trust.astro";
 import Faq from "@/components/landing/Faq.astro";
 import Cta from "@/components/landing/Cta.astro";
-import Footer from "@/components/landing/Footer.astro";
+import Base from "@/layouts/Base.astro";
+import { apiUrl, appLink, pilotUrl } from "@/lib/site-links";
 
 // Legal review: the copy is provisional.
 // Only describe what the system does today. No DIAN, NIIF, Ley 675, certification, guarantees,
 // numbers, customer logos, testimonials or prices until written authorization exists.
 // There is no lawyer role in the code, so no profile tab claims one.
-// The portal link must point at the real app. A development fallback here would reach
-// localhost from a public page, so production builds fail instead of guessing.
-const appUrl = import.meta.env.PUBLIC_APP_URL;
-if (import.meta.env.PROD && !appUrl) {
-  throw new Error("PUBLIC_APP_URL is required for the public site build.");
-}
-const portal = (appUrl ?? "http://127.0.0.1:8080").replace(/\/$/, "");
-// Primary CTA target. PUBLIC_PILOT_URL is optional; without it the CTA points to the pilot section on this page.
-const pilotUrl = import.meta.env.PUBLIC_PILOT_URL || "#piloto";
-// Optional API base for the pilot request form. Empty = no form; the section keeps the CTA behaviour above.
-const apiUrl = (import.meta.env.PUBLIC_API_URL ?? "").trim().replace(/\/$/, "") || undefined;
-// Links into the app carry the ADR-009 UTM parameters so each landing section that sends a visitor is recorded.
-const appLink = (path: string, campaign: string) => {
-  const url = new URL(`${portal}${path}`);
-  url.searchParams.set("utm_source", "gestiaph.co");
-  url.searchParams.set("utm_medium", "landing");
-  url.searchParams.set("utm_campaign", campaign);
-  return url.toString();
-};
-// Self-hosted, cookieless analytics (Umami): only in production builds and only when both values are set.
-const analyticsUrl = (import.meta.env.PUBLIC_ANALYTICS_URL ?? "").trim().replace(/\/$/, "");
-const analyticsId = (import.meta.env.PUBLIC_ANALYTICS_WEBSITE_ID ?? "").trim();
-const analyticsOn = import.meta.env.PUBLIC_ENVIRONMENT === "production" && analyticsUrl !== "" && analyticsId !== "";
-const analyticsDomain = Astro.site ? Astro.site.hostname : undefined;
-
-const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
-const siteTitle = "GestiaPH: software para administradoras en Colombia";
+const entrar = appLink("/entrar", "header");
+const siteTitle = "Gestión inteligente para su copropiedad en Colombia";
 const description =
-  "Portería, PQRS con radicado, reservas y registro de accesos para administradoras con uno o varios conjuntos en Colombia. Un acceso, varios conjuntos.";
-
-const nav = [
-  { href: "#como", label: "Cómo funciona" },
-  { href: "#modulos", label: "Módulos" },
-  { href: "#perfiles", label: "Perfiles" },
-  { href: "#piloto", label: "Piloto" },
-  { href: "#confianza", label: "Datos y accesos" },
-  { href: "#preguntas", label: "Preguntas" },
-];
+  "Portería, PQRS con radicado, reservas y paquetería para administradoras con uno o varios conjuntos en Colombia. Un acceso, varios conjuntos.";
 
 const facts = [
   "En español de Colombia",
@@ -90,7 +55,7 @@ const profiles = [
       "PQRS y servicio al cliente con seguimiento de cada caso.",
       "Invita a cada persona por correo y define su rol.",
     ],
-    img: "/product/unidades-light.png",
+    img: "unidadesLight",
     alt: "Vista de unidades de la copropiedad en GestiaPH, modo claro",
   },
   {
@@ -102,7 +67,7 @@ const profiles = [
       "Calendario de obligaciones con vencimientos por área.",
       "Acceso propio para cada cargo del consejo, según el rol que asigne la administración.",
     ],
-    img: "/product/consejo-light.png",
+    img: "consejoLight",
     alt: "Vista del consejo en GestiaPH, modo claro",
   },
   {
@@ -114,7 +79,7 @@ const profiles = [
       "Novedades de seguridad con nivel de severidad.",
       "Paquetes pendientes de entrega por unidad.",
     ],
-    img: "/product/porteria-light.png",
+    img: "porteriaLight",
     alt: "Vista de portería en GestiaPH, modo claro",
   },
   {
@@ -126,7 +91,7 @@ const profiles = [
       "Consulta las reservas de zonas comunes.",
       "Entra con su correo confirmado y ve solo lo de su rol.",
     ],
-    img: "/product/pqrs-light.png",
+    img: "pqrsLight",
     alt: "Vista de PQRS con número de radicado en GestiaPH, modo claro",
   },
 ];
@@ -155,88 +120,31 @@ const faqs = [
   { q: "¿Calcula los plazos legales?", a: "No. El sistema muestra las fechas cargadas; no las determina." },
   { q: "¿Reemplaza a mi contador o a mi abogado?", a: "No. Las decisiones contables y jurídicas siguen en manos de sus asesores." },
 ];
+
+const faqJsonLd = {
+  "@type": "FAQPage",
+  mainEntity: faqs.map((faq) => ({
+    "@type": "Question",
+    name: faq.q,
+    acceptedAnswer: { "@type": "Answer", text: faq.a },
+  })),
+};
 ---
 
-<!doctype html>
-<html lang="es-CO">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{siteTitle}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={abs("/")} />
-    {
-      analyticsOn && (
-        <script
-          defer
-          src={`${analyticsUrl}/script.js`}
-          data-website-id={analyticsId}
-          data-domains={analyticsDomain}
-          data-do-not-track="true"
-          data-exclude-search="true"
-        />
-      )
-    }
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="es_CO" />
-    <meta property="og:title" content={siteTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={abs("/")} />
-    <meta property="og:image" content={abs("/product/consejo-light.png")} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%231f4e79' d='M48 48H144A64 64 0 0 0 208 112V208H48Z'/%3E%3C/svg%3E" />
-    <script is:inline>
-      // Apply the saved theme before first paint. Absent key = follow the OS setting.
-      try {
-        const t = localStorage.getItem("gestiaph-theme");
-        const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.toggle("dark", dark);
-      } catch {}
-    </script>
-    <style is:global>
-      /* Scroll reveals: only where the browser supports scroll-driven animations and the user allows motion.
-         Without support the content stays fully visible. */
-      @media (prefers-reduced-motion: no-preference) {
-        @supports (animation-timeline: view()) {
-          .reveal {
-            animation: landing-reveal linear both;
-            animation-timeline: view();
-            animation-range: entry 0% entry 35%;
-          }
-        }
-      }
-      @keyframes landing-reveal {
-        from {
-          opacity: 0;
-          translate: 0 2rem;
-        }
-        to {
-          opacity: 1;
-          translate: 0 0;
-        }
-      }
-    </style>
-  </head>
-  <body class="bg-background font-sans text-foreground antialiased">
-    <a
-      href="#contenido"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
-    >Ir al contenido</a>
-
-    <Header nav={nav} entrar={appLink("/entrar", "header")} pilot={pilotUrl} />
-
-    <main id="contenido">
-      <Hero pilot={pilotUrl} facts={facts} />
-      <Steps steps={steps} />
-      <Profiles profiles={profiles} />
-      <Modules modules={modules} />
-      <Piloto pilot={pilotUrl} apiUrl={apiUrl} />
-      <Trust trust={trust} limits={limits} />
-      <Faq faqs={faqs} />
-      <Cta entrar={appLink("/entrar", "cta-final")} pilot={pilotUrl} />
-    </main>
-
-    <Footer entrar={appLink("/entrar", "footer")} pilot={pilotUrl} />
-  </body>
-</html>
+<Base
+  title={siteTitle}
+  description={description}
+  path="/"
+  entrar={entrar}
+  pilot={pilotUrl}
+  jsonLd={[faqJsonLd]}
+>
+  <Hero pilot={pilotUrl} facts={facts} />
+  <Steps steps={steps} />
+  <Profiles profiles={profiles} />
+  <Modules modules={modules} />
+  <Piloto pilot={pilotUrl} apiUrl={apiUrl} />
+  <Trust trust={trust} limits={limits} />
+  <Faq faqs={faqs} />
+  <Cta entrar={appLink("/entrar", "cta-final")} pilot={pilotUrl} />
+</Base>

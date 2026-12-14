@@ -2,7 +2,7 @@
 title: Guia de módulos por público
 status: draft
 locale: pt-BR
-last_updated: 2026-12-10
+last_updated: 2026-12-14
 owner: CEO
 ---
 
@@ -34,8 +34,8 @@ Nenhum módulo está `real`. Os 11 módulos abaixo estão `parcial`. Um módulo 
 ### 2.1 Administradoras de propiedad horizontal
 
 **M2 Acceso y roles** (`docs/specs/modulos/M2-acceso-roles.md`)
-- O que faz: login com e-mail e senha; sessão de 7 dias; catálogo de papéis por copropiedad; troca da copropiedad ativa; isolamento de dados por copropiedad (RLS) nas tabelas de administradora, copropiedad e membresia.
-- Ainda não faz: convidar ou remover membros; verificação de e-mail; MFA/2FA; trilha de auditoria de acesso; papéis de plataforma (L0).
+- O que faz: login com e-mail e senha; sessão de 7 dias; catálogo de papéis por copropiedad; troca da copropiedad ativa; isolamento de dados por copropiedad (RLS) nas tabelas de administradora, copropiedad e membresia; convites por e-mail, verificação de e-mail e MFA conforme a spec auditada.
+- Ainda não faz: remover membership; grant L0 por endpoint; flags por plano/tenant. Papéis de plataforma (L0) dependem de G-PLATFORM-ADMIN.
 - Bloqueio: G-TENANT e G-STAGING (sem dados reais em E0); G-PLATFORM-ADMIN para papéis L0. O teste de RLS só roda com `TEST_DATABASE_URL`.
 
 **M5 PQRS** (`docs/specs/modulos/M5-pqrs.md`)
