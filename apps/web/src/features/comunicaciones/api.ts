@@ -28,6 +28,7 @@ export type CreateAnnouncementInput = {
   layer: AnnouncementLayer;
   audience: AnnouncementAudience;
   justification?: string;
+  approverId?: string;
 };
 
 export async function createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement> {
@@ -39,7 +40,11 @@ export async function createAnnouncement(input: CreateAnnouncementInput): Promis
       layer: input.layer,
       audience: input.audience,
       ...(input.layer === "crisis"
-        ? { crisisCategory: "physical_safety", justification: input.justification?.trim() }
+        ? {
+            crisisCategory: "physical_safety",
+            justification: input.justification?.trim(),
+            approverId: input.approverId?.trim(),
+          }
         : {}),
     },
     { "idempotency-key": crypto.randomUUID() },

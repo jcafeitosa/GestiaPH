@@ -17,7 +17,15 @@ describe("validateAnnouncementInput", () => {
     const r = validateAnnouncementInput({ ...base, title: "  Corte  " });
     expect(r).toEqual({
       ok: true,
-      value: { title: "Corte", body: "Mañana de 8 a 10.", layer: "informativo", audience: { kind: "conjunto" }, crisisCategory: null, justification: null },
+      value: {
+        title: "Corte",
+        body: "Mañana de 8 a 10.",
+        layer: "informativo",
+        audience: { kind: "conjunto" },
+        crisisCategory: null,
+        justification: null,
+        approverId: null,
+      },
     });
   });
 
@@ -59,6 +67,10 @@ describe("validateAnnouncementInput", () => {
       ok: false,
       error: "invalid_crisis_category",
     });
+    expect(validateAnnouncementInput({ ...base, approverId: "user-1" })).toEqual({
+      ok: false,
+      error: "approver_not_allowed",
+    });
   });
 
   test("T-5: crisis needs a physical_safety category and a justification (RN-6)", () => {
@@ -80,7 +92,14 @@ describe("validateAnnouncementInput", () => {
       ok: false,
       error: "justification_too_long",
     });
-    expect(validateAnnouncementInput({ ...crisis, crisisCategory: "physical_safety", justification: " Incendio torre 1 " })).toEqual({
+    expect(
+      validateAnnouncementInput({
+        ...crisis,
+        crisisCategory: "physical_safety",
+        justification: " Incendio torre 1 ",
+        approverId: " approver-1 ",
+      }),
+    ).toEqual({
       ok: true,
       value: {
         title: "Corte de agua",
@@ -89,7 +108,23 @@ describe("validateAnnouncementInput", () => {
         audience: { kind: "conjunto" },
         crisisCategory: "physical_safety",
         justification: "Incendio torre 1",
+        approverId: "approver-1",
       },
+    });
+  });
+
+  test("F-08: crisis requires a registered approver, distinct field from the creator (RN-6)", () => {
+    const crisis = { ...base, layer: "crisis", crisisCategory: "physical_safety", justification: "Incendio" };
+    expect(validateAnnouncementInput(crisis)).toEqual({ ok: false, error: "approver_required" });
+    expect(validateAnnouncementInput({ ...crisis, approverId: "   " })).toEqual({ ok: false, error: "approver_required" });
+    expect(validateAnnouncementInput({ ...crisis, approverId: 42 })).toEqual({ ok: false, error: "approver_required" });
+    expect(validateAnnouncementInput({ ...crisis, approverId: "a".repeat(129) })).toEqual({
+      ok: false,
+      error: "invalid_approver",
+    });
+    expect(validateAnnouncementInput({ ...crisis, approverId: "approver-1" })).toMatchObject({
+      ok: true,
+      value: { approverId: "approver-1" },
     });
   });
 

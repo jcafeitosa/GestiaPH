@@ -49,6 +49,18 @@ CREATE POLICY <tabela>_tenant_isolation ON <tabela>
   WITH CHECK (coproperty_id = nullif(current_setting('app.coproperty_id', true), '')::uuid);
 ```
 
+Exceção pré-tenant (tabela com vínculo de tenant preenchido só depois): a
+policy admite o tenant vinculado **ou** uma capacidade apresentada na
+transação, nunca a tabela inteira. Precedentes: `app.invitation_token_hash`
+(`membership_invitation`), `app.vendor_invitation_token_hash`
+(`vendor_invitation`) e, desde a 0129,
+`app.edge_announce_code_hash`/`app.edge_announce_poll_token_hash`
+(`edge_announce`, pareamento de borda). A capacidade é um hash de um segredo
+que o chamador já possui (token/código); sem ela e sem tenant, a policy
+devolve zero linhas. Quem define essas GUCs é o serviço, dentro de uma
+transação `SET LOCAL ROLE gestiaph_app` e com `set_config(..., true)`
+(transação local), nunca um valor do cliente sem validação.
+
 Estado: a varredura do #634 mergeou na migration 0108 (#701, 2026-12-12) —
 0 policies `roles={public}` vivas; isso não autoriza policy nova `TO public`.
 Gate B0.3 (CI `migration-queue`, `db:check-queue`): reprova `CREATE POLICY`

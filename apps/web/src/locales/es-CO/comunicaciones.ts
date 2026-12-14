@@ -24,6 +24,9 @@ export const comunicacionesEs = {
   towerLabel: "Torre",
   unitLabel: "Unidad",
   justificationLabel: "Justificación de la crisis (obligatoria)",
+  approverLabel: "Aprobador de la crisis (obligatorio)",
+  approverHint:
+    "ID de usuario del admin_ph o presidente del consejo que aprueba, distinto de quien publica.",
   crisisHint: "Solo emergencias de seguridad física; queda registrada con su justificación.",
   create: "Publicar aviso",
   creating: "Publicando…",

@@ -678,7 +678,14 @@
       "idx": 129,
       "version": "7",
       "when": 1798006700000,
-      "tag": "0129_dinheiro_convencao_e_ledger",
+      "tag": "0129_m6_approver_edge_announce_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798006800000,
+      "tag": "0130_dinheiro_convencao_e_ledger",
       "breakpoints": true
     }
   ]
