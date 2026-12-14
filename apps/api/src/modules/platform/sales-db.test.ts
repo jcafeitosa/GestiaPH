@@ -102,12 +102,17 @@ describe.skipIf(!enabled)("M61 sales CRM (Postgres)", () => {
   });
 
   test("the outbox is append-only, even for the owner connection", async () => {
-    let raised = false;
-    try {
-      await db.execute(sql`update platform_outbox_event set topic = topic`);
-    } catch {
-      raised = true;
-    }
-    expect(raised).toBe(true);
+    // Since 0127 the only UPDATE policy on platform_outbox_event is for the relay login, so the owner
+    // (which inherits gestiaph_app, not gestiaph_relay) has no row it may update; the row-level guard
+    // still refuses any update a policy would let through. A real attempted change must not land.
+    const rowsAsOperator = () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+        return tx.execute<{ id: string; topic: string }>(sql`select id, topic from platform_outbox_event order by id`);
+      });
+    const before = await rowsAsOperator();
+    expect(before.length).toBeGreaterThan(0);
+    await db.execute(sql`update platform_outbox_event set topic = topic || '.tampered'`);
+    expect(await rowsAsOperator()).toEqual(before);
   });
 });

@@ -54,15 +54,14 @@ const app = createApp();
 `;
 
 async function runChild(script: string): Promise<string> {
-  // Deterministic test-mode child: NODE_ENV=test suppresses access-log writes to stderr,
-  // APP_ENV=development is the only APP_ENV allowed alongside NODE_ENV=test (see env.ts).
+  // Deterministic test-mode child: NODE_ENV=test with APP_ENV unset makes env.NODE_ENV derive "test"
+  // (see env.ts), so the app never writes access-log lines to stderr.
   const childEnv: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
       childEnv[key] = value;
   }
   childEnv.NODE_ENV = "test";
-  childEnv.APP_ENV = "development";
   childEnv.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
   const proc = Bun.spawn([process.execPath, "-e", preamble + script], { cwd: apiRoot, env: childEnv, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, exitCode] = await Promise.all([

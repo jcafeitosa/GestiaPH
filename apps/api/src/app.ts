@@ -69,6 +69,10 @@ import {
   handleApproveReservation,
   handleCancelReservation,
   handleCreateReservation,
+  handleCreateReservationBlackout,
+  handleEmitReservationReminders,
+  handleListReservationBlackouts,
+  handleRemoveReservationBlackout,
   handleRejectReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
@@ -112,6 +116,7 @@ import {
   handleListAnnouncementDeliveries,
   handleListAnnouncements,
   handleMarkAnnouncementRead,
+  handleUpdateContactPreference,
 } from "./modules/communications/handlers.ts";
 import {
   handleCountersignVendorBidOpening,
@@ -255,8 +260,21 @@ import {
   handleUpdateStaffAssignment,
 } from "./modules/workforce/handlers.ts";
 import {
+  handleCreateAttendanceException,
+  handleCreateAttendancePost,
+  handleCreateAttendanceShift,
+  handleCreateOvertimePreApproval,
   handleCreateTimeEntry,
+  handleDecideAttendanceException,
+  handleDecideOvertimePreApproval,
+  handleGetAttendancePolicy,
+  handleListAttendanceExceptions,
+  handleListAttendancePosts,
+  handleListAttendanceShifts,
+  handleListOvertimePreApprovals,
   handleListOwnTimeEntries,
+  handleUpdateAttendanceShift,
+  handleUpsertAttendancePolicy,
 } from "./modules/attendance/handlers.ts";
 import {
   handleListFiscalQueue,
@@ -401,8 +419,8 @@ const ROUTE_LIST = {
     sac: "GET|POST /v1/sac/tickets, GET /v1/sac/tickets/:id, PATCH /v1/sac/tickets/:id/status, POST /v1/sac/tickets/:id/assign, POST /v1/sac/tickets/:id/comments, PATCH /v1/sac/tickets/:id/priority, POST /v1/sac/tickets/:id/escalate",
     porteria: "GET /v1/porteria/visitors, GET /v1/porteria/visits/open, POST /v1/porteria/visits, POST /v1/porteria/visits/:id/check-out",
     parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels, POST /v1/parcels/:id/notify, PATCH /v1/parcels/:id/deliver, PATCH /v1/parcels/:id/return",
-    commonAreas: "GET /v1/common-areas",
-    reservations: "GET|POST /v1/reservations",
+    commonAreas: "GET /v1/common-areas, GET|POST /v1/common-areas/:id/blackouts, DELETE /v1/common-areas/:id/blackouts/:blackoutId",
+    reservations: "GET|POST /v1/reservations, POST /v1/reservations/reminders",
     reservationsMine: "GET /v1/reservations/mine",
     workforceTasks: "GET /v1/workforce/tasks",
     workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
@@ -629,6 +647,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/communications/announcements/:id/deliveries", async ({ request, params }) =>
       runInRequestTx(() => handleListAnnouncementDeliveries(request, params.id)),
     )
+    .put("/v1/communications/preferences/:channel", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateContactPreference(request, params.channel)),
+    )
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
     .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
@@ -706,6 +727,15 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/common-areas", async ({ request }) =>
       handleListCommonAreas(request),
     )
+    .get("/v1/common-areas/:id/blackouts", async ({ request, params }) =>
+      handleListReservationBlackouts(request, params.id),
+    )
+    .post("/v1/common-areas/:id/blackouts", async ({ request, params }) =>
+      handleCreateReservationBlackout(request, params.id),
+    )
+    .delete("/v1/common-areas/:id/blackouts/:blackoutId", async ({ request, params }) =>
+      handleRemoveReservationBlackout(request, params.id, params.blackoutId),
+    )
     .get("/v1/reservations", async ({ request }) =>
       handleListReservations(request),
     )
@@ -714,6 +744,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .post("/v1/reservations", async ({ request }) =>
       handleCreateReservation(request),
+    )
+    .post("/v1/reservations/reminders", async ({ request }) =>
+      handleEmitReservationReminders(request),
     )
     .post("/v1/reservations/:id/approve", async ({ request, params }) =>
       handleApproveReservation(request, params.id),
@@ -799,8 +832,10 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/fraud/holds/:id/release", async ({ request, params }) => handleReleaseHold(request, params.id))
     .post("/v1/fraud/holds/:id/reject", async ({ request, params }) => handleRejectHold(request, params.id))
     // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
-    .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
-    .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
+    // The public routes open no request transaction: the pairing service takes its own connection for the app-role
+    // transaction, and holding one connection in runInRequestTx while taking another starves the pool (M43 pool test).
+    .post("/v1/edge/announce", ({ request }) => handleEdgeAnnounce(request))
+    .get("/v1/edge/announce/status", ({ request }) => handleEdgeAnnounceStatus(request))
     .post("/v1/seguridad/video/pairing/claim", async ({ request }) =>
       runInRequestTx(() => handleClaimEdgePairing(request)),
     )
@@ -915,11 +950,34 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
     .post("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleCreateTimeEntry(request)))
     .get("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleListOwnTimeEntries(request)))
+    .get("/v1/attendance/policy", async ({ request }) => runInRequestTx(() => handleGetAttendancePolicy(request)))
+    .put("/v1/attendance/policy", async ({ request }) => runInRequestTx(() => handleUpsertAttendancePolicy(request)))
+    .post("/v1/attendance/posts", async ({ request }) => runInRequestTx(() => handleCreateAttendancePost(request)))
+    .get("/v1/attendance/posts", async ({ request }) => runInRequestTx(() => handleListAttendancePosts(request)))
+    .post("/v1/attendance/shifts", async ({ request }) => runInRequestTx(() => handleCreateAttendanceShift(request)))
+    .get("/v1/attendance/shifts", async ({ request }) => runInRequestTx(() => handleListAttendanceShifts(request)))
+    .patch("/v1/attendance/shifts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateAttendanceShift(request, params.id)),
+    )
+    .post("/v1/attendance/exceptions", async ({ request }) => runInRequestTx(() => handleCreateAttendanceException(request)))
+    .get("/v1/attendance/exceptions", async ({ request }) => runInRequestTx(() => handleListAttendanceExceptions(request)))
+    .post("/v1/attendance/exceptions/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideAttendanceException(request, params.id)),
+    )
+    .post("/v1/attendance/overtime-pre-approvals", async ({ request }) =>
+      runInRequestTx(() => handleCreateOvertimePreApproval(request)),
+    )
+    .get("/v1/attendance/overtime-pre-approvals", async ({ request }) =>
+      runInRequestTx(() => handleListOvertimePreApprovals(request)),
+    )
+    .post("/v1/attendance/overtime-pre-approvals/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideOvertimePreApproval(request, params.id)),
+    )
     .get("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleListFiscalQueue(request)))
     .post("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleCreateFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request }) => runInRequestTx(() => handleBillFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request }) => runInRequestTx(() => handleFiscalQueueEvent(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request, params }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request, params }) => runInRequestTx(() => handleBillFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request, params }) => runInRequestTx(() => handleFiscalQueueEvent(request, params.itemId)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )

@@ -543,9 +543,11 @@ export const edgeEvents = pgTable(
 
 /**
  * Pre-tenant announcements from edge appliances (ADR-031, M71 §1.2). An appliance that has no tenant yet cannot be
- * found through edge_device under FORCE RLS, so its one-time pairing code lives here, in a global table with no
- * coproperty_id. Rows hold only hashes (code and poll token). When an admin_ph or porteria user claims the code,
- * the row is bound to that coproperty and to the new edge_device. Access is by hash only; nothing lists this table.
+ * found through edge_device under FORCE RLS, so its one-time pairing code lives here, with the tenant link
+ * (`bound_coproperty_id`) filled only when an admin claims it. Rows hold only hashes (code and poll token). Access is
+ * by hash only; nothing lists this table. The policy (migration 0129, QA F-10) admits exactly three paths: a tenant
+ * reading its own bound rows, a caller presenting the code hash (claim) and a caller presenting the poll token hash
+ * (appliance status). Without one of those settings no row is visible (fail closed, rule C: TO gestiaph_app).
  */
 export const edgeAnnounces = pgTable(
   "edge_announce",
@@ -564,8 +566,17 @@ export const edgeAnnounces = pgTable(
     uniqueIndex("edge_announce_code_hash_uq").on(t.codeHash),
     uniqueIndex("edge_announce_poll_token_hash_uq").on(t.pollTokenHash),
     index("edge_announce_expires_idx").on(t.expiresAt),
+    pgPolicy("edge_announce_app_access", {
+      as: "permissive",
+      for: "all",
+      to: "gestiaph_app",
+      using: sql`${t.boundCopropertyId} = ${currentCoproperty}
+        or ${t.codeHash} = nullif(current_setting('app.edge_announce_code_hash', true), '')
+        or ${t.pollTokenHash} = nullif(current_setting('app.edge_announce_poll_token_hash', true), '')`,
+      withCheck: sql`${t.boundCopropertyId} is null or ${t.boundCopropertyId} = ${currentCoproperty}`,
+    }),
   ],
-);
+).enableRLS();
 
 /**
  * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
@@ -598,7 +609,7 @@ export const unitMemberships = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     unitId: uuid("unit_id").notNull(),
     personId: uuid("person_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     role: text("role").notNull(),
     validFrom: date("valid_from").notNull(),
     validTo: date("valid_to"),
@@ -653,7 +664,7 @@ export const coefficientValues = pgTable(
   {
     versionId: uuid("version_id").notNull(),
     unitId: uuid("unit_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     value: numeric("value", { precision: 10, scale: 6 }).notNull(),
   },
   (t) => [
@@ -961,20 +972,34 @@ export const auditLogHead = pgTable(
   ],
 ).enableRLS();
 
-// M36 approvals. votes_cast is not stored: it is the count of approval_vote rows, so the counter and the votes
-// cannot disagree. Ids keep the fixture format (`appr-001`) and are unique per coproperty (same as the operations tables).
+// M36 approval flow (spec §5 `approval_flow`). The physical name stays `approval`: M16/M51 (documents), M23, M26, M53
+// and M36 query it, and the per-act consumption tables store `approval_id`, so a rename would touch all those modules
+// without functional gain (ADR-005 amendment, 2026-12-14; the vendor portal's `bid_opening_approvals` is unaffected).
+// It carries the flow metadata (mode, order, quorum rule) now; `approval_record` holds the decision and `approval_vote` the votes.
+// votes_cast is not stored: it is the count of approval_vote rows, so the counter and the votes cannot disagree.
+// Ids keep the fixture format (`appr-001`) and are unique per coproperty (same as the operations tables).
 // No FK on coproperty_id: the dev tenant store is the source of truth for copropertyId in dev auth.
 export const approval = pgTable(
   "approval",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     amountCop: bigint("amount_cop", { mode: "number" }),
     quorum: text("quorum").notNull(),
     votesRequired: integer("votes_required").notNull(),
     status: text("status").notNull().default("pending"),
     moduleRef: text("module_ref").notNull(),
+    // RN-1 / T-1: SINGLE, DUAL, TRIPLE, BOARD_ALL, BOARD_MAJORITY, BOARD_QUORUM. Persisted, not only validated.
+    mode: text("mode").notNull().default("DUAL"),
+    // RN-3: sequential, parallel, hybrid (`order` is a SQL keyword, so the column is `signature_order`).
+    signatureOrder: text("signature_order").notNull().default("sequential"),
+    // Rule set of the mode (BOARD_MAJORITY ratio, BOARD_QUORUM source). Null means the mode's default rule.
+    quorumRule: jsonb("quorum_rule"),
+    currencyCode: char("currency_code", { length: 3 }).notNull().default("COP"),
+    createdBy: text("created_by"),
+    // Set together with a non-pending status by the vote that closes the flow.
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
     // The act this approval authorizes (M36 RN-1, single-use consumption). Null for approvals created before subjects.
     subjectType: text("subject_type"),
     subjectId: text("subject_id"),
@@ -991,22 +1016,41 @@ export const approval = pgTable(
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
     check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
     check("approval_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check(
+      "approval_mode_check",
+      sql`${t.mode} in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')`,
+    ),
+    check("approval_signature_order_check", sql`${t.signatureOrder} in ('sequential', 'parallel', 'hybrid')`),
+    check("approval_currency_code_check", sql`${t.currencyCode} ~ '^[A-Z]{3}$'`),
+    // decided_at is only allowed on a closed approval. Not the reverse: legacy fixtures insert a
+    // closed status without a decision timestamp (the migration backfills the record, not the flow).
+    check("approval_decided_check", sql`${t.decidedAt} is null or ${t.status} <> 'pending'`),
     copropertyIsolation("approval_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
 // One vote per (approval, voter). The composite FK ties a vote to an approval of the same coproperty.
+// `vote` is persisted (approve/reject/abstain); person_id is the spec identity when the session id is a UUID,
+// and ip_hash is the SHA-256 of the client IP (never the IP itself).
 export const approvalVote = pgTable(
   "approval_vote",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     approvalId: text("approval_id").notNull(),
     voterUserId: text("voter_user_id").notNull(),
+    vote: text("vote").notNull().default("approve"),
+    personId: uuid("person_id"),
+    ipHash: char("ip_hash", { length: 64 }),
     votedAt: timestamp("voted_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     unique("approval_vote_approval_voter_unique").on(t.copropertyId, t.approvalId, t.voterUserId),
+    uniqueIndex("approval_vote_approval_person_unique")
+      .on(t.copropertyId, t.approvalId, t.personId)
+      .where(sql`${t.personId} is not null`),
+    check("approval_vote_vote_check", sql`${t.vote} in ('approve', 'reject', 'abstain')`),
+    check("approval_vote_ip_hash_check", sql`${t.ipHash} is null or ${t.ipHash} ~ '^[0-9a-f]{64}$'`),
     foreignKey({
       columns: [t.copropertyId, t.approvalId],
       foreignColumns: [approval.copropertyId, approval.id],
@@ -1023,7 +1067,7 @@ export const approvalConsumption = pgTable(
   "approval_consumption",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     approvalId: text("approval_id").notNull(),
     subjectType: text("subject_type").notNull(),
     subjectId: text("subject_id").notNull(),
@@ -1041,6 +1085,65 @@ export const approvalConsumption = pgTable(
   ],
 ).enableRLS();
 
+// M36 §5 `approval_record`: the decision of one flow (pending, approved, rejected), one row per approval. Kept apart
+// from `approval` so the flow can be read without its outcome and the outcome is written once, when the vote closes it.
+export const approvalRecord = pgTable(
+  "approval_record",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    approvalId: text("approval_id").notNull(),
+    status: text("status").notNull().default("pending"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("approval_record_approval_unique").on(t.copropertyId, t.approvalId),
+    foreignKey({
+      columns: [t.copropertyId, t.approvalId],
+      foreignColumns: [approval.copropertyId, approval.id],
+      name: "approval_record_approval_fk",
+    }).onDelete("restrict"),
+    check("approval_record_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
+    check("approval_record_decided_check", sql`(${t.status} = 'pending') = (${t.decidedAt} is null)`),
+    copropertyIsolation("approval_record_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M36 §5 `approval_request` (RN-8): the agent's exception request (ADR-019), a separate entity from the human vote.
+// Ids are text per coproperty (fixture format `ar-42`), as in `approval`.
+export const approvalRequest = pgTable(
+  "approval_request",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    requestedByAgentId: text("requested_by_agent_id"),
+    ownerPersonId: text("owner_person_id").notNull(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id").notNull(),
+    mode: text("mode").notNull().default("DUAL"),
+    signatureOrder: text("signature_order").notNull().default("sequential"),
+    reason: text("reason"),
+    status: text("status").notNull().default("pending"),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    index("approval_request_owner_status_idx").on(t.ownerPersonId, t.status),
+    check("approval_request_owner_check", sql`length(btrim(${t.ownerPersonId})) > 0`),
+    check("approval_request_subject_type_check", sql`${t.subjectType} ~ '^[a-z][a-z_]*$'`),
+    check("approval_request_subject_id_check", sql`length(btrim(${t.subjectId})) > 0`),
+    check(
+      "approval_request_mode_check",
+      sql`${t.mode} in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')`,
+    ),
+    check("approval_request_signature_order_check", sql`${t.signatureOrder} in ('sequential', 'parallel', 'hybrid')`),
+    check("approval_request_status_check", sql`${t.status} in ('pending', 'approved', 'rejected', 'expired')`),
+    copropertyIsolation("approval_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // ---- Operaciones (M5, M7, M11, M21): fixture arrays moved to Postgres --------------------------
 // Text ids keep the fixture format (`pqrs-001`, `area-bbq`). Primary key (coproperty_id, id): the same
 // id may exist in two coproperties. Generated ids come from a per-table sequence; the dev fixture row
@@ -1053,7 +1156,7 @@ export const obligation = pgTable(
   "obligation",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     dueDate: date("due_date", { mode: "string" }).notNull(),
     area: text("area").notNull(),
@@ -1070,7 +1173,7 @@ export const pqrs = pgTable(
   "pqrs",
   {
     id: text("id").notNull().default(sql`'pqrs-' || lpad(nextval('pqrs_id_seq')::text, 3, '0')`),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     // Per-coproperty radicado (#n), assigned by the API under an advisory lock; never reused (migration 0018).
     radicadoNumber: integer("radicado_number").notNull(),
     subject: text("subject").notNull(),
@@ -1130,7 +1233,7 @@ export const commonArea = pgTable(
   "common_area",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
     maxOccupancy: integer("max_occupancy").notNull(),
     approvalMode: text("approval_mode").notNull(),
@@ -1146,7 +1249,7 @@ export const reservation = pgTable(
   "reservation",
   {
     id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     areaId: text("area_id").notNull(),
     // Migration 0065: uuid with composite FK to unit. Null only for legacy rows kept in legacyUnitRef.
     unitId: uuid("unit_id"),
@@ -1157,6 +1260,8 @@ export const reservation = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
     status: text("status").notNull(),
+    // Migration 0130: RN-6 on-behalf motivo (es-CO), persisted for the holder and the audit trail.
+    motivo: text("motivo"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -1176,9 +1281,51 @@ export const reservation = pgTable(
       "reservation_status_check",
       sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled')`,
     ),
+    check(
+      "reservation_motivo_check",
+      sql`${t.motivo} is null or char_length(${t.motivo}) between 1 and 500`,
+    ),
     // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
     // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.
     copropertyIsolation("reservation_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * M7 RN-7 blackout windows (migration 0130, spec M7 §5): an admin maintenance block blocks any
+ * overlapping reservation at create and confirm. Tenant table: RLS is FORCE and the only policy is
+ * TO gestiaph_app on coproperty_id. source 'work_order' is reserved for the M11 feed (#867).
+ */
+export const reservationBlackout = pgTable(
+  "reservation_blackout",
+  {
+    id: uuid("id").defaultRandom().notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    areaId: text("area_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    reason: text("reason"),
+    source: text("source").notNull().default("admin"),
+    createdByUserId: text("created_by_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    foreignKey({
+      name: "reservation_blackout_area_fk",
+      columns: [t.copropertyId, t.areaId],
+      foreignColumns: [commonArea.copropertyId, commonArea.id],
+    }).onDelete("cascade"),
+    index("reservation_blackout_area_idx").on(t.copropertyId, t.areaId, t.startsAt),
+    check("reservation_blackout_range_check", sql`${t.startsAt} < ${t.endsAt}`),
+    check("reservation_blackout_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    check(
+      "reservation_blackout_reason_check",
+      sql`${t.reason} is null or char_length(${t.reason}) between 1 and 500`,
+    ),
+    check("reservation_blackout_source_check", sql`${t.source} in ('admin', 'work_order')`),
+    copropertyIsolation("reservation_blackout_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -1186,7 +1333,7 @@ export const workTask = pgTable(
   "work_task",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     status: text("status").notNull(),
     priority: text("priority").notNull(),
@@ -1226,7 +1373,7 @@ export const securityIncident = pgTable(
   "security_incident",
   {
     id: text("id").notNull().default(sql`'inc-' || lpad(nextval('security_incident_id_seq')::text, 3, '0')`),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     kind: text("kind").notNull(),
     severity: text("severity").notNull(),
     summary: text("summary").notNull(),
@@ -1252,7 +1399,7 @@ export const sacTicket = pgTable(
   "sac_ticket",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     tier: text("tier").notNull(),
     subject: text("subject").notNull(),
     status: text("status").notNull(),
@@ -1282,7 +1429,7 @@ export const visitorLog = pgTable(
   "visitor_log",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     // Null only after the retention purge (purged_at set). See migration 0124.
     visitorName: text("visitor_name"),
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }).notNull(),
@@ -1441,7 +1588,7 @@ export const workTaskEvent = pgTable(
   "work_task_event",
   {
     seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     workTaskId: text("work_task_id").notNull(),
     eventType: text("event_type").notNull(),
     fromStatus: text("from_status"),
@@ -1846,7 +1993,7 @@ export const poll = pgTable(
   "poll",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     kind: text("kind").notNull(),
     status: text("status").notNull().default("draft"),
@@ -1878,7 +2025,7 @@ export const pollOption = pgTable(
   "poll_option",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pollId: uuid("poll_id").notNull(),
     label: text("label").notNull(),
     position: integer("position").notNull(),
@@ -1901,7 +2048,7 @@ export const pollVote = pgTable(
   "poll_vote",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pollId: uuid("poll_id").notNull(),
     unitId: uuid("unit_id").notNull(),
     voterPersonId: uuid("voter_person_id"),
@@ -1925,7 +2072,7 @@ export const pollBallot = pgTable(
   "poll_ballot",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pollId: uuid("poll_id").notNull(),
     receiptId: uuid("receipt_id"),
     optionIds: uuid("option_ids").array().notNull(),
@@ -2118,17 +2265,20 @@ export type StaffAssignment = typeof staffAssignments.$inferSelect;
 export type StaffChangeLogEntry = typeof staffChangeLog.$inferSelect;
 // M6 Comunicaciones PR 1: avisos sobre el event store (ADR-020). Layers per spec M6 §4 (patrocinio refused until a later PR).
 // Idempotency-Key is unique per coproperty: a replay with the same key returns the stored row (spec M6 §6).
+// RN-6: a crisis carries its approver separately from created_by (migration 0129, QA F-08): the creator never
+// counts as the approval, and the API checks the approver is another member of the coproperty.
 export const announcement = pgTable(
   "announcement",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     layer: text("layer").notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
     audience: jsonb("audience").notNull(),
     crisisCategory: text("crisis_category"),
     justification: text("justification"),
+    approvedBy: text("approved_by"),
     createdBy: text("created_by").notNull(),
     publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
@@ -2153,6 +2303,11 @@ export const announcement = pgTable(
       "announcement_justification_check",
       sql`${t.layer} <> 'crisis' or char_length(${t.justification}) between 1 and 500`,
     ),
+    check(
+      "announcement_approver_check",
+      sql`(${t.layer} = 'crisis' and ${t.approvedBy} is not null and char_length(${t.approvedBy}) between 1 and 128)
+        or (${t.layer} <> 'crisis' and ${t.approvedBy} is null)`,
+    ),
     copropertyIsolation("announcement_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -2163,12 +2318,123 @@ export const processedEvent = pgTable(
   {
     consumer: text("consumer").notNull(),
     eventId: uuid("event_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     primaryKey({ name: "processed_event_pk", columns: [t.consumer, t.eventId] }),
     copropertyIsolation("processed_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M6 communications platform (#559/#561/#563, spec M6 §5, ADR-020). Three tenant tables, each FORCE RLS by
+// coproperty_id. notification_request is the notification intent (one per dedupe key); delivery_attempt is the
+// per-recipient/channel try; contact_preference is the resident's channel choice.
+// announcement_id is a local link (announcement has no (id, coproperty_id) unique key to point a composite FK at),
+// and delivery_attempt.recipient_id holds the Better Auth user id: notification_recipient does not exist yet.
+export const notificationRequest = pgTable(
+  "notification_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    category: text("category").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    sourceEventId: uuid("source_event_id").notNull(),
+    /** Template key; message_template does not exist yet, so this is a plain key, not an FK. */
+    templateId: text("template_id"),
+    announcementId: uuid("announcement_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("notification_request_dedupe_unique").on(t.copropertyId, t.dedupeKey),
+    unique("notification_request_id_coproperty_unique").on(t.id, t.copropertyId),
+    index("notification_request_announcement_idx").on(t.copropertyId, t.announcementId),
+    check("notification_request_category_check", sql`${t.category} in ('operativa', 'comercial')`),
+    copropertyIsolation("notification_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const deliveryAttempt = pgTable(
+  "delivery_attempt",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    requestId: uuid("request_id").notNull(),
+    /** Better Auth user id of the recipient (notification_recipient does not exist yet). */
+    recipientId: text("recipient_id").notNull(),
+    channel: text("channel").notNull(),
+    status: text("status").notNull().default("queued"),
+    attempts: integer("attempts").notNull().default(1),
+    nextAt: timestamp("next_at", { withTimezone: true }),
+    /** Provider or internal reference: UNIQUE (channel, provider_ref) is the send idempotency key. */
+    providerRef: text("provider_ref"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "delivery_attempt_request_fk",
+      columns: [t.requestId, t.copropertyId],
+      foreignColumns: [notificationRequest.id, notificationRequest.copropertyId],
+    }).onDelete("cascade"),
+    unique("delivery_attempt_provider_unique").on(t.channel, t.providerRef),
+    index("delivery_attempt_request_idx").on(t.copropertyId, t.requestId),
+    index("delivery_attempt_channel_status_idx").on(t.copropertyId, t.channel, t.status),
+    check(
+      "delivery_attempt_channel_check",
+      sql`${t.channel} in ('in-app', 'push', 'email', 'whatsapp', 'sms')`,
+    ),
+    check(
+      "delivery_attempt_status_check",
+      sql`${t.status} in ('queued', 'sent', 'delivered', 'read', 'failed', 'dead')`,
+    ),
+    check("delivery_attempt_attempts_check", sql`${t.attempts} >= 0`),
+    copropertyIsolation("delivery_attempt_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const contactPreference = pgTable(
+  "contact_preference",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    channel: text("channel").notNull(),
+    category: text("category").notNull(),
+    optInAt: timestamp("opt_in_at", { withTimezone: true }),
+    optOutAt: timestamp("opt_out_at", { withTimezone: true }),
+    source: text("source").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "contact_preference_person_fk",
+      columns: [t.personId, t.copropertyId],
+      foreignColumns: [persons.id, persons.copropertyId],
+    }).onDelete("cascade"),
+    // One current record per person, channel and category (spec M6 §5): an update rewrites the same row.
+    unique("contact_preference_person_channel_category_unique").on(t.personId, t.channel, t.category),
+    index("contact_preference_coproperty_idx").on(t.copropertyId, t.channel),
+    check(
+      "contact_preference_channel_check",
+      sql`${t.channel} in ('in-app', 'push', 'email', 'whatsapp', 'sms')`,
+    ),
+    check("contact_preference_category_check", sql`${t.category} in ('operativa', 'comercial')`),
+    check(
+      "contact_preference_window_check",
+      sql`not (${t.optInAt} is not null and ${t.optOutAt} is not null)`,
+    ),
+    copropertyIsolation("contact_preference_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -3566,6 +3832,176 @@ export const timeEntries = pgTable(
   ],
 ).enableRLS();
 
+// M39 attendance turno/puesto/politica/excepcion (#551) and overtime pre-approval (#552/#553).
+// Every table is tenant-scoped (coproperty_id, rule C policy TO gestiaph_app) and references staff/time
+// entries through composite tenant FKs, so a row can never point at another coproperty's person or mark.
+// attendance_policies is one row per coproperty (configured, not copied between tenants).
+export const attendancePolicies = pgTable(
+  "attendance_policies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    rulePackId: text("rule_pack_id").notNull(),
+    geoEnabled: boolean("geo_enabled").notNull().default(false),
+    biometricEnabled: boolean("biometric_enabled").notNull().default(false),
+    earlyToleranceMinutes: integer("early_tolerance_minutes").notNull().default(0),
+    lateToleranceMinutes: integer("late_tolerance_minutes").notNull().default(0),
+    updatedBy: text("updated_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("attendance_policy_coproperty_unique").on(t.copropertyId),
+    check("attendance_policy_rule_pack_check", sql`char_length(btrim(${t.rulePackId})) between 1 and 80`),
+    check(
+      "attendance_policy_tolerance_check",
+      sql`${t.earlyToleranceMinutes} between 0 and 240 and ${t.lateToleranceMinutes} between 0 and 240`,
+    ),
+    copropertyIsolation("attendance_policy_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const attendancePosts = pgTable(
+  "attendance_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // Tenant-consistent target for attendance_shifts.post_id.
+    unique("attendance_post_coproperty_id_unique").on(t.copropertyId, t.id),
+    unique("attendance_post_code_unique").on(t.copropertyId, t.code),
+    check("attendance_post_code_check", sql`${t.code} ~ '^[A-Za-z0-9_-]{1,40}$'`),
+    check("attendance_post_name_check", sql`char_length(btrim(${t.name})) between 1 and 120`),
+    copropertyIsolation("attendance_post_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const attendanceShifts = pgTable(
+  "attendance_shifts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    postId: uuid("post_id"),
+    staffMemberId: uuid("staff_member_id"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("draft"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "attendance_shift_post_fk",
+      columns: [t.copropertyId, t.postId],
+      foreignColumns: [attendancePosts.copropertyId, attendancePosts.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "attendance_shift_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    check("attendance_shift_status_check", sql`${t.status} in ('draft', 'published', 'cancelled')`),
+    check(
+      "attendance_shift_window_check",
+      sql`${t.endsAt} > ${t.startsAt} and ${t.endsAt} - ${t.startsAt} <= interval '24 hours'`,
+    ),
+    index("attendance_shift_staff_starts_idx").on(t.copropertyId, t.staffMemberId, t.startsAt),
+    copropertyIsolation("attendance_shift_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const attendanceExceptions = pgTable(
+  "attendance_exceptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffMemberId: uuid("staff_member_id").notNull(),
+    timeEntryId: uuid("time_entry_id"),
+    type: text("type").notNull(),
+    status: text("status").notNull().default("requested"),
+    requestedBy: text("requested_by").notNull(),
+    approvedBy: text("approved_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "attendance_exception_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "attendance_exception_time_entry_fk",
+      columns: [t.copropertyId, t.timeEntryId],
+      foreignColumns: [timeEntries.copropertyId, timeEntries.id],
+    }).onDelete("restrict"),
+    check(
+      "attendance_exception_type_check",
+      sql`${t.type} in ('missing_punch', 'late', 'unclosed_exit', 'absence', 'overtime')`,
+    ),
+    check("attendance_exception_status_check", sql`${t.status} in ('requested', 'approved', 'rejected')`),
+    // A requested exception has no decider; a decided one has a decider distinct from the requester (C-16).
+    check(
+      "attendance_exception_decision_check",
+      sql`(${t.status} = 'requested' and ${t.approvedBy} is null)
+        or (${t.status} in ('approved', 'rejected') and ${t.approvedBy} is not null and ${t.approvedBy} <> ${t.requestedBy})`,
+    ),
+    index("attendance_exception_staff_idx").on(t.copropertyId, t.staffMemberId),
+    copropertyIsolation("attendance_exception_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const overtimePreApprovals = pgTable(
+  "overtime_pre_approvals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffMemberId: uuid("staff_member_id").notNull(),
+    requestedBy: text("requested_by").notNull(),
+    requestedByRoles: jsonb("requested_by_roles").$type<string[]>().notNull(),
+    approvedBy: text("approved_by"),
+    date: date("date").notNull(),
+    minutesRequested: integer("minutes_requested").notNull(),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "overtime_pre_approval_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    check("overtime_pre_approval_minutes_check", sql`${t.minutesRequested} between 1 and 1440`),
+    check(
+      "overtime_pre_approval_status_check",
+      sql`${t.status} in ('pending', 'approved', 'rejected', 'cancelled')`,
+    ),
+    // C-16: a pending request has no approver; a decided one has an approver distinct from the requester.
+    check(
+      "overtime_pre_approval_decision_check",
+      sql`(${t.status} in ('pending', 'cancelled') and ${t.approvedBy} is null)
+        or (${t.status} in ('approved', 'rejected') and ${t.approvedBy} is not null and ${t.approvedBy} <> ${t.requestedBy})`,
+    ),
+    index("overtime_pre_approval_staff_date_idx").on(t.copropertyId, t.staffMemberId, t.date),
+    copropertyIsolation("overtime_pre_approval_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M13 fiscal (DIAN manual provider). Numbering ranges and consumed consecutives are per issuer and per
 // coproperty (RLS). A consecutive is consumed once (unique), and a rejected one stays as "anulada" with
 // the DIAN reason, so a corrected invoice takes the next number (review-findings #531-#534, decision #534).
@@ -3617,6 +4053,37 @@ export const fiscalEmissionNumber = pgTable(
   ],
 ).enableRLS();
 
+// M13 fiscal "a emitir" queue (manual DIAN provider). Persists the state machine of
+// modules/fiscal/providers/queue.ts so the HTTP routes act on the same item: register the portal record,
+// bill it, reject it (the rejected consecutive stays anulada and is never reused, #534) or cancel it.
+// pre_invoice/record/anuladas are JSON; money is stored as decimal strings because JSON has no bigint.
+export const fiscalQueueItem = pgTable(
+  "fiscal_queue_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    issuerNit: text("issuer_nit").notNull(),
+    prefix: text("prefix").notNull(),
+    state: text("state").notNull(),
+    preInvoice: jsonb("pre_invoice").notNull(),
+    record: jsonb("record"),
+    reason: text("reason"),
+    anuladas: jsonb("anuladas").notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check(
+      "fiscal_queue_item_state_check",
+      sql`${t.state} in ('a_emitir','contingencia','registrada','faturada','cancelada')`,
+    ),
+    index("fiscal_queue_item_issuer_idx").on(t.copropertyId, t.issuerNit, t.prefix, t.state),
+    copropertyIsolation("fiscal_queue_item_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M18 Mudanzas (PR 1, move core). Spec docs/specs/modulos/M18-mudanzas-censos.md §5.
 // move_policy: one row per coproperty. A NULL limit means that rule is off; no legal default lives in code (C-3).
 // [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] values for quota, lead time and blackout are set by the administration.
@@ -3653,7 +4120,7 @@ export const moveRequest = pgTable(
   "move_request",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitId: uuid("unit_id").notNull(),
     direction: text("direction").notNull(),
@@ -3696,7 +4163,7 @@ export const moveRequest = pgTable(
 export const aiBudget = pgTable(
   "ai_budget",
   {
-    copropertyId: uuid("coproperty_id").primaryKey(),
+    copropertyId: uuid("coproperty_id").primaryKey().references(() => coproperties.id, { onDelete: "restrict" }),
     dailyTokenLimit: integer("daily_token_limit"),
     // Own budget of the fraud_risk_assessment purpose (M19 decision support). NULL means no such calls (fail closed).
     fraudRiskDailyTokenLimit: integer("fraud_risk_daily_token_limit"),
@@ -3716,7 +4183,7 @@ export const aiRun = pgTable(
   "ai_run",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     actorUserId: text("actor_user_id").notNull(),
     purpose: text("purpose").notNull(),
     modelId: text("model_id").notNull(),
@@ -3743,7 +4210,7 @@ export const aiToolCall = pgTable(
   "ai_tool_call",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     aiRunId: uuid("ai_run_id").notNull(),
     toolName: text("tool_name").notNull(),
     status: text("status").notNull(),
@@ -4118,7 +4585,7 @@ export const pqrsEvent = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     pqrsId: text("pqrs_id").notNull(),
     kind: text("kind").notNull(),
     fromStatus: text("from_status"),
@@ -4194,7 +4661,7 @@ export const convivenciaHearing = pgTable(
   "convivencia_hearing",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     noticeDeliveredAt: timestamp("notice_delivered_at", { withTimezone: true }),
     noticeFacts: text("notice_facts"),
     noticeNorm: text("notice_norm"),
@@ -4238,7 +4705,7 @@ export const convivenciaDescargo = pgTable(
   "convivencia_descargo",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     seq: integer("seq").notNull(),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull(),
     text: text("text").notNull(),
@@ -4262,7 +4729,7 @@ export const convivenciaSanction = pgTable(
   "convivencia_sanction",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     kind: text("kind").notNull(),
     motivation: text("motivation").notNull(),
     decidedAt: timestamp("decided_at", { withTimezone: true }).notNull(),
@@ -4314,7 +4781,7 @@ export const convivenciaEvent = pgTable(
   "convivencia_event",
   {
     caseId: uuid("case_id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     seq: integer("seq").notNull(),
     action: text("action").notNull(),
     fromStatus: text("from_status"),
@@ -4355,7 +4822,7 @@ export const sacTicketEvent = pgTable(
   "sac_ticket_event",
   {
     seq: bigint("seq", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     ticketId: text("ticket_id").notNull(),
     action: text("action").notNull(),
     fromStatus: text("from_status"),
@@ -4397,7 +4864,7 @@ export const sacSlaPolicy = pgTable(
   "sac_sla_policy",
   {
     id: text("id").primaryKey(),
-    copropertyId: uuid("coproperty_id"),
+    copropertyId: uuid("coproperty_id").references(() => coproperties.id, { onDelete: "restrict" }),
     tier: text("tier").notNull(),
     priority: text("priority").notNull(),
     countryCode: text("country_code").notNull().default("CO"),
@@ -4423,7 +4890,7 @@ export const sacCategory = pgTable(
   "sac_category",
   {
     id: text("id").primaryKey(),
-    copropertyId: uuid("coproperty_id"),
+    copropertyId: uuid("coproperty_id").references(() => coproperties.id, { onDelete: "restrict" }),
     tier: text("tier").notNull(),
     key: text("key").notNull(),
     labelKey: text("label_key").notNull(),
@@ -4446,7 +4913,7 @@ export const parcel = pgTable(
   "parcel",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     recipientUnit: text("recipient_unit").notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
     unitId: uuid("unit_id"),
@@ -4499,7 +4966,7 @@ export const parcelEvent = pgTable(
   "parcel_event",
   {
     seq: bigint("seq", { mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     parcelId: text("parcel_id").notNull(),
     fromStatus: text("from_status"),
     toStatus: text("to_status").notNull(),
@@ -4529,7 +4996,7 @@ export const parcelEvent = pgTable(
 export const visitorDocKey = pgTable(
   "visitor_doc_key",
   {
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     keyVersion: integer("key_version").notNull(),
     // Random 16-hex id; the document envelope names it so rotation can pick the key (migration 0124).
     keyId: text("key_id").notNull(),
@@ -4550,7 +5017,7 @@ export const visits = pgTable(
   "visits",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitId: uuid("unit_id").notNull(),
     hostUserId: text("host_user_id"),
@@ -4588,7 +5055,7 @@ export const visitEvents = pgTable(
   "visit_events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     visitId: uuid("visit_id").notNull(),
     type: text("type").notNull(),
@@ -4626,7 +5093,7 @@ export const accessCodes = pgTable(
   "access_codes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     visitId: uuid("visit_id").notNull(),
     codeHash: bytea("code_hash").notNull(),

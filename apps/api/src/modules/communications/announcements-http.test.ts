@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { announcement, eventStore } from "../../db/schema.ts";
+import { announcement, deliveryAttempt, eventStore, notificationRequest } from "../../db/schema.ts";
 import {
 	DEV_COPROPERTY_A,
 	DEV_COPROPERTY_B,
@@ -94,6 +94,7 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
 					layer: "crisis",
 					crisisCategory: "physical_safety",
 					justification: "Incendio",
+					approverId: DEV_USER_ALPHA,
 				}),
 				key: KEY_A,
 			},
@@ -162,6 +163,15 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
 				}),
 				"invalid_crisis_category",
 			],
+			[
+				announcementBody({
+					layer: "crisis",
+					crisisCategory: "physical_safety",
+					justification: "Incendio",
+				}),
+				"approver_required",
+			],
+			[announcementBody({ approverId: DEV_USER_GAMMA }), "approver_not_allowed"],
 		];
 		for (const [body, code] of cases) {
 			const res = await call("POST", path, DEV_USER_ALPHA, {
@@ -382,31 +392,38 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 		expect(items.some((i) => i.id === row.id)).toBe(true);
 		expect(JSON.stringify(items)).not.toContain("created_by");
 	});
-	test("admin_ph may publish a crisis with physical_safety and justification: 201, one event, and the category is kept", async () => {
+	test("admin_ph may publish a crisis with physical_safety, justification and a second member as approver: 201, one event, approver recorded", async () => {
 		const key = crypto.randomUUID();
+		const crisis = {
+			layer: "crisis",
+			title: "Evacuación",
+			crisisCategory: "physical_safety",
+			justification: "Fuga de gas en el sótano",
+			approverId: DEV_USER_GAMMA,
+		};
 		const res = await create({
 			key,
-			body: announcementBody({
-				layer: "crisis",
-				title: "Evacuación",
-				crisisCategory: "physical_safety",
-				justification: "Fuga de gas en el sótano",
-			}),
+			body: announcementBody(crisis),
 		});
 		expect(res.status).toBe(201);
 		const { announcement: created } = (await res.json()) as {
-			announcement: { id: string; layer: string };
+			announcement: { id: string; layer: string; approved_by: string | null };
 		};
 		expect(created.layer).toBe("crisis");
+		expect(created.approved_by).toBe(DEV_USER_GAMMA);
+
+		// The creator is stored separately from the approver: created_by is never the approval.
+		const [stored] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx
+				.select({ approvedBy: announcement.approvedBy, createdBy: announcement.createdBy })
+				.from(announcement)
+				.where(eq(announcement.id, created.id)),
+		);
+		expect(stored).toEqual({ approvedBy: DEV_USER_GAMMA, createdBy: DEV_USER_ALPHA });
 
 		const replay = await create({
 			key,
-			body: announcementBody({
-				layer: "crisis",
-				title: "Evacuación",
-				crisisCategory: "physical_safety",
-				justification: "Fuga de gas en el sótano",
-			}),
+			body: announcementBody(crisis),
 		});
 		expect(replay.status).toBe(200);
 		const rows = await ownerTx(DEV_COPROPERTY_A, (tx) =>
@@ -416,6 +433,27 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 				.where(eq(eventStore.streamId, `announcement:${created.id}`)),
 		);
 		expect(rows).toHaveLength(1);
+	});
+
+	test("F-08: the crisis approver must be another authorized member of the same coproperty", async () => {
+		const crisis = (approverId: string) =>
+			announcementBody({
+				layer: "crisis",
+				crisisCategory: "physical_safety",
+				justification: "Incendio",
+				approverId,
+			});
+		const cases: Array<[string, string]> = [
+			[DEV_USER_ALPHA, "approver_is_publisher"],
+			[DEV_USER_BETA, "approver_not_authorized"],
+			[DEV_USER_ZETA, "approver_not_authorized"],
+			["00000000-0000-4000-8000-0000000000ff", "approver_not_authorized"],
+		];
+		for (const [approverId, code] of cases) {
+			const res = await create({ body: crisis(approverId) });
+			expect(res.status).toBe(422);
+			expect(await res.json()).toMatchObject({ error: code });
+		}
 	});
 
 	test("an announcement published in the future is hidden from residents and visible to admin_ph", async () => {
@@ -520,10 +558,12 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 			DEV_USER_ALPHA,
 		);
 		expect(asAdmin.status).toBe(200);
-		// `reads`, not `items`: these are read receipts, not delivery attempts (no delivery_attempt table).
-		const items = announcementDeliveriesResponseSchema.parse(await asAdmin.json()).reads;
+		// `reads` are read receipts; `attempts` are per-channel delivery rows (none recorded in this flow).
+		const parsed = announcementDeliveriesResponseSchema.parse(await asAdmin.json());
+		const items = parsed.reads;
 		expect(items).toHaveLength(1);
 		expect(items[0]).toMatchObject({ channel: "in-app", user_id: DEV_USER_ZETA });
+		expect(parsed.attempts).toEqual([]);
 
 		const asResident = await call(
 			"GET",
@@ -547,5 +587,65 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 			{ copropertyId: DEV_COPROPERTY_A },
 		);
 		expect(cross.status).toBe(403);
+	});
+
+	test("#561: GET /:id/deliveries returns the persisted attempts of every channel", async () => {
+		const made = await create({ body: announcementBody({ title: "Intentos por canal" }) });
+		const { announcement: row } = (await made.json()) as {
+			announcement: { id: string };
+		};
+		const requestId = crypto.randomUUID();
+		await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+			await tx.insert(notificationRequest).values({
+				id: requestId,
+				copropertyId: DEV_COPROPERTY_A,
+				countryCode: "CO",
+				category: "operativa",
+				dedupeKey: `test:${requestId}`,
+				sourceEventId: crypto.randomUUID(),
+				announcementId: row.id,
+			});
+			await tx.insert(deliveryAttempt).values([
+				{
+					copropertyId: DEV_COPROPERTY_A,
+					countryCode: "CO",
+					requestId,
+					recipientId: DEV_USER_ZETA,
+					channel: "in-app",
+					status: "delivered",
+					providerRef: `in-app:${requestId}:${DEV_USER_ZETA}`,
+				},
+				{
+					copropertyId: DEV_COPROPERTY_A,
+					countryCode: "CO",
+					requestId,
+					recipientId: DEV_USER_ZETA,
+					channel: "push",
+					status: "sent",
+					providerRef: `push:${requestId}:sub-1`,
+				},
+				{
+					copropertyId: DEV_COPROPERTY_A,
+					countryCode: "CO",
+					requestId,
+					recipientId: DEV_USER_ZETA,
+					channel: "email",
+					status: "queued",
+					providerRef: `email:${requestId}:${DEV_USER_ZETA}`,
+				},
+			]);
+		});
+		const res = await call(
+			"GET",
+			`/v1/communications/announcements/${row.id}/deliveries`,
+			DEV_USER_ALPHA,
+		);
+		expect(res.status).toBe(200);
+		const parsed = announcementDeliveriesResponseSchema.parse(await res.json());
+		expect(parsed.attempts.map((a) => a.channel).sort()).toEqual(["email", "in-app", "push"]);
+		expect(parsed.attempts.find((a) => a.channel === "push")).toMatchObject({
+			recipient_id: DEV_USER_ZETA,
+			status: "sent",
+		});
 	});
 });

@@ -60,3 +60,13 @@ Auth gated E0; núcleo M36 en **E4/E5 ext.** (ver [catalogo-modulos](../../archi
 - [M36 producto](../../product/modulo-workflows-aprobacion-firma-electronica.md)
 - [ingeniería firma nativa](../../engineering/modulo-firma-electronica-nativa.md)
 - [integracion actas M10/M32](../../product/integracion-firma-actas-rendicion-m10-m32.md)
+
+## Emenda de 2026-12-14: nome físico do fluxo de aprovação (M36 §5)
+
+Registrada na revisão do PR #865. A spec M36 §5 chama a tabela do fluxo de `approval_flow`; a tabela física entregue chama-se `approval` (migration 0017) e continua com esse nome.
+
+- **Decisão:** `approval` é a tabela do fluxo da spec. `approval_record` guarda a decisão e `approval_vote` os votos (migration 0126).
+- **Motivo:** `approval` é consultada no código entregue por M16/M51 (documentos), M23 (patrimônio), M26 (seguros), M53 (fraude) e M36 (governança), e as tabelas de consumo por ato (`document_approval_use`, `asset_decommission_approval_use`, `insurance_approval_use`, `fraud_council_consumption`, `approval_consumption`) guardam `approval_id`. Renomear exigiria mudar todos esses módulos e seus testes no mesmo movimento, sem ganho funcional.
+- **Não é o caso do portal de fornecedores:** as funções do M43 usam `bid_opening_approvals`, tabela própria; elas não referenciam `approval`.
+- **Consequência:** quem ler `approval_flow` na spec deve ler `approval` no banco. Uma tabela separada `approval_flow` não existe; não criar outra para "cumprir" o nome da spec.
+- **O que não muda:** o modelo de dados da spec M36 §5 segue sendo a fonte; só o nome físico diverge.

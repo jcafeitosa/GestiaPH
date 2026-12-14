@@ -23,10 +23,22 @@ const unconfiguredClient = {
   close: async () => {},
 };
 
+// Pool limits (#288), applied to every pool: a bounded wait to open a connection, a bounded connection
+// lifetime and a server-side statement timeout. Without them a stuck query, a lock wait or a half-open
+// socket keeps its pool slot until the process restarts, and the next requests queue forever.
+//   connectionTimeout: seconds to establish a connection (Bun default 30).
+//   maxLifetime: seconds a connection is reused; it finishes its current work and then closes (Bun default: none).
+//   connection: PostgreSQL startup parameters; statement_timeout is in ms and cancels a statement after 30 s.
+const POOL_LIMITS = {
+  connectionTimeout: 10,
+  maxLifetime: 30 * 60,
+  connection: { statement_timeout: "30000" },
+} as const;
+
 function createClient(): SQL {
-  if (!isBunTestRuntime()) return new SQL({ url: env.DATABASE_URL, max: 10, idleTimeout: 30 });
+  if (!isBunTestRuntime()) return new SQL({ url: env.DATABASE_URL, max: 10, idleTimeout: 30, ...POOL_LIMITS });
   if (!env.TEST_DATABASE_URL) return unconfiguredClient as unknown as SQL; // partial stand-in, see unconfiguredClient
-  return new SQL({ url: env.TEST_DATABASE_URL, max: 10, idleTimeout: 30 });
+  return new SQL({ url: env.TEST_DATABASE_URL, max: 10, idleTimeout: 30, ...POOL_LIMITS });
 }
 
 const client = createClient();
@@ -47,7 +59,7 @@ function createRelayClient(): SQL {
     };
     return { unsafe: missing, begin: missing, savepoint: missing, close: async () => {} } as unknown as SQL;
   }
-  return new SQL({ url, max: 2, idleTimeout: 30 });
+  return new SQL({ url, max: 2, idleTimeout: 30, ...POOL_LIMITS });
 }
 
 const relayClient = createRelayClient();
@@ -70,7 +82,7 @@ function createAuthClient(): SQL {
     };
     return { unsafe: missing, begin: missing, savepoint: missing, close: async () => {} } as unknown as SQL;
   }
-  return new SQL({ url, max: 10, idleTimeout: 30 });
+  return new SQL({ url, max: 10, idleTimeout: 30, ...POOL_LIMITS });
 }
 
 const authClient = createAuthClient();

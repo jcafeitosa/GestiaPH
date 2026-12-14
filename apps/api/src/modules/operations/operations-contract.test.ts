@@ -19,7 +19,14 @@ import { buildRoomName } from "../../livekit/rooms.ts";
 import { resetApprovalFixtures } from "../governance/store.ts";
 import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 import { pqrsCreateBodySchema, pqrsDetailSchema, pqrsStatusBodySchema, sacTicketsListSchema, visitorsListSchema, parcelsPendingListSchema } from "@gestiaph/contracts/operations";
-import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
+import {
+  reservationBlackoutCreateBodySchema,
+  reservationBlackoutCreateResponseSchema,
+  reservationBlackoutRemoveResponseSchema,
+  reservationBlackoutsListSchema,
+  reservationCreateBodySchema,
+  reservationCreateResponseSchema,
+} from "@gestiaph/contracts/reservations";
 import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
 import {
   securityAlertBodySchema,
@@ -191,6 +198,39 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     expect(reservationCreateResponseSchema.parse(await res.json()).reservation.status).toBe("confirmed");
     const bad = await call("POST", "/v1/reservations", { ...asAdmin, body: { ...body, guest_count: 0 } });
     expect(bad.status).toBe(400);
+  });
+
+  test("POST/GET/DELETE /v1/common-areas/:id/blackouts match their contracts; an overlap is 409", async () => {
+    const start = new Date(Date.now() + 30 * 86_400_000);
+    start.setUTCHours(9, 0, 0, 0);
+    const body = {
+      starts_at: start.toISOString(),
+      ends_at: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
+      reason: "Mantenimiento de contrato",
+    };
+    expect(reservationBlackoutCreateBodySchema.parse(body)).toBeDefined();
+
+    const created = await call("POST", "/v1/common-areas/area-bbq/blackouts", { ...asAdmin, body });
+    expect(created.status).toBe(201);
+    const blackout = reservationBlackoutCreateResponseSchema.parse(await created.json()).blackout;
+
+    const listed = await call("GET", "/v1/common-areas/area-bbq/blackouts", asAdmin);
+    expect(listed.status).toBe(200);
+    expect(reservationBlackoutsListSchema.parse(await listed.json()).items.map((b) => b.id)).toContain(blackout.id);
+
+    const overlap = await call("POST", "/v1/common-areas/area-bbq/blackouts", {
+      ...asAdmin,
+      body: {
+        ...body,
+        starts_at: new Date(start.getTime() + 3_600_000).toISOString(),
+        ends_at: new Date(start.getTime() + 3 * 3_600_000).toISOString(),
+      },
+    });
+    expect(overlap.status).toBe(409);
+
+    const removed = await call("DELETE", `/v1/common-areas/area-bbq/blackouts/${blackout.id}`, asAdmin);
+    expect(removed.status).toBe(200);
+    expect(reservationBlackoutRemoveResponseSchema.parse(await removed.json()).removed).toBe(true);
   });
 
   test("PATCH /v1/workforce/tasks/:id: an update matches the contract (200); an unknown status is 400", async () => {

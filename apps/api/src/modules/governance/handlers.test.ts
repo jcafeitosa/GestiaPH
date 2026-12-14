@@ -39,6 +39,9 @@ describe("GET approvals response builder (unit; not an HTTP route test)", () => 
       status: "pending" as const,
       module_ref: "M36" as const,
       mode: "DUAL" as const,
+      order: "sequential" as const,
+      subject_type: null,
+      subject_id: null,
     },
   ];
 

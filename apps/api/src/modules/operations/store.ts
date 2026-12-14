@@ -3,6 +3,7 @@ import { and, eq, gt, gte, inArray, isNull, lt, lte, max, notInArray, sql } from
 import {
   commonArea,
   coproperties,
+  eventStore,
   memberships,
   obligation,
   parcel,
@@ -10,6 +11,7 @@ import {
   pqrs,
   pqrsEvent,
   reservation,
+  reservationBlackout,
   sacCategory,
   sacSlaPolicy,
   sacTicket,
@@ -19,6 +21,7 @@ import {
   visitorLog,
   workTask,
   workTaskEvent,
+  eventStore,
 } from "../../db/schema.ts";
 import { colombianHolidays } from "../../comms/contact-window.ts";
 import { isExclusionViolation } from "../../db/pg-errors.ts";
@@ -215,16 +218,15 @@ export type ReservationCreateInput = {
   ends_at: string;
   guest_count: number;
   /**
-   * On-behalf booking (RN-6, US-5): set by the handler when a unit-wide actor books for a unit
-   * they do not hold. SCHEMA-GAP: there is no reservation.motivo column yet, so the motivo text
-   * is validated at the API and NOT persisted here; only the on-behalf act is audited, in the
-   * reservation.booking.created.v1 event (actorUserId plus the onBehalf flag in its payload).
+   * On-behalf booking (RN-6, US-5): set by the handler when a unit-wide actor books for a unit they
+   * do not hold. Persisted in reservation.motivo (migration 0130); the created event carries only
+   * hasMotivo, never the text (CTO decision, #313).
    */
   motivo?: string | null;
   onBehalf?: boolean;
 };
 
-/** Injectable reservation dependencies. `blackouts` defaults to the in-memory port (SCHEMA-GAP). */
+/** Injectable reservation dependencies. `blackouts` defaults to the reservation_blackout adapter. */
 export type ReservationStoreOptions = {
   blackouts?: ReservationBlackoutSource;
 };
@@ -249,6 +251,29 @@ export type ReservationCreateResult =
 export type ReservationTransitionResult =
   | { ok: true; reservation: Reservation }
   | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" | "blackout" };
+
+/** One blackout window of an area (reservation_blackout, migration 0130). */
+export type ReservationBlackout = {
+  id: string;
+  copropertyId: string;
+  area_id: string;
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
+  source: "admin" | "work_order";
+};
+
+export type ReservationBlackoutCreateInput = {
+  starts_at: string;
+  ends_at: string;
+  reason?: string | null;
+};
+
+export type ReservationBlackoutCreateResult =
+  | { ok: true; blackout: ReservationBlackout }
+  | { ok: false; code: "invalid_range" | "unknown_area" | "blackout_overlap" };
+
+export type ReservationBlackoutRemoveResult = { ok: true } | { ok: false; code: "not_found" };
 
 export const RESERVATION_EVENT = {
   created: "reservation.booking.created.v1",
@@ -323,6 +348,18 @@ function toReservation(row: typeof reservation.$inferSelect): Reservation {
     ends_at: iso(row.endsAt),
     guest_count: row.guestCount,
     status: row.status as Reservation["status"],
+  };
+}
+
+function toReservationBlackout(row: typeof reservationBlackout.$inferSelect): ReservationBlackout {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    area_id: row.areaId,
+    starts_at: iso(row.startsAt),
+    ends_at: iso(row.endsAt),
+    reason: row.reason,
+    source: row.source as ReservationBlackout["source"],
   };
 }
 
@@ -730,6 +767,97 @@ export function listCommonAreas(ctx: TenantContext): Promise<CommonArea[]> {
   );
 }
 
+/** Blackouts of one area, current and past, ordered by window start (admin screen and audit). */
+export function listReservationBlackouts(ctx: TenantContext, areaId: string): Promise<ReservationBlackout[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(reservationBlackout)
+        .where(and(eq(reservationBlackout.copropertyId, ctx.copropertyId), eq(reservationBlackout.areaId, areaId)))
+        .orderBy(reservationBlackout.startsAt)
+    ).map(toReservationBlackout),
+  );
+}
+
+/**
+ * Creates an admin blackout for one area (RN-7, US-6). A blackout overlapping another blackout of
+ * the same area answers blackout_overlap: the advisory lock serialises two concurrent creations,
+ * so both cannot pass the overlap read.
+ */
+export function createReservationBlackout(
+  ctx: TenantContext,
+  areaId: string,
+  input: ReservationBlackoutCreateInput,
+): Promise<ReservationBlackoutCreateResult> {
+  const startsAt = new Date(input.starts_at);
+  const endsAt = new Date(input.ends_at);
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt >= endsAt) {
+    return Promise.resolve({ ok: false, code: "invalid_range" });
+  }
+  const reason = input.reason?.trim() || null;
+  return withTenantContext(ctx, async (tx): Promise<ReservationBlackoutCreateResult> => {
+    const [area] = await tx
+      .select({ id: commonArea.id })
+      .from(commonArea)
+      .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, areaId)));
+    if (!area) return { ok: false, code: "unknown_area" };
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-blackout:${ctx.copropertyId}:${areaId}`}, 0))`,
+    );
+    const [overlap] = await tx
+      .select({ id: reservationBlackout.id })
+      .from(reservationBlackout)
+      .where(
+        and(
+          eq(reservationBlackout.copropertyId, ctx.copropertyId),
+          eq(reservationBlackout.areaId, areaId),
+          lt(reservationBlackout.startsAt, endsAt),
+          gt(reservationBlackout.endsAt, startsAt),
+        ),
+      )
+      .limit(1);
+    if (overlap) return { ok: false, code: "blackout_overlap" };
+    const countryCode = await copropertyCountryCode(tx, ctx.copropertyId);
+    const [row] = await tx
+      .insert(reservationBlackout)
+      .values({
+        copropertyId: ctx.copropertyId,
+        countryCode,
+        areaId,
+        startsAt,
+        endsAt,
+        reason,
+        source: "admin",
+        createdByUserId: ctx.userId,
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return { ok: true, blackout: toReservationBlackout(row) };
+  });
+}
+
+/** Removes one blackout of the area. Unknown ids and ids of another area answer not_found. */
+export function removeReservationBlackout(
+  ctx: TenantContext,
+  areaId: string,
+  blackoutId: string,
+): Promise<ReservationBlackoutRemoveResult> {
+  return withTenantContext(ctx, async (tx) => {
+    const removed = await tx
+      .delete(reservationBlackout)
+      .where(
+        and(
+          eq(reservationBlackout.copropertyId, ctx.copropertyId),
+          eq(reservationBlackout.areaId, areaId),
+          eq(reservationBlackout.id, blackoutId),
+        ),
+      )
+      .returning({ id: reservationBlackout.id });
+    return removed.length > 0 ? { ok: true } : { ok: false, code: "not_found" };
+  });
+}
+
 export function listReservations(ctx: TenantContext): Promise<Reservation[]> {
   return withTenantContext(ctx, async (tx) =>
     (await tx.select().from(reservation).where(eq(reservation.copropertyId, ctx.copropertyId)).orderBy(reservation.id)).map(toReservation),
@@ -782,6 +910,7 @@ export function createReservation(
       ctx.copropertyId,
       input.area_id,
       now,
+      tx,
     );
     const blackout = checkBlackout(window, blackouts);
     if (!blackout.ok) return { ok: false, code: "blackout" };
@@ -834,12 +963,13 @@ export function createReservation(
         endsAt,
         guestCount: input.guest_count,
         status: initialStatus(area.approvalMode === "auto" ? "auto" : "manual"),
+        motivo: input.motivo ?? null,
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
-    // RN-6 audit: every creation is audited in its stream; on-behalf creations carry the flag
-    // (and the actorUserId the append stamps), never the free-text motivo (see the input type).
-    await appendReservationEvent(tx, ctx, row, "created", { onBehalf: input.onBehalf ?? false });
+    // RN-6 audit: every creation is audited in its stream; on-behalf creations carry the flag and
+    // whether a motivo was recorded (the text stays in the tenant row), plus the actorUserId.
+    await appendReservationEvent(tx, ctx, row, "created", { onBehalf: input.onBehalf ?? false, hasMotivo: row.motivo != null });
     if (row.status === "confirmed") await appendReservationEvent(tx, ctx, row, "confirmed");
     return { ok: true, reservation: toReservation(row) };
   }).catch((err: unknown): ReservationCreateResult => {
@@ -882,6 +1012,7 @@ export function transitionReservation(
         ctx.copropertyId,
         row.areaId,
         new Date(),
+        tx,
       );
       const blackout = checkBlackout({ startsAt: row.startsAt, endsAt: row.endsAt }, blackouts);
       if (!blackout.ok) return { ok: false, code: "blackout" };
@@ -908,10 +1039,12 @@ export function transitionReservation(
 
 /**
  * RN-8 producer (US-7): emits one reservation.booking.reminder_due.v1 per confirmed reservation
- * starting within the lead window. Dedupe without new storage: a reminder already in the
- * reservation stream (same event type) suppresses a second one. The M6 consumer registered in
- * events/composition.ts turns the event into the resident reminder push. No route calls this
- * yet: a scheduler wiring it periodically is the remaining ops step (documented gap).
+ * starting within the lead window. Dedupe without new storage: the reminder event in the
+ * reservation stream is the idempotency record, and a transaction-scoped advisory lock on the
+ * stream is the claim, so two concurrent scheduler runs cannot both emit it. The M6 consumer
+ * registered in events/composition.ts turns the event into the resident reminder push. POST
+ * /v1/reservations/reminders is the per-tenant scheduler entry point (the scheduler host itself
+ * stays external), so the producer is reachable in production.
  */
 export function emitDueReservationReminders(
   ctx: TenantContext,
@@ -930,11 +1063,18 @@ export function emitDueReservationReminders(
           gt(reservation.startsAt, now),
           lte(reservation.startsAt, until),
         ),
-      );
+      )
+      // Claim order: two runs lock the same streams in the same order, so they cannot deadlock.
+      .orderBy(reservation.id);
     const reservationIds: string[] = [];
     for (const row of rows) {
       if (!isReminderDue({ status: row.status as ReservationStatus, startsAt: row.startsAt }, now, leadMs)) continue;
       const streamId = "reservation:" + row.id;
+      // Atomic claim: a concurrent run blocks here until this transaction commits, then its
+      // dedupe read below sees the reminder and skips it instead of failing on expectedVersion.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-reminder:${ctx.copropertyId}:${row.id}`}, 0))`,
+      );
       const [already] = await tx
         .select({ eventId: eventStore.eventId })
         .from(eventStore)
@@ -960,7 +1100,7 @@ async function appendReservationEvent(
   ctx: TenantContext,
   row: typeof reservation.$inferSelect,
   kind: ReservationEventKind,
-  extra: { onBehalf?: boolean } = {},
+  extra: { onBehalf?: boolean; hasMotivo?: boolean } = {},
 ): Promise<void> {
   const [co] = await tx
     .select({ countryCode: coproperties.countryCode })
@@ -989,6 +1129,7 @@ async function appendReservationEvent(
           endsAt: row.endsAt.toISOString(),
           maxOccupancy: area?.maxOccupancy ?? null,
           ...(extra.onBehalf === undefined ? {} : { onBehalf: extra.onBehalf }),
+          ...(extra.hasMotivo === undefined ? {} : { hasMotivo: extra.hasMotivo }),
         },
         actorUserId: ctx.userId,
       },

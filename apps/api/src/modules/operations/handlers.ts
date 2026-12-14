@@ -10,8 +10,12 @@ import {
   getPqrsAccess,
   listPqrsEvents,
   createReservation,
+  createReservationBlackout,
   createSecurityIncident,
+  emitDueReservationReminders,
+  listReservationBlackouts,
   listReservationsForUnits,
+  removeReservationBlackout,
   transitionReservation,
   listCommonAreas,
   listObligations,
@@ -621,6 +625,93 @@ export function handleRejectReservation(request: Request, id: string): Promise<R
 
 export function handleCancelReservation(request: Request, id: string): Promise<Response> {
   return handleReservationAction(request, id, "cancelled");
+}
+
+// M7 RN-7 (US-6): blackout windows are admin/director data. Reads also open to porteria and staff,
+// who see the blocked slots; writes stay with the two roles that manage common areas.
+const BLACKOUT_READ_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF];
+const BLACKOUT_WRITE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
+
+export async function handleListReservationBlackouts(request: Request, areaId: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, BLACKOUT_READ_ROLES)) return errorResponse("forbiddenRole");
+  return Response.json({ items: await listReservationBlackouts(ctxOrErr, areaId) });
+}
+
+export async function handleCreateReservationBlackout(request: Request, areaId: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, BLACKOUT_WRITE_ROLES)) return errorResponse("forbiddenRole");
+
+  let body: { starts_at?: unknown; ends_at?: unknown; reason?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  if (typeof body !== "object" || body === null) {
+    return Response.json({ error: "invalid_payload", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  if (typeof body.starts_at !== "string" || typeof body.ends_at !== "string" || !body.starts_at || !body.ends_at) {
+    return Response.json({ error: "invalid_payload", message: "Faltan las fechas del bloqueo." }, { status: 400 });
+  }
+  if (
+    body.reason !== undefined &&
+    (typeof body.reason !== "string" || body.reason.trim().length === 0 || body.reason.trim().length > MAX_MOTIVO_LENGTH)
+  ) {
+    return Response.json(
+      { error: "invalid_reason", message: "El motivo debe tener entre 1 y " + MAX_MOTIVO_LENGTH + " caracteres." },
+      { status: 400 },
+    );
+  }
+
+  const result = await createReservationBlackout(ctxOrErr, areaId, {
+    starts_at: body.starts_at,
+    ends_at: body.ends_at,
+    reason: typeof body.reason === "string" ? body.reason : null,
+  });
+  if (!result.ok) {
+    if (result.code === "invalid_range") {
+      return Response.json(
+        { error: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio." },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "Zona común no encontrada." }, { status: 404 });
+    }
+    return Response.json(
+      { error: "blackout_overlap", message: "Ya existe un bloqueo que se cruza con ese horario." },
+      { status: 409 },
+    );
+  }
+  return Response.json({ blackout: result.blackout }, { status: 201 });
+}
+
+export async function handleRemoveReservationBlackout(
+  request: Request,
+  areaId: string,
+  blackoutId: string,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, BLACKOUT_WRITE_ROLES)) return errorResponse("forbiddenRole");
+
+  const result = await removeReservationBlackout(ctxOrErr, areaId, blackoutId);
+  if (!result.ok) {
+    return Response.json({ error: "not_found", message: "Bloqueo no encontrado." }, { status: 404 });
+  }
+  return Response.json({ removed: true });
+}
+
+// M7 RN-8 (US-7): per-tenant entry point for the scheduler. The scheduler host (one call per tenant)
+// is external to this API, so the route is what actually calls emitDueReservationReminders.
+export async function handleEmitReservationReminders(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH])) return errorResponse("forbiddenRole");
+  return Response.json(await emitDueReservationReminders(ctxOrErr));
 }
 
 export async function handleListWorkTasks(

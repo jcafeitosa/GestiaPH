@@ -1,11 +1,13 @@
 // Edge pairing (ADR-031, M71 P2 slice 2). The service flow needs a migrated Postgres (TEST_DATABASE_URL); the handler
 // input checks run everywhere.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
+import { edgeAnnounces } from "../db/schema.ts";
 import { withTenantContext, enterOwnerTenantScope } from "../tenant/rls.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../tenant/owner-write.ts";
 import type { TenantContext } from "../tenant/types.ts";
+import { hashPairingCode } from "./enrollment.ts";
 import { announceLimiter, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./pairing-handlers.ts";
 import {
   EdgeDeviceNameTakenError,
@@ -67,7 +69,14 @@ describe.skipIf(!DB_TESTS)("edge pairing service (Postgres)", () => {
   });
 
   afterAll(async () => {
-    await db.execute(sql`delete from edge_announce where bound_coproperty_id in (${COP_A}, ${COP_B})`);
+    // edge_announce is FORCE RLS (migration 0129): the owner deletes one coproperty at a time under its scope.
+    // Unbound rows (never claimed) stay: they hold only hashes and the test database is disposable.
+    for (const id of [COP_A, COP_B]) {
+      await db.transaction(async (tx) => {
+        await enterOwnerTenantScope(tx, id);
+        await tx.execute(sql`delete from edge_announce where bound_coproperty_id = ${id}`);
+      });
+    }
     await db.transaction(async (tx) => {
       for (const id of [COP_A, COP_B]) {
         await enterOwnerTenantScope(tx, id);
@@ -126,5 +135,29 @@ describe.skipIf(!DB_TESTS)("edge pairing service (Postgres)", () => {
 
   test("an unknown poll token is reported as expired, not as an error", async () => {
     expect(await announceStatus("x".repeat(43))).toEqual({ status: "expired" });
+  });
+
+  test("a claimed announcement is invisible to another tenant, which cannot move it (RLS)", async () => {
+    const announced = await announceDevice("77777777-7777-4777-8777-777777777777");
+    await claimPairing(ctx(COP_A), { code: announced.code, name: "portería-a7" });
+    const codeHash = hashPairingCode(announced.code);
+
+    const seenByA = await withTenantContext(ctx(COP_A), (tx) =>
+      tx.select({ id: edgeAnnounces.id }).from(edgeAnnounces).where(eq(edgeAnnounces.codeHash, codeHash)),
+    );
+    expect(seenByA).toHaveLength(1);
+
+    const seenByB = await withTenantContext(ctx(COP_B), (tx) =>
+      tx.select({ id: edgeAnnounces.id }).from(edgeAnnounces).where(eq(edgeAnnounces.codeHash, codeHash)),
+    );
+    expect(seenByB).toHaveLength(0);
+
+    const moved = await withTenantContext(ctx(COP_B), (tx) =>
+      tx.execute(sql`update edge_announce set claimed_at = now() where code_hash = ${codeHash}`),
+    );
+    expect((moved as unknown as { count: number }).count).toBe(0);
+
+    // The appliance still reads its own row through the poll token, whatever tenant claimed it.
+    expect(await announceStatus(announced.pollToken)).toMatchObject({ status: "claimed", copropertyId: COP_A });
   });
 });
