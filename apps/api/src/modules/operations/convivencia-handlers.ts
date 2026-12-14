@@ -305,6 +305,8 @@ export async function handleNotifyConvivenciaCase(request: Request, id: string):
 export async function handleSubmitDescargos(request: Request, id: string): Promise<Response> {
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
+  // Role gate before body parsing, like the staff handlers above: a wrong role answers 403 even on an invalid body.
+  if (!isResidentRole(ctx.roles)) return errorResponse("forbiddenRole");
   if (!UUID_RE.test(id)) return notFound();
   const body = await readBody(request);
   if (body instanceof Response) return body;
@@ -396,6 +398,8 @@ export async function handleDecideConvivenciaCase(request: Request, id: string):
 export async function handleAppealConvivenciaCase(request: Request, id: string): Promise<Response> {
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
+  // Role gate before body parsing, like the staff handlers above: a wrong role answers 403 even on an invalid body.
+  if (!isResidentRole(ctx.roles)) return errorResponse("forbiddenRole");
   if (!UUID_RE.test(id)) return notFound();
   const body = await readBody(request);
   if (body instanceof Response) return body;

@@ -20,7 +20,9 @@ export const WED_CONTACT_INSTANT = new Date("2026-12-09T15:00:00Z");
 export const CAPPED_PACK: CountryPack = { ...CO_CONVIVENCIA_PACK, maxFineMonthlyDues: 3 };
 
 export const ADMIN_USER = "00000000-0000-4000-8000-000000000001";
-export const RESIDENT_USER = "00000000-0000-4000-8000-000000000006";
+// Dedicated convivencia resident id, NOT DEV_USER_ZETA (...006): linkResidentToUnit leaves a person row for this
+// user in the coproperty, and reusing ZETA collided with the poll/move suites' person insert (person_coproperty_user_unique).
+export const RESIDENT_USER = "00000000-0000-4000-8000-0000000000b1";
 export const COUNCIL_USER = "00000000-0000-4000-8000-000000000003";
 
 export function tenantCtx(userId: string, copropertyId: string, roles: string[] = []): TenantContext {
