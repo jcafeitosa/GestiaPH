@@ -214,14 +214,35 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     })
     .onConflictDoNothing();
 
-  const tasks = [
-    { id: "task-001", copropertyId, title: "Revisar filtración garaje N2", status: "in_progress", priority: "high", sourceType: "pqrs", sourceId: "pqrs-003", dueAt: fixtureSlot(2, 23, now) },
+  // #867: the area window triple is atomic (migration 0139). task-001 is open with a window, so
+  // it carries the work_order blackout seeded below; task-004 is done and keeps its past window
+  // as history, with no blackout. The others block no reservation.
+  const tasks: Array<typeof workTask.$inferInsert> = [
+    { id: "task-001", copropertyId, title: "Revisar filtración garaje N2", status: "in_progress", priority: "high", sourceType: "pqrs", sourceId: "pqrs-003", dueAt: fixtureSlot(2, 23, now), areaId: "area-gym", startsAt: fixtureSlot(21, 8, now), endsAt: fixtureSlot(21, 12, now) },
     { id: "task-002", copropertyId, title: "Ronda nocturna torre B", status: "todo", priority: "routine", sourceType: "manual", sourceId: null, dueAt: null },
     { id: "task-003", copropertyId, title: "Mantenimiento preventivo ascensor A", status: "in_review", priority: "routine", sourceType: "preventive_plan", sourceId: null, dueAt: fixtureSlot(6, 23, now) },
-    { id: "task-004", copropertyId, title: "Reponer bombillos parque de juegos", status: "done", priority: "routine", sourceType: "manual", sourceId: null, dueAt: fixtureSlot(-3, 23, now) },
+    { id: "task-004", copropertyId, title: "Reponer bombillos parque de juegos", status: "done", priority: "routine", sourceType: "manual", sourceId: null, dueAt: fixtureSlot(-3, 23, now), areaId: "area-juegos", startsAt: fixtureSlot(-4, 9, now), endsAt: fixtureSlot(-4, 11, now) },
     { id: "task-005", copropertyId, title: "Fuga de agua en cuarto de basuras", status: "blocked", priority: "emergency", sourceType: "pqrs", sourceId: "pqrs-004", dueAt: fixtureSlot(-1, 23, now) },
   ];
   await tx.insert(workTask).values(tasks).onConflictDoNothing();
+
+  // #867 demo: the open task-001 window as its reservation_blackout row (source='work_order'),
+  // the same row syncWorkOrderBlackout writes in production. Fixed id keeps the seed idempotent.
+  await tx
+    .insert(reservationBlackout)
+    .values({
+      id: "d0000000-0000-4000-8000-000000000002",
+      copropertyId,
+      countryCode: "CO",
+      areaId: "area-gym",
+      startsAt: fixtureSlot(21, 8, now),
+      endsAt: fixtureSlot(21, 12, now),
+      reason: "Orden de trabajo vigente",
+      source: "work_order",
+      workTaskId: "task-001",
+      createdByUserId: DEV_USER_ALPHA,
+    })
+    .onConflictDoNothing();
 
   const existingEvents = await tx
     .select({ seq: workTaskEvent.seq })
@@ -379,7 +400,9 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
     await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_A));
-    for (const table of [reservationBlackout, reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
+    // workTask goes before commonArea (#867): work_task_area_fk is ON DELETE RESTRICT, so the
+    // orders referencing an area must be gone before the area row can be deleted.
+    for (const table of [reservationBlackout, reservation, workTask, commonArea, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // visitor_log (0124) refuses DELETE via `visitor_log_guard`, and visit_events is append-only via

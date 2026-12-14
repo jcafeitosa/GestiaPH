@@ -50,7 +50,7 @@ export const reservationCreateResponseSchema = z.object({
   reservation: reservationSchema,
 });
 
-/** One blackout window of a common area (reservation_blackout, migration 0130). */
+/** One blackout window of a common area (reservation_blackout, migration 0130; work-order rows since 0139, #867). */
 export const reservationBlackoutSchema = z.object({
   id: z.string().uuid(),
   copropertyId: z.string().uuid(),
@@ -59,6 +59,7 @@ export const reservationBlackoutSchema = z.object({
   ends_at: z.string(),
   reason: z.string().nullable(),
   source: z.enum(["admin", "work_order"]),
+  work_task_id: z.string().nullable().optional(),
 });
 
 export const reservationBlackoutsListSchema = z.object({

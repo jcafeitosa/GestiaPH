@@ -743,6 +743,13 @@
       "when": 1798007600000,
       "tag": "0138_m10_vote_identity_m60_credit_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798007700000,
+      "tag": "0139_m11_work_order_blackout",
+      "breakpoints": true
     }
   ]
 }
