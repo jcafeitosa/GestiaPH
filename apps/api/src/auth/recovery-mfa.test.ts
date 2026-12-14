@@ -30,10 +30,11 @@ function base32Decode(input: string): Buffer {
   return Buffer.from(out);
 }
 
-/** RFC 6238 TOTP (SHA-1, 6 digits, 30 s): the plugin defaults. */
-function totp(base32Secret: string, at = Date.now()): string {
+/** RFC 6238 TOTP (SHA-1, 6 digits, 30 s): the plugin defaults. Time is injected so tests do not depend on Date.now(). */
+function totp(base32Secret: string, at?: number): string {
+  const atMs = at ?? Date.now();
   const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
+  counter.writeBigUInt64BE(BigInt(Math.floor(atMs / 1000 / 30)));
   const hmac = createHmac("sha1", base32Decode(base32Secret)).update(counter).digest();
   const offset = (hmac.at(-1) ?? 0) & 0x0f;
   const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
@@ -164,9 +165,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     const email = `nadie-${crypto.randomUUID()}@test.local`;
     const res = await call("/request-password-reset", { email, redirectTo: `${env.WEB_ORIGIN}/restablecer` });
     expect(res.status).toBe(200);
-    await Bun.sleep(100);
-    const raw = await readFile(outboxFile, "utf8").catch(() => "");
-    expect(raw).not.toContain(email);
+    // Negative check: sends are fire-and-forget with no awaitable signal, so poll for a
+    // bounded window and fail fast if a stray send appears; assert absence at window end.
+    const deadline = Date.now() + 1_000;
+    for (;;) {
+      const raw = await readFile(outboxFile, "utf8").catch(() => "");
+      expect(raw).not.toContain(email);
+      if (Date.now() >= deadline) break;
+      await Bun.sleep(50);
+    }
   });
 
   test("MFA: enabling needs a valid TOTP, sign-in then asks for the second factor, a backup code works once", async () => {
@@ -194,7 +201,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     expect(wrong.text).not.toContain(secret);
     expect(await twoFactorEnabled(email)).toBe(false);
 
-    const confirmed = await call("/two-factor/verify-totp", { code: totp(secret) }, session);
+    const confirmed = await call("/two-factor/verify-totp", { code: totp(secret, Date.now()) }, session);
     expect(confirmed.status).toBe(200);
     expect(await twoFactorEnabled(email)).toBe(true);
     expect(await twoFactorRowCount(email)).toBe(1);
@@ -205,7 +212,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     expect(pending.json.twoFactorRedirect).toBe(true);
     expect(pending.json.token).toBeUndefined();
     expect(pending.setCookie).toContain("two_factor=");
-    const viaTotp = await call("/two-factor/verify-totp", { code: totp(secret) }, pending.setCookie);
+    const viaTotp = await call("/two-factor/verify-totp", { code: totp(secret, Date.now()) }, pending.setCookie);
     expect(viaTotp.status).toBe(200);
     expect(viaTotp.json.token).toBeString();
 

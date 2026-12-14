@@ -135,9 +135,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
   test("password reset answers the same for an unknown address and sends nothing", async () => {
     const response = await auth.api.requestPasswordReset({ body: { email: unknownEmail } });
     expect(response).toEqual(knownResetResponse);
-    // Negative check: no send has an awaitable signal, so give the background task a real window to run.
-    await Bun.sleep(100);
-    expect(await sentTo(unknownEmail)).toEqual([]);
+    // Negative check: sends are background with no awaitable signal, so poll for a bounded
+    // window and fail fast if anything appears; assert empty only at the end of the window.
+    const deadline = Date.now() + 1_000;
+    for (;;) {
+      expect(await sentTo(unknownEmail)).toEqual([]);
+      if (Date.now() >= deadline) break;
+      await Bun.sleep(50);
+    }
   });
 
   test("a valid reset token sets the new password; the old password stops working", async () => {

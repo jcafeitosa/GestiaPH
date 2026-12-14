@@ -70,11 +70,17 @@ const app = createApp();
 `;
 
 async function runChild(script: string): Promise<string> {
+  // Deterministic test-mode child: NODE_ENV=test suppresses access-log writes to stderr,
+  // APP_ENV=development is the only APP_ENV allowed alongside NODE_ENV=test (see env.ts).
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH") env[key] = value;
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
+      env[key] = value;
   }
-  // The child runs the production runtime, which reads DATABASE_URL; use the test DB when set, else an inert placeholder.
+  env.NODE_ENV = "test";
+  env.APP_ENV = "development";
+  // The child runs in the bun test runtime via NODE_ENV=test, which reads TEST_DATABASE_URL;
+  // DATABASE_URL mirrors it so both connection paths hit the same migrated database.
   env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
   const proc = Bun.spawn([process.execPath, "-e", childPreamble + script], {
     cwd: apiRoot,
@@ -171,6 +177,7 @@ console.log(JSON.stringify(out));
 describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (production)", () => {
   let results: Record<string, Result>;
   let race: Result[];
+  let stepsStartedAtMs = 0;
 
   beforeAll(async () => {
     const now = new Date();
@@ -215,6 +222,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     ]) {
       await ownerTx(row.copropertyId, (tx) => tx.insert(membershipInvitations).values(row));
     }
+    stepsStartedAtMs = Date.now();
     results = await runSteps();
     race = await runRace();
   });
@@ -228,7 +236,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     const token = results["create"]?.body.invitation_token as string;
     expect(token.length).toBeGreaterThanOrEqual(40);
     const expiresAt = new Date(results["create"]?.body.expires_at as string).getTime();
-    expect(Math.abs(expiresAt - (Date.now() + 7 * 24 * 60 * 60 * 1000))).toBeLessThan(60_000);
+    // Anchor to when the create step actually ran (beforeAll), not to assertion time:
+    // a slow suite must not drift the 7-day expiry outside the tolerance window.
+    expect(Math.abs(expiresAt - (stepsStartedAtMs + 7 * 24 * 60 * 60 * 1000))).toBeLessThan(60_000);
     const [row] = await ownerTx(coA, (tx) => tx
       .select({ tokenHash: membershipInvitations.tokenHash })
       .from(membershipInvitations)

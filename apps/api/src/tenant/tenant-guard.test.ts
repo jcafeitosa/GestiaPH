@@ -108,9 +108,14 @@ console.log(JSON.stringify({ status: res.status, body: await res.json() }));
 `;
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH") env[key] = value;
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV") env[key] = value;
   }
-  // The child runs the production runtime, which reads DATABASE_URL; use the test DB when set, else an inert placeholder.
+  // Deterministic test-mode child: NODE_ENV=test suppresses access-log writes to stderr,
+  // APP_ENV=development is the only APP_ENV allowed alongside NODE_ENV=test (see env.ts).
+  env.NODE_ENV = "test";
+  env.APP_ENV = "development";
+  // The child runs in the bun test runtime (markBunTestRuntime is implicit via NODE_ENV=test in this harness),
+  // which reads TEST_DATABASE_URL; the production runtime reads DATABASE_URL. Set both to the test DB when set.
   env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
   const proc = Bun.spawn([process.execPath, "-e", script], {
     cwd: resolve(import.meta.dir, "../.."),

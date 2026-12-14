@@ -355,6 +355,28 @@ function schemaImports(source: string): Set<string> {
       if (name) names.add(name);
     }
   }
+  // Also catch namespace imports: import * as x from "db/schema" — any usage of x.tableName.
+  // We approximate by scanning for "from 'db/schema'" and treating the namespace as a tenant-table carrier.
+  const nsRe = /import\s+\*\s+as\s+(\w+)\s+from\s*["'][^"']*db\/schema(?:\.ts)?["']/g;
+  for (const match of source.matchAll(nsRe)) {
+    names.add(`ns:${match[1]}`);
+  }
+  return names;
+}
+
+/** Tenant-table names appearing in SQL template strings (sql`...table_name...`). */
+function sqlStringTenantTables(source: string, tenantTables: Set<string>): Set<string> {
+  const names = new Set<string>();
+  // sql`...` tagged template literals — look for pgTable export names inside the template.
+  const sqlRe = /sql`([^`]*)`/gs;
+  for (const match of source.matchAll(sqlRe)) {
+    const template = match[1] ?? "";
+    for (const table of tenantTables) {
+      // Match table name as word boundary (quoted or unquoted).
+      const re = new RegExp(`(^|[^a-zA-Z0-9_])${table}(?![a-zA-Z0-9_])`);
+      if (re.test(template)) names.add(table);
+    }
+  }
   return names;
 }
 
@@ -368,11 +390,14 @@ function scanForRawTenantAccess(): Finding[] {
     if (EXCLUDED_FILES.has(file)) continue;
     const source = readFileSync(full, "utf8");
     const importedTenantTables = [...schemaImports(source)].filter((n) => tenantTables.has(n));
-    if (importedTenantTables.length === 0) continue;
+    // Also detect tenant tables referenced inside SQL template strings (sql`...`).
+    const sqlTenantTables = sqlStringTenantTables(source, tenantTables);
+    const allTenantTables = [...new Set([...importedTenantTables, ...sqlTenantTables])];
+    if (allTenantTables.length === 0) continue;
     const lines = source.split("\n");
     const firstLine = lines.findIndex((line) => RAW_DB_CALL.test(line));
     if (firstLine < 0) continue;
-    findings.push({ file, firstLine: firstLine + 1, importedTenantTables });
+    findings.push({ file, firstLine: firstLine + 1, importedTenantTables: allTenantTables });
   }
   return findings;
 }
