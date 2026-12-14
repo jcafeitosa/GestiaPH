@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
-import { TENANT_SHELL_ERRORS } from "./onboarding.ts";
+import { runTenantCreated } from "./onboarding.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 // QA gap 9: without the variable the whole suite is skipped and the coverage disappears silently. In CI that is a failure.
@@ -18,6 +18,7 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
   const operatorId = crypto.randomUUID();
   const supportId = crypto.randomUUID();
   const salesId = crypto.randomUUID();
+  const financeId = crypto.randomUUID();
   const strangerId = crypto.randomUUID();
   const app = createApp();
 
@@ -93,11 +94,12 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
   beforeAll(async () => {
     const now = new Date();
     const mk = (id: string) => ({ id, name: "Prueba ONB", email: `${id}@test.local`, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now });
-    await db.insert(user).values([mk(operatorId), mk(supportId), mk(salesId), mk(strangerId)]);
+    await db.insert(user).values([mk(operatorId), mk(supportId), mk(salesId), mk(financeId), mk(strangerId)]);
     await db.insert(platformRoleGrants).values([
       { userId: operatorId, role: "platform_operator" },
       { userId: supportId, role: "platform_support" },
       { userId: salesId, role: "platform_sales" },
+      { userId: financeId, role: "platform_finance" },
     ]);
   });
 
@@ -414,23 +416,30 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     expect((audit as unknown as { n: number }[])[0]?.n).toBe(0);
   });
 
-  // Independent SAMPLE, not copied from the migration's regex: C0/C1 controls, bidi and zero-width marks, the invisible
-  // fillers (U+115F, U+1160, U+3164, U+FFA0) and the tag block. It is not the full Cc/Cf categories (CISO P2-1, accepted).
-  const REFUSED_CODE_POINTS: number[] = [
-    0x0001, 0x001f, 0x007f, 0x0080, 0x009f, // C0 and C1 controls (sample ends)
-    0x00ad, 0x034f, 0x061c, 0x115f, 0x1160, 0x180e,
-    0x200b, 0x200c, 0x200d, 0x200e, 0x200f,
-    0x202a, 0x202b, 0x202c, 0x202d, 0x202e,
-    0x2028, 0x2029,
-    0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068, 0x2069,
-    0x3164, 0xfeff, 0xffa0,
-    0xe0001, 0xe0041, 0xe007f,
-  ];
+  // #677/#678: derived from the runtime Unicode tables (categories Cc and Cf), not copied from the migration's
+  // regex, so a class the SQL forgot fails here. Exceptions, both exercised by the positive test below: U+0000
+  // cannot exist in PG text, and U+0009-U+000D are Cc whitespace the function normalizes instead of refusing.
+  // Extras sit outside Cc/Cf: the combining grapheme joiner, the invisible fillers, U+2028/U+2029 and the tag
+  // block boundary U+E0000.
+  const REFUSED_CODE_POINTS: number[] = (() => {
+    const refused = new Set<number>([0x034f, 0x115f, 0x1160, 0x2028, 0x2029, 0x3164, 0xffa0, 0xe0000]);
+    const control = /\p{Cc}/u;
+    const format = /\p{Cf}/u;
+    for (let cp = 1; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      if (cp >= 0x0009 && cp <= 0x000d) continue;
+      const ch = String.fromCodePoint(cp);
+      if (control.test(ch) || format.test(ch)) refused.add(cp);
+    }
+    return [...refused].sort((a, b) => a - b);
+  })();
 
-  test("every code point in the independent refused list is rejected with 22023 (CISO condition 2, P1-1)", async () => {
-    const accountId = await freshAccount();
+  test("every Cc/Cf code point, derived independently of the SQL class, is rejected with 22023 (#677/#678)", async () => {
+    // A fresh account per code point: if one ever slips through, the function links a shell and would
+    // short-circuit every later call, hiding the exact ranges that are missing.
     const failures: string[] = [];
     for (const cp of REFUSED_CODE_POINTS) {
+      const accountId = await freshAccount();
       let code = "";
       try {
         await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${`Admin${String.fromCodePoint(cp)}X`})`));
@@ -440,7 +449,28 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
       if (code !== "22023") failures.push(`U+${cp.toString(16).toUpperCase().padStart(4, "0")}=${code || "ok"}`);
     }
     expect(failures).toEqual([]);
-    expect(await refIdOf(accountId)).toBeNull();
+  });
+
+  // False-positive guard for the derived list (#678): the Cc neighbours U+0009-U+000D normalize like any other
+  // space, an accented legitimate name is stored verbatim, and a name of only collapsible spaces is empty (22023).
+  test("TAB..CR collapse instead of refusing, a legitimate accented name is kept verbatim, and an all-spaces name is 22023 (#678)", async () => {
+    const fresh = await freshAccount();
+    const mcId = await createShell(fresh, "\u0009Acme\u000B\u000C Ltda\r\nAdministración\u00A0Ñandú\u2003S.A.S.\u3000");
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local role gestiaph_app`);
+      await tx.execute(sql`select set_config('app.management_company_id', ${mcId}, true)`);
+      const rows = await tx.execute(sql`select legal_name from management_companies where id = ${mcId}`);
+      expect((rows as unknown as { legal_name: string }[])[0]?.legal_name).toBe("Acme Ltda Administración Ñandú S.A.S.");
+    });
+    const blank = await freshAccount();
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${blank}::uuid, ${"\u00A0\u3000\u2003"})`));
+    } catch (e) {
+      code = errnoOf(e);
+    }
+    expect(code).toBe("22023");
+    expect(await refIdOf(blank)).toBeNull();
   });
 
   test("won_lead_id: a coproperty account cannot carry a won lead (CHECK), and gestiaph_app can read it", async () => {
@@ -466,7 +496,7 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     });
     expect(readable).toBe(1);
   });
-  test("backfill: the migration's own statement sets won_lead_id from the latest valid won event (P1-1)", async () => {
+  test("backfill: the migration's own statement sets won_lead_id from the latest valid won event (#679)", async () => {
     const migration = await Bun.file(new URL("../../../db/migrations/0104_platform_tenant_shell_hardening.sql", import.meta.url)).text();
     const marker = "AND a.won_lead_id IS NULL;";
     const start = migration.indexOf("WITH raw AS (");
@@ -480,51 +510,160 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     const newerLead = crypto.randomUUID();
     const orphanAccount = await freshAccount();
     const copropertyAccount = await freshAccount("coproperty");
+    const malformedLeadAccount = await freshAccount();
+    const malformedOlderLead = crypto.randomUUID();
+    const notWonAccount = await freshAccount();
+    const notWonWonLead = crypto.randomUUID();
+    const notWonProposalLead = crypto.randomUUID();
+    const presetAccount = await freshAccount();
+    const presetLead = crypto.randomUUID();
+    const presetOtherLead = crypto.randomUUID();
     const id = crypto.randomUUID().slice(0, 8);
     await asOperator(async (tx) => {
-      for (const lead of [olderLead, newerLead]) {
+      for (const lead of [olderLead, newerLead, malformedOlderLead, notWonWonLead, presetLead, presetOtherLead]) {
         await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
           values (${lead}, ${`Backfill ${id}`}, 'Marta Díaz', ${`b.${lead}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`);
       }
+      await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${notWonProposalLead}, ${`Backfill ${id}`}, 'Marta Díaz', ${`b.${notWonProposalLead}@prueba.test`}, 'event', 'proposal', ${operatorId}, 'CO')`);
+      await tx.execute(sql`update platform_client_account set won_lead_id = ${presetLead}::uuid where id = ${presetAccount}`);
     });
+    const wonEvent = async (account: string, leadKey: string) =>
+      asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('lead_id', ${leadKey}::text, 'account_id', ${account}::text), ${operatorId})`));
     // Three events in order: an older valid one, a malformed account key, then the newer valid one.
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', ${accountId}::text), ${operatorId})`));
+    await wonEvent(accountId, olderLead);
     await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
       values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', 'not-a-uuid'), ${operatorId})`));
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${newerLead}::text, 'account_id', ${accountId}::text), ${operatorId})`));
+    await wonEvent(accountId, newerLead);
     // A lead that does not exist is skipped by the join, so the account stays unlinked.
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${crypto.randomUUID()}::text, 'account_id', ${orphanAccount}::text), ${operatorId})`));
+    await wonEvent(orphanAccount, crypto.randomUUID());
     // A coproperty account is never linked by the backfill (kind guard): its won event picks olderLead, still unlinked.
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', ${copropertyAccount}::text), ${operatorId})`));
+    await wonEvent(copropertyAccount, olderLead);
+    // A malformed lead_id in the newest event is skipped (CASE keeps the older valid event), not a cast failure.
+    await wonEvent(malformedLeadAccount, malformedOlderLead);
+    await wonEvent(malformedLeadAccount, "not-a-uuid");
+    // A lead that is not stage won is skipped by the join even when its event is the newest.
+    await wonEvent(notWonAccount, notWonWonLead);
+    await wonEvent(notWonAccount, notWonProposalLead);
+    // An account whose won_lead_id is already set is never overwritten (IS NULL guard).
+    await wonEvent(presetAccount, presetOtherLead);
+
+    const allAccounts = [accountId, orphanAccount, copropertyAccount, malformedLeadAccount, notWonAccount, presetAccount];
+    const wonLeadOf = async () => {
+      const rows = await asOperator((tx) =>
+        tx.execute(sql`select id, won_lead_id from platform_client_account where id in (${sql.join(allAccounts.map((a) => sql`${a}`), sql`, `)})`),
+      );
+      return new Map((rows as unknown as { id: string; won_lead_id: string | null }[]).map((r) => [r.id, r.won_lead_id]));
+    };
 
     await asOperator((tx) => tx.execute(sql.raw(backfill)));
-
-    const rows = await asOperator((tx) =>
-      tx.execute(sql`select id, won_lead_id from platform_client_account where id in (${accountId}, ${orphanAccount}, ${copropertyAccount})`),
-    );
-    const byId = new Map((rows as unknown as { id: string; won_lead_id: string | null }[]).map((r) => [r.id, r.won_lead_id]));
+    const byId = await wonLeadOf();
     expect(byId.get(accountId)).toBe(newerLead);
     expect(byId.get(orphanAccount)).toBeNull();
     expect(byId.get(copropertyAccount)).toBeNull();
+    expect(byId.get(malformedLeadAccount)).toBe(malformedOlderLead);
+    expect(byId.get(notWonAccount)).toBe(notWonWonLead);
+    expect(byId.get(presetAccount)).toBe(presetLead);
+
+    // Idempotent: a second run of the same statement changes nothing.
+    await asOperator((tx) => tx.execute(sql.raw(backfill)));
+    const afterSecondRun = await wonLeadOf();
+    expect([...afterSecondRun.entries()].sort()).toEqual([...byId.entries()].sort());
+
+    // Defined fate of an unmatched legacy account: won_lead_id stays NULL and tenant_created fails lead_not_found.
+    const runRes = await post("/v1/platform/onboarding/runs", operatorId, { account_id: orphanAccount }, `onbt-bf-${orphanAccount.slice(0, 8)}`);
+    expect(runRes.status).toBe(201);
+    const orphanRunId = ((await runRes.json()) as { run: { id: string } }).run.id;
+    const orphanBody = await retry(orphanRunId, `onbt-bf-${orphanAccount.slice(0, 8)}-step`);
+    expect(orphanBody.step.last_error_code).toBe("lead_not_found");
   });
 
-  test("handleWinLead writes won_lead_id, and tenant_created reads it from the real flow (P1-2)", async () => {
-    const id = crypto.randomUUID().slice(0, 8);
-    const leadId = crypto.randomUUID();
-    const companyName = `Flujo Won ${id}`;
-    await asOperator((tx) =>
-      tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
-        values (${leadId}, ${companyName}, 'Marta Díaz', ${`w.${id}@prueba.test`}, 'event', 'proposal', ${operatorId}, 'CO')`),
+  // #679 (FORCE RLS evidence): the 0104 statement alone touches zero rows as the migration owner, because every
+  // platform policy is gated on the app.user_id GUC no migration sets. The 0139 block creates temporary owner
+  // policies (dropped in the same block) so the backfill works in the exact context migrations run in.
+  test("backfill (0139 block): links rows as the migration owner with no app.user_id set, under FORCE RLS (#679)", async () => {
+    const migration = await Bun.file(new URL("../../../db/migrations/0139_onb1_won_lead_backfill_name_guard.sql", import.meta.url)).text();
+    const begin = migration.indexOf("-- onb1-backfill-begin");
+    const endMarker = "-- onb1-backfill-end";
+    const end = migration.indexOf(endMarker, begin);
+    expect(begin).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(begin);
+    const block = migration.slice(begin, end + endMarker.length);
+
+    const flags = await asOperator((tx) =>
+      tx.execute(sql`select relname, relforcerowsecurity as forced from pg_class
+        where relname in ('platform_client_account', 'platform_outbox_event', 'platform_lead')`),
     );
+    const forced = new Map((flags as unknown as { relname: string; forced: boolean }[]).map((r) => [r.relname, r.forced]));
+    expect(forced.get("platform_client_account")).toBe(true);
+    expect(forced.get("platform_outbox_event")).toBe(true);
+    expect(forced.get("platform_lead")).toBe(true);
+
+    const accountId = await freshAccount();
+    const leadId = crypto.randomUUID();
+    const suffix = crypto.randomUUID().slice(0, 8);
+    await asOperator(async (tx) => {
+      await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${leadId}, ${`OwnerCtx ${suffix}`}, 'Marta Díaz', ${`o.${suffix}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`);
+      await tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('lead_id', ${leadId}::text, 'account_id', ${accountId}::text), ${operatorId})`);
+    });
+
+    // Migration context: a plain transaction on the owner connection, no set_config('app.user_id', ...) at all.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(block));
+    });
+    expect((await asOperator((tx) => tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`)) as unknown as { won_lead_id: string }[])[0]?.won_lead_id).toBe(leadId);
+
+    // The temporary owner policies are gone once the block ends (net-zero surface).
+    const leftovers = await asOperator((tx) =>
+      tx.execute(sql`select count(*)::int as n from pg_policies where policyname like 'onb1_backfill_owner_%'`),
+    );
+    expect((leftovers as unknown as { n: number }[])[0]?.n).toBe(0);
+
+    // And the block is idempotent in the owner context too.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(block));
+    });
+    expect((await asOperator((tx) => tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`)) as unknown as { won_lead_id: string }[])[0]?.won_lead_id).toBe(leadId);
+  });
+
+  // #680: the lead is driven through the real sales API (create -> qualified -> proposal -> won), no fixture inserts.
+  test("handleWinLead writes won_lead_id, and tenant_created reads it from the real flow (#680)", async () => {
+    const id = crypto.randomUUID().slice(0, 8);
+    const companyName = `Flujo Won ${id}`;
+    const created = await post("/v1/platform/sales/leads", salesId, {
+      company_name: companyName,
+      contact_name: "Marta Díaz",
+      contact_email: `w.${id}@prueba.test`,
+      source: "event",
+      country_code: "CO",
+    });
+    expect(created.status).toBe(201);
+    const leadId = ((await created.json()) as { lead: { id: string } }).lead.id;
+    for (const stage of ["qualified", "proposal"]) {
+      const moved = await app.handle(
+        new Request(`http://localhost/v1/platform/sales/leads/${leadId}/stage`, {
+          method: "PATCH",
+          headers: { "x-dev-user-id": salesId, "content-type": "application/json" },
+          body: JSON.stringify({ stage }),
+        }),
+      );
+      expect(moved.status).toBe(200);
+    }
     const won = await post(`/v1/platform/sales/leads/${leadId}/won`, salesId, { plan_code: "pro" });
     expect(won.status).toBe(201);
     const accountId = ((await won.json()) as { account: { id: string } }).account.id;
     const linked = await asOperator((tx) => tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`));
     expect((linked as unknown as { won_lead_id: string }[])[0]?.won_lead_id).toBe(leadId);
+    const stage = await asOperator((tx) => tx.execute(sql`select stage from platform_lead where id = ${leadId}`));
+    expect((stage as unknown as { stage: string }[])[0]?.stage).toBe("won");
+    const event = await asOperator((tx) =>
+      tx.execute(sql`select payload->>'account_id' as account_id, payload->>'lead_id' as lead_id from platform_outbox_event
+        where topic = 'platform.lead.won' and payload->>'lead_id' = ${leadId}`),
+    );
+    expect(event as unknown as { account_id: string; lead_id: string }[]).toEqual([{ account_id: accountId, lead_id: leadId }]);
 
     const run = await post("/v1/platform/onboarding/runs", operatorId, { account_id: accountId }, `onbt-${id}-flow-run`);
     expect(run.status).toBe(201);
@@ -552,9 +691,39 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     expect(code).toBe("GP001");
   });
 
-  test("the SQLSTATE map is pinned: 42501, P0002 and 22023 map to their step codes (P1-3)", async () => {
-    // Runtime paths: 42501 and 22023 are raised by the function (tests above). A role that could read the account and
-    // lead but lacks operator is not available in the seed, so the step-level 42501 mapping is pinned here instead.
-    expect(TENANT_SHELL_ERRORS).toEqual({ "42501": "platform_role_required", P0002: "account_not_found", "22023": "legal_name_invalid", GP001: "account_kind_unsupported" });
+  // #681/#682 at runtime (replaces the former tautological map pin): finance can read the account and the lead
+  // but is not platform_operator, so the runner reaches the function and its 42501 raise becomes the step code.
+  // P0002 at step level is unreachable by construction (the runner pre-checks the account; its direct-call test
+  // above proves the raise) and the remaining mappings are pinned in onboarding.test.ts.
+  test("a non-operator who can read account and lead fails the step with platform_role_required (42501 runtime, #681/#682)", async () => {
+    const f = await fixture();
+    const outcome = await db.transaction(async (tx) => {
+      await tx.execute(sql`set local role gestiaph_app`);
+      await tx.execute(sql`select set_config('app.user_id', ${financeId}, true)`);
+      return runTenantCreated(tx, f.accountId);
+    });
+    expect(outcome).toEqual({ ok: false, code: "platform_role_required" });
+    expect(await refIdOf(f.accountId)).toBeNull();
+  });
+
+  // #681: a SQLSTATE with no mapping (here 23505 from the audit UNIQUE) must rethrow, not become a failed step.
+  test("an unmapped SQLSTATE inside the function rethrows and the savepoint rolls the shell back (#681)", async () => {
+    const f = await fixture();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_tenant_creation_audit (account_id, management_company_id, actor_id)
+        values (${f.accountId}, ${crypto.randomUUID()}, ${operatorId})`),
+    );
+    let code = "";
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local role gestiaph_app`);
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      try {
+        await runTenantCreated(tx, f.accountId);
+      } catch (e) {
+        code = errnoOf(e);
+      }
+    });
+    expect(code).toBe("23505");
+    expect(await refIdOf(f.accountId)).toBeNull();
   });
 });

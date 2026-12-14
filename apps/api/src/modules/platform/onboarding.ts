@@ -53,18 +53,22 @@ export const TENANT_SHELL_ERRORS: Record<string, string> = {
   GP001: "account_kind_unsupported",
 };
 
-/** Role-gate message of platform_create_tenant_shell (migration 0104): pins 42501 to platform_role_required. */
+/** Role-gate message of platform_create_tenant_shell (migrations 0104/0139): pins 42501 to platform_role_required. */
 const ROLE_GATE_MESSAGE = "platform_operator role required";
 
-/** Message of err or its first cause that has one (drizzle wraps the driver error). */
+/**
+ * Deepest message in the cause chain: drizzle's wrapper message carries the SQL text and params, so the first
+ * message would never hold the refusal; the driver error at the end of the chain does (#681/#682).
+ */
 function errorMessageOf(err: unknown): string {
   let cur: unknown = err;
+  let message = "";
   for (let depth = 0; cur && depth < 5; depth++) {
     const e = cur as { message?: unknown; cause?: unknown };
-    if (typeof e.message === "string" && e.message.length > 0) return e.message;
+    if (typeof e.message === "string" && e.message.length > 0) message = e.message;
     cur = e.cause;
   }
-  return "";
+  return message;
 }
 
 /**
