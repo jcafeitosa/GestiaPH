@@ -29,7 +29,7 @@ export type ApprovalRecord = {
   votes_required: number;
   votes_cast: number;
   status: "pending" | "approved" | "rejected";
-  module_ref: "M36" | "M32" | "M10";
+  module_ref: "M36" | "M32" | "M10" | "M53";
   mode: ApprovalMode;
   order: SignatureOrder;
   subject_type: string | null;
@@ -123,21 +123,29 @@ export function listApprovals(ctx: TenantContext): Promise<ApprovalRecord[]> {
   });
 }
 
-/** Creates an approval flow and emits governance.approval.created.v1. */
-export async function createApproval(
+export type CreateApprovalFlowInput = {
+  id: string;
+  title: string;
+  amountMinor: number | null;
+  quorum: ApprovalQuorum;
+  votesRequired: number;
+  moduleRef: "M36" | "M32" | "M10" | "M53";
+  mode: string;
+  order: string;
+  subjectType?: string | null;
+  subjectId?: string | null;
+  quorumRule?: Record<string, unknown> | null;
+};
+
+/**
+ * Inserts one approval flow (with its pending record, created event and audit entry) inside the caller's
+ * transaction. Cross-module consumers that must open a vote as part of their own act (M53 fraud holds, RN-12)
+ * reuse this so the flow, the audit entry and the event commit or roll back together with the act.
+ */
+export async function insertApprovalFlow(
+  tx: DbTx,
   ctx: TenantContext,
-  input: {
-    id: string;
-    title: string;
-    amountMinor: number | null;
-    quorum: ApprovalQuorum;
-    votesRequired: number;
-    moduleRef: "M36" | "M32" | "M10";
-    mode: string;
-    order: string;
-    subjectType?: string | null;
-    subjectId?: string | null;
-  },
+  input: CreateApprovalFlowInput,
 ): Promise<ApprovalRecord> {
   assertApprovalFlowInput({ mode: input.mode, order: input.order });
   const subjectType = input.subjectType ?? null;
@@ -146,45 +154,113 @@ export async function createApproval(
     throw new DomainError("invalid_subject", "subject_type and subject_id are set together");
   }
   if (subjectType !== null && subjectId !== null) assertSubjectRef({ subjectType, subjectId });
+  const [row] = await tx
+    .insert(approval)
+    .values({
+      id: input.id,
+      copropertyId: ctx.copropertyId,
+      title: input.title,
+      amountMinor: input.amountMinor,
+      quorum: input.quorum,
+      votesRequired: input.votesRequired,
+      status: "pending",
+      moduleRef: input.moduleRef,
+      mode: input.mode,
+      signatureOrder: input.order,
+      quorumRule: input.quorumRule ?? null,
+      subjectType,
+      subjectId,
+      createdBy: ctx.userId,
+    })
+    .returning();
+  if (!row) throw new Error("create_approval_insert_returned_no_row");
+  await tx
+    .insert(approvalRecord)
+    .values({ copropertyId: ctx.copropertyId, approvalId: row.id, status: "pending" })
+    .onConflictDoNothing();
+  await appendGovernanceEvent(tx, ctx, "governance.approval.created.v1", {
+    approval_id: row.id,
+    title: row.title,
+    module_ref: row.moduleRef,
+    mode: row.mode,
+    order: row.signatureOrder,
+    subject_type: row.subjectType,
+    subject_id: row.subjectId,
+  });
+  await appendGovernanceAudit(tx, ctx, "approval.created", `approval:${row.id}`);
+  return toRecord(row, 0);
+}
+
+/** Creates an approval flow and emits governance.approval.created.v1. */
+export async function createApproval(
+  ctx: TenantContext,
+  input: CreateApprovalFlowInput,
+): Promise<ApprovalRecord> {
   try {
-    return await withTenantContext(ctx, async (tx) => {
-      const [row] = await tx
-        .insert(approval)
-        .values({
-          id: input.id,
-          copropertyId: ctx.copropertyId,
-          title: input.title,
-          amountMinor: input.amountMinor,
-          quorum: input.quorum,
-          votesRequired: input.votesRequired,
-          status: "pending",
-          moduleRef: input.moduleRef,
-          mode: input.mode,
-          signatureOrder: input.order,
-          subjectType,
-          subjectId,
-          createdBy: ctx.userId,
-        })
-        .returning();
-      if (!row) throw new Error("create_approval_insert_returned_no_row");
-      await tx
-        .insert(approvalRecord)
-        .values({ copropertyId: ctx.copropertyId, approvalId: row.id, status: "pending" })
-        .onConflictDoNothing();
-      await appendGovernanceEvent(tx, ctx, "governance.approval.created.v1", {
-        approval_id: row.id,
-        title: row.title,
-        module_ref: row.moduleRef,
-        mode: row.mode,
-        order: row.signatureOrder,
-      });
-      await appendGovernanceAudit(tx, ctx, "approval.created", `approval:${row.id}`);
-      return toRecord(row, 0);
-    });
+    return await withTenantContext(ctx, (tx) => insertApprovalFlow(tx, ctx, input));
   } catch (err) {
     if (isUniqueViolation(err)) throw new ApprovalAlreadyExistsError();
     throw err;
   }
+}
+
+/** One approval flow by id inside one coproperty, read in the caller's transaction (RLS scopes the tenant). */
+export async function findApprovalInTx(
+  tx: DbTx,
+  copropertyId: string,
+  approvalId: string,
+): Promise<ApprovalRecord | null> {
+  const [row] = await tx
+    .select()
+    .from(approval)
+    .where(and(eq(approval.copropertyId, copropertyId), eq(approval.id, approvalId)))
+    .limit(1);
+  return row ? toRecord(row, 0) : null;
+}
+
+/**
+ * The approval record a spending act must present (M45 RN-9, #544): the flow row of this coproperty,
+ * tenant-scoped by RLS, or null when it does not exist here. The treasury domain decides from it
+ * (existence, approved status, subject match); this read never leaks another coproperty's flow.
+ */
+export type VerifiedApprovalLookup = {
+  id: string;
+  status: string;
+  subjectType: string | null;
+  subjectId: string | null;
+};
+
+export function getVerifiedApprovalRecord(
+  ctx: TenantContext,
+  approvalId: string,
+): Promise<VerifiedApprovalLookup | null> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: approval.id,
+        status: approval.status,
+        subjectType: approval.subjectType,
+        subjectId: approval.subjectId,
+      })
+      .from(approval)
+      .where(eq(approval.id, approvalId))
+      .limit(1);
+    return row ?? null;
+  });
+}
+
+/**
+ * M32 completion gate (#543, M36 RN-9/T-8): the rendición counts as completed only when this coproperty
+ * has an approved M32 approval flow. Any other state (absent, pending or rejected) keeps it incomplete.
+ */
+export function hasApprovedRendicionApproval(ctx: TenantContext): Promise<boolean> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ n: count() })
+      .from(approval)
+      .where(and(eq(approval.moduleRef, "M32"), eq(approval.status, "approved")));
+    return (row?.n ?? 0) > 0;
+  });
 }
 
 /**
@@ -207,6 +283,9 @@ export async function castApprovalVote(
         .where(and(eq(approval.copropertyId, ctx.copropertyId), eq(approval.id, approvalId)))
         .for("update");
       if (!row || row.status !== "pending") return null;
+      // RN-12 (#545): the member linked to a fraud hold (the act's proposer, recorded as the flow creator)
+      // is excluded from its vote. Null answers like a closed flow, without leaking the flow state.
+      if (row.moduleRef === "M53" && row.createdBy !== null && row.createdBy === ctx.userId) return null;
 
       await tx.insert(approvalVote).values({
         copropertyId: ctx.copropertyId,
@@ -245,6 +324,10 @@ export async function castApprovalVote(
         await appendGovernanceEvent(tx, ctx, "governance.approval.completed.v1", {
           approval_id: approvalId,
           status: newStatus,
+          module_ref: row.moduleRef,
+          decision: newStatus,
+          subject_type: row.subjectType,
+          subject_id: row.subjectId,
           votes_cast: votesCast,
         });
         await appendGovernanceAudit(tx, ctx, "approval.completed", `approval:${approvalId}`);

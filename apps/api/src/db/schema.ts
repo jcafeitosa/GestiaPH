@@ -1014,7 +1014,7 @@ export const approval = pgTable(
     ),
     check("approval_votes_required_check", sql`${t.votesRequired} > 0`),
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
-    check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
+    check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10', 'M53')`),
     check("approval_amount_check", sql`${t.amountMinor} is null or ${t.amountMinor} >= 0`),
     check(
       "approval_mode_check",

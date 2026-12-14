@@ -20,10 +20,8 @@ import {
 	unwiredDecisionSupport,
 } from "./ai-port.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
-import {
-	type CouncilApprovalPort,
-	unwiredCouncilApproval,
-} from "./council-port.ts";
+import type { CouncilApprovalPort } from "./council-port.ts";
+import { m36CouncilAdapter } from "./council-adapter.ts";
 import { decide } from "./decision.ts";
 import {
 	bogotaDayStart,
@@ -60,7 +58,9 @@ export type FraudDeps = {
 
 const defaultDeps: FraudDeps = {
 	ai: unwiredDecisionSupport,
-	council: unwiredCouncilApproval,
+	// #545: the real M36 adapter opens the council vote and notifies the members in this transaction.
+	// Tests or environments without a council pass unwiredCouncilApproval through setFraudDeps.
+	council: m36CouncilAdapter,
 	now: () => new Date(),
 	aiTimeoutMs: DEFAULT_AI_TIMEOUT_MS,
 	aiDailyBudget: DEFAULT_AI_DAILY_BUDGET,
@@ -405,7 +405,7 @@ export async function assessAct(
 			let councilApprovalId: string | null = null;
 			try {
 				const opened = await tx.transaction(async (sub) => {
-					const vote = await deps.council.openVote({
+					const vote = await deps.council.openVote(sub, {
 						copropertyId: ctx.copropertyId,
 						managementCompanyId: ctx.managementCompanyId,
 						actorUserId: ctx.userId,
@@ -629,10 +629,7 @@ export async function releaseHold(
 
 		if (hold.councilApprovalId !== councilApprovalId)
 			throw new FraudCouncilMismatchError();
-		const vote = await deps.council.readVote(
-			councilApprovalId,
-			ctx.copropertyId,
-		);
+		const vote = await deps.council.readVote(tx, councilApprovalId, ctx.copropertyId);
 		if (
 			vote?.status !== "approved" ||
 			vote.subjectType !== "fraud_hold" ||
