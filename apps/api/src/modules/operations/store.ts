@@ -848,7 +848,12 @@ export function createReservationBlackout(
   });
 }
 
-/** Removes one blackout of the area. Unknown ids and ids of another area answer not_found. */
+/**
+ * Removes one admin blackout of the area. Unknown ids and ids of another area answer not_found.
+ * Rows with source='work_order' are owned by the M11 sync (#867, RN-11): they live while the
+ * order is open and are removed by concluding or clearing the order, so this route refuses them
+ * (not_found) instead of desyncing an open order from its blackout.
+ */
 export function removeReservationBlackout(
   ctx: TenantContext,
   areaId: string,
@@ -862,6 +867,7 @@ export function removeReservationBlackout(
           eq(reservationBlackout.copropertyId, ctx.copropertyId),
           eq(reservationBlackout.areaId, areaId),
           eq(reservationBlackout.id, blackoutId),
+          eq(reservationBlackout.source, "admin"),
         ),
       )
       .returning({ id: reservationBlackout.id });

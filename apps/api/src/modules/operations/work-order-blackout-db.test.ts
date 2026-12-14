@@ -23,6 +23,7 @@ import {
   createReservation,
   createTaskFromPqrs,
   listReservationBlackouts,
+  removeReservationBlackout,
   type ReservationBlackout,
 } from "./store.ts";
 
@@ -243,6 +244,35 @@ describe.skipIf(!DB_TESTS)("#867 activating and concluding an order syncs its bl
     const done = await patch({ status: "done" });
     expect(done.status).toBe(200);
     expect(await workOrderBlackouts(ctxA, "area-bbq", "task-002")).toEqual([]);
+  });
+
+  test("two overlapping orders each keep one row; concluding one still leaves the window blocked", async () => {
+    const w = windowAt(18);
+    const first = await maintenanceTaskWithWindow(ctxA, "area-bbq", w);
+    const second = await maintenanceTaskWithWindow(ctxA, "area-bbq", w);
+    expect(await workOrderBlackouts(ctxA, "area-bbq", first.id)).toHaveLength(1);
+    expect(await workOrderBlackouts(ctxA, "area-bbq", second.id)).toHaveLength(1);
+    expect(await attemptBooking("area-bbq", w)).toEqual({ ok: false, code: "blackout" });
+
+    expect((await changeWorkTaskStatus(ctxA, first.id, { status: "in_progress" }, "any")).ok).toBe(true);
+    expect((await changeWorkTaskStatus(ctxA, first.id, { status: "done" }, "any")).ok).toBe(true);
+    expect(await workOrderBlackouts(ctxA, "area-bbq", first.id)).toEqual([]);
+    expect(await workOrderBlackouts(ctxA, "area-bbq", second.id)).toHaveLength(1);
+    expect(await attemptBooking("area-bbq", w)).toEqual({ ok: false, code: "blackout" });
+
+    expect((await changeWorkTaskStatus(ctxA, second.id, { status: "in_progress" }, "any")).ok).toBe(true);
+    expect((await changeWorkTaskStatus(ctxA, second.id, { status: "done" }, "any")).ok).toBe(true);
+    expect((await attemptBooking("area-bbq", w)).ok).toBe(true);
+  });
+
+  test("the admin delete route cannot remove a work-order row of an open order", async () => {
+    const w = windowAt(19);
+    const task = await maintenanceTaskWithWindow(ctxA, "area-bbq", w);
+    const [row] = await workOrderBlackouts(ctxA, "area-bbq", task.id);
+    expect(row).toBeDefined();
+    expect(await removeReservationBlackout(ctxA, "area-bbq", row!.id)).toEqual({ ok: false, code: "not_found" });
+    expect(await workOrderBlackouts(ctxA, "area-bbq", task.id)).toHaveLength(1);
+    expect(await attemptBooking("area-bbq", w)).toEqual({ ok: false, code: "blackout" });
   });
 });
 
