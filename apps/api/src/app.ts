@@ -1072,16 +1072,19 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/.well-known/agent-card.json", ({ request }) =>
       handleAgentCard(request),
     )
-    .post("/v1/agents/mcp", async ({ request }) => runInRequestTx(() => handleMcpPost(request)))
-    .get("/v1/agents/mcp", async ({ request }) => runInRequestTx(() => handleMcpGet(request)))
-    .post("/v1/agents/oauth/authorize", () => runInRequestTx(() => handleOAuthNotReady()))
-    .post("/v1/agents/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
-    .post("/v1/agents/oauth/register", () => runInRequestTx(() => handleOAuthNotReady()))
+    // MCP discovery endpoints (initialize, tools/list) are public per spec; no tenant tx needed.
+    .post("/v1/agents/mcp", async ({ request }) => handleMcpPost(request))
+    .get("/v1/agents/mcp", async ({ request }) => handleMcpGet(request))
+    // OAuth-not-ready routes: return 501 without DB transaction.
+    .post("/v1/agents/oauth/authorize", () => handleOAuthNotReady())
+    .post("/v1/agents/oauth/token", () => handleOAuthNotReady())
+    .post("/v1/agents/oauth/register", () => handleOAuthNotReady())
     // GET /v1/agents — tenant agents directory (mandates projection; same payload as /v1/gaos/agents).
     .get("/v1/agents", async ({ request }) => runInRequestTx(() => handleListAgents(request)))
     .post("/v1/agents/tool/:toolId", async ({ request, params }) =>
       handleToolInvoke(request, params.toolId),
     )
+    // OpenBot MCP discovery endpoints — public, no tenant tx.
     .post("/v1/integrations/openbot/mcp", async ({ request }) =>
       handleMcpPost(request),
     )
@@ -1091,7 +1094,7 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/integrations/openbot/oauth/authorize", () =>
       handleOAuthNotReady(),
     )
-    .post("/v1/integrations/openbot/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
+    .post("/v1/integrations/openbot/oauth/token", () => handleOAuthNotReady())
     .post("/v1/integrations/openbot/oauth/register", () =>
       handleOAuthNotReady(),
     )
