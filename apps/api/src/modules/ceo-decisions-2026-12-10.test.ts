@@ -128,10 +128,13 @@ describe.skipIf(!DB_TESTS)("CEO 2026-12-10: staff and accountant positive cases"
     expect((await app.handle(req("GET", "/v1/coefficients/current", DEV_USER_THETA))).status).toBe(403);
   });
 
-  test("accountant reads approvals; rendición status passes the role check and answers 501", async () => {
+  test("accountant reads approvals; rendición status passes the role check and is gated by M36 (#543)", async () => {
     expect((await app.handle(req("GET", "/v1/governance/approvals", DEV_USER_IOTA))).status).toBe(200);
-    // Rendición (M32) has no persistence yet: the role check passes and the route answers 501 (no fixture data).
-    expect((await app.handle(req("GET", "/v1/governance/rendicion-status", DEV_USER_IOTA))).status).toBe(501);
+    // Rendición (M32) completes only with an approved M36 flow (#543): the seeded M32 approval is still
+    // pending, so the role check passes and the gate answers 409 signature_not_completed.
+    const rendicion = await app.handle(req("GET", "/v1/governance/rendicion-status", DEV_USER_IOTA));
+    expect(rendicion.status).toBe(409);
+    expect(((await rendicion.json()) as { error: string }).error).toBe("signature_not_completed");
   });
 });
 

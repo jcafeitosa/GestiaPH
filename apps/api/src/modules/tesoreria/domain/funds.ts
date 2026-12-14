@@ -542,8 +542,9 @@ export interface OutflowInput {
    */
   allowedFundKinds: readonly FundKind[];
   /**
-   * Optional: the approval row resolved by the caller in the same coproperty. When provided, the
-   * spending rule verifies existence, approved status and subject match (M45 RN-9). The single-use
+   * The approval row resolved by the caller in the same coproperty. Mandatory above the council
+   * threshold (#544): the spending rule verifies existence, approved status and subject match
+   * (M45 RN-9), and omitting it above the threshold throws approval_record_not_found. The single-use
    * consumption (consumeApproval) still belongs to the service transaction, not here.
    */
   verifiedApprovalRecord?: VerifiedApprovalRecord | null;
@@ -566,14 +567,15 @@ export function planOutflow(input: OutflowInput): MovementDraft {
     threshold: input.policy.spendingApprovalThreshold,
     approvalRecordId: input.approvalRecordId,
   });
-  // When the caller resolved the approval row (verifiedRecord set), enforce existence/status/subject
-  // at the domain level. Without a resolved record the pure check above still applies.
-  if (input.verifiedApprovalRecord !== undefined) {
+  // #544 (M45 RN-9): above the threshold a free-text id is never enough. The caller must resolve the
+  // approval row in this coproperty and pass it as verifiedApprovalRecord; omitting it above the
+  // threshold refuses the outflow as approval_record_not_found. Below the threshold no record is due.
+  if (input.verifiedApprovalRecord !== undefined || requiresApprovalRecord(input.amount, input.policy.spendingApprovalThreshold)) {
     assertVerifiedSpendingApproval({
       amount: input.amount,
       threshold: input.policy.spendingApprovalThreshold,
       approvalRecordId: input.approvalRecordId,
-      verifiedRecord: input.verifiedApprovalRecord,
+      verifiedRecord: input.verifiedApprovalRecord ?? null,
       subjectType: input.subjectType ?? "",
       subjectId: input.subjectId ?? "",
     });

@@ -108,7 +108,7 @@ describe("persistence outside development", () => {
     }
   });
 
-  test("rendicion status requires a session; M32 still answers 501 not_implemented_persistence", async () => {
+  test("rendicion status requires a session before the M36 completion gate (#543)", async () => {
     const res = await probeProductionApp({
       rendicion: { path: "/v1/governance/rendicion-status" },
     });

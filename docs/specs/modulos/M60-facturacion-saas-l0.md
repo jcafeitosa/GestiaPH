@@ -71,7 +71,7 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 | `platform_invoice_line` | id, invoice_id, description, amount_minor | `platform_id` | não | |
 | `platform_payment` | id, invoice_id, provider_ref, amount_minor, status, received_at | `platform_id` | não | `provider_ref` sem dado de cartão |
 | `platform_credit_note` | id, invoice_id, amount_minor, reason, approved_by | `platform_id` | não | dupla aprovação; várias notas por fatura, soma ≤ total (#400) |
-| `platform_fiscal_document` | id, invoice_id, credit_note_id, document_type (`factura`/`nota_credito`), state (`pendente_configuracao`/`a_emitir`/`registrada`/`faturada`/`anulada`), reason, pre_invoice (jsonb), emission_record (jsonb), created_by | `platform_id` | não (documento fiscal do cliente só como dado do adquirente DIAN) | ledger FE da plataforma (#297, migration 0139); uma `factura` por fatura e uma `nota_credito` por nota; guard de transições pendente→a_emitir→registrada |
+| `platform_fiscal_document` | id, invoice_id, credit_note_id, document_type (`factura`/`nota_credito`), state (`pendente_configuracao`/`a_emitir`/`registrada`/`faturada`/`anulada`), reason, pre_invoice (jsonb), emission_record (jsonb), created_by | `platform_id` | não (documento fiscal do cliente só como dado do adquirente DIAN) | ledger FE da plataforma (#297, migration 0140); uma `factura` por fatura e uma `nota_credito` por nota; guard de transições pendente→a_emitir→registrada |
 
 Índices: `unique(account_id, period)` em `platform_subscription`; `unique(number)` em `platform_invoice`.
 

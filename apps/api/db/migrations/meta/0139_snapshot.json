@@ -1,5 +1,5 @@
 {
-  "id": "1829464e-92fa-4675-8b8f-e251c51c7d38",
+  "id": "ad3d7104-38f1-4c64-b58c-75ead0f149c5",
   "prevId": "6a77f6c1-68f4-49c5-8871-51f61c8e8fd9",
   "version": "7",
   "dialect": "postgresql",
@@ -1907,7 +1907,7 @@
         },
         "approval_module_ref_check": {
           "name": "approval_module_ref_check",
-          "value": "\"approval\".\"module_ref\" in ('M36', 'M32', 'M10')"
+          "value": "\"approval\".\"module_ref\" in ('M36', 'M32', 'M10', 'M53')"
         },
         "approval_amount_check": {
           "name": "approval_amount_check",

@@ -51,7 +51,7 @@ export interface PlatformFiscalDocumentRow {
   created_at: string;
 }
 
-/** Client account row in the shape the customer resolver needs (fiscal document columns from 0139). */
+/** Client account row in the shape the customer resolver needs (fiscal document columns from 0140). */
 export interface PlatformClientAccountFiscal {
   kind: string;
   ref_id: string;
@@ -78,7 +78,7 @@ function toDocumentRow(row: Record<string, unknown>): PlatformFiscalDocumentRow 
 
 /**
  * Resolves the DIAN customer of a platform invoice from the client account: the fiscal document
- * columns (0139) and the legal name, falling back to the copropiedad display name or the management
+ * columns (0140) and the legal name, falling back to the copropiedad display name or the management
  * company legal name. Returns null when the tax document is absent — the FE document then stays
  * pending instead of guessing one.
  */
