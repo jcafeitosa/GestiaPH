@@ -426,3 +426,16 @@ export function unitsOfUser(userId: string, copropertyId: string): Promise<strin
     unitIdsOfUserIn(tx, userId, copropertyId),
   );
 }
+
+/** Unit rows the user holds in a coproperty (M1 link, own transaction). Used by the resident booking screen (GET /v1/units/mine). */
+export function listUnitsOfUser(userId: string, copropertyId: string): Promise<UnitRow[]> {
+  return withTenantContext({ userId, copropertyId, managementCompanyId: "" }, async (tx) => {
+    const ids = await unitIdsOfUserIn(tx, userId, copropertyId);
+    if (ids.length === 0) return [];
+    return tx
+      .select()
+      .from(units)
+      .where(and(eq(units.copropertyId, copropertyId), inArray(units.id, ids)))
+      .orderBy(asc(units.unitCode));
+  });
+}

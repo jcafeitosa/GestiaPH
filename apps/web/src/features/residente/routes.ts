@@ -1,4 +1,4 @@
-import { Home, MapPin } from "lucide-react";
+import { CalendarDays, Home, MapPin } from "lucide-react";
 import { residenteEs } from "@/locales/es-CO/residente.ts";
 import type { FeatureRoute, Role } from "../types.ts";
 
@@ -16,5 +16,11 @@ export const routes: FeatureRoute[] = [
     load: () => import("./pages/ResidenteZonasPage.tsx"),
     access: "app",
     nav: { group: "residente", label: residenteEs.nav.zonas, icon: MapPin, roles: RESIDENTE, order: 1 },
+  },
+  {
+    path: "/residente/reservas",
+    load: () => import("./pages/ResidenteReservasPage.tsx"),
+    access: "app",
+    nav: { group: "residente", label: residenteEs.nav.reservas, icon: CalendarDays, roles: RESIDENTE, order: 2 },
   },
 ];

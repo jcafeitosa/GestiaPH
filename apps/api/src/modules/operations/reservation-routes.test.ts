@@ -47,6 +47,8 @@ describe.skipIf(!enabled)("M7 reservation routes over HTTP: mine, approve, rejec
         starts_at: start.toISOString(),
         ends_at: end.toISOString(),
         guest_count: 4,
+        // Admin booking for a unit they do not hold: RN-6 motivo.
+        motivo: "Reserva creada por la administración",
       },
     });
     expect(res.status).toBe(201);

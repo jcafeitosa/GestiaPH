@@ -1077,6 +1077,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
       Role.STAFF,
     ],
   },
+  "GET /v1/units/mine": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "List the units the signed-in residente or copropietario holds",
+    response: unitsListSchema,
+    roles: [...RESIDENT_ROLES],
+  },
   // Directorio: copropiedad spatial tree (M67)
   "GET /v1/space-nodes": {
     access: "tenant",

@@ -5,6 +5,9 @@ describe("event composition root", () => {
   test("registry wires wifi and notification consumers", () => {
     const registry = buildEventRegistry();
     expect(registry.match("reservation.booking.confirmed.v1").map((h) => h.name)).toContain("wifi.event-credential.confirmed");
+    expect(registry.match("reservation.booking.confirmed.v1").map((h) => h.name)).toContain("m74.push.reservation.confirmed");
+    expect(registry.match("reservation.booking.created.v1").map((h) => h.name)).toContain("m74.push.reservation.created");
+    expect(registry.match("reservation.booking.reminder_due.v1").map((h) => h.name)).toContain("m74.push.reservation.reminder_due");
     expect(registry.match("communications.notice.published.v1")).toHaveLength(1);
     expect(registry.match("poll.poll.published.v1")).toHaveLength(1);
     expect(registry.match("poll.poll.closed.v1")).toHaveLength(1);
