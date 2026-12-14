@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.8.0...v0.9.0) (2026-12-14)
+
+
+### Features
+
+* **agent-runtime:** approval/untrusted/secret gates ([#579](https://github.com/jcafeitosa/GestiaPH/issues/579)-581) ([#835](https://github.com/jcafeitosa/GestiaPH/issues/835)) ([974d325](https://github.com/jcafeitosa/GestiaPH/commit/974d3252142290bfa9539875b529f377708e22a2))
+* **attendance:** turno/puesto/policy/exception + overtime pre-approval ([#551](https://github.com/jcafeitosa/GestiaPH/issues/551)-554, [#360](https://github.com/jcafeitosa/GestiaPH/issues/360)) ([#842](https://github.com/jcafeitosa/GestiaPH/issues/842)) ([abecc06](https://github.com/jcafeitosa/GestiaPH/commit/abecc06623623ff805a36a7217389599bb8644ab))
+* **communications:** M6 announcements read+deliveries ([#558](https://github.com/jcafeitosa/GestiaPH/issues/558)-567) ([#845](https://github.com/jcafeitosa/GestiaPH/issues/845)) ([f6039d8](https://github.com/jcafeitosa/GestiaPH/commit/f6039d890db8a7faf1f02ca5eb2fdef4c186e471))
+* **fiscal:** DIAN numbering queue + shipment entries ([#531](https://github.com/jcafeitosa/GestiaPH/issues/531)-535, [#296](https://github.com/jcafeitosa/GestiaPH/issues/296)) ([#844](https://github.com/jcafeitosa/GestiaPH/issues/844)) ([9e13d82](https://github.com/jcafeitosa/GestiaPH/commit/9e13d82069d7c61e9b60e142814df6903a02fd51))
+* **m69+onb1:** index fix, strict dates, cursor validation, employment ([#661](https://github.com/jcafeitosa/GestiaPH/issues/661)-682, [#572](https://github.com/jcafeitosa/GestiaPH/issues/572)-573) ([#839](https://github.com/jcafeitosa/GestiaPH/issues/839)) ([c53089c](https://github.com/jcafeitosa/GestiaPH/commit/c53089ce461b58bf8055242c342c93aab91b2f2e))
+* **marketing:** legal copy + CSP + battlecards ([#651](https://github.com/jcafeitosa/GestiaPH/issues/651), [#321](https://github.com/jcafeitosa/GestiaPH/issues/321)-325, [#271](https://github.com/jcafeitosa/GestiaPH/issues/271)) ([#847](https://github.com/jcafeitosa/GestiaPH/issues/847)) ([ba5b99e](https://github.com/jcafeitosa/GestiaPH/commit/ba5b99e3aa3f2b335ed64f968403fe54d4e0dcd2))
+* **reservations:** blackouts/motivo/M6/residente/idempotency ([#568](https://github.com/jcafeitosa/GestiaPH/issues/568)-571, [#309](https://github.com/jcafeitosa/GestiaPH/issues/309)) ([#838](https://github.com/jcafeitosa/GestiaPH/issues/838)) ([d0bc0d3](https://github.com/jcafeitosa/GestiaPH/commit/d0bc0d3e2a5785e0cea39e1835c44d24cadad25b))
+
+
+### Bug Fixes
+
+* **ci:** graceful shutdown + ci-ok + audit ([#330](https://github.com/jcafeitosa/GestiaPH/issues/330), [#364](https://github.com/jcafeitosa/GestiaPH/issues/364), [#326](https://github.com/jcafeitosa/GestiaPH/issues/326), [#262](https://github.com/jcafeitosa/GestiaPH/issues/262), [#636](https://github.com/jcafeitosa/GestiaPH/issues/636)) ([#846](https://github.com/jcafeitosa/GestiaPH/issues/846)) ([e2c190c](https://github.com/jcafeitosa/GestiaPH/commit/e2c190c7f8b69c289283538de6c0a9469e318028))
+* **core:** session cache + N+1 + tx reuse + unwrapped routes ([#288](https://github.com/jcafeitosa/GestiaPH/issues/288), [#358](https://github.com/jcafeitosa/GestiaPH/issues/358), [#352](https://github.com/jcafeitosa/GestiaPH/issues/352), [#353](https://github.com/jcafeitosa/GestiaPH/issues/353)) ([#849](https://github.com/jcafeitosa/GestiaPH/issues/849)) ([f3494cd](https://github.com/jcafeitosa/GestiaPH/commit/f3494cd9c3c27ba9771f5311f9b5ebb9780bfa9e))
+* **finance:** Wompi webhook + month-close contract ([#345](https://github.com/jcafeitosa/GestiaPH/issues/345), [#349](https://github.com/jcafeitosa/GestiaPH/issues/349), [#402](https://github.com/jcafeitosa/GestiaPH/issues/402)) ([#848](https://github.com/jcafeitosa/GestiaPH/issues/848)) ([8cbd618](https://github.com/jcafeitosa/GestiaPH/commit/8cbd61803424ce4ea9eb2a0c4945a82fbf196d7e))
+* **router:** portable timeout, exact Bearer, port 0, fcntl lock ([#642](https://github.com/jcafeitosa/GestiaPH/issues/642)-652) ([#840](https://github.com/jcafeitosa/GestiaPH/issues/840)) ([714f1e5](https://github.com/jcafeitosa/GestiaPH/commit/714f1e5c7c9d1f3e5cae7f26bd43a9c108b83c0b))
+* **security:** procurement RLS boot + custody docs + ADR-054 ([#617](https://github.com/jcafeitosa/GestiaPH/issues/617), [#633](https://github.com/jcafeitosa/GestiaPH/issues/633), [#635](https://github.com/jcafeitosa/GestiaPH/issues/635), [#669](https://github.com/jcafeitosa/GestiaPH/issues/669)) ([#841](https://github.com/jcafeitosa/GestiaPH/issues/841)) ([9c65ee8](https://github.com/jcafeitosa/GestiaPH/commit/9c65ee809438f240782500096462810c52ce622b))
+* **web:** no-access page + next preserved on 401 ([#613](https://github.com/jcafeitosa/GestiaPH/issues/613), [#374](https://github.com/jcafeitosa/GestiaPH/issues/374)) ([#836](https://github.com/jcafeitosa/GestiaPH/issues/836)) ([398b7cb](https://github.com/jcafeitosa/GestiaPH/commit/398b7cb8b23b1bc016b3e847aa62b32612b201b7))
+
 ## [0.8.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 
