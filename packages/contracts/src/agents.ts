@@ -191,12 +191,13 @@ export const wompiWebhookBodySchema = z.looseObject({
   environment: z.string().optional(),
 });
 
-/** 200 after the event is stored. duplicate is true when the same verified checksum was already stored. */
+/** 200 after the event is stored. duplicate is true when the D-5 dedupe key was already stored. */
 export const wompiWebhookResponseSchema = z.object({
   received: z.literal(true),
   duplicate: z.boolean(),
   event: z.string(),
   status: z.string().nullable(),
+  dedupeKey: z.string().optional(),
 });
 
 // ---------------------------------------------------------------------------------------------

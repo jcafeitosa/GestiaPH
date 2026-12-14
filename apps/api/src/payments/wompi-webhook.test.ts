@@ -21,9 +21,15 @@ const config: WompiConfig = {
 
 const properties = ["transaction.id", "transaction.status", "transaction.amount_in_cents"];
 
-function signedRequest(transactionId: string, status = "APPROVED"): { req: Request; checksum: string } {
-  const data = { transaction: { id: transactionId, status, amount_in_cents: 4490000 } };
-  const timestamp = 1530291411;
+function signedRequest(
+  transactionId: string,
+  status = "APPROVED",
+  opts: { timestamp?: number; environment?: string | null; amountInCents?: number } = {},
+): { req: Request; checksum: string } {
+  const data = {
+    transaction: { id: transactionId, status, amount_in_cents: opts.amountInCents ?? 4490000 },
+  };
+  const timestamp = opts.timestamp ?? Math.floor(Date.now() / 1000);
   const checksum = wompiEventChecksum({
     data,
     signature: { properties, checksum: "" },
@@ -32,6 +38,7 @@ function signedRequest(transactionId: string, status = "APPROVED"): { req: Reque
   });
   const body = {
     event: "transaction.updated",
+    environment: opts.environment === undefined ? "test" : (opts.environment ?? undefined),
     data,
     timestamp,
     signature: { properties, checksum },
@@ -51,9 +58,9 @@ function memoryStore(failWith?: Error): WompiEventStore & { records: WompiEventR
     records,
     async insertIfAbsent(record) {
       if (failWith) throw failWith;
+      if (seen.has(record.dedupeKey)) return false;
+      seen.add(record.dedupeKey);
       records.push(record);
-      if (seen.has(record.checksum)) return false;
-      seen.add(record.checksum);
       return true;
     },
   };
@@ -72,16 +79,99 @@ describe("handleWompiWebhook persistence (store)", () => {
         event: "transaction.updated",
         transactionId: "tx-first-1",
         status: "APPROVED",
+        dedupeKey: expect.stringContaining("tx-first-1"),
       }),
     ]);
   });
 
   test("redelivery of the same signed event is reported as duplicate", async () => {
     const store = memoryStore();
-    await handleWompiWebhook(signedRequest("tx-redeliver-1").req, config, store);
-    const res = await handleWompiWebhook(signedRequest("tx-redeliver-1").req, config, store);
+    const ts = Math.floor(Date.now() / 1000);
+    await handleWompiWebhook(signedRequest("tx-redeliver-1", "APPROVED", { timestamp: ts }).req, config, store);
+    const res = await handleWompiWebhook(signedRequest("tx-redeliver-1", "APPROVED", { timestamp: ts }).req, config, store);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ duplicate: true });
+  });
+
+  test("stale signed event answers 403 stale_event and is never stored", async () => {
+    const store = memoryStore();
+    const stale = Math.floor(Date.now() / 1000) - 3600;
+    const { req } = signedRequest("tx-stale-1", "APPROVED", { timestamp: stale });
+    const res = await handleWompiWebhook(req, config, store);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "stale_event" });
+    expect(store.records).toHaveLength(0);
+  });
+
+  test("future signed event beyond the window answers 403 stale_event", async () => {
+    const store = memoryStore();
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    const { req } = signedRequest("tx-future-1", "APPROVED", { timestamp: future });
+    const res = await handleWompiWebhook(req, config, store);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "stale_event" });
+    expect(store.records).toHaveLength(0);
+  });
+
+  test("event at the edge of the replay window is accepted", async () => {
+    const store = memoryStore();
+    const now = Math.floor(Date.now() / 1000);
+    const { req } = signedRequest("tx-edge-1", "APPROVED", { timestamp: now - 300 });
+    const res = await handleWompiWebhook(req, config, store, { nowSeconds: () => now });
+    expect(res.status).toBe(200);
+    expect(store.records).toHaveLength(1);
+  });
+
+  test("environment mismatch answers 403 environment_mismatch and is never stored", async () => {
+    const store = memoryStore();
+    const { req } = signedRequest("tx-env-1", "APPROVED", { environment: "prod" });
+    const res = await handleWompiWebhook(req, config, store);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "environment_mismatch" });
+    expect(store.records).toHaveLength(0);
+  });
+
+  test("missing environment answers 403 environment_mismatch", async () => {
+    const store = memoryStore();
+    const { req } = signedRequest("tx-env-2", "APPROVED", { environment: null });
+    const res = await handleWompiWebhook(req, config, store);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "environment_mismatch" });
+    expect(store.records).toHaveLength(0);
+  });
+
+  test("divergent-amount redelivery of an APPROVED transaction is a duplicate: the settlement applies once", async () => {
+    const store = memoryStore();
+    const ts = Math.floor(Date.now() / 1000);
+    const first = signedRequest("tx-divergent-1", "APPROVED", { timestamp: ts, amountInCents: 4490000 });
+    const second = signedRequest("tx-divergent-1", "APPROVED", { timestamp: ts, amountInCents: 999 });
+    expect(first.checksum).not.toBe(second.checksum);
+    const r1 = await handleWompiWebhook(first.req, config, store);
+    const r2 = await handleWompiWebhook(second.req, config, store);
+    const b1 = (await r1.json()) as { duplicate: boolean; dedupeKey: string };
+    const b2 = (await r2.json()) as { duplicate: boolean; dedupeKey: string };
+    expect(b1.duplicate).toBe(false);
+    expect(b2.duplicate).toBe(true);
+    expect(b1.dedupeKey).toBe(b2.dedupeKey);
+    expect(store.records).toHaveLength(1);
+  });
+
+  test("PENDING then APPROVED for the same transaction are distinct events", async () => {
+    const store = memoryStore();
+    const ts = Math.floor(Date.now() / 1000);
+    const r1 = await handleWompiWebhook(
+      signedRequest("tx-progress-1", "PENDING", { timestamp: ts }).req,
+      config,
+      store,
+    );
+    const r2 = await handleWompiWebhook(
+      signedRequest("tx-progress-1", "APPROVED", { timestamp: ts }).req,
+      config,
+      store,
+    );
+    expect(await r1.json()).toMatchObject({ duplicate: false });
+    expect(await r2.json()).toMatchObject({ duplicate: false });
+    expect(store.records).toHaveLength(2);
   });
 
   test("tampered signed body is rejected before any write", async () => {
@@ -133,8 +223,9 @@ describe.skipIf(!enabled)("handleWompiWebhook persistence (Postgres)", () => {
   test("same signed event delivered twice leaves exactly one row", async () => {
     const txId = `tx-pg-${crypto.randomUUID()}`;
     txIds.push(txId);
-    const first = signedRequest(txId);
-    const second = signedRequest(txId);
+    const ts = Math.floor(Date.now() / 1000);
+    const first = signedRequest(txId, "APPROVED", { timestamp: ts });
+    const second = signedRequest(txId, "APPROVED", { timestamp: ts });
     expect(first.checksum).toBe(second.checksum);
 
     const r1 = await handleWompiWebhook(first.req, config, wompiEventStore);
@@ -145,7 +236,7 @@ describe.skipIf(!enabled)("handleWompiWebhook persistence (Postgres)", () => {
     const rows = await db
       .select()
       .from(wompiWebhookEvents)
-      .where(eq(wompiWebhookEvents.checksum, first.checksum));
+      .where(eq(wompiWebhookEvents.transactionId, txId));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ event: "transaction.updated", transactionId: txId, status: "APPROVED" });
   });
@@ -208,6 +299,7 @@ describe.skipIf(!enabled)("wompi_webhook_events RLS (deny-all for gestiaph_app)"
     const checksum = `pg-${crypto.randomUUID()}`;
     checksums.push(checksum);
     const record: WompiEventRecord = {
+      dedupeKey: checksum,
       checksum,
       event: "transaction.updated",
       transactionId: `tx-${checksum}`,

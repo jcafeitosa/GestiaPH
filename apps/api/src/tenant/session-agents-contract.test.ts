@@ -480,8 +480,8 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       return {
         rows,
         insertIfAbsent: async (record) => {
-          if (seen.has(record.checksum)) return false;
-          seen.add(record.checksum);
+          if (seen.has(record.dedupeKey)) return false;
+          seen.add(record.dedupeKey);
           rows.push(record.event);
           return true;
         },
@@ -491,9 +491,9 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
     function signedEnvelope(): Record<string, unknown> {
       const data = { transaction: { id: "txn-contract-1", status: "APPROVED" } };
       const signature = { properties: ["transaction.id", "transaction.status"], checksum: "" };
-      const timestamp = 1530291411;
+      const timestamp = Math.floor(Date.now() / 1000);
       const checksum = wompiEventChecksum({ data, signature, timestamp, eventsSecret: config.eventsSecret });
-      return { event: "transaction.updated", data, timestamp, signature: { ...signature, checksum } };
+      return { event: "transaction.updated", environment: "test", data, timestamp, signature: { ...signature, checksum } };
     }
 
     test("webhook: a signed event answers 200 and a redelivery is marked duplicate", async () => {
