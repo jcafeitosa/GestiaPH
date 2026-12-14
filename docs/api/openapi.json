@@ -22306,64 +22306,19 @@
       "post": {
         "operationId": "postV1GovernanceApproval-requests",
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "approvalRequest": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "copropertyId": {
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                          "type": "string"
-                        },
-                        "id": {
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                          "type": "string"
-                        },
-                        "requestedBy": {
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                          "type": "string"
-                        },
-                        "status": {
-                          "enum": [
-                            "pending",
-                            "approved",
-                            "rejected"
-                          ],
-                          "type": "string"
-                        },
-                        "subjectId": {
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                          "type": "string"
-                        },
-                        "subjectType": {
-                          "enum": [
-                            "approval",
-                            "exception"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "copropertyId",
-                        "subjectId",
-                        "subjectType",
-                        "requestedBy",
-                        "status"
-                      ],
-                      "type": "object"
+                    "approval_request_id": {
+                      "minLength": 1,
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "approvalRequest"
+                    "approval_request_id"
                   ],
                   "type": "object"
                 }
@@ -22478,6 +22433,24 @@
                           "id": {
                             "type": "string"
                           },
+                          "mode": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "SINGLE",
+                                  "DUAL",
+                                  "TRIPLE",
+                                  "BOARD_ALL",
+                                  "BOARD_MAJORITY",
+                                  "BOARD_QUORUM"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "module_ref": {
                             "enum": [
                               "M36",
@@ -22525,7 +22498,8 @@
                           "votes_required",
                           "votes_cast",
                           "status",
-                          "module_ref"
+                          "module_ref",
+                          "mode"
                         ],
                         "type": "object"
                       },
@@ -22623,7 +22597,7 @@
       "post": {
         "operationId": "postV1GovernanceApprovals",
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -22645,6 +22619,24 @@
                         },
                         "id": {
                           "type": "string"
+                        },
+                        "mode": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "SINGLE",
+                                "DUAL",
+                                "TRIPLE",
+                                "BOARD_ALL",
+                                "BOARD_MAJORITY",
+                                "BOARD_QUORUM"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "module_ref": {
                           "enum": [
@@ -22693,7 +22685,8 @@
                         "votes_required",
                         "votes_cast",
                         "status",
-                        "module_ref"
+                        "module_ref",
+                        "mode"
                       ],
                       "type": "object"
                     }
@@ -22825,6 +22818,24 @@
                         "id": {
                           "type": "string"
                         },
+                        "mode": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "SINGLE",
+                                "DUAL",
+                                "TRIPLE",
+                                "BOARD_ALL",
+                                "BOARD_MAJORITY",
+                                "BOARD_QUORUM"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "module_ref": {
                           "enum": [
                             "M36",
@@ -22872,7 +22883,8 @@
                         "votes_required",
                         "votes_cast",
                         "status",
-                        "module_ref"
+                        "module_ref",
+                        "mode"
                       ],
                       "type": "object"
                     }
