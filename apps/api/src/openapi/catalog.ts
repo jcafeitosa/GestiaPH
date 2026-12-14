@@ -297,6 +297,8 @@ import {
   complianceSupportSessionsResponseSchema,
   creditNoteBodySchema,
   creditNoteResponseSchema,
+  feDocumentsQuerySchema,
+  feDocumentsResponseSchema,
   financeCopropertiesQuerySchema,
   financeCopropertiesResponseSchema,
   invoicesListQuerySchema,
@@ -312,6 +314,8 @@ import {
   platformCopropertiesQuerySchema,
   platformCopropertiesResponseSchema,
   platformHealthSchema,
+  registerFiscalDocumentBodySchema,
+  registerFiscalDocumentResponseSchema,
   retryJobResponseSchema,
   setFlagBodySchema,
   setFlagResponseSchema,
@@ -2660,12 +2664,37 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     query: mrrQuerySchema,
     response: mrrResponseSchema,
   },
+  "GET /v1/platform/finance/fe-documents": {
+    access: "platform",
+    tag: "platform-finance",
+    summary: "List the FE ledger documents of one platform invoice",
+    roles: [Role.PLATFORM_FINANCE, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    query: feDocumentsQuerySchema,
+    response: feDocumentsResponseSchema,
+  },
+  "POST /v1/platform/finance/fe-documents/:id/register": {
+    access: "platform",
+    tag: "platform-finance",
+    summary: "Register the DIAN portal emission record of a platform FE document",
+    roles: [Role.PLATFORM_FINANCE],
+    body: registerFiscalDocumentBodySchema,
+    response: registerFiscalDocumentResponseSchema,
+  },
 
   "GET /v1/billing/my-account": {
     access: "tenant",
     tag: "platform-finance",
     summary: "Read resident account statement per unit",
-    roles: [Role.RESIDENTE, Role.ADMIN_PH, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    // The handler only requires a tenant context (own units), so every tenant role can call it.
+    roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, Role.DIRECTOR, Role.ACCOUNTANT, Role.REVISOR_FISCAL, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO, Role.PORTERIA, Role.SUPERVISOR_SEGURIDAD, Role.STAFF, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    response: accountStatementResponseSchema,
+  },
+  "GET /v1/billing/units/:unitId/statement": {
+    access: "tenant",
+    tag: "platform-finance",
+    summary: "Read the account statement of one unit",
+    // staffCanRead (admin, director, accountant, fiscal oversight, council shell) or a member of the unit.
+    roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, Role.DIRECTOR, Role.ACCOUNTANT, Role.REVISOR_FISCAL, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
     response: accountStatementResponseSchema,
   },
 

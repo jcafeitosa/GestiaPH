@@ -71,7 +71,7 @@ export function checkActiveLimit(
  * act and dispute resolution about the reservation. Minimization (art. 4 c): 500-char cap, only on
  * on-behalf bookings, never in the event store or in the holder notice. Temporalidad (Decreto 1377
  * art. 11): the text is kept 12 months from the reservation end (endsAt) and then anonymized by
- * the purge (migration 0140); the row and the hasMotivo flag stay as the historical record. Bounds
+ * the purge (migration 0142); the row and the hasMotivo flag stay as the historical record. Bounds
  * mirror the visitor purge (migration 0124): 30 days to 5 years. Marked
  * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: no external counsel has reviewed the period;
  * the number is a product choice, not a legal deadline. A titular suppression request (Ley 1581

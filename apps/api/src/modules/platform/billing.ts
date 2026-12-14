@@ -10,6 +10,15 @@ import { applyBps } from "@gestiaph/contracts/money";
 import { Role } from "../../auth/roles.ts";
 import { sqlStateOf } from "../../db/pg-errors.ts";
 import { runAsPlatformRole } from "./guard.ts";
+import {
+  listInvoiceFiscalDocuments,
+  queueCreditNoteFiscalDocument,
+  queueInvoiceFiscalDocument,
+  registerPlatformFiscalDocument,
+  resolveInvoiceCustomer,
+  type PlatformClientAccountFiscal,
+} from "./billing-fiscal-queue.ts";
+import type { EmissionRecord } from "../fiscal/providers/provider.ts";
 
 /** Plan prices in whole pesos (COP). Stored as minor units (x100). Placeholder list until the commercial catalog exists. */
 export const PLAN_PRICES_COP: Readonly<Record<string, number>> = { basic: 290_000, pro: 590_000 };
@@ -75,9 +84,14 @@ export function toInvoiceRow(row: Record<string, unknown>): Record<(typeof INVOI
   return out;
 }
 
-/** Tax in minor units, truncated to the minor unit. Pure, so the rule is testable without a database. */
+/**
+ * Tax in minor units, half-up to the minor unit. Half-up is the documented provisional rule for IVA
+ * (CEO P27, 2026-12-11, until the accountant validates) and the same rule the FE provider applies in
+ * `taxMinorOf`, so a platform invoice and its pre-invoice never disagree on tax (#297). Pure, so the
+ * rule is testable without a database.
+ */
 export function taxMinor(subtotalMinor: bigint): bigint {
-  return applyBps(subtotalMinor, TAX_RATE_BPS);
+  return applyBps(subtotalMinor, TAX_RATE_BPS, "half_up");
 }
 
 /** Returns the first key outside `allowed`, or null. Unknown fields (for example resident payment data) are refused. */
@@ -136,8 +150,9 @@ export function handleIssueInvoice(request: Request): Promise<Response> {
     }
 
     const accounts = (await tx.execute(sql`
-      select id, plan_code, country_code from platform_client_account where id = ${accountId}
-    `)) as unknown as { id: string; plan_code: string; country_code: string }[];
+      select id, plan_code, country_code, kind, ref_id, tax_id_type, tax_id, legal_name
+      from platform_client_account where id = ${accountId}
+    `)) as unknown as ({ id: string; plan_code: string; country_code: string } & PlatformClientAccountFiscal)[];
     const [account] = accounts;
     if (!account) return err("not_found", "Cliente no encontrado.", 404);
 
@@ -167,6 +182,25 @@ export function handleIssueInvoice(request: Request): Promise<Response> {
       insert into platform_invoice_line (invoice_id, description, amount_minor)
       values (${invoice.id as string}, ${`Licencia plan ${account.plan_code} ${period}`}, ${subtotal.toString()})
     `);
+    // FE caller (#297): the platform fiscal document is born in the same transaction. Without issuer
+    // configuration or customer fiscal document it stays pendente_configuracao with the reason.
+    const customer = await resolveInvoiceCustomer(tx, account);
+    await queueInvoiceFiscalDocument(tx, {
+      invoice: {
+        id: invoice.id as string,
+        number,
+        period,
+        currency: "COP",
+        countryCode: account.country_code,
+        subtotalMinor: subtotal,
+        taxMinor: tax,
+        totalMinor: total,
+      },
+      lines: [{ description: `Licencia plan ${account.plan_code} ${period}`, amountMinor: subtotal }],
+      customer,
+      operatorUserId: operator.userId,
+      issueDate: new Date().toISOString().slice(0, 10),
+    });
     return Response.json({ invoice: toInvoiceRow(invoice), replayed: false }, { status: 201 });
   });
 }
@@ -232,8 +266,12 @@ export function handleCreditNote(request: Request): Promise<Response> {
     }
 
     const invoices = (await tx.execute(sql`
-      select id, total_minor from platform_invoice where id = ${invoiceId}
-    `)) as unknown as { id: string; total_minor: string }[];
+      select id, number, account_id, period, currency, country_code, subtotal_minor, tax_minor, total_minor
+      from platform_invoice where id = ${invoiceId}
+    `)) as unknown as {
+      id: string; number: string; account_id: string; period: string; currency: string; country_code: string;
+      subtotal_minor: string; tax_minor: string; total_minor: string;
+    }[];
     const [invoice] = invoices;
     if (!invoice) return err("not_found", "Fatura no encontrada.", 404);
 
@@ -247,11 +285,15 @@ export function handleCreditNote(request: Request): Promise<Response> {
       return err("credit_exceeds_invoice", "La nota supera el saldo acreditable de la fatura.", 422);
     }
 
+    let creditNoteId: string;
     try {
-      await tx.execute(sql`
+      const inserted = (await tx.execute(sql`
         insert into platform_credit_note (invoice_id, amount_minor, reason, idempotency_key, issued_by)
         values (${invoiceId}, ${amount.toString()}, ${reason}, ${key}, ${operator.userId})
-      `);
+        returning id
+      `)) as unknown as { id: string }[];
+      creditNoteId = inserted[0]?.id ?? "";
+      if (creditNoteId.length === 0) throw new Error("platform_credit_note insert returned no row");
     } catch (error) {
       // The trigger serializes concurrent notes: the loser exceeds the total (23514) or repeats the key (23505).
       const state = sqlStateOf(error);
@@ -259,6 +301,34 @@ export function handleCreditNote(request: Request): Promise<Response> {
       if (state === "23505") return err("idempotency_conflict", "La Idempotency-Key ya se usó con otra nota.", 409);
       throw error;
     }
+    // FE credit note (#297): full reversals prepare a nota_credito against the registered original
+    // FE; partial credits stay pendente_configuracao until the accountant's IVA split rule exists.
+    const accountRows = (await tx.execute(sql`
+      select kind, ref_id, tax_id_type, tax_id, legal_name from platform_client_account where id = ${invoice.account_id}
+    `)) as unknown as PlatformClientAccountFiscal[];
+    const customer = accountRows[0] ? await resolveInvoiceCustomer(tx, accountRows[0]) : null;
+    const originalRows = (await tx.execute(sql`
+      select emission_record from platform_fiscal_document
+      where invoice_id = ${invoiceId} and document_type = 'factura'
+    `)) as unknown as { emission_record: EmissionRecord | null }[];
+    await queueCreditNoteFiscalDocument(tx, {
+      invoice: {
+        id: invoice.id,
+        number: invoice.number,
+        period: invoice.period,
+        currency: invoice.currency,
+        countryCode: invoice.country_code,
+        subtotalMinor: BigInt(invoice.subtotal_minor),
+        taxMinor: BigInt(invoice.tax_minor),
+        totalMinor: BigInt(invoice.total_minor),
+      },
+      creditNoteId,
+      amountMinor: amount,
+      customer,
+      originalRecord: originalRows[0]?.emission_record ?? null,
+      operatorUserId: operator.userId,
+      issueDate: new Date().toISOString().slice(0, 10),
+    });
     return Response.json(
       { credit_note: { invoice_id: invoiceId, amount_minor: jsonMinor(amount) }, replayed: false },
       { status: 201 },
@@ -305,5 +375,58 @@ export function handleMrr(request: Request): Promise<Response> {
     });
     const netMinor = breakdown.reduce((sum, b) => sum + BigInt(String(b.net_minor)), 0n);
     return Response.json({ period, currency: "COP", net_minor: jsonMinor(netMinor), breakdown });
+  });
+}
+
+/**
+ * GET /v1/platform/finance/fe-documents?invoice_id=<uuid>. The FE ledger of one invoice: its factura
+ * document plus any credit-note documents, with state, pending reason, pre-invoice and portal record.
+ * Finance, operator and compliance read it (the same roles that read invoices).
+ */
+export function handleListFiscalDocuments(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, READ_ROLES, async (tx) => {
+    const invoiceId = new URL(request.url).searchParams.get("invoice_id") ?? "";
+    if (!UUID_RE.test(invoiceId)) return err("invalid_invoice", "invoice_id debe ser un UUID.", 400);
+    const documents = await listInvoiceFiscalDocuments(tx, invoiceId);
+    return Response.json({ documents });
+  });
+}
+
+const REGISTER_FIELDS = ["prefix", "consecutive", "cufe", "xmlSha256", "pdfSha256", "issuedOn"] as const;
+
+/**
+ * POST /v1/platform/finance/fe-documents/:id/register {prefix, consecutive, cufe, xmlSha256, pdfSha256,
+ * issuedOn}. Records back the document the operator issued in the DIAN portal: the platform issuer's
+ * range and the no-reuse rule are rechecked, and the document becomes registrada. The operator and the
+ * non-contingency flags come from the session, never from the body. platform_finance only.
+ */
+export function handleRegisterFiscalDocument(request: Request, documentId: string): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_FINANCE], async (tx, operator) => {
+    if (!UUID_RE.test(documentId)) return err("not_found", "Documento FE no encontrado.", 404);
+    const body = await readBody(request);
+    if (body instanceof Response) return body;
+    const extra = unknownField(body, REGISTER_FIELDS);
+    if (extra !== null) return err("unknown_field", `Campo no permitido en el registro FE: ${extra}.`, 422);
+    const text = (field: string): string => (typeof body[field] === "string" ? (body[field] as string) : "");
+    const record: EmissionRecord = {
+      prefix: text("prefix"),
+      consecutive: text("consecutive"),
+      cufe: text("cufe"),
+      xmlSha256: text("xmlSha256"),
+      pdfSha256: text("pdfSha256"),
+      issuedOn: text("issuedOn"),
+      operatorUserId: operator.userId,
+      contingency: false,
+      contingencyReference: null,
+    };
+    const result = await registerPlatformFiscalDocument(tx, { documentId, record });
+    if (!result.ok) {
+      if (result.code === "not_found") return err("not_found", "Documento FE no encontrado.", 404);
+      if (result.code === "consecutive_consumed") return err("consecutive_consumed", "El consecutivo ya fue consumido (no reutilización).", 409);
+      if (result.code === "invalid_state") return err("invalid_state", "El documento no está listo para registrar la emisión.", 409);
+      if (result.code === "issuer_config_missing") return err("issuer_config_missing", "La configuración del emisor FE de la plataforma no está disponible.", 409);
+      return err("invalid_record", "El registro del portal no es válido para el rango del emisor.", 422);
+    }
+    return Response.json({ document: result.document });
   });
 }

@@ -1,5 +1,5 @@
 // M7 motivo retention (#868, M7 Q-5) on Postgres: the purge anonymizes the on-behalf motivo text
-// 12 months after the reservation ends (migration 0140), leaves recent and future reservations and
+// 12 months after the reservation ends (migration 0142), leaves recent and future reservations and
 // other tenants untouched, honours the unit-scoped titular suppression path, and the guard trigger
 // refuses motivo writes outside the purge. Runs only when TEST_DATABASE_URL is set.
 import { beforeEach, describe, expect, test } from "bun:test";

@@ -3,7 +3,9 @@ import { describe, expect, test } from "bun:test";
 import {
   EMERGENCY_RESPONSE_MS,
   blackoutsForArea,
+  checkWorkOrderWindow,
   checkWorkTaskTransition,
+  workOrderBlackout,
   isOverdue,
   isWorkTaskStatus,
   pqrsTaskSource,
@@ -176,5 +178,58 @@ describe("D-12 blackout export for M7", () => {
     const [w] = blackoutsForArea([{ status: "todo", areaId: areaBbq, ...win(30, 1) }], areaBbq, now);
     expect(w).toBeDefined();
     expect(Object.keys(w ?? {}).sort()).toEqual(["endsAt", "startsAt"]);
+  });
+});
+
+// #867: the work_task triple (area_id, starts_at, ends_at) is atomic -- all null blocks nothing,
+// a complete valid window blocks the area while the order is not done, anything else is refused.
+describe("#867 work order area window (atomic triple)", () => {
+  const areaBbq = "area-bbq";
+  const win = (startsInH: number, lengthH: number) => ({
+    startsAt: at(startsInH * H),
+    endsAt: at((startsInH + lengthH) * H),
+  });
+
+  test("the all-null triple is valid and blocks nothing", () => {
+    const triple = { areaId: null, startsAt: null, endsAt: null };
+    expect(checkWorkOrderWindow(triple)).toEqual({ ok: true, window: null });
+    expect(workOrderBlackout({ status: "in_progress", ...triple })).toBeNull();
+  });
+
+  test("a complete valid window is the blackout of an open order", () => {
+    const triple = { areaId: areaBbq, ...win(24, 3) };
+    expect(checkWorkOrderWindow(triple)).toEqual({ ok: true, window: triple });
+    expect(workOrderBlackout({ status: "todo", ...triple })).toEqual(triple);
+    expect(workOrderBlackout({ status: "blocked", ...triple })).toEqual(triple);
+  });
+
+  test("a done order keeps its window on the task but exports no blackout", () => {
+    const triple = { areaId: areaBbq, ...win(24, 3) };
+    expect(workOrderBlackout({ status: "done", ...triple })).toBeNull();
+  });
+
+  test("a partial triple is refused, whichever field is missing", () => {
+    const full = { areaId: areaBbq, ...win(24, 3) };
+    expect(checkWorkOrderWindow({ ...full, areaId: null })).toEqual({ ok: false, code: "invalid_window" });
+    expect(checkWorkOrderWindow({ ...full, startsAt: null })).toEqual({ ok: false, code: "invalid_window" });
+    expect(checkWorkOrderWindow({ ...full, endsAt: null })).toEqual({ ok: false, code: "invalid_window" });
+    expect(checkWorkOrderWindow({ areaId: areaBbq, startsAt: null, endsAt: null })).toEqual({
+      ok: false,
+      code: "invalid_window",
+    });
+  });
+
+  test("an empty area, a non-date instant or an inverted range is refused", () => {
+    const full = { areaId: areaBbq, ...win(24, 3) };
+    expect(checkWorkOrderWindow({ ...full, areaId: "  " })).toEqual({ ok: false, code: "invalid_window" });
+    expect(checkWorkOrderWindow({ ...full, startsAt: new Date("nope") })).toEqual({ ok: false, code: "invalid_window" });
+    expect(checkWorkOrderWindow({ areaId: areaBbq, startsAt: full.endsAt, endsAt: full.startsAt })).toEqual({
+      ok: false,
+      code: "invalid_window",
+    });
+    expect(checkWorkOrderWindow({ areaId: areaBbq, startsAt: full.startsAt, endsAt: full.startsAt })).toEqual({
+      ok: false,
+      code: "invalid_window",
+    });
   });
 });

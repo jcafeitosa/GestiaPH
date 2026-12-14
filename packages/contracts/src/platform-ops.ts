@@ -5,6 +5,7 @@
  * snake_case keys, the trimming each handler applies, and the strict/lenient body rules.
  */
 import { z } from "zod";
+import { emissionRecordSchema, preInvoiceSchema } from "./fiscal.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -269,6 +270,47 @@ export const mrrResponseSchema = z.object({
       net_minor: minorUnitsJson,
     }),
   ),
+});
+
+/**
+ * FE ledger of the platform issuer (M60, #297): one factura document per invoice and one
+ * nota_credito per credit note. Money inside pre_invoice crosses JSON as decimal strings
+ * (the fiscal wire codec); emission_record is the portal record once registrada.
+ */
+export const platformFiscalDocumentSchema = z.object({
+  id: uuid,
+  invoice_id: uuid,
+  credit_note_id: uuid.nullable(),
+  document_type: z.enum(["factura", "nota_credito"]),
+  state: z.enum(["pendente_configuracao", "a_emitir", "registrada", "faturada", "anulada"]),
+  reason: z.string().nullable(),
+  pre_invoice: preInvoiceSchema.nullable(),
+  emission_record: emissionRecordSchema.nullable(),
+  created_at: z.string(),
+});
+
+/** GET /v1/platform/finance/fe-documents query: the invoice is required. */
+export const feDocumentsQuerySchema = z.object({
+  invoice_id: uuid,
+});
+
+export const feDocumentsResponseSchema = z.object({
+  documents: z.array(platformFiscalDocumentSchema),
+});
+
+/** POST /v1/platform/finance/fe-documents/:id/register body. Strict: the operator and the
+ * non-contingency flags come from the session, never from the body. */
+export const registerFiscalDocumentBodySchema = z.strictObject({
+  prefix: z.string().regex(/^[A-Z0-9]{1,4}$/),
+  consecutive: z.string().regex(/^\d{1,12}$/),
+  cufe: z.string().regex(/^[0-9a-f]{96}$/),
+  xmlSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  pdfSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  issuedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const registerFiscalDocumentResponseSchema = z.object({
+  document: platformFiscalDocumentSchema,
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

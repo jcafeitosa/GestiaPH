@@ -1,11 +1,11 @@
--- M7 motivo retention (0140, issue #868, M7 Q-5): the on-behalf motivo text (0130) gets a bounded
+-- M7 motivo retention (0142, issue #868, M7 Q-5): the on-behalf motivo text (0130) gets a bounded
 -- life. Legal basis (provisional, [RESOLVIDO-PROVISORIO, revisao juridica pendente]): Ley 1581 art. 4 b
 -- (finalidad: audit of the on-behalf act and reservation disputes) and 4 c (minimization: 500-char cap,
 -- only on on-behalf bookings, never in the event store), Decreto 1377 art. 11 (temporalidad). The text is
 -- kept 12 months from the reservation end and then anonymized; the reservation row stays as operational
 -- history and the created event keeps only its hasMotivo flag (no text there to purge).
 --
--- Column, partial index and CHECK come from drizzle-kit (schema.ts, snapshot 0140). The guard trigger and
+-- Column, partial index and CHECK come from drizzle-kit (schema.ts, snapshot 0142). The guard trigger and
 -- the purge function are hand-written, same shape as visitor_log_purge_expired (0124): SECURITY DEFINER,
 -- tenant GUC checked inside, external scheduler calls it per tenant. With p_unit_id the function instead
 -- purges that unit's ended reservations ahead of the calendar: the titular suppression path (Ley 1581
