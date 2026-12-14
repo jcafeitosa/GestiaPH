@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+
+### Features
+
+* **agent-os:** real /agentes surface (no mock, mandate projection) ([#829](https://github.com/jcafeitosa/GestiaPH/issues/829)) ([31f5dfc](https://github.com/jcafeitosa/GestiaPH/commit/31f5dfcdcd8ee07d28cb0dd17935fe1145474607))
+* **agent-runtime:** probe platform API health from headless runtime ([#822](https://github.com/jcafeitosa/GestiaPH/issues/822)) ([47e0432](https://github.com/jcafeitosa/GestiaPH/commit/47e04328bdd6f7a6e9783d8048951609b29b74bd))
+* **agent-runtime:** real NATS JetStream transport (opt-in profile) ([#827](https://github.com/jcafeitosa/GestiaPH/issues/827)) ([40c8910](https://github.com/jcafeitosa/GestiaPH/commit/40c891018937e8171447443eccca9cd1e12fe740))
+* **auth:** jwks table for runtime JWT keys ([#588](https://github.com/jcafeitosa/GestiaPH/issues/588), migration 0122) ([#825](https://github.com/jcafeitosa/GestiaPH/issues/825)) ([ce3788a](https://github.com/jcafeitosa/GestiaPH/commit/ce3788a7a1684a1be006908f17e96ea084de5958))
+* **operations:** parcel custody persistence ([#220](https://github.com/jcafeitosa/GestiaPH/issues/220) port, migration 0123) ([#828](https://github.com/jcafeitosa/GestiaPH/issues/828)) ([118bdef](https://github.com/jcafeitosa/GestiaPH/commit/118bdefeb33586cb405b3825f46978b6d50ea1e8))
+* **operations:** visitor registration (port [#219](https://github.com/jcafeitosa/GestiaPH/issues/219) m3, migration 0124) ([#833](https://github.com/jcafeitosa/GestiaPH/issues/833)) ([de84c2b](https://github.com/jcafeitosa/GestiaPH/commit/de84c2b5e4b48e9b9811c9cc1002ff405755351c))
+* **platform:** NATS JetStream provisioning per organization (ADR-020/026) ([#830](https://github.com/jcafeitosa/GestiaPH/issues/830)) ([e676a1d](https://github.com/jcafeitosa/GestiaPH/commit/e676a1d4fb9b5d333a160b85a207aaeb13948f44))
+
+
+### Bug Fixes
+
+* **desktop:** remove dead account-bridge residue from session wiring ([#832](https://github.com/jcafeitosa/GestiaPH/issues/832)) ([ff5b967](https://github.com/jcafeitosa/GestiaPH/commit/ff5b9671641eb2faff8826a938be74ef404bff28))
+* **desktop:** wire partition transport into central auth manager ([#824](https://github.com/jcafeitosa/GestiaPH/issues/824)) ([713fcde](https://github.com/jcafeitosa/GestiaPH/commit/713fcde06ebffa64bcaadfc742c22fb4d50e0456))
+
 ## [0.7.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.6.0...v0.7.0) (2026-12-14)
 
 
