@@ -3,11 +3,16 @@
 // TEST_DATABASE_URL and the time_entries table (migration 0106); otherwise the suite is skipped.
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
-import { timeEntryResponseSchema, timeEntryListResponseSchema } from "@gestiaph/contracts/attendance";
+import { and, eq } from "drizzle-orm";
+import {
+  TIME_ENTRY_RECORDED_EVENT,
+  timeEntryRecordedPayloadSchema,
+  timeEntryResponseSchema,
+  timeEntryListResponseSchema,
+} from "@gestiaph/contracts/attendance";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { memberships, staffMembers, timeEntries, user } from "../../db/schema.ts";
+import { eventStore, memberships, staffMembers, timeEntries, user } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_MANAGEMENT_COMPANY_ID,
@@ -110,5 +115,36 @@ describe.skipIf(!enabled)("M39 time entries (HTTP, Postgres)", () => {
     const list = timeEntryListResponseSchema.parse(await res.json()).time_entries;
     expect(list).toHaveLength(1);
     expect(list[0]?.kind).toBe("entry");
+  });
+
+  test("#360: recording an entry appends attendance.time_entry.recorded.v1 in the same transaction", async () => {
+    const [member] = await db
+      .select({ id: staffMembers.id })
+      .from(staffMembers)
+      .where(eq(staffMembers.userId, DEV_USER_THETA));
+    expect(member).toBeDefined();
+    if (!member) return;
+    const res = await call("/v1/attendance/time-entries", { ...asStaff, method: "POST", body: { source: "app" } });
+    expect(res.status).toBe(201);
+    const entry = timeEntryResponseSchema.parse(await res.json()).time_entry;
+    const events = await db
+      .select()
+      .from(eventStore)
+      .where(and(eq(eventStore.streamId, `staff:${member.id}`), eq(eventStore.type, TIME_ENTRY_RECORDED_EVENT)));
+    const mine = events
+      .map((row) => timeEntryRecordedPayloadSchema.safeParse(row.payload))
+      .filter((parsed) => parsed.success && parsed.data.timeEntryId === entry.id);
+    expect(mine).toHaveLength(1);
+    const firstMine = mine[0];
+    const payload = firstMine?.success ? firstMine.data : null;
+    expect(payload?.staffMemberId).toBe(member.id);
+    expect(payload?.kind).toBe("entry");
+    expect(payload?.source).toBe("app");
+    expect(payload?.occurredAt).toBe(entry.occurred_at);
+    const mineRow = events.find((row) => {
+      const parsed = timeEntryRecordedPayloadSchema.safeParse(row.payload);
+      return parsed.success && parsed.data.timeEntryId === entry.id;
+    });
+    expect(mineRow?.actorUserId).toBe(DEV_USER_THETA);
   });
 });

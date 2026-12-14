@@ -1,5 +1,5 @@
 // M39 capacidade 1: the pure rules of a time entry. No I/O here, so every rule is tested without a database.
-import type { AttendanceKind } from "@gestiaph/contracts/attendance";
+import { HUMAN_EMPLOYMENT_KINDS, employmentKindValues, type AttendanceKind, type EmploymentKind } from "@gestiaph/contracts/attendance";
 
 /** RN-1: a device event whose clock differs from the server's by more than this is rejected. */
 export const MAX_DEVICE_SKEW_MS = 5 * 60_000;
@@ -8,13 +8,55 @@ export type RuleError =
   | { error: "human_only_action" }
   | { error: "clock_skew_exceeded" }
   | { error: "entry_already_open" }
-  | { error: "exit_without_entry" };
+  | { error: "exit_without_entry" }
+  | { error: "invalid_shift" }
+  | { error: "outside_shift_window" }
+  | { error: "invalid_attendance_policy" }
+  | { error: "invalid_attendance_post" }
+  | { error: "invalid_attendance_exception" }
+  | { error: "invalid_overtime_request" }
+  | { error: "self_approval_forbidden" }
+  | { error: "approver_role_required" }
+  | { error: "distinct_role_required" }
+  | { error: "approval_not_pending" };
 
 export type RuleResult<T = true> = { ok: true; value?: T } | { ok: false; error: RuleError };
 
-/** RN-17: an agent has no time entry. Only a human employment (`direct`, as M52 defines it) may mark. */
-export function requireHumanEmployment(employment: string): RuleResult {
-  return employment === "direct" ? { ok: true } : { ok: false, error: { error: "human_only_action" } };
+/**
+ * Employment as a domain value (RN-17, #554), not a bare string compared against a literal at each call site.
+ * `kind` is the recognised employment kind; `isHuman` is derived from the kind alone, never trusted from input:
+ * only a human employment (the `direct` kind M52 defines today) may mark time. An agent or a company has no
+ * time entry, and an unrecognised kind fails closed (parse returns null, the mark is refused).
+ */
+export interface Employment {
+  readonly kind: EmploymentKind;
+  readonly isHuman: boolean;
+}
+
+function isHumanKind(kind: EmploymentKind): boolean {
+  for (const human of HUMAN_EMPLOYMENT_KINDS) {
+    if (human === kind) return true;
+  }
+  return false;
+}
+
+/** Parses a raw employment value (column text, or an Employment already built) into the domain value. */
+export function parseEmployment(raw: unknown): Employment | null {
+  const candidate = raw !== null && typeof raw === "object" && "kind" in raw ? raw.kind : raw;
+  if (typeof candidate !== "string") return null;
+  for (const kind of employmentKindValues) {
+    if (kind === candidate) return { kind, isHuman: isHumanKind(kind) };
+  }
+  return null;
+}
+
+export function isHumanEmployment(employment: Employment | string | null | undefined): boolean {
+  return parseEmployment(employment)?.isHuman ?? false;
+}
+
+/** RN-17: an agent has no time entry. Only a human employment may mark. */
+export function requireHumanEmployment(employment: Employment | string): RuleResult {
+  return isHumanEmployment(employment) ? { ok: true } : { ok: false, error: { error: "human_only_action" } };
 }
 
 /**
