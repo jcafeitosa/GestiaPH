@@ -5,6 +5,7 @@ import {
   approvalVoteRequestSchema,
 } from "@gestiaph/contracts/governance";
 import { hasCouncilShellAccess, Role } from "../../auth/roles.ts";
+import { clientIp } from "../../tenant/audit.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { DomainError, VOTE_CHOICES } from "../approvals-signature/domain.ts";
@@ -183,10 +184,11 @@ export async function handleVoteApproval(
     );
   }
 
-  // PII: only the SHA-256 of the client IP is stored, never the address.
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const clientIp = forwarded || request.headers.get("x-real-ip")?.trim() || "";
-  const ipHash = clientIp ? createHash("sha256").update(clientIp).digest("hex") : null;
+  // PII: only the SHA-256 of the client IP is stored, never the address. clientIp reads X-Real-IP, which the
+  // reverse proxy overwrites with $remote_addr; X-Forwarded-For is appended to, so its first entry is
+  // client-controlled and is not evidence (apps/api/src/tenant/audit.ts).
+  const ip = clientIp(request);
+  const ipHash = ip ? createHash("sha256").update(ip).digest("hex") : null;
 
   let updated: ApprovalRecord | null;
   try {

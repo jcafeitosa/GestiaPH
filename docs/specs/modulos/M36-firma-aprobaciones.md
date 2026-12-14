@@ -110,7 +110,7 @@ Regras de negócio:
 ## 5. Modelo de dados
 
 Implementado (Postgres, migration 0126):
-- `approval` é a tabela de fluxo (`approval_flow` da spec) sob o nome histórico: M23/M26/M51/M53 e funções do portal de fornecedores a referenciam, então renomeá-la reescreveria SQL já entregue. Colunas do fluxo: `mode`, `signature_order` (`order` é palavra reservada), `quorum_rule jsonb`, `currency_code`, `created_by`, `decided_at`, além de `subject_type`/`subject_id`.
+- `approval` é a tabela de fluxo (`approval_flow` da spec) sob o nome histórico: M16/M51 (documentos), M23 (patrimônio), M26 (seguros) e M53 (fraude) a consultam no código entregue, e as tabelas de consumo por ato (`document_approval_use`, `asset_decommission_approval_use`, `insurance_approval_use`, `fraud_council_consumption`, `approval_consumption`) guardam `approval_id`; renomeá-la exigiria mudar todos esses módulos sem ganho funcional. Decisão registrada na emenda de 2026-12-14 do [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md). Colunas do fluxo: `mode`, `signature_order` (`order` é palavra reservada), `quorum_rule jsonb`, `currency_code`, `created_by`, `decided_at`, além de `subject_type`/`subject_id`.
 - `approval_vote`: `vote` (`approve|reject|abstain`), `person_id uuid` (quando o id de sessão é uuid) e `ip_hash char(64)` (SHA-256 do IP, nunca o IP), unique por votante e unique parcial por `person_id`.
 - `approval_record`: decisão do fluxo, uma por aprovação (`pending|approved|rejected`, `decided_at`).
 - `approval_request`: exceção de agente (RN-8), entidade separada do voto humano (`owner_person_id`, `subject_type/id`, `mode`, `signature_order`, `reason`, `due_at`, `status`).
@@ -160,7 +160,7 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
-| `approval.voted` | M36 | M36 (fluxo), M37 (uso) | `approval_flow_id`, `person_id`, `vote` | outbox |
+| `governance.approval.voted.v1` | M36 | M36 (fluxo), M37 (uso) | `approval_id`, `voter`, `vote`, `new_status`; nome anterior `approval.voted` (inválido no padrão de 3 segmentos do event store) | outbox |
 | `governance.approval.completed.v1` | M36 | M32, M45, M51, M39, M53 | `approval_flow_id`, `module_ref`, `decision` (approved ou rejected; sem nomes de votantes); nome anterior `approval.completed` | outbox |
 | `sign.envelope.created` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
 | `sign.envelope.completed` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |

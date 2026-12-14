@@ -1,7 +1,9 @@
 -- M36 core: the approval flow keeps its mode/order/quorum rule, votes keep their choice, the decision gets its
 -- own record, and ApprovalRequest (RN-8) gets a table (#536, #538, #539, #546, #549).
--- `approval` is the spec's `approval_flow` under its historical name: M23/M26/M51/M53 and the vendor-portal
--- functions reference it, so renaming it would rewrite shipped SQL. The flow metadata is added here instead.
+-- `approval` is the spec's `approval_flow` under its historical name: M16/M51 (documents), M23 (patrimonio),
+-- M26 (insurance), M53 (fraud) and M36 query it, and the per-act consumption tables store `approval_id`, so renaming
+-- it would touch all those modules without functional gain (ADR-005 amendment, 2026-12-14). The vendor portal uses
+-- its own `bid_opening_approvals` and is not affected. The flow metadata is added here instead.
 -- `approval_record` is new (the decision), `approval_request` is new (agent exception, separate from the vote).
 -- Every new table: coproperty_id, ENABLE + FORCE RLS, policy <table>_tenant_isolation TO gestiaph_app (rule C),
 -- minimum GRANTs to gestiaph_app.

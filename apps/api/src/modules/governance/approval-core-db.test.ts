@@ -2,6 +2,7 @@
 // reject/abstain paths (F-04), approval_request persistence (F-11), audit + valid event types (F-13),
 // and the approval_record/vote columns (F-14). Needs TEST_DATABASE_URL (migrations applied).
 import { beforeEach, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { auditLog, approval, approvalRecord, approvalRequest, approvalVote, eventStore } from "../../db/schema.ts";
@@ -156,15 +157,33 @@ describe.skipIf(!DB_TESTS)("M36 core (HTTP + Postgres)", () => {
     const { body } = await create();
     const id = body.approval?.id ?? "";
     const res = await app.handle(
-      req("POST", `/v1/governance/approvals/${id}/vote`, { vote: "approve" }, { "x-forwarded-for": "203.0.113.7, 10.0.0.1" }),
+      req(
+        "POST",
+        `/v1/governance/approvals/${id}/vote`,
+        { vote: "approve" },
+        // X-Forwarded-For is appended to by the proxy, so its first entry is client-controlled: only X-Real-IP is evidence.
+        { "x-forwarded-for": "203.0.113.7, 10.0.0.1", "x-real-ip": "198.51.100.9" },
+      ),
     );
     expect(res.status).toBe(200);
     const [row] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
       tx.select({ ipHash: approvalVote.ipHash, vote: approvalVote.vote }).from(approvalVote).where(eq(approvalVote.approvalId, id)),
     );
     expect(row?.vote).toBe("approve");
-    expect(row?.ipHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(row?.ipHash).not.toContain("203.0.113.7");
+    expect(row?.ipHash).toBe(createHash("sha256").update("198.51.100.9").digest("hex"));
+    expect(row?.ipHash).not.toBe(createHash("sha256").update("203.0.113.7").digest("hex"));
+    expect(row?.ipHash).not.toContain("198.51.100.9");
+  });
+
+  test("F-14: person_id is persisted when the session id is a uuid", async () => {
+    const { body } = await create();
+    const id = body.approval?.id ?? "";
+    const person = "8f14e45f-ceea-467f-a0b7-0e6e2f7a2f3d";
+    await castApprovalVote(ctx(person), id, "approve");
+    const [row] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx.select({ personId: approvalVote.personId }).from(approvalVote).where(eq(approvalVote.approvalId, id)),
+    );
+    expect(row?.personId).toBe(person);
   });
 
   test("F-13: events follow the event-store pattern and the vote no longer 500s", async () => {
@@ -252,7 +271,34 @@ describe.skipIf(!DB_TESTS)("M36 core (HTTP + Postgres)", () => {
     const inB = await withTenantContext(ctx(DEV_USER_GAMMA, DEV_COPROPERTY_B), async (tx) => ({
       requests: await tx.select({ id: approvalRequest.id }).from(approvalRequest),
       records: await tx.select({ id: approvalRecord.id }).from(approvalRecord),
+      // A write from B matches nothing: the policy filters A's rows out before the UPDATE can touch them.
+      updatedRequests: await tx
+        .update(approvalRequest)
+        .set({ reason: "written from B" })
+        .where(eq(approvalRequest.id, "ar-rls-1"))
+        .returning({ id: approvalRequest.id }),
+      updatedRecords: await tx
+        .update(approvalRecord)
+        .set({ status: "approved", decidedAt: new Date() })
+        .where(eq(approvalRecord.approvalId, approvalId))
+        .returning({ id: approvalRecord.id }),
     }));
-    expect(inB).toEqual({ requests: [], records: [] });
+    expect(inB).toEqual({ requests: [], records: [], updatedRequests: [], updatedRecords: [] });
+    // An INSERT that claims A's coproperty_id is refused by the WITH CHECK of the policy.
+    const rejected = await withTenantContext(ctx(DEV_USER_GAMMA, DEV_COPROPERTY_B), (tx) =>
+      tx.insert(approvalRequest).values({
+        id: "ar-rls-from-b",
+        copropertyId: DEV_COPROPERTY_A,
+        ownerPersonId: "person-b",
+        subjectType: "payment_intent",
+        subjectId: "pay-b",
+      }),
+    ).then(
+      () => null,
+      (err: unknown) => err as { message?: string; cause?: { message?: string } },
+    );
+    expect(rejected).not.toBeNull();
+    // Drizzle wraps the driver error: the policy message lives on the cause.
+    expect(`${rejected?.message ?? ""} ${rejected?.cause?.message ?? ""}`).toMatch(/row-level security/);
   });
 });

@@ -961,9 +961,10 @@ export const auditLogHead = pgTable(
   ],
 ).enableRLS();
 
-// M36 approval flow (spec §5 `approval_flow`). The physical name stays `approval`: M23/M26/M51/M53 and the
-// vendor-portal functions reference it, so a rename would rewrite shipped SQL. It carries the flow metadata
-// (mode, order, quorum rule) now; `approval_record` holds the decision and `approval_vote` the votes.
+// M36 approval flow (spec §5 `approval_flow`). The physical name stays `approval`: M16/M51 (documents), M23, M26, M53
+// and M36 query it, and the per-act consumption tables store `approval_id`, so a rename would touch all those modules
+// without functional gain (ADR-005 amendment, 2026-12-14; the vendor portal's `bid_opening_approvals` is unaffected).
+// It carries the flow metadata (mode, order, quorum rule) now; `approval_record` holds the decision and `approval_vote` the votes.
 // votes_cast is not stored: it is the count of approval_vote rows, so the counter and the votes cannot disagree.
 // Ids keep the fixture format (`appr-001`) and are unique per coproperty (same as the operations tables).
 // No FK on coproperty_id: the dev tenant store is the source of truth for copropertyId in dev auth.
