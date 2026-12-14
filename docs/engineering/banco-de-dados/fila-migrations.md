@@ -1,6 +1,6 @@
 ---
-journal_head: 0139
-proximo_slot: 0140
+journal_head: 0140
+proximo_slot: 0141
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -55,6 +55,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0137 | este PR (#555, #556, #557) | ADR-036 B' fatia: função `app_enter_tenant_scope(text, uuid)` que deriva a identidade do tenant do token opaco de sessão | **no turno** (renumerado de 0135 após #866/#869 mergearem; regra C: nenhuma policy nova; função `SECURITY DEFINER` do dono com `search_path` fixado, `EXECUTE` só para `gestiaph_api`/`gestiaph_app`; sem mudança em `schema.ts`; snapshot 0137 = cópia do 0136 com `prevId` do 0136 da main, função fora do `schema.ts`) | revogação de `set_config` do `gestiaph_app` segue como etapa de go-live |
 | 0138 | este PR (#395/#400/#402) | M10 fatia M10-1 (`assembly`, `assembly_item`, `assembly_vote` com unique por unidade) + M60 nota de crédito parcial (remove UNIQUE `invoice_id`, trigger soma ≤ total) | **no turno** (renumerado de 0135 após #866/#869/#871 mergearem; regra C: 3 policies TO `gestiaph_app`, RLS ENABLE+FORCE, PK/FK compostas por `coproperty_id`, grants mínimos; voto append-only; `platform_credit_note` é tabela de plataforma fora do `schema.ts`; snapshot 0138 gerado do schema.ts com `prevId` do 0137 da main) | ordem de aplicação D-1 segue `pendente contador` na parte legal |
 | 0139 | este PR (#543/#544/#545) | M36/M53: `approval_module_ref_check` ganha `M53` (voto do consejo sobre retenção de fraude, RN-12) | **no turno** (renumerado de 0139 após o #395/#400/#402 mergear; sem policy nova — regra C: `approval_tenant_isolation` TO `gestiaph_app` já cobre as linhas M53; snapshot 0139 regenerado via drizzle-kit a partir do 0138 da main, SQL só o CHECK) | — |
+| 0140 | este PR (#297) | M60 ledger FE da plataforma: `platform_fiscal_document` (factura/nota_credito do emissor plataforma, estados pendente→a_emitir→registrada, guard de transições) + `platform_client_account.tax_id_type/tax_id/legal_name` | **no turno** (renumerado de 0139 após #874 mergear; regra C: 3 policies TO `gestiaph_app` por grants de plataforma, ENABLE+FORCE, grants mínimos com UPDATE por coluna, uniques parciais factura/nota; tabelas de plataforma fora do `schema.ts`; snapshot 0140 = cópia do 0139 da main com prevId encadeado) | NIT/resolução/habilitação DIAN e documento fiscal do cliente no onboarding seguem externos (`pendente_configuracao`) |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
