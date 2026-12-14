@@ -159,10 +159,6 @@ import { providerForAgent, providerLabel } from "./thread-items";
 import { UsageReadGate } from "./usage-read-gate";
 import { checkAgentFolders, workspaceExcludedFolders, workspaceWritableRoots } from "./workspace-sandbox";
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 const logger = createGestiaPHLogger("provider-runtime");
 const stderrLogger = createGestiaPHLogger("provider-stderr");
 
@@ -4827,7 +4823,7 @@ export class ProviderRuntime implements ProviderPort {
     const configs = this.#credentials.mcpServers();
     const builtIn = (id: string) => id === COMPUTER_USE_MCP_SERVER_ID || id === GITHUB_CONNECTOR_MCP_SERVER_ID;
     const bounded = (text: string, before: string, after: string) =>
-      new RegExp(`${before}${escapeRegExp(text)}${after}`, "u").test(message);
+      new RegExp(`${before}${RegExp.escape(text)}${after}`, "u").test(message);
     const byHost = configs
       .flatMap((config) => {
         const url = config.transport === "http" ? URL.parse(config.url) : null;
