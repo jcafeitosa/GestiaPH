@@ -491,6 +491,33 @@ const INTRANET_READ_ROLES = [
 ] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
 
+const accountStatementResponseSchema = z.object({
+  unit_id: z.string(),
+  as_of: z.string(),
+  balance_minor: z.string(),
+  aging_status: z.string(),
+  interest_status: z.enum(["applied", "sin_regla_certificada"]),
+  charges: z.array(z.object({
+    id: z.string(),
+    period: z.string(),
+    concept: z.string(),
+    fund_kind: z.string(),
+    due_date: z.string(),
+    status: z.string(),
+    amount_minor: z.string(),
+    paid_minor: z.string(),
+    outstanding_minor: z.string(),
+    accrued_interest_minor: z.string(),
+  })),
+  allocations: z.array(z.object({
+    id: z.string(),
+    charge_id: z.string(),
+    amount_minor: z.string(),
+    kind: z.string(),
+    created_at: z.string(),
+  })),
+});
+
 /** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
 const VENDOR_TOKEN_PARAM = {
   name: "X-Vendor-Token",
@@ -2576,6 +2603,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_FINANCE, Role.PLATFORM_OPERATOR],
     query: mrrQuerySchema,
     response: mrrResponseSchema,
+  },
+
+  "GET /v1/billing/my-account": {
+    access: "tenant",
+    tag: "platform-finance",
+    summary: "Read resident account statement per unit",
+    roles: [Role.RESIDENTE, Role.ADMIN_PH, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    response: accountStatementResponseSchema,
   },
 
   // Platform: clients

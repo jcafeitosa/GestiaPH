@@ -8,12 +8,16 @@
 import { and, eq } from "drizzle-orm";
 import { ownerTx } from "../../../tenant/owner-write.ts";
 import {
+	billingCharges,
 	coefficientValues,
 	coefficientVersions,
 	oncallContact,
 	oncallContactAudit,
+	paymentAllocations,
 	paymentIntents,
+	paymentSettlements,
 } from "../../schema.ts";
+import { paymentReference } from "../../../payments/reference.ts";
 import { CO_A, CO_B, CO_C } from "../context.ts";
 import type { DemoUserKey, DemoUsers } from "./users.ts";
 
@@ -104,22 +108,80 @@ export async function seedCarteraPorteria(users: DemoUsers): Promise<void> {
 					{
 						id: stableUuid("12100002", c * 100 + 1),
 						copropertyId,
-						reference: `DEMO-CUOTA-2026-11-101-${c + 1}`,
-						amountInCents: 45_000_000n,
+						reference: paymentReference(copropertyId, "DEMO0001"),
+						amountMinor: 45_000_000n,
 						currency: "COP",
 						status: "approved",
+						unitId: unitId(c, 0),
 						createdByUserId: users[PAYER[c] ?? "copropietarioA"],
 					},
 					{
 						id: stableUuid("12100002", c * 100 + 2),
 						copropertyId,
-						reference: `DEMO-CUOTA-2026-12-101-${c + 1}`,
-						amountInCents: 45_000_000n,
+						reference: paymentReference(copropertyId, "DEMO0002"),
+						amountMinor: 45_000_000n,
 						currency: "COP",
 						status: "pending",
+						unitId: unitId(c, 0),
 						createdByUserId: users[PAYER[c] ?? "copropietarioA"],
 					},
 				])
+				.onConflictDoNothing();
+			// One settled November charge (with its settlement and allocation) and one open December
+			// charge, so Mi cuenta has a real statement to show.
+			await tx
+				.insert(billingCharges)
+				.values([
+					{
+						id: stableUuid("12100005", c * 100 + 1),
+						copropertyId,
+						countryCode: "CO",
+						unitId: unitId(c, 0),
+						period: "2026-11-01",
+						concept: "Cuota de administración",
+						amountMinor: 45_000_000n,
+						fundKind: "operativo",
+						dueDate: "2026-11-15",
+						status: "settled",
+						createdBy: users[ADMIN[c] ?? "adminA"],
+					},
+					{
+						id: stableUuid("12100005", c * 100 + 2),
+						copropertyId,
+						countryCode: "CO",
+						unitId: unitId(c, 0),
+						period: "2026-12-01",
+						concept: "Cuota de administración",
+						amountMinor: 45_000_000n,
+						fundKind: "operativo",
+						dueDate: "2026-12-15",
+						status: "open",
+						createdBy: users[ADMIN[c] ?? "adminA"],
+					},
+				])
+				.onConflictDoNothing();
+			await tx
+				.insert(paymentSettlements)
+				.values({
+					id: stableUuid("12100006", c * 100 + 1),
+					copropertyId,
+					paymentIntentId: stableUuid("12100002", c * 100 + 1),
+					wompiTransactionId: `DEMO-WOMPI-${c + 1}-202611`,
+					amountMinor: 45_000_000n,
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(paymentAllocations)
+				.values({
+					id: stableUuid("12100007", c * 100 + 1),
+					copropertyId,
+					settlementId: stableUuid("12100006", c * 100 + 1),
+					chargeId: stableUuid("12100005", c * 100 + 1),
+					fundKind: "operativo",
+					capitalAmountMinor: 45_000_000n,
+					amountMinor: 45_000_000n,
+					createdBy: "seed",
+				})
 				.onConflictDoNothing();
 			await tx
 				.insert(oncallContact)

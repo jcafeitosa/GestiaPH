@@ -53,6 +53,31 @@ En producción multi-conjunto, las llaves por **copropiedad** vivirán en BD (`c
 - Estados finales: `APPROVED`, `DECLINED`, `VOIDED`, `ERROR` → actualizar `PaymentIntent` y cartera (cuando exista módulo cartera).
 - **Idempotencia:** mismo `transaction.id` no debe aplicar pago dos veces.
 
+## Cuenta Wompi de GestiaPH y split (SaaS, marketplace, ads)
+
+La mensualidad SaaS (M60), la comisión de marketplace (M27/M29) y los ads (M30) son
+ingresos de **GestiaPH**, no de la copropiedad. Por eso se cobran en la cuenta Wompi
+de GestiaPH, **separada** de la cuenta de cada copropiedad (decisión del CEO,
+2026-12-10, ítem 4; D22/D23). La regla de separación es verificable en
+`assertSeparatePlatformMerchantAccount` y el split se planea en
+`apps/api/src/modules/pagos/domain/platform-split.ts`, solo en sandbox hasta que
+exista el contrato firmado.
+
+Dependencias externas (no se inventan en código):
+
+| Dependencia | Dueño | Estado |
+| --- | --- | --- |
+| NIT propio de GestiaPH y RUT | CFO/CEO | pendiente de confirmar |
+| Cuenta Wompi de GestiaPH (comercio propio, sandbox y producción) | CEO | pendiente |
+| Resolución DIAN de numeración del emisor plataforma | CFO/contador | pendiente |
+| Habilitación DIAN y set de pruebas (2 facturas, 1 nota débito, 1 nota crédito) | CFO/contador | pendiente |
+| IVA, ReteIVA y ReteFuente de la factura SaaS | contador | pendiente |
+| Split productivo habilitado por Wompi | CFO | bloqueado hasta contrato |
+
+La factura electrónica de `platform_invoice` se prepara con el mismo puerto fiscal
+de M13 (`platformInvoiceToPreInvoice` en `apps/api/src/modules/platform/billing-fiscal.ts`),
+con el NIT de plataforma como emisor; nunca con el NIT de la copropiedad.
+
 ## Métodos de pago Wompi relevantes
 
 | `payment_method.type` | UI residente |
@@ -76,6 +101,9 @@ Lista vigente en documentación Wompi; no hardcodear en UI sin consultar `paymen
 | --- | --- |
 | `apps/api/src/wompi/` | Cliente HTTP, integridad, verificación eventos |
 | `apps/api/src/payments/` | Rutas HTTP GestiaPH |
+| `apps/api/src/modules/pagos/domain/split.ts` | Planificador puro del split Wompi (sandbox) |
+| `apps/api/src/modules/pagos/domain/platform-split.ts` | Split de ingresos propios de GestiaPH + separación de cuenta |
+| `apps/api/src/modules/platform/billing-fiscal.ts` | Puente `platform_invoice` → pre-factura FE del emisor plataforma |
 
 ## Referencias oficiales
 

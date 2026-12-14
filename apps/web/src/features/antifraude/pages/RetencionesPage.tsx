@@ -45,7 +45,7 @@ function HoldCard({ hold, caps }: { hold: FraudHold; caps: ReturnType<typeof fra
     },
     onError: (err) => setError(errorMessage(err)),
   });
-  const amount = formatCop(hold.assessment.amount_cop);
+  const amount = formatCop(hold.assessment.amount_minor);
   const rules = holdingRules(hold);
   return (
     <Card>

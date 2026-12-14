@@ -20,7 +20,7 @@ const at = (iso: string) => new Date(iso);
 /** A plain, low-risk act at 10:00 in Bogota (15:00Z): every rule should allow it. */
 const clean: ActFacts = {
 	actType: "payment.outgoing",
-	amountCop: 100_000,
+	amountMinor: 100_000,
 	payeeAccountRegistered: true,
 	actorIsPrivileged: false,
 	deviceKnown: true,
@@ -199,39 +199,39 @@ describe("FR-03 and FR-04 privileged actor on a new device or IP", () => {
 });
 
 describe("FR-05 value above the threshold of the act type", () => {
-	const limit = FRAUD_RULE_CONFIG.valueThresholdCop[
+	const limit = FRAUD_RULE_CONFIG.valueThresholdMinor[
 		"payment.outgoing"
 	] as number;
 
 	test("a value equal to the threshold passes (strictly above holds)", () => {
-		expect(codeOutcome({ ...clean, amountCop: limit }, "FR-05")).toBe("allow");
+		expect(codeOutcome({ ...clean, amountMinor: limit }, "FR-05")).toBe("allow");
 	});
 
 	test("one peso above the threshold holds", () => {
-		expect(codeOutcome({ ...clean, amountCop: limit + 1 }, "FR-05")).toBe(
+		expect(codeOutcome({ ...clean, amountMinor: limit + 1 }, "FR-05")).toBe(
 			"hold",
 		);
 	});
 
 	test("one peso below the threshold passes", () => {
-		expect(codeOutcome({ ...clean, amountCop: limit - 1 }, "FR-05")).toBe(
+		expect(codeOutcome({ ...clean, amountMinor: limit - 1 }, "FR-05")).toBe(
 			"allow",
 		);
 	});
 
 	test("the threshold depends on the act type", () => {
-		const reversal = FRAUD_RULE_CONFIG.valueThresholdCop[
+		const reversal = FRAUD_RULE_CONFIG.valueThresholdMinor[
 			"payment.reversal"
 		] as number;
 		expect(
 			codeOutcome(
-				{ ...clean, actType: "payment.reversal", amountCop: reversal + 1 },
+				{ ...clean, actType: "payment.reversal", amountMinor: reversal + 1 },
 				"FR-05",
 			),
 		).toBe("hold");
 		expect(
 			codeOutcome(
-				{ ...clean, actType: "payment.reversal", amountCop: reversal },
+				{ ...clean, actType: "payment.reversal", amountMinor: reversal },
 				"FR-05",
 			),
 		).toBe("allow");
@@ -243,7 +243,7 @@ describe("FR-05 value above the threshold of the act type", () => {
 				{
 					...clean,
 					actType: "membership.role_changed",
-					amountCop: 999_999_999,
+					amountMinor: 999_999_999,
 				},
 				"FR-05",
 			),
@@ -251,7 +251,7 @@ describe("FR-05 value above the threshold of the act type", () => {
 	});
 
 	test("a threshold act without an amount holds (fail-closed)", () => {
-		expect(codeOutcome({ ...clean, amountCop: null }, "FR-05")).toBe("hold");
+		expect(codeOutcome({ ...clean, amountMinor: null }, "FR-05")).toBe("hold");
 	});
 });
 
@@ -365,7 +365,7 @@ describe("features for the AI port (numbers and enum words only)", () => {
 			deviceKnown: null,
 			ipKnown: false,
 			payeeAccountRegistered: null,
-			amountCop: 9_000_000,
+			amountMinor: 900_000_000,
 		};
 		const features = featuresFor(facts, evaluateRules(facts));
 		expect(() => assertNoFreeText(features)).not.toThrow();
@@ -396,7 +396,7 @@ describe("features for the AI port (numbers and enum words only)", () => {
 		expect(facts.actorIsPrivileged).toBe(true);
 		expect(facts.deviceKnown).toBeNull();
 		expect(facts.payeeAccountRegistered).toBeNull();
-		expect(facts.amountCop).toBeNull();
+		expect(facts.amountMinor).toBeNull();
 		expect(facts.minutesSincePayeeChange).toBe(30);
 	});
 

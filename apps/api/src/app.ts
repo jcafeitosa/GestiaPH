@@ -24,6 +24,7 @@ import {
   handleWompiMerchantConfig,
   handleWompiWebhook,
 } from "./payments/wompi-routes.ts";
+import { settleWompiTransaction } from "./payments/settlement.ts";
 import {
   handleDevAuthStatus,
   handleListMemberships,
@@ -51,6 +52,7 @@ import {
   handleVoteApproval,
 } from "./modules/governance/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
+import { handleMyAccount, handleUnitStatement } from "./modules/cartera/handlers.ts";
 import {
   handleDeliverParcel,
   handleListParcelsByUnit,
@@ -1131,7 +1133,13 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
     .post("/v1/livekit/webhook", async ({ request }) => handleLiveKitWebhook(request, loadLiveKitConfig()))
     .post("/v1/webhooks/wompi", async ({ request }) =>
-      handleWompiWebhook(request, wompiConfig),
+      handleWompiWebhook(request, wompiConfig, undefined, { settle: settleWompiTransaction }),
+    )
+    .get("/v1/billing/my-account", async ({ request }) =>
+      runInRequestTx(() => handleMyAccount(request)),
+    )
+    .get("/v1/billing/units/:unitId/statement", async ({ request, params }) =>
+      runInRequestTx(() => handleUnitStatement(request, params.unitId)),
     )
     .get("/.well-known/oauth-protected-resource/mcp", ({ request }) =>
       handleProtectedResourceMetadata(request),

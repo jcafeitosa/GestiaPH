@@ -3,11 +3,12 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
-import { paymentIntents } from "../db/schema.ts";
+import { paymentIntents, units } from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../tenant/dev-store.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import type { TenantScope } from "../tenant/rls.ts";
 import { findPaymentIntent, insertPaymentIntent } from "./intents.ts";
+import { paymentReference } from "./reference.ts";
 import { withTenantContext } from "../tenant/rls.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -38,7 +39,7 @@ describe.skipIf(!DB_TESTS)("payment intents: tenant isolation (migration 0100)",
 			tx.insert(paymentIntents).values({
 				copropertyId: CO_A,
 				reference: "iso-ref-A",
-				amountInCents: 150000n,
+				amountMinor: 150000n,
 				createdByUserId: DEV_USER_ALPHA,
 			}).onConflictDoNothing(),
 		);
@@ -46,7 +47,7 @@ describe.skipIf(!DB_TESTS)("payment intents: tenant isolation (migration 0100)",
 			tx.insert(paymentIntents).values({
 				copropertyId: CO_B,
 				reference: "iso-ref-B",
-				amountInCents: 90000n,
+				amountMinor: 90000n,
 				createdByUserId: DEV_USER_ALPHA,
 			}).onConflictDoNothing(),
 		);
@@ -54,7 +55,7 @@ describe.skipIf(!DB_TESTS)("payment intents: tenant isolation (migration 0100)",
 
 	test("tenant A reads its own intent", async () => {
 		const row = await findPaymentIntent(scopeA, "iso-ref-A");
-		expect(row?.amountInCents).toBe(150000n);
+		expect(row?.amountMinor).toBe(150000n);
 	});
 
 	test("tenant A cannot read tenant B's intent (null, like a missing one)", async () => {
@@ -68,7 +69,7 @@ describe.skipIf(!DB_TESTS)("payment intents: tenant isolation (migration 0100)",
 				tx.insert(paymentIntents).values({
 					copropertyId: CO_B,
 					reference: forgedRef,
-					amountInCents: 1n,
+					amountMinor: 1n,
 					createdByUserId: DEV_USER_ALPHA,
 				}),
 			),
@@ -77,9 +78,20 @@ describe.skipIf(!DB_TESTS)("payment intents: tenant isolation (migration 0100)",
 	});
 
 	test("insertPaymentIntent writes only under the caller's coproperty", async () => {
-		const reference = `own-A-${crypto.randomUUID()}`;
-		await insertPaymentIntent(scopeA, { reference, amountInCents: 5000n });
-		expect((await findPaymentIntent(scopeA, reference))?.amountInCents).toBe(5000n);
+		const unitA = crypto.randomUUID();
+		await ownerTx(CO_A, (tx) =>
+			tx.insert(units).values({
+				id: unitA,
+				copropertyId: CO_A,
+				countryCode: "CO",
+				unitCode: `A-${unitA.slice(0, 8)}`,
+				unitType: "apartamento",
+				kindCode: "apartamento",
+			}).onConflictDoNothing(),
+		);
+		const reference = paymentReference(CO_A, "TEST0001");
+		await insertPaymentIntent(scopeA, { unitId: unitA, amountMinor: 5000n, reference });
+		expect((await findPaymentIntent(scopeA, reference))?.amountMinor).toBe(5000n);
 		expect(await findPaymentIntent(scopeB, reference)).toBeNull();
 	});
 });

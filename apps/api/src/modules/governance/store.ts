@@ -24,7 +24,7 @@ export type ApprovalRecord = {
   id: string;
   copropertyId: string;
   title: string;
-  amountCop: number | null;
+  amountMinor: number | null;
   quorum: ApprovalQuorum;
   votes_required: number;
   votes_cast: number;
@@ -58,7 +58,7 @@ function toRecord(row: ApprovalRow, votesCast: number): ApprovalRecord {
     id: row.id,
     copropertyId: row.copropertyId,
     title: row.title,
-    amountCop: row.amountCop,
+    amountMinor: row.amountMinor,
     quorum: row.quorum as ApprovalQuorum,
     votes_required: row.votesRequired,
     votes_cast: votesCast,
@@ -129,7 +129,7 @@ export async function createApproval(
   input: {
     id: string;
     title: string;
-    amountCop: number | null;
+    amountMinor: number | null;
     quorum: ApprovalQuorum;
     votesRequired: number;
     moduleRef: "M36" | "M32" | "M10";
@@ -154,7 +154,7 @@ export async function createApproval(
           id: input.id,
           copropertyId: ctx.copropertyId,
           title: input.title,
-          amountCop: input.amountCop,
+          amountMinor: input.amountMinor,
           quorum: input.quorum,
           votesRequired: input.votesRequired,
           status: "pending",
@@ -325,8 +325,8 @@ export async function seedApprovalFixtures(tx: DbTx, copropertyId: string): Prom
   await tx
     .insert(approval)
     .values([
-      { id: "appr-001", copropertyId, title: "Pago vigilancia Noviembre 2025", amountCop: 18_500_000, quorum: "double", votesRequired: 2, moduleRef: "M36", mode: "DUAL", signatureOrder: "sequential" },
-      { id: "appr-002", copropertyId, title: "Aprobación rendición Q3 2025", amountCop: null, quorum: "plenary", votesRequired: 5, moduleRef: "M32", mode: "BOARD_ALL", signatureOrder: "parallel" },
+      { id: "appr-001", copropertyId, title: "Pago vigilancia Noviembre 2025", amountMinor: 18_500_000, quorum: "double", votesRequired: 2, moduleRef: "M36", mode: "DUAL", signatureOrder: "sequential" },
+      { id: "appr-002", copropertyId, title: "Aprobación rendición Q3 2025", amountMinor: null, quorum: "plenary", votesRequired: 5, moduleRef: "M32", mode: "BOARD_ALL", signatureOrder: "parallel" },
     ])
     .onConflictDoNothing();
   await tx
