@@ -1,8 +1,8 @@
 // POST /v1/calls/token (ADR-028 §4, M65 §2). Slice 1b: intercom caller side (portería) with a unit check under RLS,
 // and every issuance appended to the event store in the same transaction.
 import { and, eq, sql } from "drizzle-orm";
-import { eventStore, persons, unitMemberships, units } from "../db/schema.ts";
-import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
+import { persons, unitMemberships, units } from "../db/schema.ts";
+import { appendEvents, currentStreamVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { isUuidV4 } from "../tenant/auth-dev.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
@@ -64,14 +64,6 @@ export async function findCallUnit(tx: DbTx, unitId: string): Promise<{ id: stri
     .where(eq(units.id, unitId))
     .limit(1);
   return row ?? null;
-}
-
-async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
 }
 
 export async function handleMintCallToken(request: Request): Promise<Response> {
@@ -177,7 +169,7 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
         copropertyId: ctxOrErr.copropertyId,
         countryCode,
         streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: CALL_TOKEN_ISSUED,

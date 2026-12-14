@@ -4,6 +4,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { AttendanceSource, CreateTimeEntryBody, TimeEntryDto } from "@gestiaph/contracts/attendance";
 import { staffMembers, timeEntries } from "../../db/schema.ts";
+import { copropertyCountryCode } from "../../tenant/country.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import type { tenantErrors } from "../../tenant/errors.ts";
@@ -70,7 +71,7 @@ export function recordTimeEntry(ctx: TenantContext, body: CreateTimeEntryBody): 
         kind: next.value,
         source: body.source,
         deviceId: body.device_id ?? null,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
       })
       .returning();
     if (!row) throw new Error("time entry insert returned no row");

@@ -44,6 +44,8 @@ import { handleUnlockDoor } from "./access/door-unlock-handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
+  handleCreateApproval,
+  handleCreateApprovalRequest,
   handleListApprovals,
   handleRendicionStatus,
   handleVoteApproval,
@@ -373,6 +375,8 @@ const ROUTE_LIST = {
   },
   governance: {
     approvals: "GET /v1/governance/approvals",
+    createApproval: "POST /v1/governance/approvals",
+    approvalRequests: "POST /v1/governance/approval-requests",
     vote: "POST /v1/governance/approvals/:id/vote",
     rendicion: "GET /v1/governance/rendicion-status",
   },
@@ -555,6 +559,12 @@ export function createApp() {
     )
     .get("/v1/governance/approvals", async ({ request }) =>
       handleListApprovals(request),
+    )
+    .post("/v1/governance/approvals", async ({ request }) =>
+      runInRequestTx(() => handleCreateApproval(request)),
+    )
+    .post("/v1/governance/approval-requests", async ({ request }) =>
+      runInRequestTx(() => handleCreateApprovalRequest(request)),
     )
     .post("/v1/governance/approvals/:id/vote", async ({ request, params }) =>
       handleVoteApproval(request, params.id),
