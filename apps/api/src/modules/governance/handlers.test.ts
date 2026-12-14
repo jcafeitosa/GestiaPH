@@ -38,6 +38,7 @@ describe("GET approvals response builder (unit; not an HTTP route test)", () => 
       votes_cast: 1,
       status: "pending" as const,
       module_ref: "M36" as const,
+      mode: "DUAL" as const,
     },
   ];
 

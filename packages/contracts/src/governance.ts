@@ -10,6 +10,7 @@ export const approvalRecordSchema = z.object({
   votes_cast: z.number().int().nonnegative(),
   status: z.enum(["pending", "approved", "rejected"]),
   module_ref: z.enum(["M36", "M32", "M10"]),
+  mode: z.enum(["SINGLE", "DUAL", "TRIPLE", "BOARD_ALL", "BOARD_MAJORITY", "BOARD_QUORUM"]).nullable(),
 });
 
 export const approvalsListSchema = z.object({
@@ -26,4 +27,13 @@ export const rendicionStatusSchema = z.object({
 /** POST /v1/governance/approvals/:id/vote takes no body. The response is the approval after the vote is counted. */
 export const approvalVoteResponseSchema = z.object({
   approval: approvalRecordSchema,
+});
+
+export const approvalCreateResponseSchema = z.object({
+  approval: approvalRecordSchema,
+});
+
+/** Response for POST /v1/governance/approval-requests: 201 { approval_request_id: string } */
+export const approvalRequestCreateResponseSchema = z.object({
+  approval_request_id: z.string().min(1),
 });
