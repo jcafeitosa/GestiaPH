@@ -76,6 +76,7 @@ function CreateForm({ canPublishCrisis }: { canPublishCrisis: boolean }) {
     tower: "",
     unitId: "",
     justification: "",
+    approverId: "",
     canPublishCrisis,
   });
   const [notice, setNotice] = useState<string | null>(null);
@@ -93,11 +94,12 @@ function CreateForm({ canPublishCrisis }: { canPublishCrisis: boolean }) {
         layer: draft.layer,
         audience: draftAudience(draft),
         justification: draft.justification,
+        approverId: draft.approverId,
       }),
     onSuccess: () => {
       setError(null);
       setNotice(t.created);
-      setDraft((d) => ({ ...d, title: "", body: "", justification: "" }));
+      setDraft((d) => ({ ...d, title: "", body: "", justification: "", approverId: "" }));
       void queryClient.invalidateQueries({ queryKey: comunicacionesKeys.announcements(copropertyId) });
     },
     onError: (err) => setError(errorMessage(err)),
@@ -195,6 +197,15 @@ function CreateForm({ canPublishCrisis }: { canPublishCrisis: boolean }) {
                 value={draft.justification}
                 onChange={(e) => set({ justification: e.target.value })}
               />
+              <Label htmlFor="ann-approver">{t.approverLabel}</Label>
+              <Input
+                id="ann-approver"
+                required
+                maxLength={128}
+                value={draft.approverId}
+                onChange={(e) => set({ approverId: e.target.value })}
+              />
+              <p className="text-sm text-muted-foreground">{t.approverHint}</p>
               <p className="text-sm text-muted-foreground">{t.crisisHint}</p>
             </div>
           ) : null}

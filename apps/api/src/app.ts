@@ -813,8 +813,10 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/fraud/holds/:id/release", async ({ request, params }) => handleReleaseHold(request, params.id))
     .post("/v1/fraud/holds/:id/reject", async ({ request, params }) => handleRejectHold(request, params.id))
     // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
-    .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
-    .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
+    // The public routes open no request transaction: the pairing service takes its own connection for the app-role
+    // transaction, and holding one connection in runInRequestTx while taking another starves the pool (M43 pool test).
+    .post("/v1/edge/announce", ({ request }) => handleEdgeAnnounce(request))
+    .get("/v1/edge/announce/status", ({ request }) => handleEdgeAnnounceStatus(request))
     .post("/v1/seguridad/video/pairing/claim", async ({ request }) =>
       runInRequestTx(() => handleClaimEdgePairing(request)),
     )
