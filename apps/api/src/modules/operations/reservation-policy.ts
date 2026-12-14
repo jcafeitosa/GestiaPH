@@ -65,9 +65,42 @@ export function checkActiveLimit(
  * RN-6 (US-5): booking on behalf of the unit holder requires a motivo in es-CO. Since migration
  * 0130 the texto is persisted in reservation.motivo (tenant table) and the created event carries
  * only a hasMotivo flag: no free text in the append-only event store (CTO decision, #313).
- * Retention and legal basis stay provisional (Q-5, legal review pending).
+ *
+ * Legal basis and retention (#868, M7 Q-5): the copropiedad is the data controller and GestiaPH
+ * the processor (privacy policy section 1). Finalidad (Ley 1581 art. 4 b): audit of the on-behalf
+ * act and dispute resolution about the reservation. Minimization (art. 4 c): 500-char cap, only on
+ * on-behalf bookings, never in the event store or in the holder notice. Temporalidad (Decreto 1377
+ * art. 11): the text is kept 12 months from the reservation end (endsAt) and then anonymized by
+ * the purge (migration 0140); the row and the hasMotivo flag stay as the historical record. Bounds
+ * mirror the visitor purge (migration 0124): 30 days to 5 years. Marked
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: no external counsel has reviewed the period;
+ * the number is a product choice, not a legal deadline. A titular suppression request (Ley 1581
+ * arts. 8 e and 15) purges that unit's ended reservations ahead of the calendar (see store.ts).
  */
 export const MAX_MOTIVO_LENGTH = 500;
+
+/** Default retention of the motivo text after the reservation ends. Product choice, see above. */
+export const RESERVATION_MOTIVO_RETENTION_DAYS = 365;
+/** Caller-configurable bounds for the purge; the SQL function enforces the same range. */
+export const RESERVATION_MOTIVO_RETENTION_MIN_DAYS = 30;
+export const RESERVATION_MOTIVO_RETENTION_MAX_DAYS = 5 * 365;
+
+/** Instant from which a motivo of a reservation ending at `endsAt` may be purged. */
+export function motivoRetentionExpiresAt(
+  endsAt: Date,
+  retentionDays: number = RESERVATION_MOTIVO_RETENTION_DAYS,
+): Date {
+  return new Date(endsAt.getTime() + retentionDays * 24 * 60 * 60 * 1000);
+}
+
+/** True when the motivo of a reservation ended at `endsAt` is past retention at `now`. */
+export function isMotivoPastRetention(
+  endsAt: Date,
+  now: Date,
+  retentionDays: number = RESERVATION_MOTIVO_RETENTION_DAYS,
+): boolean {
+  return now.getTime() >= motivoRetentionExpiresAt(endsAt, retentionDays).getTime();
+}
 
 export type MotivoResult =
   | { ok: true; motivo: string }
