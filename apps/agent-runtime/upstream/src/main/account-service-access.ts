@@ -3,7 +3,7 @@ import { sourceText } from "@gestiaph/i18n/source";
 import { app, net } from "electron";
 import { CentralAuthManager, readCentralAuthApiUrl, readMobileConnectApiUrl } from "./central-auth-manager";
 import type { CompanySignInBrowser } from "./company-sign-in-browser";
-import type { GestiaphSessionTransport } from "./gestiaph-session";
+import type { GestiaphSessionTransport } from "./gestiaph-account-session";
 import {
   createSecretStorage,
   SECRET_STORAGE_KEY_FILE,
