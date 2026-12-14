@@ -992,7 +992,8 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "communications",
     summary: "Mark announcement as read (idempotent)",
-    response: announcementDeliveriesResponseSchema,
+    response: noContentSchema,
+    successStatus: 204,
   },
   "GET /v1/communications/announcements/:id/deliveries": {
     access: "tenant",
