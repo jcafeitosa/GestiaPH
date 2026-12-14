@@ -16,6 +16,7 @@ import {
   reconcileMovement,
   requiresApprovalRecord,
   assertSpendingApproval,
+  assertVerifiedSpendingApproval,
   summarizeFundMonth,
   validateReservePolicy,
 } from "./funds.ts";
@@ -612,6 +613,74 @@ describe("spending approval threshold", () => {
       () => assertSpendingApproval({ amount: 5n, threshold: 1n, approvalRecordId: " " }),
       "approval_record_required",
     );
+  });
+
+  test("verified approval above threshold must exist, be approved and match the subject", () => {
+    const base = { amount: 5n, threshold: 1n, approvalRecordId: "a-1", subjectType: "payment_intent", subjectId: "pay-1" };
+    // not found (null or different id)
+    expectRuleError(() => assertVerifiedSpendingApproval({ ...base, verifiedRecord: null }), "approval_record_not_found");
+    expectRuleError(
+      () => assertVerifiedSpendingApproval({ ...base, verifiedRecord: { id: "other", status: "approved", subjectType: "payment_intent", subjectId: "pay-1" } }),
+      "approval_record_not_found",
+    );
+    // not approved
+    expectRuleError(
+      () => assertVerifiedSpendingApproval({ ...base, verifiedRecord: { id: "a-1", status: "pending", subjectType: "payment_intent", subjectId: "pay-1" } }),
+      "approval_record_not_approved",
+    );
+    // subject mismatch
+    expectRuleError(
+      () => assertVerifiedSpendingApproval({ ...base, verifiedRecord: { id: "a-1", status: "approved", subjectType: "payment_intent", subjectId: "pay-2" } }),
+      "approval_record_subject_mismatch",
+    );
+    // happy path
+    expect(() =>
+      assertVerifiedSpendingApproval({ ...base, verifiedRecord: { id: "a-1", status: "approved", subjectType: "payment_intent", subjectId: "pay-1" } }),
+    ).not.toThrow();
+    // below threshold: no approval needed even without a record
+    expect(() => assertVerifiedSpendingApproval({ amount: 1n, threshold: 1n, approvalRecordId: null, verifiedRecord: null, subjectType: "", subjectId: "" })).not.toThrow();
+  });
+
+  test("planOutflow enforces the verified approval when the caller resolved the row", () => {
+    const fund = makeFund();
+    const movements = [inflowMovement("m-1", 500_000n)];
+    const verified = { id: "ap-1", status: "approved", subjectType: "payment_intent", subjectId: "pay-9" };
+    // subject mismatch above threshold -> refused
+    expectRuleError(
+      () =>
+        planOutflow({
+          fund,
+          movements,
+          amount: 200_000n,
+          approvalRecordId: "ap-1",
+          approverRoles: ["presidente", "consejero"],
+          registeredByRole: "tesorero_consejo",
+          postedOn: "2026-11-01",
+          policy: POLICY,
+          allowedFundKinds: ALL_FUND_KINDS,
+          verifiedApprovalRecord: verified,
+          subjectType: "payment_intent",
+          subjectId: "pay-OTHER",
+        }),
+      "approval_record_subject_mismatch",
+    );
+    // matching subject -> accepted
+    expect(() =>
+      planOutflow({
+        fund,
+        movements,
+        amount: 200_000n,
+        approvalRecordId: "ap-1",
+        approverRoles: ["presidente", "consejero"],
+        registeredByRole: "tesorero_consejo",
+        postedOn: "2026-11-01",
+        policy: POLICY,
+        allowedFundKinds: ALL_FUND_KINDS,
+        verifiedApprovalRecord: verified,
+        subjectType: "payment_intent",
+        subjectId: "pay-9",
+      }),
+    ).not.toThrow();
   });
 });
 

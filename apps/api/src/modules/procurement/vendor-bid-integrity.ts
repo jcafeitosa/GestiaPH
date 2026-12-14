@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { bidOpenings, vendorBids } from "../../db/schema.ts";
 import { env } from "../../env.ts";
+import { copropertyCountryCode } from "../../tenant/country.ts";
 import { enterOwnerTenantScope, type DbTx } from "../../tenant/rls.ts";
 import { recordAccessAudit } from "../../tenant/audit.ts";
 import { assertBidCommitment } from "./vendor-bid-commitment.ts";
@@ -73,7 +74,7 @@ export async function verifyOpenedBids(tx: DbTx, copropertyId: string, keyring: 
     await recordAccessAudit(tx, {
       userId: INTEGRITY_AUDIT_USER,
       copropertyId,
-      countryCode: "CO",
+      countryCode: await copropertyCountryCode(tx, copropertyId),
       action: COMMITMENT_DIVERGENCE_ACTION,
       ip: null,
       details: { bid_id: bidId },

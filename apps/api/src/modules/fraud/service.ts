@@ -19,6 +19,7 @@ import {
 	type DecisionSupportPort,
 	unwiredDecisionSupport,
 } from "./ai-port.ts";
+import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import {
 	type CouncilApprovalPort,
 	unwiredCouncilApproval,
@@ -376,6 +377,30 @@ export async function assessAct(
 				payload: { hold_reasons: decision.holdReasons },
 			});
 
+			// RN-12 / US-6: the hold opens a fraud alert event so consumers (M36 council vote, notifications)
+			// learn about it through the outbox, same transaction as the hold row.
+			const alertStreamId = `fraud:alert:${hold.id}`;
+			await appendEvents(tx, {
+				copropertyId: ctx.copropertyId,
+				countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+				streamId: alertStreamId,
+				expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, alertStreamId),
+				events: [
+					{
+						type: "fraud.alert.opened.v1",
+						payload: {
+							assessment_id: assessment.id,
+							hold_id: hold.id,
+							act_type: body.act_type,
+							subject_type: body.subject_type,
+							subject_id: body.subject_id,
+							hold_reasons: decision.holdReasons,
+						},
+						actorUserId: ctx.userId,
+					},
+				],
+			});
+
 			// The vote is opened inside a savepoint: a failing council adapter cannot abort the assessment; the hold stays open.
 			let councilApprovalId: string | null = null;
 			try {
@@ -620,6 +645,27 @@ export async function releaseHold(
 		// unique key (coproperty, approval) refuses a second release of the same approval even if the hold index were absent.
 		// If the status update below matches no row, the throw rolls the consumption back, so the approval stays unconsumed.
 		await consumeCouncilApproval(tx, ctx, now, councilApprovalId, holdId);
+
+		// RN-12 / T-11: the council decision on this hold is published so M36 (and notifiers) see the outcome.
+		const decisionStreamId = `fraud:alert:${holdId}`;
+		await appendEvents(tx, {
+			copropertyId: ctx.copropertyId,
+			countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+			streamId: decisionStreamId,
+			expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, decisionStreamId),
+			events: [
+				{
+					type: "governance.approval.completed.v1",
+					payload: {
+						approval_id: councilApprovalId,
+						status: "approved",
+						subject_type: "fraud_hold",
+						subject_id: holdId,
+					},
+					actorUserId: ctx.userId,
+				},
+			],
+		});
 
 		const updated = await tx
 			.update(fraudHold)

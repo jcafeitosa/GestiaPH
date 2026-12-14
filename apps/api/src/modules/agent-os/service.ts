@@ -34,6 +34,7 @@ import { agentMandates, aiRuns, approvalRequests, killSwitch, killSwitchAudit, t
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { appendEvents, currentStreamVersion, StreamVersionConflictError, type NewEvent } from "../../events/event-store.ts";
 import { tenantErrors } from "../../tenant/errors.ts";
+import { copropertyCountryCode } from "../../tenant/country.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { AGENT_TOKEN_TTL_SECONDS, mintAgentToken } from "./agent-token.ts";
@@ -64,8 +65,6 @@ export const HUMAN_ONLY_TOOL_IDS: ReadonlySet<string> = new Set([
   "pricing.decide",
 ]);
 
-/** Country of every M42 event: the mandate contract is CO only (gaos_agent_mandates.country_code). */
-const EVENT_COUNTRY = "CO";
 const ACTIVE_RUN_STATUSES = ["queued", "running", "awaiting_approval", "paused"] as const;
 const RISKY_CLASSES = ["write", "escalate"] as const;
 
@@ -295,7 +294,7 @@ async function transactStreams<T>(
           const version = await currentStreamVersion(tx, ctx.copropertyId, batch.streamId);
           await appendEvents(tx, {
             copropertyId: ctx.copropertyId,
-            countryCode: EVENT_COUNTRY,
+            countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
             streamId: batch.streamId,
             expectedVersion: version,
             events: batch.events,
@@ -1490,7 +1489,7 @@ export async function engageGlobalKillSwitch(
     const version = await currentStreamVersion(tx, entry.coproperty, batch.streamId);
     await appendEvents(tx, {
       copropertyId: entry.coproperty,
-      countryCode: EVENT_COUNTRY,
+      countryCode: await copropertyCountryCode(tx, entry.coproperty),
       streamId: batch.streamId,
       expectedVersion: version,
       events: batch.events,

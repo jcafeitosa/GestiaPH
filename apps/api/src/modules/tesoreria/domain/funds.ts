@@ -60,7 +60,10 @@ export type FundsRuleCode =
   | "reconciliation_mismatch"
   | "threshold_required"
   | "reserve_below_minimum"
-  | "fund_kind_not_allowed";
+  | "fund_kind_not_allowed"
+  | "approval_record_not_found"
+  | "approval_record_not_approved"
+  | "approval_record_subject_mismatch";
 
 export class FundsRuleError extends Error {
   readonly code: FundsRuleCode;
@@ -314,6 +317,51 @@ export function assertSpendingApproval(input: {
   requireText(input.approvalRecordId, "approval_record_required", "approval record id above threshold");
 }
 
+/**
+ * Verified approval record for the spending rule (M45 RN-9 / issue: the id must exist in this
+ * coproperty, be approved, and match the act's subject). The caller (service/handler layer) reads the
+ * approval row and passes it here; this domain stays pure — no DB access.
+ */
+export type VerifiedApprovalRecord = {
+  id: string;
+  status: string;
+  subjectType: string | null;
+  subjectId: string | null;
+};
+
+/**
+ * Checks a verified approval record against an outflow above the threshold. Throws
+ * approval_record_not_found / approval_record_not_approved / approval_record_subject_mismatch.
+ */
+export function assertVerifiedSpendingApproval(input: {
+  amount: Cents;
+  threshold: Cents;
+  approvalRecordId: string | null;
+  /** The approval row looked up by the caller in the same coproperty, or null. */
+  verifiedRecord: VerifiedApprovalRecord | null;
+  /** Subject of the act this outflow pays (subjectType/subjectId), to match the approval. */
+  subjectType: string;
+  subjectId: string;
+}): void {
+  if (!requiresApprovalRecord(input.amount, input.threshold)) return;
+  const id = requireText(input.approvalRecordId, "approval_record_required", "approval record id above threshold");
+  if (input.verifiedRecord === null || input.verifiedRecord.id !== id) {
+    throw new FundsRuleError("approval_record_not_found", "approval record not found in this coproperty");
+  }
+  if (input.verifiedRecord.status !== "approved") {
+    throw new FundsRuleError("approval_record_not_approved", "approval record is not approved");
+  }
+  if (
+    input.verifiedRecord.subjectType !== input.subjectType ||
+    input.verifiedRecord.subjectId !== input.subjectId
+  ) {
+    throw new FundsRuleError(
+      "approval_record_subject_mismatch",
+      "approval record does not match this act",
+    );
+  }
+}
+
 function assertOpen(fund: Fund): void {
   if (fund.status !== FUND_STATUS.ABIERTO) {
     throw new FundsRuleError("fund_closed", `fund ${fund.id} is closed`);
@@ -486,6 +534,15 @@ export interface OutflowInput {
    * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
    */
   allowedFundKinds: readonly FundKind[];
+  /**
+   * Optional: the approval row resolved by the caller in the same coproperty. When provided, the
+   * spending rule verifies existence, approved status and subject match (M45 RN-9). The single-use
+   * consumption (consumeApproval) still belongs to the service transaction, not here.
+   */
+  verifiedApprovalRecord?: VerifiedApprovalRecord | null;
+  /** Subject of the act this outflow pays, to match the approval (used with verifiedApprovalRecord). */
+  subjectType?: string;
+  subjectId?: string;
 }
 
 /** Withdrawal from a fund: dual approval, no overdraft, threshold rule (RN-5). */
@@ -502,6 +559,18 @@ export function planOutflow(input: OutflowInput): MovementDraft {
     threshold: input.policy.spendingApprovalThreshold,
     approvalRecordId: input.approvalRecordId,
   });
+  // When the caller resolved the approval row (verifiedRecord set), enforce existence/status/subject
+  // at the domain level. Without a resolved record the pure check above still applies.
+  if (input.verifiedApprovalRecord !== undefined) {
+    assertVerifiedSpendingApproval({
+      amount: input.amount,
+      threshold: input.policy.spendingApprovalThreshold,
+      approvalRecordId: input.approvalRecordId,
+      verifiedRecord: input.verifiedApprovalRecord,
+      subjectType: input.subjectType ?? "",
+      subjectId: input.subjectId ?? "",
+    });
+  }
   assertCanDebit(balance, input.amount);
   assertTimelineNeverNegative(input.fund, input.movements, {
     postedOn: input.postedOn,

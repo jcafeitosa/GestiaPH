@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, count, eq, sql } from "drizzle-orm";
-import { coproperties, eventStore } from "../../db/schema.ts";
-import { appendEvents, StreamVersionConflictError } from "../../events/event-store.ts";
+import { coproperties } from "../../db/schema.ts";
+import { appendEvents, currentStreamVersion, StreamVersionConflictError } from "../../events/event-store.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { setTenantScope, type DbTx } from "../../tenant/rls.ts";
 import { runAsPlatformRole } from "./guard.ts";
@@ -99,15 +99,6 @@ async function parseSupportSessionBody(request: Request): Promise<SupportSession
   return { coproperty_id: body.coproperty_id, reason };
 }
 
-/** Current version of a stream in the active tenant context (RLS limits max() to that coproperty). */
-async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
-}
-
 /**
  * POST /v1/platform/support-sessions  { coproperty_id, reason }
  * Starts a support session on one coproperty. The lookup, the tenant scope switch and the
@@ -150,7 +141,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
         copropertyId: target.id,
         countryCode: target.countryCode,
         streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, target.id, streamId),
         events: [
           {
             type: SUPPORT_SESSION_STARTED,

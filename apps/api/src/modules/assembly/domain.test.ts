@@ -4,6 +4,7 @@ import {
   assertAssemblyInput,
   assertConvocationNotice,
   assertNoPriorVote,
+  assertNoPriorVoteByUnit,
   assertUnitNotPresent,
   assertMajorityWithinCap,
   assertVotingOpen,
@@ -111,6 +112,15 @@ describe("M10 presença e votação (RN-5, RN-11, RN-14)", () => {
 
   test("voto duplicado é recusado, nunca sobrescrito (RN-11)", () => {
     expect(codeOf(() => assertNoPriorVote(new Set(["p1"]), "p1"))).toBe("vote_already_recorded");
+  });
+
+  test("voto por unidade: segundo copropietario da mesma unidade é recusado (RF-123)", () => {
+    // Unit u1 already voted (by owner A); owner B of the same unit must be refused.
+    expect(codeOf(() => assertNoPriorVoteByUnit(new Set(["u1"]), "u1"))).toBe("vote_already_recorded");
+    // A different unit may still vote.
+    expect(() => assertNoPriorVoteByUnit(new Set(["u1"]), "u2")).not.toThrow();
+    // Per-person check alone would allow the second owner (p2 not in {p1}) — the per-unit rule closes that.
+    expect(() => assertNoPriorVote(new Set(["p1"]), "p2")).not.toThrow();
   });
 
   test("escolha válida por tipo de votação", () => {
