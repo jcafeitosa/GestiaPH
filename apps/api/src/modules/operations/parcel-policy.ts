@@ -73,7 +73,7 @@ export function canViewPendingQueue(roles: readonly string[]): boolean {
 
 /**
  * Lookup of parcels by unit. Staff see any unit of the coproperty. Residents and copropietarios see only the units the
- * M1 user-to-unit link gives them (`unitsOfUser`, directorio/units-of-user.ts); the handler applies that scope.
+ * M1 user-to-unit link gives them (`unitsOfUser`, directorio/service.ts); the handler applies that scope.
  */
 export function canLookupParcelsByUnit(roles: readonly string[]): boolean {
   return hasAnyRole(roles, [Role.PORTERIA, Role.ADMIN_PH, Role.STAFF, Role.RESIDENTE, Role.COPROPIETARIO]);
