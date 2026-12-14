@@ -335,5 +335,5 @@ Nenhuma meta numérica entra em documento externo nem em apresentação antes de
 
 ## Decisões do CEO que ajustam este plano (2026-12-10, [DECIDIDO-CEO 2026-12-10, revogável])
 
-- **PQRS:** o conteúdo não promete consulta pública de PQRS por radicado. Texto padrão: «consulta con tu cuenta» (a consulta exige login). Vale para páginas pilar, artigos e metadescrições.
+- **PQRS:** o conteúdo não promete consulta pública de PQRS por radicado. Texto padrão: «consulta con su cuenta» (a consulta exige login; tratamiento usted). Vale para páginas pilar, artigos e metadescrições.
 - **Copy interino:** renovado em 2026-12-10 até dictamen ou 2027-06-30 como [RESOLVIDO-PROVISÓRIO] com base em fontes oficiais. Nenhum conteúdo novo vai a produção pública antes do checklist L2 e do fechamento do G-LEGAL-MKT.

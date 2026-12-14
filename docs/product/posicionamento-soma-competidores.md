@@ -298,10 +298,10 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 ## 5. Mensagem de mercado (es-CO)
 
 **Propuesta união:**  
-*Todo lo que esperas de PH Fácil, Vecindapp, Edifia y SIPHO — en una sola plataforma para tu empresa administradora.*
+*Todo lo que se espera de PH Fácil, Vecindapp, Edifia y SIPHO — en una sola plataforma para su empresa administradora.*
 
 **Propuesta moat:**  
-*Además: contabilidad y facturación DIAN integradas, estados NIIF y paquete de asamblea en un clic, pagos con Apple Pay y Google Pay, y control de acceso con los principales fabricantes — conectados por IoT.*
+*Además: contabilidad y facturación DIAN integradas, estados NIIF y paquete de asamblea en un clic, pagos con Apple Pay y Google Pay, y control de acceso con los principales fabricantes — conectados por IoT.* (visión de largo plazo: no prometer hasta cerrar G-FISC y G-LEGAL-MKT; ver las exclusiones de la Capa A en §4.1).
 
 ---
 
