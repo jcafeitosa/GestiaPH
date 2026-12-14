@@ -10,5 +10,4 @@ useDefault = true
 description = "Env templates carry names and empty/example values only"
 paths = [
   '''(^|/)\.env\.example$''',
-  '''^apps/agent-runtime/''',
 ]
