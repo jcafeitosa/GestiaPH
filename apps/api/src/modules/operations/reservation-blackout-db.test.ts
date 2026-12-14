@@ -9,6 +9,7 @@ import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
 import { commonArea, eventStore, reservation, reservationBlackout } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
+import { withTenantContext } from "../../tenant/rls.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -196,6 +197,29 @@ describe.skipIf(!DB_TESTS)("M7 blackout storage and admin routes (RN-7, #568)", 
       expect((await listReservationBlackouts(ctxA, areaB)).some((b) => b.id === blackoutB)).toBe(false);
       expect(await removeReservationBlackout(ctxA, areaB, blackoutB)).toEqual({ ok: false, code: "not_found" });
       expect((await listReservationBlackouts(ctxB, areaB)).map((b) => b.id)).toContain(blackoutB);
+      // RLS itself (the reason reservation_blackout is allow-listed in cross-tenant-rls.test.ts): an
+      // unfiltered read under tenant A sees none of B's rows, a write carrying B's coproperty_id is
+      // refused by WITH CHECK, and a raw delete removes nothing.
+      const rawSeen = await withTenantContext(ctxA, (tx) =>
+        tx.select({ id: reservationBlackout.id }).from(reservationBlackout),
+      );
+      expect(rawSeen.map((r) => r.id)).not.toContain(blackoutB);
+      // Drizzle wraps the Postgres error, so the RLS message lives in cause.
+      const denied = await withTenantContext(ctxA, (tx) =>
+        tx.insert(reservationBlackout).values({
+          copropertyId: DEV_COPROPERTY_B,
+          countryCode: "CO",
+          areaId: areaB,
+          startsAt: bWindow.startsAt,
+          endsAt: bWindow.endsAt,
+        }),
+      ).catch((err: unknown) => err);
+      expect(denied).toBeInstanceOf(Error);
+      expect(String((denied as Error & { cause?: unknown }).cause ?? denied)).toContain("row-level security");
+      const rawDeleted = await withTenantContext(ctxA, (tx) =>
+        tx.delete(reservationBlackout).where(eq(reservationBlackout.id, blackoutB)).returning({ id: reservationBlackout.id }),
+      );
+      expect(rawDeleted).toEqual([]);
     } finally {
       await ownerTx(DEV_COPROPERTY_B, async (tx) => {
         await tx.delete(reservationBlackout).where(eq(reservationBlackout.copropertyId, DEV_COPROPERTY_B));

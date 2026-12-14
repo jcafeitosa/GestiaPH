@@ -1,7 +1,7 @@
 // RN-7 blackout port (US-6 / T-11): the in-memory adapter scopes by coproperty and area,
 // drops expired windows, and feeds checkBlackout exactly the windows the store then enforces.
-// The planned DB adapter replaces this fake once the blackout table exists (SCHEMA-GAP note in
-// reservation-blackouts.ts); these tests pin the port contract, not the storage.
+// The Drizzle adapter (migration 0126) is the production source; these tests pin the port
+// contract of the injectable fake, and reservation-blackout-db.test.ts covers the storage.
 import { describe, expect, test } from "bun:test";
 import { InMemoryReservationBlackouts } from "./reservation-blackouts.ts";
 import { checkBlackout } from "./reservation-policy.ts";
