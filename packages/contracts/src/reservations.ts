@@ -17,6 +17,11 @@ export const reservationSchema = z.object({
   ends_at: z.string(),
   guest_count: z.number().int().nonnegative(),
   status: z.enum(["pending", "confirmed", "rejected", "cancelled"]),
+  // Q-5/#868: present only on the titular-scoped list (GET /v1/reservations/mine), the Ley 1581
+  // art. 8 access right of the unit holder. Null once retention purged the text (migration 0139).
+  motivo: z.string().nullable().optional(),
+  motivo_purged_at: z.string().nullable().optional(),
+  motivo_retention_expires_at: z.string().optional(),
 });
 
 export const commonAreasListSchema = z.object({
@@ -30,6 +35,14 @@ export const reservationsListSchema = z.object({
 /** POST /v1/reservations/:id/approve, reject and cancel: the reservation after the transition. */
 export const reservationActionResponseSchema = z.object({
   reservation: reservationSchema,
+});
+
+/** DELETE /v1/reservations/:id/motivo (Q-5/#868): titular suppression of the on-behalf motivo text. */
+export const reservationMotivoEraseResponseSchema = z.object({
+  erased: z.literal(true),
+  already_purged: z.boolean(),
+  reservation_id: z.string(),
+  motivo_retention_expires_at: z.string(),
 });
 
 /**

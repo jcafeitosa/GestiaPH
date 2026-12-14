@@ -2,6 +2,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   MAX_MOTIVO_LENGTH,
+  MOTIVO_DATA_SUBJECT_RIGHTS,
+  MOTIVO_LAWFUL_BASIS,
+  RESERVATION_MOTIVO_RETENTION_MONTHS,
   RESERVATION_POLICY,
   checkActiveLimit,
   checkAnticipation,
@@ -11,7 +14,10 @@ import {
   checkTransition,
   initialStatus,
   isBlocking,
+  isMotivoErasureEligible,
+  isMotivoPastRetention,
   isReminderDue,
+  motivoRetentionExpiresAt,
   validateMotivo,
 } from "./reservation-policy.ts";
 
@@ -130,6 +136,45 @@ describe("RN-6: motivo for on-behalf bookings", () => {
       ok: true,
       motivo: "x".repeat(MAX_MOTIVO_LENGTH),
     });
+  });
+});
+
+describe("Q-5/#868: motivo retention, lawful basis and subject rights (Ley 1581)", () => {
+  const endsAt = new Date("2026-12-10T14:00:00Z");
+
+  test("retention is 12 months from the end of the reservation, expiring exactly then", () => {
+    expect(RESERVATION_MOTIVO_RETENTION_MONTHS).toBe(12);
+    expect(motivoRetentionExpiresAt(endsAt).toISOString()).toBe("2027-12-10T14:00:00.000Z");
+    expect(isMotivoPastRetention(endsAt, new Date("2027-12-10T13:59:59Z"))).toBe(false);
+    expect(isMotivoPastRetention(endsAt, new Date("2027-12-10T14:00:00Z"))).toBe(true);
+  });
+
+  test("a future reservation never expires early: its motivo is kept for the whole booking", () => {
+    expect(isMotivoPastRetention(at(90 * D), now)).toBe(false);
+  });
+
+  test("early suppression (art. 8) needs the reservation ended and no prior purge", () => {
+    expect(isMotivoErasureEligible({ endsAt: at(-H), motivoPurgedAt: null }, now)).toBe(true);
+    expect(isMotivoErasureEligible({ endsAt: at(H), motivoPurgedAt: null }, now)).toBe(false);
+    expect(isMotivoErasureEligible({ endsAt: now, motivoPurgedAt: null }, now)).toBe(false);
+    expect(isMotivoErasureEligible({ endsAt: at(-H), motivoPurgedAt: at(-H) }, now)).toBe(false);
+  });
+
+  test("lawful basis is not the titular's consent; it cites Ley 1581, Ley 675 and Ley 1480", () => {
+    expect(MOTIVO_LAWFUL_BASIS.consentIsBasis).toBe(false);
+    expect(MOTIVO_LAWFUL_BASIS.bases).toContain("deber_legal_administrador_ley_675");
+    const citations = MOTIVO_LAWFUL_BASIS.citations.join(" ");
+    expect(citations).toContain("Ley 1581 de 2012");
+    expect(citations).toContain("Ley 675 de 2001");
+    expect(citations).toContain("Ley 1480 de 2011");
+    expect(MOTIVO_LAWFUL_BASIS.purpose.length).toBeGreaterThan(0);
+  });
+
+  test("data subject rights cover access, rectification, suppression and complaint to the SIC", () => {
+    expect(MOTIVO_DATA_SUBJECT_RIGHTS).toContain("conocer_y_acceder");
+    expect(MOTIVO_DATA_SUBJECT_RIGHTS).toContain("actualizar_y_rectificar");
+    expect(MOTIVO_DATA_SUBJECT_RIGHTS).toContain("solicitar_supresion");
+    expect(MOTIVO_DATA_SUBJECT_RIGHTS).toContain("queja_ante_la_sic");
   });
 });
 

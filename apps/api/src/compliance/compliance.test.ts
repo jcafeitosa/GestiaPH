@@ -13,6 +13,13 @@ describe("retention (PA-31 provisional)", () => {
     expect(isPastRetention("access_auth_log", created, new Date("2027-01-15T10:00:00Z"))).toBe(true);
   });
 
+  test("reservation motivo text expires after 12 months from the reservation end (Q-5/#868)", () => {
+    const endedAt = new Date("2026-01-15T10:00:00Z");
+    expect(retentionExpiresAt("reservation_motivo", endedAt).toISOString()).toBe("2027-01-15T10:00:00.000Z");
+    expect(isPastRetention("reservation_motivo", endedAt, new Date("2027-01-14T23:59:59Z"))).toBe(false);
+    expect(isPastRetention("reservation_motivo", endedAt, new Date("2027-01-15T10:00:00Z"))).toBe(true);
+  });
+
   test("security audit records expire after 5 years", () => {
     const created = new Date("2026-01-15T10:00:00Z");
     expect(retentionExpiresAt("security_audit", created).toISOString()).toBe("2031-01-15T10:00:00.000Z");

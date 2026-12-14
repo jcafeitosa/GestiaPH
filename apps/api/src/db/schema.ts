@@ -1400,6 +1400,9 @@ export const reservation = pgTable(
     status: text("status").notNull(),
     // Migration 0130: RN-6 on-behalf motivo (es-CO), persisted for the holder and the audit trail.
     motivo: text("motivo"),
+    // Migration 0139 (Q-5/#868): set when the motivo text is anonymised by the retention purge
+    // (12 months after ends_at) or erased at the titular's request; motivo is null from then on.
+    motivoPurgedAt: timestamp("motivo_purged_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -1423,6 +1426,13 @@ export const reservation = pgTable(
       "reservation_motivo_check",
       sql`${t.motivo} is null or char_length(${t.motivo}) between 1 and 500`,
     ),
+    check(
+      "reservation_motivo_purge_check",
+      sql`${t.motivoPurgedAt} is null or ${t.motivo} is null`,
+    ),
+    index("reservation_motivo_purge_idx")
+      .on(t.copropertyId, t.endsAt)
+      .where(sql`${t.motivo} is not null`),
     // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
     // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.
     copropertyIsolation("reservation_tenant_isolation", t.copropertyId),

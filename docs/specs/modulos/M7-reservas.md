@@ -171,10 +171,10 @@ Integrações:
 - Concorrência: `createReservation` (`store.ts:256`) toma `pg_advisory_xact_lock` por (copropiedade, zona) antes de checar sobreposição e aforo, então dois pedidos concorrentes para a mesma zona não passam juntos. Não há restrição `EXCLUDE` no banco: a garantia depende desse lock; o `id` vem de sequence (`reservation_id_seq`).
 - Fuso e formato: armazenar `timestamptz` em UTC; apresentar no fuso do `country_code` da copropiedad (`CO` → `America/Bogota`); mensagens no locale do país (`CO` → es-CO).
 - Auditoría: toda mutação grava ator, ação e motivo quando houver reserva em nome (M34).
-- Privacidade: `guest_count`, `unit_id` e `motivo` são dados pessoais. Retenção e base legal em [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-5).
+- Privacidade: `guest_count`, `unit_id` e `motivo` são dados pessoais. Base legal e retenção do `motivo` resolvidas no código (Q-5/#868, 2026-12-14): finalidade de documentar a reserva em nome do titular e de rendição de contas; bases de execução da relação de uso do bem comum e de dever legal do administrador (Ley 1581 arts. 4, 10 e 17; Ley 675 arts. 51–52), sem consentimento do titular quando terceiro reserva em seu nome (titular avisado pelo consumidor M6). Retenção máxima de 12 meses desde `ends_at`; vencida, o texto é anonimizado (`motivo_purged_at`, migration 0139) e a linha da reserva permanece. Direitos do titular (Ley 1581 art. 8): acesso ao motivo das próprias unidades (`GET /v1/reservations/mine`), retificação, supressão antecipada após o fim da reserva (`DELETE /v1/reservations/:id/motivo`), prova de autorização, queixa à SIC e revogação quando cabível. Revisão por asesor legal externo segue pendente [RESOLVIDO-PROVISÓRIO].
 - Desempenho: listas paginadas no planejado. Nenhum SLA numérico de latência existe; KPIs COO ficam em G-OPS.
 
-- Jurisdição: aplicável `CO`. Específico da Colômbia (não reaproveitar sem asesor do país): Ley 675 de 2001 (reglamento PH; penalidades e reservas, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]); Ley 1581 de 2012 (Habeas Data; retenção de `motivo` e `guest_count`, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]); Ley 2300 (horário de avisos via M6, G-LEGAL-COMMS-HORARIO); COP e NIT, DIAN e factura electrónica, Wompi COP (só se D-1 aprovar cobro; G-PAY, G-FISC); `America/Bogota`; locale es-CO.
+- Jurisdição: aplicável `CO`. Específico da Colômbia (não reaproveitar sem asesor do país): Ley 675 de 2001 (reglamento PH; penalidades e reservas, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]); Ley 1581 de 2012 (Habeas Data; retenção do `motivo` codificada em Q-5/#868 — 12 meses desde `ends_at` + purga 0139; retenção de `guest_count` segue [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]); Ley 2300 (horário de avisos via M6, G-LEGAL-COMMS-HORARIO); COP e NIT, DIAN e factura electrónica, Wompi COP (só se D-1 aprovar cobro; G-PAY, G-FISC); `America/Bogota`; locale es-CO.
 - Reaproveitável em outro país sem mudança de código (só dados por jurisdição): modelo de tenant (`coproperty_id`), estados e transições, EXCLUDE de solapamento, `reservation_rules` (anticipación, limite, duração), blackouts, eventos via outbox, matriz de permissões e testes T-1 a T-14.
 - Trocar por país: moeda, documento fiscal, autoridade de proteção de dados, horário de aviso, idioma, fuso e regras de penalidad. Cada país novo exige ADR própria e revisão de gates legais; residência de dados e transferência internacional ficam `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país.
 
@@ -210,6 +210,8 @@ Todos os T-n abaixo são planejados, salvo indicação. Cada um deve falhar com 
 | T-12 | US-5, RN-6 | Reserva em nome de terceiro | Sem `created_by_user_id` nem motivo |
 | T-13 | RN-2 | Solapamento com `starts_at` em `Z` e `-05:00` | Comparação textual falha |
 | T-14 | US-4, RN-5 | Reserva `cancelled` não bloqueia o horário | Horário preso após cancelación |
+| T-15 | Q-5/#868 | Purga de retenção do motivo (12 meses desde `ends_at`): texto anonimizado, linha preservada, outro tenant intocado | Motivo guardado para sempre ou apagado antes do prazo |
+| T-16 | Q-5/#868 | Titular acessa o motivo em `mine` e suprime após o fim da reserva; supressão antes do fim responde 409 e não titular responde 404 | Supressão sem elegibilidade ou vazamento para terceiro |
 
 ## 11. Debate e decisões
 
@@ -254,7 +256,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | C-2 | COO | Auto-aprovação ignora aforo físico | Regra RN-4 e T-7; D-3 |
 | C-3 | CTO | Otimismo de UI pode mostrar reserva que o servidor recusa | Exibir estado do servidor; mutação otimista só com rollback |
 | C-4 | Crítico | E2 vincula M7 a G-HW-OEM (hardware) sem razão técnica | Reclassificar em Q-10 com CTO e CEO |
-| C-5 | CSO/Legal | Reserva em nome com motivo livre é PII | Q-5, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
+| C-5 | CSO/Legal | Reserva em nome com motivo livre é PII | Q-5 resolvido no código (#868): retenção de 12 meses + purga 0139 + supressão pelo titular; revisão externa pendente |
 
 ## 12. Perguntas abertas (Q-n)
 
@@ -264,7 +266,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | Q-2 | Quais zonas são sensíveis (aprovação manual)? | CEO + COO |
 | Q-3 | Confirmar 2 reservas activas, 24 h a 90 dias e 4 h (D-2, D-4). | CEO + COO |
 | Q-4 | Penalidad por no-show: base em reglamento Ley 675 e via M25. | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
-| Q-5 | Retención de registros e base legal do motivo de reserva (Ley 1581). | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] — follow-up #868 |
+| Q-5 | Retención de registros e base legal do motivo de reserva (Ley 1581). | Resolvido no código (#868, 2026-12-14): base legal sem consentimento do titular (execução da relação de uso + dever Ley 675), retenção máxima de 12 meses desde `ends_at`, purga/anonimização (0139) e direitos do titular na API (§8); revisão por asesor legal externo segue pendente |
 | Q-6 | Notificação ao titular em reserva feita por terceiro: é PII adicional? | CSO + Legal |
 | Q-7 | Política de cancelación (prazo e penalidad). | CEO; penalidad [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | Q-8 | Reconciliação de `modulo-reservas.md` "Completo" (D-5). | CEO |
@@ -293,7 +295,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 - [ ] RN-3/T-5,T-6 + T-3: `guest_count` > `max_occupancy`, ≤0 ou `ends_at` ≤ `starts_at` são recusados sem criar reserva.
 - [ ] RN-4/T-7: zona `auto` confirma na criação; zona `manual` nasce `pending` até decisão do admin (US-3).
 - [ ] US-4/RN-5/T-14: cancelar libera o horário para nova reserva; reserva `cancelled` nunca bloqueia solapamento.
-- [x] US-5/RN-6/T-12 + T-8: reserva em nome de terceiro só por admin, com `created_by_user_id`, motivo em es-CO e notificação ao titular; residente com `unit_id` alheio é recusado. (Motivo persistido em `reservation.motivo` desde a 0130; o evento `created.v1` leva só `hasMotivo` — decisão CTO de não pôr texto livre no event store; retenção Q-5 em #868.)
+- [x] US-5/RN-6/T-12 + T-8: reserva em nome de terceiro só por admin, com `created_by_user_id`, motivo em es-CO e notificação ao titular; residente com `unit_id` alheio é recusado. (Motivo persistido em `reservation.motivo` desde a 0130; o evento `created.v1` leva só `hasMotivo` — decisão CTO de não pôr texto livre no event store; retenção Q-5 resolvida em #868 — 12 meses desde `ends_at` + purga 0139 + supressão pelo titular.)
 - [x] US-6/RN-7/T-11 + RN-9/RN-10/T-9: blackout (manutenção/OT M11) impede criar/confirmar no intervalo; antecipação e reservas ativas por unidad seguem parâmetros da zona. (`reservation_blackout` e rotas de admin na migration 0130.)
 - [ ] US-7/RN-8 + D20/D21: confirmação/recordatorio via M6/M74 (WhatsApp só Baileys não oficial, D6, nunca oficial); depósito/multa de reserva, se aprovado, é cargo do condomínio em M8 — nenhum pagamento a terceiro no app; contestação via SAC.
 - [ ] Seed demo es-CO: salón social, BBQ, cancha y piscina de conjunto fictício em Medellín com aforos, uma reserva `confirmed`, uma `pending`, um blackout de mantenimiento e horários em `America/Bogota`; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.

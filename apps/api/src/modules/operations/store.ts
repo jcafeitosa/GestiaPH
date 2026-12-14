@@ -69,7 +69,10 @@ import {
   checkDuration,
   checkTransition,
   initialStatus,
+  isMotivoErasureEligible,
   isReminderDue,
+  motivoRetentionExpiresAt,
+  RESERVATION_MOTIVO_RETENTION_MONTHS,
   RESERVATION_REMINDER_LEAD_MS,
   type ReservationActor,
   type ReservationStatus,
@@ -136,6 +139,15 @@ export type Reservation = {
   ends_at: string;
   guest_count: number;
   status: "pending" | "confirmed" | "rejected" | "cancelled";
+  /**
+   * Q-5/#868 (Ley 1581 art. 8 access right): the on-behalf motivo text, present only on the
+   * titular-scoped list (`listReservationsForUnits`, GET /v1/reservations/mine). Absent on the
+   * wide staff/admin list and on create/transition responses (least privilege). Null once the
+   * retention purge anonymised it (migration 0139).
+   */
+  motivo?: string | null;
+  motivo_purged_at?: string | null;
+  motivo_retention_expires_at?: string;
 };
 
 export type WorkTask = {
@@ -337,8 +349,8 @@ function toCommonArea(row: typeof commonArea.$inferSelect): CommonArea {
   };
 }
 
-function toReservation(row: typeof reservation.$inferSelect): Reservation {
-  return {
+function toReservation(row: typeof reservation.$inferSelect, includeMotivo = false): Reservation {
+  const base: Reservation = {
     id: row.id,
     copropertyId: row.copropertyId,
     area_id: row.areaId,
@@ -348,6 +360,12 @@ function toReservation(row: typeof reservation.$inferSelect): Reservation {
     guest_count: row.guestCount,
     status: row.status as Reservation["status"],
   };
+  if (includeMotivo) {
+    base.motivo = row.motivo;
+    base.motivo_purged_at = row.motivoPurgedAt ? iso(row.motivoPurgedAt) : null;
+    base.motivo_retention_expires_at = iso(motivoRetentionExpiresAt(row.endsAt));
+  }
+  return base;
 }
 
 function toReservationBlackout(row: typeof reservationBlackout.$inferSelect): ReservationBlackout {
@@ -859,7 +877,7 @@ export function removeReservationBlackout(
 
 export function listReservations(ctx: TenantContext): Promise<Reservation[]> {
   return withTenantContext(ctx, async (tx) =>
-    (await tx.select().from(reservation).where(eq(reservation.copropertyId, ctx.copropertyId)).orderBy(reservation.id)).map(toReservation),
+    (await tx.select().from(reservation).where(eq(reservation.copropertyId, ctx.copropertyId)).orderBy(reservation.id)).map((row) => toReservation(row)),
   );
 }
 
@@ -1146,11 +1164,82 @@ export function listReservationsForUnits(ctx: TenantContext, unitIds: string[]):
         .from(reservation)
         .where(and(eq(reservation.copropertyId, ctx.copropertyId), inArray(reservation.unitId, unitIds)))
         .orderBy(reservation.startsAt)
-    ).map(toReservation),
+    ).map((row) => toReservation(row, true)),
   );
 }
 
-export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
+/**
+ * Q-5/#868: the motivo record of one reservation inside the caller's tenant, for the subject-rights
+ * handler to decide access (titular of the unit) and suppression. Returns null when the reservation
+ * does not exist in this tenant. Never call this to expose the text on the wide staff list.
+ */
+export type ReservationMotivoRecord = {
+  unitId: string | null;
+  motivo: string | null;
+  motivoPurgedAt: Date | null;
+  endsAt: Date;
+  retentionExpiresAt: Date;
+};
+
+export function getReservationMotivo(ctx: TenantContext, id: string) {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(reservation)
+      .where(and(eq(reservation.copropertyId, ctx.copropertyId), eq(reservation.id, id)));
+    if (!row) return null;
+    return {
+      unitId: row.unitId,
+      motivo: row.motivo,
+      motivoPurgedAt: row.motivoPurgedAt,
+      endsAt: row.endsAt,
+      retentionExpiresAt: motivoRetentionExpiresAt(row.endsAt),
+    };
+  });
+}
+
+/**
+ * Q-5/#868 retention purge: anonymises motivo texts whose reservation ended more than
+ * RESERVATION_MOTIVO_RETENTION_MONTHS ago (Ley 1581: no indefinite retention of personal data).
+ * Runs the SQL function of migration 0139 inside the tenant context. Returns rows anonymised.
+ */
+export function purgeExpiredReservationMotivos(ctx: TenantContext) {
+  return withTenantContext(ctx, async (tx) => {
+    const rows = await tx.execute(
+      sql`select reservation_motivo_purge_expired(${ctx.copropertyId}::uuid, make_interval(months => ${RESERVATION_MOTIVO_RETENTION_MONTHS})) as n`,
+    );
+    return Number(rows[0]?.n ?? 0);
+  });
+}
+
+export type ReservationMotivoEraseResult =
+  | { ok: true; alreadyPurged: boolean }
+  | { ok: false; code: "not_found" | "motivo_absent" | "reservation_not_ended" };
+
+/**
+ * Q-5/#868 early suppression at the titular's request (Ley 1581 art. 8): erases the motivo text
+ * of a reservation that already ended. The titular authorisation check is the caller's (handler);
+ * this function re-checks eligibility with the pure policy and the SQL function re-checks the end
+ * instant, so a still-current reservation can never lose its motivo here.
+ */
+export function eraseReservationMotivo(ctx: TenantContext, id: string, now: Date = new Date()) {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(reservation)
+      .where(and(eq(reservation.copropertyId, ctx.copropertyId), eq(reservation.id, id)));
+    if (!row) return { ok: false, code: "not_found" } as ReservationMotivoEraseResult;
+    if (row.motivoPurgedAt) return { ok: true, alreadyPurged: true } as ReservationMotivoEraseResult;
+    if (row.motivo === null) return { ok: false, code: "motivo_absent" } as ReservationMotivoEraseResult;
+    if (!isMotivoErasureEligible({ endsAt: row.endsAt, motivoPurgedAt: row.motivoPurgedAt }, now)) {
+      return { ok: false, code: "reservation_not_ended" } as ReservationMotivoEraseResult;
+    }
+    await tx.execute(sql`select reservation_motivo_erase(${ctx.copropertyId}::uuid, ${id}) as n`);
+    return { ok: true, alreadyPurged: false } as ReservationMotivoEraseResult;
+  });
+}
+
+export function listWorkTasks(ctx: TenantContext) {
   return withTenantContext(ctx, async (tx) =>
     (await tx.select().from(workTask).where(eq(workTask.copropertyId, ctx.copropertyId)).orderBy(workTask.id)).map(toWorkTask),
   );

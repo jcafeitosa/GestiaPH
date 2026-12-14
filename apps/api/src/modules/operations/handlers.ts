@@ -17,6 +17,8 @@ import {
   listReservationsForUnits,
   removeReservationBlackout,
   transitionReservation,
+  eraseReservationMotivo,
+  getReservationMotivo,
   listCommonAreas,
   listObligations,
   listParcels,
@@ -625,6 +627,57 @@ export function handleRejectReservation(request: Request, id: string): Promise<R
 
 export function handleCancelReservation(request: Request, id: string): Promise<Response> {
   return handleReservationAction(request, id, "cancelled");
+}
+
+// Q-5/#868 (Ley 1581 art. 8): the titular may ask for suppression of the motivo recorded for a booking
+// made in their name, and the admin_ph processes the same request received over the privacy channel.
+// Only after the reservation has ended: while it is pending or running the motivo still documents who
+// booked in the titular name. A holder asking about a unit they do not hold gets not_found, never a
+// hint that the reservation exists. Retention expiry (12 months from ends_at) purges the text anyway.
+export async function handleEraseReservationMotivo(request: Request, id: string) {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const isAdmin = ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r));
+  const isHolderRole = ctxOrErr.roles.some((r) => HOLDER_ROLES.includes(r));
+  if (!isAdmin) {
+    if (!isHolderRole) return errorResponse("forbiddenRole");
+  }
+  const record = await getReservationMotivo(ctxOrErr, id);
+  if (!record) {
+    return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
+  }
+  if (!isAdmin) {
+    const heldUnits = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+    if (record.unitId === null || !heldUnits.includes(record.unitId)) {
+      return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
+    }
+  }
+  const result = await eraseReservationMotivo(ctxOrErr, id);
+  if (!result.ok) {
+    if (result.code === "not_found") {
+      return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
+    }
+    if (result.code === "motivo_absent") {
+      return Response.json(
+        { error: "motivo_absent", message: "Esta reserva no tiene un motivo registrado." },
+        { status: 409 },
+      );
+    }
+    return Response.json(
+      {
+        error: "reservation_not_ended",
+        message: "El motivo se conserva mientras la reserva no haya terminado.",
+        retention_expires_at: record.retentionExpiresAt.toISOString(),
+      },
+      { status: 409 },
+    );
+  }
+  return Response.json({
+    erased: true,
+    already_purged: result.alreadyPurged,
+    reservation_id: id,
+    motivo_retention_expires_at: record.retentionExpiresAt.toISOString(),
+  });
 }
 
 // M7 RN-7 (US-6): blackout windows are admin/director data. Reads also open to porteria and staff,

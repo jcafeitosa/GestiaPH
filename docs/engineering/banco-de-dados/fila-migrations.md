@@ -1,6 +1,6 @@
 ---
-journal_head: 0138
-proximo_slot: 0139
+journal_head: 0139
+proximo_slot: 0140
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C

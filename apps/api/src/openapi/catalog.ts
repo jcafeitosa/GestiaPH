@@ -261,7 +261,7 @@ import {
   parcelReturnBodySchema,
   parcelsByUnitListSchema,
 } from "@gestiaph/contracts/operations";
-import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
+import { reservationCreateBodySchema, reservationCreateResponseSchema, reservationMotivoEraseResponseSchema } from "@gestiaph/contracts/reservations";
 import {
   workTaskFromPqrsBodySchema,
   workTaskFromPqrsResponseSchema,
@@ -1599,6 +1599,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
     noBody: true,
     response: reservationActionResponseSchema,
+  },
+  "DELETE /v1/reservations/:id/motivo": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Suppress the on-behalf motivo text of an ended reservation (titular suppression, Ley 1581 art. 8)",
+    roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    noBody: true,
+    response: reservationMotivoEraseResponseSchema,
   },
   "POST /v1/convivencia/cases": {
     access: "tenant",

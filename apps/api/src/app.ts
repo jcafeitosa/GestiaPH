@@ -78,6 +78,7 @@ import {
   handleGetPqrs,
   handleApproveReservation,
   handleCancelReservation,
+  handleEraseReservationMotivo,
   handleCreateReservation,
   handleCreateReservationBlackout,
   handleEmitReservationReminders,
@@ -798,6 +799,9 @@ export function createApp(
     )
     .post("/v1/reservations/:id/cancel", async ({ request, params }) =>
       handleCancelReservation(request, params.id),
+    )
+    .delete("/v1/reservations/:id/motivo", async ({ request, params }) =>
+      handleEraseReservationMotivo(request, params.id),
     )
     .post("/v1/convivencia/cases", async ({ request }) =>
       runInRequestTx(() => handleOpenConvivenciaCase(request)),

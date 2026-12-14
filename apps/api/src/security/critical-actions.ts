@@ -1551,6 +1551,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 			"Cancels a common-area reservation; the route takes no payment and changes no access grant.",
 	},
 	{
+		method: "DELETE",
+		path: "/v1/reservations/:id/motivo",
+		module: "M7",
+		action: "common_area.reservation.motivo_erase",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Suppresses the free-text motivo of one ended reservation at the titular request (Ley 1581 art. 8); the row, its audit event flag and the retention marker stay, and no payment or access grant changes.",
+	},
+	{
 		method: "POST",
 		path: "/v1/reservations/:id/reject",
 		module: "M7",
