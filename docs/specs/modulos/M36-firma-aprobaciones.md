@@ -47,7 +47,7 @@ Não entra:
 | G-LEGAL-OPS | Autorização judicial (M22) com `BOARD_MAJORITY` | Bloqueia fluxo judicial | critico L43 | `abierto` |
 | G-AGENT-OPS | Agente não aprova (M53 RN-12); `ApprovalRequest` (ADR-019) | Bloqueia exceções de agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) |
 
-Pendência de fato: M36 não tem código de envelope. `apps/api/src/signatures/` não existe.
+Envelope de firma implementado em 2026-12-14 em `apps/api/src/modules/signatures/` (migration 0135): pendem a entrega real do OTP (D-5) e o pipeline do PDF selado (M36-4).
 
 ## 3. Atores e permissões e matriz de partes
 
@@ -137,7 +137,7 @@ Planejado:
 
 Nota (2026-12-14): as tabelas `sign_envelope`, `sign_signer` e `sign_evidence` já existem (migration 0135, ver acima). A assinatura mora em `sign_signer` (não há `sign_signature` separada nesta fatia). `Idempotency-Key` em envio/conclusão segue pendente.
 
-RLS planejada em `sign_envelope` e `sign_signer` por `coproperty_id` (G-TENANT). Guarda de dados pessoais: `person_id`, `ip_hash` e `user_agent_hash` são PII; OTP só como hash; PDF e evidência ficam em storage com retenção (seção 8).
+RLS implementada em `sign_envelope`, `sign_signer` e `sign_evidence` por `coproperty_id` (G-TENANT; ENABLE+FORCE, política TO `gestiaph_app`, regra C). Guarda de dados pessoais: `person_id`, `ip_hash` e `user_agent_hash` são PII; OTP só como hash; PDF e evidência ficam em storage com retenção (seção 8).
 
 ## 6. API
 
@@ -199,9 +199,9 @@ Implementado (2026-12-14, sufixo `.v1` exigido pelo event store): `sign.envelope
 - `packages/contracts/src/governance.ts`: `approvalRecordSchema` (com `mode`, `order`, sujeito), schemas de corpo de criação, voto e `approval_request`.
 - `apps/api/src/modules/signatures/`: envelope, signatários, OTP, selo e pacote de evidência (`store.ts`, `handlers.ts`, `otp.ts`, `evidence.ts`, `otp-delivery.ts`).
 - Não existe: `sign_signature` separada (a assinatura mora em `sign_signer`), entrega real do OTP (D-5 pendente), pipeline de PDF que produza o PDF selado (o hash selado cobre o manifesto canônico de evidência) e uma tabela separada `approval_flow` (o fluxo mora em `approval`; ver §5).
-- ADR-005 (`docs/architecture/adr/ADR-005-firma-electronica-esign.md`): decisão nativa; implementação não iniciada no repo (estado de implementação na linha 54 do ADR).
+- ADR-005 (`docs/architecture/adr/ADR-005-firma-electronica-esign.md`): decisão nativa; envelope de firma implementado em 2026-12-14 (estado de implementação no ADR).
 
-Estado de evidência: `parcial` (núcleo de aprovação/voto em Postgres; envelope de firma pendente).
+Estado de evidência: `parcial` (núcleo de aprovação/voto em Postgres; envelope de firma persistido com OTP em hash e evidência selada; entrega do OTP e PDF selado pendentes).
 
 ## 10. Testes
 

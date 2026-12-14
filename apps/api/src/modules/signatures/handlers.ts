@@ -9,6 +9,7 @@ import {
 } from "@gestiaph/contracts/governance";
 import { Role } from "../../auth/roles.ts";
 import { clientIp } from "../../tenant/audit.ts";
+import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { DomainError } from "../approvals-signature/domain.ts";
@@ -165,6 +166,7 @@ export async function handleSendSignEnvelope(request: Request, envelopeId: strin
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const ctx = ctxOrErr;
   if (!hasAnyRole(ctx.roles, SIGN_MANAGE_ROLES)) return forbiddenResponse();
+  if (!isUuidV4(envelopeId)) return notFoundResponse();
 
   try {
     const envelope = await sendSignEnvelope(ctx, envelopeId);
@@ -183,6 +185,7 @@ export async function handleIssueSignerOtp(request: Request, envelopeId: string)
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const ctx = ctxOrErr;
   if (ctx.principalKind === "agent" || !hasAnyRole(ctx.roles, SIGN_SIGNER_ROLES)) return forbiddenResponse();
+  if (!isUuidV4(envelopeId)) return notFoundResponse();
 
   try {
     const issued = await issueSignerOtp(ctx, envelopeId);
@@ -208,6 +211,7 @@ export async function handleSignEnvelope(request: Request, envelopeId: string): 
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const ctx = ctxOrErr;
   if (ctx.principalKind === "agent" || !hasAnyRole(ctx.roles, SIGN_SIGNER_ROLES)) return forbiddenResponse();
+  if (!isUuidV4(envelopeId)) return notFoundResponse();
 
   const parsed = signEnvelopeSignRequestSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) return validationResponse(parsed.error.issues);
@@ -250,6 +254,7 @@ export async function handleDeclineSignEnvelope(request: Request, envelopeId: st
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const ctx = ctxOrErr;
   if (ctx.principalKind === "agent" || !hasAnyRole(ctx.roles, SIGN_SIGNER_ROLES)) return forbiddenResponse();
+  if (!isUuidV4(envelopeId)) return notFoundResponse();
 
   const parsed = signEnvelopeDeclineRequestSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) return validationResponse(parsed.error.issues);
@@ -270,6 +275,7 @@ export async function handleGetSignEvidencePackage(request: Request, envelopeId:
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const ctx = ctxOrErr;
   if (!hasAnyRole(ctx.roles, SIGN_READ_ROLES)) return forbiddenResponse();
+  if (!isUuidV4(envelopeId)) return notFoundResponse();
 
   try {
     const pkg = await getSignEvidencePackage(ctx, envelopeId);

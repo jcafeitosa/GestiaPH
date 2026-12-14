@@ -420,6 +420,15 @@ describe.skipIf(!DB_TESTS)("M36 signature envelope (HTTP + Postgres)", () => {
     expect(record.status).toBe("expired");
   });
 
+  test("#541: a malformed envelope id is 404, not a database error", async () => {
+    const otp = await app.handle(req("POST", "/v1/sign/envelopes/not-a-uuid/otp"));
+    expect(otp.status).toBe(404);
+    const evidence = await app.handle(
+      req("GET", "/v1/sign/envelopes/not-a-uuid/evidence-package", undefined, DEV_USER_EPSILON),
+    );
+    expect(evidence.status).toBe(404);
+  });
+
   test("#541: tenant A never reads or moves B's envelope (T-10, RLS)", async () => {
     const inB = await createEnvelope({}, DEV_USER_BETA, DEV_COPROPERTY_B);
     expect(inB.res.status).toBe(201);

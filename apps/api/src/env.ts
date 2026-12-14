@@ -7,8 +7,9 @@
 // MIGRATE_DATABASE_URL (required by migrate and drizzle-kit; the table owner, never read by the API) -> db/migrate, drizzle.config.ts
 // TEST_DATABASE_URL (empty; read only under bun test) -> db/client, test suites
 // BETTER_AUTH_URL (required by assertServerEnv) -> auth, integrations/agents/mcp-transport
-// BETTER_AUTH_SECRET (required by assertServerEnv) -> auth; also the fallback root of PARCEL_OTP_PEPPER
+// BETTER_AUTH_SECRET (required by assertServerEnv) -> auth; also the fallback root of PARCEL_OTP_PEPPER and SIGNATURE_OTP_PEPPER
 // PARCEL_OTP_PEPPER (unset: HMAC of BETTER_AUTH_SECRET with a purpose label) -> operations/parcel-handlers (OTP hash key only)
+// SIGNATURE_OTP_PEPPER (unset: HMAC of BETTER_AUTH_SECRET with a purpose label) -> modules/signatures/store (M36 signature OTP hash key only)
 // PUBLIC_SITE_URL (required by assertServerEnv) -> integrations/agents/agent-card
 // PUBLIC_APP_URL (required by assertServerEnv) -> integrations/openbot/tools
 // API_PUBLIC_URL (empty; required in production) -> integrations/agents/well-known
