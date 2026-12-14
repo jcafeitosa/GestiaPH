@@ -738,9 +738,9 @@ export async function handlePatchWorkTask(
   // Role gate first (work-order-policy.ts): porteria, accountant and residentes are refused before the body is read.
   if (!workTaskScope(ctxOrErr.roles, false).ok) return errorResponse("forbiddenRole");
 
-  let body: { status?: unknown; assignee_user_id?: unknown };
+  let body: { status?: unknown; assignee_user_id?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   try {
-    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown };
+    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -775,13 +775,61 @@ export async function handlePatchWorkTask(
     assigneeUserId = body.assignee_user_id;
   }
 
+  // #867: scheduling the blocked area/window is a manager act, like assigning (staff gets 403 here).
+  // The three fields travel together: a known area plus a valid range sets the block, three nulls
+  // clear it, and a partial payload is a 400. The stored task syncs its work_order blackout (#867).
+  const windowGiven = body.area_id !== undefined || body.starts_at !== undefined || body.ends_at !== undefined;
+  let areaId: string | null | undefined;
+  let startsAt: Date | null | undefined;
+  let endsAt: Date | null | undefined;
+  if (windowGiven) {
+    if (!workTaskScope(ctxOrErr.roles, true).ok) return errorResponse("forbiddenRole");
+    if (body.area_id === undefined || body.starts_at === undefined || body.ends_at === undefined) {
+      return Response.json(
+        { error: "invalid_payload", message: "La zona y la ventana de bloqueo van juntas: envie area_id, starts_at y ends_at, o ninguno." },
+        { status: 400 },
+      );
+    }
+    if (body.area_id === null && body.starts_at === null && body.ends_at === null) {
+      areaId = null;
+      startsAt = null;
+      endsAt = null;
+    } else if (
+      typeof body.area_id === "string" &&
+      body.area_id !== "" &&
+      typeof body.starts_at === "string" &&
+      typeof body.ends_at === "string"
+    ) {
+      const start = new Date(body.starts_at);
+      const end = new Date(body.ends_at);
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || !(end > start)) {
+        return Response.json(
+          { error: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio." },
+          { status: 400 },
+        );
+      }
+      areaId = body.area_id;
+      startsAt = start;
+      endsAt = end;
+    } else {
+      return Response.json(
+        { error: "invalid_payload", message: "Zona y ventana de bloqueo inválidas." },
+        { status: 400 },
+      );
+    }
+  }
+
   const scope = workTaskScope(ctxOrErr.roles, assigneeUserId !== undefined);
   if (!scope.ok) return errorResponse("forbiddenRole");
 
   const result = await changeWorkTaskStatus(
     ctxOrErr,
     taskId,
-    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}) },
+    {
+      status: body.status,
+      ...(assigneeUserId !== undefined ? { assigneeUserId } : {}),
+      ...(windowGiven ? { areaId: areaId ?? null, startsAt: startsAt ?? null, endsAt: endsAt ?? null } : {}),
+    },
     scope.scope,
   );
   if (!result.ok) {
@@ -799,6 +847,15 @@ export async function handlePatchWorkTask(
         { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
         { status: 400 },
       );
+    }
+    if (result.code === "invalid_window") {
+      return Response.json(
+        { error: "invalid_window", message: "La ventana de bloqueo es inválida." },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "Zona común no encontrada." }, { status: 404 });
     }
     return Response.json(
       { error: "conflict", message: "La tarea cambió mientras se actualizaba. Recargue e intente de nuevo." },

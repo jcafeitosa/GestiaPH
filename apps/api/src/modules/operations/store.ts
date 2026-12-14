@@ -148,6 +148,10 @@ export type WorkTask = {
   source_id: string | null;
   due_at: string | null;
   assignee_user_id: string | null;
+  /** #867: common area blocked by this task and its window; all three null when it blocks none. */
+  area_id: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
 };
 
 export type SecurityIncident = {
@@ -260,6 +264,8 @@ export type ReservationBlackout = {
   ends_at: string;
   reason: string | null;
   source: "admin" | "work_order";
+  /** #867: task owning a source='work_order' row; null for admin rows. */
+  work_task_id: string | null;
 };
 
 export type ReservationBlackoutCreateInput = {
@@ -359,6 +365,7 @@ function toReservationBlackout(row: typeof reservationBlackout.$inferSelect): Re
     ends_at: iso(row.endsAt),
     reason: row.reason,
     source: row.source as ReservationBlackout["source"],
+    work_task_id: row.workTaskId,
   };
 }
 
@@ -373,6 +380,9 @@ function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
     source_id: row.sourceId,
     due_at: row.dueAt ? iso(row.dueAt) : null,
     assignee_user_id: row.assigneeUserId,
+    area_id: row.areaId,
+    starts_at: row.startsAt ? iso(row.startsAt) : null,
+    ends_at: row.endsAt ? iso(row.endsAt) : null,
   };
 }
 
@@ -836,7 +846,11 @@ export function createReservationBlackout(
   });
 }
 
-/** Removes one blackout of the area. Unknown ids and ids of another area answer not_found. */
+/**
+ * Removes one blackout of the area. Unknown ids and ids of another area answer not_found.
+ * source='work_order' rows are owned by the task lifecycle (#867): the admin endpoint never
+ * removes them, so they answer not_found here too; closing or clearing the task removes them.
+ */
 export function removeReservationBlackout(
   ctx: TenantContext,
   areaId: string,
@@ -850,6 +864,7 @@ export function removeReservationBlackout(
           eq(reservationBlackout.copropertyId, ctx.copropertyId),
           eq(reservationBlackout.areaId, areaId),
           eq(reservationBlackout.id, blackoutId),
+          eq(reservationBlackout.source, "admin"),
         ),
       )
       .returning({ id: reservationBlackout.id });
@@ -1156,11 +1171,62 @@ export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   );
 }
 
-export type WorkTaskPatch = { status: WorkTaskStatus; assigneeUserId?: string | null };
+export type WorkTaskPatch = {
+  status: WorkTaskStatus;
+  assigneeUserId?: string | null;
+  /**
+   * #867: common area and window this task blocks (M7 RN-7). All three fields travel together:
+   * an area with a valid range sets the block, three nulls clear it, a partial or inverted
+   * window answers invalid_window.
+   */
+  areaId?: string | null;
+  startsAt?: Date | null;
+  endsAt?: Date | null;
+};
 
 export type WorkTaskUpdateResult =
   | { ok: true; task: WorkTask }
-  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" };
+  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "invalid_window" | "unknown_area" | "conflict" };
+
+/**
+ * #867 (M7 RN-7, M11 D-12): keeps the source='work_order' reservation_blackout row of one task in
+ * step with the task row, inside the same tenant transaction. The row exists iff the task is open
+ * (not done), carries an area and a window, and the window has not ended yet; moving to done,
+ * clearing the window or letting it expire removes it. Delete-then-insert keeps the partial
+ * unique index (one work-order row per task) satisfied on window changes.
+ */
+async function syncWorkOrderBlackout(tx: DbTx, ctx: TenantContext, task: typeof workTask.$inferSelect, now: Date) {
+  await tx
+    .delete(reservationBlackout)
+    .where(
+      and(
+        eq(reservationBlackout.copropertyId, ctx.copropertyId),
+        eq(reservationBlackout.source, "work_order"),
+        eq(reservationBlackout.workTaskId, task.id),
+      ),
+    );
+  if (
+    task.status === "done" ||
+    task.areaId === null ||
+    task.startsAt === null ||
+    task.endsAt === null ||
+    !(task.endsAt > now)
+  ) {
+    return;
+  }
+  const countryCode = await copropertyCountryCode(tx, ctx.copropertyId);
+  await tx.insert(reservationBlackout).values({
+    copropertyId: ctx.copropertyId,
+    countryCode,
+    areaId: task.areaId,
+    startsAt: task.startsAt,
+    endsAt: task.endsAt,
+    reason: task.title.slice(0, 500) || null,
+    source: "work_order",
+    workTaskId: task.id,
+    createdByUserId: ctx.userId,
+  });
+}
 
 /**
  * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
@@ -1187,7 +1253,41 @@ export function changeWorkTaskStatus(
     // A same-status PATCH that does not change the assignee is not a transition: refuse it so that no spurious
     // status_changed event is written and a racing duplicate request deterministically gets 409.
     const assigneeChanged = patch.assigneeUserId !== undefined && patch.assigneeUserId !== current.assigneeUserId;
-    if (from === patch.status && !assigneeChanged) return { ok: false, code: "invalid_transition" };
+    // #867: the blocked area/window travels together. All three fields given: either a known area
+    // plus a valid range, or three nulls clearing the block. Anything partial answers invalid_window.
+    const windowGiven = patch.areaId !== undefined || patch.startsAt !== undefined || patch.endsAt !== undefined;
+    let windowChanged = false;
+    if (windowGiven) {
+      const areaId = patch.areaId;
+      const startsAt = patch.startsAt;
+      const endsAt = patch.endsAt;
+      if (areaId === undefined || startsAt === undefined || endsAt === undefined) {
+        return { ok: false, code: "invalid_window" };
+      }
+      if (areaId === null) {
+        if (startsAt !== null || endsAt !== null) return { ok: false, code: "invalid_window" };
+      } else {
+        if (
+          startsAt === null ||
+          endsAt === null ||
+          !Number.isFinite(startsAt.getTime()) ||
+          !Number.isFinite(endsAt.getTime()) ||
+          !(endsAt > startsAt)
+        ) {
+          return { ok: false, code: "invalid_window" };
+        }
+        const [area] = await tx
+          .select({ id: commonArea.id })
+          .from(commonArea)
+          .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, areaId)));
+        if (!area) return { ok: false, code: "unknown_area" };
+      }
+      windowChanged =
+        areaId !== current.areaId ||
+        (startsAt === null ? null : startsAt.getTime()) !== (current.startsAt === null ? null : current.startsAt.getTime()) ||
+        (endsAt === null ? null : endsAt.getTime()) !== (current.endsAt === null ? null : current.endsAt.getTime());
+    }
+    if (from === patch.status && !assigneeChanged && !windowChanged) return { ok: false, code: "invalid_transition" };
     // The assignee must be a member of this copropiedad (membership runs under RLS on tx).
     if (typeof patch.assigneeUserId === "string") {
       const [member] = await selectMembership(tx, patch.assigneeUserId, ctx.copropertyId);
@@ -1196,6 +1296,11 @@ export function changeWorkTaskStatus(
 
     const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
     if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
+    if (windowGiven) {
+      set.areaId = patch.areaId ?? null;
+      set.startsAt = patch.startsAt ?? null;
+      set.endsAt = patch.endsAt ?? null;
+    }
     // Guard on the assignee we read too, not only the status: two concurrent assignment-only PATCHes share the
     // starting status, so a status-only guard lets both through and the second silently overwrites the first
     // while both write a history event with the same from_assignee.
@@ -1225,6 +1330,8 @@ export function changeWorkTaskStatus(
       toAssigneeUserId: row.assigneeUserId,
       actorUserId: ctx.userId,
     });
+    // #867: the reservation blackout of this task follows the new status/window in the same tx.
+    await syncWorkOrderBlackout(tx, ctx, row, new Date());
     return { ok: true, task: toWorkTask(row) };
   });
 }

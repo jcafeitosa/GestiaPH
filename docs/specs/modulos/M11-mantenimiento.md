@@ -125,6 +125,9 @@ Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, c
 | pqrs_id | text | sí | Indirecto | FK compuesta a `pqrs(coproperty_id, id)`; solo con `source_type = pqrs` (check `work_task_pqrs_link_check`) |
 | assignee_user_id | text | sí | Indirecto | Usuario asignado (migración 0030) |
 | due_at | timestamptz | sí | No | Plazo; en tarea `emergency` de PQRS = `created_at` de la PQRS + 2 h (D-6). Zona `America/Bogota` en UI |
+| area_id | text | sí | No | Zona común bloqueada por la OT (migración 0140, #867); FK compuesta a `common_area(coproperty_id, id)` RESTRICT. Solo junto a `starts_at`/`ends_at` (check `work_task_window_check`) |
+| starts_at | timestamptz | sí | No | Inicio de la ventana de bloqueo M7 (migration 0140, #867); anterior a `ends_at` (check `work_task_window_range_check`) |
+| ends_at | timestamptz | sí | No | Fin de la ventana de bloqueo M7 (migration 0140, #867). Con la tarea abierta, área y ventana vigentes, la OT posee una fila `reservation_blackout` con `source = 'work_order'` escrita en la misma transacción (`syncWorkOrderBlackout`, PATCH `/v1/workforce/tasks/:id`); al pasar a `done` o limpiar la ventana la fila se elimina en la misma transacción |
 
 Nota: el esquema no tiene columnas `country_code`, `created_at` ni `updated_at` en `work_task`; quedan como pendiente de modelo (sin decisión registrada).
 

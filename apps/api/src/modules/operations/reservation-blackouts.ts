@@ -1,8 +1,9 @@
 // M7 RN-7 blackout source (US-6 / T-11, issue #568). M7 consumes blackout windows through this
 // port and decides with checkBlackout (reservation-policy.ts); where the windows come from is the
 // adapter. Storage is reservation_blackout (migration 0130, spec M7 §5): admin maintenance blocks
-// written by POST /v1/common-areas/:id/blackouts. source 'work_order' is reserved for the M11
-// work-order feed, which is not wired in production yet (#867, only the in-memory seam).
+// written by POST /v1/common-areas/:id/blackouts, plus source='work_order' rows owned by open M11
+// work tasks with an area and a window (migration 0140, #867; the task lifecycle syncs its row in
+// store.ts syncWorkOrderBlackout). Both sources share this table and the same listForArea read.
 //
 // The Drizzle adapter runs inside the tenant transaction of the reservation store, so RLS applies
 // to the read exactly as it does to the reservation write. The in-memory adapter stays for unit

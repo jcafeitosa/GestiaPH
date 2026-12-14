@@ -22,6 +22,10 @@ export const workTaskSchema = z.object({
   source_id: z.string().nullable(),
   due_at: z.string().nullable(),
   assignee_user_id: z.string().nullable(),
+  // #867: common area blocked by the task and its window; null when the task blocks no area.
+  area_id: z.string().nullable(),
+  starts_at: z.string().nullable(),
+  ends_at: z.string().nullable(),
 });
 
 export const workTasksListSchema = z.object({
@@ -30,11 +34,16 @@ export const workTasksListSchema = z.object({
 
 /**
  * PATCH /v1/workforce/tasks/:id. status is required. assignee_user_id may be sent only by admin_ph or director
- * (staff gets 403 forbidden_role when it is present); null unassigns the task.
+ * (staff gets 403 forbidden_role when it is present); null unassigns the task. #867: area_id, starts_at and
+ * ends_at travel together (all three, or none); setting them is also a manager act, three nulls clear the
+ * reservation blackout the open task writes, and a valid window on an open task blocks reservations (RN-7).
  */
 export const workTaskPatchBodySchema = z.object({
   status: z.enum(workTaskStatusValues),
   assignee_user_id: z.string().nullable().optional(),
+  area_id: z.string().nullable().optional(),
+  starts_at: z.string().nullable().optional(),
+  ends_at: z.string().nullable().optional(),
 });
 
 export const workTaskResponseSchema = z.object({
