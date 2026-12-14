@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { LiveKitRoom, RoomAudioRenderer, useLocalParticipant, useConnectionState } from "@livekit/components-react";
-import { ConnectionState } from "livekit-client";
+import { LiveKitRoom, RoomAudioRenderer, VideoTrack, useLocalParticipant, useConnectionState, useTracks } from "@livekit/components-react";
+import { ConnectionState, Track } from "livekit-client";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/ui/button.tsx";
@@ -18,6 +18,8 @@ const copy = {
   mute: "Silenciar",
   unmute: "Activar micrófono",
   leave: "Colgar",
+  cameraOn: "Activar cámara",
+  cameraOff: "Apagar cámara",
   error: "No fue posible iniciar la llamada. Intenta de nuevo.",
   retry: "Reintentar",
   back: "Volver",
@@ -58,6 +60,7 @@ export default function IntercomPage() {
               connect
               audio
               video={false}
+              // Camera is opt-in per call (slice 3): the participant turns it on from the controls.
               onDisconnected={() => navigate(-1)}
             >
               <RoomAudioRenderer />
@@ -74,7 +77,7 @@ export default function IntercomPage() {
 }
 
 function IntercomControls({ onLeave }: { onLeave: () => void }) {
-  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const state = useConnectionState();
   const label =
     state === ConnectionState.Connected ? copy.connected
@@ -85,6 +88,7 @@ function IntercomControls({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm" aria-live="polite">{label}</p>
+      <CameraTiles />
       <div className="flex gap-2">
         <Button
           variant="secondary"
@@ -94,11 +98,35 @@ function IntercomControls({ onLeave }: { onLeave: () => void }) {
           {isMicrophoneEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
           {isMicrophoneEnabled ? copy.mute : copy.unmute}
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => localParticipant.setCameraEnabled(!isCameraEnabled)}
+          aria-pressed={isCameraEnabled}
+        >
+          {isCameraEnabled ? copy.cameraOff : copy.cameraOn}
+        </Button>
         <Button variant="destructive" onClick={onLeave}>
           <PhoneOff className="size-4" />
           {copy.leave}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// Renders every camera track in the room, local and remote. Audio plays through RoomAudioRenderer.
+function CameraTiles() {
+  const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: true });
+  if (cameraTracks.length === 0) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {cameraTracks.map((trackRef) => (
+        <VideoTrack
+          key={`${trackRef.participant.identity}-${trackRef.publication.trackSid}`}
+          trackRef={trackRef}
+          className="aspect-video w-full rounded-md bg-black object-cover"
+        />
+      ))}
     </div>
   );
 }
