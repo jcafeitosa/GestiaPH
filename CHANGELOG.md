@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.5.0...v0.6.0) (2026-12-14)
+
+
+### Features
+
+* **agent-os:** M42 governance core + usage aggregate (migrations 0117/0118) ([#810](https://github.com/jcafeitosa/GestiaPH/issues/810)) ([4aa1811](https://github.com/jcafeitosa/GestiaPH/commit/4aa1811116c7c53649a4489adb464cddca8b6a2c))
+* **agent-runtime:** incorporate OpenBot runtime and desktop fork ([#806](https://github.com/jcafeitosa/GestiaPH/issues/806)) ([bbba008](https://github.com/jcafeitosa/GestiaPH/commit/bbba008c54d2070008acae1ca7228df30281c22d))
+* **agent-runtime:** incorporate OpenBot runtime and desktop fork ([#811](https://github.com/jcafeitosa/GestiaPH/issues/811)) ([d844d0f](https://github.com/jcafeitosa/GestiaPH/commit/d844d0f3f0ef5a03bbedbf2b2c7da0f6afe5162d))
+* **desktop-auth:** Better Auth session partition + login disable + wiring ([#814](https://github.com/jcafeitosa/GestiaPH/issues/814)) ([aa2d0fe](https://github.com/jcafeitosa/GestiaPH/commit/aa2d0fec5899411ea9bd4f451f526159edaef005))
+* **m18:** nucleo de mudanzas move policy y solicitudes (0114, recorte del [#243](https://github.com/jcafeitosa/GestiaPH/issues/243)) ([#782](https://github.com/jcafeitosa/GestiaPH/issues/782)) ([c8a48ac](https://github.com/jcafeitosa/GestiaPH/commit/c8a48ac73b5bd7dff083f9f5d96f88b1b2e792a2))
+* **m19:** LlmProvider registro de execucoes e orcamento por tenant (0115, recorte del [#244](https://github.com/jcafeitosa/GestiaPH/issues/244)) ([#788](https://github.com/jcafeitosa/GestiaPH/issues/788)) ([99756b8](https://github.com/jcafeitosa/GestiaPH/commit/99756b85c0596c90d0eeecf7f15ac1d7099d2dbf))
+* **m23:** patrimonio y activos bienes comunes (0111, recorte del [#466](https://github.com/jcafeitosa/GestiaPH/issues/466)) ([#756](https://github.com/jcafeitosa/GestiaPH/issues/756)) ([74d36eb](https://github.com/jcafeitosa/GestiaPH/commit/74d36eb2791f7982c0338c08c5daeabf05b2caae))
+* **m26:** seguros y riesgos polizas siniestros renovaciones (0112, recorte del [#467](https://github.com/jcafeitosa/GestiaPH/issues/467)) ([#774](https://github.com/jcafeitosa/GestiaPH/issues/774)) ([8f2f74d](https://github.com/jcafeitosa/GestiaPH/commit/8f2f74d79426a166ddf5504641844f040707cf1c))
+* OpenAPI residuals registry and generator fix (item 79) ([#805](https://github.com/jcafeitosa/GestiaPH/issues/805)) ([a48c6ed](https://github.com/jcafeitosa/GestiaPH/commit/a48c6ed4cbe6289b71d930262247625bb39537d3))
+* **openbot:** PQRS agent tools with shared role gate and gated /v1/agents ([#812](https://github.com/jcafeitosa/GestiaPH/issues/812)) ([d14f7e0](https://github.com/jcafeitosa/GestiaPH/commit/d14f7e094d9fadfac14915cef2407d61a537ddec))
+* **operations:** f2 domain policies M3/M4/M5/M25/M33/M72 (recorte sem migration) ([#797](https://github.com/jcafeitosa/GestiaPH/issues/797)) ([f404352](https://github.com/jcafeitosa/GestiaPH/commit/f404352e1eaf29f514f6e94b4b0c81d0bac3c7ad))
+* **seed:** lote 12.1 coeficientes, payment intents y oncall (frente C) ([#801](https://github.com/jcafeitosa/GestiaPH/issues/801)) ([a5b8141](https://github.com/jcafeitosa/GestiaPH/commit/a5b8141e5151e9758efef2be088fc05cfea092ec))
+* **web:** B1.2 plataforma Cumplimiento audit log page (support-sessions, D16 read-only) ([#786](https://github.com/jcafeitosa/GestiaPH/issues/786)) ([eb0b14f](https://github.com/jcafeitosa/GestiaPH/commit/eb0b14fd154767cc6dd759ba18a59ddb16ff1e5c))
+* **web:** M18 mudanzas console + held-units endpoint (frente C) ([#790](https://github.com/jcafeitosa/GestiaPH/issues/790)) ([af13b86](https://github.com/jcafeitosa/GestiaPH/commit/af13b867071af9bbfa0b2092f2e294711ad950c6))
+* **web:** M39 asistencia console in es-CO (recorte do [#510](https://github.com/jcafeitosa/GestiaPH/issues/510)) ([#765](https://github.com/jcafeitosa/GestiaPH/issues/765)) ([d60a839](https://github.com/jcafeitosa/GestiaPH/commit/d60a839351ff417aa27e38ca2a9d1a2304353000))
+* **web:** M53 fraud holds console /consejo/retenciones (frente C) ([#795](https://github.com/jcafeitosa/GestiaPH/issues/795)) ([a4e8002](https://github.com/jcafeitosa/GestiaPH/commit/a4e80025d8d6c192fb3ef8b4f02f4af1e7adb2dc))
+* **web:** M6 announcements console /comunicaciones (frente C) ([#815](https://github.com/jcafeitosa/GestiaPH/issues/815)) ([673dbae](https://github.com/jcafeitosa/GestiaPH/commit/673dbae99f9511e1b1511152b0d6fb59ab3505f5))
+
+
+### Bug Fixes
+
+* **api:** isolate operations fixtures from request runtime (recorte do [#732](https://github.com/jcafeitosa/GestiaPH/issues/732)) ([#793](https://github.com/jcafeitosa/GestiaPH/issues/793)) ([e09125c](https://github.com/jcafeitosa/GestiaPH/commit/e09125c9f8e61c193a6dfbfe592faa61423f62ca))
+* **auth:** dedicated gestiaph_auth role grants and auth-domain reads ([#807](https://github.com/jcafeitosa/GestiaPH/issues/807)) ([26676e7](https://github.com/jcafeitosa/GestiaPH/commit/26676e79fbc8fdefd5ff64613ec61509b334490a))
+* **m13:** DIAN numbering RLS no-reuse tenant-checked queue (0113, recorte del [#595](https://github.com/jcafeitosa/GestiaPH/issues/595)) ([#780](https://github.com/jcafeitosa/GestiaPH/issues/780)) ([6477b4c](https://github.com/jcafeitosa/GestiaPH/commit/6477b4cf015d22414a654f5f5683b2d0a9e711c3))
+* **openbot:** correct portal deep links ([#766](https://github.com/jcafeitosa/GestiaPH/issues/766)) ([d446f7b](https://github.com/jcafeitosa/GestiaPH/commit/d446f7b114e9841e23a319d7417d18766d6227d1))
+* **seed:** add PQRS demo fixture (recorte de [#760](https://github.com/jcafeitosa/GestiaPH/issues/760)/[#729](https://github.com/jcafeitosa/GestiaPH/issues/729)) ([#796](https://github.com/jcafeitosa/GestiaPH/issues/796)) ([ec9cb33](https://github.com/jcafeitosa/GestiaPH/commit/ec9cb33bcfec46eaa1f917742ba328c5ccac8720))
+
 ## [0.5.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.4.0...v0.5.0) (2026-12-13)
 
 
