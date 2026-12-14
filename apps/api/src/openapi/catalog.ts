@@ -2612,6 +2612,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.RESIDENTE, Role.ADMIN_PH, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
     response: accountStatementResponseSchema,
   },
+  "GET /v1/billing/units/:unitId/statement": {
+    access: "tenant",
+    tag: "platform-finance",
+    summary: "Read resident account statement per unit",
+    roles: [Role.RESIDENTE, Role.ADMIN_PH, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    response: accountStatementResponseSchema,
+  },
 
   // Platform: clients
   "GET /v1/platform/clients": {
