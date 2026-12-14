@@ -56,7 +56,7 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 
 - US-1: Como financeiro, quero emitir a fatura mensal de cada cliente, para cobrar a assinatura.
 - US-2: Como financeiro, quero ver MRR por plano e por país, para decidir.
-- RN-1: Fatura emitida é imutável; correção é nota de crédito mais nova fatura.
+- RN-1: Fatura emitida é imutável; correção é nota de crédito mais nova fatura. Uma fatura pode receber várias notas de crédito parciais; a soma delas nunca passa do total da fatura (trigger `platform_credit_note_total_guard`, #400).
 - RN-2: Cada fatura carrega `country_code` e moeda (COP nesta fase).
 - RN-3: Cobrança de licença usa `Idempotency-Key` por período.
 - RN-4: O L0 não recebe pagamento de residente: pagamentos de cota ficam no contexto copropiedad (D-E11).
@@ -69,7 +69,7 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 | `platform_invoice` | id, account_id, number, period, subtotal_minor, tax_minor, total_minor, currency, country_code, status, issued_at, fe_cufe | `platform_id` | não | imutável após emissão; valores `bigint` em unidade menor (#295) |
 | `platform_invoice_line` | id, invoice_id, description, amount_minor | `platform_id` | não | |
 | `platform_payment` | id, invoice_id, provider_ref, amount_minor, status, received_at | `platform_id` | não | `provider_ref` sem dado de cartão |
-| `platform_credit_note` | id, invoice_id, amount_minor, reason, approved_by | `platform_id` | não | dupla aprovação |
+| `platform_credit_note` | id, invoice_id, amount_minor, reason, approved_by | `platform_id` | não | dupla aprovação; várias notas por fatura, soma ≤ total (#400) |
 
 Índices: `unique(account_id, period)` em `platform_subscription`; `unique(number)` em `platform_invoice`.
 
@@ -79,7 +79,7 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/platform/finance/invoices` | finanças, operador, compliance | filtros | lista | 403 |
 | POST | `/v1/platform/finance/invoices` | finanças | `account_id`, `period` | fatura | 409 (período já faturado) |
-| POST | `/v1/platform/finance/credit-notes` | finanças | `invoice_id`, `reason` | nota | 409, 422 |
+| POST | `/v1/platform/finance/credit-notes` | finanças | `invoice_id`, `reason`, `amount_minor` (opcional: saldo restante) | nota | 409, 422 |
 | GET | `/v1/platform/finance/mrr` | finanças, operador | `period` | agregado | 403 |
 
 `Idempotency-Key` obrigatório em POST de fatura e nota de crédito.
@@ -152,7 +152,7 @@ C-1 (Crítico): fatura de um cliente aparecer no painel de outro. Resposta: a fa
 ## Critérios de aceite (verificação 2026-12-12)
 
 - [ ] **US-1:** `platform_finance` emite a fatura mensal da assinatura por cliente/período com linhas, subtotal, imposto e total em unidade menor inteira (`bigint`, `amount_minor`); período já faturado retorna 409 e a emissão publica `platform.invoice.issued` via outbox. Valor acima de 2^31 é aceito (#295).
-- [ ] **RN-1 (T-1):** fatura emitida é imutável — alterar retorna 409; correção é nota de crédito com dupla aprovação (`platform_finance` emite, `platform_compliance` aprova) mais nova fatura, nunca edição da original.
+- [ ] **RN-1 (T-1):** fatura emitida é imutável — alterar retorna 409; correção é nota de crédito com dupla aprovação (`platform_finance` emite, `platform_compliance` aprova) mais nova fatura, nunca edição da original. Nota parcial não bloqueia outra nota da mesma fatura; a soma acima do total é recusada (trigger, #400).
 - [ ] **RN-2 (T-5):** cada fatura carrega `country_code` e moeda do pacote (COP nesta fase), soma das linhas igual ao total (divergência é rejeitada) e documento fiscal/`fe_cufe` quando aplicável, com retenção conforme a regra fiscal vigente.
 - [ ] **RN-3 (T-2):** POST de fatura e de nota de crédito exigem `Idempotency-Key` por período; repetir a mesma chave não emite segunda fatura nem segundo crédito.
 - [ ] **US-2:** MRR por plano e por país é agregado honesto das assinaturas ativas do período, sem dupla cobrança nem fatura de cliente em `provisioning`/suspenso fora da regra de M59/M62.

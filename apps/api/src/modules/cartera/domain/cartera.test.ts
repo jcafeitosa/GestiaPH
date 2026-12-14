@@ -8,6 +8,7 @@ import {
   lateInterest,
   planReversal,
   canApplySettledPayment,
+  compareChargesByDueDate,
   type OpenCharge,
 } from "./cartera.ts";
 
@@ -63,16 +64,17 @@ describe("agingStatus (D-2 default bands, reporting only)", () => {
   });
 });
 
-describe("allocatePayment (D-1 default: antigüedad, interest before capital)", () => {
+describe("allocatePayment (explicit order per #402 D-1, interest before capital)", () => {
+  // Passed in the explicit order of the actor, never re-sorted by the allocator.
   const charges: OpenCharge[] = [
-    { id: "c-dec", dueDate: "2026-12-05", kind: "ordinaria", outstanding: 300_000n, accruedInterest: 0n, fundKind: "operating" },
     { id: "c-oct", dueDate: "2026-10-05", kind: "ordinaria", outstanding: 300_000n, accruedInterest: 0n, fundKind: "operating" },
     { id: "c-nov", dueDate: "2026-11-05", kind: "ordinaria", outstanding: 300_000n, accruedInterest: 0n, fundKind: "operating" },
+    { id: "c-dec", dueDate: "2026-12-05", kind: "ordinaria", outstanding: 300_000n, accruedInterest: 0n, fundKind: "operating" },
   ];
   const onlyCapital = (r: ReturnType<typeof allocatePayment>) =>
     r.allocations.map((a) => ({ chargeId: a.chargeId, amount: a.amount }));
 
-  test("pays oldest charges first and splits the last one", () => {
+  test("pays in the given order and splits the last one", () => {
     const result = allocatePayment(700_000n, charges);
     expect(onlyCapital(result)).toEqual([
       { chargeId: "c-oct", amount: 300_000n },
@@ -89,28 +91,27 @@ describe("allocatePayment (D-1 default: antigüedad, interest before capital)", 
     expect(result.unapplied).toBe(100_000n);
   });
 
-  test("ordinaria before extraordinaria on the same due date", () => {
-    const sameDay: OpenCharge[] = [
-      { id: "b", dueDate: "2026-11-05", kind: "extraordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "reserve" },
-      { id: "a", dueDate: "2026-11-05", kind: "ordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "operating" },
-    ];
-    expect(onlyCapital(allocatePayment(50_000n, sameDay))).toEqual([
-      { chargeId: "a", amount: 50_000n },
-    ]);
-  });
-
-  test("antigüedad beats kind across dates: an older extraordinaria is paid before a newer ordinaria (#402 D-1)", () => {
+  test("never re-sorts: the first given charge is paid first even when a later one is older (#402)", () => {
     const mixed: OpenCharge[] = [
       { id: "new-ord", dueDate: "2026-11-05", kind: "ordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "operating" },
       { id: "old-extra", dueDate: "2026-09-05", kind: "extraordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "reserve" },
     ];
-    expect(onlyCapital(allocatePayment(50_000n, mixed))).toEqual([
-      { chargeId: "old-extra", amount: 50_000n },
-    ]);
-    expect(allocatePayment(100_000n, mixed).allocations.map((x) => x.chargeId)).toEqual([
-      "old-extra",
-      "new-ord",
-    ]);
+    expect(onlyCapital(allocatePayment(50_000n, mixed))).toEqual([{ chargeId: "new-ord", amount: 50_000n }]);
+    expect(allocatePayment(100_000n, mixed).allocations.map((x) => x.chargeId)).toEqual(["new-ord", "old-extra"]);
+    // The reverse explicit order pays the old extraordinaria first: the caller decides, not the due date or kind.
+    const reversed = [mixed[1] as OpenCharge, mixed[0] as OpenCharge];
+    expect(allocatePayment(100_000n, reversed).allocations.map((x) => x.chargeId)).toEqual(["old-extra", "new-ord"]);
+  });
+
+  test("compareChargesByDueDate is the display order (oldest, then ordinaria, then id), not the allocation order", () => {
+    const sameDay: OpenCharge[] = [
+      { id: "b", dueDate: "2026-11-05", kind: "extraordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "reserve" },
+      { id: "a", dueDate: "2026-11-05", kind: "ordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "operating" },
+      { id: "old", dueDate: "2026-09-05", kind: "extraordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "reserve" },
+    ];
+    expect([...sameDay].sort(compareChargesByDueDate).map((c) => c.id)).toEqual(["old", "a", "b"]);
+    // The allocator keeps the array order untouched.
+    expect(allocatePayment(150_000n, sameDay).allocations.map((x) => x.chargeId)).toEqual(["b", "a", "old"]);
   });
 
   test("accrued interest of a charge is paid before its capital", () => {
@@ -137,10 +138,10 @@ describe("allocatePayment (D-1 default: antigüedad, interest before capital)", 
     });
   });
 
-  test("interest and capital of the oldest charge are settled before the next oldest", () => {
+  test("interest and capital of the first selected charge are settled before the next", () => {
     const pair: OpenCharge[] = [
-      { id: "new", dueDate: "2026-11-05", kind: "ordinaria", outstanding: 100_000n, accruedInterest: 0n, fundKind: "operating" },
       { id: "old", dueDate: "2026-10-05", kind: "ordinaria", outstanding: 100_000n, accruedInterest: 10_000n, fundKind: "operating" },
+      { id: "new", dueDate: "2026-11-05", kind: "ordinaria", outstanding: 100_000n, accruedInterest: 0n, fundKind: "operating" },
     ];
     expect(allocatePayment(150_000n, pair).allocations).toEqual([
       { chargeId: "old", fundKind: "operating", interestAmount: 10_000n, capitalAmount: 100_000n, amount: 110_000n },
@@ -233,9 +234,10 @@ describe("allocatePayment (D-1 default: antigüedad, interest before capital)", 
     expect(() => allocatePayment(1n, bad)).toThrow(CarteraRuleError);
   });
 
-  test("is deterministic regardless of input order", () => {
+  test("keeps the given order instead of re-sorting (#402)", () => {
     const reversed = [...charges].reverse();
-    expect(allocatePayment(700_000n, reversed)).toEqual(allocatePayment(700_000n, charges));
+    expect(allocatePayment(700_000n, reversed).allocations.map((a) => a.chargeId)).toEqual(["c-dec", "c-nov", "c-oct"]);
+    expect(allocatePayment(700_000n, charges).allocations.map((a) => a.chargeId)).toEqual(["c-oct", "c-nov", "c-dec"]);
   });
 });
 

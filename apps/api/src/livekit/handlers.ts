@@ -109,8 +109,8 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
       let roomResourceId: string;
       let countryCode: string;
       if (kind === "assembly") {
-        // The assembly must exist under this coproperty and the caller must be entitled to attend it. Fail closed
-        // until the M10 table lands (see assembly-access.ts). Same 404 for an unknown or foreign assembly.
+        // The assembly must exist under this coproperty and the caller must be entitled to attend it (see
+        // assembly-access.ts; since M10-1 the check reads the assembly table under RLS). Same 404 either way.
         const admission = decideAssemblyAdmission({
           assemblyExists: await assemblyExists(tx, resourceId.toLowerCase()),
           roles: ctxOrErr.roles,

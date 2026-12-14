@@ -1,5 +1,5 @@
 {
-  "id": "11d4954d-22ac-4dfa-9281-dc755558ca2b",
+  "id": "6a77f6c1-68f4-49c5-8871-51f61c8e8fd9",
   "prevId": "8d34f5ec-e911-432d-b37b-c6033775cc38",
   "version": "7",
   "dialect": "postgresql",
@@ -2773,6 +2773,504 @@
         "approval_vote_ip_hash_check": {
           "name": "approval_vote_ip_hash_check",
           "value": "\"approval_vote\".\"ip_hash\" is null or \"approval_vote\".\"ip_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.assembly": {
+      "name": "assembly",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modality": {
+          "name": "modality",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "convened_at": {
+          "name": "convened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assembly_coproperty_scheduled_idx": {
+          "name": "assembly_coproperty_scheduled_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assembly_coproperty_id_coproperties_id_fk": {
+          "name": "assembly_coproperty_id_coproperties_id_fk",
+          "tableFrom": "assembly",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "assembly_coproperty_id_id_unique": {
+          "name": "assembly_coproperty_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "assembly_tenant_isolation": {
+          "name": "assembly_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"assembly\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"assembly\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "assembly_type_check": {
+          "name": "assembly_type_check",
+          "value": "\"assembly\".\"type\" in ('ordinaria', 'extraordinaria')"
+        },
+        "assembly_modality_check": {
+          "name": "assembly_modality_check",
+          "value": "\"assembly\".\"modality\" in ('presencial', 'virtual', 'hibrida')"
+        },
+        "assembly_status_check": {
+          "name": "assembly_status_check",
+          "value": "\"assembly\".\"status\" in ('scheduled', 'live', 'quorum_check', 'suspended', 'voting', 'closed', 'acta_pending', 'completed')"
+        },
+        "assembly_schedule_check": {
+          "name": "assembly_schedule_check",
+          "value": "\"assembly\".\"scheduled_at\" >= \"assembly\".\"convened_at\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.assembly_item": {
+      "name": "assembly_item",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assembly_id": {
+          "name": "assembly_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vote_type": {
+          "name": "vote_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assembly_item_assembly_idx": {
+          "name": "assembly_item_assembly_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "assembly_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assembly_item_coproperty_id_coproperties_id_fk": {
+          "name": "assembly_item_coproperty_id_coproperties_id_fk",
+          "tableFrom": "assembly_item",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assembly_item_assembly_fk": {
+          "name": "assembly_item_assembly_fk",
+          "tableFrom": "assembly_item",
+          "tableTo": "assembly",
+          "columnsFrom": [
+            "coproperty_id",
+            "assembly_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "assembly_item_coproperty_id_id_unique": {
+          "name": "assembly_item_coproperty_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "id"
+          ]
+        },
+        "assembly_item_position_unique": {
+          "name": "assembly_item_position_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "assembly_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {
+        "assembly_item_tenant_isolation": {
+          "name": "assembly_item_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"assembly_item\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"assembly_item\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "assembly_item_position_check": {
+          "name": "assembly_item_position_check",
+          "value": "\"assembly_item\".\"position\" >= 1"
+        },
+        "assembly_item_title_check": {
+          "name": "assembly_item_title_check",
+          "value": "char_length(btrim(\"assembly_item\".\"title\")) between 1 and 500"
+        },
+        "assembly_item_vote_type_check": {
+          "name": "assembly_item_vote_type_check",
+          "value": "\"assembly_item\".\"vote_type\" in ('simple', 'calificada', 'uninominal', 'lista')"
+        },
+        "assembly_item_status_check": {
+          "name": "assembly_item_status_check",
+          "value": "\"assembly_item\".\"status\" in ('pending', 'open', 'closed')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.assembly_vote": {
+      "name": "assembly_vote",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assembly_item_id": {
+          "name": "assembly_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "choice": {
+          "name": "choice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coefficient": {
+          "name": "coefficient",
+          "type": "numeric(10, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coefficient_version_id": {
+          "name": "coefficient_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cast_at": {
+          "name": "cast_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assembly_vote_item_idx": {
+          "name": "assembly_vote_item_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "assembly_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assembly_vote_coproperty_id_coproperties_id_fk": {
+          "name": "assembly_vote_coproperty_id_coproperties_id_fk",
+          "tableFrom": "assembly_vote",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assembly_vote_item_fk": {
+          "name": "assembly_vote_item_fk",
+          "tableFrom": "assembly_vote",
+          "tableTo": "assembly_item",
+          "columnsFrom": [
+            "coproperty_id",
+            "assembly_item_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "assembly_vote_unit_fk": {
+          "name": "assembly_vote_unit_fk",
+          "tableFrom": "assembly_vote",
+          "tableTo": "unit",
+          "columnsFrom": [
+            "unit_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assembly_vote_person_fk": {
+          "name": "assembly_vote_person_fk",
+          "tableFrom": "assembly_vote",
+          "tableTo": "person",
+          "columnsFrom": [
+            "person_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assembly_vote_coefficient_version_fk": {
+          "name": "assembly_vote_coefficient_version_fk",
+          "tableFrom": "assembly_vote",
+          "tableTo": "coefficient_version",
+          "columnsFrom": [
+            "coefficient_version_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "assembly_vote_item_unit_unique": {
+          "name": "assembly_vote_item_unit_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "assembly_item_id",
+            "unit_id"
+          ]
+        }
+      },
+      "policies": {
+        "assembly_vote_tenant_isolation": {
+          "name": "assembly_vote_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"assembly_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"assembly_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "assembly_vote_choice_check": {
+          "name": "assembly_vote_choice_check",
+          "value": "\"assembly_vote\".\"choice\" in ('yes', 'no', 'abstain', 'blank')"
+        },
+        "assembly_vote_coefficient_check": {
+          "name": "assembly_vote_coefficient_check",
+          "value": "\"assembly_vote\".\"coefficient\" > 0 and \"assembly_vote\".\"coefficient\" <= 1"
         }
       },
       "isRLSEnabled": true
@@ -16541,12 +17039,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "work_task_id": {
-          "name": "work_task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16582,28 +17074,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "reservation_blackout_work_order_unique": {
-          "name": "reservation_blackout_work_order_unique",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "work_task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"reservation_blackout\".\"work_task_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -16627,21 +17097,6 @@
           "columnsFrom": [
             "coproperty_id",
             "area_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "reservation_blackout_work_task_fk": {
-          "name": "reservation_blackout_work_task_fk",
-          "tableFrom": "reservation_blackout",
-          "tableTo": "work_task",
-          "columnsFrom": [
-            "coproperty_id",
-            "work_task_id"
           ],
           "columnsTo": [
             "coproperty_id",
@@ -16689,10 +17144,6 @@
         "reservation_blackout_source_check": {
           "name": "reservation_blackout_source_check",
           "value": "\"reservation_blackout\".\"source\" in ('admin', 'work_order')"
-        },
-        "reservation_blackout_source_work_task_check": {
-          "name": "reservation_blackout_source_work_task_check",
-          "value": "(\"reservation_blackout\".\"source\" = 'work_order') = (\"reservation_blackout\".\"work_task_id\" is not null)"
         }
       },
       "isRLSEnabled": true
@@ -21935,24 +22386,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "area_id": {
-          "name": "area_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -21974,27 +22407,6 @@
           ],
           "isUnique": true,
           "where": "\"work_task\".\"pqrs_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "work_task_area_idx": {
-          "name": "work_task_area_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "area_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -22021,21 +22433,6 @@
           "columnsFrom": [
             "coproperty_id",
             "pqrs_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "work_task_area_fk": {
-          "name": "work_task_area_fk",
-          "tableFrom": "work_task",
-          "tableTo": "common_area",
-          "columnsFrom": [
-            "coproperty_id",
-            "area_id"
           ],
           "columnsTo": [
             "coproperty_id",
@@ -22083,14 +22480,6 @@
         "work_task_pqrs_link_check": {
           "name": "work_task_pqrs_link_check",
           "value": "\"work_task\".\"pqrs_id\" is null or \"work_task\".\"source_type\" = 'pqrs'"
-        },
-        "work_task_schedule_check": {
-          "name": "work_task_schedule_check",
-          "value": "(\"work_task\".\"area_id\" is null) = (\"work_task\".\"starts_at\" is null) and (\"work_task\".\"starts_at\" is null) = (\"work_task\".\"ends_at\" is null)"
-        },
-        "work_task_schedule_range_check": {
-          "name": "work_task_schedule_range_check",
-          "value": "\"work_task\".\"starts_at\" is null or \"work_task\".\"ends_at\" is null or \"work_task\".\"ends_at\" > \"work_task\".\"starts_at\""
         }
       },
       "isRLSEnabled": true

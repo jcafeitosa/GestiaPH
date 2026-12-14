@@ -193,17 +193,16 @@ export function lateInterest(input: LateInterestInput): MinorUnits {
 }
 
 /**
- * Allocation order (D-1 default, [DECIDIDO-CEO 2026-12-10, revogável]):
- * oldest due date first (antigüedad). On the same due date, ordinaria goes
- * before extraordinaria, then charge id for determinism.
+ * Statement/aging order: oldest due date first, then ordinaria before
+ * extraordinaria, then charge id for determinism. Display only.
  *
- * Issue #402: this antigüedad order is the registered default. The competing
- * mora -> vigente -> extraordinaria order (modulo-pagos-residente) is NOT
- * implemented here; where the two orders differ (an older extraordinaria vs a
- * newer ordinaria), antigüedad wins. Final sign-off with the contador
- * (PA-102) and syncing the M8 spec D-1 row remain pending.
+ * It is NOT the payment allocation order. M8 D-1 (#402) is decided
+ * provisionally [DECIDIDO-CEO 2026-12-11, revogável]: the payment goes only to
+ * the charge explicitly indicated by charge_id, with no automatic antiquity
+ * or priority imputation. The legal/accounting order between charges is still
+ * pending with the contador (PA-102).
  */
-function compareCharges(a: OpenCharge, b: OpenCharge): number {
+export function compareChargesByDueDate(a: OpenCharge, b: OpenCharge): number {
   const byDue = parseIsoDate(a.dueDate) - parseIsoDate(b.dueDate);
   if (byDue !== 0) return byDue;
   if (a.kind !== b.kind) return a.kind === "ordinaria" ? -1 : 1;
@@ -218,10 +217,17 @@ function minBigint(a: MinorUnits, b: MinorUnits): MinorUnits {
  * Applies one approved payment to open charges. Pure: the caller persists
  * the allocations as LedgerAllocation rows in the same transaction.
  *
- * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Within each charge, in
- * antigüedad order, accrued late interest is paid before capital. Source note:
- * Código Civil art. 1653 (text not verified). Each allocation carries the
- * fundKind of its charge so funds stay separated.
+ * The charges are paid in the order the caller passed them: that order is the
+ * explicit selection of the actor (M8 D-1, [DECIDIDO-CEO 2026-12-11,
+ * revogável]), never an automatic antiquity or priority order. A caller that
+ * wants the oldest first sorts with compareChargesByDueDate and records that
+ * choice. The legal/accounting order between charges remains pending with the
+ * contador (PA-102).
+ *
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Within each charge,
+ * accrued late interest is paid before capital. Source note: Código Civil
+ * art. 1653 (text not verified). Each allocation carries the fundKind of its
+ * charge so funds stay separated.
  */
 export function allocatePayment(
   amount: MinorUnits,
@@ -250,10 +256,9 @@ export function allocatePayment(
     parseIsoDate(charge.dueDate);
   }
 
-  const ordered = [...charges].sort(compareCharges);
   let remaining = amount;
   const allocations: ChargeAllocation[] = [];
-  for (const charge of ordered) {
+  for (const charge of charges) {
     if (remaining === 0n) break;
     const interestAmount = minBigint(remaining, charge.accruedInterest);
     remaining -= interestAmount;
