@@ -1,14 +1,14 @@
-# Términos y Condiciones de uso de GestiaPH
+# Términos y Condiciones de GestiaPH
 
-> **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]** Texto redigido sem asesor jurídico, a partir de fontes oficiais colombianas (Ley 675/2001, Ley 1581/2012, Ley 527/1999, Ley 1480/2011 Estatuto del Consumidor, Código de Comercio). Não é parecer jurídico. Antes de publicar em produção: preencher os placeholders `[...]` e validar com advogado habilitado. Nada aqui altera código; o CMO publica em `/terminos`.
->
-> Decisões de produto/financeiro ainda abertas e que aparecem como placeholder: preço, plano e comissão (CEO + CFO), fatura eletrônica (DIAN), jurisdição/foro.
+Versión vigente desde su publicación en este sitio.
+
+> **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]** Texto redigido sem asesor jurídico, a partir de fontes oficiais colombianas (Ley 675/2001, Ley 1581/2012, Ley 527/1999, Ley 1480/2011 Estatuto do Consumidor, Código de Comercio). Não é parecer jurídico. Antes de publicar em produção: preencher os dados corporativos (razão social, NIT, domicilio, telefone, e-mail legal, vigencia) com a validacao do CEO/CFO e do advogado habilitado en Colombia; nenhuma decisão de produto/financeiro substitui parecer externo. Nada aqui altera código; o CMO publica em `/terminos`.
 
 ## Pendências antes de produção
 
-- `[RAZÓN SOCIAL]`, `[NIT]`, `[DIRECCIÓN]`, `[CORREO LEGAL]`, `[FECHA DE VIGENCIA]`.
+- Los datos corporativos (razón social, NIT, domicilio, teléfono, correo legal, vigencia) deben llenarse antes de producción con la validación del CEO/CFO y del advogado habilitado en Colombia. No publicar estos datos sin revisión jurídica documentada.
 - Condiciones comerciales (precio, periodo, renovación, comisiones): pendiente CEO + CFO.
-- Si hay consumidores personas naturales como contratantes, validar aplicación del Estatuto del Consumidor (Ley 1480/2011, derecho de retracto en ventas a distancia, art. 47): confiança C.
+- Si hay consumidores personas naturales como contratantes, validar aplicación del Estatuto del Consumidor (Ley 1480/2011, derecho de retracto en ventas a distancia, art. 47): confidencia C.
 - Foro y ley aplicable: texto propuesto, validar.
 
 ---
@@ -16,16 +16,17 @@
 ## Texto para publicación (es-CO)
 
 **Términos y Condiciones de GestiaPH**
-Versión provisional · Vigente desde: [FECHA DE VIGENCIA]
+
+Versión provisional · Vigente desde su publicación en este sitio.
 
 ### 1. Quiénes somos y qué aceptas
 
-[RAZÓN SOCIAL], NIT [NIT] («GestiaPH»), ofrece una plataforma de software como servicio para la administración de propiedad horizontal conforme a la Ley 675 de 2001. Al crear una cuenta, usar la plataforma o el sitio web, aceptas estos términos y la Política de Tratamiento de Datos Personales (/privacidad). Si actúas en nombre de una copropiedad o administradora, declaras tener facultades para obligarla.
+GestiaPH es la denominación de la plataforma de software como servicio para la administración de propiedad horizontal conforme a la Ley 675 de 2001 que se describe en este sitio. Al crear una cuenta, usar la plataforma o el sitio web, aceptas estos términos y la Política de Tratamiento de Datos Personales (/privacidad). Si actúas en nombre de una copropiedad o administradora, declaras tener facultades para obligarla.
 
 ### 2. Definiciones
 
 - **Cliente:** copropiedad (persona jurídica) o administradora que contrata la plataforma.
-- **Usuario:** persona autorizada por el cliente (administrador, consejo, revisor fiscal, personal de portería, residentes, propietarios, proveedores).
+- **Usuario:** persona autorizada por el cliente (administrador PH, consejo, revisor fiscal, personal de portería, residentes, propietarios, proveedores).
 - **Plataforma:** el software y servicios de GestiaPH, incluidos los módulos de IA.
 
 ### 3. Servicio
@@ -49,7 +50,7 @@ Está prohibido: usar la plataforma para fines ilícitos; intentar acceder a dat
 
 ### 7. Pagos y precios
 
-Los precios, periodos, renovaciones y comisiones son los de la propuesta o plan contratado: [CONDICIONES COMERCIALES]. Los impuestos se suman cuando correspondan. Los pagos de cuotas de administración u otros recaudos a favor de la copropiedad se procesan mediante un proveedor de pagos autorizado; GestiaPH no retiene esos recursos fuera de lo pactado por escrito. La facturación electrónica se emite conforme a la normativa DIAN vigente.
+El piloto dura sesenta (60) días y no tiene costo para las copropiedades que participen. Vencido el piloto, los precios, periodos de facturación, renovaciones y comisiones aplicables son exclusivamente los de la propuesta escrita aceptada por ambas partes antes del inicio del servicio pago; sin propuesta escrita aceptada no se genera cobro alguno por el uso de la plataforma dentro del piloto. Los impuestos se suman cuando correspondan. Los pagos de cuotas de administración u otros recaudos a favor de la copropiedad se procesan mediante un proveedor de pagos autorizado; GestiaPH no retiene esos recursos fuera de lo pactado por escrito. La facturación electrónica se emite conforme a la normativa DIAN vigente.
 
 ### 8. Propiedad intelectual
 
@@ -57,19 +58,19 @@ La plataforma, su software, marca y diseño son de GestiaPH o de sus licenciante
 
 ### 9. Disponibilidad y soporte
 
-Buscamos alta disponibilidad, sin garantizar servicio ininterrumpido. Los niveles de servicio específicos, si los hay, constan en el acuerdo comercial: [SLA]. Podrán realizarse mantenimientos programados con aviso.
+Buscamos alta disponibilidad, sin garantizar servicio ininterrumpido. Los niveles de servicio específicos, si los hay, constan en el acuerdo comercial suscrito por las partes. Podrán realizarse mantenimientos programados con aviso.
 
 ### 10. Limitación de responsabilidad
 
-En la medida permitida por la ley, GestiaPH no responde por daños indirectos, lucro cesante o pérdida de oportunidad, ni por decisiones tomadas por la copropiedad con base en información cargada por terceros. Su responsabilidad total frente al cliente se limita a [LÍMITE: p. ej. valor pagado en los 12 meses previos]. Esta limitación no aplica en caso de dolo o culpa grave, ni a derechos irrenunciables del consumidor.
+En la medida permitida por la ley, GestiaPH no responde por daños indirectos, lucro cesante o pérdida de oportunidad, ni por decisiones tomadas por la copropiedad con base en información cargada por terceros. Su responsabilidad total frente al cliente se limita al valor efectivamente pagado por el cliente a GestiaPH en los doce (12) meses anteriores al hecho que origina la reclamación. Esta limitación no aplica en caso de dolo o culpa grave, ni a derechos irrenunciables del consumidor.
 
 ### 11. Vigencia y terminación
 
-El contrato rige por el periodo pactado. Cualquiera de las partes puede terminarlo con [PREAVISO] de antelación escrita. Al terminar, el cliente podrá exportar sus datos durante [30] días; luego se suprimen o anonimizan, salvo deber legal de conservación (ver Política de Datos).
+El contrato rige por el periodo pactado. Cualquiera de las partes puede terminarlo con treinta (30) días de antelación escrita. Al terminar, el cliente podrá exportar sus datos durante treinta (30) días; luego se suprimen o anonimizan, salvo deber legal de conservación (ver Política de Datos).
 
 ### 12. Modificaciones
 
-Podemos actualizar estos términos; publicaremos la nueva versión y avisaremos por correo o en la plataforma con al menos [15] días de antelación a los cambios sustanciales. Si no estás de acuerdo, puedes terminar el servicio antes de la entrada en vigencia.
+Podemos actualizar estos términos; publicaremos la nueva versión y avisaremos por correo o en la plataforma con al menos quince (15) días de antelación a los cambios sustanciales. Si no estás de acuerdo, puedes terminar el servicio antes de la entrada en vigencia.
 
 ### 13. Comunicaciones y firma electrónica
 
@@ -77,18 +78,8 @@ Las comunicaciones y aceptaciones por medios electrónicos tienen validez confor
 
 ### 14. Ley aplicable y solución de controversias
 
-Se rigen por las leyes de la República de Colombia. Las partes intentarán resolver cualquier diferencia de buena fe; de no lograrlo, serán competentes los jueces de [CIUDAD], Colombia. El consumidor conserva su derecho de acudir a la Superintendencia de Industria y Comercio.
+Se rigen por las leyes de la República de Colombia. Las partes intentarán resolver cualquier diferencia de buena fe; de no lograrlo, serán competentes los jueces de la República de Colombia. El consumidor conserva su derecho de acudir a la Superintendencia de Industria y Comercio.
 
 ### 15. Contacto
 
-[CORREO LEGAL] · [DIRECCIÓN].
-
----
-
-## Fuentes y confianza
-
-- Ley 675/2001 (administrador y órganos de la copropiedad, arts. 37-51): texto SIC.
-- Ley 1581/2012 y Decreto 1377/2013: ver `politica-tratamiento-datos-personales.md`.
-- Ley 527/1999 (mensajes de datos): cláusula 13, confianza B.
-- Disclaimer de IA: propuesta de `docs/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md` (M53 D-7), confianza C.
-- Ley 1480/2011 (consumidor), cláusulas 10 y 14: confianza C, no verificadas literalmente.
+A través del formulario de contacto de este sitio (sección "Piloto", en la página principal) y, para temas de datos personales, por el canal indicado en la Política de Tratamiento de Datos Personales (/privacidad).

@@ -8,13 +8,25 @@ parent: auditoria-recompetencia-2026-12-08.md
 
 # Mensajes competitivos (uso comercial — validar Legal R5)
 
+> **Regla de demo (Estado hoy):** cite únicamente capacidades con código en `main`. **Prohibido citar en demo, propuesta o publicidad:** «M13 nativo», «5 OEM + MQTT», «M35 multicapa», «M31 traspaso» hasta que exista código y acta de laboratorio que los pruebe. Wompi (intención/firma/webhook en cartera) y conciliación bancaria básica sí existen en código; «multicapa L0–L2», «libro M13» y publicación MQTT a broker no.
+
+| Capacidad citada abajo | Estado hoy |
+| --- | --- |
+| Wompi M9 (cobro cartera) | Existe en código (rutas de pago + adaptador cartera); no afirma FE DIAN |
+| Conciliación bancaria básica | Existe en código (`modules/conciliacion`); verificar cierre de período en demo |
+| «M35 multicapa L0–L2» | No implementado como tal — no citar |
+| «M13 nativo» / libro M13 | No confirmado en `main` — no citar (gate G-FISC) |
+| «5 OEM + MQTT» (D3–D4) | MQTT sin publicar (`not_configured`; apertura de puertas solo registra evento) — no citar |
+| «M31 traspaso administradora» | Sin módulo/código — no citar |
+
 ## Propi (propi.co)
 
 | | |
 | --- | --- |
 | **Prometen** | Todo-en-uno económico; transparencia; PQR, cartera, asambleas |
 | **Pregunta demo** | ¿FE DIAN nativa por `coproperty_id` o export/Siigo? ¿Licitación es workflow o solo PDF? |
-| **GestiaPH** | M13 nativo + M32 rendición + M31 traspaso administradora; 5 OEM + MQTT (D3–D4) |
+| **GestiaPH** | M32 rendición (verificar en demo); cartera con Wompi |
+| **Estado hoy** | Prohibido citar M13 nativo, M31, 5 OEM y MQTT (ver tabla inicial) |
 | **Evitar** | Prometer Capa C antes de gates G-FISC/G-PAY |
 
 ## Portea
@@ -32,7 +44,8 @@ parent: auditoria-recompetencia-2026-12-08.md
 | --- | --- |
 | **Prometen** | Recaudo, conciliación, cartera |
 | **Pregunta demo** | ¿Conciliación cierra período o solo match parcial? |
-| **GestiaPH** | M35 multicapa L0–L2 + Wompi M9 + libro M13 |
+| **GestiaPH** | Conciliación bancaria básica + Wompi en cartera |
+| **Estado hoy** | «M35 multicapa» y «libro M13» no existen como tal — no citar |
 | **Moat** | Una plataforma para administradora y conjunto (RLS ADR-001) |
 
 ## Vecindapp (vecindapp.com.co)
@@ -68,7 +81,8 @@ parent: auditoria-recompetencia-2026-12-08.md
 | --- | --- |
 | **Prometen** | Sophi IA, citofonía VoIP, portería, copy DIAN/exógena |
 | **Pregunta demo** | Profundidad FE DIAN vs SIPHO; integración Siigo |
-| **GestiaPH** | M19 IA con guardrails + M13 nativo (post **G-FISC**) |
+| **GestiaPH** | M19 IA con guardrails (M13 solo post **G-FISC**) |
+| **Estado hoy** | «M13 nativo» no citable hoy — no citar en demo |
 | **Nota técnica** | Scrape apex + User-Agent OK; **www** bloqueado Cloudflare |
 
 ## ConjuntosApp (conjuntosapp.co)
@@ -77,7 +91,8 @@ parent: auditoria-recompetencia-2026-12-08.md
 | --- | --- |
 | **Prometen** | SMB: QR visitantes, PQRS, reservas, citofonía, conciliación |
 | **Pregunta demo** | Fiscal nativo vs export; encuestas y parqueadero profundidad |
-| **GestiaPH** | Soma Capa B + M35 conciliación multicapa |
+| **GestiaPH** | Soma Capa B + conciliación bancaria básica |
+| **Estado hoy** | «M35 multicapa» no existe como tal — no citar |
 | **URL canónica** | **.co** — no usar `.com` (GAP-C02 cerrado doc) |
 
 ## SIPHO (sipho.com.co)
@@ -86,7 +101,8 @@ parent: auditoria-recompetencia-2026-12-08.md
 | --- | --- |
 | **Prometen** | NIIF + FE + exógena + conciliación; 5 apps; citofonía; acta automática |
 | **Pregunta demo** | NIT copropiedad FE; exógena en-app; conciliación cierra período |
-| **GestiaPH** | Igualar **M13** con **G-FISC**; ganar UX + **MQTT** + **M31** |
+| **GestiaPH** | Igualar **M13** con **G-FISC**; ganar UX |
+| **Estado hoy** | MQTT sin publicar y M31 sin código — no citar en demo |
 | **Precio [V]** | ~$70k–95k/mes (≤20 u., home 2026-12) |
 
 ## PH Fácil (phfacil.com)
@@ -104,7 +120,8 @@ parent: auditoria-recompetencia-2026-12-08.md
 | --- | --- |
 | **Prometen** | Facturación masiva, cartera, app residentes, ecosistema regional |
 | **Pregunta demo/cotiz** | Precio por unidad CO; DIAN/exógena nativa vs Chile |
-| **GestiaPH** | Mercado **CO-first** M13 + Ley 675; M31 traspaso |
+| **GestiaPH** | Mercado **CO-first** Ley 675 |
+| **Estado hoy** | M13 y M31 no confirmados en código — no citar en demo |
 | **GAP** | [guia-cotizacion-gap-c08.md](guia-cotizacion-gap-c08.md) |
 
 ## Admina (admina.com.co — anexo, fuera del 27)
@@ -131,7 +148,8 @@ parent: auditoria-recompetencia-2026-12-08.md
 | --- | --- |
 | **Prometen** | Flujo tripartito residente–admin–vigilante; **OCR** (research) |
 | **Pregunta demo** | OCR facturas: campos y contabilización |
-| **GestiaPH** | M3 coordinación + U47 docs; RADIAN M13 |
+| **GestiaPH** | M3 coordinación + U47 docs |
+| **Estado hoy** | RADIAN M13 no confirmado en código — no citar en demo |
 | **Checklist** | [GAP-C10](checklist-demo-gap-c10-fintech-hw.md) |
 
 ## iHabitar (ihabitar.com)

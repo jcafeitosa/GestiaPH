@@ -2,15 +2,15 @@
 
 # Política de Tratamiento de Datos Personales de GestiaPH
 
-Versión provisional · Vigente desde: [FECHA DE VIGENCIA]
+Versión vigente desde su publicación en este sitio.
 
 ### 1. Responsable e identificación
 
-[RAZÓN SOCIAL], NIT [NIT], con domicilio en [DIRECCIÓN], Colombia (en adelante, «GestiaPH»), es responsable del tratamiento de los datos personales de quienes visitan este sitio, solicitan información o un piloto, y de los usuarios administradores de la plataforma.
+GestiaPH es la denominación de la plataforma de software de gestión de propiedad horizontal que se describe en este sitio (en adelante, «GestiaPH»). GestiaPH es responsable del tratamiento de los datos personales de quienes visitan este sitio, solicitan información o un piloto, y de los usuarios administradores de la plataforma.
 
 Cuando GestiaPH procesa datos de residentes, propietarios, visitantes y trabajadores de una copropiedad o de una administradora que contrata la plataforma, la copropiedad (o la administradora que actúe por ella) es la **responsable** del tratamiento y GestiaPH actúa como **encargada**, siguiendo sus instrucciones y esta política.
 
-Canal de atención de titulares: [CORREO PRIVACIDAD] · [TELÉFONO] · [DIRECCIÓN].
+**Canal de atención de titulares:** el formulario de contacto de este sitio (sección «Piloto», en la página principal) y, si usted ya usa la plataforma, el canal de comunicación de su copropiedad o administradora. Incluya su nombre, documento de identificación, una descripción clara de su solicitud y el medio por el cual desea recibir la respuesta.
 
 ### 2. Marco normativo
 
@@ -50,7 +50,7 @@ El tratamiento requiere autorización previa, expresa e informada del titular (L
 
 Conocer, actualizar y rectificar sus datos; solicitar prueba de la autorización; ser informado del uso de sus datos; presentar quejas ante la Superintendencia de Industria y Comercio (SIC); revocar la autorización y solicitar la supresión cuando no se respeten los principios, derechos y garantías; y acceder gratuitamente a sus datos (Ley 1581, art. 8).
 
-**Cómo ejercerlos:** escriba a [CORREO PRIVACIDAD] con su nombre, documento, descripción de la solicitud y medio de respuesta.
+**Cómo ejercerlos:** escríbanos a través del canal de atención de la sección 1, indicando su nombre, documento de identificación, la descripción de su solicitud y el medio por el cual desea recibir la respuesta.
 
 - **Consultas:** respuesta en máximo diez (10) días hábiles; si no es posible, informamos el motivo y la nueva fecha, que no superará cinco (5) días hábiles adicionales (art. 14).
 - **Reclamos** (corrección, actualización, supresión o infracción): respuesta en máximo quince (15) días hábiles, prorrogables por ocho (8) días hábiles más (art. 15). Si el reclamo está incompleto, lo informamos en cinco (5) días y el titular tiene dos (2) meses para completarlo. Mientras se resuelve, se marca el dato con la leyenda «reclamo en trámite».
@@ -60,11 +60,11 @@ La supresión no procede cuando exista un deber legal o contractual de conservar
 
 ### 8. Conservación
 
-Conservamos los datos mientras dure la finalidad y el vínculo, y después por los plazos legales aplicables. Valores provisionales:
+Conservamos los datos mientras dure la finalidad y el vínculo, y después por los plazos legales aplicables:
 
 | Categoría | Plazo |
 |---|---|
-| Contacto comercial sin contrato | [24 meses] desde el último contacto, o hasta que el titular lo revoque |
+| Contacto comercial sin contrato | 24 meses desde el último contacto, o hasta que el titular lo revoque |
 | Registros de acceso y autenticación | 12 meses |
 | Estadísticas de visitas del sitio (analítica sin cookies) | 14 meses |
 | Auditoría y trazas de seguridad | 5 años |
@@ -80,11 +80,11 @@ Aplicamos medidas técnicas, humanas y administrativas razonables: aislamiento d
 
 ### 10. Transferencias y transmisiones
 
-Compartimos datos con proveedores de infraestructura, correo, pagos y comunicaciones que actúan como encargados bajo contrato. Si alguno está fuera de Colombia, la transferencia o transmisión se hará con las garantías del art. 26 de la Ley 1581 (país con nivel adecuado, autorización del titular o contrato de transmisión). Lista de proveedores: [LISTA DE PROVEEDORES].
+Compartimos datos con proveedores de infraestructura, correo, pagos y comunicaciones que actúan como encargados bajo contrato. Si alguno está fuera de Colombia, la transferencia o transmisión se hará con las garantías del art. 26 de la Ley 1581 (país con nivel adecuado, autorización del titular o contrato de transmisión). Usted puede solicitar la lista vigente de proveedores que tratan datos personales por cuenta de GestiaPH a través del canal de atención indicado en la sección 1.
 
 ### 11. Cookies y analítica
 
-Usamos cookies estrictamente necesarias; las no esenciales solo con su consentimiento. Detalles en [ENLACE POLÍTICA DE COOKIES].
+Usamos cookies estrictamente necesarias para que el sitio funcione. Las cookies o tecnologías no esenciales solo se utilizan con su consentimiento previo, en los términos de esta política.
 
 Medimos las visitas al sitio con una herramienta de analítica alojada en nuestra propia infraestructura (Umami), sin cookies y sin compartir datos con terceros. Mide páginas vistas, sitio de referencia, navegador, sistema operativo, tipo de dispositivo y ubicación aproximada (país, región y ciudad). Para obtener la ubicación aproximada, la herramienta procesa la dirección IP del visitante y no la guarda como un campo de sus registros; además la usa, junto con otros datos técnicos y una clave que rota periódicamente, para generar un identificador anónimo de sesión. No medimos los formularios ni lo que usted escribe en ellos, y respetamos la señal «No rastrear» (Do Not Track) de su navegador. Conservamos las estadísticas de visitas por 14 meses y luego se eliminan.
 

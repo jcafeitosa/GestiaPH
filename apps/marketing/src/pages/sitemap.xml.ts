@@ -1,7 +1,6 @@
 import type { APIRoute } from "astro";
 
-// Single-page site today: add new public routes here (or generate from the page glob) when they exist.
-const paths = ["/"];
+const paths = ["/", "/privacidad", "/terminos"];
 
 export const GET: APIRoute = ({ site }) => {
   const origin = (site ?? new URL("http://localhost")).origin;
