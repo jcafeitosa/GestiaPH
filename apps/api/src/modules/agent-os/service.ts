@@ -155,6 +155,15 @@ function approvalDto(a: ApprovalRow) {
   };
 }
 
+/** Tenant projection of mandates for the agents catalog: no approved_text_ref, no value limit. */
+export interface MandateListEntry {
+  agent_id: string;
+  status: AiMandateStatus;
+  modules: string[];
+  tools: string[];
+  created_at: string;
+}
+
 function mandateDto(m: MandateRow) {
   return {
     id: m.id,
@@ -166,6 +175,67 @@ function mandateDto(m: MandateRow) {
     approved_text_ref: m.approvedTextRef,
     status: m.status as AiMandateStatus,
     created_at: m.createdAt.toISOString(),
+  };
+}
+/**
+ * Tenant mandates projection for the agents catalog. One row per agent: the newest mandate by (created_at, id)
+ * wins, so a re-created active mandate replaces a suspended or revoked one. approved_text_ref and value_limit_minor
+ * never leave the tenant boundary.
+ */
+export async function listMandates(ctx: TenantContext): Promise<MandateListEntry[]> {
+  const rows = await withTenantContext(ctx, (tx) =>
+    tx
+      .select({
+        agentId: agentMandates.agentId,
+        modules: agentMandates.modules,
+        tools: agentMandates.tools,
+        status: agentMandates.status,
+        createdAt: agentMandates.createdAt,
+      })
+      .from(agentMandates)
+      .orderBy(desc(agentMandates.createdAt), desc(agentMandates.id))
+      .limit(1000),
+  );
+  const seen = new Set<string>();
+  const entries: MandateListEntry[] = [];
+  for (const row of rows) {
+    if (seen.has(row.agentId)) continue;
+    seen.add(row.agentId);
+    entries.push({
+      agent_id: row.agentId,
+      status: row.status as AiMandateStatus,
+      modules: row.modules,
+      tools: row.tools,
+      created_at: row.createdAt.toISOString(),
+    });
+    if (entries.length >= 200) break;
+  }
+  return entries;
+}
+
+/** Newest mandate of one agent in this tenant, or 404 agent_not_found. Another tenant's mandate reads as absent (RLS). */
+export async function getMandateByAgent(ctx: TenantContext, agentId: string): Promise<MandateListEntry> {
+  const [row] = await withTenantContext(ctx, (tx) =>
+    tx
+      .select({
+        agentId: agentMandates.agentId,
+        modules: agentMandates.modules,
+        tools: agentMandates.tools,
+        status: agentMandates.status,
+        createdAt: agentMandates.createdAt,
+      })
+      .from(agentMandates)
+      .where(eq(agentMandates.agentId, agentId))
+      .orderBy(desc(agentMandates.createdAt), desc(agentMandates.id))
+      .limit(1),
+  );
+  if (!row) throw aiErrors.agentNotFound();
+  return {
+    agent_id: row.agentId,
+    status: row.status as AiMandateStatus,
+    modules: row.modules,
+    tools: row.tools,
+    created_at: row.createdAt.toISOString(),
   };
 }
 

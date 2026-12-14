@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import { ApiError, shouldRetryQuery } from "@/api/client.ts";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { StatusBadge } from "@/components/app/StatusBadge.tsx";
@@ -7,11 +8,10 @@ import type { Tone } from "@/lib/status-tones.ts";
 import { cn } from "@/lib/utils.ts";
 import { agentesEs } from "@/locales/es-CO/agentes.ts";
 import { buttonVariants } from "@/ui/button.tsx";
-import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Skeleton } from "@/ui/skeleton.tsx";
 import { agentesApi } from "../api.ts";
-import { detailState, showExampleDataNotice } from "../view-model.ts";
+import { detailState } from "../view-model.ts";
 import type { AgentStatus } from "../types.ts";
 
 const t = agentesEs;
@@ -39,6 +39,7 @@ export default function AgentDetailPage() {
   const query = useQuery({
     queryKey: ["agentes", "detail", agentId],
     queryFn: () => agentesApi.getAgent(agentId),
+    retry: shouldRetryQuery,
   });
 
   const state = detailState(query);
@@ -54,14 +55,15 @@ export default function AgentDetailPage() {
   }
 
   if (state === "error") {
+    const forbidden = query.error instanceof ApiError && query.error.status === 403;
     return (
       <div className="flex flex-col gap-6">
         <BackLink />
         <StateMessage
           variant="error"
-          message={t.loadError}
-          retryLabel={t.retry}
-          onRetry={() => void query.refetch()}
+          message={forbidden ? t.forbidden : t.loadError}
+          retryLabel={forbidden ? undefined : t.retry}
+          onRetry={forbidden ? undefined : () => void query.refetch()}
         />
       </div>
     );
@@ -88,12 +90,7 @@ export default function AgentDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <BackLink />
-      {showExampleDataNotice() && (
-        <Alert>
-          <AlertDescription>{t.mockNotice}</AlertDescription>
-        </Alert>
-      )}
-      <PageHeader title={agent.name} description={agent.description} />
+      <PageHeader title={t.detail.title} description={agent.id} />
 
       <Card>
         <CardHeader>
@@ -102,39 +99,42 @@ export default function AgentDetailPage() {
         <CardContent className="flex flex-col gap-6">
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <dt className="text-sm text-muted-foreground">{t.detail.origin}</dt>
-              <dd className="font-medium">{t.origins[agent.origin]}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">{t.detail.cargo}</dt>
-              <dd className="font-medium">{agent.cargo}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">{t.detail.supervisor}</dt>
-              <dd className="font-medium">{agent.supervisor}</dd>
-            </div>
-            <div>
               <dt className="text-sm text-muted-foreground">{t.detail.status}</dt>
               <dd>
                 <StatusBadge tone={statusTone[agent.status]}>{t.statuses[agent.status]}</StatusBadge>
               </dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">{t.detail.updated}</dt>
-              <dd className="font-medium">{dateFormat.format(new Date(agent.updatedAt))}</dd>
+              <dt className="text-sm text-muted-foreground">{t.detail.created}</dt>
+              <dd className="font-medium">{dateFormat.format(new Date(agent.createdAt))}</dd>
             </div>
           </dl>
 
-          <section aria-labelledby="agent-scopes-title" className="grid gap-2">
-            <h2 id="agent-scopes-title" className="text-sm font-medium">
-              {t.detail.scopes}
+          <section aria-labelledby="agent-modules-title" className="grid gap-2">
+            <h2 id="agent-modules-title" className="text-sm font-medium">
+              {t.detail.modules}
             </h2>
-            {agent.scopes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t.detail.noScopes}</p>
+            {agent.modules.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t.detail.noModules}</p>
             ) : (
               <ul className="list-disc pl-5 text-sm">
-                {agent.scopes.map((scope) => (
-                  <li key={scope}>{scope}</li>
+                {agent.modules.map((module) => (
+                  <li key={module}>{module}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="agent-tools-title" className="grid gap-2">
+            <h2 id="agent-tools-title" className="text-sm font-medium">
+              {t.detail.tools}
+            </h2>
+            {agent.tools.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t.detail.noTools}</p>
+            ) : (
+              <ul className="list-disc pl-5 text-sm">
+                {agent.tools.map((tool) => (
+                  <li key={tool}>{tool}</li>
                 ))}
               </ul>
             )}
