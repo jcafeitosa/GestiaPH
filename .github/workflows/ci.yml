@@ -19,7 +19,7 @@ concurrency:
 jobs:
   repo-sanity:
     name: Repo + Graphify
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -51,7 +51,7 @@ jobs:
 
   api:
     name: API tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres. It runs as the
     # non-superuser owner, so FORCE RLS is exercised on every route, not only in the Tenant RLS job.
     env:
@@ -141,7 +141,7 @@ jobs:
 
   contracts:
     name: Contracts tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -157,7 +157,7 @@ jobs:
 
   agent-runtime:
     name: Agent runtime
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -206,7 +206,7 @@ jobs:
 
   web-typecheck:
     name: Web typecheck
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -225,7 +225,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -254,7 +254,7 @@ jobs:
 
   marketing:
     name: Marketing build + E2E (Playwright + axe)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -292,7 +292,7 @@ jobs:
 
   tenant-rls:
     name: Tenant RLS (Postgres)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     env:
       NODE_ENV: test
     steps:
@@ -363,7 +363,7 @@ jobs:
 
   demo-seed:
     name: Demo seed (Postgres)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     # Runs the demo seed twice on a clean database as the non-superuser owner: it must succeed and be idempotent.
     # Users are only created here; the demo password is random per run, masked, and never stored.
     env:
@@ -430,7 +430,7 @@ jobs:
 
   backup-restore-drill:
     name: Backup and restore drill (Postgres)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     # The drill starts an ephemeral Postgres container and waits for it; 30 minutes bounds a stuck run.
     timeout-minutes: 30
     env:
@@ -508,7 +508,7 @@ jobs:
 
   mqtt-tenant:
     name: MQTT cross-tenant (Mosquitto TLS)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     env:
       NODE_ENV: test
       COPROPERTY_A: 11111111-1111-4111-8111-111111111111
@@ -580,7 +580,7 @@ jobs:
 
   containers:
     name: Docker build
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     permissions:
       contents: read
     env:
@@ -629,7 +629,7 @@ jobs:
     name: migration-queue
     # Only PRs and merge queue entries have a base to compare against; a push to main has none.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       # Full history so the base ref (origin/<base> or the merge group base sha) is available.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
