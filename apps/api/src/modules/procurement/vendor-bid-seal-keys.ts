@@ -6,10 +6,11 @@
 // Retired masters: the registry keeps every version it has seen and rows are never deleted from it. A master that
 // leaves VENDOR_BID_SEAL_RETIRED_KEYS while any vendor_bids row still carries its version makes that row fail with
 // unknown_key_version at countersignature (the bid stays sealed). The spec (M43 §5) states the rule.
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { vendorBidSealKeys } from "../../db/schema.ts";
 import { env } from "../../env.ts";
+import { RLS_APP_ROLE, type DbTx } from "../../tenant/rls.ts";
 import { BidSealError, keyCheckValue, loadBidSealKeyring, type BidSealKeyring } from "./vendor-bid-seal.ts";
 
 /** Where the per-version check values live. The Drizzle store below is the production one; tests use a Map. */
@@ -37,21 +38,40 @@ export async function assertSealKeyring(keyring: BidSealKeyring, store: SealKeyS
   }
 }
 
-export const drizzleSealKeyStore: SealKeyStore = {
-  async readCheck(keyVersion) {
-    const [row] = await db
-      .select({ keyCheck: vendorBidSealKeys.keyCheck })
-      .from(vendorBidSealKeys)
-      .where(eq(vendorBidSealKeys.keyVersion, keyVersion))
-      .limit(1);
-    return row?.keyCheck ?? null;
-  },
-  async registerCheck(keyVersion, check) {
-    await db.insert(vendorBidSealKeys).values({ keyVersion, keyCheck: check }).onConflictDoNothing();
-  },
-};
+/**
+ * Drizzle store bound to one transaction. The caller owns the transaction and the role switch: the store only reads
+ * and registers checks on `tx`, so every operation runs under whatever role the transaction set. Boot (below) sets
+ * gestiaph_app, the only role migration 0092 grants SELECT/INSERT on vendor_bid_seal_keys.
+ */
+export function drizzleSealKeyStore(tx: DbTx): SealKeyStore {
+  return {
+    async readCheck(keyVersion) {
+      const [row] = await tx
+        .select({ keyCheck: vendorBidSealKeys.keyCheck })
+        .from(vendorBidSealKeys)
+        .where(eq(vendorBidSealKeys.keyVersion, keyVersion))
+        .limit(1);
+      return row?.keyCheck ?? null;
+    },
+    async registerCheck(keyVersion, check) {
+      await tx.insert(vendorBidSealKeys).values({ keyVersion, keyCheck: check }).onConflictDoNothing();
+    },
+  };
+}
 
-/** Boot check (src/index.ts): loads the keyring from the environment and verifies it. Throws BidSealError on failure. */
+/**
+ * Boot check (src/index.ts): loads the keyring from the environment and verifies it against the registry. Throws
+ * BidSealError on failure. The whole check (every read, register and re-read) runs in one transaction switched to
+ * gestiaph_app (SET LOCAL ROLE, the tenant/rls.ts enterUserContext primitive): migration 0092 grants the registry to
+ * gestiaph_app only, and the API login (gestiaph_api) holds no direct grant, so the bare pool connection would be
+ * refused before the server listens. Boot has no authenticated user or tenant scope, so withUserContext /
+ * withTenantContext do not apply; vendor_bid_seal_keys is global (no RLS policy), so no app.* setting is needed:
+ * the role switch alone carries the grant.
+ */
 export async function assertVendorSealKeyring(): Promise<void> {
-  await assertSealKeyring(loadBidSealKeyring(env.VENDOR_BID_SEAL, env.NODE_ENV), drizzleSealKeyStore);
+  const keyring = loadBidSealKeyring(env.VENDOR_BID_SEAL, env.NODE_ENV);
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+    await assertSealKeyring(keyring, drizzleSealKeyStore(tx));
+  });
 }

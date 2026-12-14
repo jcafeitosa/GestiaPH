@@ -13,7 +13,7 @@ Variáveis da API para a cadeia de auditoria por copropiedad. Regras gerais de c
 Na máquina de quem opera, na raiz do repositório:
 
 ```sh
-printf 'AUDIT_CHAIN_HMAC_KEY=%s\n' "$(openssl rand -base64 32)" >> .env
+printf 'AUDIT_CHAIN_HMAC_KEY=%s\n' "$(openssl rand -base64 32)" >> ".env"
 ```
 
 O comando não imprime o valor na tela. O `.env` está no `.gitignore`. Confira que a chave não está em nenhum arquivo versionado com `git grep -n AUDIT_CHAIN_HMAC_KEY -- ':!.env.example'`, que deve voltar vazio.
@@ -36,3 +36,22 @@ Pendente de decisão do Julio sobre o provedor WORM (retenção ou object lock, 
 
 - A API recusa iniciar a cadeia sem `AUDIT_CHAIN_HMAC_KEY` (`audit_chain_key_missing`). Com chave curta, recusa com `audit_chain_key_short`.
 - Os testes de `audit-log-db.test.ts` usam chaves geradas no teste. Nenhum teste lê a chave do ambiente.
+
+## Condições do CISO para produção (#633)
+
+1. **Rotação com `key_id`:** cada entrada do chain / checkpoint guarda o `key_id` da chave que a assinou, de forma que rotação mantém checkpoints antigos verificáveis (ADR-054).
+2. **Montar a chave de um arquivo:** `AUDIT_CHAIN_HMAC_KEY` nunca fica em variável de ambiente. O contêiner monta a chave de um ficheiro do secret store, para não aparecer em listas de processos nem em `docker inspect` / `kubectl exec`. O código lê os bytes do ficheiro configurado em `AUDIT_CHAIN_HMAC_KEY_FILE` (fallback: `AUDIT_CHAIN_HMAC_KEY` só em dev local).
+3. **Procedimento de perda:** se a chave for comprometida ou perdida, decide o CISO com o SRE de guardia. A cadeia é re-inicializada com uma nova chave e um **break gravado** na cadeia (checkpoint de ruptura assinado com a chave antiga quando ainda disponível, então nova âncora), para que a verificação nunca aceite uma reescrita silenciosa como rotação.
+4. **Quoting seguro do `printf`:** o caminho e o valor da chave são sempre passados entre aspas duplas (`>> ".env"`), de forma que espaços ou caracteres especiais no caminho não quebrem o comando nem exponham o valor na linha de comando.
+
+## Política de egress do sink de checkpoint (#635)
+
+O guard `assertSafeCheckpointUrl` valida apenas o texto da URL: `https`, porta default 443, sem credenciais, sem IP/literal privado nem nomes internos. Ele **não resolve DNS**: um nome público que resolva para IP privado passa no check e o sink conectaria a endereço privado (SSRF por rebinding ou DNS malicioso).
+
+Fechar a lacuna na política de egress do ambiente da API, não no código da API (sem código de rede novo em `apps/api`):
+
+- Bloquear, no egress do processo da API (NetworkPolicy do cluster / proxy de saída), os intervalos privados RFC1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), link-local (`169.254.0.0/16` incluindo metadata `169.254.169.254`), CGNAT (`100.64.0.0/10`), multicast/reservados e endereços de metadata de nuvem (AWS `169.254.169.254`, GCP/Azure metadata).
+- Bloquear redirecionamentos no sink (já definido: `redirect: "error"` em `httpCheckpointSink`) e confirmar esta configuração antes de habilitar `AUDIT_CHECKPOINT_URL` em produção.
+- `AUDIT_CHECKPOINT_URL` continua vazia até o provedor WORM ser escolhido (pendente de decisão do Julio). Enquanto isso, o agendador fica desligado.
+- Pendentes ainda: escolha do destino WORM e provisionamento de `AUDIT_CHAIN_HMAC_KEY` pelo secret store (não o banco) — veja #633.
+@@
