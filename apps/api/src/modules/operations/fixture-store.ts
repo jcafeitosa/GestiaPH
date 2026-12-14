@@ -2,6 +2,11 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
+  convivenciaCase,
+  convivenciaDescargo,
+  convivenciaEvent,
+  convivenciaHearing,
+  convivenciaSanction,
   memberships,
   obligation,
   parcel,
@@ -316,13 +321,27 @@ export async function resetOperationsFixtures(): Promise<void> {
     // session_replication_role = replica would be nicer, but that GUC is superuser-only: the owner connection used
     // by CI/local tests gets 42501 (verified on PG 19). The deletes stay scoped per coproperty below (A, then B).
     await tx.execute(sql`ALTER TABLE "pqrs_event" DISABLE TRIGGER "pqrs_event_immutable"`);
+    // Convivencia (0120) is append-only on descargo, sanction and event the same way: disable those three triggers
+    // for the scoped A/B deletes below and re-enable them before seeding. Children go before the case (composite FKs).
+    await tx.execute(sql`ALTER TABLE "convivencia_descargo" DISABLE TRIGGER "convivencia_descargo_append_only"`);
+    await tx.execute(sql`ALTER TABLE "convivencia_sanction" DISABLE TRIGGER "convivencia_sanction_append_only"`);
+    await tx.execute(sql`ALTER TABLE "convivencia_event" DISABLE TRIGGER "convivencia_event_append_only"`);
+    for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
+      await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
+    }
     for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+    for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
+      await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_B));
+    }
     await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await tx.execute(sql`ALTER TABLE "convivencia_descargo" ENABLE TRIGGER "convivencia_descargo_append_only"`);
+    await tx.execute(sql`ALTER TABLE "convivencia_sanction" ENABLE TRIGGER "convivencia_sanction_append_only"`);
+    await tx.execute(sql`ALTER TABLE "convivencia_event" ENABLE TRIGGER "convivencia_event_append_only"`);
     await tx.execute(sql`ALTER TABLE "pqrs_event" ENABLE TRIGGER "pqrs_event_immutable"`);
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const [seq, count] of Object.entries(counts)) {

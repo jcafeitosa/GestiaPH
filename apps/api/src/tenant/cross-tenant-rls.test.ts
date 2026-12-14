@@ -21,6 +21,11 @@ import {
 	approvalVote,
 	coefficientValues,
 	coefficientVersions,
+	convivenciaCase,
+	convivenciaDescargo,
+	convivenciaEvent,
+	convivenciaHearing,
+	convivenciaSanction,
 	copropertyManagements,
 	edgeDevices,
 	edgeEvents,
@@ -414,6 +419,11 @@ const SEEDED_TABLES: string[] = [
 	"staff_teams",
 	"work_task_event",
 	"pqrs_event",
+	"convivencia_case",
+	"convivencia_hearing",
+	"convivencia_descargo",
+	"convivencia_sanction",
+	"convivencia_event",
 ];
 
 /**
@@ -613,6 +623,79 @@ describe.skipIf(!DB_TESTS)(
           fromStatus: null,
           toStatus: "open",
           actorUserId: DEV_USER_ALPHA,
+        });
+      });
+    }
+
+    // M25 convivencia (0120): one case with its hearing, descargo, sanction and event per coproperty. The descargo,
+    // sanction and event tables are append-only, so the rows stay in the test database as pqrs_event does; the
+    // composite FKs need the case row first, then the hearing (notice + committee act) and a descargo, so the
+    // due-process trigger on convivencia_sanction admits the matching amonestacion decision.
+    for (const [co, unitId] of [
+      [A, unitA],
+      [B, unitB],
+    ] as const) {
+      const caseId = randomUUID();
+      await ownerTx(co, async (tx) => {
+        await tx.insert(convivenciaCase).values({
+          id: caseId,
+          copropertyId: co,
+          countryCode: "CO",
+          affectedUnitId: unitId,
+          origin: "manual",
+          originRef: null,
+          typeCode: "cross-tenant-probe",
+          descargosBusinessDays: 5,
+          appealBusinessDays: 5,
+          openedAt: new Date("2026-01-01T15:00:00Z"),
+          status: "decided",
+          outcome: null,
+          version: 1,
+        });
+        await tx.insert(convivenciaHearing).values({
+          caseId,
+          copropertyId: co,
+          noticeDeliveredAt: new Date("2026-01-01T15:00:00Z"),
+          noticeFacts: "cross-tenant probe facts",
+          noticeNorm: "cross-tenant probe norm",
+          descargosDeadline: new Date("2026-01-05T15:00:00Z"),
+          committeeActId: "cross-act-1",
+          committeeRecordedAt: new Date("2026-01-06T15:00:00Z"),
+          committeeRecommendation: "amonestacion",
+          appealFiledAt: null,
+          appealGrounds: null,
+          appealResolution: null,
+        });
+        // attachment_refs omitted: the column default ('[]'::jsonb) applies; a JS [] would bind as text.
+        await tx.insert(convivenciaDescargo).values({
+          caseId,
+          copropertyId: co,
+          seq: 1,
+          submittedAt: new Date("2026-01-03T15:00:00Z"),
+          text: "cross-tenant probe descargo",
+        });
+        await tx.insert(convivenciaSanction).values({
+          caseId,
+          copropertyId: co,
+          kind: "amonestacion",
+          motivation: "cross-tenant probe decision",
+          decidedAt: new Date("2026-01-10T15:00:00Z"),
+          noticeDeliveredAt: new Date("2026-01-01T15:00:00Z"),
+          appealDeadline: new Date("2026-01-20T15:00:00Z"),
+          asambleaActaId: null,
+          amountMinor: null,
+          monthlyDuesMinor: null,
+          fineCapMonthlyDues: null,
+        });
+        await tx.insert(convivenciaEvent).values({
+          caseId,
+          copropertyId: co,
+          seq: 1,
+          action: "open",
+          fromStatus: null,
+          toStatus: "reported",
+          actorRole: "admin_ph",
+          occurredAt: new Date("2026-01-01T15:00:00Z"),
         });
       });
     }
