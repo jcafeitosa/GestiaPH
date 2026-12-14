@@ -468,6 +468,12 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"covered by modules/governance/approval-core-db.test.ts: the M36 suite creates a record under A, reads it there and proves B sees none (FORCE RLS, policy TO gestiaph_app, rule C).",
 	approval_request:
 		"covered by modules/governance/approval-core-db.test.ts: the M36 suite writes a request under A, reads it there and proves B sees none (FORCE RLS, policy TO gestiaph_app, rule C).",
+	sign_envelope:
+		"covered by modules/signatures/signatures-db.test.ts: the M36 signature suite creates envelopes under A and B and asserts that tenant A neither reads nor moves B's rows, nor inserts a signer into B's envelope (FORCE RLS, policy TO gestiaph_app, rule C, migration 0136).",
+	sign_signer:
+		"covered by modules/signatures/signatures-db.test.ts: signers are created with their envelope under A and B, and tenant A reads none of B's signers (FORCE RLS, policy TO gestiaph_app, rule C, migration 0136).",
+	sign_evidence:
+		"append-only child of sign_envelope (written only when the envelope completes, SELECT+INSERT grants): it has no independent write path, and its tenant policy is the same <table>_tenant_isolation predicate over coproperty_id, probed through sign_envelope in modules/signatures/signatures-db.test.ts.",
 	document_asset:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_download_grant:
