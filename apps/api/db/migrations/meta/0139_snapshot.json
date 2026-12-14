@@ -1,5 +1,5 @@
 {
-  "id": "9fa0be9b-0acb-4575-afbc-161e10df2b83",
+  "id": "ad3d7104-38f1-4c64-b58c-75ead0f149c5",
   "prevId": "6a77f6c1-68f4-49c5-8871-51f61c8e8fd9",
   "version": "7",
   "dialect": "postgresql",
@@ -1907,7 +1907,7 @@
         },
         "approval_module_ref_check": {
           "name": "approval_module_ref_check",
-          "value": "\"approval\".\"module_ref\" in ('M36', 'M32', 'M10')"
+          "value": "\"approval\".\"module_ref\" in ('M36', 'M32', 'M10', 'M53')"
         },
         "approval_amount_check": {
           "name": "approval_amount_check",
@@ -17045,12 +17045,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "work_task_id": {
-          "name": "work_task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -17080,28 +17074,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "reservation_blackout_work_task_unique": {
-          "name": "reservation_blackout_work_task_unique",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "work_task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"reservation_blackout\".\"work_task_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -17125,21 +17097,6 @@
           "columnsFrom": [
             "coproperty_id",
             "area_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "reservation_blackout_work_task_fk": {
-          "name": "reservation_blackout_work_task_fk",
-          "tableFrom": "reservation_blackout",
-          "tableTo": "work_task",
-          "columnsFrom": [
-            "coproperty_id",
-            "work_task_id"
           ],
           "columnsTo": [
             "coproperty_id",
@@ -17187,10 +17144,6 @@
         "reservation_blackout_source_check": {
           "name": "reservation_blackout_source_check",
           "value": "\"reservation_blackout\".\"source\" in ('admin', 'work_order')"
-        },
-        "reservation_blackout_source_link_check": {
-          "name": "reservation_blackout_source_link_check",
-          "value": "(\"reservation_blackout\".\"source\" = 'admin' and \"reservation_blackout\".\"work_task_id\" is null) or (\"reservation_blackout\".\"source\" = 'work_order' and \"reservation_blackout\".\"work_task_id\" is not null)"
         }
       },
       "isRLSEnabled": true
@@ -22433,24 +22386,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "area_id": {
-          "name": "area_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -22486,21 +22421,6 @@
             "coproperty_id"
           ],
           "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "work_task_area_fk": {
-          "name": "work_task_area_fk",
-          "tableFrom": "work_task",
-          "tableTo": "common_area",
-          "columnsFrom": [
-            "coproperty_id",
-            "area_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
             "id"
           ],
           "onDelete": "restrict",
@@ -22545,10 +22465,6 @@
         }
       },
       "checkConstraints": {
-        "work_task_area_window_check": {
-          "name": "work_task_area_window_check",
-          "value": "(\"work_task\".\"area_id\" is null and \"work_task\".\"starts_at\" is null and \"work_task\".\"ends_at\" is null) or (\"work_task\".\"area_id\" is not null and \"work_task\".\"starts_at\" is not null and \"work_task\".\"ends_at\" is not null and \"work_task\".\"starts_at\" < \"work_task\".\"ends_at\")"
-        },
         "work_task_status_check": {
           "name": "work_task_status_check",
           "value": "\"work_task\".\"status\" in ('todo', 'in_progress', 'in_review', 'done', 'blocked')"

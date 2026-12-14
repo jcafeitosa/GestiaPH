@@ -39,12 +39,21 @@ export function assertCalendarDate(value: string, label: string): void {
   }
 }
 
-/** Basis-points tax, rounded down to minor units with bigint math. Rates are injected per line. */
+/**
+ * Basis-points tax, rounded half-up to minor units with bigint math. Rates are injected per line.
+ * Half-up is the documented provisional rule for taxes (CEO P27, 2026-12-11: 19% half-up until the
+ * accountant validates; contracts money.ts `applyBps(..., "half_up")` for taxes), and the SaaS billing
+ * applies the same rule, so the adapter never disagrees with the invoice on tax (#297).
+ */
 export function taxMinorOf(baseMinor: bigint, taxRateBps: number): bigint {
   if (!Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10_000) {
     throw new FiscalProviderError("taxRateBps must be an integer between 0 and 10000");
   }
-  return (baseMinor * BigInt(taxRateBps)) / 10_000n;
+  if (typeof baseMinor !== "bigint") throw new FiscalProviderError("baseMinor must be a bigint in minor units");
+  const negative = baseMinor < 0n;
+  const absolute = negative ? -baseMinor : baseMinor;
+  const result = (absolute * BigInt(taxRateBps) + 5_000n) / 10_000n;
+  return negative ? -result : result;
 }
 
 function assertLine(line: PreInvoiceInput["lines"][number], index: number): void {

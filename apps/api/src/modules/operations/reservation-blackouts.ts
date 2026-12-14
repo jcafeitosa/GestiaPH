@@ -1,7 +1,7 @@
 // M7 RN-7 blackout source (US-6 / T-11, issue #568). M7 consumes blackout windows through this
 // port and decides with checkBlackout (reservation-policy.ts); where the windows come from is the
 // adapter. Storage is reservation_blackout (migration 0130, spec M7 §5): admin maintenance blocks
-// written by POST /v1/common-areas/:id/blackouts, and -- since #867/migration 0139 -- the
+// written by POST /v1/common-areas/:id/blackouts, and -- since #867/migration 0141 -- the
 // source='work_order' rows an open M11 order with an area window writes on create/activate and
 // drops on conclude (operations/store.ts syncWorkOrderBlackout). The in-memory seam below stays
 // for unit tests.

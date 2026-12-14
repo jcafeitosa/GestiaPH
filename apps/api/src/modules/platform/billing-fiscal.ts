@@ -20,6 +20,7 @@ import {
   type ReferencedDocument,
   type EmissionRecord,
 } from "../fiscal/providers/provider.ts";
+import { assertCalendarDate } from "../fiscal/providers/manual-dian.ts";
 import { resolveIssuerProvider } from "../fiscal/providers/registry.ts";
 
 export class PlatformBillingFiscalError extends Error {
@@ -164,6 +165,77 @@ export function registerPlatformInvoiceEmission(input: {
   }
   const provider = resolveIssuerProvider(input.issuer);
   return provider.register(input.preInvoice, input.record, input.range, input.consumed);
+}
+
+/** Platform FE issuer configuration, loaded from the environment by the production caller. */
+export interface PlatformFiscalConfig {
+  issuer: FiscalIssuerConfig;
+  issuerName: string;
+  paymentMeans: string;
+}
+
+const FE_ENV_KEYS = [
+  "GESTIAPH_FE_NIT",
+  "GESTIAPH_FE_LEGAL_NAME",
+  "GESTIAPH_FE_PREFIX",
+  "GESTIAPH_FE_RANGE_FROM",
+  "GESTIAPH_FE_RANGE_TO",
+  "GESTIAPH_FE_VALID_UNTIL",
+  "GESTIAPH_FE_PAYMENT_MEANS",
+] as const;
+
+/**
+ * Builds the platform issuer config from environment values (#297 production caller). All-or-nothing:
+ * a missing or invalid required value returns null instead of inventing a NIT, a DIAN numbering range
+ * or payment means. Optional: GESTIAPH_FE_TENANT_ID (default "gestiaph"), GESTIAPH_FE_OFE_STATUS
+ * ("ofe" | "no_ofe", default "ofe"), GESTIAPH_FE_CONTINGENCY_DEADLINE_HOURS (default 48).
+ */
+export function platformFiscalConfigFromEnv(env: Record<string, string | undefined>): PlatformFiscalConfig | null {
+  const value = (key: string): string => (env[key] ?? "").trim();
+  for (const key of FE_ENV_KEYS) if (value(key).length === 0) return null;
+  if (!/^\d{6,12}$/.test(value("GESTIAPH_FE_NIT"))) return null;
+  if (!/^[A-Z0-9]{1,4}$/.test(value("GESTIAPH_FE_PREFIX"))) return null;
+  if (!/^\d+$/.test(value("GESTIAPH_FE_RANGE_FROM")) || !/^\d+$/.test(value("GESTIAPH_FE_RANGE_TO"))) return null;
+  const from = BigInt(value("GESTIAPH_FE_RANGE_FROM"));
+  const to = BigInt(value("GESTIAPH_FE_RANGE_TO"));
+  if (from > to) return null;
+  try {
+    assertCalendarDate(value("GESTIAPH_FE_VALID_UNTIL"), "GESTIAPH_FE_VALID_UNTIL");
+  } catch {
+    return null;
+  }
+  const ofeStatus = value("GESTIAPH_FE_OFE_STATUS");
+  if (ofeStatus.length > 0 && ofeStatus !== "ofe" && ofeStatus !== "no_ofe") return null;
+  const deadlineRaw = value("GESTIAPH_FE_CONTINGENCY_DEADLINE_HOURS");
+  const contingencyDeadlineHours = deadlineRaw.length === 0 ? 48 : Number(deadlineRaw);
+  if (!Number.isInteger(contingencyDeadlineHours) || contingencyDeadlineHours <= 0) return null;
+  return {
+    issuerName: value("GESTIAPH_FE_LEGAL_NAME"),
+    paymentMeans: value("GESTIAPH_FE_PAYMENT_MEANS"),
+    issuer: {
+      issuerScope: "platform",
+      tenantId: value("GESTIAPH_FE_TENANT_ID") || "gestiaph",
+      issuerNit: value("GESTIAPH_FE_NIT"),
+      ofeStatus: ofeStatus === "no_ofe" ? "no_ofe" : "ofe",
+      providerKind: "manual-dian",
+      numberingRange: { prefix: value("GESTIAPH_FE_PREFIX"), from, to, validUntil: value("GESTIAPH_FE_VALID_UNTIL") },
+      documentLimitPerPeriod: null,
+      contingencyDeadlineHours,
+    },
+  };
+}
+
+/**
+ * Base/IVA split of a credit note against an invoice. Only a credit for the whole total has an exact
+ * split (the original subtotal and tax); a partial credit would need an IVA apportionment rule from
+ * the accountant, so it returns null instead of inventing one (#297).
+ */
+export function splitFullCredit(
+  invoice: { subtotalMinor: bigint; taxMinor: bigint; totalMinor: bigint },
+  creditAmountMinor: bigint,
+): { baseMinor: bigint; taxMinor: bigint } | null {
+  if (creditAmountMinor <= 0n || creditAmountMinor !== invoice.totalMinor) return null;
+  return { baseMinor: invoice.subtotalMinor, taxMinor: invoice.taxMinor };
 }
 
 /**

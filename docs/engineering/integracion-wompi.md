@@ -78,6 +78,26 @@ La factura electrónica de `platform_invoice` se prepara con el mismo puerto fis
 de M13 (`platformInvoiceToPreInvoice` en `apps/api/src/modules/platform/billing-fiscal.ts`),
 con el NIT de plataforma como emisor; nunca con el NIT de la copropiedad.
 
+El caller de producción está conectado al flujo real de billing (#297): emitir factura o nota
+de crédito crea su `platform_fiscal_document` en la misma transacción (`billing-fiscal-queue.ts`).
+La configuración del emisor llega por entorno y es todo-o-nada (sin valores completos no se
+prepara ninguna pré-factura y el documento queda `pendente_configuracao`):
+
+| Variable | Uso |
+| --- | --- |
+| `GESTIAPH_FE_NIT`, `GESTIAPH_FE_LEGAL_NAME` | NIT y nombre legal del emisor plataforma |
+| `GESTIAPH_FE_PREFIX`, `GESTIAPH_FE_RANGE_FROM`, `GESTIAPH_FE_RANGE_TO`, `GESTIAPH_FE_VALID_UNTIL` | Rango de numeración DIAN autorizado |
+| `GESTIAPH_FE_PAYMENT_MEANS` | Medio de pago que pide el portal |
+| `GESTIAPH_FE_TENANT_ID` (opcional, `gestiaph`), `GESTIAPH_FE_OFE_STATUS` (opcional, `ofe`), `GESTIAPH_FE_CONTINGENCY_DEADLINE_HOURS` (opcional, 48) | Identidad/calidad del emisor |
+
+El documento fiscal del cliente sale de `platform_client_account` (`tax_id_type`/`tax_id`/
+`legal_name`, migration 0140); el onboarding todavía no lo recolecta, así que en producción
+actual el documento puede quedar `pendente_configuracao` (`customer_document_missing`) hasta
+que el cadastro lo tenga. La nota de crédito parcial también queda pendiente
+(`partial_credit_tax_split_pending`) hasta que el contador defina el rateio del IVA; la
+reversión total sí se prepara con base e IVA exactos de la factura original. El IVA se
+redondea half-up en unidad menor (P27 provisório), igual en billing y en el proveedor FE.
+
 ## Métodos de pago Wompi relevantes
 
 | `payment_method.type` | UI residente |
@@ -103,7 +123,8 @@ Lista vigente en documentación Wompi; no hardcodear en UI sin consultar `paymen
 | `apps/api/src/payments/` | Rutas HTTP GestiaPH |
 | `apps/api/src/modules/pagos/domain/split.ts` | Planificador puro del split Wompi (sandbox) |
 | `apps/api/src/modules/pagos/domain/platform-split.ts` | Split de ingresos propios de GestiaPH + separación de cuenta |
-| `apps/api/src/modules/platform/billing-fiscal.ts` | Puente `platform_invoice` → pre-factura FE del emisor plataforma |
+| `apps/api/src/modules/platform/billing-fiscal.ts` | Puente `platform_invoice` → pre-factura FE del emisor plataforma (+ config por entorno y split de reversión) |
+| `apps/api/src/modules/platform/billing-fiscal-queue.ts` | Caller de producción: crea/registra el `platform_fiscal_document` en la transacción de billing (#297) |
 
 ## Referencias oficiales
 

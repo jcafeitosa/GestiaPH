@@ -22,7 +22,7 @@ export const workTaskSchema = z.object({
   source_id: z.string().nullable(),
   due_at: z.string().nullable(),
   assignee_user_id: z.string().nullable(),
-  // #867: the atomic area window (migration 0139); all three null blocks no reservation.
+  // #867: the atomic area window (migration 0141); all three null blocks no reservation.
   area_id: z.string().nullable().optional(),
   starts_at: z.string().nullable().optional(),
   ends_at: z.string().nullable().optional(),

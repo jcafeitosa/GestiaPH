@@ -1014,7 +1014,7 @@ export const approval = pgTable(
     ),
     check("approval_votes_required_check", sql`${t.votesRequired} > 0`),
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
-    check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
+    check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10', 'M53')`),
     check("approval_amount_check", sql`${t.amountMinor} is null or ${t.amountMinor} >= 0`),
     check(
       "approval_mode_check",
@@ -1432,7 +1432,7 @@ export const reservation = pgTable(
 /**
  * M7 RN-7 blackout windows (migration 0130, spec M7 §5): an admin maintenance block blocks any
  * overlapping reservation at create and confirm. Tenant table: RLS is FORCE and the only policy is
- * TO gestiaph_app on coproperty_id. Since migration 0139 (#867), an active M11 work order with an
+ * TO gestiaph_app on coproperty_id. Since migration 0141 (#867), an active M11 work order with an
  * area window writes its own source='work_order' row here, linked by work_task_id (one per task);
  * the link check keeps admin rows unlinked and work-order rows always linked.
  */
@@ -1449,7 +1449,7 @@ export const reservationBlackout = pgTable(
     source: text("source").notNull().default("admin"),
     createdByUserId: text("created_by_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    // Migration 0139 (#867): the M11 task that owns a source='work_order' row; null for admin rows.
+    // Migration 0141 (#867): the M11 task that owns a source='work_order' row; null for admin rows.
     workTaskId: text("work_task_id"),
   },
   (t) => [
@@ -1498,7 +1498,7 @@ export const workTask = pgTable(
     assigneeUserId: text("assignee_user_id"),
     // Migration 0105. The case that created the task (D-3); null for every other source.
     pqrsId: text("pqrs_id"),
-    // Migration 0139 (#867): the common area and window this order blocks for M7 (RN-7). The triple is
+    // Migration 0141 (#867): the common area and window this order blocks for M7 (RN-7). The triple is
     // atomic (work_task_area_window_check): all null means the order blocks no reservation.
     areaId: text("area_id"),
     startsAt: timestamp("starts_at", { withTimezone: true }),

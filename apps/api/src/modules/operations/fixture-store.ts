@@ -214,7 +214,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     })
     .onConflictDoNothing();
 
-  // #867: the area window triple is atomic (migration 0139). task-001 is open with a window, so
+  // #867: the area window triple is atomic (migration 0141). task-001 is open with a window, so
   // it carries the work_order blackout seeded below; task-004 is done and keeps its past window
   // as history, with no blackout. The others block no reservation.
   const tasks: Array<typeof workTask.$inferInsert> = [

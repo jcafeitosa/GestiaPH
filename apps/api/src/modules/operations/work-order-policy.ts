@@ -106,7 +106,7 @@ export function blackoutsForArea(orders: readonly WorkOrderWindow[], areaId: str
 
 /**
  * #867 (decision D-12): the area a work order blocks is stored on the task itself as an atomic
- * triple (areaId, startsAt, endsAt), migration 0139. All three null means the order blocks no
+ * triple (areaId, startsAt, endsAt), migration 0141. All three null means the order blocks no
  * reservation; a complete triple with startsAt < endsAt is the window M11 writes to
  * reservation_blackout (source='work_order') while the order is open. A partial triple, an empty
  * area or an inverted/non-date range is refused before anything is written.
