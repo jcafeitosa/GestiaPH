@@ -29,6 +29,18 @@ function deps(overrides: Partial<NotificationDeps> = {}) {
     provider: { name: "web-push" as const, send: async (sub, message) => { sent.push({ sub: sub as SubscriptionRow, title: message.title }); return { delivered: true, gone: false }; } } as NotificationDeps["provider"],
     now: () => IN_WINDOW,
     claim: async (co, consumer) => { calls.push(["claim", co, consumer]); return true; },
+    ensureNotificationRequest: async (co, input) => {
+      calls.push(["ensureNotificationRequest", co, input]);
+      return { id: "req-1", created: true };
+    },
+    recordDeliveryAttempts: async (co, rows) => {
+      calls.push(["recordDeliveryAttempts", co, rows]);
+      return rows.length;
+    },
+    optedOutUsers: async (co, channel, category, users) => {
+      calls.push(["optedOutUsers", co, channel, category, users]);
+      return new Set();
+    },
     loadAnnouncement: async (co) => { calls.push(["loadAnnouncement", co]); return { layer: "informativo", crisisCategory: null, createdBy: "admin-1", audience: { kind: "conjunto" } }; },
     usersWithRoles: async (co, roles) => { calls.push(["usersWithRoles", co, roles]); return ["res-1", "res-1", "admin-1"]; },
     usersOfUnit: async (co, unit) => { calls.push(["usersOfUnit", co, unit]); return ["res-9"]; },
@@ -123,5 +135,74 @@ describe("notice push consumer (M74 slice)", () => {
     await onNoticePublished(ev("communications.notice.published.v1", noticePayload), d);
     expect(deleted.length).toBe(2);
     for (const [co] of deleted) expect(co).toBe(CO_A);
+  });
+
+  test("#563: writes the notification request before resolving recipients and records per-channel attempts", async () => {
+    const { deps: d, calls } = deps();
+    await onNoticePublished(ev("communications.notice.published.v1", noticePayload), d);
+    const names = calls.map(([name]) => name);
+    expect(names.indexOf("ensureNotificationRequest")).toBeGreaterThan(-1);
+    expect(names.indexOf("ensureNotificationRequest")).toBeLessThan(names.indexOf("subscriptionsOf"));
+
+    const requestCall = calls.find(([name]) => name === "ensureNotificationRequest");
+    expect(requestCall?.[2]).toMatchObject({
+      category: "operativa",
+      dedupeKey: `communications.notice.published.v1:${ANN}`,
+      announcementId: ANN,
+    });
+
+    const rows = calls.find(([name]) => name === "recordDeliveryAttempts")?.[2] as Array<{
+      channel: string; recipientId: string; status: string; providerRef: string;
+    }>;
+    // In-app reaches both unique recipients (the duplicated res-1 is written once).
+    expect(rows.filter((r) => r.channel === "in-app").map((r) => r.recipientId).sort()).toEqual(["admin-1", "res-1"]);
+    expect(rows.filter((r) => r.channel === "in-app").every((r) => r.status === "delivered")).toBe(true);
+    // Push: one attempt per subscription, all sent by the stub provider.
+    const push = rows.filter((r) => r.channel === "push");
+    expect(push).toHaveLength(2);
+    expect(push.every((r) => r.status === "sent")).toBe(true);
+    expect(new Set(push.map((r) => r.providerRef)).size).toBe(2);
+  });
+
+  test("#563: a re-delivered event (request already stored) delivers nothing", async () => {
+    const { deps: d, calls, sent } = deps({
+      ensureNotificationRequest: async () => ({ id: "req-1", created: false }),
+    });
+    await onNoticePublished(ev("communications.notice.published.v1", noticePayload), d);
+    expect(sent).toHaveLength(0);
+    expect(calls.some(([name]) => name === "subscriptionsOf")).toBe(false);
+    expect(calls.some(([name]) => name === "recordDeliveryAttempts")).toBe(false);
+  });
+
+  test("#559 RN-4: a push opt-out removes that user's subscriptions but keeps the in-app attempt", async () => {
+    const { deps: d, calls, sent } = deps({ optedOutUsers: async () => new Set(["res-1"]) });
+    await onNoticePublished(ev("communications.notice.published.v1", noticePayload), d);
+    const subsCall = calls.find(([name]) => name === "subscriptionsOf");
+    expect(subsCall?.[2]).toEqual(["admin-1"]);
+    expect(sent).toHaveLength(1);
+    const rows = calls.find(([name]) => name === "recordDeliveryAttempts")?.[2] as Array<{ channel: string; recipientId: string }>;
+    expect(rows.filter((r) => r.channel === "in-app").map((r) => r.recipientId).sort()).toEqual(["admin-1", "res-1"]);
+    expect(rows.filter((r) => r.channel === "push").map((r) => r.recipientId)).toEqual(["admin-1"]);
+  });
+
+  test("#561: without a push provider the push attempts stay queued, never sent", async () => {
+    const { deps: d, calls } = deps({ provider: null });
+    await onNoticePublished(ev("communications.notice.published.v1", noticePayload), d);
+    const rows = calls.find(([name]) => name === "recordDeliveryAttempts")?.[2] as Array<{ channel: string; status: string }>;
+    expect(rows.filter((r) => r.channel === "push").every((r) => r.status === "queued")).toBe(true);
+  });
+
+  test("an unresolved torre audience logs and delivers nothing", async () => {
+    const { deps: d, calls } = deps({
+      loadAnnouncement: async () => ({ layer: "informativo", crisisCategory: null, createdBy: "a", audience: { kind: "torre", tower: "T1" } }),
+    });
+    const logged: string[] = [];
+    await onNoticePublished(ev("communications.notice.published.v1", noticePayload), {
+      ...d,
+      log: (event) => { logged.push(event); },
+    });
+    expect(logged).toContain("m74_notice_audience_unresolved");
+    expect(calls.some(([name]) => name === "subscriptionsOf")).toBe(false);
+    expect(calls.some(([name]) => name === "recordDeliveryAttempts")).toBe(false);
   });
 });

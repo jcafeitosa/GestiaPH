@@ -2172,6 +2172,117 @@ export const processedEvent = pgTable(
   ],
 ).enableRLS();
 
+// M6 communications platform (#559/#561/#563, spec M6 §5, ADR-020). Three tenant tables, each FORCE RLS by
+// coproperty_id. notification_request is the notification intent (one per dedupe key); delivery_attempt is the
+// per-recipient/channel try; contact_preference is the resident's channel choice.
+// announcement_id is a local link (announcement has no (id, coproperty_id) unique key to point a composite FK at),
+// and delivery_attempt.recipient_id holds the Better Auth user id: notification_recipient does not exist yet.
+export const notificationRequest = pgTable(
+  "notification_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    category: text("category").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    sourceEventId: uuid("source_event_id").notNull(),
+    /** Template key; message_template does not exist yet, so this is a plain key, not an FK. */
+    templateId: text("template_id"),
+    announcementId: uuid("announcement_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("notification_request_dedupe_unique").on(t.copropertyId, t.dedupeKey),
+    unique("notification_request_id_coproperty_unique").on(t.id, t.copropertyId),
+    index("notification_request_announcement_idx").on(t.copropertyId, t.announcementId),
+    check("notification_request_category_check", sql`${t.category} in ('operativa', 'comercial')`),
+    copropertyIsolation("notification_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const deliveryAttempt = pgTable(
+  "delivery_attempt",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    requestId: uuid("request_id").notNull(),
+    /** Better Auth user id of the recipient (notification_recipient does not exist yet). */
+    recipientId: text("recipient_id").notNull(),
+    channel: text("channel").notNull(),
+    status: text("status").notNull().default("queued"),
+    attempts: integer("attempts").notNull().default(1),
+    nextAt: timestamp("next_at", { withTimezone: true }),
+    /** Provider or internal reference: UNIQUE (channel, provider_ref) is the send idempotency key. */
+    providerRef: text("provider_ref"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "delivery_attempt_request_fk",
+      columns: [t.requestId, t.copropertyId],
+      foreignColumns: [notificationRequest.id, notificationRequest.copropertyId],
+    }).onDelete("cascade"),
+    unique("delivery_attempt_provider_unique").on(t.channel, t.providerRef),
+    index("delivery_attempt_request_idx").on(t.copropertyId, t.requestId),
+    index("delivery_attempt_channel_status_idx").on(t.copropertyId, t.channel, t.status),
+    check(
+      "delivery_attempt_channel_check",
+      sql`${t.channel} in ('in-app', 'push', 'email', 'whatsapp', 'sms')`,
+    ),
+    check(
+      "delivery_attempt_status_check",
+      sql`${t.status} in ('queued', 'sent', 'delivered', 'read', 'failed', 'dead')`,
+    ),
+    check("delivery_attempt_attempts_check", sql`${t.attempts} >= 0`),
+    copropertyIsolation("delivery_attempt_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const contactPreference = pgTable(
+  "contact_preference",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    channel: text("channel").notNull(),
+    category: text("category").notNull(),
+    optInAt: timestamp("opt_in_at", { withTimezone: true }),
+    optOutAt: timestamp("opt_out_at", { withTimezone: true }),
+    source: text("source").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "contact_preference_person_fk",
+      columns: [t.personId, t.copropertyId],
+      foreignColumns: [persons.id, persons.copropertyId],
+    }).onDelete("cascade"),
+    // One current record per person, channel and category (spec M6 §5): an update rewrites the same row.
+    unique("contact_preference_person_channel_category_unique").on(t.personId, t.channel, t.category),
+    index("contact_preference_coproperty_idx").on(t.copropertyId, t.channel),
+    check(
+      "contact_preference_channel_check",
+      sql`${t.channel} in ('in-app', 'push', 'email', 'whatsapp', 'sms')`,
+    ),
+    check("contact_preference_category_check", sql`${t.category} in ('operativa', 'comercial')`),
+    check(
+      "contact_preference_window_check",
+      sql`not (${t.optInAt} is not null and ${t.optOutAt} is not null)`,
+    ),
+    copropertyIsolation("contact_preference_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M70 Wi-Fi de evento: una credencial por reserva confirmada (evento reservation.booking.confirmed.v1 del M7). Un solo
 // usuario para los invitados, válido en la ventana de la reserva más los buffers, con tope de sesiones simultáneas igual a
 // la ocupación máxima del espacio. La contraseña se guarda como hash bcrypt (para RADIUS) y cifrada (AES-256-GCM) para que
