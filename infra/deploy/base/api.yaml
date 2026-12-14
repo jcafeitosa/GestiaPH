@@ -29,6 +29,10 @@ data:
   PUBLIC_SITE_URL: http://localhost:4321
   API_PUBLIC_URL: http://localhost:3000
   WOMPI_ENV: sandbox
+  # #289: the outbox relay drains event_store through the per-tenant scope (RELAY_DATABASE_URL lists the
+  # pending tenants; it lives in gestiaph-api-secrets). Unhandled events are marked published, which is the
+  # backlog decision of 2026-12-14 recorded in docs/specs/modulos/M73-eventos-dominio.md.
+  OUTBOX_RELAY_ENABLED: "true"
 ---
 apiVersion: apps/v1
 kind: Deployment

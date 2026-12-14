@@ -652,6 +652,20 @@
       "when": 1798006300000,
       "tag": "0125_m69_intranet_event_idx_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798006400000,
+      "tag": "0126_coproperty_fk_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798006500000,
+      "tag": "0127_platform_outbox_relay",
+      "breakpoints": true
     }
   ]
 }

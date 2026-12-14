@@ -88,10 +88,12 @@ kubectl -n "$NS" create secret generic gestiaph-db-secrets \
   --from-literal=POSTGRES_AUTH_PASSWORD="$AUTH_PW"
 
 # DATABASE_URL is the runtime login gestiaph_api (P0 G-TENANT). The owner lives only in gestiaph-migrate-secrets,
-# which the migrate Job mounts and the API pod does not.
+# which the migrate Job mounts and the API pod does not. RELAY_DATABASE_URL is the list-only relay login
+# (gestiaph_relay, migration 0091): the relay is enabled in gestiaph-api-config (OUTBOX_RELAY_ENABLED).
 kubectl -n "$NS" create secret generic gestiaph-api-secrets \
   --from-literal=DATABASE_URL="postgres://gestiaph_api:${API_PW}@db:5432/gestiaph" \
   --from-literal=AUTH_DATABASE_URL="postgres://gestiaph_auth:${AUTH_PW}@db:5432/gestiaph" \
+  --from-literal=RELAY_DATABASE_URL="postgres://gestiaph_relay:${RELAY_PW}@db:5432/gestiaph" \
   --from-literal=BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
 
 kubectl -n "$NS" create secret generic gestiaph-migrate-secrets \
@@ -99,7 +101,7 @@ kubectl -n "$NS" create secret generic gestiaph-migrate-secrets \
 ```
 
 `up.sh` comprueba que estas claves existan (no solo los Secrets) y se detiene si falta alguna:
-`POSTGRES_PASSWORD`, `POSTGRES_OWNER_PASSWORD`, `POSTGRES_API_PASSWORD`, `POSTGRES_AUTH_PASSWORD` en `gestiaph-db-secrets`; `DATABASE_URL` y `AUTH_DATABASE_URL` en
+`POSTGRES_PASSWORD`, `POSTGRES_OWNER_PASSWORD`, `POSTGRES_API_PASSWORD`, `POSTGRES_AUTH_PASSWORD` en `gestiaph-db-secrets`; `DATABASE_URL`, `AUTH_DATABASE_URL` y `RELAY_DATABASE_URL` en
 `gestiaph-api-secrets`; y `MIGRATE_DATABASE_URL` en `gestiaph-migrate-secrets`.
 
 Reglas:

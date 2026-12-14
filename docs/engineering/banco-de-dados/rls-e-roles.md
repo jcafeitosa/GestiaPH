@@ -1,7 +1,7 @@
 ---
 status: accepted
 owner: Banco de dados C + Segurança C
-last_updated: 2026-12-12
+last_updated: 2026-12-14
 ---
 
 # RLS e roles — modelo de isolamento vigente
@@ -60,6 +60,37 @@ do journal da base (inclusive arquivo aguardando turno na fila) e
 Jobs/workers: conexão dedicada com contexto por tenant, nunca pool
 compartilhado sem contexto. Relatório consolidado da administradora:
 função `SECURITY DEFINER` estreita ou view agregada, nunca bypass ad hoc.
+
+## Integridade da chave de tenant (#291)
+
+Toda tabela com coluna `coproperty_id` deve ter uma FK direta para
+`coproperties(id)` (`ON DELETE restrict`). Sem ela, uma linha com um
+`coproperty_id` órfão fica invisível para toda policy (o GUC nunca casa) e
+escapa do isolamento sem erro. O teste `G-TENANT 1e`
+(`apps/api/src/tenant/rls-inventory.test.ts`) inventaria o banco dinamicamente
+e só aceita exceções documentadas em `NO_COPROPERTY_FK_ALLOW`.
+
+Estado (migration 0126, 2026-12-14): 38 tabelas ganharam a FK. Exceção
+documentada: `platform_support_session` (tabela de plataforma fora do
+`schema.ts`, append-only, com fixtures que ainda usam ids aleatórios;
+follow-up do #291).
+
+Antes de adicionar uma FK nova em produção, **meça** os órfãos. A validação
+de FK não passa por RLS, então o próprio `ALTER` é a medição autoritativa;
+faça em duas etapas para não segurar lock:
+
+```sql
+-- 1. Falha (ou só loga) se existir órfão; NOT VALID não lê a tabela agora.
+ALTER TABLE <tabela> ADD CONSTRAINT <tabela>_coproperty_id_coproperties_id_fk
+  FOREIGN KEY (coproperty_id) REFERENCES coproperties(id) ON DELETE restrict NOT VALID;
+-- 2. Varre as linhas sem bloquear escrita; falha com o número de órfãos se houver.
+ALTER TABLE <tabela> VALIDATE CONSTRAINT <tabela>_coproperty_id_coproperties_id_fk;
+```
+
+Se `VALIDATE` falhar, **não apague em massa**: liste os órfãos, decida por
+tabela (corrigir o id, remover conforme retenção ou manter a exceção
+documentada) e só então valide de novo. O `ON DELETE restrict` impede que a
+remoção de uma copropriedade apague dados de tenant por cascata.
 
 ## Troca de administradora (M31)
 

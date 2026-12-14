@@ -103,6 +103,11 @@ const TRUE_POLICY_ALLOW: { [key: string]: string } = {
   user: "auth lookups TO gestiaph_auth only (migration 0116); UPDATE limited to email_verified, two_factor_enabled, updated_at.",
   verification:
     "auth lookups TO gestiaph_auth only (migration 0116); DELETE kept for consumed tokens, no UPDATE grant.",
+  // Migration 0127 (#289): the platform outbox relay runs on the owner connection with no tenant and no
+  // platform user, so it cannot match the operator policy. Both policies are TO gestiaph_owner only; the app
+  // role keeps its insert-only grants and never matches them.
+  platform_outbox_event:
+    "owner-only relay policies (0127): SELECT USING (true) and UPDATE USING (published_at is null) for the platform relay; no other role matches them.",
 };
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does
@@ -444,6 +449,43 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1c: event_store_tenant_lock is owner only",
     for (const [name, granted] of Object.entries(row ?? {})) {
       expect(granted, `${name} must be false`).toBe(false);
     }
+  });
+});
+
+// Tables whose coproperty_id has no direct FK to coproperties(id) on purpose. Each entry needs a reason, and
+// an entry whose table gains the FK fails (stale), so the list cannot rot.
+const NO_COPROPERTY_FK_ALLOW: Record<string, string> = {
+  // Platform support sessions (0022) are append-only and target a coproperty by id. The table is not in
+  // schema.ts and its test fixtures insert random coproperty ids, so the FK needs its own migration once
+  // those fixtures use real tenants (#291 follow-up).
+  platform_support_session:
+    "not in schema.ts; append-only platform table whose fixtures use random coproperty ids. FK needs its own migration (#291 follow-up).",
+};
+
+describe.skipIf(!DB_TESTS)("G-TENANT 1e: coproperty_id references coproperties", () => {
+  // #291: a coproperty_id that no FK backs can hold an orphan tenant id and silently escape every RLS
+  // policy (the GUC never matches it). The inventory is dynamic; only the documented exceptions are listed.
+  test("every table with coproperty_id has a FK to coproperties, or a documented exception", async () => {
+    const rows = await db.execute<{ table_name: string; has_fk: boolean }>(sql`
+      select c.relname as table_name,
+             exists (
+               select 1
+                 from pg_constraint con
+                 join pg_attribute a on a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped
+                where con.conrelid = c.oid and con.contype = 'f'
+                  and a.attnum = any(con.conkey)
+                  and con.confrelid = 'public.coproperties'::regclass
+             ) as has_fk
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)
+       order by 1`);
+    expect(rows.length).toBeGreaterThan(0);
+    const missing = rows.filter((r) => !r.has_fk).map((r) => r.table_name);
+    const undocumented = missing.filter((t) => !Object.hasOwn(NO_COPROPERTY_FK_ALLOW, t));
+    const stale = Object.keys(NO_COPROPERTY_FK_ALLOW).filter((t) => !missing.includes(t));
+    expect({ undocumented, stale }).toEqual({ undocumented: [], stale: [] });
   });
 });
 

@@ -12,7 +12,7 @@ export const reservationSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
   area_id: z.string(),
-  unit_id: z.string(),
+  unit_id: z.string().uuid(),
   starts_at: z.string(),
   ends_at: z.string(),
   guest_count: z.number().int().nonnegative(),
@@ -38,7 +38,7 @@ export const reservationActionResponseSchema = z.object({
  */
 export const reservationCreateBodySchema = z.object({
   area_id: z.string().min(1),
-  unit_id: z.string().min(1),
+  unit_id: z.string().uuid(),
   starts_at: z.string().min(1),
   ends_at: z.string().min(1),
   guest_count: z.number().int().min(1),

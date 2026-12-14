@@ -42,7 +42,7 @@ M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
 | --- | --- | --- | --- | --- |
 | B-1 | G-FISC: falta RFP enviado a PT-A/PT-B, nomes legais e habilitação NIT no sandbox | `abierto` (D-O3 §3; ver D-6) | CFO + CTO | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) l.31, l.113 |
 | B-2 | Shortlist de 2 PT CO com SLA ≥ 99,5 % já decidida; PT ainda não contratado | Decidido (D2 opção A) | CFO | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) §D2 |
-| B-3 | Emissor FE default = NIT copropiedad; NIT administradora só com MSA + contador | Default registrado (acta H3 ✅); validação pendente do asesor | CEO + asesor | [acta-milestone-g-fisc-ejecucion-ceo.md](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) §2 H3 |
+| B-3 | Emissor FE default = NIT copropiedad; NIT administradora só com MSA + contador | Decisão vigente RN-23 (cuota em cuenta de cobro, sem FE; FE da renda do condomínio e dos honorários da administradora); PA-124 atualizado em 2026-12-14, parecer do asesor pendente (Q-1/D-8) | CEO + asesor | [acta-milestone-g-fisc-ejecucion-ceo.md](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) §2 H3 |
 | B-4 | ADR-003 com estado conflitante (`accepted` no arquivo; `proposed` no registro do debate CFO) | Resolvido (D-5): `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | B-5 | Pacote de país e adaptador: modelo ainda não decidido | Pendente (D-1) | CEO | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 D-J1 |
 | B-6 | Ledger com RLS por coproperty (tabelas `journal_*` inexistentes) | Não iniciado; depende de G-TENANT | CTO | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
@@ -479,7 +479,7 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 
 | ID | Pergunta | Dono | Prazo |
 | --- | --- | --- | --- |
-| Q-1 | Emissor FE: NIT copropiedad (default) ou NIT administradora (MSA + contador) — validar com asesor. | CEO + asesor | antes de C2 |
+| Q-1 | Emissor FE por caso: decisão vigente em RN-23 (cuota em cuenta de cobro; renda do condomínio e honorários da administradora em FE). PA-124 atualizado em 2026-12-14; parecer do asesor ainda pendente. | CEO + asesor | antes de C2 |
 | Q-2 | Regime de documento soporte e tipos DIAN P0/P1. | asesor + contador | antes de C2b |
 | Q-3 | Prazo legal de retenção de XML/PDF/CUFE (10 anos é fonte técnica). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
 | Q-8 | CUFE: fórmula (SHA-384 ou outra), ordem dos campos e tamanho. Anexo 1.9 lido até a p. 34: a seção 11.2 não está no texto acessível. SHA-384 aparece só na definição do CUDE para ApplicationResponse (§5.2.2). Campos obrigatórios completos também pendentes. | asesor `[PENDENTE-ASESOR]` / CTO | antes de C2 |

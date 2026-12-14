@@ -1,6 +1,6 @@
 ---
-journal_head: 0125
-proximo_slot: 0126
+journal_head: 0127
+proximo_slot: 0128
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -18,6 +18,8 @@ da `main`: head `0116_auth_grants_policies`, próximo slot **0117**. Os turnos
 PRs originais #514/#659/#634/#597/#583/#466/#467/#595/#243/#244 e a identidade #807). Com o patch do #348, o head
 passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). Quem mergeia atualiza
 `journal_head`/`proximo_slot` e a linha do seu PR no mesmo PR.
+
+**Atualizado em 2026-12-14:** head `0127`, próximo slot **`0128`** (turno do PR #288/#289/#291/#296; ver linhas 0126/0127 abaixo).
 
 | Slot | PR | Migration | Estado em 2026-12-12 | Bloqueio |
 | --- | --- | --- | --- | --- |
@@ -41,6 +43,8 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0123 | porte do #220 | M4 parcel persistence (custody nas colunas de `parcel`, `parcel_event` append-only) | **em turno** (regra C: policy `parcel_event_tenant_isolation` TO `gestiaph_app`; triggers `parcel_status_transition_guard` e `parcel_event_append_only` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`: INSERT em `parcel`/`parcel_event` e UPDATE só nas colunas de custody; snapshot encadeado no 0122) | — |
 | 0124 | porte do #219 | M3 portería (visits pré-autorizadas, `visit_events` append-only, `access_codes` de uso único, campos walk-in cifrados em `visitor_log`, `visitor_doc_key`) | **em turno** (regra C: 4 policies TO `gestiaph_app`; triggers `visit_events_immutable`/`visitor_log_guard` e função `visitor_log_purge_expired` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`; snapshot regenerado via drizzle-kit a partir de 0121) | slots 0122/0123 reservados aos portes anteriores na fila serial; `when` = max `when` da main (0121) + 300000 |
 | 0125 | #665 | M69 intranet: corrige a ordem de `intranet_event_agenda_idx` para `(coproperty_id, starts_at, id)` — ordem da query da agenda; 0102 criava com `status` no meio | **em turno** (`DROP INDEX` + `CREATE INDEX`; snapshot 0125 derivado do 0124 só com o índice ajustado) | — |
+| 0126 | este PR (#291) | Integridade da chave de tenant: FK direta `coproperty_id → coproperties(id)` (ON DELETE restrict) nas 38 tabelas que não tinham | **no turno** (sem policy nova; `ALTER ... ADD CONSTRAINT` valida contra todas as linhas existentes, sem RLS; snapshot 0126 derivado do 0125 com exatamente as 38 FKs; `parcel_event` não está no snapshot por drift pré-existente da cadeia) | — |
+| 0127 | este PR (#289) | Platform outbox relay: `seq` identity (backfill determinístico por `created_at, id`) + `published_at`, guard de linha no lugar do append-only de statement, policies owner-only do relay | **no turno** (regra C: 2 policies TO `gestiaph_owner`, justificadas no header da migration e no PR; snapshot 0127 derivado do 0126, sem declarar `platform_outbox_event`, que não está no `schema.ts`; parecer de Segurança C pedido pela regra 6) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
