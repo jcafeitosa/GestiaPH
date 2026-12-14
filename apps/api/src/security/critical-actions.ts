@@ -684,6 +684,20 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/onboarding/admin-invitation/accept",
+		module: "platform",
+		action: "platform.onboarding.admin_acceptance",
+		classification: "critical",
+		risk: "medium",
+		signals: ["legal_acceptance", "identity_match"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Records the client administrator's acceptance of the terms and the DPA (Ley 1581) and consumes the invitation; it is legal evidence and the gate of admin_accepted, so it is critical by the fail-closed rule.",
+	},
+	{
+		method: "POST",
 		path: "/v1/onboarding/imports",
 		module: "M1",
 		action: "directory.units.import",

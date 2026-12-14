@@ -303,6 +303,17 @@ export const tenantErrors = {
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
   },
+  // M62 administrator acceptance (#301): the platform invitation is management-company level (ADR-050).
+  adminInvitationNotFound: {
+    code: "admin_invitation_not_found",
+    message: "La invitación no existe o ya no es válida.",
+    status: 404,
+  },
+  adminAcceptanceRequired: {
+    code: "admin_acceptance_required",
+    message: "El administrador del cliente aún no acepta los términos y el acuerdo de tratamiento de datos.",
+    status: 409,
+  },
   obligationInvalidDate: {
     code: "invalid_date",
     message: "Fecha inválida: use el formato AAAA-MM-DD.",

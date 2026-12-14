@@ -193,6 +193,8 @@ import {
   handleRetryStep,
   handleStartRun,
 } from "./modules/platform/onboarding.ts";
+import { handleAcceptAdminInvitation } from "./modules/platform/admin-acceptance.ts";
+import { handleGetPlatformSacTicket, handleListPlatformSacTickets } from "./modules/platform/sac-l0.ts";
 import {
   handleHealth,
   handleMoveIncident,
@@ -566,6 +568,7 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .post("/v1/memberships/invitations", ({ request }) => runInRequestTx(() => handleCreateInvitation(request)))
     .post("/v1/memberships/invitations/accept", ({ request }) => runInRequestTx(() => handleAcceptInvitation(request)))
+    .post("/v1/onboarding/admin-invitation/accept", ({ request }) => handleAcceptAdminInvitation(request))
     .get("/v1/tenant/ping", async ({ request }) => runInRequestTx(() => handleTenantPing(request)))
     .get("/v1/council/dashboard-summary", async ({ request }) =>
       handleCouncilDashboardSummary(request),
@@ -1005,6 +1008,8 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/platform/onboarding/runs/:id/checklist/:item", async ({ request, params }) =>
       handleChecklistItem(request, params.id, params.item))
     .post("/v1/platform/onboarding/runs/:id/ready", async ({ request, params }) => handleReady(request, params.id))
+    .get("/v1/platform/sac/queue", async ({ request }) => handleListPlatformSacTickets(request))
+    .get("/v1/platform/sac/tickets/:id", async ({ request, params }) => handleGetPlatformSacTicket(request, params.id))
     .get("/v1/platform/ops/health", async ({ request }) => handleHealth(request))
     .post("/v1/platform/ops/incidents", async ({ request }) => handleOpenIncident(request))
     .patch("/v1/platform/ops/incidents/:id", async ({ request, params }) => handleMoveIncident(request, params.id))

@@ -49,7 +49,7 @@ import {
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
 } from "@gestiaph/contracts/agents";
-import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
+import { obligationsListSchema, pqrsListSchema, sacL0QueueSchema, sacL0TicketResponseSchema } from "@gestiaph/contracts/operations";
 import {
   openVisitsListSchema,
   visitCheckOutResponseSchema,
@@ -284,6 +284,8 @@ import {
   startSupportSessionResponseSchema,
 } from "@gestiaph/contracts/platform-ops";
 import {
+  adminAcceptanceAcceptedSchema,
+  adminAcceptanceBodySchema,
   onboardingChecklistItemSchema,
   onboardingRunDetailSchema,
   onboardingRunReadySchema,
@@ -1294,6 +1296,20 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, "sac_agent", Role.DIRECTOR, "helpdesk_admin"],
     body: sacTicketEscalationBodySchema,
     response: sacTicketResponseSchema,
+  },
+  "GET /v1/platform/sac/queue": {
+    access: "platform",
+    tag: "sac",
+    summary: "L0 SAC queue of a client inside an active support session (PII masked unless break-glass)",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    response: sacL0QueueSchema,
+  },
+  "GET /v1/platform/sac/tickets/:id": {
+    access: "platform",
+    tag: "sac",
+    summary: "Read one L0 SAC ticket inside an active support session",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    response: sacL0TicketResponseSchema,
   },
   "GET /v1/porteria/visitors": {
     access: "tenant",
@@ -2530,6 +2546,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_OPERATOR],
     noBody: true,
     response: onboardingRunReadySchema,
+  },
+  "POST /v1/onboarding/admin-invitation/accept": {
+    access: "session",
+    tag: "platform-onboarding",
+    summary: "Accept the administrator invitation with terms and DPA versions",
+    body: adminAcceptanceBodySchema,
+    response: adminAcceptanceAcceptedSchema,
+    successStatus: 201,
   },
 
   // Platform: ops, compliance, support

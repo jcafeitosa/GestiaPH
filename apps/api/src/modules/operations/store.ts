@@ -1181,10 +1181,16 @@ export function createSecurityIncident(
   });
 }
 
-export function listSacTickets(ctx: TenantContext): Promise<SacTicket[]> {
-  return withTenantContext(ctx, async (tx) =>
-    (await tx.select().from(sacTicket).where(eq(sacTicket.copropertyId, ctx.copropertyId)).orderBy(sacTicket.id)).map(toSacTicket),
-  );
+/** Tickets of the coproperty, optionally limited to the tiers the caller may view (#304 tier separation). */
+export function listSacTickets(ctx: TenantContext, tiers?: readonly SacTier[]): Promise<SacTicket[]> {
+  return withTenantContext(ctx, async (tx) => {
+    if (tiers !== undefined && tiers.length === 0) return [];
+    const where =
+      tiers === undefined
+        ? eq(sacTicket.copropertyId, ctx.copropertyId)
+        : and(eq(sacTicket.copropertyId, ctx.copropertyId), inArray(sacTicket.tier, [...tiers]));
+    return (await tx.select().from(sacTicket).where(where).orderBy(sacTicket.id)).map(toSacTicket);
+  });
 }
 
 /** One ticket of the coproperty in scope. Another coproperty's id answers null: RLS hides the row (RN-1). */

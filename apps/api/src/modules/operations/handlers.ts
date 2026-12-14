@@ -82,6 +82,7 @@ import {
   isSacPriority,
   openTierFor,
   SAC_STATUSES,
+  SAC_TIERS,
   type SacStatus,
 } from "./sac-policy.ts";
 import { unitsOfUser } from "../directorio/service.ts";
@@ -872,11 +873,14 @@ export async function handleListSacTickets(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canViewTier(ctxOrErr.roles, "L2")) {
+  // Tier separation (#304): the tenant route serves only the tiers the caller may view (L1/L2 for customer
+  // roles, never L0, which belongs to the platform queue behind a support session).
+  const viewable = SAC_TIERS.filter((tier) => canViewTier(ctxOrErr.roles, tier));
+  if (viewable.length === 0) {
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: await listSacTickets(ctxOrErr) });
+  return Response.json({ items: await listSacTickets(ctxOrErr, viewable) });
 }
 
 // M33: the tenant routes serve only the L2 queue. L0 is the platform desk and never reaches a tenant route (sac-policy.ts).
@@ -891,12 +895,12 @@ export async function handleGetSacTicket(request: Request, id: string): Promise<
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canViewTier(ctxOrErr.roles, "L2")) {
-    return errorResponse("forbiddenRole");
-  }
-
+  // Tier separation (#304): a role outside every tier queue gets 403 before any lookup; a role that
+  // may see some tier but not this ticket's tier gets the same 404 as a missing ticket.
+  const viewable = SAC_TIERS.filter((tier) => canViewTier(ctxOrErr.roles, tier));
+  if (viewable.length === 0) return errorResponse("forbiddenRole");
   const row = await getSacTicket(ctxOrErr, id);
-  if (!row) return sacTicketNotFound();
+  if (!row || !viewable.includes(row.tier)) return sacTicketNotFound();
   return Response.json({ ticket: row, events: await listSacTicketEvents(ctxOrErr, id) });
 }
 

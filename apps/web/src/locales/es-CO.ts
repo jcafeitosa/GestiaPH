@@ -199,6 +199,7 @@ export const esCO = {
       platform_finance: "Finanzas de plataforma",
       platform_compliance: "Cumplimiento de plataforma",
       platform_sales: "Ventas de plataforma",
+      support_break_glass: "Soporte break-glass",
       director: "Director",
       admin_ph: "Administrador PH",
       accountant: "Contador",

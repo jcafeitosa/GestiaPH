@@ -50,6 +50,7 @@ describe("B1.2 active support sessions contract", () => {
     reason: "Revisión con el equipo de soporte.",
     started_at: "2026-12-12T17:00:00.000Z",
     expires_at: "2026-12-12T21:00:00.000Z",
+    break_glass: false,
   };
 
   test("accepts a list of own active sessions and an empty list", () => {

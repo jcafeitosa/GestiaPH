@@ -61,7 +61,7 @@ export const platformRoleGrants = pgTable(
     primaryKey({ columns: [t.userId, t.role] }),
     check(
       "platform_role_grant_role_check",
-      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance', 'platform_sales')`,
+      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance', 'platform_sales', 'support_break_glass')`,
     ),
     pgPolicy("platform_role_grant_self_select", {
       as: "permissive",
