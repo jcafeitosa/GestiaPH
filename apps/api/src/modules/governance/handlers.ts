@@ -8,8 +8,7 @@ import { hasCouncilShellAccess, Role } from "../../auth/roles.ts";
 import { clientIp } from "../../tenant/audit.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
-import { DomainError, VOTE_CHOICES } from "../approvals-signature/domain.ts";
-import { persistenceNotImplementedResponse } from "../domain/persistence-pending.ts";
+import { assertM36Completed, DomainError, VOTE_CHOICES } from "../approvals-signature/domain.ts";
 import {
   ApprovalAlreadyExistsError,
   ApprovalAlreadyVotedError,
@@ -18,6 +17,7 @@ import {
   castApprovalVote,
   createApproval,
   createApprovalRequest,
+  hasApprovedRendicionApproval,
   listApprovals,
 } from "./store.ts";
 
@@ -227,8 +227,27 @@ export async function handleRendicionStatus(
 
   if (!canRead) return errorResponse("forbiddenRole");
 
-  // M32 has no completion act/persistence yet (council/handlers.ts:36-37 null widgets; tests pin 501).
-  // Kept at 501: wiring assertM36Completed here would need a DB query and break prod-probe tests.
-  // Gap: M32 completion act must call assertM36Completed (409 signature_not_completed) when it lands.
-  return persistenceNotImplementedResponse();
+  // M32 RN-2 / M36 RN-9 (#543, T-8): the rendición is completed only with M36 completed. M32 has no
+  // persistence of its own yet, so completion is derived from this coproperty's M32 approval flow:
+  // without an approved one the gate answers 409 signature_not_completed; with one, the rendición
+  // reports completed. The period fields stay null until the M32 periods table lands.
+  try {
+    assertM36Completed(await hasApprovedRendicionApproval(ctxOrErr));
+  } catch (err) {
+    if (err instanceof DomainError && err.code === "signature_not_completed") {
+      return Response.json(
+        {
+          error: "signature_not_completed",
+          message: "La rendición aún no cuenta con la aprobación del consejo registrada.",
+        },
+        { status: 409 },
+      );
+    }
+    throw err;
+  }
+  return Response.json({
+    open_period: null,
+    status: "completada",
+    prestacion_administradora_required: false,
+  });
 }
