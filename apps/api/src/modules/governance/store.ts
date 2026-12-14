@@ -325,7 +325,8 @@ export async function seedApprovalFixtures(tx: DbTx, copropertyId: string): Prom
   await tx
     .insert(approval)
     .values([
-      { id: "appr-001", copropertyId, title: "Pago vigilancia Noviembre 2025", amountMinor: 18_500_000, quorum: "double", votesRequired: 2, moduleRef: "M36", mode: "DUAL", signatureOrder: "sequential" },
+      // COP 18,500,000 in minor units (x100): amount_minor stores centavos since #294 (#297).
+      { id: "appr-001", copropertyId, title: "Pago vigilancia Noviembre 2025", amountMinor: 1_850_000_000, quorum: "double", votesRequired: 2, moduleRef: "M36", mode: "DUAL", signatureOrder: "sequential" },
       { id: "appr-002", copropertyId, title: "Aprobación rendición Q3 2025", amountMinor: null, quorum: "plenary", votesRequired: 5, moduleRef: "M32", mode: "BOARD_ALL", signatureOrder: "parallel" },
     ])
     .onConflictDoNothing();

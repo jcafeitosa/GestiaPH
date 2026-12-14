@@ -5258,6 +5258,443 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/billing/my-account": {
+      "get": {
+        "operationId": "getV1BillingMy-account",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "aging_status": {
+                      "type": "string"
+                    },
+                    "allocations": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount_minor": {
+                            "type": "string"
+                          },
+                          "charge_id": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "charge_id",
+                          "amount_minor",
+                          "kind",
+                          "created_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "balance_minor": {
+                      "type": "string"
+                    },
+                    "charges": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accrued_interest_minor": {
+                            "type": "string"
+                          },
+                          "amount_minor": {
+                            "type": "string"
+                          },
+                          "concept": {
+                            "type": "string"
+                          },
+                          "due_date": {
+                            "type": "string"
+                          },
+                          "fund_kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "outstanding_minor": {
+                            "type": "string"
+                          },
+                          "paid_minor": {
+                            "type": "string"
+                          },
+                          "period": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "period",
+                          "concept",
+                          "fund_kind",
+                          "due_date",
+                          "status",
+                          "amount_minor",
+                          "paid_minor",
+                          "outstanding_minor",
+                          "accrued_interest_minor"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "interest_status": {
+                      "enum": [
+                        "applied",
+                        "sin_regla_certificada"
+                      ],
+                      "type": "string"
+                    },
+                    "unit_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "unit_id",
+                    "as_of",
+                    "balance_minor",
+                    "aging_status",
+                    "interest_status",
+                    "charges",
+                    "allocations"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read resident account statement per unit",
+        "tags": [
+          "platform-finance"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario",
+          "admin_ph",
+          "director",
+          "accountant",
+          "revisor_fiscal",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo",
+          "porteria",
+          "supervisor_seguridad",
+          "staff",
+          "platform_operator",
+          "platform_compliance"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/billing/units/{unitId}/statement": {
+      "get": {
+        "operationId": "getV1BillingUnitsByUnitIdStatement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "aging_status": {
+                      "type": "string"
+                    },
+                    "allocations": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount_minor": {
+                            "type": "string"
+                          },
+                          "charge_id": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "charge_id",
+                          "amount_minor",
+                          "kind",
+                          "created_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "balance_minor": {
+                      "type": "string"
+                    },
+                    "charges": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accrued_interest_minor": {
+                            "type": "string"
+                          },
+                          "amount_minor": {
+                            "type": "string"
+                          },
+                          "concept": {
+                            "type": "string"
+                          },
+                          "due_date": {
+                            "type": "string"
+                          },
+                          "fund_kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "outstanding_minor": {
+                            "type": "string"
+                          },
+                          "paid_minor": {
+                            "type": "string"
+                          },
+                          "period": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "period",
+                          "concept",
+                          "fund_kind",
+                          "due_date",
+                          "status",
+                          "amount_minor",
+                          "paid_minor",
+                          "outstanding_minor",
+                          "accrued_interest_minor"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "interest_status": {
+                      "enum": [
+                        "applied",
+                        "sin_regla_certificada"
+                      ],
+                      "type": "string"
+                    },
+                    "unit_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "unit_id",
+                    "as_of",
+                    "balance_minor",
+                    "aging_status",
+                    "interest_status",
+                    "charges",
+                    "allocations"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read the account statement of one unit",
+        "tags": [
+          "platform-finance"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario",
+          "admin_ph",
+          "director",
+          "accountant",
+          "revisor_fiscal",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo",
+          "platform_operator",
+          "platform_compliance"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/calls/recording/consent": {
       "post": {
         "operationId": "postV1CallsRecordingConsent",
@@ -20743,7 +21180,7 @@
                     ],
                     "type": "string"
                   },
-                  "amount_cop": {
+                  "amount_minor": {
                     "anyOf": [
                       {
                         "maximum": 1000000000000,
@@ -21003,7 +21440,7 @@
                                   ],
                                   "type": "object"
                                 },
-                                "amount_cop": {
+                                "amount_minor": {
                                   "anyOf": [
                                     {
                                       "maximum": 9007199254740991,
@@ -21070,7 +21507,7 @@
                                 "act_type",
                                 "subject_type",
                                 "subject_id",
-                                "amount_cop",
+                                "amount_minor",
                                 "rule_outcome",
                                 "rules",
                                 "ai"
@@ -21442,7 +21879,7 @@
                                 ],
                                 "type": "object"
                               },
-                              "amount_cop": {
+                              "amount_minor": {
                                 "anyOf": [
                                   {
                                     "maximum": 9007199254740991,
@@ -21509,7 +21946,7 @@
                               "act_type",
                               "subject_type",
                               "subject_id",
-                              "amount_cop",
+                              "amount_minor",
                               "rule_outcome",
                               "rules",
                               "ai"
@@ -21804,7 +22241,7 @@
                           ],
                           "type": "object"
                         },
-                        "amount_cop": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "maximum": 9007199254740991,
@@ -21871,7 +22308,7 @@
                         "act_type",
                         "subject_type",
                         "subject_id",
-                        "amount_cop",
+                        "amount_minor",
                         "rule_outcome",
                         "rules",
                         "ai"
@@ -22143,7 +22580,7 @@
                           ],
                           "type": "object"
                         },
-                        "amount_cop": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "maximum": 9007199254740991,
@@ -22210,7 +22647,7 @@
                         "act_type",
                         "subject_type",
                         "subject_id",
-                        "amount_cop",
+                        "amount_minor",
                         "rule_outcome",
                         "rules",
                         "ai"
@@ -22513,7 +22950,7 @@
                           ],
                           "type": "object"
                         },
-                        "amount_cop": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "maximum": 9007199254740991,
@@ -22580,7 +23017,7 @@
                         "act_type",
                         "subject_type",
                         "subject_id",
-                        "amount_cop",
+                        "amount_minor",
                         "rule_outcome",
                         "rules",
                         "ai"
@@ -28956,7 +29393,7 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
-                          "amountCop": {
+                          "amountMinor": {
                             "type": [
                               "number",
                               "null"
@@ -29043,7 +29480,7 @@
                           "id",
                           "copropertyId",
                           "title",
-                          "amountCop",
+                          "amountMinor",
                           "quorum",
                           "votes_required",
                           "votes_cast",
@@ -29154,7 +29591,7 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "amount_cop": {
+                  "amount_minor": {
                     "anyOf": [
                       {
                         "maximum": 9007199254740991,
@@ -29233,7 +29670,7 @@
                     "approval": {
                       "additionalProperties": false,
                       "properties": {
-                        "amountCop": {
+                        "amountMinor": {
                           "type": [
                             "number",
                             "null"
@@ -29320,7 +29757,7 @@
                         "id",
                         "copropertyId",
                         "title",
-                        "amountCop",
+                        "amountMinor",
                         "quorum",
                         "votes_required",
                         "votes_cast",
@@ -29503,7 +29940,7 @@
                     "approval": {
                       "additionalProperties": false,
                       "properties": {
-                        "amountCop": {
+                        "amountMinor": {
                           "type": [
                             "number",
                             "null"
@@ -29590,7 +30027,7 @@
                         "id",
                         "copropertyId",
                         "title",
-                        "amountCop",
+                        "amountMinor",
                         "quorum",
                         "votes_required",
                         "votes_cast",
@@ -46015,7 +46452,7 @@
               "schema": {
                 "additionalProperties": {},
                 "properties": {
-                  "amountInCents": {
+                  "amountMinor": {
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991,
                     "type": "integer"
@@ -46052,7 +46489,7 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "amountInCents": {
+                    "amountMinor": {
                       "exclusiveMinimum": 0,
                       "maximum": 9007199254740991,
                       "type": "integer"
@@ -46081,7 +46518,7 @@
                   },
                   "required": [
                     "reference",
-                    "amountInCents",
+                    "amountMinor",
                     "currency",
                     "environment",
                     "publicKey",
@@ -48356,7 +48793,7 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "amount_cents": {
+                  "amount_minor": {
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991,
                     "type": "integer"
@@ -48391,10 +48828,18 @@
                     "credit_note": {
                       "additionalProperties": false,
                       "properties": {
-                        "amount_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "amount_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         },
                         "invoice_id": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -48526,6 +48971,963 @@
         ]
       }
     },
+    "/v1/platform/finance/fe-documents": {
+      "get": {
+        "operationId": "getV1PlatformFinanceFe-documents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "documents": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "credit_note_id": {
+                            "anyOf": [
+                              {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "document_type": {
+                            "enum": [
+                              "factura",
+                              "nota_credito"
+                            ],
+                            "type": "string"
+                          },
+                          "emission_record": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "consecutive": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "contingency": {
+                                    "type": "boolean"
+                                  },
+                                  "contingencyReference": {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "consecutive": {
+                                            "pattern": "^\\d+$",
+                                            "type": "string"
+                                          },
+                                          "cufe": {
+                                            "pattern": "^[0-9a-f]{96}$",
+                                            "type": "string"
+                                          },
+                                          "issuedOn": {
+                                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                            "type": "string"
+                                          },
+                                          "prefix": {
+                                            "pattern": "^[A-Z0-9]{1,4}$",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "prefix",
+                                          "consecutive",
+                                          "issuedOn",
+                                          "cufe"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "cufe": {
+                                    "pattern": "^[0-9a-f]{96}$",
+                                    "type": "string"
+                                  },
+                                  "issuedOn": {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                    "type": "string"
+                                  },
+                                  "operatorUserId": {
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                    "type": "string"
+                                  },
+                                  "pdfSha256": {
+                                    "pattern": "^[0-9a-f]{64}$",
+                                    "type": "string"
+                                  },
+                                  "prefix": {
+                                    "pattern": "^[A-Z0-9]{1,4}$",
+                                    "type": "string"
+                                  },
+                                  "xmlSha256": {
+                                    "pattern": "^[0-9a-f]{64}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "prefix",
+                                  "consecutive",
+                                  "cufe",
+                                  "xmlSha256",
+                                  "pdfSha256",
+                                  "issuedOn",
+                                  "operatorUserId",
+                                  "contingency",
+                                  "contingencyReference"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "invoice_id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "pre_invoice": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "currency": {
+                                    "type": "string"
+                                  },
+                                  "customerDocNumber": {
+                                    "type": "string"
+                                  },
+                                  "customerDocType": {
+                                    "type": "string"
+                                  },
+                                  "customerName": {
+                                    "type": "string"
+                                  },
+                                  "documentType": {
+                                    "enum": [
+                                      "factura",
+                                      "nota_credito",
+                                      "nota_debito"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "issueDate": {
+                                    "type": "string"
+                                  },
+                                  "issuerName": {
+                                    "type": "string"
+                                  },
+                                  "issuerNit": {
+                                    "type": "string"
+                                  },
+                                  "lines": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "baseMinor": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "description": {
+                                          "type": "string"
+                                        },
+                                        "quantity": {
+                                          "type": "number"
+                                        },
+                                        "taxMinor": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "taxRateBps": {
+                                          "type": "number"
+                                        },
+                                        "unitCode": {
+                                          "type": "string"
+                                        },
+                                        "unitPriceMinor": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "description",
+                                        "quantity",
+                                        "unitCode",
+                                        "unitPriceMinor",
+                                        "baseMinor",
+                                        "taxRateBps",
+                                        "taxMinor"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "paymentMeans": {
+                                    "type": "string"
+                                  },
+                                  "portalChecklist": {
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "provider": {
+                                    "enum": [
+                                      "manual-dian"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "referencedDocument": {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "consecutive": {
+                                            "pattern": "^\\d+$",
+                                            "type": "string"
+                                          },
+                                          "cufe": {
+                                            "pattern": "^[0-9a-f]{96}$",
+                                            "type": "string"
+                                          },
+                                          "issuedOn": {
+                                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                            "type": "string"
+                                          },
+                                          "prefix": {
+                                            "pattern": "^[A-Z0-9]{1,4}$",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "prefix",
+                                          "consecutive",
+                                          "cufe",
+                                          "issuedOn"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "subtotalMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "taxMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  },
+                                  "totalMinor": {
+                                    "pattern": "^\\d+$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "provider",
+                                  "documentType",
+                                  "issuerNit",
+                                  "issuerName",
+                                  "customerDocType",
+                                  "customerDocNumber",
+                                  "customerName",
+                                  "currency",
+                                  "issueDate",
+                                  "paymentMeans",
+                                  "referencedDocument",
+                                  "lines",
+                                  "subtotalMinor",
+                                  "taxMinor",
+                                  "totalMinor",
+                                  "portalChecklist"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "pendente_configuracao",
+                              "a_emitir",
+                              "registrada",
+                              "faturada",
+                              "anulada"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "invoice_id",
+                          "credit_note_id",
+                          "document_type",
+                          "state",
+                          "reason",
+                          "pre_invoice",
+                          "emission_record",
+                          "created_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "documents"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List the FE ledger documents of one platform invoice",
+        "tags": [
+          "platform-finance"
+        ],
+        "x-access": "platform",
+        "x-roles": [
+          "platform_finance",
+          "platform_operator",
+          "platform_compliance"
+        ]
+      }
+    },
+    "/v1/platform/finance/fe-documents/{id}/register": {
+      "post": {
+        "operationId": "postV1PlatformFinanceFe-documentsByIdRegister",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "consecutive": {
+                    "pattern": "^\\d{1,12}$",
+                    "type": "string"
+                  },
+                  "cufe": {
+                    "pattern": "^[0-9a-f]{96}$",
+                    "type": "string"
+                  },
+                  "issuedOn": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": "string"
+                  },
+                  "pdfSha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "prefix": {
+                    "pattern": "^[A-Z0-9]{1,4}$",
+                    "type": "string"
+                  },
+                  "xmlSha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "prefix",
+                  "consecutive",
+                  "cufe",
+                  "xmlSha256",
+                  "pdfSha256",
+                  "issuedOn"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "document": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "credit_note_id": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "document_type": {
+                          "enum": [
+                            "factura",
+                            "nota_credito"
+                          ],
+                          "type": "string"
+                        },
+                        "emission_record": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "consecutive": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                },
+                                "contingency": {
+                                  "type": "boolean"
+                                },
+                                "contingencyReference": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "consecutive": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "cufe": {
+                                          "pattern": "^[0-9a-f]{96}$",
+                                          "type": "string"
+                                        },
+                                        "issuedOn": {
+                                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                          "type": "string"
+                                        },
+                                        "prefix": {
+                                          "pattern": "^[A-Z0-9]{1,4}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "prefix",
+                                        "consecutive",
+                                        "issuedOn",
+                                        "cufe"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "cufe": {
+                                  "pattern": "^[0-9a-f]{96}$",
+                                  "type": "string"
+                                },
+                                "issuedOn": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                  "type": "string"
+                                },
+                                "operatorUserId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "pdfSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "prefix": {
+                                  "pattern": "^[A-Z0-9]{1,4}$",
+                                  "type": "string"
+                                },
+                                "xmlSha256": {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "prefix",
+                                "consecutive",
+                                "cufe",
+                                "xmlSha256",
+                                "pdfSha256",
+                                "issuedOn",
+                                "operatorUserId",
+                                "contingency",
+                                "contingencyReference"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "invoice_id": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "pre_invoice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "customerDocNumber": {
+                                  "type": "string"
+                                },
+                                "customerDocType": {
+                                  "type": "string"
+                                },
+                                "customerName": {
+                                  "type": "string"
+                                },
+                                "documentType": {
+                                  "enum": [
+                                    "factura",
+                                    "nota_credito",
+                                    "nota_debito"
+                                  ],
+                                  "type": "string"
+                                },
+                                "issueDate": {
+                                  "type": "string"
+                                },
+                                "issuerName": {
+                                  "type": "string"
+                                },
+                                "issuerNit": {
+                                  "type": "string"
+                                },
+                                "lines": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "baseMinor": {
+                                        "pattern": "^\\d+$",
+                                        "type": "string"
+                                      },
+                                      "description": {
+                                        "type": "string"
+                                      },
+                                      "quantity": {
+                                        "type": "number"
+                                      },
+                                      "taxMinor": {
+                                        "pattern": "^\\d+$",
+                                        "type": "string"
+                                      },
+                                      "taxRateBps": {
+                                        "type": "number"
+                                      },
+                                      "unitCode": {
+                                        "type": "string"
+                                      },
+                                      "unitPriceMinor": {
+                                        "pattern": "^\\d+$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "description",
+                                      "quantity",
+                                      "unitCode",
+                                      "unitPriceMinor",
+                                      "baseMinor",
+                                      "taxRateBps",
+                                      "taxMinor"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "paymentMeans": {
+                                  "type": "string"
+                                },
+                                "portalChecklist": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "provider": {
+                                  "enum": [
+                                    "manual-dian"
+                                  ],
+                                  "type": "string"
+                                },
+                                "referencedDocument": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "consecutive": {
+                                          "pattern": "^\\d+$",
+                                          "type": "string"
+                                        },
+                                        "cufe": {
+                                          "pattern": "^[0-9a-f]{96}$",
+                                          "type": "string"
+                                        },
+                                        "issuedOn": {
+                                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                          "type": "string"
+                                        },
+                                        "prefix": {
+                                          "pattern": "^[A-Z0-9]{1,4}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "prefix",
+                                        "consecutive",
+                                        "cufe",
+                                        "issuedOn"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "subtotalMinor": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                },
+                                "taxMinor": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                },
+                                "totalMinor": {
+                                  "pattern": "^\\d+$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "provider",
+                                "documentType",
+                                "issuerNit",
+                                "issuerName",
+                                "customerDocType",
+                                "customerDocNumber",
+                                "customerName",
+                                "currency",
+                                "issueDate",
+                                "paymentMeans",
+                                "referencedDocument",
+                                "lines",
+                                "subtotalMinor",
+                                "taxMinor",
+                                "totalMinor",
+                                "portalChecklist"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "pendente_configuracao",
+                            "a_emitir",
+                            "registrada",
+                            "faturada",
+                            "anulada"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "invoice_id",
+                        "credit_note_id",
+                        "document_type",
+                        "state",
+                        "reason",
+                        "pre_invoice",
+                        "emission_record",
+                        "created_at"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "document"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Register the DIAN portal emission record of a platform FE document",
+        "tags": [
+          "platform-finance"
+        ],
+        "x-access": "platform",
+        "x-roles": [
+          "platform_finance"
+        ]
+      }
+    },
     "/v1/platform/finance/invoices": {
       "get": {
         "operationId": "getV1PlatformFinanceInvoices",
@@ -48599,20 +50001,44 @@
                           "plan_code": {
                             "type": "string"
                           },
-                          "subtotal_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "subtotal_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
-                          "tax_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "tax_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
-                          "total_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "total_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -48620,9 +50046,9 @@
                           "number",
                           "account_id",
                           "period",
-                          "subtotal_cents",
-                          "tax_cents",
-                          "total_cents",
+                          "subtotal_minor",
+                          "tax_minor",
+                          "total_minor",
                           "currency",
                           "country_code",
                           "plan_code",
@@ -48813,20 +50239,44 @@
                         "plan_code": {
                           "type": "string"
                         },
-                        "subtotal_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "subtotal_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         },
-                        "tax_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "tax_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         },
-                        "total_cents": {
-                          "maximum": 9007199254740991,
-                          "minimum": 0,
-                          "type": "integer"
+                        "total_minor": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "pattern": "^\\d+$",
+                              "type": "string"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -48834,9 +50284,9 @@
                         "number",
                         "account_id",
                         "period",
-                        "subtotal_cents",
-                        "tax_cents",
-                        "total_cents",
+                        "subtotal_minor",
+                        "tax_minor",
+                        "total_minor",
                         "currency",
                         "country_code",
                         "plan_code",
@@ -48993,37 +50443,61 @@
                           "country_code": {
                             "type": "string"
                           },
-                          "credited_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "credited_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "invoices": {
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
                           },
-                          "net_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": -9007199254740991,
-                            "type": "integer"
+                          "net_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "plan_code": {
                             "type": "string"
                           },
-                          "total_cents": {
-                            "maximum": 9007199254740991,
-                            "minimum": 0,
-                            "type": "integer"
+                          "total_minor": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "pattern": "^\\d+$",
+                                "type": "string"
+                              }
+                            ]
                           }
                         },
                         "required": [
                           "country_code",
                           "plan_code",
                           "invoices",
-                          "total_cents",
-                          "credited_cents",
-                          "net_cents"
+                          "total_minor",
+                          "credited_minor",
+                          "net_minor"
                         ],
                         "type": "object"
                       },
@@ -49032,10 +50506,18 @@
                     "currency": {
                       "type": "string"
                     },
-                    "net_cents": {
-                      "maximum": 9007199254740991,
-                      "minimum": -9007199254740991,
-                      "type": "integer"
+                    "net_minor": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "pattern": "^\\d+$",
+                          "type": "string"
+                        }
+                      ]
                     },
                     "period": {
                       "type": "string"
@@ -49044,7 +50526,7 @@
                   "required": [
                     "period",
                     "currency",
-                    "net_cents",
+                    "net_minor",
                     "breakdown"
                   ],
                   "type": "object"
@@ -51736,7 +53218,7 @@
                               "null"
                             ]
                           },
-                          "amount_cents": {
+                          "amount_minor": {
                             "anyOf": [
                               {
                                 "pattern": "^\\d+$",
@@ -51794,7 +53276,7 @@
                           "version",
                           "status",
                           "plan_code",
-                          "amount_cents",
+                          "amount_minor",
                           "sent_at",
                           "accepted_at",
                           "created_at"
@@ -51902,7 +53384,7 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "amount_cents": {
+                  "amount_minor": {
                     "anyOf": [
                       {
                         "maximum": 1000000000000,
@@ -51947,7 +53429,7 @@
                             "null"
                           ]
                         },
-                        "amount_cents": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "pattern": "^\\d+$",
@@ -52005,7 +53487,7 @@
                         "version",
                         "status",
                         "plan_code",
-                        "amount_cents",
+                        "amount_minor",
                         "sent_at",
                         "accepted_at",
                         "created_at"
@@ -52813,7 +54295,7 @@
                             "null"
                           ]
                         },
-                        "amount_cents": {
+                        "amount_minor": {
                           "anyOf": [
                             {
                               "pattern": "^\\d+$",
@@ -52871,7 +54353,7 @@
                         "version",
                         "status",
                         "plan_code",
-                        "amount_cents",
+                        "amount_minor",
                         "sent_at",
                         "accepted_at",
                         "created_at"

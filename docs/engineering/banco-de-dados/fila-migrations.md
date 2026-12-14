@@ -1,6 +1,6 @@
 ---
-journal_head: 0138
-proximo_slot: 0139
+journal_head: 0139
+proximo_slot: 0140
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -54,6 +54,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0136 | este PR (#540/#541/#542) | M36 assinatura: `sign_envelope`, `sign_signer`, `sign_evidence` (envelope, signatários com OTP em hash, evidência selada) | **no turno** (renumerado de 0135 após #866 mergear; regra C: 3 policies TO `gestiaph_app`, ENABLE+FORCE; grants mínimos, `sign_evidence` append-only sem UPDATE/DELETE; FK compostas de tenant e a `approval`; snapshot 0136 regenerado de `schema.ts` com `prevId` do 0135 da main) | entrega real do OTP depende de D-5; pipeline do PDF selado em M36-4 |
 | 0137 | este PR (#555, #556, #557) | ADR-036 B' fatia: função `app_enter_tenant_scope(text, uuid)` que deriva a identidade do tenant do token opaco de sessão | **no turno** (renumerado de 0135 após #866/#869 mergearem; regra C: nenhuma policy nova; função `SECURITY DEFINER` do dono com `search_path` fixado, `EXECUTE` só para `gestiaph_api`/`gestiaph_app`; sem mudança em `schema.ts`; snapshot 0137 = cópia do 0136 com `prevId` do 0136 da main, função fora do `schema.ts`) | revogação de `set_config` do `gestiaph_app` segue como etapa de go-live |
 | 0138 | este PR (#395/#400/#402) | M10 fatia M10-1 (`assembly`, `assembly_item`, `assembly_vote` com unique por unidade) + M60 nota de crédito parcial (remove UNIQUE `invoice_id`, trigger soma ≤ total) | **no turno** (renumerado de 0135 após #866/#869/#871 mergearem; regra C: 3 policies TO `gestiaph_app`, RLS ENABLE+FORCE, PK/FK compostas por `coproperty_id`, grants mínimos; voto append-only; `platform_credit_note` é tabela de plataforma fora do `schema.ts`; snapshot 0138 gerado do schema.ts com `prevId` do 0137 da main) | ordem de aplicação D-1 segue `pendente contador` na parte legal |
+| 0139 | este PR (#297) | M60 ledger FE da plataforma: `platform_fiscal_document` (factura/nota_credito do emissor plataforma, estados pendente→a_emitir→registrada, guard de transições) + `platform_client_account.tax_id_type/tax_id/legal_name` | **no turno** (regra C: 3 policies TO `gestiaph_app` por grants de plataforma, ENABLE+FORCE, grants mínimos com UPDATE por coluna, uniques parciais factura/nota; tabelas de plataforma fora do `schema.ts`; snapshot 0139 = cópia do 0138 com prevId encadeado) | NIT/resolução/habilitação DIAN e documento fiscal do cliente no onboarding seguem externos (`pendente_configuracao`) |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

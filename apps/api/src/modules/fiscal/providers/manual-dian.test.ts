@@ -61,10 +61,17 @@ const contingencyRecord: EmissionRecord = {
 };
 
 describe("taxMinorOf", () => {
-  test("rounds down in bigint minor units", () => {
+  test("IVA rounds half-up in bigint minor units (P27 provisional, #297)", () => {
     expect(taxMinorOf(15_000_000n, 1900)).toBe(2_850_000n);
     expect(taxMinorOf(1n, 1900)).toBe(0n);
     expect(taxMinorOf(100n, 0)).toBe(0n);
+    // 19% of 50 minor = 9.5 -> 10 half-up (floor would give 9); 19% of 5 = 0.95 -> 1.
+    expect(taxMinorOf(50n, 1900)).toBe(10n);
+    expect(taxMinorOf(5n, 1900)).toBe(1n);
+    expect(taxMinorOf(2n, 1900)).toBe(0n);
+    // Exact half at 50% rate rounds up, symmetrically with applyBps(..., "half_up").
+    expect(taxMinorOf(1n, 5000)).toBe(1n);
+    expect(taxMinorOf(3n, 5000)).toBe(2n);
   });
 
   test("rejects rates outside 0..10000 basis points", () => {
