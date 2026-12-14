@@ -18,7 +18,7 @@ export const RESERVATION_REMINDER_DUE = "reservation.booking.reminder_due.v1";
 
 type ReservationNoticeKind = "created_on_behalf" | "confirmed" | "cancelled" | "reminder_due";
 
-const NOTICE_COPY: Record<string, { title: string; body: string }> = {
+const NOTICE_COPY: Record<ReservationNoticeKind, { title: string; body: string }> = {
   created_on_behalf: {
     title: "Reserva en tu unidad",
     body: "La administración creó una reserva en nombre de tu unidad. Ábrela en la aplicación para ver el detalle.",
@@ -87,6 +87,7 @@ export async function onReservationEvent(event: OutboxEvent, deps: NotificationD
     return;
   }
   const copy = NOTICE_COPY[kind];
+  if (!copy) return;
   let sent = 0;
   let gone = 0;
   for (const sub of subs) {

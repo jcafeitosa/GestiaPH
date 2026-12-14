@@ -1,20 +1,11 @@
 // M39 domain rules for turno (shift), puesto (post), politica (policy), excepcion and overtime pre-approval.
 // Pure functions, no I/O: every rule is tested without a database, like rules.ts.
 //
-// SCHEMA GAP (#551/#552, F1 serial schema — this file must not invent it): no tables exist yet for these concepts,
-// so no route persists them. The tables F1 must land (coproperty_id on every row, RLS TO gestiaph_app, composite
-// tenant FKs, same conventions as time_entries):
-//   attendance_policies    (id, coproperty_id, rule_pack_id, geo_enabled, biometric_enabled,
-//                           early_tolerance_minutes, late_tolerance_minutes)
-//   attendance_posts       (id, coproperty_id, code, name, active; unique per coproperty on code)
-//   attendance_shifts      (id, coproperty_id, post_id -> attendance_posts, staff_member_id -> staff_members,
-//                           starts_at, ends_at, status draft|published|cancelled)
-//   attendance_exceptions  (id, coproperty_id, staff_member_id, time_entry_id nullable -> time_entries,
-//                           type, status requested|approved|rejected, requested_by, approved_by nullable)
-//   overtime_pre_approvals (id, coproperty_id, staff_member_id, requested_by, requested_by_roles jsonb,
-//                           approved_by nullable, date, minutes_requested, status
-//                           pending|approved|rejected|cancelled)
-// Wire contracts for all of them already exist in @gestiaph/contracts/attendance.
+// Persistence (#551/#552/#553): the tables and routes exist now. Schema in apps/api/src/db/schema.ts
+// (attendance_policies, attendance_posts, attendance_shifts, attendance_exceptions, overtime_pre_approvals;
+// coproperty_id on every row, RLS TO gestiaph_app, composite tenant FKs); routes in app.ts under
+// /v1/attendance/*; handlers/store in handlers.ts/service.ts. Wire contracts live in
+// @gestiaph/contracts/attendance.
 import {
   OVERTIME_PRE_APPROVAL_DECIDED_EVENT,
   attendanceExceptionTypeValues,

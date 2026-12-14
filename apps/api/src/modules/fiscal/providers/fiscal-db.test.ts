@@ -3,8 +3,8 @@
 // negatives). Rows are never cleaned up; every assertion is scoped to ids created in the test.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { fiscalEmissionNumber, fiscalNumberingRange } from "../../../db/schema.ts";
+import { eq, sql } from "drizzle-orm";
+import { fiscalEmissionNumber, fiscalNumberingRange, fiscalQueueItem } from "../../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../../tenant/dev-store.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../../tenant/owner-write.ts";
 import { withTenantContext } from "../../../tenant/rls.ts";
@@ -136,5 +136,91 @@ describe.skipIf(!DB_TESTS)("fiscal numbering in Postgres (#531-#533)", () => {
 		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
 			tx.insert(fiscalNumberingRange).values({ ...base, rangeFrom: 1001n, rangeTo: 2000n }),
 		);
+	});
+});
+
+describe.skipIf(!DB_TESTS)("fiscal queue item guard in Postgres (#531, #534)", () => {
+	const issuerNit = `7${Date.now() % 100000000}`;
+	const prefix = `G${Date.now() % 1000}`;
+	let id = "";
+
+	const jsonb = (value: unknown) => sql`${JSON.stringify(value)}::text::jsonb`;
+	const item = (overrides: Partial<typeof fiscalQueueItem.$inferInsert> = {}): typeof fiscalQueueItem.$inferInsert => ({
+		copropertyId: DEV_COPROPERTY_A,
+		issuerNit,
+		prefix,
+		state: "a_emitir",
+		preInvoice: jsonb({ provider: "manual-dian", totalMinor: "1000" }),
+		anuladas: jsonb([]),
+		...overrides,
+	});
+
+	/** Drizzle wraps the Postgres error; the trigger message lives in the cause. */
+	async function expectDbError(run: Promise<unknown>, pattern: RegExp): Promise<void> {
+		try {
+			await run;
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
+			expect(`${message}\n${cause}`).toMatch(pattern);
+			return;
+		}
+		throw new Error("expected the database to refuse the statement");
+	}
+
+	beforeAll(async () => {
+		await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+		await ownerInsertCoproperties([
+			{ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+			{ id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+		]);
+		const [row] = await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) => tx.insert(fiscalQueueItem).values(item()).returning());
+		if (!row) throw new Error("queue fixture insert returned no row");
+		id = row.id;
+	});
+
+	test("a legal transition is saved", async () => {
+		const [row] = await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.update(fiscalQueueItem).set({ state: "registrada" }).where(eq(fiscalQueueItem.id, id)).returning(),
+		);
+		expect(row?.state).toBe("registrada");
+	});
+
+	test("an illegal transition is refused by the database", async () => {
+		await expectDbError(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalQueueItem).set({ state: "cancelada" }).where(eq(fiscalQueueItem.id, id)),
+			),
+			/cannot move from registrada to cancelada/,
+		);
+	});
+
+	test("the pre-invoice and the item identity are immutable", async () => {
+		await expectDbError(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalQueueItem).set({ preInvoice: jsonb({ provider: "manual-dian", totalMinor: "9999" }) }).where(eq(fiscalQueueItem.id, id)),
+			),
+			/permission denied|identity is immutable/,
+		);
+	});
+
+	test("anuladas only grows: a rejected consecutive is never removed (#534)", async () => {
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx
+				.update(fiscalQueueItem)
+				.set({ anuladas: jsonb([{ prefix, consecutive: "12", reason: "Número duplicado" }]) })
+				.where(eq(fiscalQueueItem.id, id)),
+		);
+		await expectDbError(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalQueueItem).set({ anuladas: jsonb([]) }).where(eq(fiscalQueueItem.id, id)),
+			),
+			/append-only/,
+		);
+	});
+
+	test("another coproperty cannot see the queue item (#533)", async () => {
+		const rows = await withTenantContext(tctx(DEV_COPROPERTY_B), (tx) => tx.select().from(fiscalQueueItem));
+		expect(rows.filter((r) => r.id === id)).toHaveLength(0);
 	});
 });

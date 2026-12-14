@@ -91,20 +91,8 @@ export function claimConsecutive(
 ): Promise<StoreResult<NumberRow>> {
   return withTenantContext(ctx, async (tx) => {
     const consec = BigInt(consecutive);
-    const [existing] = await tx
-      .select({ id: fiscalEmissionNumber.id })
-      .from(fiscalEmissionNumber)
-      .where(
-        and(
-          eq(fiscalEmissionNumber.issuerNit, issuerNit),
-          eq(fiscalEmissionNumber.prefix, prefix),
-          eq(fiscalEmissionNumber.consecutive, consec),
-        ),
-      )
-      .limit(1);
-    if (existing) {
-      return { ok: false, error: "consecutive already consumed" } as StoreResult<NumberRow>;
-    }
+    // One statement: the unique key (coproperty, issuer, prefix, consecutive) decides the race,
+    // so two concurrent registrations of the same number can never both claim it.
     const [row] = await tx
       .insert(fiscalEmissionNumber)
       .values({
@@ -115,8 +103,9 @@ export function claimConsecutive(
         state: "registrada",
         cufe,
       })
+      .onConflictDoNothing()
       .returning();
-    if (!row) return { ok: false, error: "insert returned no row" } as StoreResult<NumberRow>;
+    if (!row) return { ok: false, error: "consecutive already consumed" } as StoreResult<NumberRow>;
     return { ok: true, value: row as NumberRow } as StoreResult<NumberRow>;
   });
 }

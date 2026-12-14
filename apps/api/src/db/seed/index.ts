@@ -13,6 +13,7 @@ import { seedAgentOs } from "./modules/agent-os.ts";
 import { seedAi } from "./modules/ai.ts";
 import { seedAttendance } from "./modules/attendance.ts";
 import { seedCarteraPorteria } from "./modules/cartera-porteria.ts";
+import { seedCommunications } from "./modules/communications.ts";
 import { seedFiscal } from "./modules/fiscal.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
@@ -49,7 +50,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "visitor", run: ({ users }) => seedVisitor(users) },
 	{ name: "intranet", run: () => seedIntranet(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
-	{ name: "attendance", run: ({ users }) => seedAttendance(users.staffA) },
+	{ name: "attendance", run: ({ users }) => seedAttendance(users) },
 	{ name: "proveedores", run: ({ users }) => seedProveedores(users) },
 	{ name: "spatial", run: () => seedSpatial() },
 	{ name: "polls", run: () => seedPolls() },
@@ -68,6 +69,7 @@ const SEED_STEPS: SeedStep[] = [
 	},
 	{ name: "parcel", run: () => seedParcel() },
 	{ name: "pqrs", run: () => seedPqrs() },
+	{ name: "communications", run: ({ users }) => seedCommunications(users) },
 	{
 		name: "governance",
 		run: () =>

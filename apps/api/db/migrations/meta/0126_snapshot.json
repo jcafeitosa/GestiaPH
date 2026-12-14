@@ -1,5 +1,5 @@
 {
-  "id": "6beb6be5-59d2-449b-88ca-0cd1b83889c6",
+  "id": "d09b8c76-e262-4295-8da0-41bebb7ade6f",
   "prevId": "653e36f0-d144-4abd-840a-720c3bfb2b65",
   "version": "7",
   "dialect": "postgresql",
@@ -1713,45 +1713,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'DUAL'"
-        },
-        "signature_order": {
-          "name": "signature_order",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sequential'"
-        },
-        "quorum_rule": {
-          "name": "quorum_rule",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "currency_code": {
-          "name": "currency_code",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'COP'"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "subject_type": {
           "name": "subject_type",
           "type": "text",
@@ -1820,22 +1781,6 @@
         "approval_amount_check": {
           "name": "approval_amount_check",
           "value": "\"approval\".\"amount_cop\" is null or \"approval\".\"amount_cop\" >= 0"
-        },
-        "approval_mode_check": {
-          "name": "approval_mode_check",
-          "value": "\"approval\".\"mode\" in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')"
-        },
-        "approval_signature_order_check": {
-          "name": "approval_signature_order_check",
-          "value": "\"approval\".\"signature_order\" in ('sequential', 'parallel', 'hybrid')"
-        },
-        "approval_currency_code_check": {
-          "name": "approval_currency_code_check",
-          "value": "\"approval\".\"currency_code\" ~ '^[A-Z]{3}$'"
-        },
-        "approval_decided_check": {
-          "name": "approval_decided_check",
-          "value": "\"approval\".\"decided_at\" is null or \"approval\".\"status\" <> 'pending'"
         }
       },
       "isRLSEnabled": true
@@ -1931,258 +1876,6 @@
         }
       },
       "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.approval_record": {
-      "name": "approval_record",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "approval_id": {
-          "name": "approval_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "approval_record_approval_fk": {
-          "name": "approval_record_approval_fk",
-          "tableFrom": "approval_record",
-          "tableTo": "approval",
-          "columnsFrom": [
-            "coproperty_id",
-            "approval_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "approval_record_approval_unique": {
-          "name": "approval_record_approval_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "approval_id"
-          ]
-        }
-      },
-      "policies": {
-        "approval_record_tenant_isolation": {
-          "name": "approval_record_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "\"approval_record\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"approval_record\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "approval_record_status_check": {
-          "name": "approval_record_status_check",
-          "value": "\"approval_record\".\"status\" in ('pending', 'approved', 'rejected')"
-        },
-        "approval_record_decided_check": {
-          "name": "approval_record_decided_check",
-          "value": "(\"approval_record\".\"status\" = 'pending') = (\"approval_record\".\"decided_at\" is null)"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.approval_request": {
-      "name": "approval_request",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requested_by_agent_id": {
-          "name": "requested_by_agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "owner_person_id": {
-          "name": "owner_person_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject_type": {
-          "name": "subject_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject_id": {
-          "name": "subject_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'DUAL'"
-        },
-        "signature_order": {
-          "name": "signature_order",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sequential'"
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "due_at": {
-          "name": "due_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "approval_request_owner_status_idx": {
-          "name": "approval_request_owner_status_idx",
-          "columns": [
-            {
-              "expression": "owner_person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "approval_request_coproperty_id_id_pk": {
-          "name": "approval_request_coproperty_id_id_pk",
-          "columns": [
-            "coproperty_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "approval_request_tenant_isolation": {
-          "name": "approval_request_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "\"approval_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"approval_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "approval_request_owner_check": {
-          "name": "approval_request_owner_check",
-          "value": "length(btrim(\"approval_request\".\"owner_person_id\")) > 0"
-        },
-        "approval_request_subject_type_check": {
-          "name": "approval_request_subject_type_check",
-          "value": "\"approval_request\".\"subject_type\" ~ '^[a-z][a-z_]*$'"
-        },
-        "approval_request_subject_id_check": {
-          "name": "approval_request_subject_id_check",
-          "value": "length(btrim(\"approval_request\".\"subject_id\")) > 0"
-        },
-        "approval_request_mode_check": {
-          "name": "approval_request_mode_check",
-          "value": "\"approval_request\".\"mode\" in ('SINGLE', 'DUAL', 'TRIPLE', 'BOARD_ALL', 'BOARD_MAJORITY', 'BOARD_QUORUM')"
-        },
-        "approval_request_signature_order_check": {
-          "name": "approval_request_signature_order_check",
-          "value": "\"approval_request\".\"signature_order\" in ('sequential', 'parallel', 'hybrid')"
-        },
-        "approval_request_status_check": {
-          "name": "approval_request_status_check",
-          "value": "\"approval_request\".\"status\" in ('pending', 'approved', 'rejected', 'expired')"
-        }
-      },
       "isRLSEnabled": true
     },
     "public.gaos_approval_requests": {
@@ -2522,25 +2215,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "vote": {
-          "name": "vote",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'approve'"
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ip_hash": {
-          "name": "ip_hash",
-          "type": "char(64)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "voted_at": {
           "name": "voted_at",
           "type": "timestamp with time zone",
@@ -2549,36 +2223,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "approval_vote_approval_person_unique": {
-          "name": "approval_vote_approval_person_unique",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "approval_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"approval_vote\".\"person_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "approval_vote_approval_fk": {
           "name": "approval_vote_approval_fk",
@@ -2620,16 +2265,7 @@
           "withCheck": "\"approval_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         }
       },
-      "checkConstraints": {
-        "approval_vote_vote_check": {
-          "name": "approval_vote_vote_check",
-          "value": "\"approval_vote\".\"vote\" in ('approve', 'reject', 'abstain')"
-        },
-        "approval_vote_ip_hash_check": {
-          "name": "approval_vote_ip_hash_check",
-          "value": "\"approval_vote\".\"ip_hash\" is null or \"approval_vote\".\"ip_hash\" ~ '^[0-9a-f]{64}$'"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.asset_activity": {
@@ -4704,6 +4340,166 @@
       },
       "isRLSEnabled": true
     },
+    "public.contact_preference": {
+      "name": "contact_preference",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opt_in_at": {
+          "name": "opt_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opt_out_at": {
+          "name": "opt_out_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "contact_preference_coproperty_idx": {
+          "name": "contact_preference_coproperty_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "contact_preference_coproperty_id_coproperties_id_fk": {
+          "name": "contact_preference_coproperty_id_coproperties_id_fk",
+          "tableFrom": "contact_preference",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "contact_preference_person_fk": {
+          "name": "contact_preference_person_fk",
+          "tableFrom": "contact_preference",
+          "tableTo": "person",
+          "columnsFrom": [
+            "person_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "contact_preference_person_channel_category_unique": {
+          "name": "contact_preference_person_channel_category_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "person_id",
+            "channel",
+            "category"
+          ]
+        }
+      },
+      "policies": {
+        "contact_preference_tenant_isolation": {
+          "name": "contact_preference_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"contact_preference\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"contact_preference\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "contact_preference_channel_check": {
+          "name": "contact_preference_channel_check",
+          "value": "\"contact_preference\".\"channel\" in ('in-app', 'push', 'email', 'whatsapp', 'sms')"
+        },
+        "contact_preference_category_check": {
+          "name": "contact_preference_category_check",
+          "value": "\"contact_preference\".\"category\" in ('operativa', 'comercial')"
+        },
+        "contact_preference_window_check": {
+          "name": "contact_preference_window_check",
+          "value": "not (\"contact_preference\".\"opt_in_at\" is not null and \"contact_preference\".\"opt_out_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.contracts": {
       "name": "contracts",
       "schema": "",
@@ -5832,6 +5628,213 @@
         "coproperty_management_status_check": {
           "name": "coproperty_management_status_check",
           "value": "\"coproperty_management\".\"status\" in ('PENDING_ONBOARDING', 'ACTIVE', 'SUSPENDED', 'TRANSFERRING', 'TERMINATED')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.delivery_attempt": {
+      "name": "delivery_attempt",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient_id": {
+          "name": "recipient_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "next_at": {
+          "name": "next_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_ref": {
+          "name": "provider_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "delivery_attempt_request_idx": {
+          "name": "delivery_attempt_request_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_attempt_channel_status_idx": {
+          "name": "delivery_attempt_channel_status_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "delivery_attempt_coproperty_id_coproperties_id_fk": {
+          "name": "delivery_attempt_coproperty_id_coproperties_id_fk",
+          "tableFrom": "delivery_attempt",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "delivery_attempt_request_fk": {
+          "name": "delivery_attempt_request_fk",
+          "tableFrom": "delivery_attempt",
+          "tableTo": "notification_request",
+          "columnsFrom": [
+            "request_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "delivery_attempt_provider_unique": {
+          "name": "delivery_attempt_provider_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "channel",
+            "provider_ref"
+          ]
+        }
+      },
+      "policies": {
+        "delivery_attempt_tenant_isolation": {
+          "name": "delivery_attempt_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"delivery_attempt\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"delivery_attempt\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "delivery_attempt_channel_check": {
+          "name": "delivery_attempt_channel_check",
+          "value": "\"delivery_attempt\".\"channel\" in ('in-app', 'push', 'email', 'whatsapp', 'sms')"
+        },
+        "delivery_attempt_status_check": {
+          "name": "delivery_attempt_status_check",
+          "value": "\"delivery_attempt\".\"status\" in ('queued', 'sent', 'delivered', 'read', 'failed', 'dead')"
+        },
+        "delivery_attempt_attempts_check": {
+          "name": "delivery_attempt_attempts_check",
+          "value": "\"delivery_attempt\".\"attempts\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -11824,6 +11827,144 @@
         "move_request_window_check": {
           "name": "move_request_window_check",
           "value": "\"move_request\".\"window_end\" > \"move_request\".\"window_start\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.notification_request": {
+      "name": "notification_request",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_event_id": {
+          "name": "source_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_id": {
+          "name": "template_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "announcement_id": {
+          "name": "announcement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "notification_request_announcement_idx": {
+          "name": "notification_request_announcement_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "announcement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notification_request_coproperty_id_coproperties_id_fk": {
+          "name": "notification_request_coproperty_id_coproperties_id_fk",
+          "tableFrom": "notification_request",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "notification_request_dedupe_unique": {
+          "name": "notification_request_dedupe_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "dedupe_key"
+          ]
+        },
+        "notification_request_id_coproperty_unique": {
+          "name": "notification_request_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
+      "policies": {
+        "notification_request_tenant_isolation": {
+          "name": "notification_request_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"notification_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"notification_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "notification_request_category_check": {
+          "name": "notification_request_category_check",
+          "value": "\"notification_request\".\"category\" in ('operativa', 'comercial')"
         }
       },
       "isRLSEnabled": true

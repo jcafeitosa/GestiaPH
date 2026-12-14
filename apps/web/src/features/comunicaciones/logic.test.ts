@@ -10,6 +10,7 @@ const item = (layer: string, published_at: string): Announcement => ({
   audience: { kind: "conjunto" },
   crisis_category: null,
   justification: null,
+  approved_by: null,
   published_at,
   created_at: published_at,
 });
@@ -22,6 +23,7 @@ const draft = (over: Partial<AnnouncementDraft>): AnnouncementDraft => ({
   tower: "",
   unitId: "",
   justification: "",
+  approverId: "",
   canPublishCrisis: false,
   ...over,
 });
@@ -49,8 +51,11 @@ describe("announcements console rules", () => {
     expect(draftValid(draft({ audienceKind: "torre", tower: "A" }))).toBe(true);
     expect(draftValid(draft({ audienceKind: "unidad" }))).toBe(false);
     expect(draftValid(draft({ layer: "crisis", justification: "Incendio" }))).toBe(false);
-    expect(draftValid(draft({ layer: "crisis", justification: "Incendio", canPublishCrisis: true }))).toBe(true);
-    expect(draftValid(draft({ layer: "crisis", canPublishCrisis: true }))).toBe(false);
+    expect(draftValid(draft({ layer: "crisis", justification: "Incendio", canPublishCrisis: true }))).toBe(false);
+    expect(
+      draftValid(draft({ layer: "crisis", justification: "Incendio", approverId: "u-2", canPublishCrisis: true })),
+    ).toBe(true);
+    expect(draftValid(draft({ layer: "crisis", approverId: "u-2", canPublishCrisis: true }))).toBe(false);
   });
   test("audience payload per kind", () => {
     expect(draftAudience(draft({}))).toEqual({ kind: "conjunto" });

@@ -70,15 +70,14 @@ const app = createApp();
 `;
 
 async function runChild(script: string): Promise<string> {
-  // Deterministic test-mode child: NODE_ENV=test suppresses access-log writes to stderr,
-  // APP_ENV=development is the only APP_ENV allowed alongside NODE_ENV=test (see env.ts).
+  // Deterministic test-mode child: NODE_ENV=test with APP_ENV unset makes env.NODE_ENV derive "test"
+  // (see env.ts), so the app never writes access-log lines to stderr.
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
       env[key] = value;
   }
   env.NODE_ENV = "test";
-  env.APP_ENV = "development";
   // The child runs in the bun test runtime via NODE_ENV=test, which reads TEST_DATABASE_URL;
   // DATABASE_URL mirrors it so both connection paths hit the same migrated database.
   env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
@@ -129,8 +128,8 @@ const steps: Step[] = [
   { name: "accept ok", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
   { name: "accept again", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
   { name: "accept without session", path: "/v1/memberships/invitations/accept", body: { token: "{{tok}}" } },
-  { name: "switch by non-member", path: "/v1/session/active-coproperty", headers: as(otherUser, otherEmail), body: { coproperty_id: coB } },
-  { name: "switch by member", path: "/v1/session/active-coproperty", headers: as(invitee, inviteeEmail), body: { coproperty_id: coA } },
+  { name: "switch by non-member", path: "/v1/session/active-coproperty", headers: { ...as(otherUser, otherEmail), "x-coproperty-id": coB }, body: { coproperty_id: coB } },
+  { name: "switch by member", path: "/v1/session/active-coproperty", headers: { ...as(invitee, inviteeEmail), "x-coproperty-id": coA }, body: { coproperty_id: coA } },
   { name: "switch without session", path: "/v1/session/active-coproperty", body: { coproperty_id: coA } },
 ];
 

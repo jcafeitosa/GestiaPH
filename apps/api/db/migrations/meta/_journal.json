@@ -657,7 +657,42 @@
       "idx": 126,
       "version": "7",
       "when": 1798006400000,
-      "tag": "0126_m36_approval_core",
+      "tag": "0126_m6_communications_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798006500000,
+      "tag": "0127_m39_attendance_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798006600000,
+      "tag": "0128_fiscal_queue_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1798006700000,
+      "tag": "0129_m6_approver_edge_announce_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798006800000,
+      "tag": "0130_m7_blackouts_motivo",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798006900000,
+      "tag": "0131_m36_approval_core",
       "breakpoints": true
     }
   ]
