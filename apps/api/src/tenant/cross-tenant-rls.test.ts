@@ -480,6 +480,8 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"covered by fiscal-db.test.ts (M13 review-findings #531-#533): seeds two coproperties and asserts cross-tenant isolation and the insert check (RLS FORCE).",
 	fiscal_emission_number:
 		"covered by fiscal-db.test.ts (M13 review-findings #531-#534): seeds two coproperties, asserts that a consecutive is consumed once and that tenant B neither reads nor writes tenant A rows (RLS FORCE).",
+	fiscal_queue_item:
+		"covered by fiscal-db.test.ts and fiscal-http.test.ts (M13 review-findings #531/#534): seeds two coproperties and asserts over the DB and over HTTP that tenant B neither reads nor changes tenant A queue items, and that the append-only guard holds (RLS FORCE).",
 	fraud_hold:
 		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
 	bid_opening_index:

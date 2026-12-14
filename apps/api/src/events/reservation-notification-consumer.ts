@@ -87,6 +87,7 @@ export async function onReservationEvent(event: OutboxEvent, deps: NotificationD
     return;
   }
   const copy = NOTICE_COPY[kind];
+  if (!copy) return;
   let sent = 0;
   let gone = 0;
   for (const sub of subs) {

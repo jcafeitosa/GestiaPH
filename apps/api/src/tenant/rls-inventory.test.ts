@@ -3,8 +3,9 @@
 // Sections 1-3 query a real Postgres (migrations applied) and are skipped without TEST_DATABASE_URL, like the other
 // RLS suites. Section 4 reads source files only and runs everywhere.
 //
-// 1. Inventory: every public table with a coproperty_id column has RLS enabled and at least one policy. The table
-//    list comes from information_schema, so a new tenant table is checked without editing this file.
+// 1. Inventory: every public table with a coproperty_id column (or a renamed tenant key, TENANT_KEY_COLUMNS) has RLS
+//    enabled and at least one policy. The table list comes from information_schema, so a new tenant table is checked
+//    without editing this file.
 // 1b. Policy shape: every tenant table has a write policy with WITH CHECK; no policy is USING (true) or WITH CHECK (true)
 //     unless allow-listed with a reason (TRUE_POLICY_ALLOW). Root tenant tables (coproperties, management_companies)
 //     have FORCE too, since migration 0084.
@@ -36,6 +37,21 @@ const FIXTURE_TABLES = ["pqrs", "reservation", "approval"] as const;
 // unscoped check counts every row.
 const GLOBAL_ROW_PREDICATES: Record<string, string> = { gaos_kill_switch: "scope = 'global'" };
 
+// Tables whose tenant key column is not named coproperty_id. The inventory treats them as tenant tables: RLS
+// enabled, a policy, a write policy with WITH CHECK and fail closed. Each entry needs a reason.
+const TENANT_KEY_COLUMNS: Record<string, { column: string; reason: string }> = {
+  edge_announce: {
+    column: "bound_coproperty_id",
+    reason:
+      "edge pairing (ADR-031, M71): the appliance announces before any tenant exists, so the tenant link is filled only when an admin claims the code (migration 0129). Access is by code/poll-token hash capability or by the bound tenant, never by listing.",
+  },
+};
+
+/** True when `column` of `table` is the column that carries the tenant id. */
+function isTenantKeyColumn(table: string, column: string): boolean {
+  return column === "coproperty_id" || TENANT_KEY_COLUMNS[table]?.column === column;
+}
+
 
 type InventoryRow = { table_name: string; rls_enabled: boolean; policy_count: number };
 
@@ -59,6 +75,20 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
       .map((r) => r.table_name);
     if (unforced.length > 0) throw new Error(`tenant tables without FORCE ROW LEVEL SECURITY: ${unforced.join(", ")}`);
     expect(rows.length).toBeGreaterThan(0);
+  });
+
+  test("tables with a renamed tenant key exist and have FORCE ROW LEVEL SECURITY", async () => {
+    for (const [table, { column, reason }] of Object.entries(TENANT_KEY_COLUMNS)) {
+      expect(reason.trim().length, `${table}: reason is required`).toBeGreaterThan(0);
+      const [row] = await db.execute<{ forced: boolean }>(sql`
+        select c.relforcerowsecurity as forced
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+          join pg_attribute a on a.attrelid = c.oid and a.attname = ${column} and not a.attisdropped
+         where n.nspname = 'public' and c.relkind = 'r' and c.relname = ${table}`);
+      expect(row, `${table} is listed in TENANT_KEY_COLUMNS but has no ${column} column`).toBeDefined();
+      expect(row?.forced, `${table} must have FORCE ROW LEVEL SECURITY`).toBe(true);
+    }
   });
 
   test("each tenant table has relrowsecurity = true and at least one policy", async () => {
@@ -135,6 +165,14 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
       .map((r) => r.table_name);
     if (offenders.length > 0) {
       throw new Error(`tenant tables without a write policy that has WITH CHECK: ${offenders.join(", ")}`);
+    }
+    // Renamed tenant keys are not in that query: same requirement, one table at a time.
+    for (const table of Object.keys(TENANT_KEY_COLUMNS)) {
+      const [row] = await db.execute<{ n: number }>(sql`
+        select count(*)::int as n from pg_policies
+         where schemaname = 'public' and tablename = ${table}
+           and cmd in ('ALL', 'INSERT', 'UPDATE') and with_check is not null`);
+      expect(Number(row?.n ?? 0), `${table} needs a write policy with WITH CHECK`).toBeGreaterThan(0);
     }
   });
 
@@ -311,6 +349,8 @@ const ALLOWLIST: Record<string, string> = {
     "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
   "modules/workforce/catalog.ts":
     "M52 catalog provisioning/backfill. provisionWorkforceCatalog runs on the owner connection in a transaction that sets the coproperty scope (enterOwnerTenantScope), for the operator backfill CLI only; the request path uses provisionWorkforceCatalogTx inside withTenantContext. Inserts only the closed spec catalog rows for the scoped coproperty.",
+  "edge/pairing-service.ts":
+    "Pre-tenant edge pairing (ADR-031, M71): the appliance has no tenant when it announces or polls, so announce/status run as the app role in transactions that present the code/poll-token hash the edge_announce policy admits (migration 0129); claim runs in withTenantContext. Every statement is bounded by that capability or by the caller's tenant.",
 };
 
 // Open findings: real raw access to tenant tables outside withTenantContext / withTenantRequest. Not fixed here.
@@ -333,14 +373,18 @@ function listSourceFiles(dir: string): string[] {
   return out;
 }
 
-/** Names of the schema.ts exports whose pgTable block declares a coproperty_id column. */
+/** Names of the schema.ts exports whose pgTable block declares a tenant key column (coproperty_id or a renamed one). */
 function tenantTableExports(): Set<string> {
   const schemaSource = readFileSync(join(API_SRC, "db", "schema.ts"), "utf8");
   const names = new Set<string>(EXTRA_TENANT_TABLES);
   // Each chunk starts at an `export const` line and runs to the next one.
   for (const chunk of schemaSource.split(/^(?=export const )/m)) {
     const match = /^export const (\w+) = pgTable\(/.exec(chunk);
-    if (match && /"coproperty_id"/.test(chunk)) names.add(match[1]!);
+    if (!match?.[1]) continue;
+    const renamedKey = Object.entries(TENANT_KEY_COLUMNS).some(
+      ([table, { column }]) => chunk.includes(`"${table}"`) && chunk.includes(`"${column}"`),
+    );
+    if (/"coproperty_id"/.test(chunk) || renamedKey) names.add(match[1]);
   }
   return names;
 }
@@ -495,8 +539,14 @@ async function tenantTableInventory(): Promise<InventoryRow[]> {
 }
 
 async function tenantTableRows(): Promise<InventoryRow[]> {
-  const rows = await db.execute(sql`
+  const rows = await db.execute<{
+    table_name: string;
+    column_name: string;
+    rls_enabled: boolean;
+    policy_count: number;
+  }>(sql`
     select c.relname as table_name,
+           col.column_name,
            c.relrowsecurity as rls_enabled,
            (select count(*)::int from pg_policies p
              where p.schemaname = 'public' and p.tablename = c.relname) as policy_count
@@ -504,10 +554,19 @@ async function tenantTableRows(): Promise<InventoryRow[]> {
       join pg_namespace n on n.nspname = col.table_schema
       join pg_class c on c.relnamespace = n.oid and c.relname = col.table_name and c.relkind = 'r'
      where col.table_schema = 'public'
-       and col.column_name = 'coproperty_id'
-     order by c.relname
+     order by c.relname, col.column_name
   `);
-  return rows as InventoryRow[];
+  // One row per table: a table counts when any of its columns is the tenant key (renamed keys included).
+  const byTable = new Map<string, InventoryRow>();
+  for (const row of rows) {
+    if (!isTenantKeyColumn(row.table_name, row.column_name)) continue;
+    byTable.set(row.table_name, {
+      table_name: row.table_name,
+      rls_enabled: row.rls_enabled,
+      policy_count: row.policy_count,
+    });
+  }
+  return [...byTable.values()];
 }
 
 async function countRows(q: Queryable, table: string, excludeGlobal = false): Promise<number> {

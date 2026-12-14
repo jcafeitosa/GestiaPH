@@ -21,6 +21,7 @@ import {
   visitorLog,
   workTask,
   workTaskEvent,
+  eventStore,
 } from "../../db/schema.ts";
 import { colombianHolidays } from "../../comms/contact-window.ts";
 import { isExclusionViolation } from "../../db/pg-errors.ts";

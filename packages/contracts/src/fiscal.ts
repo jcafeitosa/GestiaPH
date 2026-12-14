@@ -56,13 +56,26 @@ export const fiscalIssuerConfigSchema = z
   .strict();
 export type FiscalIssuerConfig = z.infer<typeof fiscalIssuerConfigSchema>;
 
+/**
+ * Money in minor units over JSON: a positive safe integer or a decimal string (JSON has no bigint).
+ * The API converts it to bigint before handing it to the fiscal domain.
+ */
+export const moneyMinorInputSchema = z.union([
+  z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  z.string().regex(/^[1-9]\d{0,30}$/, "money must be a positive decimal string"),
+]);
+export type MoneyMinorInput = z.infer<typeof moneyMinorInputSchema>;
+
+/** Money in minor units in responses: decimal string, so bigint values survive JSON. */
+export const moneyMinorSchema = z.string().regex(/^\d+$/);
+
 /** Pre-invoice line as sent to the portal checklist. */
 export const preInvoiceLineSchema = z
   .object({
     description: z.string().min(1),
     quantity: z.number().int().positive(),
     unitCode: z.string().min(1),
-    unitPriceMinor: z.bigint().gt(0n),
+    unitPriceMinor: moneyMinorInputSchema,
     taxRateBps: z.number().int().min(0).max(10_000),
   })
   .strict();
@@ -131,15 +144,15 @@ export const preInvoiceSchema = z
         description: z.string(),
         quantity: z.number(),
         unitCode: z.string(),
-        unitPriceMinor: z.bigint(),
-        baseMinor: z.bigint(),
+        unitPriceMinor: moneyMinorSchema,
+        baseMinor: moneyMinorSchema,
         taxRateBps: z.number(),
-        taxMinor: z.bigint(),
+        taxMinor: moneyMinorSchema,
       }),
     ),
-    subtotalMinor: z.bigint(),
-    taxMinor: z.bigint(),
-    totalMinor: z.bigint(),
+    subtotalMinor: moneyMinorSchema,
+    taxMinor: moneyMinorSchema,
+    totalMinor: moneyMinorSchema,
     portalChecklist: z.array(z.string()),
   })
   .strict();
@@ -223,6 +236,26 @@ export const queueEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("cancel") }),
 ]);
 export type QueueEvent = z.infer<typeof queueEventSchema>;
+
+/**
+ * Events the operator applies to an existing item. Register and bill are excluded on purpose: they run
+ * through their own routes, which validate the numbering range, the consumed consecutives and the
+ * production locks (RN-5, RN-6), so the event route can never bypass them.
+ */
+export const operatorQueueEventSchema = z.discriminatedUnion("type", [
+  contingencyQueueEventSchema.extend({ type: z.literal("contingency") }),
+  rejectQueueEventSchema.extend({ type: z.literal("reject") }),
+  cancelQueueEventSchema.extend({ type: z.literal("cancel") }),
+]);
+export type OperatorQueueEvent = z.infer<typeof operatorQueueEventSchema>;
+
+/** Query string of the queue list: optional state filter (all states when omitted). */
+export const fiscalQueueQuerySchema = z
+  .object({
+    state: fiscalQueueStateSchema.optional(),
+  })
+  .strict();
+export type FiscalQueueQuery = z.infer<typeof fiscalQueueQuerySchema>;
 
 /** API error codes for fiscal routes. */
 export const fiscalErrorCodes = [

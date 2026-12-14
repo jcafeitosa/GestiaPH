@@ -152,7 +152,9 @@ describe("validateEmissionRecord", () => {
   });
 
   test("talonario reference needs a 96-hex CUFE (Anexo 1.9 FAI03)", () => {
-    const withCufe = (cufe: string) => ({ ...contingencyRecord, contingencyReference: { ...contingencyRecord.contingencyReference!, cufe } });
+    const reference = contingencyRecord.contingencyReference;
+    if (!reference) throw new Error("fixture must carry a contingency reference");
+    const withCufe = (cufe: string) => ({ ...contingencyRecord, contingencyReference: { ...reference, cufe } });
     expect(() => validateEmissionRecord(withCufe("c".repeat(95)))).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord(withCufe("C".repeat(96)))).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord(withCufe(""))).toThrow(FiscalProviderError);

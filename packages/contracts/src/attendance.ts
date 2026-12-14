@@ -85,6 +85,7 @@ export const attendancePostSchema = z
     active: z.boolean(),
   })
   .strict();
+export type AttendancePostDto = z.infer<typeof attendancePostSchema>;
 
 export const attendanceShiftStatusValues = ["draft", "published", "cancelled"] as const;
 export const attendanceShiftStatusSchema = z.enum(attendanceShiftStatusValues);
@@ -102,6 +103,7 @@ export const attendanceShiftSchema = z
   })
   .strict()
   .refine((s) => new Date(s.ends_at) > new Date(s.starts_at), { message: "ends_at must be after starts_at", path: ["ends_at"] });
+export type AttendanceShiftDto = z.infer<typeof attendanceShiftSchema>;
 
 export const attendancePolicySchema = z
   .object({
@@ -114,6 +116,7 @@ export const attendancePolicySchema = z
     late_tolerance_minutes: z.number().int().min(0).max(240),
   })
   .strict();
+export type AttendancePolicyDto = z.infer<typeof attendancePolicySchema>;
 
 export const attendanceExceptionTypeValues = ["missing_punch", "late", "unclosed_exit", "absence", "overtime"] as const;
 export const attendanceExceptionTypeSchema = z.enum(attendanceExceptionTypeValues);
@@ -139,6 +142,67 @@ export const attendanceExceptionSchema = z
     message: "a decided exception carries approved_by",
     path: ["approved_by"],
   });
+export type AttendanceExceptionDto = z.infer<typeof attendanceExceptionSchema>;
+
+// ---- HTTP bodies and responses for turno/puesto/política/excepción (#551) ----
+export const upsertAttendancePolicyBodySchema = z
+  .object({
+    rule_pack_id: z.string().trim().min(1).max(80),
+    geo_enabled: z.boolean(),
+    biometric_enabled: z.boolean(),
+    early_tolerance_minutes: z.number().int().min(0).max(240),
+    late_tolerance_minutes: z.number().int().min(0).max(240),
+  })
+  .strict();
+export type UpsertAttendancePolicyBody = z.infer<typeof upsertAttendancePolicyBodySchema>;
+
+export const attendancePolicyResponseSchema = z.object({ policy: attendancePolicySchema }).strict();
+
+export const createAttendancePostBodySchema = z
+  .object({
+    code: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/),
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();
+export type CreateAttendancePostBody = z.infer<typeof createAttendancePostBodySchema>;
+
+export const attendancePostResponseSchema = z.object({ post: attendancePostSchema }).strict();
+export const attendancePostListResponseSchema = z.object({ posts: z.array(attendancePostSchema) }).strict();
+
+export const createAttendanceShiftBodySchema = z
+  .object({
+    post_id: z.string().uuid().nullable().optional(),
+    staff_member_id: z.string().uuid().nullable().optional(),
+    starts_at: z.string().datetime(),
+    ends_at: z.string().datetime(),
+  })
+  .strict()
+  .refine((s) => new Date(s.ends_at) > new Date(s.starts_at), { message: "ends_at must be after starts_at", path: ["ends_at"] });
+export type CreateAttendanceShiftBody = z.infer<typeof createAttendanceShiftBodySchema>;
+
+export const attendanceShiftStatusUpdateValues = ["published", "cancelled"] as const;
+export const updateAttendanceShiftBodySchema = z
+  .object({ status: z.enum(attendanceShiftStatusUpdateValues) })
+  .strict();
+export type UpdateAttendanceShiftBody = z.infer<typeof updateAttendanceShiftBodySchema>;
+
+export const attendanceShiftResponseSchema = z.object({ shift: attendanceShiftSchema }).strict();
+export const attendanceShiftListResponseSchema = z.object({ shifts: z.array(attendanceShiftSchema) }).strict();
+
+export const createAttendanceExceptionBodySchema = z
+  .object({
+    staff_member_id: z.string().uuid(),
+    time_entry_id: z.string().uuid().nullable().optional(),
+    type: attendanceExceptionTypeSchema,
+  })
+  .strict();
+export type CreateAttendanceExceptionBody = z.infer<typeof createAttendanceExceptionBodySchema>;
+
+export const decideAttendanceExceptionBodySchema = z.object({ decision: z.enum(["approve", "reject"]) }).strict();
+export type DecideAttendanceExceptionBody = z.infer<typeof decideAttendanceExceptionBodySchema>;
+
+export const attendanceExceptionResponseSchema = z.object({ exception: attendanceExceptionSchema }).strict();
+export const attendanceExceptionListResponseSchema = z.object({ exceptions: z.array(attendanceExceptionSchema) }).strict();
 
 // ---- Overtime pre-approval (#552/#553) ----
 // The requester is always the caller, never a body field: approver != requester (C-16) is then enforceable server-side.
@@ -160,6 +224,7 @@ export const overtimePreApprovalSchema = z
     status: overtimePreApprovalStatusSchema,
   })
   .strict();
+export type OvertimePreApprovalDto = z.infer<typeof overtimePreApprovalSchema>;
 
 export const createOvertimePreApprovalBodySchema = z
   .object({
@@ -170,6 +235,16 @@ export const createOvertimePreApprovalBodySchema = z
   .strict();
 
 export const OVERTIME_PRE_APPROVAL_DECIDED_EVENT = "attendance.overtime_pre_approval.decided.v1" as const;
+
+export const overtimePreApprovalResponseSchema = z
+  .object({ overtime_pre_approval: overtimePreApprovalSchema })
+  .strict();
+export const overtimePreApprovalListResponseSchema = z
+  .object({ overtime_pre_approvals: z.array(overtimePreApprovalSchema) })
+  .strict();
+
+export const decideOvertimePreApprovalBodySchema = z.object({ decision: z.enum(["approve", "reject"]) }).strict();
+export type DecideOvertimePreApprovalBody = z.infer<typeof decideOvertimePreApprovalBodySchema>;
 
 export const overtimePreApprovalDecidedPayloadSchema = z
   .object({
