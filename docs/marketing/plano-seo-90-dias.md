@@ -36,7 +36,7 @@ Construir, em 90 dias, a base de conteúdo de SEO orgânico para o público colo
 | R7 | Sem depoimento, logo ou número de caso sem autorização escrita e piloto concluído | Estratégia, guardrail de dados de cliente; P1-16 | Páginas de prova social ficam fora do plano até haver autorização |
 | R8 | Contador e programa de contadores congelados até o módulo fiscal (M13) estar completo | Decisão 4 do CEO; P1-10 | Nenhum cluster de contador nesta janela |
 
-**Nota de validade do copy interino.** O front matter de [copy interino](../product/copy-marketing-interino-es-co.md) indica `valid_until: dictamen externo o 2026-03-31 (lo que ocurra primero)`. A data de 2026-03-31 já passou na data deste documento (2026-12-10). Enquanto não houver dictamen, o copy deve ser tratado como vencido. Pedir ao CEO que confirme se a validade foi prorrogada ou se o copy precisa ser reemitido antes de qualquer página deste plano entrar em revisão final.
+**Nota de validade do copy interino.** O front matter de [copy interino](../product/copy-marketing-interino-es-co.md) indica `valid_until: dictamen externo o 2027-06-30 (lo que ocurra primero)` e foi renovado em 2026-12-10 sobre fontes oficiais colombianas. Continua sendo copy interino: exige checklist L2 do asesor e não entra em domínio público antes do fechamento do G-LEGAL-MKT.
 
 ---
 
@@ -60,6 +60,9 @@ Sem estes itens, nenhuma página deste plano deve ser indexada. Os números são
 | Estado de cada módulo declarado na copy (disponível no piloto ou em desenvolvimento) | P0-5 | Pendente | CMO + Produto |
 
 **Ambiente de staging.** Todas as páginas deste plano são publicadas primeiro em staging, com `noindex` e sem entrada no sitemap público. Verificação: `curl -I` do staging deve mostrar `X-Robots-Tag: noindex`; o `robots.txt` deve ter `Disallow: /`.
+
+**Estado de implementação (2026-12-14).** Feitos: layout base compartilhado (`apps/marketing/src/layouts/Base.astro`), `robots.txt` e `sitemap.xml`, JSON-LD (Organization, WebSite, SoftwareApplication, FAQPage, BreadcrumbList), Open Graph 1200×630 com logo, hreflang `es-CO`, imagens com `astro:assets` (AVIF/WebP) e páginas pilar dos seis clusters em `apps/marketing/src/pages/[cluster].astro`. Pendentes: texto jurídico final (G-LEGAL-MKT), `/registro` com 301 de `/cadastro`, analytics self-hosted instalado e revisão jurídica de cada página antes de indexar.
+
 
 ---
 
@@ -294,7 +297,7 @@ Nenhuma meta numérica entra em documento externo nem em apresentação antes de
 | K1 | Página indexada por engano antes do gate fechar | Média (P0-9 aberto) | Alto: claim jurídico público | `noindex` em staging, `Disallow` no `robots.txt`, falha de build sem variável, verificação de cabeçalhos antes de cada deploy |
 | K2 | Copy promete funcionalidade que não existe (painel agregado, consulta pública de radicado, registro de entrega) | Alta, já há casos no site | Alto: promessa falsa em demo e em SEO | Inventário da seção 3 como fonte; revisão de estado por engenharia antes da publicação |
 | K3 | Claim legal ou prazo de PQRS entra no texto | Média | Alto: viola R4 e R5 | Lista PROIBIDO; marca de pendência; parecer externo antes de publicar |
-| K4 | Copy interino vencido (validade 2026-03-31) continua sendo usado | Alta se ninguém decidir | Alto | Decisão do CEO na semana 1 (seção 1.2) |
+| K4 | Copy interino renovado (2026-12-10) até dictamen ou 2027-06-30, mas ainda sem checklist L2 | Média | Médio | Checklist L2 do asessor antes de publicar |
 | K5 | Comparativa com preço de concorrente desatualizado ou sem fonte | Alta (P1-17) | Médio a alto: risco de reclamação | Não publicar comparativa até fonte única com data; fora da primeira onda |
 | K6 | Analytics com cookie ou rastreador de terceiro sem consentimento | Baixa se o plano for seguido | Alto: viola decisão 5 e a privacidade | Analytics self-hosted sem cookie; revisão de requisições do staging |
 | K7 | Expectativa de resultado orgânico em 90 dias | Alta | Médio: pressão por gasto pago (R3) | Medir o que existe; não prometer posição. Dado de Search Console só após publicação |
@@ -333,4 +336,4 @@ Nenhuma meta numérica entra em documento externo nem em apresentação antes de
 ## Decisões do CEO que ajustam este plano (2026-12-10, [DECIDIDO-CEO 2026-12-10, revogável])
 
 - **PQRS:** o conteúdo não promete consulta pública de PQRS por radicado. Texto padrão: «consulta con tu cuenta» (a consulta exige login). Vale para páginas pilar, artigos e metadescrições.
-- **Copy interino vencido:** o texto atual segue em uso até a thread jurídica renová-lo como [RESOLVIDO-PROVISÓRIO] com base em fontes oficiais. Nenhum conteúdo novo vai a produção pública antes disso e do fechamento do G-LEGAL-MKT.
+- **Copy interino:** renovado em 2026-12-10 até dictamen ou 2027-06-30 como [RESOLVIDO-PROVISÓRIO] com base em fontes oficiais. Nenhum conteúdo novo vai a produção pública antes do checklist L2 e do fechamento do G-LEGAL-MKT.

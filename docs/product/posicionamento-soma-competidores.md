@@ -2,7 +2,7 @@
 
 ## Posicionamento GestiaPH vs soma dos competidores
 
-**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”.
+**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”. Preços e datas de concorrentes: fonte única [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-08; reverificar).
 
 Releitura do mercado PH Colombia (e referência LATAM) para responder:
 
@@ -351,7 +351,7 @@ Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detall
 
 **GestiaPH** é a camada de **gestão operacional com evidência** e **multi-copropiedad nativa**, com **IoT aberto (MQTT)**, em **español de Colombia**, para quem já tem (ou não precisa ainda) do ERP contábil forte.
 
-Tagline: *Gestión inteligente para tu copropiedad.* ([marca-gestiaph.md](marca-gestiaph.md))
+Tagline: *Gestión inteligente para su copropiedad.* ([marca-gestiaph.md](marca-gestiaph.md))
 
 
 ## O que o mercado “soma” hoje (expectativa do comprador)

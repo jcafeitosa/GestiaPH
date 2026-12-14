@@ -218,7 +218,7 @@ Marcas con riesgo de confusión: **Gestor PH** (fonética), cluster *PH* en SEO 
 - Freemium o demo limitada es común; SLA legal ≠ SLA técnico del SaaS.
 - Canal: administradoras con cartera de conjuntos → contrato marco + anexo por copropiedad.
 
-**Tabla de precios públicos:** [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-07; reverificar trimestralmente). ComunidadFeliz y Admina sin tarifas en web en esa captura.
+**Tabla de precios públicos:** [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-08; reverificar trimestralmente). ComunidadFeliz y Admina sin tarifas en web en esa captura.
 
 ## Checklist rápido (competencia → marketing)
 

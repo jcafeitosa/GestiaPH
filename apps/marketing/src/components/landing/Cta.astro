@@ -1,5 +1,7 @@
 ---
+import { Picture } from "astro:assets";
 import { buttonVariants } from "@/components/ui/button";
+import { productImages } from "@/lib/product-images";
 import { cn } from "@/lib/utils";
 import Icon from "./Icon.astro";
 
@@ -37,13 +39,15 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
       </div>
 
       <figure class="mx-auto mt-14 max-w-4xl overflow-hidden rounded-t-lg border border-b-0 border-primary-foreground/20">
-        <img
-          src="/product/porteria-dark.png"
-          alt="Vista de portería en GestiaPH, modo oscuro"
-          width="2400"
-          height="1500"
+        <Picture
+          src={productImages.porteriaDark}
+          formats={["avif", "webp"]}
+          fallbackFormat="webp"
+          widths={[640, 960, 1280]}
+          sizes="(min-width: 1024px) 896px, 100vw"
           loading="lazy"
           decoding="async"
+          alt="Vista de portería en GestiaPH, modo oscuro"
           class="aspect-[16/8] w-full object-cover object-top"
         />
       </figure>
