@@ -2,8 +2,9 @@ import { Bot } from "lucide-react";
 import { agentesEs } from "@/locales/es-CO/agentes.ts";
 import type { FeatureRoute, Role } from "../types.ts";
 
-// Same roles as the administracion area (features/administracion/routes.ts).
-const AGENTES: Role[] = ["admin_ph", "staff", "director"];
+// Matches the backend (RUN_READ_ROLES: admin_ph, director). staff is kept out of the nav: the 403 state is
+// handled by the page, but surfacing a route that always refuses it is worse than not listing it.
+const AGENTES: Role[] = ["admin_ph", "director"];
 
 // Static paths come before /agentes/:agentId so the registry lookup for breadcrumbs and access resolves them first.
 export const routes: FeatureRoute[] = [
