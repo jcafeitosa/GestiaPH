@@ -1091,7 +1091,7 @@ export const approvalRecord = pgTable(
   "approval_record",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     approvalId: text("approval_id").notNull(),
     status: text("status").notNull().default("pending"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -1116,7 +1116,7 @@ export const approvalRequest = pgTable(
   "approval_request",
   {
     id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     requestedByAgentId: text("requested_by_agent_id"),
     ownerPersonId: text("owner_person_id").notNull(),
     subjectType: text("subject_type").notNull(),
@@ -1300,7 +1300,7 @@ export const reservationBlackout = pgTable(
   "reservation_blackout",
   {
     id: uuid("id").defaultRandom().notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
     areaId: text("area_id").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),

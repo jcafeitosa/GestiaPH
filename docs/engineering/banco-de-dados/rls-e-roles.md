@@ -82,10 +82,12 @@ escapa do isolamento sem erro. O teste `G-TENANT 1e`
 (`apps/api/src/tenant/rls-inventory.test.ts`) inventaria o banco dinamicamente
 e só aceita exceções documentadas em `NO_COPROPERTY_FK_ALLOW`.
 
-Estado (migration 0126, 2026-12-14): 38 tabelas ganharam a FK. Exceção
-documentada: `platform_support_session` (tabela de plataforma fora do
-`schema.ts`, append-only, com fixtures que ainda usam ids aleatórios;
-follow-up do #291).
+Estado (migration 0126, 2026-12-14): 41 tabelas ganharam a FK (as 38 do
+recorte inicial mais `approval_record`, `approval_request` e
+`reservation_blackout`, que chegaram à main no rebase e foram apontadas pelo
+próprio `G-TENANT 1e`). Exceção documentada: `platform_support_session` (tabela
+de plataforma fora do `schema.ts`, append-only, com fixtures que ainda usam ids
+aleatórios; follow-up do #291).
 
 Antes de adicionar uma FK nova em produção, **meça** os órfãos. A validação
 de FK não passa por RLS, então o próprio `ALTER` é a medição autoritativa;

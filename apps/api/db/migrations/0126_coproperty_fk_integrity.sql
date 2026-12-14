@@ -90,3 +90,9 @@ ALTER TABLE "visit_events" ADD CONSTRAINT "visit_events_coproperty_id_coproperti
 ALTER TABLE "visit_events" VALIDATE CONSTRAINT "visit_events_coproperty_id_coproperties_id_fk";--> statement-breakpoint
 ALTER TABLE "access_codes" ADD CONSTRAINT "access_codes_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action NOT VALID;--> statement-breakpoint
 ALTER TABLE "access_codes" VALIDATE CONSTRAINT "access_codes_coproperty_id_coproperties_id_fk";--> statement-breakpoint
+ALTER TABLE "approval_record" ADD CONSTRAINT "approval_record_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action NOT VALID;--> statement-breakpoint
+ALTER TABLE "approval_record" VALIDATE CONSTRAINT "approval_record_coproperty_id_coproperties_id_fk";--> statement-breakpoint
+ALTER TABLE "approval_request" ADD CONSTRAINT "approval_request_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action NOT VALID;--> statement-breakpoint
+ALTER TABLE "approval_request" VALIDATE CONSTRAINT "approval_request_coproperty_id_coproperties_id_fk";--> statement-breakpoint
+ALTER TABLE "reservation_blackout" ADD CONSTRAINT "reservation_blackout_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action NOT VALID;--> statement-breakpoint
+ALTER TABLE "reservation_blackout" VALIDATE CONSTRAINT "reservation_blackout_coproperty_id_coproperties_id_fk";--> statement-breakpoint
