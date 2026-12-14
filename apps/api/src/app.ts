@@ -69,6 +69,10 @@ import {
   handleApproveReservation,
   handleCancelReservation,
   handleCreateReservation,
+  handleCreateReservationBlackout,
+  handleEmitReservationReminders,
+  handleListReservationBlackouts,
+  handleRemoveReservationBlackout,
   handleRejectReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
@@ -413,8 +417,8 @@ const ROUTE_LIST = {
     sac: "GET|POST /v1/sac/tickets, GET /v1/sac/tickets/:id, PATCH /v1/sac/tickets/:id/status, POST /v1/sac/tickets/:id/assign, POST /v1/sac/tickets/:id/comments, PATCH /v1/sac/tickets/:id/priority, POST /v1/sac/tickets/:id/escalate",
     porteria: "GET /v1/porteria/visitors, GET /v1/porteria/visits/open, POST /v1/porteria/visits, POST /v1/porteria/visits/:id/check-out",
     parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels, POST /v1/parcels/:id/notify, PATCH /v1/parcels/:id/deliver, PATCH /v1/parcels/:id/return",
-    commonAreas: "GET /v1/common-areas",
-    reservations: "GET|POST /v1/reservations",
+    commonAreas: "GET /v1/common-areas, GET|POST /v1/common-areas/:id/blackouts, DELETE /v1/common-areas/:id/blackouts/:blackoutId",
+    reservations: "GET|POST /v1/reservations, POST /v1/reservations/reminders",
     reservationsMine: "GET /v1/reservations/mine",
     workforceTasks: "GET /v1/workforce/tasks",
     workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
@@ -720,6 +724,15 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/common-areas", async ({ request }) =>
       handleListCommonAreas(request),
     )
+    .get("/v1/common-areas/:id/blackouts", async ({ request, params }) =>
+      handleListReservationBlackouts(request, params.id),
+    )
+    .post("/v1/common-areas/:id/blackouts", async ({ request, params }) =>
+      handleCreateReservationBlackout(request, params.id),
+    )
+    .delete("/v1/common-areas/:id/blackouts/:blackoutId", async ({ request, params }) =>
+      handleRemoveReservationBlackout(request, params.id, params.blackoutId),
+    )
     .get("/v1/reservations", async ({ request }) =>
       handleListReservations(request),
     )
@@ -728,6 +741,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .post("/v1/reservations", async ({ request }) =>
       handleCreateReservation(request),
+    )
+    .post("/v1/reservations/reminders", async ({ request }) =>
+      handleEmitReservationReminders(request),
     )
     .post("/v1/reservations/:id/approve", async ({ request, params }) =>
       handleApproveReservation(request, params.id),

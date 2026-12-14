@@ -14,6 +14,7 @@ import {
   pqrs,
   pqrsEvent,
   reservation,
+  reservationBlackout,
   sacCategory,
   sacSlaPolicy,
   sacTicket,
@@ -196,6 +197,23 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   }));
   await tx.insert(reservation).values(reservations).onConflictDoNothing();
 
+  // M7 RN-7 demo blackout (spec §5/§9 checklist): one maintenance window on the gym, away from the
+  // areas the reservation tests book. Fixed id keeps the seed idempotent.
+  await tx
+    .insert(reservationBlackout)
+    .values({
+      id: "d0000000-0000-4000-8000-000000000001",
+      copropertyId,
+      countryCode: "CO",
+      areaId: "area-gym",
+      startsAt: fixtureSlot(20, 8, now),
+      endsAt: fixtureSlot(20, 11, now),
+      reason: "Mantenimiento de equipos",
+      source: "admin",
+      createdByUserId: DEV_USER_ALPHA,
+    })
+    .onConflictDoNothing();
+
   const tasks = [
     { id: "task-001", copropertyId, title: "Revisar filtración garaje N2", status: "in_progress", priority: "high", sourceType: "pqrs", sourceId: "pqrs-003", dueAt: fixtureSlot(2, 23, now) },
     { id: "task-002", copropertyId, title: "Ronda nocturna torre B", status: "todo", priority: "routine", sourceType: "manual", sourceId: null, dueAt: null },
@@ -361,7 +379,7 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
     await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_A));
-    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
+    for (const table of [reservationBlackout, reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // visitor_log (0124) refuses DELETE via `visitor_log_guard`, and visit_events is append-only via
@@ -378,6 +396,7 @@ export async function resetOperationsFixtures(): Promise<void> {
       await clearSacTicketsOf(tx, DEV_COPROPERTY_A);
       await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
       await tx.delete(accessCodes).where(eq(accessCodes.copropertyId, DEV_COPROPERTY_B));
+      await tx.delete(reservationBlackout).where(eq(reservationBlackout.copropertyId, DEV_COPROPERTY_B));
       await tx.delete(visitEvents).where(eq(visitEvents.copropertyId, DEV_COPROPERTY_B));
       await tx.delete(visits).where(eq(visits.copropertyId, DEV_COPROPERTY_B));
       for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {

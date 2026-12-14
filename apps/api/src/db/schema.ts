@@ -1168,6 +1168,8 @@ export const reservation = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
     status: text("status").notNull(),
+    // Migration 0130: RN-6 on-behalf motivo (es-CO), persisted for the holder and the audit trail.
+    motivo: text("motivo"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -1187,9 +1189,51 @@ export const reservation = pgTable(
       "reservation_status_check",
       sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled')`,
     ),
+    check(
+      "reservation_motivo_check",
+      sql`${t.motivo} is null or char_length(${t.motivo}) between 1 and 500`,
+    ),
     // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
     // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.
     copropertyIsolation("reservation_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * M7 RN-7 blackout windows (migration 0130, spec M7 §5): an admin maintenance block blocks any
+ * overlapping reservation at create and confirm. Tenant table: RLS is FORCE and the only policy is
+ * TO gestiaph_app on coproperty_id. source 'work_order' is reserved for the M11 feed (#867).
+ */
+export const reservationBlackout = pgTable(
+  "reservation_blackout",
+  {
+    id: uuid("id").defaultRandom().notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    areaId: text("area_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    reason: text("reason"),
+    source: text("source").notNull().default("admin"),
+    createdByUserId: text("created_by_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    foreignKey({
+      name: "reservation_blackout_area_fk",
+      columns: [t.copropertyId, t.areaId],
+      foreignColumns: [commonArea.copropertyId, commonArea.id],
+    }).onDelete("cascade"),
+    index("reservation_blackout_area_idx").on(t.copropertyId, t.areaId, t.startsAt),
+    check("reservation_blackout_range_check", sql`${t.startsAt} < ${t.endsAt}`),
+    check("reservation_blackout_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    check(
+      "reservation_blackout_reason_check",
+      sql`${t.reason} is null or char_length(${t.reason}) between 1 and 500`,
+    ),
+    check("reservation_blackout_source_check", sql`${t.source} in ('admin', 'work_order')`),
+    copropertyIsolation("reservation_blackout_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

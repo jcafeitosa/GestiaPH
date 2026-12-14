@@ -60,7 +60,16 @@ import {
 } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalRequestCreateResponseSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import {
+  commonAreasListSchema,
+  reservationActionResponseSchema,
+  reservationBlackoutCreateBodySchema,
+  reservationBlackoutCreateResponseSchema,
+  reservationBlackoutRemoveResponseSchema,
+  reservationBlackoutsListSchema,
+  reservationRemindersResponseSchema,
+  reservationsListSchema,
+} from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -1388,6 +1397,30 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.RESIDENTE, Role.COPROPIETARIO, Role.PORTERIA, Role.STAFF],
     response: commonAreasListSchema,
   },
+  "GET /v1/common-areas/:id/blackouts": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the blackout windows of a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
+    response: reservationBlackoutsListSchema,
+  },
+  "POST /v1/common-areas/:id/blackouts": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Create a blackout window for a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    body: reservationBlackoutCreateBodySchema,
+    response: reservationBlackoutCreateResponseSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/common-areas/:id/blackouts/:blackoutId": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Remove a blackout window from a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    noBody: true,
+    response: reservationBlackoutRemoveResponseSchema,
+  },
   "GET /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -1433,6 +1466,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/reminders": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Emit due reservation reminders for the caller's coproperty (scheduler entry point)",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: reservationRemindersResponseSchema,
   },
   "POST /v1/reservations/:id/approve": {
     access: "tenant",

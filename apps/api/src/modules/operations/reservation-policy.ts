@@ -62,10 +62,10 @@ export function checkActiveLimit(
 }
 
 /**
- * RN-6 (US-5): booking on behalf of the unit holder requires a motivo in es-CO. Persisting the
- * motivo text needs a reservation.motivo column (schema gap, Q-5 retention/legal basis pending),
- * so the API records the on-behalf act in the created event; the motivo text itself never goes
- * into an outbox payload (free text / PII, contracts/events.ts rule).
+ * RN-6 (US-5): booking on behalf of the unit holder requires a motivo in es-CO. Since migration
+ * 0130 the texto is persisted in reservation.motivo (tenant table) and the created event carries
+ * only a hasMotivo flag: no free text in the append-only event store (CTO decision, #313).
+ * Retention and legal basis stay provisional (Q-5, legal review pending).
  */
 export const MAX_MOTIVO_LENGTH = 500;
 

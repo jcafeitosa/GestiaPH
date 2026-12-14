@@ -49,3 +49,43 @@ export const reservationCreateBodySchema = z.object({
 export const reservationCreateResponseSchema = z.object({
   reservation: reservationSchema,
 });
+
+/** One blackout window of a common area (reservation_blackout, migration 0130). */
+export const reservationBlackoutSchema = z.object({
+  id: z.string().uuid(),
+  copropertyId: z.string().uuid(),
+  area_id: z.string(),
+  starts_at: z.string(),
+  ends_at: z.string(),
+  reason: z.string().nullable(),
+  source: z.enum(["admin", "work_order"]),
+});
+
+export const reservationBlackoutsListSchema = z.object({
+  items: z.array(reservationBlackoutSchema),
+});
+
+/**
+ * POST /v1/common-areas/:id/blackouts. starts_at must be before ends_at (400 invalid_range); an
+ * overlap with another blackout of the area answers 409 blackout_overlap.
+ */
+export const reservationBlackoutCreateBodySchema = z.object({
+  starts_at: z.string().min(1),
+  ends_at: z.string().min(1),
+  reason: z.string().min(1).max(500).optional(),
+});
+
+export const reservationBlackoutCreateResponseSchema = z.object({
+  blackout: reservationBlackoutSchema,
+});
+
+/** DELETE /v1/common-areas/:id/blackouts/:blackoutId. */
+export const reservationBlackoutRemoveResponseSchema = z.object({
+  removed: z.boolean(),
+});
+
+/** POST /v1/reservations/reminders: one scheduler run for the caller's tenant. */
+export const reservationRemindersResponseSchema = z.object({
+  emitted: z.number().int().nonnegative(),
+  reservationIds: z.array(z.string()),
+});
