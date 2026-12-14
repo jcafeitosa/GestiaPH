@@ -8,7 +8,7 @@ import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
-import { copropertyManagements } from "../db/schema.ts";
+import { coproperties, copropertyManagements, managementCompanies } from "../db/schema.ts";
 import { enterUserContext, type DbTx } from "./rls.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
 

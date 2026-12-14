@@ -183,14 +183,14 @@ describe.skipIf(!DB_TESTS)("M69 agenda (Postgres, RLS)", () => {
     const endsAt = future(6);
     const a = await createEvent(ctxA, base(5, { title: "Empate A", startsAt, endsAt }));
     const b = await createEvent(ctxA, base(5, { title: "Empate B", startsAt, endsAt }));
-    const expected = [a.id, b.id].sort();
+    const expected = [a.id, b.id].sort() as [string, string];
     const whole = await listEventsForReader(ctxA, { limit: 20, includeOwnersOnly: true });
     expect(whole.items.map((e) => e.id)).toEqual(expected);
     const page1 = await listEventsForReader(ctxA, { limit: 1, includeOwnersOnly: true });
     expect(page1.items.map((e) => e.id)).toEqual([expected[0]]);
     expect(page1.next_cursor).not.toBeNull();
     const page2 = await listEventsForReader(ctxA, { limit: 1, includeOwnersOnly: true, cursor: page1.next_cursor ?? undefined });
-    expect(page2.items.map((e) => e.id)).toEqual([expected[1]]);
+    expect(page2.items.map((e) => e.id)).toEqual([expected[1] as string]);
     expect(page2.next_cursor).toBeNull();
   });
 

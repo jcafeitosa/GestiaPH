@@ -112,6 +112,7 @@ import {
   handleListAnnouncementDeliveries,
   handleListAnnouncements,
   handleMarkAnnouncementRead,
+  handleUpdateContactPreference,
 } from "./modules/communications/handlers.ts";
 import {
   handleCountersignVendorBidOpening,
@@ -638,6 +639,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .get("/v1/communications/announcements/:id/deliveries", async ({ request, params }) =>
       runInRequestTx(() => handleListAnnouncementDeliveries(request, params.id)),
+    )
+    .put("/v1/communications/preferences/:channel", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateContactPreference(request, params.channel)),
     )
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
     .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))

@@ -4,6 +4,8 @@ import {
   announcementCreateResponseSchema,
   announcementListResponseSchema,
   announcementDeliveriesResponseSchema,
+  contactPreferenceResponseSchema,
+  contactPreferenceUpdateBodySchema,
 } from "@gestiaph/contracts/communications";
 import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
 import {
@@ -1042,8 +1044,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "GET /v1/communications/announcements/:id/deliveries": {
     access: "tenant",
     tag: "communications",
-    summary: "List read receipts for an announcement",
+    summary: "List in-app read receipts and per-channel delivery attempts for an announcement",
     response: announcementDeliveriesResponseSchema,
+  },
+  "PUT /v1/communications/preferences/:channel": {
+    access: "tenant",
+    tag: "communications",
+    summary: "Set your own contact preference for a channel (WhatsApp opt-in needs consent)",
+    body: contactPreferenceUpdateBodySchema,
+    response: contactPreferenceResponseSchema,
   },
   "POST /v1/access/doors/:id/unlock": {
     access: "tenant",

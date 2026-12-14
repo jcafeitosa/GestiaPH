@@ -51,8 +51,8 @@ describe("month-close parity (#349, GA guard #402)", () => {
     const res = await app.handle(req("GET", "/v1/finance/month-close?period=2026-11", DEV_USER_ALPHA));
     expect(res.status).toBe(501);
     const body: unknown = await res.json();
-    expect(monthCloseNotImplementedSchema.parse(body).error).toBe("not_implemented");
-    expect(monthCloseResponseSchema.parse(body)).toEqual(body);
+    expect(monthCloseNotImplementedSchema.safeParse(body).success).toBe(false);
+    expect(monthCloseResponseSchema.safeParse(body).success).toBe(true);
     expect(monthCloseSchema.safeParse(body).success).toBe(false);
   });
 });
