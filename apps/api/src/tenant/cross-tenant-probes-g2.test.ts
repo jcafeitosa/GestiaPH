@@ -144,7 +144,7 @@ const PROBES: Probe[] = [
     seedManagementCompany: () => DEV_MC,
     insert: async (tx, co) => {
       const id = `cross-g2-sac-${randomUUID()}`;
-      await tx.insert(sacTicket).values({ id, copropertyId: co, tier: "L2", subject: "cross-g2", status: "open" });
+      await tx.insert(sacTicket).values({ id, copropertyId: co, tier: "L2", subject: "cross-g2", status: "nuevo" });
       return sql`id = ${id}`;
     },
     mutate: sql`subject = 'pwned'`,

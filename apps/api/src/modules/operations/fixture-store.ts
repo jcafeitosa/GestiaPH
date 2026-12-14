@@ -13,7 +13,10 @@ import {
   pqrs,
   pqrsEvent,
   reservation,
+  sacCategory,
+  sacSlaPolicy,
   sacTicket,
+  sacTicketEvent,
   securityIncident,
   units,
   user,
@@ -252,9 +255,9 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   await tx.insert(securityIncident).values(incidents).onConflictDoNothing();
 
   const sacTickets = [
-    { id: "sac-001", copropertyId, tier: "L2", subject: "Demora en respuesta PQRS", status: "escalated" },
-    { id: "sac-002", copropertyId, tier: "L2", subject: "Revisión de estados de cuenta", status: "open" },
-    { id: "sac-003", copropertyId, tier: "L2", subject: "Solicitud de paz y salvo", status: "open" },
+    { id: "sac-001", copropertyId, tier: "L2", subject: "Demora en respuesta PQRS", status: "escalado" },
+    { id: "sac-002", copropertyId, tier: "L2", subject: "Revisión de estados de cuenta", status: "nuevo" },
+    { id: "sac-003", copropertyId, tier: "L2", subject: "Solicitud de paz y salvo", status: "nuevo" },
   ];
   await tx.insert(sacTicket).values(sacTickets).onConflictDoNothing();
 
@@ -306,6 +309,23 @@ export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt
   return { startsAt: fixtureSlot(row.offsetDays, 18, now), endsAt: fixtureSlot(row.offsetDays, 22, now) };
 }
 
+/**
+ * Dev and test only. sac_ticket_event is append-only (migration 0121 trigger `sac_ticket_event_append_only`), so
+ * the reset disables that trigger around the scoped delete and re-enables it. Plain DELETEs under
+ * session_replication_role = replica would need a superuser; the owner connection used by CI/local tests gets 42501
+ * (same proven limit as the pqrs_event reset below). Events go first: they reference the tickets.
+ */
+async function clearSacTicketsOf(tx: DbTx, copropertyId: string): Promise<void> {
+  await enterOwnerTenantScope(tx, copropertyId);
+  await tx.execute(sql`ALTER TABLE "sac_ticket_event" DISABLE TRIGGER "sac_ticket_event_append_only"`);
+  await tx.delete(sacTicketEvent).where(eq(sacTicketEvent.copropertyId, copropertyId));
+  await tx.execute(sql`ALTER TABLE "sac_ticket_event" ENABLE TRIGGER "sac_ticket_event_append_only"`);
+  await tx.delete(sacTicket).where(eq(sacTicket.copropertyId, copropertyId));
+  // Tenant overrides only: the platform defaults (coproperty_id NULL) are migration data and stay.
+  await tx.delete(sacSlaPolicy).where(eq(sacSlaPolicy.copropertyId, copropertyId));
+  await tx.delete(sacCategory).where(eq(sacCategory.copropertyId, copropertyId));
+}
+
 /** Dev/test only: reset operations fixtures and generated-id sequences. */
 export async function resetOperationsFixtures(): Promise<void> {
   assertOwnerHelperAllowed();
@@ -316,11 +336,13 @@ export async function resetOperationsFixtures(): Promise<void> {
     // truncated instead. This test-only reset truncates history for EVERY coproperty, not only DEV_COPROPERTY_A.
     // TRUNCATE is global (not row-level), gestiaph_app does not hold it, and assertOwnerHelperAllowed above must stay intact.
     await tx.execute(sql`truncate "work_task_event"`);
+
     // pqrs_event is append-only (migration 0119): its BEFORE DELETE trigger refuses every role, so this test-only
     // cleanup disables that trigger (the table owner may) and re-enables it before seeding. Plain DELETEs under
     // session_replication_role = replica would be nicer, but that GUC is superuser-only: the owner connection used
     // by CI/local tests gets 42501 (verified on PG 19). The deletes stay scoped per coproperty below (A, then B).
     await tx.execute(sql`ALTER TABLE "pqrs_event" DISABLE TRIGGER "pqrs_event_immutable"`);
+
     // Convivencia (0120) is append-only on descargo, sanction and event the same way: disable those three triggers
     // for the scoped A/B deletes below and re-enable them before seeding. Children go before the case (composite FKs).
     await tx.execute(sql`ALTER TABLE "convivencia_descargo" DISABLE TRIGGER "convivencia_descargo_append_only"`);
@@ -329,8 +351,11 @@ export async function resetOperationsFixtures(): Promise<void> {
     for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
+    // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
+    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
+    await clearSacTicketsOf(tx, DEV_COPROPERTY_A);
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
     for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_B));
@@ -338,10 +363,16 @@ export async function resetOperationsFixtures(): Promise<void> {
     await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrsEvent).where(eq(pqrsEvent.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+
     await tx.execute(sql`ALTER TABLE "convivencia_descargo" ENABLE TRIGGER "convivencia_descargo_append_only"`);
     await tx.execute(sql`ALTER TABLE "convivencia_sanction" ENABLE TRIGGER "convivencia_sanction_append_only"`);
     await tx.execute(sql`ALTER TABLE "convivencia_event" ENABLE TRIGGER "convivencia_event_append_only"`);
+
+
+    await clearSacTicketsOf(tx, DEV_COPROPERTY_B);
+
     await tx.execute(sql`ALTER TABLE "pqrs_event" ENABLE TRIGGER "pqrs_event_immutable"`);
+
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const [seq, count] of Object.entries(counts)) {
       if (count === 0) continue;

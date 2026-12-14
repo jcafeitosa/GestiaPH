@@ -1252,11 +1252,24 @@ export const sacTicket = pgTable(
     tier: text("tier").notNull(),
     subject: text("subject").notNull(),
     status: text("status").notNull(),
+    priority: text("priority"),
+    requesterUserId: text("requester_user_id"),
+    assigneeUserId: text("assignee_user_id"),
+    openedAt: timestamp("opened_at", { withTimezone: true }).defaultNow().notNull(),
+    firstResponseDueAt: timestamp("first_response_due_at", { withTimezone: true }),
+    resolutionDueAt: timestamp("resolution_due_at", { withTimezone: true }),
+    firstRespondedAt: timestamp("first_responded_at", { withTimezone: true }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
-    check("sac_ticket_tier_check", sql`${t.tier} in ('L2')`),
-    check("sac_ticket_status_check", sql`${t.status} in ('open', 'escalated')`),
+    check("sac_ticket_tier_check", sql`${t.tier} in ('L0', 'L1', 'L2')`),
+    check(
+      "sac_ticket_status_check",
+      sql`${t.status} in ('nuevo', 'en_proceso', 'pendiente_cliente', 'escalado', 'resuelto', 'cerrado')`,
+    ),
+    check("sac_ticket_priority_check", sql`${t.priority} is null or ${t.priority} in ('P0', 'P1', 'P2', 'P3')`),
     copropertyIsolation("sac_ticket_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -3070,7 +3083,6 @@ export const insuranceApprovalUses = pgTable(
   ],
 ).enableRLS();
 
-
 // ---- M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §5.1). Migration 0200 (placeholder number, see the SQL
 // header). Append-only: fraud_assessment and fraud_audit_event (triggers). fraud_hold: final once it leaves `open`.
 // Composite FKs keep every row inside its coproperty. Enum values mirror apps/api/src/modules/fraud/rules.ts.
@@ -4295,5 +4307,94 @@ export const convivenciaEvent = pgTable(
       sql`${t.actorRole} in ('admin_ph', 'comite_miembro', 'comite_presidente', 'consejo', 'afectado', 'porteria')`,
     ),
     copropertyIsolation("convivencia_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M33 SAC: append-only history of one ticket (migration 0121). The trigger rejects UPDATE and DELETE for every role.
+export const sacTicketEvent = pgTable(
+  "sac_ticket_event",
+  {
+    seq: bigint("seq", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    ticketId: text("ticket_id").notNull(),
+    action: text("action").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status"),
+    tierFrom: text("tier_from"),
+    tierTo: text("tier_to"),
+    actorUserId: text("actor_user_id").notNull(),
+    payload: jsonb("payload").notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "sac_ticket_event_ticket_fk",
+      columns: [t.copropertyId, t.ticketId],
+      foreignColumns: [sacTicket.copropertyId, sacTicket.id],
+    }).onDelete("restrict"),
+    index("sac_ticket_event_ticket_idx").on(t.copropertyId, t.ticketId, t.seq),
+    check(
+      "sac_ticket_event_action_check",
+      sql`${t.action} in ('open', 'status', 'assign', 'comment', 'priority', 'escalate')`,
+    ),
+    copropertyIsolation("sac_ticket_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Platform defaults (coproperty_id NULL) are read by a tenant inside its own transaction; a coproperty row overrides them
+// for itself (RN-6, D-9). Without a tenant context the predicate reads no row (fail closed, as every tenant table).
+// Only the owner connection writes the defaults: the app role has a SELECT grant and the WITH CHECK refuses NULL.
+const defaultOrOwnCoproperty = (name: string, column: PgColumn) =>
+  pgPolicy(name, {
+    as: "permissive",
+    for: "all",
+    to: "gestiaph_app",
+    using: sql`(${column} is null and ${currentCoproperty} is not null) or ${column} = ${currentCoproperty}`,
+    withCheck: sql`${column} = ${currentCoproperty}`,
+  });
+
+export const sacSlaPolicy = pgTable(
+  "sac_sla_policy",
+  {
+    id: text("id").primaryKey(),
+    copropertyId: uuid("coproperty_id"),
+    tier: text("tier").notNull(),
+    priority: text("priority").notNull(),
+    countryCode: text("country_code").notNull().default("CO"),
+    firstResponseMinutes: integer("first_response_minutes").notNull(),
+    resolutionMinutes: integer("resolution_minutes"),
+    calendar: jsonb("calendar"),
+  },
+  (t) => [
+    check("sac_sla_policy_tier_check", sql`${t.tier} in ('L0', 'L1', 'L2')`),
+    check("sac_sla_policy_priority_check", sql`${t.priority} in ('P0', 'P1', 'P2', 'P3')`),
+    check(
+      "sac_sla_policy_minutes_check",
+      sql`${t.firstResponseMinutes} >= 0 and (${t.resolutionMinutes} is null or ${t.resolutionMinutes} >= 0)`,
+    ),
+    unique("sac_sla_policy_scope_key")
+      .on(t.copropertyId, t.tier, t.priority, t.countryCode)
+      .nullsNotDistinct(),
+    defaultOrOwnCoproperty("sac_sla_policy_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const sacCategory = pgTable(
+  "sac_category",
+  {
+    id: text("id").primaryKey(),
+    copropertyId: uuid("coproperty_id"),
+    tier: text("tier").notNull(),
+    key: text("key").notNull(),
+    labelKey: text("label_key").notNull(),
+    countryCode: text("country_code").notNull().default("CO"),
+    escalableToL0: boolean("escalable_to_l0").notNull().default(false),
+  },
+  (t) => [
+    check("sac_category_tier_check", sql`${t.tier} in ('L0', 'L1', 'L2')`),
+    unique("sac_category_scope_key")
+      .on(t.copropertyId, t.tier, t.key, t.countryCode)
+      .nullsNotDistinct(),
+    defaultOrOwnCoproperty("sac_category_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

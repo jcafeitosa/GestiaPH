@@ -60,16 +60,72 @@ export const pqrsEscalateBodySchema = z.object({
   target_module: z.enum(["M11", "M21", "M25", "M33"]),
 });
 
+export const sacStatusValues = ["nuevo", "en_proceso", "pendiente_cliente", "escalado", "resuelto", "cerrado"] as const;
+
 export const sacTicketSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
-  tier: z.literal("L2"),
+  tier: z.enum(["L0", "L1", "L2"]),
   subject: z.string(),
-  status: z.enum(["open", "escalated"]),
+  status: z.enum(sacStatusValues),
 });
 
 export const sacTicketsListSchema = z.object({
   items: z.array(sacTicketSchema),
+});
+
+export const sacTicketEventSchema = z.object({
+  seq: z.number().int(),
+  action: z.enum(["open", "status", "assign", "comment", "priority", "escalate"]),
+  from_status: z.string().nullable(),
+  to_status: z.string().nullable(),
+  tier_from: z.string().nullable(),
+  tier_to: z.string().nullable(),
+  actor_user_id: z.string(),
+  payload: z.record(z.string(), z.unknown()),
+  created_at: z.string(),
+});
+
+export const sacTicketResponseSchema = z.object({
+  ticket: sacTicketSchema,
+});
+
+export const sacTicketDetailSchema = z.object({
+  ticket: sacTicketSchema,
+  events: z.array(sacTicketEventSchema),
+});
+
+export const sacTicketCommentResponseSchema = z.object({
+  event: sacTicketEventSchema,
+});
+
+/**
+ * POST /v1/sac/tickets. The handler trims the subject and needs at least 3 characters after trimming.
+ * The tier comes from the actor (sac-policy openTierFor), never from the body.
+ */
+export const sacTicketCreateBodySchema = z.object({
+  subject: z.string().trim().min(3),
+});
+
+export const sacTicketStatusBodySchema = z.object({
+  status: z.enum(sacStatusValues),
+});
+
+export const sacTicketAssignBodySchema = z.object({
+  assignee_user_id: z.string().trim().min(1).max(128),
+});
+
+export const sacTicketCommentBodySchema = z.object({
+  body: z.string().trim().min(1).max(2000),
+});
+
+export const sacTicketPriorityBodySchema = z.object({
+  priority: z.enum(["P0", "P1", "P2", "P3"]),
+});
+
+/** POST /v1/sac/tickets/:id/escalate. A missing category is a business 400 (category_required), not a schema error. */
+export const sacTicketEscalationBodySchema = z.object({
+  category_id: z.string().trim().min(1).optional(),
 });
 
 export const visitorLogSchema = z.object({

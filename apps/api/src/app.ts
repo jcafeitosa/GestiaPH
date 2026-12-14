@@ -69,6 +69,13 @@ import {
   handleListPqrs,
   handleListMyReservations,
   handleListReservations,
+  handleAssignSacTicket,
+  handleChangeSacPriority,
+  handleChangeSacStatus,
+  handleCommentSacTicket,
+  handleCreateSacTicket,
+  handleEscalateSacTicket,
+  handleGetSacTicket,
   handleListSacTickets,
   handleListSecurityIncidents,
   handleListVisitors,
@@ -364,7 +371,8 @@ const ROUTE_LIST = {
   operations: {
     obligations: "GET /v1/obligations",
     pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/work-task, POST /v1/pqrs/:id/assign, POST /v1/pqrs/:id/answer, POST /v1/pqrs/:id/escalate",
-    sac: "GET /v1/sac/tickets",
+    sac: "GET|POST /v1/sac/tickets, GET /v1/sac/tickets/:id, PATCH /v1/sac/tickets/:id/status, POST /v1/sac/tickets/:id/assign, POST /v1/sac/tickets/:id/comments, PATCH /v1/sac/tickets/:id/priority, POST /v1/sac/tickets/:id/escalate",
+
     porteria: "GET /v1/porteria/visitors",
     parcels: "GET /v1/parcels/pending",
     commonAreas: "GET /v1/common-areas",
@@ -621,6 +629,13 @@ export function createApp() {
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )
+    .post("/v1/sac/tickets", async ({ request }) => runInRequestTx(() => handleCreateSacTicket(request)))
+    .get("/v1/sac/tickets/:id", async ({ request, params }) => runInRequestTx(() => handleGetSacTicket(request, params.id)))
+    .patch("/v1/sac/tickets/:id/status", async ({ request, params }) => runInRequestTx(() => handleChangeSacStatus(request, params.id)))
+    .post("/v1/sac/tickets/:id/assign", async ({ request, params }) => runInRequestTx(() => handleAssignSacTicket(request, params.id)))
+    .post("/v1/sac/tickets/:id/comments", async ({ request, params }) => runInRequestTx(() => handleCommentSacTicket(request, params.id)))
+    .patch("/v1/sac/tickets/:id/priority", async ({ request, params }) => runInRequestTx(() => handleChangeSacPriority(request, params.id)))
+    .post("/v1/sac/tickets/:id/escalate", async ({ request, params }) => runInRequestTx(() => handleEscalateSacTicket(request, params.id)))
     .get("/v1/porteria/visitors", async ({ request }) =>
       handleListVisitors(request),
     )
