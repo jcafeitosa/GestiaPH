@@ -23,9 +23,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -42,6 +50,14 @@ jobs:
 
       - name: Install toolchain
         run: bun install --frozen-lockfile
+
+      # Report-only for now: at adoption, bun audit exits 1 on 5 moderate advisories in
+      # build-time transitive deps (css-what via astro/svgo, esbuild via vite/drizzle-kit,
+      # glob via @stoplight/spectral). Flip to a blocking gate once those are fixed or an
+      # allowlist with expiry exists; until then the findings stay visible in the job log.
+      - name: Audit dependencies (bun audit, report-only)
+        continue-on-error: true
+        run: bun audit
 
       - name: Graphify (doctor + AST index)
         run: bun run graphify:check
@@ -68,9 +84,17 @@ jobs:
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -145,9 +169,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -161,9 +193,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install agent runtime dependencies
         working-directory: apps/agent-runtime
@@ -210,9 +250,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -229,9 +277,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -258,9 +314,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -307,9 +371,17 @@ jobs:
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -381,9 +453,17 @@ jobs:
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -447,9 +527,17 @@ jobs:
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -516,9 +604,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -542,7 +638,7 @@ jobs:
             -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
-            eclipse-mosquitto:2
+            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
           # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
@@ -636,7 +732,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
 
@@ -651,3 +747,59 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: bun run --cwd apps/api db:check-queue "$BASE_SHA"
+
+  # Single aggregator check for branch protection / merge-queue rulesets: passes only when every
+  # job above passed. migration-queue is skipped on push to main (no base to compare against) and
+  # only there. Requiring ci-ok in the ruleset is an admin action (see docs/ops/merge-queue.md);
+  # until then the individual checks above remain required as well.
+  ci-ok:
+    name: ci-ok
+    needs: [repo-sanity, api, contracts, agent-runtime, web-typecheck, e2e, marketing, tenant-rls, demo-seed, backup-restore-drill, mqtt-tenant, containers, migration-queue]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assert all required jobs passed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPO_SANITY: ${{ needs.repo-sanity.result }}
+          API: ${{ needs.api.result }}
+          CONTRACTS: ${{ needs.contracts.result }}
+          AGENT_RUNTIME: ${{ needs.agent-runtime.result }}
+          WEB_TYPECHECK: ${{ needs.web-typecheck.result }}
+          E2E: ${{ needs.e2e.result }}
+          MARKETING: ${{ needs.marketing.result }}
+          TENANT_RLS: ${{ needs.tenant-rls.result }}
+          DEMO_SEED: ${{ needs.demo-seed.result }}
+          BACKUP_RESTORE_DRILL: ${{ needs.backup-restore-drill.result }}
+          MQTT_TENANT: ${{ needs.mqtt-tenant.result }}
+          CONTAINERS: ${{ needs.containers.result }}
+          MIGRATION_QUEUE: ${{ needs.migration-queue.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          check() {
+            name="$1"; result="$2"; allow_skipped="${3:-}"
+            if [ "$result" = "success" ]; then return 0; fi
+            if [ "$allow_skipped" = "allow-skipped" ] && [ "$result" = "skipped" ]; then return 0; fi
+            echo "::error::$name finished with result '$result' (expected success)"
+            fail=1
+          }
+          check repo-sanity "$REPO_SANITY"
+          check api "$API"
+          check contracts "$CONTRACTS"
+          check agent-runtime "$AGENT_RUNTIME"
+          check web-typecheck "$WEB_TYPECHECK"
+          check e2e "$E2E"
+          check marketing "$MARKETING"
+          check tenant-rls "$TENANT_RLS"
+          check demo-seed "$DEMO_SEED"
+          check backup-restore-drill "$BACKUP_RESTORE_DRILL"
+          check mqtt-tenant "$MQTT_TENANT"
+          check containers "$CONTAINERS"
+          # Pushes to main have no base branch/SHA, so migration-queue does not run there.
+          if [ "$EVENT_NAME" = "push" ]; then
+            check migration-queue "$MIGRATION_QUEUE" allow-skipped
+          else
+            check migration-queue "$MIGRATION_QUEUE"
+          fi
+          exit "$fail"

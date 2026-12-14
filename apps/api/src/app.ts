@@ -444,7 +444,7 @@ const ROUTE_LIST = {
   },
 };
 
-export function createApp() {
+export function createApp(options: { isDraining?: () => boolean } = {}) {
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
     // Registered before the global CORS so its preflight is answered here.
@@ -537,6 +537,9 @@ export function createApp() {
     .get("/health", async ({ set }) => {
       const body = await createReadinessBody({
         database: async () => {
+          // During shutdown the instance must report not-ready so load balancers stop routing to it
+          // while in-flight requests drain (see shutdown.ts). Fails fast, before touching the pool.
+          if (options.isDraining?.()) throw new Error("shutting down");
           await db.execute(sql`select 1`);
         },
       });

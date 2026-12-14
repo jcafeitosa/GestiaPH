@@ -14,7 +14,7 @@ x-auth-database-url: &auth-database-url ${AUTH_DATABASE_URL:-postgres://gestiaph
 
 services:
   db:
-    image: postgres:19
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
@@ -39,7 +39,7 @@ services:
 
   mqtt:
     profiles: ["realtime"]
-    image: eclipse-mosquitto:2
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
@@ -253,7 +253,7 @@ services:
   # Edge stack for local dev (ADR-031, M71 P4). Only with `--profile edge`, so default up, CI and build are unchanged.
   edge-mqtt:
     profiles: ["edge"]
-    image: eclipse-mosquitto:2
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
       - ./infra/edge/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
     networks: [edge]
@@ -434,7 +434,7 @@ services:
   # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres and network.
   analytics-db:
     profiles: ["analytics"]
-    image: postgres:19
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: umami
       POSTGRES_USER: umami
