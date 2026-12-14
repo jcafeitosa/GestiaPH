@@ -11,7 +11,7 @@ import { copropertyLabel, useActiveMembership, useMemberships, usePlatformOperat
 import { endSessionCache } from "./active-coproperty";
 import { switchCoproperty } from "./switch-coproperty";
 import { SessionActions, SessionSkeleton } from "./session-states.tsx";
-import { safeNext } from "../features/auth/safe-next.ts";
+import { loginPathFor } from "../features/auth/safe-next.ts";
 
 /**
  * Requires a Better Auth session (skipped only under the dev bypass) and an active coproperty
@@ -20,14 +20,17 @@ import { safeNext } from "../features/auth/safe-next.ts";
 export function AuthGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const location = useLocation();
 
   // An expired session (401 from the API) cancels and clears cached data without refetching it,
-  // so the handler cannot re-enter through a query; then it returns to sign-in.
+  // so the handler cannot re-enter through a query; then it returns to sign-in, carrying the
+  // current deep link as `next` so login sends the user back to the page they were on.
+  const currentPath = `${location.pathname}${location.search}${location.hash}`;
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      void endSessionCache(qc).then(() => navigate("/entrar", { replace: true }));
+      void endSessionCache(qc).then(() => navigate(loginPathFor(currentPath), { replace: true }));
     });
-  }, [navigate, qc]);
+  }, [navigate, qc, currentPath]);
 
   if (DEV_AUTH_BYPASS) return <CopropertyGate>{children}</CopropertyGate>;
   return <SessionGate>{children}</SessionGate>;
@@ -39,8 +42,7 @@ function SessionGate({ children }: { children: ReactNode }) {
   if (session.isPending) return <SessionSkeleton />;
   if (!session.data) {
     // Keep the original path so the sign-in page can send the user back to it after login.
-    const next = safeNext(`${location.pathname}${location.search}${location.hash}`);
-    return <Navigate to={`/entrar?${new URLSearchParams({ next })}`} replace />;
+    return <Navigate to={loginPathFor(`${location.pathname}${location.search}${location.hash}`)} replace />;
   }
   return <CopropertyGate>{children}</CopropertyGate>;
 }

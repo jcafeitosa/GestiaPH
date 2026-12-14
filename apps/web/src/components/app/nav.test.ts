@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { featureRoutes } from "@/features/registry.ts";
 import type { Role } from "@/features/types.ts";
-import { breadcrumbFor, dashboardFor } from "./nav.ts";
+import { breadcrumbFor, dashboardFor, routeAccess } from "./nav.ts";
 
 const ROLES: readonly Role[] = [
   "director", "admin_ph", "accountant", "presidente_consejo", "consejero", "tesorero_consejo",
@@ -53,6 +53,31 @@ describe("dashboardFor", () => {
 
   test("a platform operator lands on plataforma even with an admin role (CEO decision 2026-12-10)", () => {
     expect(dashboardFor(["admin_ph"], true)).toBe("/plataforma");
+  });
+});
+
+describe("routeAccess (#613: a page a role cannot open is denied, never blank)", () => {
+  test("an accountant cannot open administracion pages", () => {
+    expect(routeAccess("/admin/reservas", ["accountant"], false)).toEqual({ allowed: false, group: "administracion" });
+  });
+
+  test("staff cannot open /admin/equipo (admin_ph only); admin_ph can", () => {
+    expect(routeAccess("/admin/equipo", ["staff"], false)).toEqual({ allowed: false, group: "administracion" });
+    expect(routeAccess("/admin/equipo", ["admin_ph"], false)).toEqual({ allowed: true });
+  });
+
+  test("nested pages inherit the governing nav route roles", () => {
+    expect(routeAccess("/admin/pqrs/abc123", ["accountant"], false)).toEqual({ allowed: false, group: "administracion" });
+    expect(routeAccess("/admin/personal/nuevo", ["staff"], false)).toEqual({ allowed: false, group: "administracion" });
+  });
+
+  test("the accountant keeps consejo and documentos", () => {
+    expect(routeAccess("/consejo", ["accountant"], false)).toEqual({ allowed: true });
+    expect(routeAccess("/documentos", ["accountant"], false)).toEqual({ allowed: true });
+  });
+
+  test("an unregistered path stays open (the not-found page owns it)", () => {
+    expect(routeAccess("/no-existe", ["residente"], false)).toEqual({ allowed: true });
   });
 });
 
