@@ -1,5 +1,5 @@
 const SEMVER =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
 
 const NUMERIC_IDENTIFIER = /^\d+$/u;
 
@@ -8,13 +8,21 @@ export interface ReleaseVersion {
   readonly prerelease: readonly string[];
 }
 
+// Numeric prerelease identifiers must not have leading zeros (SemVer 2.0.0, item 9).
+// Checked here, not in the regex, to keep matching linear time.
+function hasValidPrerelease(prerelease: string | undefined): boolean {
+  if (prerelease === undefined) return true;
+  return prerelease.split(".").every((identifier) => !/^\d+$/u.test(identifier) || identifier === "0" || !identifier.startsWith("0"));
+}
+
 export function isValidSemver(version: string): boolean {
-  return SEMVER.test(version);
+  const match = SEMVER.exec(version);
+  return match !== null && hasValidPrerelease(match[4]);
 }
 
 export function parseReleaseVersion(version: string): ReleaseVersion | null {
   const match = SEMVER.exec(version);
-  if (!match) return null;
+  if (!match || !hasValidPrerelease(match[4])) return null;
   return {
     parts: [Number(match[1]), Number(match[2]), Number(match[3])],
     prerelease: match[4]?.split(".") ?? [],
