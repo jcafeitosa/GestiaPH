@@ -42,6 +42,18 @@ Antes de cualquier activación, una implementación debe demostrar en el host el
 
 Una prueba estática o una revisión del manifiesto no sustituye estas pruebas dinámicas. La propuesta original no aportó evidencia de ejecución en OrbStack; no se debe interpretar como aprobada para operar.
 
+## Divergencia conocida: `scripts/ci-local.sh` frente a CI (#364)
+
+Hoy `bun run ci:local` no equivale a CI para RLS: levanta su Postgres efímero y
+migra/corre las suites como el superusuario `gestiaph`, que ignora `FORCE RLS`
+(un verde local ahí no prueba lo mismo que el job `api`/`tenant-rls`, que corren
+como el dueño no superusuario `gestiaph_owner`). Tampoco corre todos los jobs de
+CI (faltan, entre otros, `demo-seed`, `backup-restore-drill`, `mqtt-tenant` y
+`migration-queue`). Alinear `ci-local.sh` con el bootstrap de roles de CI queda
+pendiente en #364; mientras tanto, para validación con base de datos usar
+`bun run test:api:db` (ver [runbook-qa-runner](runbook-qa-runner.md)), que sí corre
+como `gestiaph_owner`/`gestiaph_api` sobre el Postgres del compose.
+
 ## Decisiones aún necesarias
 
 La activación requiere decisión explícita del propietario, revisión del CISO, artefactos de implementación revisados, aceptación de egress en el Mac objetivo y un procedimiento probado de apagado. Sin esos elementos, mantener el plan inactivo. Para revertir una futura activación, el mecanismo debe devolver todos los jobs a runners hospedados y detener el entorno local; el procedimiento concreto debe documentarse junto con la implementación, no inferirse de esta propuesta.
