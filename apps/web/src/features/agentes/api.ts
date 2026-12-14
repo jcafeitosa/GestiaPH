@@ -1,25 +1,50 @@
-import type { AgentDetail, AgentSummary } from "./types.ts";
-import { MOCK_AGENTS } from "./mock-data.ts";
+import {
+  agentMandateListResponseSchema,
+  agentMandateResponseSchema,
+  type MandateListEntry,
+} from "@gestiaph/contracts/agent-os";
+import { ApiError, apiGetParsed } from "@/api/client.ts";
+import type { AgentDetail, AgentStatus, AgentSummary } from "./types.ts";
 
-// MOCK DATA: the agent runtime API is not in main yet. Every call below returns in-memory fixtures.
-// Replace `mockAgentesApi` with real requests once the endpoints exist; pages keep the same types.
-// Pages show the example-data notice from view-model.ts while this flag is true.
-export const AGENTES_DATA_IS_MOCK = true;
+// Real authenticated directory: GET /v1/gaos/agents (tenant mandates projection). The client sends the session
+// cookie and X-Coproperty-Id; the backend answers 401 without a session and 403 without organization or role.
+const STATUS_BY_MANDATE: Record<MandateListEntry["status"], AgentStatus> = {
+  active: "activo",
+  suspended: "pausado",
+  revoked: "archivado",
+};
+
+function toSummary(entry: MandateListEntry): AgentSummary {
+  return {
+    id: entry.agent_id,
+    status: STATUS_BY_MANDATE[entry.status],
+    modules: entry.modules,
+    tools: entry.tools,
+    createdAt: entry.created_at,
+  };
+}
 
 export interface AgentesApi {
   listAgents(): Promise<AgentSummary[]>;
   getAgent(id: string): Promise<AgentDetail | null>;
 }
 
-const mockAgentesApi: AgentesApi = {
+export const agentesApi: AgentesApi = {
   async listAgents() {
-    return MOCK_AGENTS.map(({ description: _description, scopes: _scopes, ...summary }) => structuredClone(summary));
+    const { agents } = await apiGetParsed("/v1/gaos/agents", agentMandateListResponseSchema);
+    return agents.map(toSummary);
   },
   async getAgent(id) {
-    const found = MOCK_AGENTS.find((agent) => agent.id === id);
-    // Return a copy so callers cannot mutate the fixture table.
-    return found ? structuredClone(found) : null;
+    try {
+      const { agent } = await apiGetParsed(
+        `/v1/gaos/agents/${encodeURIComponent(id)}`,
+        agentMandateResponseSchema,
+      );
+      return toSummary(agent);
+    } catch (error) {
+      // 404 agent_not_found: no mandate for that agent in this copropiedad (another tenant's agent reads the same).
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
   },
 };
-
-export const agentesApi: AgentesApi = mockAgentesApi;

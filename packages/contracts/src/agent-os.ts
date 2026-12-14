@@ -204,6 +204,22 @@ export const agentMandateSchema = z.object({
 });
 export type AgentMandate = z.infer<typeof agentMandateSchema>;
 
+/** Tenant projection of mandates for the agents catalog: no approved_text_ref, no value limit. */
+export const mandateListEntrySchema = z
+  .object({
+    agent_id: uuid,
+    status: aiMandateStatusSchema,
+    modules: z.array(moduleCode),
+    tools: z.array(toolCode),
+    created_at: isoDateTime,
+  })
+  .strict();
+export type MandateListEntry = z.infer<typeof mandateListEntrySchema>;
+export const agentMandateListResponseSchema = z.object({ agents: z.array(mandateListEntrySchema) }).strict();
+export type AgentMandateListResponse = z.infer<typeof agentMandateListResponseSchema>;
+export const agentMandateResponseSchema = z.object({ agent: mandateListEntrySchema }).strict();
+export type AgentMandateResponse = z.infer<typeof agentMandateResponseSchema>;
+
 // Target rule: global has no target; tenant and agent target a uuid; module targets a lowercase module code.
 export function killSwitchTargetIssue(scope: AiKillSwitchScope, targetId: string | null): string | null {
   if (scope === "global") return targetId === null ? null : "global scope has no target_id";

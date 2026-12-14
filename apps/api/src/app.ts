@@ -31,7 +31,6 @@ import {
   handleTenantPing,
   authHandler,
 } from "./tenant/routes.ts";
-import { requireTenantContext } from "./tenant/guard.ts";
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
@@ -269,6 +268,8 @@ import {
   handleGaosAdminUsage,
   handleListAiApprovals,
   handleListAiTasks,
+  handleListAgents,
+  handleGetAgent,
   handleCreateMandate,
   handleChangeMandateStatus,
   handleIssueAgentToken,
@@ -926,6 +927,8 @@ export function createApp() {
       runInRequestTx(() => handleRequestKillSwitchRelease(request, params.id)),
     )
     .get("/v1/gaos/tasks", async ({ request }) => runInRequestTx(() => handleListAiTasks(request)))
+    .get("/v1/gaos/agents", async ({ request }) => runInRequestTx(() => handleListAgents(request)))
+    .get("/v1/gaos/agents/:id", async ({ request, params }) => runInRequestTx(() => handleGetAgent(request, params.id)))
     .post("/v1/gaos/drafts/:id/confirm", async ({ request, params }) =>
       runInRequestTx(() => handleConfirmDraft(request, params.id)),
     )
@@ -1049,26 +1052,8 @@ export function createApp() {
     .post("/v1/agents/oauth/authorize", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/oauth/register", () => runInRequestTx(() => handleOAuthNotReady()))
-    // GET /v1/agents — gated by requireTenantContext (401 no session, 403 no org)
-    .get("/v1/agents", async ({ request }) => {
-      const ctxOrErr = await requireTenantContext(request);
-      if (ctxOrErr instanceof Response) {
-        return ctxOrErr;
-      }
-      // Authenticated valid tenant: placeholder until the agents listing is implemented.
-      return new Response(
-        JSON.stringify({
-          mockWarning:
-            "Endpoint /v1/agents sin implementar con autenticación completa. " +
-            "Use el portal o el agente tool endpoint /v1/agents/tool/:toolId.",
-          status: "mock",
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    })
+    // GET /v1/agents — tenant agents directory (mandates projection; same payload as /v1/gaos/agents).
+    .get("/v1/agents", async ({ request }) => runInRequestTx(() => handleListAgents(request)))
     .post("/v1/agents/tool/:toolId", async ({ request, params }) =>
       handleToolInvoke(request, params.toolId),
     )

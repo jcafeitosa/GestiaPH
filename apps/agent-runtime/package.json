@@ -7,6 +7,10 @@
   "scripts": {
     "start": "bun src/headless.ts"
   },
+  "dependencies": {
+    "@nats-io/jetstream": "3.5.0",
+    "@nats-io/transport-node": "3.5.0"
+  },
   "workspaces": {
     "packages": [
       "upstream",
