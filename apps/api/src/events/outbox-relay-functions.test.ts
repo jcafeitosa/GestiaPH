@@ -400,13 +400,27 @@ describe.skipIf(!enabled)("outbox relay functions (0091, Postgres)", () => {
     }
   });
 
-  test("gestiaph_relay holds exactly its list privileges in public: SELECT on the pending table, EXECUTE on the list function, and no role attribute beyond LOGIN", async () => {
+  test("gestiaph_relay holds exactly its relay privileges in public: SELECT on the pending table and the platform outbox, column UPDATE on published_at, EXECUTE on the list function, and no role attribute beyond LOGIN", async () => {
     const tables = await db.execute<{ table_name: string; privilege_type: string }>(sql`
       select table_name, privilege_type
         from information_schema.role_table_grants
        where grantee = ${RELAY_ROLE} and table_schema = 'public'
        order by table_name, privilege_type`);
-    expect(tables).toEqual([{ table_name: "event_store_pending_tenant", privilege_type: "SELECT" }]);
+    expect(tables).toEqual([
+      { table_name: "event_store_pending_tenant", privilege_type: "SELECT" },
+      { table_name: "platform_outbox_event", privilege_type: "SELECT" },
+    ]);
+
+    // 0127 lets the platform relay mark events delivered: UPDATE on published_at only, never the table.
+    // (role_column_grants also mirrors the table-level SELECT per column, so filter to UPDATE.)
+    const columns = await db.execute<{ table_name: string; column_name: string; privilege_type: string }>(sql`
+      select table_name, column_name, privilege_type
+        from information_schema.role_column_grants
+       where grantee = ${RELAY_ROLE} and table_schema = 'public' and privilege_type = 'UPDATE'
+       order by table_name, column_name, privilege_type`);
+    expect(columns).toEqual([
+      { table_name: "platform_outbox_event", column_name: "published_at", privilege_type: "UPDATE" },
+    ]);
 
     const routines = await db.execute<{ routine_name: string }>(sql`
       select routine_name

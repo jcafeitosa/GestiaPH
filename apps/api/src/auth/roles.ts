@@ -9,6 +9,8 @@ export const Role = {
   PLATFORM_FINANCE: "platform_finance",
   PLATFORM_COMPLIANCE: "platform_compliance",
   PLATFORM_SALES: "platform_sales",
+  /** L0 break-glass (M33 RN-2, M34 audit): approves/opens the audited session that can see full PII. */
+  SUPPORT_BREAK_GLASS: "support_break_glass",
   DIRECTOR: "director",
   ADMIN_PH: "admin_ph",
   ACCOUNTANT: "accountant",
@@ -33,6 +35,7 @@ export const ROLE_LABEL_ES_CO: Record<RoleId, string> = {
   platform_finance: "Finanzas de plataforma",
   platform_compliance: "Cumplimiento de plataforma",
   platform_sales: "Equipo comercial",
+  support_break_glass: "Soporte break-glass",
   director: "Director",
   admin_ph: "Administrador PH",
   accountant: "Contador",

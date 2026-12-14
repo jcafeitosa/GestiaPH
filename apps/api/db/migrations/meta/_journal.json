@@ -685,7 +685,42 @@
       "idx": 130,
       "version": "7",
       "when": 1798006800000,
-      "tag": "0130_dinheiro_convencao_e_ledger",
+      "tag": "0130_m7_blackouts_motivo",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798006900000,
+      "tag": "0131_m36_approval_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798007000000,
+      "tag": "0132_coproperty_fk_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798007100000,
+      "tag": "0133_platform_outbox_relay",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798007200000,
+      "tag": "0134_platform_onboarding_acceptance_sac_break_glass",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798007300000,
+      "tag": "0135_dinheiro_convencao_e_ledger",
       "breakpoints": true
     }
   ]

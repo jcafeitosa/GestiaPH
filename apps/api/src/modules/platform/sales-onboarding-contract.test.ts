@@ -191,8 +191,10 @@ describe.skipIf(!enabled)("platform sales and onboarding contracts (Postgres)", 
     expect((await post(`/v1/platform/onboarding/runs/${runId}/steps/account_linked/retry`, operatorId)).status).toBe(400);
   });
 
-  test("POST /v1/platform/onboarding/runs/:id/checklist/:item: each item parses; an unknown item is a 4xx", async () => {
-    for (const item of ["admin_accepted", "units_checked", "sedes_checked", "go_live_reviewed"]) {
+  test("POST /v1/platform/onboarding/runs/:id/checklist/:item: each item parses; admin_accepted needs the acceptance", async () => {
+    const refused = await post(`/v1/platform/onboarding/runs/${runId}/checklist/admin_accepted`, operatorId);
+    expect(refused.status).toBe(409);
+    for (const item of ["units_checked", "sedes_checked", "go_live_reviewed"]) {
       const res = await post(`/v1/platform/onboarding/runs/${runId}/checklist/${item}`, operatorId);
       expect(res.status).toBe(200);
       onboardingChecklistItemSchema.parse(await res.json());
@@ -201,14 +203,25 @@ describe.skipIf(!enabled)("platform sales and onboarding contracts (Postgres)", 
   });
 
   test("POST /v1/platform/onboarding/runs/:id/ready: once every step and item is complete, the run parses as ready", async () => {
-    // Only account_linked has a handler; the other steps are completed directly under the operator's RLS scope.
+    // The other steps are completed directly under the operator's RLS scope, with a seeded acceptance (#301).
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
       await tx.execute(sql`
         update platform_onboarding_step set status = 'done'
         where run_id = ${runId} and step_code <> 'account_linked'
       `);
+      await tx.execute(sql`
+        insert into platform_admin_invitation (account_id, email, token_hash, created_by, expires_at)
+        values (${accountId}, 'admin@test.local', repeat('c', 64), ${operatorId}, now() + interval '1 day')
+      `);
+      await tx.execute(sql`
+        insert into platform_admin_acceptance
+          (account_id, invitation_id, accepted_by_user_id, accepted_by_email, terms_version, dpa_version, ip_address, user_agent, payload_hash)
+        select account_id, id, ${operatorId}, email, '2026-12-14', '2026-12-14', '127.0.0.1', 'test', repeat('d', 64)
+        from platform_admin_invitation where account_id = ${accountId} and status = 'pending' limit 1
+      `);
     });
+    expect((await post(`/v1/platform/onboarding/runs/${runId}/checklist/admin_accepted`, operatorId)).status).toBe(200);
     const res = await post(`/v1/platform/onboarding/runs/${runId}/ready`, operatorId);
     expect(res.status).toBe(200);
     expect(onboardingRunReadySchema.parse(await res.json()).run.status).toBe("ready");

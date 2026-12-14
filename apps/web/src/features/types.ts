@@ -8,6 +8,7 @@ export type Role =
   | "platform_finance"
   | "platform_compliance"
   | "platform_sales"
+  | "support_break_glass"
   | "director"
   | "admin_ph"
   | "accountant"

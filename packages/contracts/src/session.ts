@@ -10,6 +10,7 @@ export const COPROPERTY_ROLE_IDS = [
   "platform_finance",
   "platform_compliance",
   "platform_sales",
+  "support_break_glass",
   "director",
   "admin_ph",
   "accountant",
@@ -31,6 +32,7 @@ export const PLATFORM_ROLE_IDS = [
   "platform_finance",
   "platform_compliance",
   "platform_sales",
+  "support_break_glass",
 ] as const;
 
 /** GET /v1/me: the Better Auth user (app.ts). */

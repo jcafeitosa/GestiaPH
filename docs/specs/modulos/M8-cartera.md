@@ -161,7 +161,7 @@ Jurisdição aplicável: `CO`, implementação atual. Expansão para América La
 ## 9. Estado real no repo (evidência)
 
 - Domínio puro em `apps/api/src/modules/cartera/domain/` (aging, alocação, mora com usura, dunning) com testes.
-- Persistência base (#293): `billing_charge`, `payment_settlement` e `payment_allocation` em `apps/api/src/db/schema.ts` (migration da frente dinheiro, slot pendente de renumeração no merge: `docs/engineering/banco-de-dados/fila-migrations.md`), RLS por `coproperty_id`.
+- Persistência base (#293): `billing_charge`, `payment_settlement` e `payment_allocation` em `apps/api/src/db/schema.ts` (migration 0135, ver `docs/engineering/banco-de-dados/fila-migrations.md`), RLS por `coproperty_id`.
 - Liquidação Wompi: `apps/api/src/payments/settlement.ts` consome o evento assinado (referência embute a copropriedade), aplica a transação uma única vez (`wompi_transaction_id` único) e emite `finance.payment.confirmed.v1` no event store.
 - Rotas: `GET /v1/billing/my-account` e `GET /v1/billing/units/:unitId/statement` (`apps/api/src/modules/cartera/handlers.ts`); `POST /v1/webhooks/wompi` segue em `apps/api/src/app.ts`.
 - Mora (#298): `apps/api/src/modules/cartera/domain/late-interest.ts` lê `jurisdiction_rule` `interest.late` e nunca excede a usura; `apps/api/src/modules/cartera/service.ts` carrega a regra.

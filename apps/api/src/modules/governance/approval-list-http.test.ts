@@ -130,6 +130,10 @@ describe.skipIf(!enabled)("GET /v1/governance/approvals (HTTP, Better Auth + Pos
         votes_cast: 0,
         status: "pending",
         module_ref: "M36",
+        mode: "DUAL",
+        order: "sequential",
+        subject_type: null,
+        subject_id: null,
       },
     ];
 

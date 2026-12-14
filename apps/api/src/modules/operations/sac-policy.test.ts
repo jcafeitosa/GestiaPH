@@ -24,6 +24,7 @@ import {
   resolveCalendar,
   resolveSlaPolicy,
   SAC_ROLE,
+  tenantViewableTiers,
   type BusinessCalendar,
   type SacCategory,
   type SacStatus,
@@ -56,6 +57,15 @@ describe("desk separation and tier visibility (RN-1, RN-2)", () => {
     expect(canViewTier([Role.RESIDENTE], "L0")).toBe(false);
     expect(canViewTier([Role.RESIDENTE], "L1")).toBe(false);
     expect(canViewTier([Role.RESIDENTE], "L2")).toBe(false);
+  });
+
+  test("a tenant route never serves L0, even to a membership holding a platform role", () => {
+    expect(tenantViewableTiers([Role.PLATFORM_OPERATOR])).toEqual([]);
+    expect(tenantViewableTiers([Role.PLATFORM_SUPPORT])).toEqual([]);
+    expect(tenantViewableTiers([Role.DIRECTOR])).toEqual(["L1", "L2"]);
+    expect(tenantViewableTiers([Role.ADMIN_PH])).toEqual(["L2"]);
+    expect(tenantViewableTiers([Role.STAFF, Role.PLATFORM_OPERATOR])).toEqual(["L2"]);
+    expect(tenantViewableTiers([Role.RESIDENTE])).toEqual([]);
   });
 
   test("the L1 queue belongs to director and helpdesk_admin, not to admin_ph", () => {

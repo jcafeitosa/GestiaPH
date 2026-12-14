@@ -203,6 +203,30 @@ export const onboardingRunDetailSchema = z.object({
       done_at: z.string(),
     }),
   ),
+  /** #301: latest real administrator acceptance (terms + DPA), if any. */
+  administrator_acceptance: z
+    .object({
+      terms_version: z.string(),
+      dpa_version: z.string(),
+      accepted_by_user_id: z.string(),
+      accepted_at: z.string(),
+    })
+    .nullable()
+    .optional(),
+});
+
+/** POST /v1/onboarding/admin-invitation/accept: the invited administrator accepts terms + DPA. */
+export const adminAcceptanceBodySchema = z.object({
+  token: z.string().min(20).max(200),
+  terms_version: z.string().min(1).max(32),
+  dpa_version: z.string().min(1).max(32),
+});
+
+export const adminAcceptanceAcceptedSchema = z.object({
+  accepted: z.literal(true),
+  account_id: z.string().uuid(),
+  terms_version: z.string(),
+  dpa_version: z.string(),
 });
 
 /** POST /v1/platform/onboarding/runs/:id/steps/:code/retry. Requires an Idempotency-Key header. No body. */

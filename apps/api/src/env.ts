@@ -27,6 +27,8 @@
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // AI_AGENT_TOKEN_SECRET (>= 32 chars; required in production; AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 for a dev key in dev/test) -> ai/agent-token
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
+// AUDIT_CHAIN_HMAC_KEY (base64, >= 32 bytes; unset = audit writes fail closed), AUDIT_CHECKPOINT_URL, AUDIT_CHECKPOINT_INTERVAL_MIN
+//   -> modules/compliance/audit-log.ts, checkpoint-scheduler.ts (M34 audit chain)
 // STAFF_PII_KEY (production: required, 32 bytes in standard base64) -> security/field-crypto.ts (AES-GCM, keyId k1)
 // STAFF_PII_INDEX_KEY (production: required, 32 bytes in standard base64; separate from STAFF_PII_KEY) -> security/field-crypto.ts (blind index)
 // STAFF_PII_ALLOW_DEV_KEY (unset or 0; 1 = use the fixed dev keys outside production; refused in production) -> both keys above

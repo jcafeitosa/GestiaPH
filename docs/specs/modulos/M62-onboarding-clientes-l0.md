@@ -65,6 +65,8 @@ Público: `platform_operator` (execução), `platform_support` (acompanha), clie
 | `platform_onboarding_run` | id, account_id, status, started_by, started_at, finished_at | `platform_id` | não | |
 | `platform_onboarding_step` | id, run_id, step_code, status, attempts, last_error_code | `platform_id` | não | `last_error_code` sem texto livre |
 | `platform_onboarding_checklist` | id, run_id, item_code, done_at, done_by | `platform_id` | não | |
+| `platform_admin_invitation` | id, account_id, email, token_hash, status, created_by, expires_at, accepted_by, accepted_at | `platform_id` | sim (e-mail do administrador) | Convite no nível da administradora (ADR-050); só o hash do token é guardado |
+| `platform_admin_acceptance` | id, account_id, invitation_id, accepted_by_user_id, accepted_by_email, terms_version, dpa_version, ip_address, user_agent, payload_hash, accepted_at | `platform_id` | sim (identidade e contexto de rede) | Evidência do aceite de termos + DPA (Ley 1581); append-only |
 
 Dados criados no tenant (unidades, usuários) ficam no contexto cliente com `coproperty_id`.
 
@@ -75,8 +77,10 @@ Dados criados no tenant (unidades, usuários) ficam no contexto cliente com `cop
 | POST | `/v1/platform/onboarding/runs` | operador | `account_id` | run | 409 |
 | POST | `/v1/platform/onboarding/runs/:id/steps/:code/retry` | operador | — | step | 409 |
 | POST | `/v1/platform/onboarding/runs/:id/ready` | operador | — | run | 422 (checklist incompleto) |
+| POST | `/v1/onboarding/admin-invitation/accept` | administrador convidado (sessão verificada) | `token`, `terms_version`, `dpa_version` | aceite + account | 400 versão inválida; 404 convite inválido/expirado/usado |
 
-`Idempotency-Key` obrigatório em início e retry.
+`Idempotency-Key` obrigatório em início e retry. `admin_accepted` só é marcável depois de existir o aceite real
+(`platform_admin_acceptance`); o operador não se autodeclara aceito.
 
 ## 7. Eventos
 
@@ -90,8 +94,12 @@ Operações em lote por tenant. Importação de unidades com limite de linhas po
 
 ## 9. Estado real no repo
 
-- Criação de copropiedade e convite de administrador existem em `apps/api` (ver rotas de tenant), sem orquestração L0.
-- Sem tabela `platform_onboarding_run`.
+- Run/step/checklist (0043) e shell do tenant (`platform_create_tenant_shell`, ADR-050) implementados.
+- Passos ligados (#300, 2026-12-14): `tenant_created`, `admin_invited` (convite no nível da administradora),
+  `units_imported` e `sedes_configured` (observador de contagens `platform_tenant_counts`). `account_linked` é marcador.
+- Aceite real do administrador (#301): `platform_admin_acceptance` com versão de termos/DPA, IP, user agent e hash;
+  `admin_accepted` exige a linha.
+- Sem wizard/UI completa; a página de aceite do convite é front pendente.
 
 ## 10. Testes
 
@@ -112,6 +120,8 @@ Debate simulado com a equipe completa (não são decisões do CEO). CSO: o fluxo
 | D-3 | Pronto para operar exige checklist completo | RN-3 | aceita (CEO delegado) |
 | D-4 | Validação de coeficiente de propiedad horizontal segundo a Ley 675 | M1 | pendente asesor `[PENDENTE-ASESOR]` |
 | D-5 | Limite de 5.000 linhas por arquivo de importação, a revisar com dados reais de operação | Operação | aceita (CEO, 2026-12-10) |
+| D-6 | Convite do administrador no nível da administradora (`platform_admin_invitation`), porque `membership_invitation` exige `coproperty_id` | ADR-050; #300 | aceita (implementação 2026-12-14) |
+| D-7 | `admin_accepted` exige aceite real com termos + DPA, versão, IP e hash; nunca marcação do operador | #301; Ley 1581 | aceita (implementação 2026-12-14) |
 
 C-1 (Crítico): dados de demonstração em produção. Resposta: ambiente separado por `platform_environment` e teste de bloqueio.
 

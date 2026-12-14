@@ -51,7 +51,7 @@ import {
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
 } from "@gestiaph/contracts/agents";
-import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
+import { obligationsListSchema, pqrsListSchema, sacL0QueueSchema, sacL0TicketResponseSchema } from "@gestiaph/contracts/operations";
 import {
   openVisitsListSchema,
   visitCheckOutResponseSchema,
@@ -59,8 +59,17 @@ import {
   visitRegisterResponseSchema,
 } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
-import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalRequestCreateResponseSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalCreateRequestSchema, approvalRequestCreateResponseSchema, approvalRequestCreateRequestSchema } from "@gestiaph/contracts/governance";
+import {
+  commonAreasListSchema,
+  reservationActionResponseSchema,
+  reservationBlackoutCreateBodySchema,
+  reservationBlackoutCreateResponseSchema,
+  reservationBlackoutRemoveResponseSchema,
+  reservationBlackoutsListSchema,
+  reservationRemindersResponseSchema,
+  reservationsListSchema,
+} from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -259,7 +268,7 @@ import {
   workTaskResponseSchema,
 } from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
-import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
+import { approvalVoteRequestSchema, approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
 import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
 import {
   callTokenBodySchema,
@@ -309,6 +318,8 @@ import {
   startSupportSessionResponseSchema,
 } from "@gestiaph/contracts/platform-ops";
 import {
+  adminAcceptanceAcceptedSchema,
+  adminAcceptanceBodySchema,
   onboardingChecklistItemSchema,
   onboardingRunDetailSchema,
   onboardingRunReadySchema,
@@ -750,6 +761,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "Create a governance approval",
     roles: APPROVAL_READ_ROLES,
+    body: approvalCreateRequestSchema,
     response: approvalCreateResponseSchema,
     successStatus: 201,
   },
@@ -758,7 +770,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "Cast the caller's vote on an approval",
     roles: COUNCIL_VOTING_ROLES,
-    noBody: true,
+    body: approvalVoteRequestSchema,
     response: approvalVoteResponseSchema,
   },
   "POST /v1/governance/approval-requests": {
@@ -766,6 +778,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "Create a governance approval request",
     roles: COUNCIL_VOTING_ROLES,
+    body: approvalRequestCreateRequestSchema,
     response: approvalRequestCreateResponseSchema,
     successStatus: 201,
   },
@@ -1327,6 +1340,20 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: sacTicketEscalationBodySchema,
     response: sacTicketResponseSchema,
   },
+  "GET /v1/platform/sac/queue": {
+    access: "platform",
+    tag: "sac",
+    summary: "L0 SAC queue of a client inside an active support session (PII masked unless break-glass)",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    response: sacL0QueueSchema,
+  },
+  "GET /v1/platform/sac/tickets/:id": {
+    access: "platform",
+    tag: "sac",
+    summary: "Read one L0 SAC ticket inside an active support session",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    response: sacL0TicketResponseSchema,
+  },
   "GET /v1/porteria/visitors": {
     access: "tenant",
     tag: "porteria",
@@ -1388,6 +1415,30 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.RESIDENTE, Role.COPROPIETARIO, Role.PORTERIA, Role.STAFF],
     response: commonAreasListSchema,
   },
+  "GET /v1/common-areas/:id/blackouts": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the blackout windows of a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
+    response: reservationBlackoutsListSchema,
+  },
+  "POST /v1/common-areas/:id/blackouts": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Create a blackout window for a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    body: reservationBlackoutCreateBodySchema,
+    response: reservationBlackoutCreateResponseSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/common-areas/:id/blackouts/:blackoutId": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Remove a blackout window from a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    noBody: true,
+    response: reservationBlackoutRemoveResponseSchema,
+  },
   "GET /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -1433,6 +1484,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/reminders": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Emit due reservation reminders for the caller's coproperty (scheduler entry point)",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: reservationRemindersResponseSchema,
   },
   "POST /v1/reservations/:id/approve": {
     access: "tenant",
@@ -2665,6 +2724,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_OPERATOR],
     noBody: true,
     response: onboardingRunReadySchema,
+  },
+  "POST /v1/onboarding/admin-invitation/accept": {
+    access: "session",
+    tag: "platform-onboarding",
+    summary: "Accept the administrator invitation with terms and DPA versions",
+    body: adminAcceptanceBodySchema,
+    response: adminAcceptanceAcceptedSchema,
+    successStatus: 201,
   },
 
   // Platform: ops, compliance, support

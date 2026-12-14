@@ -17,6 +17,11 @@ import { Role } from "../../auth/roles.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import type { DbTx } from "../../tenant/rls.ts";
 import { sqlStateOf } from "../../db/pg-errors.ts";
+import {
+  ADMIN_INVITATION_TTL_MS,
+  newAdminInvitationToken,
+  sendAdminInvitationEmail,
+} from "./admin-acceptance.ts";
 
 export const STEP_CODES = ["account_linked", "tenant_created", "admin_invited", "units_imported", "sedes_configured"] as const;
 export type StepCode = (typeof STEP_CODES)[number];
@@ -28,8 +33,11 @@ const READ_ROLES = [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY_MIN = 8;
 const KEY_MAX = 128;
-/** Step handlers that exist today. The others are wired in later PRs and fail with handler_not_wired. */
-const WIRED_STEPS: readonly StepCode[] = ["account_linked", "tenant_created"];
+/**
+ * Step handlers that exist today (ADR-050): the platform creates the shell, invites the administrator and observes
+ * the tenant counts for units and sedes. `account_linked` is a no-op marker of the M59 account itself.
+ */
+const WIRED_STEPS: readonly StepCode[] = [...STEP_CODES];
 
 type StepOutcome = { ok: true } | { ok: false; code: string };
 
@@ -112,8 +120,77 @@ export async function runTenantCreated(tx: DbTx, accountId: string): Promise<Ste
   return { ok: true };
 }
 
+/**
+ * admin_invited (#300): creates the administrator invitation at the management-company level, where ADR-050 says it
+ * belongs (memberships need a coproperty and the shell has none yet), and sends it to the won lead's contact e-mail.
+ * Idempotent: a pending or accepted invitation is the answer, so a retry never stacks invitations. If the e-mail
+ * cannot be sent, the invitation is expired so the next retry can create a fresh one.
+ */
+export async function runAdminInvited(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const rows = await tx.execute(sql`
+    select a.ref_id, l.contact_email
+    from platform_client_account a
+    left join platform_lead l on l.id = a.won_lead_id
+    where a.id = ${accountId}
+  `);
+  const [account] = rows as unknown as { ref_id: string | null; contact_email: string | null }[];
+  if (!account) return { ok: false, code: "account_not_found" };
+  if (!account.ref_id) return { ok: false, code: "tenant_not_created" };
+  const email = (account.contact_email ?? "").trim().toLowerCase();
+  if (email === "") return { ok: false, code: "admin_email_missing" };
+
+  // An expired invitation is closed first: the partial unique index only allows one pending row per account.
+  await tx.execute(sql`
+    update platform_admin_invitation set status = 'expired'
+    where account_id = ${accountId} and status = 'pending' and expires_at <= now()
+  `);
+  const prior = await tx.execute(sql`
+    select id from platform_admin_invitation
+    where account_id = ${accountId} and status in ('pending', 'accepted')
+    limit 1
+  `);
+  if ((prior as unknown as unknown[]).length > 0) return { ok: true };
+
+  const { token, tokenHash } = newAdminInvitationToken();
+  const invitationId = randomUUID();
+  const expiresAt = new Date(Date.now() + ADMIN_INVITATION_TTL_MS);
+  await tx.execute(sql`
+    insert into platform_admin_invitation (id, account_id, email, token_hash, created_by, expires_at)
+    values (${invitationId}, ${accountId}, ${email}, ${tokenHash}, current_setting('app.user_id', true), ${expiresAt.toISOString()})
+  `);
+  try {
+    await sendAdminInvitationEmail({ to: email, token, expiresAt });
+  } catch {
+    await tx.execute(sql`update platform_admin_invitation set status = 'expired' where id = ${invitationId}`);
+    return { ok: false, code: "invitation_email_failed" };
+  }
+  return { ok: true };
+}
+
+/** Counts of the tenant shell for an account, read through the SECURITY DEFINER observer (counts only, ADR-050). */
+async function tenantCounts(tx: DbTx, accountId: string): Promise<{ units: number; sedes: number }> {
+  const rows = await tx.execute(sql`select units, sedes from platform_tenant_counts(${accountId}::uuid)`);
+  const [counts] = rows as unknown as { units: number; sedes: number }[];
+  return { units: Number(counts?.units ?? 0), sedes: Number(counts?.sedes ?? 0) };
+}
+
+/** units_imported (#300/#302): the client administrator imported units in its own tenant; the platform observes it. */
+export async function runUnitsImported(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.units > 0 ? { ok: true } : { ok: false, code: "units_not_imported" };
+}
+
+/** sedes_configured (#300): the account has at least one coproperty (sede) under its management company. */
+export async function runSedesConfigured(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.sedes > 0 ? { ok: true } : { ok: false, code: "sedes_not_configured" };
+}
+
 const STEP_RUNNERS: Partial<Record<StepCode, (tx: DbTx, accountId: string) => Promise<StepOutcome>>> = {
   tenant_created: runTenantCreated,
+  admin_invited: runAdminInvited,
+  units_imported: runUnitsImported,
+  sedes_configured: runSedesConfigured,
 };
 
 function err(code: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
@@ -223,7 +300,14 @@ export function handleGetRun(request: Request, runId: string): Promise<Response>
     const checklist = await tx.execute(sql`
       select item_code, done_at from platform_onboarding_checklist where run_id = ${runId} order by item_code
     `);
-    return Response.json({ run, steps, checklist });
+    // #301: the acceptance is evidence read from platform_admin_acceptance; it is never operator free text.
+    const acceptance = await tx.execute(sql`
+      select terms_version, dpa_version, accepted_by_user_id, accepted_at
+      from platform_admin_acceptance where account_id = ${String(run.account_id)}
+      order by accepted_at desc limit 1
+    `);
+    const [administratorAcceptance] = acceptance as unknown as Record<string, unknown>[];
+    return Response.json({ run, steps, checklist, administrator_acceptance: administratorAcceptance ?? null });
   });
 }
 
@@ -281,6 +365,19 @@ export function handleChecklistItem(request: Request, runId: string, item: strin
     const run = await loadRun(tx, runId);
     if (!run) return err("not_found", "Provisionamiento no encontrado.", 404);
     if (run.status !== "running") return err("run_closed", "El provisionamiento ya no está en curso.", 409);
+    // #301: admin_accepted is not self-certified. It requires the invitation acceptance with terms + DPA stored.
+    if (item === "admin_accepted") {
+      const rows = await tx.execute(sql`
+        select id from platform_admin_acceptance where account_id = ${String(run.account_id)} limit 1
+      `);
+      if ((rows as unknown as unknown[]).length === 0) {
+        return err(
+          "admin_acceptance_required",
+          "El administrador del cliente aún no acepta los términos y el acuerdo de tratamiento de datos.",
+          409,
+        );
+      }
+    }
     await tx.execute(sql`
       insert into platform_onboarding_checklist (run_id, item_code, done_by)
       values (${runId}, ${item}, ${operator.userId})

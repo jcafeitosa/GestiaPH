@@ -10,7 +10,7 @@ prioridade: P0
 
 > **Estado auditado (2026-12-12):** `parcial` · 45% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Voto real persistido; firma/envelope só spec; sem criar aprovação via API. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-- **Estado de evidência:** `parcial`. Aprovações e votos persistem em Postgres: tabelas `approval` e `approval_vote` com RLS (`apps/api/db/migrations/0017_approval_m36.sql`), FK composta voto→aprovação, um voto por votante, `votes_cast` derivado da contagem de votos e fechamento sob `SELECT … FOR UPDATE` (`apps/api/src/modules/governance/store.ts`; testes em `approval-store.test.ts`, incluindo concorrência e isolamento por tenant; 291 pass em Postgres limpo, 2026-12-09). Nenhum envelope de firma implementado e sem criação de aprovação via API (só seed de desenvolvimento).
+- **Estado de evidência:** `parcial`. Aprovações e votos persistem em Postgres: `approval` (fluxo, com `mode`, `signature_order`, `quorum_rule`, `currency_code`, `decided_at`), `approval_vote` (`vote`, `person_id`, `ip_hash`) e as novas `approval_record` e `approval_request` (migration `0126_m36_approval_core.sql`, RLS FORCE, políticas TO `gestiaph_app`; regra C). Rotas `POST /v1/governance/approvals`, `POST /v1/governance/approval-requests` e `POST /v1/governance/approvals/:id/vote`; `votes_cast` derivado da contagem de votos, fechamento sob `SELECT … FOR UPDATE`, evento no padrão do event store e entrada em `audit_log` (`apps/api/src/modules/governance/store.ts`; testes `approval-store.test.ts`, `approval-vote.test.ts`, `approval-core-db.test.ts`, incluindo concorrência e isolamento por tenant). O ato M51 `approveAsset` consome a aprovação na mesma transação (`approval_consumption`, RN-13). Nenhum envelope de firma implementado.
 - **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM `abierto`; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).
 - **Fontes:** [modulo-workflows-aprobacion-firma-electronica.md](../../product/modulo-workflows-aprobacion-firma-electronica.md); [modulo-firma-electronica-nativa.md](../../engineering/modulo-firma-electronica-nativa.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md); [integracion-firma-actas-rendicion-m10-m32.md](../../product/integracion-firma-actas-rendicion-m10-m32.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §3 (HUMAN_ONLY).
 - **Controles de fraude:** M36 é o ato de aprovação e firma que M53 bloqueia (R-20: bloqueio do ato). Pontos do mapa: M32 RN-2 depende de M36 `completado`; M46 secretario não firma como consejero (mapa §2.15); M45 movimento sem aprovação M36 (§2.14); M51 RN-4 ativo só com firma M36 (§2.18); M39 OvertimePreApproval via M36 (§2.13). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md).
@@ -109,7 +109,12 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Existente (Postgres): `ApprovalRecord` (`apps/api/src/modules/governance/store.ts:11`); `listApprovals` (`:42`); `countPendingApprovals` (`:57`); `castApprovalVote` (`:71`). A fixture `domain/dev-fixtures.ts` foi removida. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
+Implementado (Postgres, migration 0126):
+- `approval` é a tabela de fluxo (`approval_flow` da spec) sob o nome histórico: M16/M51 (documentos), M23 (patrimônio), M26 (seguros) e M53 (fraude) a consultam no código entregue, e as tabelas de consumo por ato (`document_approval_use`, `asset_decommission_approval_use`, `insurance_approval_use`, `fraud_council_consumption`, `approval_consumption`) guardam `approval_id`; renomeá-la exigiria mudar todos esses módulos sem ganho funcional. Decisão registrada na emenda de 2026-12-14 do [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md). Colunas do fluxo: `mode`, `signature_order` (`order` é palavra reservada), `quorum_rule jsonb`, `currency_code`, `created_by`, `decided_at`, além de `subject_type`/`subject_id`.
+- `approval_vote`: `vote` (`approve|reject|abstain`), `person_id uuid` (quando o id de sessão é uuid) e `ip_hash char(64)` (SHA-256 do IP, nunca o IP), unique por votante e unique parcial por `person_id`.
+- `approval_record`: decisão do fluxo, uma por aprovação (`pending|approved|rejected`, `decided_at`).
+- `approval_request`: exceção de agente (RN-8), entidade separada do voto humano (`owner_person_id`, `subject_type/id`, `mode`, `signature_order`, `reason`, `due_at`, `status`).
+- `listApprovals`, `createApproval`, `castApprovalVote`, `createApprovalRequest` em `apps/api/src/modules/governance/store.ts`. Contrato: `packages/contracts/src/governance.ts` (`approvalRecordSchema` com `mode`, `order`, `subject_type/id`; corpos `approvalCreateRequestSchema`, `approvalVoteRequestSchema`, `approvalRequestCreateRequestSchema`).
 
 Widget: `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` (`pending_approvals_m36`, de `countPendingApprovals` no Postgres).
 
@@ -155,7 +160,7 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
-| `approval.voted` | M36 | M36 (fluxo), M37 (uso) | `approval_flow_id`, `person_id`, `vote` | outbox |
+| `governance.approval.voted.v1` | M36 | M36 (fluxo), M37 (uso) | `approval_id`, `voter`, `vote`, `new_status`; nome anterior `approval.voted` (inválido no padrão de 3 segmentos do event store) | outbox |
 | `governance.approval.completed.v1` | M36 | M32, M45, M51, M39, M53 | `approval_flow_id`, `module_ref`, `decision` (approved ou rejected; sem nomes de votantes); nome anterior `approval.completed` | outbox |
 | `sign.envelope.created` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
 | `sign.envelope.completed` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
@@ -180,16 +185,16 @@ Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
 ## 9. Estado real no repo
 
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES`.
-- `apps/api/src/modules/governance/handlers.ts:13-26`: lista de aprovações. `:29-40`: voto (só council shell).
-- `apps/api/src/app.ts:127`: `GET /v1/governance/approvals`. `app.ts:130`: `POST .../vote`.
-- `apps/api/src/modules/governance/store.ts:11` tipo `ApprovalRecord`; `:42` `listApprovals`; `:57` `countPendingApprovals`; `:71` `castApprovalVote` (Postgres).
+- `apps/api/src/modules/governance/handlers.ts`: lista de aprovações, criação, criação de `approval_request` e voto (só council shell vota; `admin_ph` e `revisor_fiscal` leem).
+- `apps/api/src/app.ts`: `GET /v1/governance/approvals`, `POST /v1/governance/approvals`, `POST /v1/governance/approval-requests`, `POST /v1/governance/approvals/:id/vote`, `GET /v1/governance/rendicion-status`.
+- `apps/api/src/modules/governance/store.ts`: `ApprovalRecord`, `listApprovals`, `createApproval`, `castApprovalVote`, `createApprovalRequest`, `countPendingApprovals` (Postgres).
 - `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary`: widget `pending_approvals_m36`.
-- `packages/contracts/src/governance.ts:3-13`: `approvalRecordSchema` (sem modos de M36).
+- `packages/contracts/src/governance.ts`: `approvalRecordSchema` (com `mode`, `order`, sujeito), schemas de corpo de criação, voto e `approval_request`.
 - `apps/api/src/signatures/`: não existe.
-- Não existe: envelope, signatário, OTP, selo, pacote de evidência, `approval_flow`, `approval_vote`, `approval_request`.
+- Não existe: envelope, signatário, OTP, selo, pacote de evidência e uma tabela separada `approval_flow` (o fluxo mora em `approval`; ver §5).
 - ADR-005 (`docs/architecture/adr/ADR-005-firma-electronica-esign.md`): decisão nativa; implementação não iniciada no repo (estado de implementação na linha 54 do ADR).
 
-Estado de evidência: `fixture`.
+Estado de evidência: `parcial` (núcleo de aprovação/voto em Postgres; envelope de firma pendente).
 
 ## 10. Testes
 

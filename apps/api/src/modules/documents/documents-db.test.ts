@@ -12,6 +12,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
 	approval,
+	approvalConsumption,
+	approvalRecord,
 	documentAccessLog,
 	documentAssets,
 	documentDownloadGrants,
@@ -165,6 +167,7 @@ async function approvalRow(
 	co: string,
 	status: "pending" | "approved" | "rejected" = "approved",
 	moduleRef = "M36",
+	subjectId: string | null = null,
 ): Promise<string> {
 	const id = `apr-${uid()}`;
 	await ownerTx(co, (tx) =>
@@ -176,6 +179,8 @@ async function approvalRow(
 			votesRequired: 2,
 			status,
 			moduleRef,
+			subjectType: subjectId ? "document_asset" : null,
+			subjectId,
 		}),
 	);
 	createdApprovals.push({ co, id });
@@ -190,7 +195,7 @@ async function publishedAsset(
 ) {
 	const asset = await uploadAs(admin(co), category, title);
 	await submitForReview(admin(co), asset.id);
-	const apr = await approvalRow(co);
+	const apr = await approvalRow(co, "approved", "M36", asset.id);
 	await approveAsset(consejero(co), asset.id, apr);
 	const pub = await publishAsset(
 		secretario(co),
@@ -293,16 +298,22 @@ describe.skipIf(!DB_TESTS)(
 			]);
 			// Heal leftovers of an earlier run that was interrupted before afterAll: this file's approval ids all start with apr-.
 			for (const co of [CO_A, CO_B]) {
-				await ownerTx(co, (tx) =>
-					tx
+				await ownerTx(co, async (tx) => {
+					await tx.execute(
+						sql`delete from approval_consumption where coproperty_id = ${co}::uuid and approval_id like 'apr-%'`,
+					);
+					await tx.execute(
+						sql`delete from approval_record where coproperty_id = ${co}::uuid and approval_id like 'apr-%'`,
+					);
+					await tx
 						.delete(approval)
 						.where(
 							and(
 								eq(approval.copropertyId, co),
 								sql`${approval.id} like 'apr-%'`,
 							),
-						),
-				);
+						);
+				});
 			}
 		});
 
@@ -310,11 +321,17 @@ describe.skipIf(!DB_TESTS)(
 			setDocumentStorage(null);
 			await rm(storageParent, { recursive: true, force: true });
 			for (const { co, id } of createdApprovals) {
-				await ownerTx(co, (tx) =>
-					tx
+				await ownerTx(co, async (tx) => {
+					await tx
+						.delete(approvalConsumption)
+						.where(and(eq(approvalConsumption.copropertyId, co), eq(approvalConsumption.approvalId, id)));
+					await tx
+						.delete(approvalRecord)
+						.where(and(eq(approvalRecord.copropertyId, co), eq(approvalRecord.approvalId, id)));
+					await tx
 						.delete(approval)
-						.where(and(eq(approval.copropertyId, co), eq(approval.id, id))),
-				);
+						.where(and(eq(approval.copropertyId, co), eq(approval.id, id)));
+				});
 			}
 		});
 
@@ -842,7 +859,7 @@ describe.skipIf(!DB_TESTS)(
 		test("T-11 (§7 outbox): a publish that rolls back leaves no publication and no document.asset.published event", async () => {
 			const asset = await uploadAs(admin(CO_A), "GOV", `T11 ${uid()}`);
 			await submitForReview(admin(CO_A), asset.id);
-			await approveAsset(consejero(CO_A), asset.id, await approvalRow(CO_A));
+			await approveAsset(consejero(CO_A), asset.id, await approvalRow(CO_A, "approved", "M36", asset.id));
 			const versionId = asset.currentVersion!.id;
 			await expect(
 				runInRequestTx(async () => {
@@ -896,7 +913,7 @@ describe.skipIf(!DB_TESTS)(
 		test("T-11: publishing a version that is not the current approved one changes nothing and emits nothing", async () => {
 			const asset = await uploadAs(admin(CO_A), "GOV", `T11 wrong ${uid()}`);
 			await submitForReview(admin(CO_A), asset.id);
-			await approveAsset(consejero(CO_A), asset.id, await approvalRow(CO_A));
+			await approveAsset(consejero(CO_A), asset.id, await approvalRow(CO_A, "approved", "M36", asset.id));
 			await expect(
 				publishAsset(secretario(CO_A), asset.id, uid()),
 			).rejects.toBeInstanceOf(InvalidTransitionError);
@@ -976,7 +993,7 @@ describe.skipIf(!DB_TESTS)(
 			).rejects.toBeInstanceOf(QuorumNotMetError);
 			expect((await getAsset(admin(CO_A), asset.id)).status).toBe("in_review");
 
-			const good = await approvalRow(CO_A, "approved");
+			const good = await approvalRow(CO_A, "approved", "M36", asset.id);
 			const approved = await approveAsset(consejero(CO_A), asset.id, good);
 			expect(approved.status).toBe("approved");
 			expect(approved.approvalId).toBe(good);
@@ -985,9 +1002,17 @@ describe.skipIf(!DB_TESTS)(
 		test("one approval backs one asset: reusing it for a second asset is quorum_not_met", async () => {
 			const first = await uploadAs(admin(CO_A), "GOV", `apr1 ${uid()}`);
 			const second = await uploadAs(admin(CO_A), "GOV", `apr2 ${uid()}`);
-			const shared = await approvalRow(CO_A, "approved");
+			const shared = await approvalRow(CO_A, "approved", "M36", first.id);
 			await submitForReview(admin(CO_A), first.id);
 			await approveAsset(consejero(CO_A), first.id, shared);
+			// RN-13: the act consumed the approval in the generic record too, in the same transaction.
+			const consumed = await ownerTx(CO_A, (tx) =>
+				tx
+					.select({ id: approvalConsumption.id })
+					.from(approvalConsumption)
+					.where(and(eq(approvalConsumption.copropertyId, CO_A), eq(approvalConsumption.approvalId, shared))),
+			);
+			expect(consumed).toHaveLength(1);
 			await submitForReview(admin(CO_A), second.id);
 			await expect(
 				approveAsset(consejero(CO_A), second.id, shared),
@@ -996,7 +1021,7 @@ describe.skipIf(!DB_TESTS)(
 
 		test("an approval is consumed for good: it cannot approve a later version of the same asset (RN-7)", async () => {
 			const asset = await uploadAs(admin(CO_A), "GOV", `apr reuse ${uid()}`);
-			const shared = await approvalRow(CO_A, "approved");
+			const shared = await approvalRow(CO_A, "approved", "M36", asset.id);
 			await submitForReview(admin(CO_A), asset.id);
 			await approveAsset(consejero(CO_A), asset.id, shared);
 			await addVersion(admin(CO_A), asset.id, input(bytesOf(`v2 ${uid()}`)));
@@ -1048,7 +1073,7 @@ describe.skipIf(!DB_TESTS)(
 					`${category} ${uid()}`,
 				);
 				await submitForReview(admin(CO_A), asset.id);
-				await approveAsset(presidente(CO_A), asset.id, await approvalRow(CO_A));
+				await approveAsset(presidente(CO_A), asset.id, await approvalRow(CO_A, "approved", "M36", asset.id));
 				await expect(
 					publishAsset(admin(CO_A), asset.id, asset.currentVersion!.id),
 				).rejects.toBeInstanceOf(CategoryNotPublishableError);
@@ -1647,7 +1672,7 @@ describe.skipIf(!DB_TESTS)(
 			);
 			expect(submitted.status).toBe(200);
 
-			const apr = await approvalRow(CO_A, "approved");
+			const apr = await approvalRow(CO_A, "approved", "M36", asset.id);
 			const approved = await handleApprove(
 				req(
 					"POST",
