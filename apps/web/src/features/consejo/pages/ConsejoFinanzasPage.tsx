@@ -36,7 +36,11 @@ export default function ConsejoFinanzasPage() {
     retry: shouldRetryQuery,
   });
 
-  const unavailable = monthClose.isError && monthClose.error instanceof ApiError && monthClose.error.status === 501;
+  const close = monthClose.data;
+  const okClose = close !== undefined && !("error" in close) ? close : null;
+  const unavailable =
+    (close !== undefined && "error" in close) ||
+    (monthClose.isError && monthClose.error instanceof ApiError && monthClose.error.status === 501);
   const forbidden = monthClose.isError && monthClose.error instanceof ApiError && monthClose.error.status === 403;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -88,16 +92,16 @@ export default function ConsejoFinanzasPage() {
         />
       )}
 
-      {monthClose.data && (
+      {okClose && (
         <DashboardGrid>
           <DashboardItem span={4}>
-            <StatCard label={t.bank} value={yesNo(monthClose.data.bank_reconciled)} />
+            <StatCard label={t.bank} value={yesNo(okClose.bank_reconciled)} />
           </DashboardItem>
           <DashboardItem span={4}>
-            <StatCard label={t.wompi} value={yesNo(monthClose.data.wompi_matched)} />
+            <StatCard label={t.wompi} value={yesNo(okClose.wompi_matched)} />
           </DashboardItem>
           <DashboardItem span={4}>
-            <StatCard label={t.ledger} value={yesNo(monthClose.data.ledger_closed)} />
+            <StatCard label={t.ledger} value={yesNo(okClose.ledger_closed)} />
           </DashboardItem>
         </DashboardGrid>
       )}

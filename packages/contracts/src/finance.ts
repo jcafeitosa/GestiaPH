@@ -16,3 +16,13 @@ export const monthCloseNotImplementedSchema = z.object({
   error: z.literal("not_implemented"),
   message: z.string(),
 });
+
+/**
+ * Every body GET /v1/finance/month-close can answer: the month-close success
+ * shape once it is persisted, or the 501 not_implemented body it answers today
+ * (#349). Clients parse this union instead of assuming success (or a throw).
+ */
+export const monthCloseResponseSchema = z.union([
+  monthCloseSchema,
+  monthCloseNotImplementedSchema,
+]);

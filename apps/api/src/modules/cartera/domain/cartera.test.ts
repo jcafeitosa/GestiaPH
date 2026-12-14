@@ -99,6 +99,20 @@ describe("allocatePayment (D-1 default: antigüedad, interest before capital)", 
     ]);
   });
 
+  test("antigüedad beats kind across dates: an older extraordinaria is paid before a newer ordinaria (#402 D-1)", () => {
+    const mixed: OpenCharge[] = [
+      { id: "new-ord", dueDate: "2026-11-05", kind: "ordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "operating" },
+      { id: "old-extra", dueDate: "2026-09-05", kind: "extraordinaria", outstanding: 50_000n, accruedInterest: 0n, fundKind: "reserve" },
+    ];
+    expect(onlyCapital(allocatePayment(50_000n, mixed))).toEqual([
+      { chargeId: "old-extra", amount: 50_000n },
+    ]);
+    expect(allocatePayment(100_000n, mixed).allocations.map((x) => x.chargeId)).toEqual([
+      "old-extra",
+      "new-ord",
+    ]);
+  });
+
   test("accrued interest of a charge is paid before its capital", () => {
     const withInterest: OpenCharge[] = [
       { id: "x", dueDate: "2026-10-05", kind: "ordinaria", outstanding: 300_000n, accruedInterest: 20_000n, fundKind: "operating" },

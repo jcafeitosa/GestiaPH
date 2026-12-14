@@ -196,6 +196,12 @@ export function lateInterest(input: LateInterestInput): Cents {
  * Allocation order (D-1 default, [DECIDIDO-CEO 2026-12-10, revogável]):
  * oldest due date first (antigüedad). On the same due date, ordinaria goes
  * before extraordinaria, then charge id for determinism.
+ *
+ * Issue #402: this antigüedad order is the registered default. The competing
+ * mora -> vigente -> extraordinaria order (modulo-pagos-residente) is NOT
+ * implemented here; where the two orders differ (an older extraordinaria vs a
+ * newer ordinaria), antigüedad wins. Final sign-off with the contador
+ * (PA-102) and syncing the M8 spec D-1 row remain pending.
  */
 function compareCharges(a: OpenCharge, b: OpenCharge): number {
   const byDue = parseIsoDate(a.dueDate) - parseIsoDate(b.dueDate);

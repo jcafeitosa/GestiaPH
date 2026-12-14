@@ -3,7 +3,13 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
+  monthCloseNotImplementedSchema,
+  monthCloseResponseSchema,
+  monthCloseSchema,
+} from "@gestiaph/contracts/finance";
+import {
   DEV_COPROPERTY_A,
+  DEV_USER_ALPHA,
   DEV_USER_DELTA,
   DEV_USER_ZETA,
   resetDevTenantStore,
@@ -34,5 +40,19 @@ describe("M2 T-4: finance handlers answer 403 forbidden_role", () => {
     const res = await app.handle(req("GET", "/v1/finance/month-close", DEV_USER_DELTA));
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+  });
+});
+
+// #349 parity + #402 GA guard: an allowed role must still get the documented
+// 501 not_implemented body — never a fabricated 200 close — and that body must
+// parse with the union contract (and must not parse as the success shape).
+describe("month-close parity (#349, GA guard #402)", () => {
+  test("admin_ph gets 501 whose body matches the union contract, not the success schema", async () => {
+    const res = await app.handle(req("GET", "/v1/finance/month-close?period=2026-11", DEV_USER_ALPHA));
+    expect(res.status).toBe(501);
+    const body: unknown = await res.json();
+    expect(monthCloseNotImplementedSchema.parse(body).error).toBe("not_implemented");
+    expect(monthCloseResponseSchema.parse(body)).toEqual(body);
+    expect(monthCloseSchema.safeParse(body).success).toBe(false);
   });
 });

@@ -1,7 +1,13 @@
 import type { WompiConfig } from "../wompi/config.ts";
 import { loadWompiConfigFromEnv } from "../wompi/config.ts";
 import type { WompiWebhookEnvelope } from "../wompi/webhook.ts";
-import { verifyWompiEventChecksum, wompiEventChecksum } from "../wompi/webhook.ts";
+import {
+  isWompiEventFresh,
+  verifyWompiEventChecksum,
+  wompiEnvironmentMatches,
+  wompiEventChecksum,
+} from "../wompi/webhook.ts";
+import { webhookDedupeKey } from "../modules/pagos/domain/payments.ts";
 import { wompiEventStore, type WompiEventStore } from "./wompi-events.ts";
 import { WompiClient } from "../wompi/client.ts";
 import { wompiCheckoutIntegritySignature } from "../wompi/integrity.ts";
@@ -144,10 +150,15 @@ export async function handleWompiCheckoutSignature(
   });
 }
 
+export type WompiWebhookDeps = {
+  nowSeconds?: () => number;
+};
+
 export async function handleWompiWebhook(
   req: Request,
   config: WompiConfig | null,
   store: WompiEventStore = wompiEventStore,
+  deps: WompiWebhookDeps = {},
 ): Promise<Response> {
   if (!config) return wompiNotConfigured();
   let envelope: WompiWebhookEnvelope;
@@ -172,7 +183,18 @@ export async function handleWompiWebhook(
   if (!verifyWompiEventChecksum(envelope, config.eventsSecret, headerChecksum)) {
     return json({ error: "invalid_checksum", message: "La firma del evento no es válida." }, 403);
   }
-  // Idempotency key = digest recomputed from the authenticated data, not the header:
+  // Replay window (#345): freshness is checked only after the signature proves the
+  // timestamp was not tampered with.
+  const nowSeconds = deps.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
+  if (!isWompiEventFresh(envelope.timestamp, nowSeconds)) {
+    return json({ error: "stale_event", message: "El evento de Wompi está fuera de la ventana de tiempo permitida." }, 403);
+  }
+  // Environment (#345): the wire value (`test`/`prod`) must match the configured
+  // environment. Missing or unknown values fail closed.
+  if (!wompiEnvironmentMatches(envelope.environment, config.environment)) {
+    return json({ error: "environment_mismatch", message: "El evento de Wompi no corresponde al entorno configurado." }, 403);
+  }
+  // Verified digest recomputed from the signed data, not taken from the header:
   // verify accepts either checksum, so the header alone is not authenticated.
   const eventChecksum = wompiEventChecksum({
     data: envelope.data,
@@ -184,9 +206,28 @@ export async function handleWompiWebhook(
   const transaction = envelope.data.transaction as Record<string, unknown> | undefined;
   const status = transaction?.status == null ? null : String(transaction.status);
   const transactionId = transaction?.id == null ? null : String(transaction.id);
+  // D-5 (CFO-P1-6): idempotency key = event | transaction id | status | timestamp.
+  // Keying on the checksum alone would store a divergent-amount redelivery as a
+  // second APPROVED; the dedupe key collides and the settlement applies once.
+  // Events without a transaction fall back to the verified checksum.
+  let dedupeKey = eventChecksum.toLowerCase();
+  if (transactionId !== null && status !== null) {
+    try {
+      dedupeKey = webhookDedupeKey({
+        event: envelope.event,
+        transactionId,
+        status,
+        timestamp: envelope.timestamp,
+      });
+    } catch {
+      // A part the key format rejects (empty or containing the separator) keeps
+      // the checksum key: still unique per signed payload.
+    }
+  }
   let inserted: boolean;
   try {
     inserted = await store.insertIfAbsent({
+      dedupeKey,
       checksum: eventChecksum.toLowerCase(),
       event: envelope.event,
       transactionId,
@@ -205,6 +246,7 @@ export async function handleWompiWebhook(
     duplicate: !inserted,
     event: envelope.event,
     status,
+    dedupeKey,
   });
 }
 
