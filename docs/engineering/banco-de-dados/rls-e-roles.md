@@ -53,7 +53,7 @@ Exceção pré-tenant (tabela com vínculo de tenant preenchido só depois): a
 policy admite o tenant vinculado **ou** uma capacidade apresentada na
 transação, nunca a tabela inteira. Precedentes: `app.invitation_token_hash`
 (`membership_invitation`), `app.vendor_invitation_token_hash`
-(`vendor_invitation`) e, desde a 0126,
+(`vendor_invitation`) e, desde a 0129,
 `app.edge_announce_code_hash`/`app.edge_announce_poll_token_hash`
 (`edge_announce`, pareamento de borda). A capacidade é um hash de um segredo
 que o chamador já possui (token/código); sem ela e sem tenant, a policy

@@ -33,7 +33,7 @@ export function hashPollToken(token: string): string {
 
 /**
  * Pre-tenant statements (announce, status) run as the RLS role with no tenant scope. The edge_announce policy
- * (migration 0126) admits only the row whose code/poll-token hash the transaction presents, so nothing is listed.
+ * (migration 0129) admits only the row whose code/poll-token hash the transaction presents, so nothing is listed.
  * SET LOCAL ROLE is the same mechanism the tenant wrappers use; the appliance has no tenant to enter.
  */
 function withPairingRole<T>(fn: (tx: DbTx) => Promise<T>): Promise<T> {

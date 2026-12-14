@@ -69,7 +69,7 @@ describe.skipIf(!DB_TESTS)("edge pairing service (Postgres)", () => {
   });
 
   afterAll(async () => {
-    // edge_announce is FORCE RLS (migration 0126): the owner deletes one coproperty at a time under its scope.
+    // edge_announce is FORCE RLS (migration 0129): the owner deletes one coproperty at a time under its scope.
     // Unbound rows (never claimed) stay: they hold only hashes and the test database is disposable.
     for (const id of [COP_A, COP_B]) {
       await db.transaction(async (tx) => {

@@ -157,7 +157,7 @@ describe.skipIf(!enabled)("M6 PR 1 announcements (Postgres)", () => {
       justification: "Incendio torre 2",
       approved_by: "approver-1",
     });
-    // Crisis without approver: refused by the CHECK (migration 0126), not only by the API rules.
+    // Crisis without approver: refused by the CHECK (migration 0129), not only by the API rules.
     await expect(
       withTenantContext(adminA, (tx) =>
         tx.insert(announcement).values({

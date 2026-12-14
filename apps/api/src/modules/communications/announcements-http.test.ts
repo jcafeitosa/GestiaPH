@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { announcement, eventStore } from "../../db/schema.ts";
+import { announcement, deliveryAttempt, eventStore, notificationRequest } from "../../db/schema.ts";
 import {
 	DEV_COPROPERTY_A,
 	DEV_COPROPERTY_B,
@@ -558,10 +558,12 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 			DEV_USER_ALPHA,
 		);
 		expect(asAdmin.status).toBe(200);
-		// `reads`, not `items`: these are read receipts, not delivery attempts (no delivery_attempt table).
-		const items = announcementDeliveriesResponseSchema.parse(await asAdmin.json()).reads;
+		// `reads` are read receipts; `attempts` are per-channel delivery rows (none recorded in this flow).
+		const parsed = announcementDeliveriesResponseSchema.parse(await asAdmin.json());
+		const items = parsed.reads;
 		expect(items).toHaveLength(1);
 		expect(items[0]).toMatchObject({ channel: "in-app", user_id: DEV_USER_ZETA });
+		expect(parsed.attempts).toEqual([]);
 
 		const asResident = await call(
 			"GET",
@@ -585,5 +587,65 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 			{ copropertyId: DEV_COPROPERTY_A },
 		);
 		expect(cross.status).toBe(403);
+	});
+
+	test("#561: GET /:id/deliveries returns the persisted attempts of every channel", async () => {
+		const made = await create({ body: announcementBody({ title: "Intentos por canal" }) });
+		const { announcement: row } = (await made.json()) as {
+			announcement: { id: string };
+		};
+		const requestId = crypto.randomUUID();
+		await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+			await tx.insert(notificationRequest).values({
+				id: requestId,
+				copropertyId: DEV_COPROPERTY_A,
+				countryCode: "CO",
+				category: "operativa",
+				dedupeKey: `test:${requestId}`,
+				sourceEventId: crypto.randomUUID(),
+				announcementId: row.id,
+			});
+			await tx.insert(deliveryAttempt).values([
+				{
+					copropertyId: DEV_COPROPERTY_A,
+					countryCode: "CO",
+					requestId,
+					recipientId: DEV_USER_ZETA,
+					channel: "in-app",
+					status: "delivered",
+					providerRef: `in-app:${requestId}:${DEV_USER_ZETA}`,
+				},
+				{
+					copropertyId: DEV_COPROPERTY_A,
+					countryCode: "CO",
+					requestId,
+					recipientId: DEV_USER_ZETA,
+					channel: "push",
+					status: "sent",
+					providerRef: `push:${requestId}:sub-1`,
+				},
+				{
+					copropertyId: DEV_COPROPERTY_A,
+					countryCode: "CO",
+					requestId,
+					recipientId: DEV_USER_ZETA,
+					channel: "email",
+					status: "queued",
+					providerRef: `email:${requestId}:${DEV_USER_ZETA}`,
+				},
+			]);
+		});
+		const res = await call(
+			"GET",
+			`/v1/communications/announcements/${row.id}/deliveries`,
+			DEV_USER_ALPHA,
+		);
+		expect(res.status).toBe(200);
+		const parsed = announcementDeliveriesResponseSchema.parse(await res.json());
+		expect(parsed.attempts.map((a) => a.channel).sort()).toEqual(["email", "in-app", "push"]);
+		expect(parsed.attempts.find((a) => a.channel === "push")).toMatchObject({
+			recipient_id: DEV_USER_ZETA,
+			status: "sent",
+		});
 	});
 });

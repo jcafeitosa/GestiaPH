@@ -43,7 +43,7 @@ const TENANT_KEY_COLUMNS: Record<string, { column: string; reason: string }> = {
   edge_announce: {
     column: "bound_coproperty_id",
     reason:
-      "edge pairing (ADR-031, M71): the appliance announces before any tenant exists, so the tenant link is filled only when an admin claims the code (migration 0126). Access is by code/poll-token hash capability or by the bound tenant, never by listing.",
+      "edge pairing (ADR-031, M71): the appliance announces before any tenant exists, so the tenant link is filled only when an admin claims the code (migration 0129). Access is by code/poll-token hash capability or by the bound tenant, never by listing.",
   },
 };
 
@@ -350,7 +350,7 @@ const ALLOWLIST: Record<string, string> = {
   "modules/workforce/catalog.ts":
     "M52 catalog provisioning/backfill. provisionWorkforceCatalog runs on the owner connection in a transaction that sets the coproperty scope (enterOwnerTenantScope), for the operator backfill CLI only; the request path uses provisionWorkforceCatalogTx inside withTenantContext. Inserts only the closed spec catalog rows for the scoped coproperty.",
   "edge/pairing-service.ts":
-    "Pre-tenant edge pairing (ADR-031, M71): the appliance has no tenant when it announces or polls, so announce/status run as the app role in transactions that present the code/poll-token hash the edge_announce policy admits (migration 0126); claim runs in withTenantContext. Every statement is bounded by that capability or by the caller's tenant.",
+    "Pre-tenant edge pairing (ADR-031, M71): the appliance has no tenant when it announces or polls, so announce/status run as the app role in transactions that present the code/poll-token hash the edge_announce policy admits (migration 0129); claim runs in withTenantContext. Every statement is bounded by that capability or by the caller's tenant.",
 };
 
 // Open findings: real raw access to tenant tables outside withTenantContext / withTenantRequest. Not fixed here.

@@ -12,7 +12,7 @@ prioridade: P2
 > **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate. Alertas dependem do M74.
 
 Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes e pareceres jurídicos marcados.
-Estado de evidência: `spec-only`. Já existe em `main`: regras de câmera para LiveKit Ingress (`apps/api/src/cctv/camera-rules.ts`, PR #174), tabela de incidentes M21 (`security_incident`, RLS por `coproperty_id`) e o pareamento de borda em `apps/api/src/edge/`: `edge_announce` (0087) agora com RLS FORCE e policy `TO gestiaph_app` (migration 0126, QA F-10: acesso por tenant vinculado ou por hash de código/token de poll, sem listagem).
+Estado de evidência: `spec-only`. Já existe em `main`: regras de câmera para LiveKit Ingress (`apps/api/src/cctv/camera-rules.ts`, PR #174), tabela de incidentes M21 (`security_incident`, RLS por `coproperty_id`) e o pareamento de borda em `apps/api/src/edge/`: `edge_announce` (0087) agora com RLS FORCE e policy `TO gestiaph_app` (migration 0129, QA F-10: acesso por tenant vinculado ou por hash de código/token de poll, sem listagem).
 Decisão de origem: Julio Cezar (2026-12-10), via coordenador como CEO delegado. **Todas as decisões são revogáveis por Julio.**
 ADR de base: [ADR-031](../../architecture/adr/ADR-031-video-seguridad-frigate-mediamtx.md).
 Estende: M21 (seguridad del conjunto: incidentes), M12 (IoT MQTT), M65 (intercom e LiveKit), M3 (portería), M7 e M52 (áreas comunes), M2 (roles).

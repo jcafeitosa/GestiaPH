@@ -47,7 +47,7 @@ export type AnnouncementInput = {
   audience: Audience;
   crisisCategory: CrisisCategory | null;
   justification: string | null;
-  /** Crisis only: the user who approved it. Never the publisher (RN-6, migration 0126). */
+  /** Crisis only: the user who approved it. Never the publisher (RN-6, migration 0129). */
   approverId: string | null;
 };
 

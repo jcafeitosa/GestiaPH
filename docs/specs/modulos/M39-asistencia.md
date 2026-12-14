@@ -9,6 +9,8 @@ prioridade: P1
 # M39 Asistencia laboral (marcación de ponto): especificação técnica
 
 > **Estado re-auditado (2026-12-12, achado A-04):** `parcial` · 20% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). Evidência: migration 0106 (`time_entry` + RLS regra C), rotas `POST/GET /v1/attendance/time-entries`, regras puras + testes (`apps/api/src/modules/attendance/`), seed demo (`seed/modules/attendance.ts`). Sem UI de marcação, motor de tempo/recargos, export de novedades nem conectores — capacidades 2–9 seguem planejadas/gated (§2). Onde o status/§9 abaixo divergir desta linha, vale esta re-auditoria.
+>
+> **Atualização 2026-12-14 (issues #551, #552, #553, ainda em PR):** migration 0126 cria `attendance_policies`, `attendance_posts`, `attendance_shifts`, `attendance_exceptions` e `overtime_pre_approvals` com RLS regra C; rotas `/v1/attendance/policy|posts|shifts|exceptions|overtime-pre-approvals` em `app.ts`; a separação de funções C-16 (aprovador ≠ solicitante e papel distinto) é aplicada ponta a ponta com evento `attendance.overtime_pre_approval.decided.v1`. Continua `parcial` (sem UI, motor de recargos, export nem conectores); a re-auditoria de 2026-12-12 permanece a referência de percentual até o fechamento do PR.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
@@ -52,7 +54,7 @@ Estados copiados do registro canônico `docs/programa/gates/decisoes-autonomas.m
 
 | Gate | Estado | Efeito em M39 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `cumplido` na etapa 1/E0.2; não é GO de produção | M39 segue sem rotas nem tabelas no código (§9); o estado do gate não prova implementação ou isolamento de tabelas M39. Qualquer tabela futura exige RLS e teste de fuga próprios; B' permanece gate de go-live | ADR-036, seção “Fechamento do gate G-TENANT” (2026-12-11, assinatura CISO sobre `8d9152ed`); registro canônico L19 |
+| G-TENANT | `cumplido` na etapa 1/E0.2; não é GO de produção | M39 tem rotas e tabelas de atendimento no código (§9), mas o gate não prova isolamento delas: cada tabela nova (0126) tem RLS e teste de fuga próprios; B' permanece gate de go-live | ADR-036, seção “Fechamento do gate G-TENANT” (2026-12-11, assinatura CISO sobre `8d9152ed`); registro canônico L19 |
 | G-RH-TIME-ENGINE | `abierto` | Bloqueia cálculo de recargos e export. Exige pack CST + Ley 2101 aprovado por Legal e disclaimers "referencial" | `decisoes-autonomas.md` (Canonização); `docs/programa/critico-consolidado.md` (gate e R41) |
 | G-RH-LABORAL | `abierto` | Copy de UI e exports sem promessa de nómina ou PILA substituta | `decisoes-autonomas.md` (sem linha de estado própria; critérios pendentes); `critico-consolidado.md` (linha do gate) |
 | G-RH-PAYROLL-EXPORT | `abierto` | Export só como novedad; sem "nómina certificada"; integração com partner CO desligada até contrato | `decisoes-autonomas.md` (sem linha de estado própria); `critico-consolidado.md` (linha do gate) |
@@ -135,7 +137,11 @@ RN-17 (de M52, aplicado): agente não tem marcação, reloj, folha ou jornada em
 
 ## 5. Modelo de dados
 
-Sem tabela no repo. Modelo planejado.
+Neste PR (#551/#552/#553, migration 0126): `attendance_policies` (uma por copropriedade), `attendance_posts`,
+`attendance_shifts`, `attendance_exceptions` e `overtime_pre_approvals` existem em
+`apps/api/src/db/schema.ts` e no SQL, com `coproperty_id`, RLS ENABLE+FORCE, policy regra C
+`TO gestiaph_app`, FK composta de tenant (staff, time_entries, post) e grants mínimos
+SELECT/INSERT/UPDATE. As demais tabelas abaixo seguem planejadas.
 
 | Tabela | Coluna | Tipo | Nulo | PII | Nota |
 | --- | --- | --- | --- | --- | --- |
@@ -164,7 +170,9 @@ Relação com M52: `staff_member_id` referencia o cadastro de M52 (`staff_member
 
 ## 6. API e contratos
 
-Rotas planejadas (`integracion-reloj-biometrico-asistencia.md`; nenhuma existe no código):
+Rotas planejadas (`integracion-reloj-biometrico-asistencia.md`). Implementadas hoje: `POST/GET
+/v1/attendance/time-entries` (0106) e, neste PR, policy/posts/shifts/exceptions/overtime-pre-approvals
+(linhas com `POST /v1/attendance/overtime-pre-approvals` e as rotas de turno/exceção descritas em §9):
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
@@ -206,6 +214,7 @@ Lacuna: modo de entrega (outbox ou MQTT) não declarado para nenhum dos quatro t
 
 - Existe: `docs/product/modulo-control-asistencia-ponto-colombia.md`; `docs/product/disclaimers-m39-asistencia-laboral-ui.md`; `docs/engineering/integracion-reloj-biometrico-asistencia.md`; `docs/product/anexo-biometria-colaborador-habeas.md`; `docs/programa/debates/debate-chro-m39-asistencia.md`; ADR-007 (`accepted`, frontmatter e corpo; pack `co-labor-2026-01`).
 - Existe na main (0106): rotas `/v1/attendance/time-entries`, tabela `time_entry` com RLS regra C, regras puras + 2 arquivos de teste, seed demo. Não existe: UI de marcação, motor de cálculo/recargos, export de novedades, conector MQTT de asistencia (`infra/mqtt/mosquitto.conf:2` existe, sem tópico de asistencia).
+- Neste PR (#551/#552/#553): migration 0126 com `attendance_policies`, `attendance_posts`, `attendance_shifts`, `attendance_exceptions`, `overtime_pre_approvals`; rotas `/v1/attendance/policy` (GET/PUT), `/v1/attendance/posts` (GET/POST), `/v1/attendance/shifts` (GET/POST) e `/v1/attendance/shifts/:id` (PATCH), `/v1/attendance/exceptions` (GET/POST) e `/v1/attendance/exceptions/:id/decision`, `/v1/attendance/overtime-pre-approvals` (GET/POST) e `/:id/decision`; contratos Zod em `packages/contracts/src/attendance.ts`; testes DB+HTTP sem mocks em `apps/api/src/modules/attendance/attendance-admin-http.test.ts`; seed atualizado (`seed/modules/attendance.ts`).
 - Em andamento, não mergeado: PR #510 (draft, branch `claude/m39-marcacion-ui`, "feat(web): M39 asistencia console in es-CO"). O recorte de tabela+endpoints do #514 mergeou como 0106.
 - Pareceres: não há parecer critic nem qa-spec de M39 em `docs/revisao/` (lacuna do item 9 do DoR).
 - Fixture/seed: `apps/api/src/db/seed/modules/attendance.ts` (registrado em `seed/index.ts`).

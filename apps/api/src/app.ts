@@ -112,6 +112,7 @@ import {
   handleListAnnouncementDeliveries,
   handleListAnnouncements,
   handleMarkAnnouncementRead,
+  handleUpdateContactPreference,
 } from "./modules/communications/handlers.ts";
 import {
   handleCountersignVendorBidOpening,
@@ -253,8 +254,21 @@ import {
   handleUpdateStaffAssignment,
 } from "./modules/workforce/handlers.ts";
 import {
+  handleCreateAttendanceException,
+  handleCreateAttendancePost,
+  handleCreateAttendanceShift,
+  handleCreateOvertimePreApproval,
   handleCreateTimeEntry,
+  handleDecideAttendanceException,
+  handleDecideOvertimePreApproval,
+  handleGetAttendancePolicy,
+  handleListAttendanceExceptions,
+  handleListAttendancePosts,
+  handleListAttendanceShifts,
+  handleListOvertimePreApprovals,
   handleListOwnTimeEntries,
+  handleUpdateAttendanceShift,
+  handleUpsertAttendancePolicy,
 } from "./modules/attendance/handlers.ts";
 import {
   handleListFiscalQueue,
@@ -626,6 +640,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/communications/announcements/:id/deliveries", async ({ request, params }) =>
       runInRequestTx(() => handleListAnnouncementDeliveries(request, params.id)),
     )
+    .put("/v1/communications/preferences/:channel", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateContactPreference(request, params.channel)),
+    )
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
     .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
@@ -914,11 +931,34 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
     .post("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleCreateTimeEntry(request)))
     .get("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleListOwnTimeEntries(request)))
+    .get("/v1/attendance/policy", async ({ request }) => runInRequestTx(() => handleGetAttendancePolicy(request)))
+    .put("/v1/attendance/policy", async ({ request }) => runInRequestTx(() => handleUpsertAttendancePolicy(request)))
+    .post("/v1/attendance/posts", async ({ request }) => runInRequestTx(() => handleCreateAttendancePost(request)))
+    .get("/v1/attendance/posts", async ({ request }) => runInRequestTx(() => handleListAttendancePosts(request)))
+    .post("/v1/attendance/shifts", async ({ request }) => runInRequestTx(() => handleCreateAttendanceShift(request)))
+    .get("/v1/attendance/shifts", async ({ request }) => runInRequestTx(() => handleListAttendanceShifts(request)))
+    .patch("/v1/attendance/shifts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateAttendanceShift(request, params.id)),
+    )
+    .post("/v1/attendance/exceptions", async ({ request }) => runInRequestTx(() => handleCreateAttendanceException(request)))
+    .get("/v1/attendance/exceptions", async ({ request }) => runInRequestTx(() => handleListAttendanceExceptions(request)))
+    .post("/v1/attendance/exceptions/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideAttendanceException(request, params.id)),
+    )
+    .post("/v1/attendance/overtime-pre-approvals", async ({ request }) =>
+      runInRequestTx(() => handleCreateOvertimePreApproval(request)),
+    )
+    .get("/v1/attendance/overtime-pre-approvals", async ({ request }) =>
+      runInRequestTx(() => handleListOvertimePreApprovals(request)),
+    )
+    .post("/v1/attendance/overtime-pre-approvals/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideOvertimePreApproval(request, params.id)),
+    )
     .get("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleListFiscalQueue(request)))
     .post("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleCreateFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request }) => runInRequestTx(() => handleBillFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request }) => runInRequestTx(() => handleFiscalQueueEvent(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request, params }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request, params }) => runInRequestTx(() => handleBillFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request, params }) => runInRequestTx(() => handleFiscalQueueEvent(request, params.itemId)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )

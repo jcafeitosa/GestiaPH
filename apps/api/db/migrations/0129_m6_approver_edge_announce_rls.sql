@@ -1,9 +1,7 @@
--- QA M6 F-08 (#565) + F-10 (#567). One queue turn (0126), two schema fixes.
+-- QA M6 F-08 (#565) + F-10 (#567). One queue turn (0129), two schema fixes.
 --
--- Snapshot note: 0126_snapshot.json is the full schema state. The 0125 snapshot lagged
--- schema.ts for the manual migrations 0123/0124 (parcel, visitor_log), so the regenerated
--- snapshot also records them; this SQL applies only the changes below, which a database
--- already at 0125 does not have. Do not re-run the parcel/visitor DDL here.
+-- Snapshot note: 0129_snapshot.json is the full schema state, regenerated from schema.ts with
+-- the prevId of the 0128 snapshot on the main. This SQL applies only the changes below.
 
 -- #565 (F-08), RN-6: a crisis records its approver in its own column, never in created_by.
 -- NOT VALID: old crisis rows (if any) are kept; every new or updated row is checked.

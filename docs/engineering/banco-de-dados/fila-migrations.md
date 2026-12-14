@@ -1,6 +1,6 @@
 ---
-journal_head: 0126
-proximo_slot: 0127
+journal_head: 0129
+proximo_slot: 0130
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -41,7 +41,10 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0123 | porte do #220 | M4 parcel persistence (custody nas colunas de `parcel`, `parcel_event` append-only) | **em turno** (regra C: policy `parcel_event_tenant_isolation` TO `gestiaph_app`; triggers `parcel_status_transition_guard` e `parcel_event_append_only` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`: INSERT em `parcel`/`parcel_event` e UPDATE só nas colunas de custody; snapshot encadeado no 0122) | — |
 | 0124 | porte do #219 | M3 portería (visits pré-autorizadas, `visit_events` append-only, `access_codes` de uso único, campos walk-in cifrados em `visitor_log`, `visitor_doc_key`) | **em turno** (regra C: 4 policies TO `gestiaph_app`; triggers `visit_events_immutable`/`visitor_log_guard` e função `visitor_log_purge_expired` fora do drizzle-kit, SQL hand-written; grants mínimos TO `gestiaph_app`; snapshot regenerado via drizzle-kit a partir de 0121) | slots 0122/0123 reservados aos portes anteriores na fila serial; `when` = max `when` da main (0121) + 300000 |
 | 0125 | #665 | M69 intranet: corrige a ordem de `intranet_event_agenda_idx` para `(coproperty_id, starts_at, id)` — ordem da query da agenda; 0102 criava com `status` no meio | **em turno** (`DROP INDEX` + `CREATE INDEX`; snapshot 0125 derivado do 0124 só com o índice ajustado) | — |
-| 0126 | #859 | M6 aprovação de crise (`announcement.approved_by` + check) e RLS de `edge_announce` (policy regra C `TO gestiaph_app`, FORCE) | **em turno** (regra C: 1 policy TO `gestiaph_app`; GUCs `app.edge_announce_code_hash`/`poll_token_hash` para o pareamento pré-tenant; snapshot 0126 regenerado do schema, encadeia no 0125 e registra o drift manual de 0123/0124 sem reaplicá-lo) | — |
+| 0126 | #857 (#559/#561/#563) | M6 comunicações: `notification_request`, `delivery_attempt`, `contact_preference` | **mergeado** (regra C: 3 policies TO `gestiaph_app`; snapshot 0126 regenerado do `schema.ts` da main, reparando o drift de `parcel`/`visitor_log` já aplicado nas 0123/0124; o SQL da 0126 traz só as tabelas M6) | — |
+| 0127 | #856 (#551/#552/#553) | M39 attendance: `attendance_policies`, `attendance_posts`, `attendance_shifts`, `attendance_exceptions`, `overtime_pre_approvals` | **mergeado** (renumerado de 0126 após o #857 mergear primeiro; regra C: 5 policies TO `gestiaph_app`; RLS ENABLE+FORCE; FK composta de tenant; grants SELECT/INSERT/UPDATE; snapshot regenerado do 0126 da main) | — |
+| 0128 | #531/#534 | M13 fila fiscal: tabela `fiscal_queue_item` (item persistido da fila `a_emitir`) | **em turno** neste PR (regra C: policy `fiscal_queue_item_tenant_isolation` TO `gestiaph_app`; FORCE RLS, grants mínimos e trigger `fiscal_queue_item_guard` hand-written; snapshot regenerado via drizzle-kit a partir do 0127 da main) | renumera no turno se outra migration mergear antes |
+| 0129 | #859 | M6 aprovação de crise (`announcement.approved_by` + check) e RLS de `edge_announce` (policy regra C `TO gestiaph_app`, FORCE) | **em turno** (renumerado de 0126 após #857/#856/#858; regra C: 1 policy TO `gestiaph_app`; GUCs `app.edge_announce_code_hash`/`poll_token_hash` para o pareamento pré-tenant; snapshot 0129 regenerado do schema com `prevId` do 0128 da main) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

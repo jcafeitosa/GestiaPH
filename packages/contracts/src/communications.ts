@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// M6 comunicaciones (PR 1). Shapes match apps/api/src/modules/communications/*.ts.
+// M6 comunicaciones. Shapes match apps/api/src/modules/communications/*.ts.
 
 export const announcementAudienceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("conjunto") }),
@@ -38,9 +38,9 @@ export const announcementCreateResponseSchema = z.object({ announcement: announc
 export const announcementListResponseSchema = z.object({ items: z.array(announcementRecordSchema) });
 
 /**
- * GET /v1/communications/announcements/:id/deliveries returns READ RECEIPTS (`reads`), not delivery
- * attempts: `delivery_attempt` (spec M6 §5) has no table yet, so no push/email delivery can be
- * reported, and an in-app read must never be read as proof that another channel delivered.
+ * GET /v1/communications/announcements/:id/deliveries returns in-app READ RECEIPTS (`reads`) next to
+ * per-channel DELIVERY ATTEMPTS (`attempts`, spec M6 §5 `delivery_attempt`). A read receipt is not
+ * proof that another channel delivered: each channel reports its own status.
  */
 export const announcementDeliverySchema = z.object({
   channel: z.literal("in-app"),
@@ -48,4 +48,51 @@ export const announcementDeliverySchema = z.object({
   read_at: z.string().datetime({ offset: true }),
 });
 
-export const announcementDeliveriesResponseSchema = z.object({ reads: z.array(announcementDeliverySchema) });
+/** Channels of a persisted delivery attempt (spec M6 §5). */
+export const deliveryChannelSchema = z.enum(["in-app", "push", "email", "whatsapp", "sms"]);
+
+/** Attempt lifecycle of ADR-020 item 8. */
+export const deliveryStatusSchema = z.enum(["queued", "sent", "delivered", "read", "failed", "dead"]);
+
+export const deliveryAttemptSchema = z.object({
+  channel: deliveryChannelSchema,
+  recipient_id: z.string(),
+  status: deliveryStatusSchema,
+  attempts: z.number().int().nonnegative(),
+  provider_ref: z.string().nullable(),
+  read_at: z.string().datetime({ offset: true }).nullable(),
+  created_at: z.string().datetime({ offset: true }),
+});
+
+export const announcementDeliveriesResponseSchema = z.object({
+  reads: z.array(announcementDeliverySchema),
+  attempts: z.array(deliveryAttemptSchema),
+});
+
+/**
+ * PUT /v1/communications/preferences/:channel: the caller manages their own preference.
+ * `consent` is the Habeas data consent (Ley 1581): opting in to WhatsApp without it answers
+ * 422 whatsapp_consent_required (RN-7).
+ */
+export const contactPreferenceChannelSchema = deliveryChannelSchema;
+
+export const contactPreferenceCategorySchema = z.enum(["operativa", "comercial"]);
+
+export const contactPreferenceUpdateBodySchema = z.object({
+  category: contactPreferenceCategorySchema,
+  opt_in: z.boolean(),
+  consent: z.boolean().optional(),
+});
+
+export const contactPreferenceRecordSchema = z.object({
+  person_id: z.string().uuid(),
+  coproperty_id: z.string().uuid(),
+  country_code: z.string().length(2),
+  channel: contactPreferenceChannelSchema,
+  category: contactPreferenceCategorySchema,
+  opt_in_at: z.string().datetime({ offset: true }).nullable(),
+  opt_out_at: z.string().datetime({ offset: true }).nullable(),
+  source: z.string(),
+});
+
+export const contactPreferenceResponseSchema = z.object({ preference: contactPreferenceRecordSchema });
