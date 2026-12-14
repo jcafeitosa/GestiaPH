@@ -1250,6 +1250,18 @@ export function changeWorkTaskStatus(
     // while both write a history event with the same from_assignee.
     const currentAssigneeGuard =
       current.assigneeUserId === null ? isNull(workTask.assigneeUserId) : eq(workTask.assigneeUserId, current.assigneeUserId);
+    // Same guard for the schedule triple when this PATCH changes it (#867 review): two concurrent
+    // schedule-only PATCHes share status and assignee, so without it both pass, the second silently
+    // overwrites the first schedule and both write a history event. A PATCH that does not touch the
+    // schedule is not guarded by it: its UPDATE leaves the stored triple alone and the sync below
+    // mirrors the row as returned, including a schedule a concurrent PATCH just set.
+    const currentScheduleGuards = scheduleChanged
+      ? [
+          current.areaId === null ? isNull(workTask.areaId) : eq(workTask.areaId, current.areaId),
+          current.startsAt === null ? isNull(workTask.startsAt) : eq(workTask.startsAt, current.startsAt),
+          current.endsAt === null ? isNull(workTask.endsAt) : eq(workTask.endsAt, current.endsAt),
+        ]
+      : [];
     const [row] = await tx
       .update(workTask)
       .set(set)
@@ -1259,6 +1271,7 @@ export function changeWorkTaskStatus(
           eq(workTask.id, taskId),
           eq(workTask.status, from),
           currentAssigneeGuard,
+          ...currentScheduleGuards,
           assigneeFilter,
         ),
       )

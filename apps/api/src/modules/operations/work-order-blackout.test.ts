@@ -252,4 +252,32 @@ describe.skipIf(!DB_TESTS)("#867 work orders mirror blackouts and block reservat
     });
     expect(await workOrderRows("area-bbq")).toHaveLength(1);
   });
+
+  test("two concurrent schedule-only changes: one wins, the other conflicts and mirrors nothing extra", async () => {
+    const task = await openOrder();
+    const started = await changeWorkTaskStatus(ctxA, task.id, { status: "in_progress" }, "any");
+    expect(started.ok).toBe(true);
+    const w1 = windowAt(6, 2);
+    const w2 = windowAt(8, 2);
+    const results = await Promise.all([
+      changeWorkTaskStatus(
+        ctxA,
+        task.id,
+        { status: "in_progress", areaId: "area-bbq", startsAt: w1.startsAt, endsAt: w1.endsAt },
+        "any",
+      ),
+      changeWorkTaskStatus(
+        ctxA,
+        task.id,
+        { status: "in_progress", areaId: "area-salon", startsAt: w2.startsAt, endsAt: w2.endsAt },
+        "any",
+      ),
+    ]);
+    expect(results.map((r) => r.ok).sort()).toEqual([false, true]);
+    expect(results.find((r) => !r.ok)).toMatchObject({ ok: false, code: "conflict" });
+    const winnerArea = results[0]?.ok ? "area-bbq" : "area-salon";
+    const loserArea = winnerArea === "area-bbq" ? "area-salon" : "area-bbq";
+    expect(await workOrderRows(winnerArea)).toHaveLength(1);
+    expect(await workOrderRows(loserArea)).toEqual([]);
+  });
 });
