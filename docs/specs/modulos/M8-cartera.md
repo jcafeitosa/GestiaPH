@@ -112,7 +112,7 @@ Nenhuma rota de cartera existe (`apps/api/src/app.ts`). `packages/contracts/src/
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/billing/my-account` | residente | `as_of?` | `{ units: [{ unit_id, as_of, balance_minor, aging_status, interest_status, charges[], allocations[] }] }` | 403 sem unidade; 401 sem sessão |
+| GET | `/v1/billing/my-account` | residente | `as_of?` | `{ units: [{ unit_id, as_of, balance_minor, aging_status, interest_status, charges[], allocations[] }] }` | 200 com lista vazia sem unidade; 401 sem sessão |
 | GET | `/v1/billing/units/:unitId/statement` | residente (própria), admin, contador, consejo | `as_of?` | `{ unit_id, as_of, balance_minor, aging_status, interest_status, charges[], allocations[] }` | 403 unidad ajena; 404 unidad |
 | GET | `/v1/billing/coproperties/:id/aging` | admin, contador, consejo, administradora | `as_of` (date) | lista por unidad con `aging_status`, `balance_minor`, `days_overdue` | 403 |
 | POST | `/v1/billing/charges` | admin | `unit_id`, `period`, `concept`, `amount_minor`, `due_date` | 201 `charge` | 409 cargo duplicado; 422 monto ≤ 0 |
@@ -161,7 +161,7 @@ Jurisdição aplicável: `CO`, implementação atual. Expansão para América La
 ## 9. Estado real no repo (evidência)
 
 - Domínio puro em `apps/api/src/modules/cartera/domain/` (aging, alocação, mora com usura, dunning) com testes.
-- Persistência base (#293): `billing_charge`, `payment_settlement` e `payment_allocation` em `apps/api/src/db/schema.ts` (migration 0127), RLS por `coproperty_id`.
+- Persistência base (#293): `billing_charge`, `payment_settlement` e `payment_allocation` em `apps/api/src/db/schema.ts` (migration da frente dinheiro, slot pendente de renumeração no merge: `docs/engineering/banco-de-dados/fila-migrations.md`), RLS por `coproperty_id`.
 - Liquidação Wompi: `apps/api/src/payments/settlement.ts` consome o evento assinado (referência embute a copropriedade), aplica a transação uma única vez (`wompi_transaction_id` único) e emite `finance.payment.confirmed.v1` no event store.
 - Rotas: `GET /v1/billing/my-account` e `GET /v1/billing/units/:unitId/statement` (`apps/api/src/modules/cartera/handlers.ts`); `POST /v1/webhooks/wompi` segue em `apps/api/src/app.ts`.
 - Mora (#298): `apps/api/src/modules/cartera/domain/late-interest.ts` lê `jurisdiction_rule` `interest.late` e nunca excede a usura; `apps/api/src/modules/cartera/service.ts` carrega a regra.

@@ -74,14 +74,37 @@ describe.skipIf(!DB_TESTS)("M8 account statement (Postgres)", () => {
 
   test("a country without a rule shows zero interest and says why", async () => {
     const other = crypto.randomUUID();
+    const otherUnit = crypto.randomUUID();
     await ownerInsertCoproperties([
       { id: other, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "No rule", countryCode: "YY" },
     ]);
+    await ownerTx(other, async (tx) => {
+      await tx.insert(units).values({
+        id: otherUnit,
+        copropertyId: other,
+        countryCode: "YY",
+        unitCode: "Y-101",
+        unitType: "apartamento",
+        kindCode: "apartamento",
+      }).onConflictDoNothing();
+      await tx.insert(billingCharges).values({
+        copropertyId: other,
+        countryCode: "YY",
+        unitId: otherUnit,
+        period: "2026-01-01",
+        concept: "Cuota sin regla",
+        amountMinor: 10_000_000n,
+        fundKind: "operativo",
+        dueDate: "2026-01-10",
+        createdBy: DEV_USER_ALPHA,
+      });
+    });
     const otherScope: TenantScope = { ...scope, copropertyId: other };
-    const statement = await withTenantContext(otherScope, (tx) => statementOfUnit(tx, other, unitId, "2026-02-15"));
-    // The unit's charges belong to CO, so tenant YY sees none; the rule lookup is for YY (none).
+    const statement = await withTenantContext(otherScope, (tx) => statementOfUnit(tx, other, otherUnit, "2026-02-15"));
+    // A real overdue charge in a country with no rule: zero interest and the reason, never a default rate.
     expect(statement.interest_status).toBe("sin_regla_certificada");
-    expect(statement.charges).toEqual([]);
-    expect(statement.balance_minor).toBe("0");
+    expect(statement.charges.map((charge) => charge.concept)).toEqual(["Cuota sin regla"]);
+    expect(statement.charges[0]?.accrued_interest_minor).toBe("0");
+    expect(statement.balance_minor).toBe("10000000");
   });
 });

@@ -4,7 +4,7 @@
  * decimal string in JSON, never a float.
  */
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { billingCharges, coproperties, paymentAllocations, persons, unitMemberships } from "../../db/schema.ts";
+import { billingCharges, coproperties, paymentAllocations, persons, unitMemberships, units } from "../../db/schema.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { Role, FISCAL_OVERSIGHT_ROLES, hasAnyRole, hasCouncilShellAccess } from "../../auth/roles.ts";
@@ -204,10 +204,18 @@ export async function handleUnitStatement(request: Request, unitId: string): Pro
   const result = await withTenantContext(ctx, async (tx) => {
     if (!staffCanRead(ctx.roles)) {
       const mine = await unitsOfUser(tx, ctx.userId);
-      if (!mine.includes(unitId)) return null;
+      // 403 before any existence check: a resident must not learn whether a foreign unit exists.
+      if (!mine.includes(unitId)) return "forbidden" as const;
     }
+    const [unit] = await tx
+      .select({ id: units.id })
+      .from(units)
+      .where(and(eq(units.id, unitId), eq(units.copropertyId, ctx.copropertyId)))
+      .limit(1);
+    if (!unit) return "not_found" as const;
     return statementOfUnit(tx, ctx.copropertyId, unitId, asOf);
   });
-  if (result === null) return errorResponse("forbiddenRole");
+  if (result === "forbidden") return errorResponse("forbiddenRole");
+  if (result === "not_found") return errorResponse("unitNotFound");
   return Response.json(result);
 }
