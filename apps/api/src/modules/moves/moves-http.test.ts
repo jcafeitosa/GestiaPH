@@ -185,6 +185,8 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     // The dev coproperty is created here when no other suite has created it (idempotent, same as directorio).
     await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M18 dev fixtures" });
     await ownerInsertCoproperties({ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "M18 dev fixture A", countryCode: "CO" });
+    // The cross-tenant test below inserts into B: create it here too instead of relying on an earlier suite (full-suite order).
+    await ownerInsertCoproperties({ id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "M18 dev fixture B", countryCode: "CO" });
     const inserted = await db
       .insert(user)
       .values({ id: DEV_USER_ZETA, name: `zeta-${tag}`, email: `zeta-${tag}@test.local`, emailVerified: true, createdAt: new Date(), updatedAt: new Date() })

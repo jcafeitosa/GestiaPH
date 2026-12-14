@@ -3,6 +3,9 @@
   "missingSchema": [],
   "missingTest": [
     "GET /v1/documents/folders",
+    "POST /v1/convivencia/cases/:id/appeal",
+    "POST /v1/convivencia/cases/:id/appeal/resolve",
+    "POST /v1/convivencia/cases/:id/close",
     "POST /v1/documents/assets/:id/return-draft"
   ]
 }

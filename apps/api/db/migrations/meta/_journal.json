@@ -610,6 +610,13 @@
       "when": 1798005700000,
       "tag": "0119_pqrs_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798005800000,
+      "tag": "0120_convivencia_persistence",
+      "breakpoints": true
     }
   ]
 }

@@ -4916,6 +4916,3785 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/convivencia/cases": {
+      "post": {
+        "operationId": "postV1ConvivenciaCases",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "affected_unit_id": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "appeal_business_days": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "descargos_business_days": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "origin": {
+                    "enum": [
+                      "pqrs",
+                      "porteria",
+                      "incidente",
+                      "manual",
+                      "reserva"
+                    ],
+                    "type": "string"
+                  },
+                  "origin_ref": {
+                    "type": "string"
+                  },
+                  "type_code": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "affected_unit_id",
+                  "origin",
+                  "type_code",
+                  "descargos_business_days",
+                  "appeal_business_days"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "appeal": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "filedAt": {
+                                  "type": "string"
+                                },
+                                "resolution": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "confirm",
+                                        "revoke"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "filedAt",
+                                "resolution"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "committee": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actId": {
+                                  "type": "string"
+                                },
+                                "recommendation": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "recordedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "actId",
+                                "recordedAt",
+                                "recommendation"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decision": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amountMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "appealDeadline": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asambleaActaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "decidedAt": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "monthlyDuesMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "decidedAt",
+                                "appealDeadline",
+                                "asambleaActaId",
+                                "amountMinor",
+                                "monthlyDuesMinor"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "descargos": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "attachmentRefs": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "submittedAt": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "submittedAt",
+                              "text",
+                              "attachmentRefs"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "deliveredAt": {
+                                  "type": "string"
+                                },
+                                "descargosDeadline": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "deliveredAt",
+                                "descargosDeadline"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openedAt": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "enum": [
+                            "pqrs",
+                            "porteria",
+                            "incidente",
+                            "manual",
+                            "reserva"
+                          ],
+                          "type": "string"
+                        },
+                        "originRef": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "sanctioned",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "terms": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "appealBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "descargosBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "descargosBusinessDays",
+                            "appealBusinessDays"
+                          ],
+                          "type": "object"
+                        },
+                        "typeCode": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "outcome",
+                        "version",
+                        "origin",
+                        "originRef",
+                        "typeCode",
+                        "affectedUnitId",
+                        "openedAt",
+                        "terms",
+                        "notice",
+                        "descargos",
+                        "committee",
+                        "decision",
+                        "appeal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Open a convivencia case (admin_ph)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}": {
+      "get": {
+        "operationId": "getV1ConvivenciaCasesById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "appeal": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "filedAt": {
+                                  "type": "string"
+                                },
+                                "resolution": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "confirm",
+                                        "revoke"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "filedAt",
+                                "resolution"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "committee": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actId": {
+                                  "type": "string"
+                                },
+                                "recommendation": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "recordedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "actId",
+                                "recordedAt",
+                                "recommendation"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decision": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amountMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "appealDeadline": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asambleaActaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "decidedAt": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "monthlyDuesMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "decidedAt",
+                                "appealDeadline",
+                                "asambleaActaId",
+                                "amountMinor",
+                                "monthlyDuesMinor"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "descargos": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "attachmentRefs": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "submittedAt": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "submittedAt",
+                              "text",
+                              "attachmentRefs"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "deliveredAt": {
+                                  "type": "string"
+                                },
+                                "descargosDeadline": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "deliveredAt",
+                                "descargosDeadline"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openedAt": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "enum": [
+                            "pqrs",
+                            "porteria",
+                            "incidente",
+                            "manual",
+                            "reserva"
+                          ],
+                          "type": "string"
+                        },
+                        "originRef": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "sanctioned",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "terms": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "appealBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "descargosBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "descargosBusinessDays",
+                            "appealBusinessDays"
+                          ],
+                          "type": "object"
+                        },
+                        "typeCode": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "outcome",
+                        "version",
+                        "origin",
+                        "originRef",
+                        "typeCode",
+                        "affectedUnitId",
+                        "openedAt",
+                        "terms",
+                        "notice",
+                        "descargos",
+                        "committee",
+                        "decision",
+                        "appeal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read a convivencia case (office roles)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "miembro_comite_convivencia",
+          "presidente_comite_convivencia",
+          "presidente_consejo",
+          "consejero"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/appeal": {
+      "post": {
+        "operationId": "postV1ConvivenciaCasesByIdAppeal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "grounds": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "grounds"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "version"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "File an appeal as the affected resident of the unit",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/appeal/resolve": {
+      "post": {
+        "operationId": "postV1ConvivenciaCasesByIdAppealResolve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "motivation": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "result": {
+                    "enum": [
+                      "confirm",
+                      "revoke"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "result",
+                  "motivation"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "appeal": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "filedAt": {
+                                  "type": "string"
+                                },
+                                "resolution": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "confirm",
+                                        "revoke"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "filedAt",
+                                "resolution"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "committee": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actId": {
+                                  "type": "string"
+                                },
+                                "recommendation": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "recordedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "actId",
+                                "recordedAt",
+                                "recommendation"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decision": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amountMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "appealDeadline": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asambleaActaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "decidedAt": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "monthlyDuesMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "decidedAt",
+                                "appealDeadline",
+                                "asambleaActaId",
+                                "amountMinor",
+                                "monthlyDuesMinor"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "descargos": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "attachmentRefs": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "submittedAt": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "submittedAt",
+                              "text",
+                              "attachmentRefs"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "deliveredAt": {
+                                  "type": "string"
+                                },
+                                "descargosDeadline": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "deliveredAt",
+                                "descargosDeadline"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openedAt": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "enum": [
+                            "pqrs",
+                            "porteria",
+                            "incidente",
+                            "manual",
+                            "reserva"
+                          ],
+                          "type": "string"
+                        },
+                        "originRef": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "sanctioned",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "terms": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "appealBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "descargosBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "descargosBusinessDays",
+                            "appealBusinessDays"
+                          ],
+                          "type": "object"
+                        },
+                        "typeCode": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "outcome",
+                        "version",
+                        "origin",
+                        "originRef",
+                        "typeCode",
+                        "affectedUnitId",
+                        "openedAt",
+                        "terms",
+                        "notice",
+                        "descargos",
+                        "committee",
+                        "decision",
+                        "appeal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Resolve an appeal, confirming or revoking the decision (council)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "presidente_consejo",
+          "consejero"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/close": {
+      "post": {
+        "operationId": "postV1ConvivenciaCasesByIdClose",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "appeal": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "filedAt": {
+                                  "type": "string"
+                                },
+                                "resolution": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "confirm",
+                                        "revoke"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "filedAt",
+                                "resolution"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "committee": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actId": {
+                                  "type": "string"
+                                },
+                                "recommendation": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "recordedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "actId",
+                                "recordedAt",
+                                "recommendation"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decision": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amountMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "appealDeadline": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asambleaActaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "decidedAt": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "monthlyDuesMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "decidedAt",
+                                "appealDeadline",
+                                "asambleaActaId",
+                                "amountMinor",
+                                "monthlyDuesMinor"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "descargos": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "attachmentRefs": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "submittedAt": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "submittedAt",
+                              "text",
+                              "attachmentRefs"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "deliveredAt": {
+                                  "type": "string"
+                                },
+                                "descargosDeadline": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "deliveredAt",
+                                "descargosDeadline"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openedAt": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "enum": [
+                            "pqrs",
+                            "porteria",
+                            "incidente",
+                            "manual",
+                            "reserva"
+                          ],
+                          "type": "string"
+                        },
+                        "originRef": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "sanctioned",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "terms": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "appealBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "descargosBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "descargosBusinessDays",
+                            "appealBusinessDays"
+                          ],
+                          "type": "object"
+                        },
+                        "typeCode": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "outcome",
+                        "version",
+                        "origin",
+                        "originRef",
+                        "typeCode",
+                        "affectedUnitId",
+                        "openedAt",
+                        "terms",
+                        "notice",
+                        "descargos",
+                        "committee",
+                        "decision",
+                        "appeal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Close a convivencia case (admin_ph)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/committee": {
+      "post": {
+        "operationId": "postV1ConvivenciaCasesByIdCommittee",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "act_id": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "recommendation": {
+                    "enum": [
+                      "amonestacion",
+                      "restriccion",
+                      "multa",
+                      "archive"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "act_id",
+                  "recommendation"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "appeal": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "filedAt": {
+                                  "type": "string"
+                                },
+                                "resolution": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "confirm",
+                                        "revoke"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "filedAt",
+                                "resolution"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "committee": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actId": {
+                                  "type": "string"
+                                },
+                                "recommendation": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "recordedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "actId",
+                                "recordedAt",
+                                "recommendation"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decision": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amountMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "appealDeadline": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asambleaActaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "decidedAt": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "monthlyDuesMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "decidedAt",
+                                "appealDeadline",
+                                "asambleaActaId",
+                                "amountMinor",
+                                "monthlyDuesMinor"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "descargos": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "attachmentRefs": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "submittedAt": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "submittedAt",
+                              "text",
+                              "attachmentRefs"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "deliveredAt": {
+                                  "type": "string"
+                                },
+                                "descargosDeadline": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "deliveredAt",
+                                "descargosDeadline"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openedAt": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "enum": [
+                            "pqrs",
+                            "porteria",
+                            "incidente",
+                            "manual",
+                            "reserva"
+                          ],
+                          "type": "string"
+                        },
+                        "originRef": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "sanctioned",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "terms": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "appealBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "descargosBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "descargosBusinessDays",
+                            "appealBusinessDays"
+                          ],
+                          "type": "object"
+                        },
+                        "typeCode": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "outcome",
+                        "version",
+                        "origin",
+                        "originRef",
+                        "typeCode",
+                        "affectedUnitId",
+                        "openedAt",
+                        "terms",
+                        "notice",
+                        "descargos",
+                        "committee",
+                        "decision",
+                        "appeal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Record the committee act and recommendation (convivencia committee)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "miembro_comite_convivencia",
+          "presidente_comite_convivencia"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/decision": {
+      "post": {
+        "operationId": "postV1ConvivenciaCasesByIdDecision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "amount_minor": {
+                    "anyOf": [
+                      {
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      {
+                        "pattern": "^[1-9][0-9]{0,30}$",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "asamblea_acta_id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "amonestacion",
+                      "restriccion",
+                      "multa",
+                      "archive"
+                    ],
+                    "type": "string"
+                  },
+                  "monthly_dues_minor": {
+                    "anyOf": [
+                      {
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      {
+                        "pattern": "^[1-9][0-9]{0,30}$",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "motivation": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "notice_delivered_at": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "motivation",
+                  "notice_delivered_at"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "appeal": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "filedAt": {
+                                  "type": "string"
+                                },
+                                "resolution": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "confirm",
+                                        "revoke"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "filedAt",
+                                "resolution"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "committee": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actId": {
+                                  "type": "string"
+                                },
+                                "recommendation": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "recordedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "actId",
+                                "recordedAt",
+                                "recommendation"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decision": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amountMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "appealDeadline": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asambleaActaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "decidedAt": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "monthlyDuesMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "decidedAt",
+                                "appealDeadline",
+                                "asambleaActaId",
+                                "amountMinor",
+                                "monthlyDuesMinor"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "descargos": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "attachmentRefs": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "submittedAt": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "submittedAt",
+                              "text",
+                              "attachmentRefs"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "deliveredAt": {
+                                  "type": "string"
+                                },
+                                "descargosDeadline": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "deliveredAt",
+                                "descargosDeadline"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openedAt": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "enum": [
+                            "pqrs",
+                            "porteria",
+                            "incidente",
+                            "manual",
+                            "reserva"
+                          ],
+                          "type": "string"
+                        },
+                        "originRef": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "sanctioned",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "terms": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "appealBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "descargosBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "descargosBusinessDays",
+                            "appealBusinessDays"
+                          ],
+                          "type": "object"
+                        },
+                        "typeCode": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "outcome",
+                        "version",
+                        "origin",
+                        "originRef",
+                        "typeCode",
+                        "affectedUnitId",
+                        "openedAt",
+                        "terms",
+                        "notice",
+                        "descargos",
+                        "committee",
+                        "decision",
+                        "appeal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Decide a convivencia case through the due-process gate (council)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "presidente_consejo",
+          "consejero"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/descargos": {
+      "post": {
+        "operationId": "postV1ConvivenciaCasesByIdDescargos",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "attachment_refs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "version"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Submit descargos as the affected resident of the unit",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "residente",
+          "copropietario"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/events": {
+      "get": {
+        "operationId": "getV1ConvivenciaCasesByIdEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "action": {
+                            "enum": [
+                              "open",
+                              "notify",
+                              "submit_descargos",
+                              "record_committee",
+                              "decide",
+                              "appeal",
+                              "resolve_appeal",
+                              "close"
+                            ],
+                            "type": "string"
+                          },
+                          "actorRole": {
+                            "enum": [
+                              "admin_ph",
+                              "comite_miembro",
+                              "comite_presidente",
+                              "consejo",
+                              "afectado",
+                              "porteria"
+                            ],
+                            "type": "string"
+                          },
+                          "fromStatus": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "reported",
+                                  "notified",
+                                  "committee_review",
+                                  "decided",
+                                  "appealed",
+                                  "closed"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "occurredAt": {
+                            "type": "string"
+                          },
+                          "seq": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "toStatus": {
+                            "enum": [
+                              "reported",
+                              "notified",
+                              "committee_review",
+                              "decided",
+                              "appealed",
+                              "closed"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "seq",
+                          "action",
+                          "fromStatus",
+                          "toStatus",
+                          "actorRole",
+                          "occurredAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List the audit events of a convivencia case (office roles)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "miembro_comite_convivencia",
+          "presidente_comite_convivencia",
+          "presidente_consejo",
+          "consejero"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/fine-proposal": {
+      "get": {
+        "operationId": "getV1ConvivenciaCasesByIdFine-proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "proposal": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "amountMinor": {
+                          "type": "string"
+                        },
+                        "approvalActaId": {
+                          "type": "string"
+                        },
+                        "caseId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "countryCode": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "target": {
+                          "const": "M8",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "caseId",
+                        "affectedUnitId",
+                        "countryCode",
+                        "amountMinor",
+                        "currency",
+                        "approvalActaId",
+                        "target"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "proposal"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Propose the M8 fine charge of a closed sanctioned case (admin or council)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "presidente_consejo",
+          "consejero"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/convivencia/cases/{id}/notify": {
+      "post": {
+        "operationId": "postV1ConvivenciaCasesByIdNotify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "delivered_at": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "facts": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "norm": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "recipient_unit_id": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "recipient_unit_id",
+                  "facts",
+                  "norm",
+                  "delivered_at"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "affectedUnitId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "appeal": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "filedAt": {
+                                  "type": "string"
+                                },
+                                "resolution": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "confirm",
+                                        "revoke"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "filedAt",
+                                "resolution"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "committee": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actId": {
+                                  "type": "string"
+                                },
+                                "recommendation": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "recordedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "actId",
+                                "recordedAt",
+                                "recommendation"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decision": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amountMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "appealDeadline": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asambleaActaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "decidedAt": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "amonestacion",
+                                    "restriccion",
+                                    "multa",
+                                    "archive"
+                                  ],
+                                  "type": "string"
+                                },
+                                "monthlyDuesMinor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "decidedAt",
+                                "appealDeadline",
+                                "asambleaActaId",
+                                "amountMinor",
+                                "monthlyDuesMinor"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "descargos": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "attachmentRefs": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "submittedAt": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "submittedAt",
+                              "text",
+                              "attachmentRefs"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "deliveredAt": {
+                                  "type": "string"
+                                },
+                                "descargosDeadline": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "deliveredAt",
+                                "descargosDeadline"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openedAt": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "enum": [
+                            "pqrs",
+                            "porteria",
+                            "incidente",
+                            "manual",
+                            "reserva"
+                          ],
+                          "type": "string"
+                        },
+                        "originRef": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "sanctioned",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "reported",
+                            "notified",
+                            "committee_review",
+                            "decided",
+                            "appealed",
+                            "closed"
+                          ],
+                          "type": "string"
+                        },
+                        "terms": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "appealBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "descargosBusinessDays": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "descargosBusinessDays",
+                            "appealBusinessDays"
+                          ],
+                          "type": "object"
+                        },
+                        "typeCode": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "outcome",
+                        "version",
+                        "origin",
+                        "originRef",
+                        "typeCode",
+                        "affectedUnitId",
+                        "openedAt",
+                        "terms",
+                        "notice",
+                        "descargos",
+                        "committee",
+                        "decision",
+                        "appeal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "case"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Notify the affected unit and open the descargos period (admin_ph)",
+        "tags": [
+          "convivencia"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/coproperties/{coproperty_id}/vendors": {
       "get": {
         "operationId": "getV1CopropertiesByCoproperty_idVendors",
@@ -53225,6 +57004,9 @@
     {
       "description": "Listing and publishing coproperty announcements.",
       "name": "communications"
+    },
+    {
+      "name": "convivencia"
     },
     {
       "description": "Council dashboard summary.",

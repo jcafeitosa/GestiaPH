@@ -516,6 +516,110 @@ const driveLinkRefusedSchema = z.object({
 
 /** Reader of the document access log. */
 const DOCUMENT_LOG_ROLES = [Role.DIRECTOR, Role.REVISOR_FISCAL] as const;
+/** M25 convivencia (convivencia-handlers.ts): committee roles are string ids outside Role (see the handlers). */
+const CONVIVENCIA_COMITE_ROLES = ["miembro_comite_convivencia", "presidente_comite_convivencia"] as const;
+const CONVIVENCIA_CONSEJO_ROLES = [Role.PRESIDENTE_CONSEJO, Role.CONSEJERO] as const;
+const convivenciaStatusSchema = z.enum(["reported", "notified", "committee_review", "decided", "appealed", "closed"]);
+const convivenciaRecommendationSchema = z.enum(["amonestacion", "restriccion", "multa", "archive"]);
+const convivenciaOriginSchema = z.enum(["pqrs", "porteria", "incidente", "manual", "reserva"]);
+const convivenciaCaseViewSchema = z.object({
+  id: z.string().uuid(),
+  status: convivenciaStatusSchema,
+  outcome: z.enum(["sanctioned", "archived"]).nullable(),
+  version: z.number().int(),
+  origin: convivenciaOriginSchema,
+  originRef: z.string().nullable(),
+  typeCode: z.string(),
+  affectedUnitId: z.string().uuid(),
+  openedAt: z.string(),
+  terms: z.object({
+    descargosBusinessDays: z.number().int(),
+    appealBusinessDays: z.number().int(),
+  }),
+  notice: z.object({ deliveredAt: z.string(), descargosDeadline: z.string() }).nullable(),
+  descargos: z.array(
+    z.object({ submittedAt: z.string(), text: z.string(), attachmentRefs: z.array(z.string()) }),
+  ),
+  committee: z
+    .object({ actId: z.string(), recordedAt: z.string(), recommendation: convivenciaRecommendationSchema })
+    .nullable(),
+  decision: z
+    .object({
+      kind: convivenciaRecommendationSchema,
+      decidedAt: z.string(),
+      appealDeadline: z.string().nullable(),
+      asambleaActaId: z.string().nullable(),
+      amountMinor: z.string().nullable(),
+      monthlyDuesMinor: z.string().nullable(),
+    })
+    .nullable(),
+  appeal: z
+    .object({ filedAt: z.string(), resolution: z.enum(["confirm", "revoke"]).nullable() })
+    .nullable(),
+});
+const convivenciaCaseResponseSchema = z.object({ case: convivenciaCaseViewSchema });
+const convivenciaPartyResponseSchema = z.object({
+  case: z.object({ id: z.string().uuid(), status: convivenciaStatusSchema, version: z.number().int() }),
+});
+const convivenciaEventsResponseSchema = z.object({
+  items: z.array(
+    z.object({
+      seq: z.number().int(),
+      action: z.enum(["open", "notify", "submit_descargos", "record_committee", "decide", "appeal", "resolve_appeal", "close"]),
+      fromStatus: convivenciaStatusSchema.nullable(),
+      toStatus: convivenciaStatusSchema,
+      actorRole: z.enum(["admin_ph", "comite_miembro", "comite_presidente", "consejo", "afectado", "porteria"]),
+      occurredAt: z.string(),
+    }),
+  ),
+});
+const convivenciaFineProposalResponseSchema = z.object({
+  proposal: z.object({
+    caseId: z.string().uuid(),
+    affectedUnitId: z.string().uuid(),
+    countryCode: z.string(),
+    amountMinor: z.string(),
+    currency: z.string(),
+    approvalActaId: z.string(),
+    target: z.literal("M8"),
+  }),
+});
+const convivenciaMinorSchema = z.union([z.number().int().positive(), z.string().regex(/^[1-9][0-9]{0,30}$/)]);
+const convivenciaOpenBodySchema = z.object({
+  affected_unit_id: z.string().uuid(),
+  origin: convivenciaOriginSchema,
+  origin_ref: z.string().optional(),
+  type_code: z.string().min(1),
+  descargos_business_days: z.number().int().positive(),
+  appeal_business_days: z.number().int().positive(),
+});
+const convivenciaNotifyBodySchema = z.object({
+  recipient_unit_id: z.string().uuid(),
+  facts: z.string().min(1),
+  norm: z.string().min(1),
+  delivered_at: z.string().min(1),
+});
+const convivenciaDescargosBodySchema = z.object({
+  text: z.string().min(1),
+  attachment_refs: z.array(z.string()).optional(),
+});
+const convivenciaCommitteeBodySchema = z.object({
+  act_id: z.string().min(1),
+  recommendation: convivenciaRecommendationSchema,
+});
+const convivenciaDecisionBodySchema = z.object({
+  kind: convivenciaRecommendationSchema,
+  motivation: z.string().min(1),
+  notice_delivered_at: z.string().min(1),
+  amount_minor: convivenciaMinorSchema.optional(),
+  monthly_dues_minor: convivenciaMinorSchema.optional(),
+  asamblea_acta_id: z.string().optional(),
+});
+const convivenciaAppealBodySchema = z.object({ grounds: z.string().min(1) });
+const convivenciaAppealResolveBodySchema = z.object({
+  result: z.enum(["confirm", "revoke"]),
+  motivation: z.string().min(1),
+});
 
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   // Root and docs
@@ -1141,6 +1245,92 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
     noBody: true,
     response: reservationActionResponseSchema,
+  },
+  "POST /v1/convivencia/cases": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Open a convivencia case (admin_ph)",
+    roles: [Role.ADMIN_PH],
+    body: convivenciaOpenBodySchema,
+    response: convivenciaCaseResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/convivencia/cases/:id": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Read a convivencia case (office roles)",
+    roles: [Role.ADMIN_PH, ...CONVIVENCIA_COMITE_ROLES, ...CONVIVENCIA_CONSEJO_ROLES],
+    response: convivenciaCaseResponseSchema,
+  },
+  "GET /v1/convivencia/cases/:id/events": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "List the audit events of a convivencia case (office roles)",
+    roles: [Role.ADMIN_PH, ...CONVIVENCIA_COMITE_ROLES, ...CONVIVENCIA_CONSEJO_ROLES],
+    response: convivenciaEventsResponseSchema,
+  },
+  "GET /v1/convivencia/cases/:id/fine-proposal": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Propose the M8 fine charge of a closed sanctioned case (admin or council)",
+    roles: [Role.ADMIN_PH, ...CONVIVENCIA_CONSEJO_ROLES],
+    response: convivenciaFineProposalResponseSchema,
+  },
+  "POST /v1/convivencia/cases/:id/notify": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Notify the affected unit and open the descargos period (admin_ph)",
+    roles: [Role.ADMIN_PH],
+    body: convivenciaNotifyBodySchema,
+    response: convivenciaCaseResponseSchema,
+  },
+  "POST /v1/convivencia/cases/:id/descargos": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Submit descargos as the affected resident of the unit",
+    roles: [...RESIDENT_ROLES],
+    body: convivenciaDescargosBodySchema,
+    response: convivenciaPartyResponseSchema,
+  },
+  "POST /v1/convivencia/cases/:id/committee": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Record the committee act and recommendation (convivencia committee)",
+    roles: [...CONVIVENCIA_COMITE_ROLES],
+    body: convivenciaCommitteeBodySchema,
+    response: convivenciaCaseResponseSchema,
+  },
+  "POST /v1/convivencia/cases/:id/decision": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Decide a convivencia case through the due-process gate (council)",
+    roles: [...CONVIVENCIA_CONSEJO_ROLES],
+    body: convivenciaDecisionBodySchema,
+    response: convivenciaCaseResponseSchema,
+  },
+  "POST /v1/convivencia/cases/:id/appeal": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "File an appeal as the affected resident of the unit",
+    roles: [...RESIDENT_ROLES],
+    body: convivenciaAppealBodySchema,
+    response: convivenciaPartyResponseSchema,
+  },
+  "POST /v1/convivencia/cases/:id/appeal/resolve": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Resolve an appeal, confirming or revoking the decision (council)",
+    roles: [...CONVIVENCIA_CONSEJO_ROLES],
+    body: convivenciaAppealResolveBodySchema,
+    response: convivenciaCaseResponseSchema,
+  },
+  "POST /v1/convivencia/cases/:id/close": {
+    access: "tenant",
+    tag: "convivencia",
+    summary: "Close a convivencia case (admin_ph)",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: convivenciaCaseResponseSchema,
   },
   "GET /v1/workforce/tasks": {
     access: "tenant",
