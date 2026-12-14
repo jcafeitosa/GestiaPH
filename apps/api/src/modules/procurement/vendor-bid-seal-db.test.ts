@@ -1,10 +1,11 @@
 // M43 sealed bid payload against Postgres (migration 0092, CISO M3 §2). Runs only when TEST_DATABASE_URL is set.
 // Covers what the pure tests cannot: the stored row holds no clear amount or reference, the countersignature opens the
 // sealed row through its own transaction, a ciphertext changed or moved in the table is refused and leaves the bid
-// sealed, key rotation opens rows sealed under an older version, and the canary values never reach event_store,
-// access_audit_log or the logs.
+// sealed, key rotation opens rows sealed under an older version, the boot keyring check registers a new version as
+// the gestiaph_api login, and the canary values never reach event_store, access_audit_log or the logs.
 import { beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
@@ -14,12 +15,13 @@ import {
   bidOpenings,
   eventStore,
   memberships,
+  vendorBidSealKeys,
   vendorBids,
   vendorInvitations,
 } from "../../db/schema.ts";
 import { violatedConstraint } from "../../db/pg-errors.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
-import { withUserContext } from "../../tenant/rls.ts";
+import { RLS_APP_ROLE, withUserContext } from "../../tenant/rls.ts";
 import { redactForLog } from "../../observability/redact.ts";
 import { DrizzleVendorBidRepository, readSealedRow, withoutQueryParams } from "./vendor-bid-drizzle-repository.ts";
 import { assertSealKeyring, drizzleSealKeyStore } from "./vendor-bid-seal-keys.ts";
@@ -31,12 +33,14 @@ import {
   requestBidOpening,
   submitBid,
 } from "./vendor-bid-use-cases.ts";
-import { loadBidSealKeyring, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
+import { keyCheckValue, loadBidSealKeyring, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { FIXTURE_MASTER_KEY_V1, testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+/** gestiaph_api login for the boot child test below (scripts/test-db.sh sets TEST_API_DATABASE_URL; CI also sets APP_DATABASE_URL). */
+const apiDatabaseUrl = process.env.TEST_API_DATABASE_URL ?? process.env.APP_DATABASE_URL;
 const now = new Date();
 const closesAt = new Date(now.getTime() + 7 * 86_400_000);
 /** bid id -> invitation id, filled by issueAndSubmit (the bid is hidden from the owner's reads before closes_at). */
@@ -59,6 +63,17 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   const adminActor: Actor = { kind: "human", role: "admin_ph", userId: admin };
   const presidenteActor: Actor = { kind: "human", role: "presidente_consejo", userId: presidente };
   const secretarioActor: Actor = { kind: "human", role: "secretario_consejo", userId: secretario };
+
+  /**
+   * The boot transaction of assertVendorSealKeyring on this suite's owner connection: one transaction under
+   * gestiaph_app. The gestiaph_api child test below exercises assertVendorSealKeyring itself.
+   */
+  async function assertSealKeyringAtBoot(keyring: BidSealKeyring) {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+      await assertSealKeyring(keyring, drizzleSealKeyStore(tx));
+    });
+  }
 
   beforeAll(async () => {
     for (const id of [admin, presidente, secretario]) {
@@ -451,9 +466,52 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   });
 
   test("the key-check registry accepts the configured master and refuses a different one for a registered version", async () => {
-    await expect(assertSealKeyring(testBidSealKeyring(), drizzleSealKeyStore)).resolves.toBeUndefined();
+    await expect(assertSealKeyringAtBoot(testBidSealKeyring())).resolves.toBeUndefined();
     const wrong = loadBidSealKeyring({ VENDOR_BID_SEAL_KEY: Buffer.alloc(32, 9).toString("base64") }, "production");
-    await expect(assertSealKeyring(wrong, drizzleSealKeyStore)).rejects.toMatchObject({ reason: "key_check_mismatch" });
+    await expect(assertSealKeyringAtBoot(wrong)).rejects.toMatchObject({ reason: "key_check_mismatch" });
+  });
+
+  // Boot as gestiaph_api (#617): the API login holds no direct grant on vendor_bid_seal_keys (migration 0092 grants
+  // gestiaph_app only), so assertVendorSealKeyring can register a new version only if its transaction switches to
+  // gestiaph_app. Child process on the production roles, like tenant/dev-session-memberships.test.ts; skipped when
+  // no API-login URL is set, so plain bun test stays clean. The child imports the module dynamically: its
+  // gestiaph_api DATABASE_URL must be in place before db/client loads, which a static import here cannot do.
+  test.skipIf(!apiDatabaseUrl)("boot check registers a new key version as gestiaph_api (child process)", async () => {
+    const bootVersion = 99;
+    const sealKeysModule = resolve(import.meta.dir, "vendor-bid-seal-keys.ts");
+    const script = `
+const { assertVendorSealKeyring } = await import(${JSON.stringify(sealKeysModule)});
+await assertVendorSealKeyring();
+console.log(JSON.stringify({ ok: true }));
+`;
+    const proc = Bun.spawn([process.execPath, "--no-env-file", "-e", script], {
+      cwd: resolve(import.meta.dir, "../../.."),
+      env: {
+        PATH: process.env.PATH ?? "",
+        HOME: process.env.HOME ?? "",
+        APP_ENV: "development",
+        NODE_ENV: "development",
+        DATABASE_URL: apiDatabaseUrl as string,
+        VENDOR_BID_SEAL_KEY: FIXTURE_MASTER_KEY_V1,
+        VENDOR_BID_SEAL_KEY_VERSION: String(bootVersion),
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (code !== 0) throw new Error(`seal-keyring child exited ${code}: ${stderr.slice(-2000)}`);
+    expect(JSON.parse(stdout.trim().split("\n").at(-1) ?? "") as { ok: boolean }).toEqual({ ok: true });
+    // The registration committed: the owner connection reads back the check of the version only the child could write.
+    const [row] = await db
+      .select({ keyCheck: vendorBidSealKeys.keyCheck })
+      .from(vendorBidSealKeys)
+      .where(eq(vendorBidSealKeys.keyVersion, bootVersion))
+      .limit(1);
+    expect(row?.keyCheck).toBe(keyCheckValue(Buffer.from(FIXTURE_MASTER_KEY_V1, "base64"), bootVersion));
   });
 
   /** Owner write of the sealed payload under the countersignature scope (the path an out-of-band writer would take). */
