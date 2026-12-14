@@ -24,6 +24,8 @@
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // MOVE_PLATE_HMAC_KEY (unset = plates refused with 503; min 32 chars) -> modules/moves/move-rules.ts (plate HMAC, M18)
 // AI_DECISION_SUPPORT_ENABLED (off; "1" enables, read per call) -> modules/ai/service runDecisionSupport (M19 gate)
+// VENDOR_BID_OPENING_ENABLED (unset: on in development/test, off in production; "1"/"0" explicit) -> app (M43 opening gate)
+// VENDOR_BID_INTEGRITY_JOB_ENABLED (off; "1" starts the daily M43 integrity job) -> worker.ts (the gate host)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // AI_AGENT_TOKEN_SECRET (>= 32 chars; required in production; AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 for a dev key in dev/test) -> ai/agent-token
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
@@ -491,4 +493,8 @@ export const env = {
 	get AI_DECISION_SUPPORT_ENABLED(): boolean {
 		return process.env.AI_DECISION_SUPPORT_ENABLED?.trim() === "1";
 	},
+	// M43 opening gate (spec §8/§9, condition B). Raw values: the defaults live in opening-gate.ts, which the boot
+	// cross-check and the route gate share.
+	VENDOR_BID_OPENING_ENABLED: process.env.VENDOR_BID_OPENING_ENABLED?.trim() ?? "",
+	VENDOR_BID_INTEGRITY_JOB_ENABLED: process.env.VENDOR_BID_INTEGRITY_JOB_ENABLED?.trim() ?? "",
 } as const;

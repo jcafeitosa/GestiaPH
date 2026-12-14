@@ -12,6 +12,7 @@ import {
   accessAuditLog,
   memberships,
   membershipInvitations,
+  session,
   user,
 } from "../db/schema.ts";
 import { env } from "../env.ts";
@@ -63,7 +64,9 @@ auth.api.getSession = async ({ headers }) => {
   if (!id) return null;
   return {
     user: { id, email: headers.get("x-test-email"), emailVerified: headers.get("x-test-verified") === "1" },
-    session: { id: "s-" + id },
+    // ADR-036 B': the tenant scope is derived in the database from the opaque session token, so the stub session
+    // carries one, and the parent inserts the matching "session" row (see beforeAll).
+    session: { id: "s-" + id, token: "s-" + id },
   };
 };
 const app = createApp();
@@ -189,6 +192,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       { id: otherUser, email: otherEmail },
       { id: racer, email: raceEmail },
     ].map(({ id, email }) => ({ id, name: `Usuario ${id}`, email, emailVerified: true, createdAt: now, updatedAt: now }))));
+    // The stub session token of the child ("s-" + user id) must exist in the database for app_enter_tenant_scope.
+    await ownerTx(coA, (tx) =>
+      tx.insert(session).values(
+        [adminA, memberA, invitee, otherUser, racer].map((id) => ({
+          id: `s-${id}`,
+          token: `s-${id}`,
+          userId: id,
+          expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+          createdAt: now,
+          updatedAt: now,
+        })),
+      ),
+    );
     await ownerInsertManagementCompanies({ id: mcId, legalName: "Invitation test" });
     await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "Conjunto Invitaciones A", countryCode: "EC" },
