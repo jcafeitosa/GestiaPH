@@ -40,7 +40,7 @@ const siteTitle = `${title} · GestiaPH`;
 
 // Placeholders are the bracketed uppercase tokens still in the legal text, e.g. [RAZÓN SOCIAL].
 // They no longer block indexing: the text is provisional and is marked as such on the page
-// [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]. The build logs them so they are not forgotten.
+// so they are not forgotten.
 const legalSources = import.meta.glob<string>("../content/legal/*.md", { query: "?raw", import: "default", eager: true });
 const rawKey = Object.keys(legalSources).find((key) => key.endsWith(`/${source}`));
 if (!rawKey) throw new Error(`LegalLayout: no legal markdown named ${source}`);

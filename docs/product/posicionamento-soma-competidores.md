@@ -227,8 +227,8 @@ Estes **não** estão fechados em um único concorrente “todo-en-uno” **[O]*
 | --- | --- | --- |
 | **D1** | **Libro + DIAN + NIIF + paquete asamblea en un clic** | Erp sem app wow; wow sem fiscal nativo |
 | **D2** | **Wompi → cartera → comprobante contable → coherencia factura DIAN** | Recaudo descolado da contabilidade nos outros |
-| **D3** | **5 OEM acceso** (ZKTeco, Hikvision, Dahua, HID, Suprema) + timeline único | Um OEM ou só citofonía |
-| **D4** | **MQTT / IoT** nativo (eventos + automatización) | Hueco em landings |
+| **D3** | **5 OEM acceso** (ZKTeco, Hikvision, Dahua, HID, Suprema) + timeline único **[O — Estado hoy: sin código de integración OEM; MQTT `not_configured`, no citar en demo]** | Um OEM ou só citofonía |
+| **D4** | **MQTT / IoT** nativo (eventos + automatización) **[O — Estado hoy: sin publicación a broker; solo registro de evento]** | Hueco em landings |
 | **D5** | **App Staff 360°** ligada a minuta, MQTT, evaluación | Fragmentado |
 | **D6** | **Administradora-first**: consolidado operación + NIIF multi-conjunto | Parcial em HogarPH/Properix |
 | **D7** | **IA com RAG tenant + auditoría** (no sustituir acta sin humano) | IA “black box” en ventas |
