@@ -322,7 +322,7 @@ export async function assessAct(
 					subjectType: body.subject_type,
 					subjectId: body.subject_id,
 					payeeId: body.payee_id ?? null,
-					amountCop: body.amount_cop ?? null,
+					amountMinor: body.amount_minor ?? null,
 					actorUserId: ctx.userId,
 					ruleOutcome: rules.outcome,
 					rules: rules.rules,
@@ -413,7 +413,7 @@ export async function assessAct(
 						subjectId: hold.id,
 						policy: "BOARD_MAJORITY",
 						moduleRef: "M53",
-						amountCop: body.amount_cop ?? null,
+						amountMinor: body.amount_minor ?? null,
 					});
 					if (vote) {
 						await sub

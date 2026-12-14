@@ -55,14 +55,14 @@ describe("wompi checkout signature", () => {
 
   test("currency missing or null answers 400", async () => {
     const missing = await handleWompiCheckoutSignature(
-      checkoutRequest({ reference: "ref-1", amountInCents: 100 }),
+      checkoutRequest({ reference: "ref-1", amountMinor: 100 }),
       config,
       authed,
     );
     expect(missing.status).toBe(400);
 
     const nullCurrency = await handleWompiCheckoutSignature(
-      checkoutRequest({ reference: "ref-1", amountInCents: 100, currency: null }),
+      checkoutRequest({ reference: "ref-1", amountMinor: 100, currency: null }),
       config,
       authed,
     );
@@ -71,7 +71,7 @@ describe("wompi checkout signature", () => {
 
   test("currency other than COP answers 400", async () => {
     const res = await handleWompiCheckoutSignature(
-      checkoutRequest({ reference: "ref-1", amountInCents: 100, currency: "USD" }),
+      checkoutRequest({ reference: "ref-1", amountMinor: 100, currency: "USD" }),
       config,
       authed,
     );
@@ -80,7 +80,7 @@ describe("wompi checkout signature", () => {
 
   const scope = { userId: "user-1", copropertyId: "11111111-1111-4111-8111-111111111111", managementCompanyId: "mc-1" };
   const ctx = { ...scope, roles: [], principalKind: "human" as const };
-  const pending = { reference: "ref-1", amountInCents: 150000n, currency: "COP", status: "pending" };
+  const pending = { reference: "ref-1", amountMinor: 150000n, currency: "COP", status: "pending" };
   const deps = (intent: typeof pending | null, seen: unknown[] = []) => ({
     resolveTenant: async () => ctx,
     findIntent: async (s: unknown, reference: string) => {
@@ -107,8 +107,8 @@ describe("wompi checkout signature", () => {
       deps(pending, seen),
     );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { amountInCents: number; signature: string; environment: string };
-    expect(body.amountInCents).toBe(150000);
+    const body = (await res.json()) as { amountMinor: number; signature: string; environment: string };
+    expect(body.amountMinor).toBe(150000);
     expect(body.environment).toBe("sandbox");
     expect(body.signature).toMatch(/^[0-9a-f]{64}$/);
     expect(seen).toEqual([[scope, "ref-1"]]);
@@ -116,7 +116,7 @@ describe("wompi checkout signature", () => {
 
   test("a body amount that differs from the intent answers 422", async () => {
     const res = await handleWompiCheckoutSignature(
-      checkoutRequest({ reference: "ref-1", currency: "COP", amountInCents: 1 }),
+      checkoutRequest({ reference: "ref-1", currency: "COP", amountMinor: 1 }),
       config,
       deps(pending),
     );
@@ -242,9 +242,9 @@ describe("wompi merchant acceptance", () => {
 describe("wompi checkout hardening (review)", () => {
   const scope = { userId: "user-1", copropertyId: "11111111-1111-4111-8111-111111111111", managementCompanyId: "mc-1" };
   const ctx = { ...scope, roles: [], principalKind: "human" as const };
-  const row = (over: Partial<{ status: string; amountInCents: bigint }>) => ({
+  const row = (over: Partial<{ status: string; amountMinor: bigint }>) => ({
     reference: "ref-1",
-    amountInCents: 150000n,
+    amountMinor: 150000n,
     currency: "COP",
     status: "pending",
     ...over,
@@ -278,7 +278,7 @@ describe("wompi checkout hardening (review)", () => {
     const res = await handleWompiCheckoutSignature(
       checkoutRequest({ reference: "ref-1", currency: "COP" }),
       config,
-      withIntent(row({ amountInCents: 9007199254740993n })),
+      withIntent(row({ amountMinor: 9007199254740993n })),
     );
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ error: "amount_too_large" });

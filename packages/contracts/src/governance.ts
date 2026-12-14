@@ -22,7 +22,7 @@ export const approvalRecordSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
   title: z.string(),
-  amountCop: z.number().nullable(),
+  amountMinor: z.number().nullable(),
   quorum: z.enum(["double", "triple", "plenary"]),
   votes_required: z.number().int().positive(),
   votes_cast: z.number().int().nonnegative(),
@@ -54,7 +54,7 @@ export const approvalCreateRequestSchema = z
   .object({
     id: z.string().min(1).max(128).optional(),
     title: z.string().min(1).max(200),
-    amount_cop: z.number().int().nonnegative().nullable().optional(),
+    amount_minor: z.number().int().nonnegative().nullable().optional(),
     quorum: z.enum(["double", "triple", "plenary"]).optional(),
     votes_required: z.number().int().positive().optional(),
     module_ref: z.enum(["M36", "M32", "M10"]).optional(),

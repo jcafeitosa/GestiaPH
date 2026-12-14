@@ -114,7 +114,7 @@ describe.skipIf(!enabled)("platform sales and onboarding contracts (Postgres)", 
   });
 
   test("POST /v1/platform/sales/leads/:id/proposals: fixture parses; 201 matches; an unknown plan is a 4xx", async () => {
-    const body = salesProposalCreateBodySchema.parse({ plan_code: "pro", amount_cents: 150_000_000 });
+    const body = salesProposalCreateBodySchema.parse({ plan_code: "pro", amount_minor: 150_000_000 });
     const res = await post(`/v1/platform/sales/leads/${leadId}/proposals`, salesId, body);
     expect(res.status).toBe(201);
     const parsed = salesProposalCreatedSchema.parse(await res.json());

@@ -9,7 +9,7 @@ const hold = (over: Partial<FraudHold>): FraudHold => ({
     act_type: "payment.outgoing",
     subject_type: "payment_intent",
     subject_id: "11111111-2222-4333-8444-555555555557",
-    amount_cop: 1500000,
+    amount_minor: 1500000,
     rule_outcome: "hold",
     rules: [
       { code: "FR-01", outcome: "hold", summary: "cuenta nueva" },
@@ -55,6 +55,6 @@ describe("fraud holds console rules", () => {
   test("only holding rules explain the card; COP formats es-CO", () => {
     expect(holdingRules(hold({})).map((r) => r.code)).toEqual(["FR-01"]);
     expect(formatCop(null)).toBeNull();
-    expect(formatCop(1500000)).toContain("1.500.000");
+    expect(formatCop(1500000)).toContain("15.000");
   });
 });

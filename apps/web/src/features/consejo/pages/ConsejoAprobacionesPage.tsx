@@ -55,7 +55,7 @@ function ApprovalCard({
         </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-muted-foreground">{t.colAmount}</dt>
-          <dd>{row.amountCop === null ? t.noAmount : copFormatter.format(row.amountCop)}</dd>
+          <dd>{row.amountMinor === null ? t.noAmount : copFormatter.format(row.amountMinor / 100)}</dd>
         </div>
       </dl>
       <VoteProgress title={row.title} cast={row.votes_cast} required={row.votes_required} />
