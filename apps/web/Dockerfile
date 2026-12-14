@@ -17,7 +17,8 @@ RUN bun run --cwd apps/web build
 
 FROM nginx:1.30-alpine
 RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
+COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 COPY apps/web/public/health /usr/share/nginx/html/health
 EXPOSE 80
