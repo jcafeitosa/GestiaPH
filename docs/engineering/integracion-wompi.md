@@ -91,7 +91,7 @@ prepara ninguna pré-factura y el documento queda `pendente_configuracao`):
 | `GESTIAPH_FE_TENANT_ID` (opcional, `gestiaph`), `GESTIAPH_FE_OFE_STATUS` (opcional, `ofe`), `GESTIAPH_FE_CONTINGENCY_DEADLINE_HOURS` (opcional, 48) | Identidad/calidad del emisor |
 
 El documento fiscal del cliente sale de `platform_client_account` (`tax_id_type`/`tax_id`/
-`legal_name`, migration 0139); el onboarding todavía no lo recolecta, así que en producción
+`legal_name`, migration 0140); el onboarding todavía no lo recolecta, así que en producción
 actual el documento puede quedar `pendente_configuracao` (`customer_document_missing`) hasta
 que el cadastro lo tenga. La nota de crédito parcial también queda pendiente
 (`partial_credit_tax_split_pending`) hasta que el contador defina el rateio del IVA; la
