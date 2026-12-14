@@ -53,7 +53,7 @@ Marco Colombia: **Ley 527 de 1999**; copy y clasificación de niveles de firma v
 
 ## Estado implementación
 
-Auth gated E0; núcleo M36 en **E4/E5 ext.** (ver [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md)).
+Auth gated E0; núcleo M36 en **E4/E5 ext.** (ver [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md)). Envelope de firma implementado el 2026-12-14 (migration 0135): `sign_envelope`, `sign_signer` y `sign_evidence`, rutas `/v1/sign/envelopes` con OTP en hash (TTL, uso único) y paquete de evidencia sellado. Pendiente: entrega real del OTP (D-5), pipeline de PDF sellado y validez jurídica (G-LEGAL-ESIGN).
 
 ## Referencias
 

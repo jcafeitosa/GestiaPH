@@ -1,6 +1,6 @@
 ---
-journal_head: 0134
-proximo_slot: 0135
+journal_head: 0135
+proximo_slot: 0136
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -50,6 +50,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0132 | #863 (#291) | Integridade da chave de tenant: FK direta `coproperty_id -> coproperties(id)` (`ON DELETE restrict`) nas 41 tabelas que não tinham (NOT VALID + VALIDATE) | **no turno** (sem policy nova; snapshot 0132 regenerado de schema.ts com `prevId` do 0131 da main) | — |
 | 0133 | #863 (#289) | Platform outbox relay: `seq` identity (backfill determinístico) + `published_at`, guard de linha, policies e grants do relay (`gestiaph_relay`, UPDATE só de `published_at`) | **no turno** (regra C: 2 policies TO `gestiaph_relay`, justificadas no header e no PR; snapshot 0133 = 0132, tabela fora do `schema.ts`) | — |
 | 0134 | este PR (#300/#301/#302/#304) | M62 onboarding (convite/aceite do administrador: `platform_admin_invitation`/`platform_admin_acceptance`, contagens do tenant) + M33 break-glass (`platform_support_session.break_glass`, fila L0) | **no turno** (renumerado de 0126 após #857–#863; regra C: policies novas TO `gestiaph_app`, exceção definer TO `gestiaph_owner` justificada no PR; tabelas de plataforma fora do `schema.ts`; snapshot 0134 derivado do 0133 da main com o CHECK de `platform_role_grant`) | #303/#306 parciais: roster/drill e tabletop dependem de ação humana |
+| 0135 | este PR (#540/#541/#542) | M36 assinatura: `sign_envelope`, `sign_signer`, `sign_evidence` (envelope, signatários com OTP em hash, evidência selada) | **no turno** (regra C: 3 policies TO `gestiaph_app`, ENABLE+FORCE; grants mínimos, `sign_evidence` append-only sem UPDATE/DELETE; FK compostas de tenant e a `approval`; snapshot 0135 regenerado de `schema.ts` com `prevId` do 0134 da main) | entrega real do OTP depende de D-5; pipeline do PDF selado em M36-4 |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →

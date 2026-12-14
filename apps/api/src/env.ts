@@ -337,6 +337,15 @@ export const env = {
 		if (own) return own;
 		return createHmac("sha256", required("BETTER_AUTH_SECRET")).update("gestiaph:parcel-otp-pepper:v1").digest("hex");
 	},
+	/**
+	 * Key of the M36 signature OTP hash. A dedicated SIGNATURE_OTP_PEPPER wins; otherwise it is derived from
+	 * BETTER_AUTH_SECRET with a purpose label, so the auth secret itself is never used raw for this purpose.
+	 */
+	get SIGNATURE_OTP_PEPPER(): string {
+		const own = process.env.SIGNATURE_OTP_PEPPER?.trim();
+		if (own) return own;
+		return createHmac("sha256", required("BETTER_AUTH_SECRET")).update("gestiaph:signature-otp-pepper:v1").digest("hex");
+	},
 	/** Master key (base64, 32 bytes) that wraps the per-tenant visitor document keys. Read lazily; never stored in the DB. */
 	get PORTERIA_DOC_MASTER_KEY(): string | undefined {
 		return optional("PORTERIA_DOC_MASTER_KEY");

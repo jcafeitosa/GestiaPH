@@ -352,6 +352,8 @@ const ALLOWLIST: Record<string, string> = {
     "Operations demo seed, test reset and assignee fixtures use the owner connection; resetOperationsFixtures is guarded by assertOwnerHelperAllowed and its TRUNCATE is global. Imported only by the seed registry and tests, never by request handlers.",
   "modules/governance/store.ts":
     "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
+  "modules/signatures/store.ts":
+    "resetSignFixtures: dev and test reset on the owner connection (sign_evidence is append-only for the app role: no DELETE grant). Every request path runs in withTenantContext; the reset is imported only by tests and the demo seed.",
   "modules/workforce/catalog.ts":
     "M52 catalog provisioning/backfill. provisionWorkforceCatalog runs on the owner connection in a transaction that sets the coproperty scope (enterOwnerTenantScope), for the operator backfill CLI only; the request path uses provisionWorkforceCatalogTx inside withTenantContext. Inserts only the closed spec catalog rows for the scoped coproperty.",
   "edge/pairing-service.ts":

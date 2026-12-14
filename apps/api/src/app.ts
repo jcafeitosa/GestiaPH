@@ -50,6 +50,14 @@ import {
   handleRendicionStatus,
   handleVoteApproval,
 } from "./modules/governance/handlers.ts";
+import {
+  handleCreateSignEnvelope,
+  handleDeclineSignEnvelope,
+  handleGetSignEvidencePackage,
+  handleIssueSignerOtp,
+  handleSendSignEnvelope,
+  handleSignEnvelope,
+} from "./modules/signatures/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
 import {
   handleDeliverParcel,
@@ -410,6 +418,14 @@ const ROUTE_LIST = {
     vote: "POST /v1/governance/approvals/:id/vote",
     rendicion: "GET /v1/governance/rendicion-status",
   },
+  sign: {
+    createEnvelope: "POST /v1/sign/envelopes",
+    sendEnvelope: "POST /v1/sign/envelopes/:id/send",
+    issueOtp: "POST /v1/sign/envelopes/:id/otp",
+    sign: "POST /v1/sign/envelopes/:id/sign",
+    decline: "POST /v1/sign/envelopes/:id/decline",
+    evidencePackage: "GET /v1/sign/envelopes/:id/evidence-package",
+  },
   finance: {
     monthClose: "GET /v1/finance/month-close?period=YYYY-MM",
   },
@@ -605,6 +621,22 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .get("/v1/governance/rendicion-status", async ({ request }) =>
       handleRendicionStatus(request),
+    )
+    .post("/v1/sign/envelopes", async ({ request }) => handleCreateSignEnvelope(request))
+    .post("/v1/sign/envelopes/:id/send", async ({ request, params }) =>
+      handleSendSignEnvelope(request, params.id),
+    )
+    .post("/v1/sign/envelopes/:id/otp", async ({ request, params }) =>
+      handleIssueSignerOtp(request, params.id),
+    )
+    .post("/v1/sign/envelopes/:id/sign", async ({ request, params }) =>
+      handleSignEnvelope(request, params.id),
+    )
+    .post("/v1/sign/envelopes/:id/decline", async ({ request, params }) =>
+      handleDeclineSignEnvelope(request, params.id),
+    )
+    .get("/v1/sign/envelopes/:id/evidence-package", async ({ request, params }) =>
+      handleGetSignEvidencePackage(request, params.id),
     )
     .get("/v1/finance/month-close", async ({ request }) =>
       handleMonthClose(request),

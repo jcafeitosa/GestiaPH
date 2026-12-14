@@ -101,3 +101,99 @@ export const approvalCreateResponseSchema = z.object({
 export const approvalRequestCreateResponseSchema = z.object({
   approval_request_id: z.string().min(1),
 });
+
+// ---- M36 signature envelopes (RN-3, RN-5, RN-6, RN-11) ---------------------
+
+/** Spec §5 `sign_envelope.status`; `partially_signed` and `voided` are part of the core (domain.ts). */
+export const SIGN_ENVELOPE_STATUSES = [
+  "draft",
+  "sent",
+  "partially_signed",
+  "completed",
+  "declined",
+  "expired",
+  "voided",
+] as const;
+export const signEnvelopeStatusSchema = z.enum(SIGN_ENVELOPE_STATUSES);
+
+/** Capture kinds accepted for a signature (spec §5 `sign_signature.signature_kind`). */
+export const SIGNATURE_KINDS = ["drawn", "typed", "image"] as const;
+export const signatureKindSchema = z.enum(SIGNATURE_KINDS);
+
+/** One signer of the envelope: unique person per envelope (RN-2) and the step index (RN-3). */
+export const signerInputSchema = z.object({
+  person_id: z.string().min(1).max(128),
+  order_index: z.number().int().positive(),
+});
+
+/**
+ * POST /v1/sign/envelopes body. `order` stays a plain string so the domain answers its documented
+ * 422 invalid_order. `document_sha256` is the hash of the document being signed (never the bytes);
+ * it feeds the evidence package (RN-11).
+ */
+export const signEnvelopeCreateRequestSchema = z.object({
+  document_id: z.string().uuid().optional(),
+  approval_id: z.string().min(1).max(128).optional(),
+  document_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  order: z.string().min(1).optional(),
+  expires_at: z.string().datetime({ offset: true }),
+  signers: z.array(signerInputSchema).min(1).max(50),
+});
+
+export const signerStatusSchema = z.enum(["pending", "signed", "declined"]);
+
+/** A signer as returned by the API. No OTP fields: the code and its hash never leave the server. */
+export const signEnvelopeSignerSchema = z.object({
+  person_id: z.string(),
+  order_index: z.number().int(),
+  status: signerStatusSchema,
+  signed_at: z.string().nullable(),
+});
+
+export const signEnvelopeSchema = z.object({
+  id: z.string().uuid(),
+  status: signEnvelopeStatusSchema,
+  order: signatureOrderSchema,
+  document_id: z.string().uuid().nullable(),
+  approval_id: z.string().nullable(),
+  expires_at: z.string(),
+  created_by: z.string(),
+  signers: z.array(signEnvelopeSignerSchema),
+});
+
+export const signEnvelopeResponseSchema = z.object({ envelope: signEnvelopeSchema });
+export const signEnvelopeCreateResponseSchema = signEnvelopeResponseSchema;
+
+/** POST /v1/sign/envelopes/:id/otp: only the expiry. The code goes to the signer by the delivery channel, never here. */
+export const signOtpIssueResponseSchema = z.object({ otp_expires_at: z.string() });
+
+/** POST /v1/sign/envelopes/:id/sign body: the OTP the signer received and the captured signature. */
+export const signEnvelopeSignRequestSchema = z.object({
+  otp: z.string().min(4).max(12),
+  signature: z.object({
+    kind: signatureKindSchema,
+    ref: z.string().max(500).optional(),
+  }),
+});
+
+export const signEnvelopeSignResponseSchema = signEnvelopeResponseSchema;
+
+/** POST /v1/sign/envelopes/:id/decline body. */
+export const signEnvelopeDeclineRequestSchema = z.object({ reason: z.string().min(1).max(1000) });
+export const signEnvelopeDeclineResponseSchema = signEnvelopeResponseSchema;
+
+/** GET /v1/sign/envelopes/:id/evidence-package (RN-11): hashes only, never the OTP in clear. */
+export const evidenceSignatureSchema = z.object({
+  ip_hash: z.string().regex(/^[0-9a-f]{64}$/),
+  user_agent_hash: z.string().regex(/^[0-9a-f]{64}$/),
+  signed_at: z.string(),
+  otp_hash: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export const evidencePackageSchema = z.object({
+  original_pdf_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  sealed_pdf_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  signatures: z.array(evidenceSignatureSchema),
+});
+
+export const evidencePackageResponseSchema = z.object({ evidence_package: evidencePackageSchema });
