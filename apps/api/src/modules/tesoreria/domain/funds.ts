@@ -15,7 +15,7 @@ import { FUND_KIND, FUND_KINDS, type FundKind } from "@gestiaph/contracts/funds"
  * accepts only its own kinds even though the shared vocabulary is wider.
  */
 
-export type Cents = bigint;
+export type MinorUnits = bigint;
 
 export { FUND_KIND, type FundKind };
 
@@ -89,7 +89,7 @@ export interface FundsPolicy {
    * per tenant. Omitting it throws FundsRuleError("threshold_required").
    * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
    */
-  spendingApprovalThreshold: Cents;
+  spendingApprovalThreshold: MinorUnits;
   /**
    * Roles that may approve outflows and reversals, in pairs. Spec D-3 is open
    * (which consejo roles), so the caller supplies the list.
@@ -107,7 +107,7 @@ export interface Fund {
   currency: string;
   status: FundStatus;
   /** Opening balance in minor units, never negative. */
-  openingBalance: Cents;
+  openingBalance: MinorUnits;
 }
 
 export interface FundMovement {
@@ -116,7 +116,7 @@ export interface FundMovement {
   fundId: string;
   kind: MovementKind;
   /** Signed minor units: inflows positive, outflows negative. Set once at posting (RN-2). */
-  amount: Cents;
+  amount: MinorUnits;
   /** Authorizing record: acta M10 or ApprovalRecord id (RN-1). Null on reversals and on the credit leg of a transfer. */
   sourceRef: string | null;
   transferId: string | null;
@@ -135,13 +135,13 @@ export interface MonthlyTreasurySummary {
   fundId: string;
   /** YYYY-MM */
   month: string;
-  opening: Cents;
+  opening: MinorUnits;
   /** Sum of positive movements in the month, >= 0. */
-  inflows: Cents;
+  inflows: MinorUnits;
   /** Sum of negative movements in the month, <= 0 (signed). */
-  outflows: Cents;
+  outflows: MinorUnits;
   /** opening + inflows + outflows. */
-  closing: Cents;
+  closing: MinorUnits;
   movementCount: number;
 }
 
@@ -266,7 +266,7 @@ function assertMovementShape(movement: FundMovement, original?: FundMovement): v
  * Throws if the persisted ledger is inconsistent (tenant mix-up, duplicate id,
  * invalid movement, or a negative result).
  */
-export function computeFundBalance(fund: Fund, movements: readonly FundMovement[]): Cents {
+export function computeFundBalance(fund: Fund, movements: readonly FundMovement[]): MinorUnits {
   assertFundShape(fund);
   const seen = new Set<string>();
   let balance = fund.openingBalance;
@@ -297,7 +297,7 @@ export function computeFundBalance(fund: Fund, movements: readonly FundMovement[
  * reglamento or assembly. A missing value is a rule error, never a TypeError.
  * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
  */
-function assertThresholdProvided(value: unknown): asserts value is Cents {
+function assertThresholdProvided(value: unknown): asserts value is MinorUnits {
   if (value === undefined || value === null) {
     throw new FundsRuleError(
       "threshold_required",
@@ -308,7 +308,7 @@ function assertThresholdProvided(value: unknown): asserts value is Cents {
 }
 
 /** True when an outflow of this amount needs an approval record id (spending rule). */
-export function requiresApprovalRecord(amount: Cents, threshold: Cents): boolean {
+export function requiresApprovalRecord(amount: MinorUnits, threshold: MinorUnits): boolean {
   assertPositive(amount, "amount");
   assertThresholdProvided(threshold);
   return amount > threshold;
@@ -316,8 +316,8 @@ export function requiresApprovalRecord(amount: Cents, threshold: Cents): boolean
 
 /** Spending rule: above the council threshold, an approval record id is mandatory. */
 export function assertSpendingApproval(input: {
-  amount: Cents;
-  threshold: Cents;
+  amount: MinorUnits;
+  threshold: MinorUnits;
   approvalRecordId: string | null;
 }): void {
   if (!requiresApprovalRecord(input.amount, input.threshold)) return;
@@ -341,8 +341,8 @@ export type VerifiedApprovalRecord = {
  * approval_record_not_found / approval_record_not_approved / approval_record_subject_mismatch.
  */
 export function assertVerifiedSpendingApproval(input: {
-  amount: Cents;
-  threshold: Cents;
+  amount: MinorUnits;
+  threshold: MinorUnits;
   approvalRecordId: string | null;
   /** The approval row looked up by the caller in the same coproperty, or null. */
   verifiedRecord: VerifiedApprovalRecord | null;
@@ -441,7 +441,7 @@ function assertDualApproval(
   }
 }
 
-function assertCanDebit(balance: Cents, amount: Cents): void {
+function assertCanDebit(balance: MinorUnits, amount: MinorUnits): void {
   if (balance < amount) {
     throw new FundsRuleError("insufficient_balance", "amount exceeds the fund balance");
   }
@@ -495,7 +495,7 @@ function buildDraft(
 export interface InflowInput {
   fund: Fund;
   movements: readonly FundMovement[];
-  amount: Cents;
+  amount: MinorUnits;
   /** Acta M10 or ApprovalRecord id. Mandatory (RN-1). */
   sourceRef: string | null;
   registeredByRole: string;
@@ -527,7 +527,7 @@ export interface OutflowInput {
   fund: Fund;
   movements: readonly FundMovement[];
   /** Positive amount to withdraw. The draft stores it as negative. */
-  amount: Cents;
+  amount: MinorUnits;
   /** Approval record id. Mandatory above the council threshold. */
   approvalRecordId: string | null;
   /** Two distinct approving roles (RN-5). */
@@ -664,7 +664,7 @@ export interface TransferInput {
   sourceFund: Fund;
   destinationFund: Fund;
   movements: readonly FundMovement[];
-  amount: Cents;
+  amount: MinorUnits;
   reason: string;
   /** Acta or ApprovalRecord that authorizes the transfer. Mandatory. */
   authorizingRecordId: string;
@@ -788,15 +788,15 @@ export function assertBalancedTransfer(
 
 export interface ReservePolicyInput {
   /** Annual common-expense budget in minor units. Must be > 0. */
-  annualBudget: Cents;
+  annualBudget: MinorUnits;
   /** Contingency reserve budget in minor units. Must be >= 0. */
-  reserveBudget: Cents;
+  reserveBudget: MinorUnits;
   /** Minimum share of the annual budget in basis points. Defaults to 100n (1%). */
-  minBps?: Cents;
+  minBps?: MinorUnits;
 }
 
-const DEFAULT_RESERVE_MIN_BPS: Cents = 100n;
-const BASIS_POINTS_DENOMINATOR: Cents = 10_000n;
+const DEFAULT_RESERVE_MIN_BPS: MinorUnits = 100n;
+const BASIS_POINTS_DENOMINATOR: MinorUnits = 10_000n;
 
 /**
  * Ley 675 de 2001 art. 35 asks the contingency fund to hold at least 1% of the
@@ -808,7 +808,7 @@ const BASIS_POINTS_DENOMINATOR: Cents = 10_000n;
  * the minimum is accepted (the policy is editable upward). Returns the required
  * minimum in minor units.
  */
-export function validateReservePolicy(input: ReservePolicyInput): Cents {
+export function validateReservePolicy(input: ReservePolicyInput): MinorUnits {
   assertPositive(input.annualBudget, "annualBudget");
   assertNonNegative(input.reserveBudget, "reserveBudget");
   const minBps = input.minBps ?? DEFAULT_RESERVE_MIN_BPS;
@@ -882,7 +882,7 @@ export function summarizeFundMonth(
   fund: Fund,
   movements: readonly FundMovement[],
   month: string,
-  storedOpening?: Cents,
+  storedOpening?: MinorUnits,
 ): MonthlyTreasurySummary {
   const { start, end } = monthBounds(month);
   computeFundBalance(fund, movements);

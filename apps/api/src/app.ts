@@ -956,9 +956,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .get("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleListFiscalQueue(request)))
     .post("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleCreateFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request }) => runInRequestTx(() => handleBillFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request }) => runInRequestTx(() => handleFiscalQueueEvent(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request, params }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request, params }) => runInRequestTx(() => handleBillFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request, params }) => runInRequestTx(() => handleFiscalQueueEvent(request, params.itemId)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )

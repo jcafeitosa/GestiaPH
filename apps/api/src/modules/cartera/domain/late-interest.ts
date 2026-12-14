@@ -11,7 +11,7 @@
  *
  * Pure: no I/O, no clock, bigint minor units only.
  */
-import { lateInterest, type Cents } from "./cartera.ts";
+import { lateInterest, type MinorUnits } from "./cartera.ts";
 
 /** Enough of a jurisdiction_rule row to build the interest rule. */
 export interface JurisdictionRuleRow {
@@ -90,13 +90,13 @@ export function lateInterestRuleFromJurisdiction(row: JurisdictionRuleRow): Late
 }
 
 export interface CappedLateInterestInput {
-  capitalOutstanding: Cents;
+  capitalOutstanding: MinorUnits;
   daysLate: number;
   rule: LateInterestRule;
 }
 
 export interface CappedLateInterestResult {
-  interest: Cents;
+  interest: MinorUnits;
   /** Rate actually applied: the rule rate, or the usury cap when it was exceeded. */
   appliedAnnualRateBps: bigint;
   capped: boolean;
