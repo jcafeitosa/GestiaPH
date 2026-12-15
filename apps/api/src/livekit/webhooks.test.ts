@@ -110,10 +110,13 @@ describe("handleLiveKitWebhook", () => {
 			headers: auth ? { authorization: auth } : {},
 		});
 
-	test("503 when LiveKit is not configured", async () => {
-		expect(
-			(await handleLiveKitWebhook(req(body), null, noPersist)).status,
-		).toBe(503);
+	test("503 when LiveKit is not configured, in the canonical { error, message } body (RF-168)", async () => {
+		const res = await handleLiveKitWebhook(req(body), null, noPersist);
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({
+			error: "livekit_not_configured",
+			message: "El servicio de video no está configurado.",
+		});
 	});
 
 	test("401 without a signature or with a wrong one", async () => {
@@ -188,13 +191,14 @@ describe("webhook persistence seam", () => {
 				)
 			).status,
 		).toBe(204);
-		expect(
-			(
-				await handleLiveKitWebhook(req(body, auth), config, async () => {
-					throw new Error("db down");
-				})
-			).status,
-		).toBe(500);
+		const failed = await handleLiveKitWebhook(req(body, auth), config, async () => {
+			throw new Error("db down");
+		});
+		expect(failed.status).toBe(500);
+		expect(await failed.json()).toEqual({
+			error: "persist_failed",
+			message: "No pudimos registrar el evento. Intenta de nuevo.",
+		});
 	});
 
 	test("only the listed room and egress events are stored, under call.room.<fact>.v1", () => {

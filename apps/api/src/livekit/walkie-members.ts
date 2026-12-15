@@ -32,12 +32,12 @@ export async function handleAddWalkieMember(request: Request, channelId: string)
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalid_body" }, { status: 400 });
+    return Response.json({ error: "invalid_body", message: "El cuerpo de la solicitud no es válido." }, { status: 400 });
   }
   const raw = typeof body === "object" && body !== null ? (body as { userId?: unknown }).userId : undefined;
   const userId = typeof raw === "string" ? raw.trim() : "";
   if (userId.length === 0 || userId.length > MAX_USER_ID_LENGTH) {
-    return Response.json({ error: "invalid_user_id" }, { status: 422 });
+    return Response.json({ error: "invalid_user_id", message: "El identificador del usuario no es válido." }, { status: 422 });
   }
 
   return withTenantContext(

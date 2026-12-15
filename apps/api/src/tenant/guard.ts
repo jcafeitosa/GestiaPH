@@ -1,4 +1,3 @@
-import { findMembership } from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { isDevAuthEnabled, isUuidV4, resolveUserIdFromRequest } from "./auth-dev.ts";
 import {
@@ -64,6 +63,8 @@ export async function requireTenantContext(
     if (!copropertyRaw) return errorResponse("missingCopropertyHeader");
     if (!isUuidV4(copropertyRaw)) return errorResponse("invalidCopropertyId");
 
+    // Dev store is loaded lazily: production never bundles or reads the E0 fixtures (RF-169, #441).
+    const { findMembership } = await import("./dev-store.ts");
     const membership = findMembership(userOrErr, copropertyRaw);
     if (!membership) return errorResponse("forbiddenCoproperty");
 

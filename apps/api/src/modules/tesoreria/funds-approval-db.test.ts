@@ -10,7 +10,8 @@ import {
 	resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { castApprovalVote, createApproval, getVerifiedApprovalRecord, resetApprovalFixtures } from "../governance/store.ts";
+import { castApprovalVote, createApproval, getVerifiedApprovalRecord } from "../governance/store.ts";
+import { resetApprovalFixtures } from "../governance/fixture-store.ts";
 import { planOutflow, type Fund, type FundsPolicy } from "./domain/funds.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);

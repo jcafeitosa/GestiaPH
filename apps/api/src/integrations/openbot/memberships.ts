@@ -1,11 +1,12 @@
 import { isDevAuthEnabled } from "../../tenant/auth-dev.ts";
-import { listMembershipsForUser as listDevMemberships } from "../../tenant/dev-store.ts";
 import { withUserContext } from "../../tenant/rls.ts";
 import { memberships } from "../../db/schema.ts";
 import { eq } from "drizzle-orm";
 
 export async function listMembershipsForUser(userId: string) {
   if (isDevAuthEnabled()) {
+    // Dev store is loaded lazily (RF-169, #441): production reads memberships from Postgres only.
+    const { listMembershipsForUser: listDevMemberships } = await import("../../tenant/dev-store.ts");
     return listDevMemberships(userId).map((m) => ({
       coproperty_id: m.copropertyId,
       management_company_id: m.managementCompanyId,

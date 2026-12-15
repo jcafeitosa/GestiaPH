@@ -6,11 +6,6 @@ import { withTenantContext, withUserContext } from "./rls.ts";
 import { findDbMembership, requireTenantContext, resolveSessionCaller } from "./guard.ts";
 import { getSessionForRequest } from "../auth/session.ts";
 import { withTenantRequest } from "./request-tx.ts";
-import {
-  getActiveCoproperty,
-  listMembershipsForUser,
-  setActiveCoproperty,
-} from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
@@ -78,6 +73,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) {
     const userOrErr = resolveUserIdFromRequest(req);
     if (userOrErr instanceof Response) return userOrErr;
+    const { listMembershipsForUser } = await import("./dev-store.ts");
     const rows = listMembershipsForUser(userOrErr);
     return Response.json({
       // The dev store has no coproperty_management rows, so every dev membership reports ACTIVE.
@@ -176,6 +172,7 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
   if (!parsed.success) return errorResponse("invalidCopropertyId");
   const copropertyId = parsed.data.coproperty_id;
 
+  const { setActiveCoproperty } = await import("./dev-store.ts");
   const session = setActiveCoproperty(userOrErr, copropertyId);
   if (!session) return errorResponse("forbiddenCoproperty");
 
@@ -240,7 +237,7 @@ export async function handleTenantPing(req: Request): Promise<Response> {
     const ctxOrErr = await requireTenantContext(req);
     if (ctxOrErr instanceof Response) return ctxOrErr;
     return Response.json({
-      ...tenantBase(ctxOrErr, getActiveCoproperty(ctxOrErr.userId)),
+      ...tenantBase(ctxOrErr, (await import("./dev-store.ts")).getActiveCoproperty(ctxOrErr.userId)),
       rls_session: { app_coproperty_id: null, app_management_company_id: null, visible_coproperties: null },
     });
   }
@@ -254,7 +251,8 @@ export async function handleTenantPing(req: Request): Promise<Response> {
     );
     const visible = await tx.select({ id: coproperties.id }).from(coproperties);
     return Response.json({
-      ...tenantBase(ctx, getActiveCoproperty(ctx.userId)),
+      // Production never reads the dev store (RF-169, #441): no dev active session exists here.
+      ...tenantBase(ctx, null),
       rls_session: {
         app_coproperty_id: vars?.coproperty_id ?? null,
         app_management_company_id: vars?.management_company_id ?? null,

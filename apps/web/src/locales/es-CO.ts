@@ -37,7 +37,7 @@ export const esCO = {
     signUpSubmit: "Crear cuenta",
     signUpError: "No pudimos crear tu cuenta. Revisa los datos e intenta de nuevo.",
     signUpDone: "Te enviamos un correo para confirmar tu cuenta. Confírmala antes de entrar.",
-    passwordHint: "Usa al menos 8 caracteres.",
+    passwordHint: "Usa al menos 12 caracteres.",
     signInUnverified: "Tu correo aún no está confirmado. Revisa tu bandeja y confirma tu cuenta antes de entrar.",
   },
   errorBoundary: {

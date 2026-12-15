@@ -4,8 +4,8 @@
 // Rule: each module owns one file under modules/ and registers it in SEED_STEPS below. A PR that adds or changes a
 // module's tables or screens also updates that module's seed file (see AGENTS.md, "Seed de demonstração").
 import "./context.ts"; // guards first: a refused run never touches the database
-import { seedApprovalFixtures } from "../../modules/governance/store.ts";
-import { seedSignatureFixtures } from "../../modules/signatures/store.ts";
+import { seedApprovalFixtures } from "../../modules/governance/fixture-store.ts";
+import { seedSignatureFixtures } from "../../modules/signatures/fixture-store.ts";
 import { seedOperationsFixtures } from "../../modules/operations/fixture-store.ts";
 import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 import { db } from "../client.ts";

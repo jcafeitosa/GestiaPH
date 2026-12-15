@@ -17,7 +17,8 @@ import {
 } from "../../tenant/dev-store.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { castApprovalVote, resetApprovalFixtures } from "./store.ts";
+import { castApprovalVote } from "./store.ts";
+import { resetApprovalFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 

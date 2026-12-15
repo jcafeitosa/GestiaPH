@@ -48,10 +48,18 @@ export async function handleCreateWalkieChannel(request: Request): Promise<Respo
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalid_body" }, { status: 400 });
+    return Response.json({ error: "invalid_body", message: "El cuerpo de la solicitud no es válido." }, { status: 400 });
   }
   const parsed = validateChannelInput(body);
-  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 422 });
+  if (!parsed.ok) {
+    const message =
+      parsed.error === "invalid_slug"
+        ? "El nombre del canal no es válido. Usa letras minúsculas, números y guiones."
+        : parsed.error === "invalid_display_name"
+          ? "El nombre visible del canal no es válido."
+          : "El cuerpo de la solicitud no es válido.";
+    return Response.json({ error: parsed.error, message }, { status: 422 });
+  }
 
   return withTenantContext(
     { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
@@ -61,7 +69,7 @@ export async function handleCreateWalkieChannel(request: Request): Promise<Respo
         .values({ copropertyId: ctxOrErr.copropertyId, slug: parsed.value.slug, displayName: parsed.value.displayName })
         .onConflictDoNothing()
         .returning({ id: walkieChannels.id, slug: walkieChannels.slug, displayName: walkieChannels.displayName });
-      if (!row) return Response.json({ error: "slug_taken" }, { status: 409 });
+      if (!row) return Response.json({ error: "slug_taken", message: "Ya existe un canal con ese nombre en esta copropiedad." }, { status: 409 });
       return Response.json({ channel: row }, { status: 201 });
     },
   );
