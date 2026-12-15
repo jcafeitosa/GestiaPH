@@ -114,7 +114,7 @@ plugin({
           return new TestSealedData(iv, ciphertext, cipher.getAuthTag());
         },
         aesDecryptAsync: async (sealed: SealedData, key: TestAesKey, options: { additionalData: Uint8Array }) => {
-          const decipher = createDecipheriv("aes-256-gcm", key.bytes, sealed.iv);
+          const decipher = createDecipheriv("aes-256-gcm", key.bytes, sealed.iv, { authTagLength: 16 });
           decipher.setAAD(options.additionalData);
           decipher.setAuthTag(sealed.tag);
           return new Uint8Array(Buffer.concat([decipher.update(sealed.ciphertext), decipher.final()]));
