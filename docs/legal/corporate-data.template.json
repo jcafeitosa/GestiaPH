@@ -1,0 +1,26 @@
+{
+  "corporate": {
+    "razon_social": "GestiaPH S.A.S.",
+    "nit": "900.000.000-0",
+    "domicilio": "Bogotá D.C., Colombia",
+    "telefono": "+57 1 000 0000",
+    "correo_privacidad": "privacidad@gestiaph.co",
+    "correo_legal": "legal@gestiaph.co",
+    "vigencia": "2026-12-15"
+  },
+  "notes": {
+    "razon_social": "Razón social exacta registrada en Cámara de Comercio",
+    "nit": "NIT con dígito de verificación (formato: 900.000.000-0)",
+    "domicilio": "Domicilio principal registrado (ciudad, departamento, país)",
+    "telefono": "Teléfono de contacto con código de país (+57 para Colombia)",
+    "correo_privacidad": "Correo para canal de atención de titulares de datos (Ley 1581 art. 15)",
+    "correo_legal": "Correo para notificaciones legales y contractuales",
+    "vigencia": "Fecha de entrada en vigencia de los textos (YYYY-MM-DD)"
+  },
+  "validation": {
+    "ceo_approved": false,
+    "cfo_approved": false,
+    "legal_co_approved": false,
+    "lawyer_colombia_approved": false
+  }
+}
