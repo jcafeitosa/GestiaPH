@@ -241,8 +241,8 @@ services:
     # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
     # Dev only: plain http on the internal compose network, published on loopback. Production recording storage is an
     # https S3 endpoint (the API refuses http in production, #453) — never expose this service as the prod store front.
-    # Pin verified before merge: [VERIFICAR] tag (Docker Hub lists 4.57_large_disk as the newest seen on 2026-12-10).
-    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    # Pin verified 2026-12-15: tag 4.58 and latest share one digest on Docker Hub; `weed version` in the image reports 4.58.
+    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     command: ["server", "-filer", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.encryptVolumeData", "-dir=/data", "-volume.max=0"]
     environment:
       AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
