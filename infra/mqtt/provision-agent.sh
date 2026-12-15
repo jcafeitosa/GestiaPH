@@ -5,8 +5,9 @@
 # role (opcional, default "legacy"):
 #   legacy  readwrite em gestiaph/<coproperty_id>/#. Comportamento anterior, mantido para os chamadores atuais
 #           (job CI mqtt-tenant e runbook). Continua restrito ao prefixo do tenant, mas é mais amplo que os papéis
-#           abaixo: migrar para device/agent quando o edge e a API estiverem ligados.
-#   device  edge device (lector/Frigate). Lê command/# do próprio tenant; publica event/# e health/#.
+#           (#257) sem readwrite amplo: mesmo escopo por device do papel device, usando 
+#   device  edge device (lector/Frigate). Assina somente command/ do proprio agent_name (id do device);
+#           publica somente events/ e health/ do proprio agent_name. Nunca readwrite amplo no prefixo.
 #           Não publica em command/ e não lê event/ nem health/.
 #   agent   agente de serviço / API. Publica command/#; lê event/# e health/# do próprio tenant.
 #           Não publica em event/ nem health/.
@@ -45,19 +46,24 @@ esac
 prefix="gestiaph/$coproperty"
 case "$role" in
   legacy)
-    acl_lines=("topic readwrite $prefix/#")
+    acl_lines=(
+      "topic read $prefix/command/$agent/#"
+      "topic write $prefix/events/$agent/#"
+      "topic write $prefix/health/$agent/#"
+    )
     ;;
   device)
     acl_lines=(
-      "topic read $prefix/command/#"
-      "topic write $prefix/event/#"
-      "topic write $prefix/health/#"
+      "topic read $prefix/command/$agent/#"
+      "topic write $prefix/events/$agent/#"
+      "topic write $prefix/health/$agent/#"
     )
     ;;
   agent)
     acl_lines=(
       "topic write $prefix/command/#"
       "topic read $prefix/event/#"
+      "topic read $prefix/events/#"
       "topic read $prefix/health/#"
     )
     ;;
