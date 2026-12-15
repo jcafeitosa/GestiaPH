@@ -15,8 +15,8 @@ COPY packages/contracts packages/contracts
 COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
-# Unprivileged nginx: runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-14).
-FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+# Unprivileged nginx: runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-15).
+FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
 USER root
 RUN apk upgrade --no-cache && \
