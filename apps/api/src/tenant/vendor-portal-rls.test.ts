@@ -560,13 +560,18 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
   });
 
   afterAll(async () => {
-    // Cleanup vendor portal test fixtures.
-    for (const table of MIGRATED_TABLES) {
-      await db.execute(sql`delete from ${sql.identifier(table)} where coproperty_id in (${coA}, ${coB})`);
+    // Removes the rows the owner can delete in each coproperty's scope: approvals, openings and the visible bids. The
+    // rest stays on purpose. A sealed bid is invisible even to the owner before the opening, and the owner is NOBYPASSRLS
+    // (owner-bootstrap.sql), so no role can delete it; its invitation, coproperty and the users that reference them stay
+    // too. The CI database is persistent across runs (ci.yml has no reset) and every fixture id is a random UUID, so these
+    // rows never collide with another test. A disposable CI database per run would remove them (infra decision).
+    for (const copro of [coA, coB]) {
+      await ownerTx(copro, async (tx) => {
+        for (const table of ["bid_opening_approvals", "bid_openings", "vendor_bids"] as const) {
+          await tx.execute(sql`delete from ${sql.identifier(table)} where coproperty_id = ${copro}`);
+        }
+      });
     }
-    await db.delete(user).where(sql`id in (${adminA}, ${adminB}, ${vendorX}, ${vendorY}, ${presB}, ${secB})`);
-    await db.execute(sql`delete from coproperties where id in (${coA}, ${coB})`);
-    await db.execute(sql`delete from management_companies where id = ${mcId}`);
   });
 
   // Creates an invitation in a coproperty and returns its id, so each bid in a test has its own (one bid per token).
