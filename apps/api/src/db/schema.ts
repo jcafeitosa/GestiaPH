@@ -850,6 +850,14 @@ export const eventStore = pgTable(
       sql`${t.type} ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*\\.[a-z][a-z_]*\\.v[1-9][0-9]*$'`,
     ),
     copropertyIsolation("event_store_tenant_isolation", t.copropertyId),
+    // RF-175 (migration 0145): the tenant outbox relay fetches and marks on its own login (gestiaph_relay,
+    // RELAY_DATABASE_URL), never as gestiaph_app, through the event_store_relay_select /
+    // event_store_relay_update policies with the same GUC tenant predicate as copropertyIsolation. Those
+    // two policies live only in the migration SQL, not here: the queue guard admits only gestiaph_app /
+    // gestiaph_owner in schema.ts pgPolicy declarations, so the Rule C exception for the relay login
+    // follows the platform-relay precedent (migration 0133), whose policies are likewise migration-only.
+    // The column grant UPDATE(published_at) plus the event_store_immutable trigger limit the mark to
+    // exactly one published_at NULL -> NOT NULL transition per row.
   ],
 ).enableRLS();
 

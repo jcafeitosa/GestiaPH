@@ -2,7 +2,7 @@
 // and every issuance appended to the event store in the same transaction.
 import { and, eq, sql } from "drizzle-orm";
 import { persons, unitMemberships, units } from "../db/schema.ts";
-import { appendEvents, currentStreamVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
+import { appendEventsAtCurrentVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { isUuidV4 } from "../tenant/auth-dev.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
@@ -101,7 +101,6 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
     );
   }
 
-  const streamId = `call_token:${ctxOrErr.userId}`;
   return withTenantContext(
     { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
     async (tx) => {
@@ -165,11 +164,15 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
       }
 
       const room = buildRoomName({ copropertyId: ctxOrErr.copropertyId, kind, resourceId: roomResourceId });
-      await appendEvents(tx, {
+      // RF-173 P2-4: one stream per room and day (UTC), not per user. A per-user stream grows without bound
+      // (one event per token ever issued), while a room-day stream stays small and its max(stream_version)
+      // read remains index-only. Concurrent issuances to the same room-day retry in place (see
+      // appendEventsAtCurrentVersion); the actor still identifies the caller in every event.
+      const streamId = `call_token:${room}:${new Date().toISOString().slice(0, 10)}`;
+      await appendEventsAtCurrentVersion(tx, {
         copropertyId: ctxOrErr.copropertyId,
         countryCode,
         streamId,
-        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: CALL_TOKEN_ISSUED,

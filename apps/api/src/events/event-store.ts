@@ -77,6 +77,44 @@ export async function currentStreamVersion(tx: DbTx, copropertyId: string, strea
   return Number(row?.max ?? 0);
 }
 
+export type AppendAtCurrentVersionInput = {
+  copropertyId: string;
+  countryCode: string;
+  streamId: string;
+  events: NewEvent[];
+  /** Extra payload keys to reject, on top of the default PII list (pii-guard.ts). */
+  extraForbiddenPayloadKeys?: readonly string[];
+};
+
+/**
+ * Appends at the stream's current version, re-reading that version on each attempt (RF-173 P2-4). For callers
+ * inside a transaction they cannot restart (appendEventsWithRetry needs a fresh transaction per attempt and
+ * the target's country code upfront): a lost race against a concurrent committer surfaces from appendEvents
+ * as a zero-row version check, which does not abort this transaction, so re-reading and retrying in place is
+ * safe. A true simultaneous insert still aborts the transaction (unique violation) and propagates, exactly
+ * like appendEvents. Returns the new stream version.
+ */
+export async function appendEventsAtCurrentVersion(
+  tx: DbTx,
+  input: AppendAtCurrentVersionInput,
+  retries = 3,
+): Promise<number> {
+  if (!Number.isInteger(retries) || retries < 0) {
+    throw new Error("appendEventsAtCurrentVersion: retries must be an integer >= 0");
+  }
+  let lastConflict: StreamVersionConflictError | null = null;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const expectedVersion = await currentStreamVersion(tx, input.copropertyId, input.streamId);
+      return await appendEvents(tx, { ...input, expectedVersion });
+    } catch (err) {
+      if (!(err instanceof StreamVersionConflictError)) throw err;
+      lastConflict = err;
+    }
+  }
+  throw lastConflict ?? new Error("appendEventsAtCurrentVersion: unreachable");
+}
+
 /**
  * Runs `attempt` in a fresh transaction, appends the events it returns, and retries on
  * StreamVersionConflictError (up to `retries` extra attempts, default 3).

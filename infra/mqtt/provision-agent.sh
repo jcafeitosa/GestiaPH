@@ -76,9 +76,20 @@ fi
 password="$(openssl rand -base64 32 | tr -d '\n=/+' | cut -c1-40)"
 image="eclipse-mosquitto:2"
 
+# RF-176: a senha nunca vai no argv do docker (visível em ps para qualquer usuário local). Ela trafega por
+# um arquivo temporário dentro de secrets/ (diretório 700, arquivo 600, removido na saída) e entra no
+# container pelo stdin do mosquitto_passwd interativo, que lê as duas linhas (senha + confirmação) do stdin.
+# A imagem pinada não traz openssl nem a flag -i do mosquitto_passwd antigo, então o modo interativo é o
+# caminho sem senha no argv.
+tmp_pw="$secrets/.new-password.tmp"
+printf '%s\n%s\n' "$password" "$password" > "$tmp_pw"
+chmod 600 "$tmp_pw"
+trap 'rm -f "$tmp_pw"' EXIT
+
 # mosquitto_passwd roda dentro da imagem oficial: o hash (PBKDF2) é o único valor gravado.
 docker run --rm -v "$secrets:/work" --entrypoint sh "$image" -c \
-  "touch /work/passwd && mosquitto_passwd -b /work/passwd '$agent' '$password' && chmod 644 /work/passwd"
+  'touch /work/passwd && mosquitto_passwd /work/passwd "$1" < /work/.new-password.tmp && chmod 644 /work/passwd' \
+  sh "$agent"
 
 if [[ ! -f "$secrets/acl" ]]; then
   echo "# ACL deny-by-default (ADR-004): só agentes provisionados abaixo." > "$secrets/acl"

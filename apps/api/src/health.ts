@@ -7,19 +7,32 @@ export function createHealthBody() {
     version: env.GESTIAPH_VERSION,
   } as const;
 }
-export type HealthProbe = () => Promise<void>;
+
+/**
+ * A probe receives the deadline signal: when the deadline fires runProbe aborts it, so a probe holding a
+ * pooled connection can stop instead of running to completion in the background (RF-173 P2-1). Database
+ * probes also bound the statement server-side (statement_timeout), which frees the connection even when the
+ * client cannot cancel an in-flight query.
+ */
+export type HealthProbe = (signal: AbortSignal) => Promise<void>;
 export type HealthCheckResult = "ok" | "error" | "timeout";
 
 /** Runs one probe with a deadline. A probe that does not answer in time counts as "timeout", never "ok". */
 export async function runProbe(probe: HealthProbe, timeoutMs = 1000): Promise<HealthCheckResult> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<HealthCheckResult>((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), timeoutMs);
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve("timeout");
+    }, timeoutMs);
   });
-  const outcome = probe().then(
-    (): HealthCheckResult => "ok",
-    (): HealthCheckResult => "error",
-  );
+  const outcome = Promise.resolve()
+    .then(() => probe(controller.signal))
+    .then(
+      (): HealthCheckResult => "ok",
+      (): HealthCheckResult => "error",
+    );
   try {
     return await Promise.race([outcome, deadline]);
   } finally {

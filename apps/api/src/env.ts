@@ -472,7 +472,7 @@ export const env = {
 		process.env.EMAIL_OUTBOX_FILE ??
 		join(tmpdir(), "gestiaph-email-outbox.jsonl"),
 	TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
-	// Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
+	// Relay connection (gestiaph_relay: list 0091, tenant fetch/mark 0145). Optional: without it the relay cannot run.
 	RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
 	/** Outbox relay loop (events/composition.ts). Off by default: enabling drains the backlog. */
 	get OUTBOX_RELAY() {

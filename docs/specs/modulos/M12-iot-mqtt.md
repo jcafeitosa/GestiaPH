@@ -250,8 +250,10 @@ Evidencia: `parcial` (PR 1, sin migración). Broker, ACL y una ruta de apertura 
 
 **Broker (`infra/mqtt/mosquitto.conf`):**
 
-- `listener 8883` con TLS 1.2+. No hay listener en texto puro (retirado por G-TENANT, PR #101).
+- `listener 8883` con TLS 1.2+. No hay listener en texto puro (retirado por G-TENANT, PR #101). `tls_version tlsv1.2` es el piso mínimo en la imagen fijada (mosquitto 2.1.4): TLS 1.3 negocia contra esta configuración (verificado 2026-12-14, RF-176).
 - `allow_anonymous false`, `password_file` y `acl_file` en el archivo. D5 y RN-2 se cumplen en la configuración.
+- Límites (RF-176): `max_connections 500`, `max_inflight_messages 50`, `max_queued_messages 1000`, `max_packet_size 262144`, `allow_zero_length_clientid false`.
+- Clave del broker: `server.key` 600 en el host; el entrypoint de compose/CI la copia a `/mosquitto/data/server.key` (mosquitto:600) antes de bajar privilegios y `keyfile` apunta a la copia. La contraseña provisionada nunca va por argv de `docker run` (archivo temporal 600 → stdin de `mosquitto_passwd`). Rotación de CA de producción y CRL: [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) §«Hardening del broker y rotación de la CA».
 - Anónimo denegado también en vivo: el job CI `mqtt-tenant` (`.github/workflows/ci.yml`) levanta Mosquitto con esa configuración y `mqtt-cross-tenant.test.ts` comprueba que un CONNECT sin usuario por TLS no recibe CONNACK 0.
 - `compose.yaml` usa `eclipse-mosquitto:2` (tag mayor, no pinado a parche) y monta la configuración en solo lectura. `MQTT_BROKER` está declarado en el servicio `api` y no lo lee el código.
 - `infra/mqtt/gen-tls.sh` crea una CA de prueba para CI y local. No hay CA de producción.

@@ -24,7 +24,9 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,6 +36,7 @@ import { connect as tlsConnect } from "node:tls";
 const repoRoot = resolve(import.meta.dir, "../../../..");
 const mosquittoConfPath = join(repoRoot, "infra/mqtt/mosquitto.conf");
 const provisionScriptPath = join(repoRoot, "infra/mqtt/provision-agent.sh");
+const genTlsScriptPath = join(repoRoot, "infra/mqtt/gen-tls.sh");
 const gitignorePath = join(repoRoot, ".gitignore");
 
 const UUID_RE = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -74,6 +77,45 @@ describe("mosquitto.conf (static)", () => {
       ([key, values]) => key.includes("anonymous") && values.some((v) => v !== "false"),
     );
     expect(anonymousOverrides).toEqual([]);
+  });
+
+  it("sets a TLS 1.2 floor (RF-176)", () => {
+    // On the pinned mosquitto (digest in compose.yaml / CI) tls_version is the minimum version: a TLS 1.3
+    // handshake against tlsv1.2 succeeds (verified live 2026-12-14), so 1.2 is the floor, not a ceiling.
+    expect(conf.get("tls_version")).toEqual(["tlsv1.2"]);
+  });
+
+  it("bounds connections, inflight and queued messages, and packet size (RF-176)", () => {
+    expect(conf.get("max_connections")).toEqual(["500"]);
+    expect(conf.get("max_inflight_messages")).toEqual(["50"]);
+    expect(conf.get("max_queued_messages")).toEqual(["1000"]);
+    expect(conf.get("max_packet_size")).toEqual(["262144"]);
+    expect(conf.get("allow_zero_length_clientid")).toEqual(["false"]);
+  });
+
+  it("loads the broker key from the data dir, copied in at startup with mode 600 (RF-176)", () => {
+    // The broker drops privileges to the mosquitto user before loading keyfile, so the bind-mounted host key
+    // (mode 600, owner/operator) would be unreadable on Linux. compose.yaml and the CI job copy it into
+    // /mosquitto/data (owned by mosquitto, mode 600) before exec'ing mosquitto; keyfile points there.
+    expect(conf.get("keyfile")).toEqual(["/mosquitto/data/server.key"]);
+    expect(readFileSync(join(repoRoot, "compose.yaml"), "utf8")).toContain(
+      "cp /mosquitto/config/tls/server.key /mosquitto/data/server.key",
+    );
+  });
+});
+
+describe("gen-tls.sh (static)", () => {
+  it("writes the broker key with mode 600 and the certificates world-readable", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mqtt-tls-test-"));
+    copyFileSync(genTlsScriptPath, join(dir, "gen-tls.sh"));
+    const result = Bun.spawnSync(["bash", join(dir, "gen-tls.sh")], { stdout: "pipe", stderr: "pipe" });
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    const mode = (name: string) => statSync(join(dir, "secrets", "tls", name)).mode & 0o777;
+    expect(mode("server.key")).toBe(0o600);
+    expect(mode("server.crt")).toBe(0o644);
+    expect(mode("ca.crt")).toBe(0o644);
+    // The dev CA key never survives the script: only the broker key stays on disk.
+    expect(existsSync(join(dir, "secrets", "tls", "ca.key"))).toBe(false);
   });
 });
 
@@ -157,6 +199,33 @@ describe("ACL generator (infra/mqtt/provision-agent.sh)", () => {
       const box = sandbox();
       expect(provision(box, [bad, COPROPERTY_A]).exitCode, `agent ${JSON.stringify(bad)} was accepted`).toBe(2);
     }
+  });
+
+  it("never puts the generated password in the docker argv and leaves no temp password file (RF-176)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mqtt-acl-test-"));
+    const binDir = join(dir, "bin");
+    const argvLog = join(dir, "docker-argv.log");
+    mkdirSync(binDir);
+    // Fake docker records its argv, then exits without running the -c payload (like sandbox()).
+    writeFileSync(
+      join(binDir, "docker"),
+      `#!/bin/sh\nprintf '%s\\n' "$@" >> "${argvLog}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    copyFileSync(provisionScriptPath, join(dir, "provision-agent.sh"));
+    const result = Bun.spawnSync(["bash", join(dir, "provision-agent.sh"), "agent-argv", COPROPERTY_A], {
+      env: { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ""}` },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    const password = /senha \(exibida uma vez\): (\S+)/.exec(result.stdout.toString())?.[1];
+    expect(password, "script printed the generated password once").toBeDefined();
+    const argv = readFileSync(argvLog, "utf8");
+    expect(argv, "docker argv must not carry the password (visible in ps)").not.toContain(password ?? "");
+    // The password travelled through a temp file inside secrets/; it is removed when the script exits.
+    const leftovers = readdirSync(join(dir, "secrets")).filter((name) => name.startsWith("."));
+    expect(leftovers).toEqual([]);
   });
 
   it("refuses to re-provision an existing agent", () => {

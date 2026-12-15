@@ -46,12 +46,16 @@ services:
       - ./infra/mqtt/secrets/acl:/mosquitto/config/acl:ro
       - ./infra/mqtt/secrets/tls:/mosquitto/config/tls:ro
       - mqtt-data:/mosquitto/data
+    # RF-176: a chave do broker fica 600 no host e o broker perde privilégios antes de lê-la; o entrypoint
+    # (root) copia a chave para o volume de dados como mosquitto:600 e só então executa o broker
+    # (keyfile /mosquitto/data/server.key). Ver infra/mqtt/mosquitto.conf.
+    command: ["sh", "-c", "cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf"]
     ports:
       - "127.0.0.1:8883:8883"
     # TLS check: a TLS handshake against the broker's own CA, then the expected rejection of an anonymous client
     # (mosquitto_sub exit 5 = "not authorised"). Any other exit (TLS failure, no listener) marks the container unhealthy.
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 8883 --cafile /mosquitto/config/tls/ca.crt -t healthcheck -C 1 -W 2 >/dev/null 2>&1; [ $? -eq 5 ]"]
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 8883 --cafile /mosquitto/config/tls/ca.crt -i gestiaph-healthcheck -t healthcheck -C 1 -W 2 >/dev/null 2>&1; [ $? -eq 5 ]"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -81,7 +81,12 @@ export function validateReason(raw: unknown): string | Response {
 export function handleHealth(request: Request): Promise<Response> {
   return runAsPlatformRole(request, HEALTH_ROLES, async (tx: DbTx) => {
     const database = await runProbe(async () => {
-      await tx.execute(sql`select 1`);
+      // RF-173 P2-1: probe inside a savepoint with a 1 s server-side statement timeout. A timed-out probe
+      // rolls back to the savepoint only, so the outer transaction stays usable for the queries below.
+      await tx.transaction(async (sub) => {
+        await sub.execute(sql`set local statement_timeout = '1000'`);
+        await sub.execute(sql`select 1`);
+      });
     });
     const failedJobs = await tx.execute(sql`
       select distinct on (job_code) job_code, status from platform_job_run
