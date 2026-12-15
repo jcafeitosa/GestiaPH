@@ -83,6 +83,15 @@ O inventário inicial é o entregável da fase 0.
 | 3 | Ferramentas com classificação (leitura, rascunho, sensível) e auditoria M42 | Ação sensível sem confirmação web é recusada |
 | 4 | App externo conectado por OAuth e marketplace | Fluxo ponta a ponta com uma conta de administradora e uma de condomínio |
 
+### 6. Recursos disponíveis ao runtime nativo (decisão do dono, 2026-12-15)
+
+O dono definiu que o fork OpenBot integrado pode usar todos os recursos disponíveis da plataforma. Interpretação aplicada, que mantém as regras acima:
+
+- **Pode usar:** os agentes, ferramentas, contratos, eventos, filas e serviços que a plataforma expõe para o tenant da sessão, inclusive os da administradora e dos condomínios que ela administra, dentro do escopo já definido na seção 4.
+- **Continua restrito:** toda leitura e escrita passa por RLS e `coproperty_id` (ADR-001). Ação sensível exige confirmação na web (ADR-008). Ação reservada a pessoas (ADR-019) continua bloqueada para agentes. Toda ação grava auditoria (M42).
+- **Não é concedido por esta decisão:** acesso direto ao PostgreSQL fora da API, leitura de valores de segredos, credenciais de outros tenants, ou privilégio de role de banco (`gestiaph_owner`, `gestiaph_auth`). Qualquer um desses itens exige decisão separada, com ADR próprio.
+- **Pendente de confirmação do dono:** se "todos os recursos" inclui algum dos itens da lista acima.
+
 ## Questões em aberto (para o CEO)
 
 1. A interface do OpenBot aparece **dentro** da web da plataforma, ou só o runtime fica embutido?
