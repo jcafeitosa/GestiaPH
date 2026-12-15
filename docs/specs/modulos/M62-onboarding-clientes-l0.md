@@ -1,14 +1,14 @@
 ---
 modulo: M62
 estado: parcial
-completude: 65
+completude: 80
 dono: ARQ
 prioridade: P1
 ---
 
 # M62 Onboarding de clientes (L0): especificação técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 65% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Run/step/checklist (0043) + tenant shell (0095); sem wizard/UI; alias espacial da M67 removido (M62 = onboarding L0). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `parcial` · 80% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Run/step/checklist (0043) + tenant shell (0095); wizard/UI e estados terminais (#407/#408/#409, migration 0149); alias espacial da M67 removido (M62 = onboarding L0, decisão D-8). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. O fluxo de cadastro de conjunto existe parcialmente em `apps/api` (criação de copropriedade e convite) sem orquestração L0.
 Status de preparação: `bloqueado` (G-TENANT, G-PLATFORM-ADMIN; decisões D-1 a D-5).
@@ -57,6 +57,8 @@ Público: `platform_operator` (execução), `platform_support` (acompanha), clie
 - RN-2: Nenhuma unidade é criada sem coeficiente validado (M1).
 - RN-3: "Pronto para operar" exige checklist completo e administrador aceito.
 - RN-4: Provisionamento falho deixa tenant em `provisioning` e não expõe a conta a faturação (M60).
+- RN-5 (#408): run travado pode ser encerrado pelo operador como `cancelled` ou `failed` (migration 0149); o encerramento libera o slot de run em curso, cancela passos não concluídos e mantém a conta em `provisioning` para um run novo. Não há rollback destrutivo: dados de passos `done` permanecem (auditoria de tentativas).
+- RN-6 (#409): o wizard inclui `payments_configured` (Wompi), `fiscal_configured` (faixas DIAN M13), `users_invited` (membership no tenant) e `migration_completed` (M31). Passo só fica `done` com configuração real observada; sem credencial/configuração, falha com `pending_configuration` (nunca sucesso falso). `migration_completed` não bloqueia `ready` até a ferramenta M31 existir (gate G-MIGRATION-ADMIN).
 
 ## 5. Modelo de dados
 
@@ -77,6 +79,7 @@ Dados criados no tenant (unidades, usuários) ficam no contexto cliente com `cop
 | POST | `/v1/platform/onboarding/runs` | operador | `account_id` | run | 409 |
 | POST | `/v1/platform/onboarding/runs/:id/steps/:code/retry` | operador | — | step | 409 |
 | POST | `/v1/platform/onboarding/runs/:id/ready` | operador | — | run | 422 (checklist incompleto) |
+| POST | `/v1/platform/onboarding/runs/:id/cancel` | operador | `{outcome?: cancelled\|failed}` (default `cancelled`) | run | 400 outcome inválido; 409 run já encerrado com outro desfecho; repetir o mesmo desfecho responde `replayed: true` |
 | POST | `/v1/onboarding/admin-invitation/accept` | administrador convidado (sessão verificada) | `token`, `terms_version`, `dpa_version` | aceite + account | 400 versão inválida; 404 convite inválido/expirado/usado |
 
 `Idempotency-Key` obrigatório em início e retry. `admin_accepted` só é marcável depois de existir o aceite real
@@ -102,7 +105,9 @@ Operações em lote por tenant. Importação de unidades com limite de linhas po
   `units_imported` e `sedes_configured` (observador de contagens `platform_tenant_counts`). `account_linked` é marcador.
 - Aceite real do administrador (#301): `platform_admin_acceptance` com versão de termos/DPA, IP, user agent e hash;
   `admin_accepted` exige a linha.
-- Sem wizard/UI completa; a página de aceite do convite é front pendente.
+- Wizard/UI (#407): página `OnboardingPage` (plataforma) com passos, checklist, retry e ready; esta spec é o registro M62 (decisão D-8). A página de aceite do convite do administrador (visitante, fora do portal logado) segue front pendente.
+- Estados terminais (#408, migration 0149): run `failed`/`cancelled` via `POST .../cancel`; passos não concluídos viram `cancelled`; conta permanece `provisioning`.
+- Passos #409 (0149): `payments_configured` lê a config Wompi do ambiente (`pending_configuration` sem chaves completas), `fiscal_configured` e `users_invited` observam contagens (`platform_tenant_counts` ampliado: `fiscal_ranges`, `active_users`), `migration_completed` visível e sempre `pending_configuration` até o M31 existir.
 
 ## 10. Testes
 
@@ -111,6 +116,8 @@ Operações em lote por tenant. Importação de unidades com limite de linhas po
 - T-3 (RN-3): `ready` com checklist incompleto retorna 422.
 - T-4 (RN-4): falha no passo deixa conta em `provisioning` e sem evento `onboarding.ready`.
 - T-5 (isolamento): o administrador do conjunto A não vê o checklist do conjunto B.
+- T-6 (RN-5/#408): cancelar run em curso como `failed`/`cancelled` libera a conta para run novo, cancela passos pendentes e repetir o mesmo desfecho é replay; desfecho oposto ou run `ready` respondem 409.
+- T-7 (RN-6/#409): sem Wompi/DIAN/usuários, os passos falham `pending_configuration`/`users_not_invited` (nunca `done`); `migration_completed` pendente não bloqueia `ready`.
 
 ## 11. Debate e decisões
 
@@ -125,6 +132,9 @@ Debate simulado com a equipe completa (não são decisões do CEO). CSO: o fluxo
 | D-5 | Limite de 5.000 linhas por arquivo de importação, a revisar com dados reais de operação | Operação | aceita (CEO, 2026-12-10) |
 | D-6 | Convite do administrador no nível da administradora (`platform_admin_invitation`), porque `membership_invitation` exige `coproperty_id` | ADR-050; #300 | aceita (implementação 2026-12-14) |
 | D-7 | `admin_accepted` exige aceite real com termos + DPA, versão, IP e hash; nunca marcação do operador | #301; Ley 1581 | aceita (implementação 2026-12-14) |
+| D-8 | M62 é o dono do onboarding L0 e do wizard; M67 fica com tipologias de copropiedade (modelo flexível). O alias espacial M67→M62 está removido | RF-135/ONB-4; revisão COO 2026-12-10 | aceita (CEO decide M62 vs M67 — achado #407) |
+| D-9 | Run encerrado como `cancelled`/`failed` libera a conta sem apagar dados de passos concluídos (sem rollback destrutivo) | RF-136/ONB-5; #408 | aceita (implementação 2026-12-14, migration 0149) |
+| D-10 | Wompi/DIAN/usuários só `done` com configuração real observada; M31 é passo visível não-bloqueante até a ferramenta existir | RF-137/ONB-6..8; #409; G-MIGRATION-ADMIN | aceita (implementação 2026-12-14, migration 0149) |
 
 C-1 (Crítico): dados de demonstração em produção. Resposta: ambiente separado por `platform_environment` e teste de bloqueio.
 

@@ -34,7 +34,7 @@ Fontes:
 
 Entra (planejado):
 - Mesa de atendimento em três níveis com um único motor de tickets, SLA e escalamento: SAC-L0 (GestiaPH → administradora e conjunto, cliente percebido «Soporte GestiaPH»), SAC-L1 (administradora → conjuntos, «Mesa [Administradora]»), SAC-L2 (conjunto → residente, «Servicio al residente»). Fonte: produto, seção «Los tres niveles».
-- Ticket com `tier`, `scope_id`, `category`, `priority` (P1–P4), `sla_policy_id`, `status`, `linked_pqrs_id` (opcional, M5) e `linked_payment_intent_id` (opcional, M9).
+- Ticket com `tier`, `scope_id`, `category`, `priority` (P0–P3, taxonomia da [matriz canónica](../../ops/matriz-sla-canonica.md) §1), `sla_policy_id`, `status`, `linked_pqrs_id` (opcional, M5) e `linked_payment_intent_id` (opcional, M9).
 - Escalamiento L2→L1, L1→L0 (somente categorias da allowlist) e L0→engenharia, com histórico preservado.
 - Isolamento de dados por `platform_id`, `management_company_id` e `coproperty_id` (RLS).
 - SLA por tier e prioridade, configurável por política; calendário de festivos por jurisdição.
@@ -135,10 +135,10 @@ Tabelas planejadas (todas com RLS por escopo, ADR-001; entidades com regra ou va
 
 | Tabela | Campos principais | Observação |
 | --- | --- | --- |
-| `sac_ticket` | `id`, `tier` (L0/L1/L2), `scope_type`, `scope_id`, `country_code`, `category_id`, `priority` (P1–P4), `status`, `sla_policy_id`, `requester_id`, `assignee_id`, `linked_pqrs_id`, `linked_payment_intent_id`, `opened_at`, `closed_at` | `status`: `nuevo`, `en_proceso`, `pendiente_cliente`, `escalado`, `resuelto`, `cerrado`. |
+| `sac_ticket` | `id`, `tier` (L0/L1/L2), `scope_type`, `scope_id`, `country_code`, `category_id`, `priority` (P0–P3), `status`, `sla_policy_id`, `requester_id`, `assignee_id`, `linked_pqrs_id`, `linked_payment_intent_id`, `opened_at`, `closed_at` | `status`: `nuevo`, `en_proceso`, `pendiente_cliente`, `escalado`, `resuelto`, `cerrado`. |
 | `sac_ticket_event` | `id`, `ticket_id`, `tier_from`, `tier_to`, `action`, `actor_id`, `payload`, `created_at` | Append-only. Escalamiento grava aqui (RN-4). |
 | `sac_category` | `id`, `tier`, `key`, `label_key` (es-CO), `country_code`, `escalable_to_l0` (bool) | Allowlist L1→L0 é este campo (RN-5). |
-| `sac_sla_policy` | `id`, `tier`, `priority`, `first_response_minutes`, `resolution_minutes`, `calendar_ref`, `country_code`, `scope_id` (nulo = padrão) | Valores em D-4. |
+| `sac_sla_policy` | `id`, `tier`, `priority`, `first_response_minutes`, `resolution_minutes`, `calendar_ref`, `country_code`, `scope_id` (nulo = padrão) | Valores: [matriz canónica](../../ops/matriz-sla-canonica.md) §2; semilla en la migración 0121. |
 | `sac_kb_article` | `id`, `kb` (KB-0/1/2), `audience`, `status`, `country_code` | Deflexão no widget antes de criar ticket. |
 | `sac_csat_response` | `ticket_id` (único), `score` (1–5), `comment`, `created_at` | RN-11. |
 | `jurisdiction_rule` (planejado no núcleo; ver multi-país) | `country_code`, `rule_key` (`sac.retention.<tier>`, `sac.calendar`), `value`, `source_ref`, `status` | Retenção por tier e calendário entram como dado; regra sem fonte fica `[PENDENTE-ASESOR]`. |
@@ -273,7 +273,7 @@ Decisões e conflitos de fonte:
 | D-1 | Modelo de níveis: produto escreve «L0 → L1 → L2 → L3» e tabela com três níveis; esta spec adota L0/L1/L2 com residente como ator de L2. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): modelo L0, L1 e L2, com residente como ator de L2: é o modelo da spec e evita um quarto nível |
 | D-2 | SAC separado de PQRS (M5), que permanece em `operations`; vínculo por `linked_pqrs_id`. | decidido por fonte (`critico-revisao-m32-m34.md`, produto) |
 | D-3 | Canal «Chat en vivo» listado no produto (horário comercial L0, L1 e opcional L2); ADR-020 §1 e spec de comunicações excluem chat humano em tempo real. Esta spec exclui chat. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): chat em tempo real fica fora (ADR-020): coerente com a arquitetura de comunicações |
-| D-4 | SLA: produto (SAC-L0 P1 1 h laboral/8 h; SAC-L0 P3 8 h/72 h; SAC-L1 P1 2 h/24 h; SAC-L2 P1 4 h/48 h) difere do runbook (P1 1 h laboral/8 h; P2 4 h/2 dias laborables; P3 1 dia/5 dias; P0 15 min). Valores vão como dado de `sac_sla_policy`. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): SLA do runbook como padrão, guardado como política configurável em sac_sla_policy: o runbook é o documento operacional |
+| D-4 | SLA: produto (SAC-L0 P1 1 h laboral/8 h; SAC-L0 P3 8 h/72 h; SAC-L1 P1 2 h/24 h; SAC-L2 P1 4 h/48 h) difere do runbook (P1 1 h laboral/8 h; P2 4 h/2 dias laborables; P3 1 dia/5 dias; P0 15 min). Valores vão como dado de `sac_sla_policy`. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): SLA do runbook como padrão, guardado como política configurável em sac_sla_policy: o runbook é o documento operacional. **Resuelto 2026-12-14 (#411):** fuente única = [matriz-sla-canonica.md](../../ops/matriz-sla-canonica.md) §1–2; los valores divergentes de producto (SAC-L0 P3 8 h/72 h) quedan reemplazados por P3 L0 = 1 día/5 días; la siembra de la migración 0121 coincide con la matriz y está verificada por `sac-sla.test.ts` |
 | D-5 | Nomes de papéis: produto usa `platform_support`, `helpdesk_admin`, `sac_agent`; código tem `platform_operator` e não tem os outros. `support_break_glass` não existe (M34). | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar platform_support, helpdesk_admin e sac_agent em roles.ts; support_break_glass fica no M34: papéis necessários ao fluxo |
 | D-6 | G-TENANT: `abierto` pela regra D-O3 3 (conflito `en progreso` × `abierto` no critico). | `aceita` (fonte: D-O3 regra 3) |
 | D-7 | Gate de M33: `catalogo-modulos.md:70` mostra `—`; `:111` e `critico-consolidado` mostram G-SAC-TIER. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): gate do M33 é G-SAC-TIER: o gate citado no critico-consolidado |

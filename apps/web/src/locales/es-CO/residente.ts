@@ -34,6 +34,16 @@ export const residenteEs = {
       zonas: "Ver zonas comunes",
       reservas: "Reservar una zona común",
     },
+    mine: {
+      title: "Mis PQRS",
+      description: "Consulta el estado de tus PQRS radicadas y la respuesta de la administración.",
+      empty: "Aún no has radicado ninguna PQRS.",
+      error: "No pudimos cargar tus PQRS.",
+      retry: "Reintentar",
+      answerLabel: "Respuesta de la administración",
+      pendingAnswer: "La administración aún no ha respondido.",
+      radicado: "Radicado",
+    },
   },
   zonas: {
     title: "Zonas comunes",

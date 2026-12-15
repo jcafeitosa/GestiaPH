@@ -13,6 +13,8 @@ export type Membership = {
   management_company_id: string;
   roles: Role[];
   coproperty_name?: string;
+  /** Platform client-account status (RF-114): suspended/closing/closed block use of this coproperty. */
+  account_status?: "provisioning" | "active" | "suspended" | "closing" | "closed";
 };
 
 /** Display name: the coproperty's name, or "Copropiedad " plus the first 8 id characters. */

@@ -10,6 +10,7 @@
  *   POST /v1/platform/onboarding/runs/:id/steps/:code/retry Idempotency-Key required
  *   POST /v1/platform/onboarding/runs/:id/checklist/:item   marks one checklist item done
  *   POST /v1/platform/onboarding/runs/:id/ready             422 when steps or checklist are incomplete
+ *   POST /v1/platform/onboarding/runs/:id/cancel            closes a stuck run as cancelled|failed (#408)
  */
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -22,8 +23,29 @@ import {
   newAdminInvitationToken,
   sendAdminInvitationEmail,
 } from "./admin-acceptance.ts";
+import { loadWompiConfigFromEnv, type WompiEnvSource } from "../../wompi/config.ts";
+import { env as runtimeEnv } from "../../env.ts";
 
-export const STEP_CODES = ["account_linked", "tenant_created", "admin_invited", "units_imported", "sedes_configured"] as const;
+export const STEP_CODES = [
+  "account_linked",
+  "tenant_created",
+  "admin_invited",
+  "units_imported",
+  "sedes_configured",
+  "payments_configured",
+  "fiscal_configured",
+  "users_invited",
+  "migration_completed",
+] as const;
+/**
+ * Steps that gate `ready` (RN-3). `migration_completed` is deliberately excluded: the M31 transfer tool does not
+ * exist yet (gate G-MIGRATION-ADMIN, legal), so the step stays visible and never done instead of blocking a fresh
+ * go-live or faking success. It joins this list when M31 ships.
+ */
+export const REQUIRED_STEP_CODES: readonly StepCode[] = STEP_CODES.filter((c) => c !== "migration_completed");
+/** Terminal outcomes of a cancelled run (#408). Both free the account for a fresh run; neither deletes done-step data. */
+export const CANCEL_OUTCOMES = ["cancelled", "failed"] as const;
+export type CancelOutcome = (typeof CANCEL_OUTCOMES)[number];
 export type StepCode = (typeof STEP_CODES)[number];
 export const CHECKLIST_ITEMS = ["admin_accepted", "units_checked", "sedes_checked", "go_live_reviewed"] as const;
 export type ChecklistItem = (typeof CHECKLIST_ITEMS)[number];
@@ -172,10 +194,18 @@ export async function runAdminInvited(tx: DbTx, accountId: string): Promise<Step
 }
 
 /** Counts of the tenant shell for an account, read through the SECURITY DEFINER observer (counts only, ADR-050). */
-async function tenantCounts(tx: DbTx, accountId: string): Promise<{ units: number; sedes: number }> {
-  const rows = await tx.execute(sql`select units, sedes from platform_tenant_counts(${accountId}::uuid)`);
-  const [counts] = rows as unknown as { units: number; sedes: number }[];
-  return { units: Number(counts?.units ?? 0), sedes: Number(counts?.sedes ?? 0) };
+async function tenantCounts(
+  tx: DbTx,
+  accountId: string,
+): Promise<{ units: number; sedes: number; fiscalRanges: number; activeUsers: number }> {
+  const rows = await tx.execute(sql`select units, sedes, fiscal_ranges, active_users from platform_tenant_counts(${accountId}::uuid)`);
+  const [counts] = rows as unknown as { units: number; sedes: number; fiscal_ranges: number; active_users: number }[];
+  return {
+    units: Number(counts?.units ?? 0),
+    sedes: Number(counts?.sedes ?? 0),
+    fiscalRanges: Number(counts?.fiscal_ranges ?? 0),
+    activeUsers: Number(counts?.active_users ?? 0),
+  };
 }
 
 /** units_imported (#300/#302): the client administrator imported units in its own tenant; the platform observes it. */
@@ -190,11 +220,47 @@ export async function runSedesConfigured(tx: DbTx, accountId: string): Promise<S
   return counts.sedes > 0 ? { ok: true } : { ok: false, code: "sedes_not_configured" };
 }
 
+/**
+ * payments_configured (#409): Wompi is platform-env configured (unset keys = Wompi off). Done only when a full
+ * Wompi config loads; missing keys or a half-set WOMPI_ENV stay `pending_configuration` - never a fake success.
+ */
+export function paymentsOutcome(source: WompiEnvSource): StepOutcome {
+  try {
+    return loadWompiConfigFromEnv(source) ? { ok: true } : { ok: false, code: "pending_configuration" };
+  } catch {
+    return { ok: false, code: "pending_configuration" };
+  }
+}
+
+/** fiscal_configured (#409): the tenant has at least one DIAN numbering range (M13) in some coproperty of the shell. */
+export async function runFiscalConfigured(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.fiscalRanges > 0 ? { ok: true } : { ok: false, code: "pending_configuration" };
+}
+
+/** users_invited (#409): at least one tenant user holds a membership (invitation accepted) in the shell. */
+export async function runUsersInvited(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.activeUsers > 0 ? { ok: true } : { ok: false, code: "users_not_invited" };
+}
+
+/**
+ * migration_completed (#409): the M31 administradora-transfer tool does not exist yet (open gate G-MIGRATION-ADMIN).
+ * The step is visible in the wizard and honest: it never reports done. It does not gate `ready` (REQUIRED_STEP_CODES).
+ */
+export async function runMigrationCompleted(_tx: DbTx, _accountId: string): Promise<StepOutcome> {
+  return { ok: false, code: "pending_configuration" };
+}
+
 const STEP_RUNNERS: Partial<Record<StepCode, (tx: DbTx, accountId: string) => Promise<StepOutcome>>> = {
   tenant_created: runTenantCreated,
   admin_invited: runAdminInvited,
   units_imported: runUnitsImported,
   sedes_configured: runSedesConfigured,
+  payments_configured: async () => paymentsOutcome(runtimeEnv.WOMPI),
+  fiscal_configured: runFiscalConfigured,
+  users_invited: runUsersInvited,
+  migration_completed: runMigrationCompleted,
 };
 
 function err(code: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
@@ -230,7 +296,7 @@ export function missingForReady(
   const doneSteps = new Set(steps.filter((s) => s.status === "done").map((s) => s.step_code));
   const doneItems = new Set(checklist.map((c) => c.item_code));
   return {
-    steps: STEP_CODES.filter((c) => !doneSteps.has(c)),
+    steps: REQUIRED_STEP_CODES.filter((c) => !doneSteps.has(c)),
     checklist: CHECKLIST_ITEMS.filter((c) => !doneItems.has(c)),
   };
 }
@@ -388,6 +454,60 @@ export function handleChecklistItem(request: Request, runId: string, item: strin
       on conflict (run_id, item_code) do nothing
     `);
     return Response.json({ checklist: { item_code: item, done: true } });
+  });
+}
+
+/** What a cancel request means for a run in `current` (#408): apply it, replay the same outcome, or refuse (closed). */
+export function resolveCancel(
+  current: string,
+  requested: CancelOutcome,
+): { kind: "apply" } | { kind: "replay" } | { kind: "closed" } {
+  if (current === "running") return { kind: "apply" };
+  if (current === requested) return { kind: "replay" };
+  return { kind: "closed" };
+}
+
+export function isCancelOutcome(value: unknown): value is CancelOutcome {
+  return value === "cancelled" || value === "failed";
+}
+
+/**
+ * POST /v1/platform/onboarding/runs/:id/cancel {outcome?}. operator only (#408).
+ * Rollback semantics: the run closes terminally (cancelled|failed), unfinished steps become cancelled and the
+ * one-running slot frees, so the account (still `provisioning`) can start a fresh run. Data from done steps is
+ * not deleted - there is no destructive rollback; attempts stay as audit. Repeating the same outcome replays.
+ */
+export function handleCancelRun(request: Request, runId: string): Promise<Response> {
+  return runAsPlatformRole(request, OPERATOR_ROLES, async (tx: DbTx) => {
+    if (!isUuid(runId)) return err("not_found", "Provisionamiento no encontrado.", 404);
+    let outcome: CancelOutcome = "cancelled";
+    try {
+      const body: unknown = await request.json();
+      const raw = (body as { outcome?: unknown } | null)?.outcome;
+      if (raw !== undefined) {
+        if (!isCancelOutcome(raw)) return err("invalid_outcome", "El desenlace debe ser cancelled o failed.", 400);
+        outcome = raw;
+      }
+    } catch {
+      // No body: the default outcome applies.
+    }
+    const run = await loadRun(tx, runId);
+    if (!run) return err("not_found", "Provisionamiento no encontrado.", 404);
+    const accountId = String(run.account_id);
+    const decision = resolveCancel(String(run.status), outcome);
+    if (decision.kind === "closed") return err("run_closed", "El provisionamiento ya no está en curso.", 409);
+    if (decision.kind === "replay") {
+      return Response.json({ run: { id: runId, account_id: accountId, status: outcome }, replayed: true });
+    }
+    await tx.execute(sql`
+      update platform_onboarding_run set status = ${outcome}, finished_at = now()
+      where id = ${runId} and status = 'running'
+    `);
+    await tx.execute(sql`
+      update platform_onboarding_step set status = 'cancelled', updated_at = now()
+      where run_id = ${runId} and status in ('pending', 'running', 'failed')
+    `);
+    return Response.json({ run: { id: runId, account_id: accountId, status: outcome }, replayed: false });
   });
 }
 

@@ -23,7 +23,14 @@ const t = plataformaEs.clients;
 
 const STATUS_OPTIONS = Object.entries(t.statusLabels).map(([value, label]) => ({ value, label }));
 
-type PendingAction = { client: ClientAccount; action: "suspend" | "reactivate" };
+type PendingAction = { client: ClientAccount; action: "suspend" | "reactivate" | "begin-closing" | "finish-closing" };
+
+const ACTION_TITLES: Record<PendingAction["action"], string> = {
+  suspend: t.confirmSuspendTitle,
+  reactivate: t.confirmReactivateTitle,
+  "begin-closing": t.confirmBeginClosingTitle,
+  "finish-closing": t.confirmFinishClosingTitle,
+};
 
 /** Maps known API error codes to es-CO copy; other errors fall back to the shared message. */
 function clientErrorMessage(error: unknown): string {
@@ -96,16 +103,29 @@ export default function ClientsPage() {
     {
       id: "actions",
       header: "",
-      cell: (row) =>
-        row.status === "active" ? (
-          <Button variant="outline" size="sm" onClick={() => openAction(row, "suspend")}>
-            {t.suspend}
-          </Button>
-        ) : row.status === "suspended" ? (
-          <Button variant="outline" size="sm" onClick={() => openAction(row, "reactivate")}>
-            {t.reactivate}
-          </Button>
-        ) : null,
+      cell: (row) => (
+        <span className="flex flex-wrap gap-2">
+          {row.status === "active" ? (
+            <Button variant="outline" size="sm" onClick={() => openAction(row, "suspend")}>
+              {t.suspend}
+            </Button>
+          ) : row.status === "suspended" ? (
+            <Button variant="outline" size="sm" onClick={() => openAction(row, "reactivate")}>
+              {t.reactivate}
+            </Button>
+          ) : null}
+          {row.status === "active" || row.status === "suspended" ? (
+            <Button variant="outline" size="sm" onClick={() => openAction(row, "begin-closing")}>
+              {t.beginClosing}
+            </Button>
+          ) : null}
+          {row.status === "closing" ? (
+            <Button variant="outline" size="sm" onClick={() => openAction(row, "finish-closing")}>
+              {t.finishClosing}
+            </Button>
+          ) : null}
+        </span>
+      ),
     },
   ];
 
@@ -146,8 +166,14 @@ export default function ClientsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{pending?.action === "suspend" ? t.confirmSuspendTitle : t.confirmReactivateTitle}</DialogTitle>
-            <DialogDescription>{pending ? t.confirmDescription(dialogName) : ""}</DialogDescription>
+            <DialogTitle>{pending ? ACTION_TITLES[pending.action] : ""}</DialogTitle>
+            <DialogDescription>
+              {pending
+                ? pending.action === "begin-closing" || pending.action === "finish-closing"
+                  ? t.closingDescription(dialogName)
+                  : t.confirmDescription(dialogName)
+                : ""}
+            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
             <label htmlFor={reasonId} className="text-sm font-medium">

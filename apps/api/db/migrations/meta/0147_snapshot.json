@@ -1,5 +1,5 @@
 {
-  "id": "7e0c96e8-2d1d-470f-96d6-d507ac87fe41",
+  "id": "f57690d2-b398-4290-9357-9539d1ff6a64",
   "prevId": "3813191c-bb54-49bd-8de5-fc99183f3e45",
   "version": "7",
   "dialect": "postgresql",
@@ -4847,12 +4847,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "key_id": {
-          "name": "key_id",
-          "type": "char(8)",
-          "primaryKey": false,
-          "notNull": true
-        },
         "occurred_at": {
           "name": "occurred_at",
           "type": "timestamp with time zone",
@@ -4990,10 +4984,6 @@
         "audit_log_row_hash_check": {
           "name": "audit_log_row_hash_check",
           "value": "\"audit_log\".\"row_hash\" ~ '^[0-9a-f]{64}$'"
-        },
-        "audit_log_key_id_check": {
-          "name": "audit_log_key_id_check",
-          "value": "\"audit_log\".\"key_id\" ~ '^[0-9a-f]{8}$'"
         }
       },
       "isRLSEnabled": true
@@ -5021,12 +5011,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'0000000000000000000000000000000000000000000000000000000000000000'"
-        },
-        "last_key_id": {
-          "name": "last_key_id",
-          "type": "char(8)",
-          "primaryKey": false,
-          "notNull": true
         }
       },
       "indexes": {},
@@ -5067,10 +5051,6 @@
         "audit_log_head_last_hash_check": {
           "name": "audit_log_head_last_hash_check",
           "value": "\"audit_log_head\".\"last_hash\" ~ '^[0-9a-f]{64}$'"
-        },
-        "audit_log_head_last_key_id_check": {
-          "name": "audit_log_head_last_key_id_check",
-          "value": "\"audit_log_head\".\"last_key_id\" ~ '^[0-9a-f]{8}$'"
         }
       },
       "isRLSEnabled": true

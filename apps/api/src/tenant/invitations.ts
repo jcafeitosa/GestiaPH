@@ -7,8 +7,9 @@ import { ROLE_LABEL_ES_CO, Role, type RoleId } from "../auth/roles.ts";
 import { env } from "../env.ts";
 import { db } from "../db/client.ts";
 import { isUniqueViolation } from "../db/pg-errors.ts";
-import { coproperties, memberships, membershipInvitations } from "../db/schema.ts";
-import { acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
+import { coproperties, memberships, membershipInvitations, persons, unitMemberships, units } from "../db/schema.ts";
+import { acceptInvitationBodySchema, batchByUnitInvitationsBodySchema, createInvitationBodySchema, type BatchByUnitInvitationsResponse } from "@gestiaph/contracts/tenant";
+import type { TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
 import { isDevAuthEnabled } from "./auth-dev.ts";
 import { errorResponse } from "./errors.ts";
@@ -28,23 +29,29 @@ export function hashInvitationToken(token: string): string {
  * The accept link is e-mailed to the invitee; the response also returns the raw token once.
  * Only its SHA-256 hash is stored. A failed delivery marks the invitation expired, so none stays pending unsent.
  */
-export async function handleCreateInvitation(req: Request): Promise<Response> {
-  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
+type InsertedInvitation = {
+  kind: "created";
+  id: string;
+  token: string;
+  expiresAt: Date;
+  displayName: string;
+};
+type InsertInvitationOutcome = InsertedInvitation | { kind: "coproperty_missing" } | { kind: "pending" };
 
-  const ctx = await requireTenantContext(req);
-  if (ctx instanceof Response) return ctx;
-  if (!ctx.roles.includes(Role.ADMIN_PH)) return errorResponse("forbiddenRole");
-
-  const json: unknown = await req.json().catch(() => undefined);
-  const parsed = createInvitationBodySchema.safeParse(json);
-  if (!parsed.success) return errorResponse("validationFailed");
-  const email = parsed.data.email;
-  const roles = [...new Set(parsed.data.roles)] as RoleId[];
-
+/**
+ * Inserts one pending invitation (sweeping that e-mail's expired pendings first) and audits it, in one
+ * tenant transaction. A live pending invitation for the e-mail answers { kind: "pending" } instead of
+ * throwing, so the batch-by-unit loop can skip that person and continue with the next unit.
+ */
+async function insertInvitation(
+  req: Request,
+  ctx: TenantContext,
+  email: string,
+  roles: RoleId[],
+): Promise<InsertInvitationOutcome> {
   const token = randomBytes(32).toString("base64url");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
-
   try {
     const created = await withTenantContext(
       { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
@@ -92,44 +99,172 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
         return { id: inv.id, displayName: co.displayName };
       },
     );
-    if (!created) return errorResponse("copropertyNotFound");
-
-    const invitationUrl = `${env.WEB_ORIGIN}/invitacion?token=${encodeURIComponent(token)}`;
-    const roleLabels = roles.map((role) => ROLE_LABEL_ES_CO[role]).join(", ");
-    const expiryLabel = expiresAt.toLocaleDateString("es-CO", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "America/Bogota",
-    });
-    try {
-      await emailSender.sendInvitationEmail({
-        to: email,
-        subject: `Lo invitaron a ${created.displayName} — GestiaPH`,
-        text: `Hola,\n\nLo invitaron a ${created.displayName} con el rol de ${roleLabels}.\n\nPara aceptar la invitación, abra este enlace e inicie sesión con este mismo correo:\n${invitationUrl}\n\nLa invitación vence el ${expiryLabel}. Si no esperaba este mensaje, puede ignorarlo.`,
-        invitationUrl,
-      });
-    } catch (err) {
-      // An undelivered invitation must not stay pending until it expires; the admin can issue a new one.
-      await withTenantContext(
-        { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
-        async (tx) => {
-          await tx.update(membershipInvitations).set({ status: "expired" }).where(eq(membershipInvitations.id, created.id));
-        },
-      );
-      logError("invitation_email_failed", { invitation_id: created.id }, err);
-      return errorResponse("invitationEmailFailed");
-    }
-
-    return Response.json(
-      { id: created.id, email, roles, expires_at: expiresAt.toISOString(), invitation_token: token },
-      { status: 201 },
-    );
+    if (!created) return { kind: "coproperty_missing" };
+    return { kind: "created", id: created.id, token, expiresAt, displayName: created.displayName };
   } catch (err) {
-    // Partial unique index membership_invitation_pending_email_uidx: a live pending invitation exists for this e-mail.
-    if (isUniqueViolation(err)) return errorResponse("invitationPending");
+    // Partial unique index membership_invitation_pending_email_uidx: a live pending invitation exists.
+    if (isUniqueViolation(err)) return { kind: "pending" };
     throw err;
   }
+}
+
+/** Sends the invitation e-mail; on failure the invitation is expired so none stays pending unsent. */
+async function sendInvitationEmail(
+  ctx: TenantContext,
+  created: InsertedInvitation,
+  email: string,
+  roles: RoleId[],
+): Promise<boolean> {
+  const invitationUrl = `${env.WEB_ORIGIN}/invitacion?token=${encodeURIComponent(created.token)}`;
+  const roleLabels = roles.map((role) => ROLE_LABEL_ES_CO[role]).join(", ");
+  const expiryLabel = created.expiresAt.toLocaleDateString("es-CO", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Bogota",
+  });
+  try {
+    await emailSender.sendInvitationEmail({
+      to: email,
+      subject: `Lo invitaron a ${created.displayName} — GestiaPH`,
+      text: `Hola,\n\nLo invitaron a ${created.displayName} con el rol de ${roleLabels}.\n\nPara aceptar la invitación, abra este enlace e inicie sesión con este mismo correo:\n${invitationUrl}\n\nLa invitación vence el ${expiryLabel}. Si no esperaba este mensaje, puede ignorarlo.`,
+      invitationUrl,
+    });
+    return true;
+  } catch (err) {
+    await withTenantContext(
+      { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
+      async (tx) => {
+        await tx.update(membershipInvitations).set({ status: "expired" }).where(eq(membershipInvitations.id, created.id));
+      },
+    );
+    logError("invitation_email_failed", { invitation_id: created.id }, err);
+    return false;
+  }
+}
+
+export async function handleCreateInvitation(req: Request): Promise<Response> {
+  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
+
+  const ctx = await requireTenantContext(req);
+  if (ctx instanceof Response) return ctx;
+  if (!ctx.roles.includes(Role.ADMIN_PH)) return errorResponse("forbiddenRole");
+
+  const json: unknown = await req.json().catch(() => undefined);
+  const parsed = createInvitationBodySchema.safeParse(json);
+  if (!parsed.success) return errorResponse("validationFailed");
+  const email = parsed.data.email;
+  const roles = [...new Set(parsed.data.roles)] as RoleId[];
+
+  const created = await insertInvitation(req, ctx, email, roles);
+  if (created.kind === "coproperty_missing") return errorResponse("copropertyNotFound");
+  if (created.kind === "pending") return errorResponse("invitationPending");
+
+  if (!(await sendInvitationEmail(ctx, created, email, roles))) {
+    return errorResponse("invitationEmailFailed");
+  }
+  return Response.json(
+    { id: created.id, email, roles, expires_at: created.expiresAt.toISOString(), invitation_token: created.token },
+    { status: 201 },
+  );
+}
+
+/**
+ * POST /v1/memberships/invitations/batch-by-unit { unit_ids } (RF-117). admin_ph only. Invites every
+ * person with an active unit_membership in the named units: the invitation role is that membership's
+ * role (residente|copropietario). Persons without an e-mail, already members, already pending, or
+ * repeated inside the batch are skipped per item and named in the result; a failed e-mail delivery
+ * expires that invitation and counts as failed. Tokens never leave in the batch response (e-mail only).
+ */
+export async function handleCreateBatchInvitationsByUnit(req: Request): Promise<Response> {
+  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
+
+  const ctx = await requireTenantContext(req);
+  if (ctx instanceof Response) return ctx;
+  if (!ctx.roles.includes(Role.ADMIN_PH)) return errorResponse("forbiddenRole");
+
+  const json: unknown = await req.json().catch(() => undefined);
+  const parsed = batchByUnitInvitationsBodySchema.safeParse(json);
+  if (!parsed.success) return errorResponse("validationFailed");
+  const unitIds = [...new Set(parsed.data.unit_ids)];
+
+  const people = await withTenantContext(
+    { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
+    async (tx) => {
+      const rows = await tx
+        .select({
+          unitId: units.id,
+          unitCode: units.unitCode,
+          email: persons.email,
+          personUserId: persons.userId,
+          role: unitMemberships.role,
+        })
+        .from(unitMemberships)
+        .innerJoin(units, eq(units.id, unitMemberships.unitId))
+        .innerJoin(persons, eq(persons.id, unitMemberships.personId))
+        .where(
+          and(
+            eq(unitMemberships.copropertyId, ctx.copropertyId),
+            sql`${unitMemberships.unitId} in (${sql.join(unitIds.map((id) => sql`${id}`), sql`, `)})`,
+            sql`${unitMemberships.validTo} is null`,
+          ),
+        )
+        .orderBy(units.unitCode, persons.fullName);
+      // Memberships of the candidate users, to skip people who are already in (accept would 409 anyway).
+      const memberUserIds = new Set<string>();
+      for (const row of rows) {
+        if (!row.personUserId) continue;
+        const [member] = await tx
+          .select({ userId: memberships.userId })
+          .from(memberships)
+          .where(and(eq(memberships.userId, row.personUserId), eq(memberships.copropertyId, ctx.copropertyId)))
+          .limit(1);
+        if (member) memberUserIds.add(row.personUserId);
+      }
+      return rows.map((row) => ({ ...row, alreadyMember: row.personUserId !== null && memberUserIds.has(row.personUserId) }));
+    },
+  );
+
+  const results: BatchByUnitInvitationsResponse["results"] = [];
+  const seenEmails = new Set<string>();
+  for (const person of people) {
+    const role = person.role === "copropietario" ? "copropietario" : "residente";
+    const email = person.email?.trim().toLowerCase() ? person.email.trim().toLowerCase() : null;
+    if (!email) {
+      results.push({ unit_id: person.unitId, email: null, role, outcome: "skipped", reason: "no_email" });
+      continue;
+    }
+    if (seenEmails.has(email)) {
+      results.push({ unit_id: person.unitId, email, role, outcome: "skipped", reason: "duplicate_in_batch" });
+      continue;
+    }
+    seenEmails.add(email);
+    if (person.alreadyMember) {
+      results.push({ unit_id: person.unitId, email, role, outcome: "skipped", reason: "already_member" });
+      continue;
+    }
+    const created = await insertInvitation(req, ctx, email, [role]);
+    if (created.kind === "pending") {
+      results.push({ unit_id: person.unitId, email, role, outcome: "skipped", reason: "invitation_pending" });
+      continue;
+    }
+    if (created.kind === "coproperty_missing") return errorResponse("copropertyNotFound");
+    const sent = await sendInvitationEmail(ctx, created, email, [role]);
+    results.push(
+      sent
+        ? { unit_id: person.unitId, email, role, outcome: "invited" }
+        : { unit_id: person.unitId, email, role, outcome: "failed", reason: "email_failed" },
+    );
+  }
+
+  return Response.json({
+    results,
+    summary: {
+      invited: results.filter((r) => r.outcome === "invited").length,
+      skipped: results.filter((r) => r.outcome === "skipped").length,
+      failed: results.filter((r) => r.outcome === "failed").length,
+    },
+  } satisfies BatchByUnitInvitationsResponse);
 }
 
 /**

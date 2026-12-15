@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGetParsed, apiPatch, apiPost, shouldRetryQuery } from "@/api/client.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import type { Role } from "@/features/types.ts";
-import type { CreateInvitationBody } from "@gestiaph/contracts/tenant";
+import type { BatchByUnitInvitationsResponse, CreateInvitationBody } from "@gestiaph/contracts/tenant";
 import type { z } from "zod";
 import { pqrsDetailSchema, pqrsListSchema, pqrsSchema, sacTicketSchema, sacTicketsListSchema } from "@gestiaph/contracts/operations";
 
@@ -93,4 +93,27 @@ export function useCreateInvitation() {
     mutationFn: (input: { email: string; roles: InvitableRole[] }) =>
       apiPost<Invitation>("/v1/memberships/invitations", input),
   });
+}
+
+export type BatchInvitationResult = BatchByUnitInvitationsResponse["results"][number];
+
+/** RF-117 (#389): invite every active person of the chosen units in one call. */
+export function useBatchInvitationsByUnit() {
+  return useMutation({
+    mutationFn: (unitIds: string[]) =>
+      apiPost<BatchByUnitInvitationsResponse>("/v1/memberships/invitations/batch-by-unit", { unit_ids: unitIds }),
+  });
+}
+
+/** Counts per outcome for the batch summary line; the server summary is authoritative, this mirrors it. */
+export function summarizeBatchInvitations(results: readonly BatchInvitationResult[]): {
+  invited: number;
+  skipped: number;
+  failed: number;
+} {
+  return {
+    invited: results.filter((r) => r.outcome === "invited").length,
+    skipped: results.filter((r) => r.outcome === "skipped").length,
+    failed: results.filter((r) => r.outcome === "failed").length,
+  };
 }
