@@ -62,4 +62,4 @@ Son metas internas configurables, **no promesa comercial ni penalización** hast
 
 ## 6. KPIs para medir esta matriz (dueño COO; implementación CTO/CPO)
 
-FRT, TTR, % de incumplimiento por nivel/severidad, CSAT (opcional P2/P3, universal al cerrar según M33 RN-11, a definir), deflexión de KB, tiempo de activación D0→`ready` del wizard M62. Diccionario completo con fórmula y fuente: pendiente (MET-2).
+FRT, TTR, % de incumplimiento por nivel/severidad, CSAT (opcional P2/P3, universal al cerrar según M33 RN-11, a definir), deflexión de KB, tiempo de activación D0→`ready` del wizard M62. Diccionario completo (definición, fórmula, fuente, instrumentación, dueño): [diccionario-kpis-sla.md](diccionario-kpis-sla.md) (#413).

@@ -13,7 +13,14 @@ x-api-database-url: &api-database-url ${DATABASE_URL:-postgres://gestiaph_api:${
 x-auth-database-url: &auth-database-url ${AUTH_DATABASE_URL:-postgres://gestiaph_auth:${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
+  # Resource ceilings per service (RF-183/#455, SRE P2): generous dev/staging
+  # guards so one service cannot starve the host; raise per environment in an
+  # override file instead of removing the limit. Validated with
+  # `docker compose config`.
   db:
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
     image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
@@ -38,6 +45,9 @@ services:
     networks: [app]
 
   mqtt:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["realtime"]
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
@@ -67,6 +77,9 @@ services:
   # broker config (apps/api/src/platform/nats/permissions.ts); this base config holds the
   # provisioner user from .env. The API reaches it at nats://nats:4222 inside the network.
   nats:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["agents"]
     image: nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961
     command: ["-c", "/etc/nats/nats.conf"]
@@ -83,6 +96,9 @@ services:
   # (infra/radius): sem segredos padrão da imagem, sem clientes ativos até o provisionamento por NAS
   # escrever os blocos (tarefa M70-RADIUS-E2E, spec M70 §17). Autorização via rlm_rest à API interna.
   radius:
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     profiles: ["access"]
     image: freeradius/freeradius-server:3.2.11-alpine@sha256:3573f5701d8e47d88016f2e306444f4e0b2860a09720a4f17f4cc068fe85c316
     volumes:
@@ -105,6 +121,9 @@ services:
     networks: [app]
 
   migrate:
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
     build: *api-build
     command: ["bun", "run", "db:migrate"]
     environment:
@@ -117,6 +136,9 @@ services:
     networks: [app]
 
   api:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
     build: *api-build
     stop_grace_period: 30s
     environment:
@@ -195,6 +217,9 @@ services:
     networks: [app]
 
   redis:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["realtime"]
     # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
     image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
@@ -209,6 +234,9 @@ services:
     networks: [app]
 
   seaweedfs:
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
     profiles: ["realtime"]
     # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
     # Dev only: plain http on the internal compose network, published on loopback. Production recording storage is an
@@ -227,6 +255,9 @@ services:
     networks: [app]
 
   egress:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
     profiles: ["realtime"]
     # Recording and streaming worker (M65 slice 4). Pinned to the newest stable tag seen on Docker Hub (2026-09 snapshot, v1.14.1); [VERIFICAR] before merge.
     image: livekit/egress:v1.14.1@sha256:bf2b648b947349c3e9ff7aa8c718f00378d5c06af7624652a3653318e00333ce
@@ -259,6 +290,9 @@ services:
     networks: [app]
 
   livekit:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
     profiles: ["realtime"]
     # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
     image: livekit/livekit-server:v1.14.0@sha256:b0d5e14b41154c43a4b0128f58f82be2aa2ed1eaddbc4bb9aec2913b4fc23df2
@@ -289,6 +323,9 @@ services:
 
   # Edge stack for local dev (ADR-031, M71 P4). Only with `--profile edge`, so default up, CI and build are unchanged.
   edge-mqtt:
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     profiles: ["edge"]
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
@@ -296,6 +333,9 @@ services:
     networks: [edge]
 
   edge-mediamtx:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     # Pinned to the latest release seen on GitHub (v1.21.3, 2026-10-27 snapshot). [VERIFICAR] before merge.
     profiles: ["edge"]
     image: bluenviron/mediamtx:1.21.3@sha256:59e43552f3be43695b70c19424dc2a42fcec18075f88d91561a24ac5d70a586c
@@ -307,6 +347,9 @@ services:
     networks: [edge]
 
   edge-camera-sim:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     # Fake RTSP camera: test pattern with a sine tone, published to edge-mediamtx as path "fake". [VERIFICAR] tag.
     profiles: ["edge"]
     image: jrottenberg/ffmpeg:6.1-ubuntu@sha256:1275eb6dbd392e5bf1711d8ce9af7f2a5d7e7b198cad632764682e450a9eeeb7
@@ -339,6 +382,9 @@ services:
     networks: [edge]
 
   edge-frigate:
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 1024
     # Frigate NVR, pinned to the latest release seen on GitHub (v0.18.3, 2026-11-25 snapshot). [VERIFICAR] before merge.
     profiles: ["edge"]
     image: ghcr.io/blakeblackshear/frigate:0.18.3@sha256:d1a3e0008557bb3f3314d442ecd4ba68e9b16ab7872d64612649f7a6e5156635
@@ -354,6 +400,9 @@ services:
     networks: [edge]
 
   browser-egress:
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 1024
     # Egress proxy for the agent runtime browser (OpenBot port, #589). Not livekit/egress.
     # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
     # Pinned by digest (ubuntu/squid 6.13, 25.04 base). Bump by digest, never by tag alone.
@@ -379,6 +428,9 @@ services:
     networks: [agents]
 
   ingress:
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     profiles: ["realtime"]
     # RTMP/WHIP ingest for the LiveKit stack. Config comes from INGRESS_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service ingress key pair (#453).
     image: livekit/ingress:v1.6.0@sha256:8417446ede56ed378a83fc97bcdc335a328d62b5fb5b1061377f56741b3c276e
@@ -403,6 +455,9 @@ services:
     networks: [app]
 
   sip:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["realtime"]
     # SIP trunking for the LiveKit stack. Config comes from SIP_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service SIP key pair (#453).
     image: livekit/sip:v1.28.0@sha256:facaa93b14a344eaf5196a6fa09e2f78133c1081f83c2d368682d4fab3875ce8
@@ -429,6 +484,9 @@ services:
     networks: [app]
 
   web:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -449,6 +507,9 @@ services:
     networks: [app]
 
   site:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     build:
       context: .
       dockerfile: apps/marketing/Dockerfile
@@ -470,6 +531,9 @@ services:
 
   # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres and network.
   analytics-db:
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["analytics"]
     image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
@@ -487,6 +551,9 @@ services:
     networks: [analytics]
 
   analytics:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["analytics"]
     # Pinned by tag and digest (multi-arch index). Update both together; see the runbook.
     image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
