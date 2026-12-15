@@ -304,7 +304,7 @@ services:
       - ./infra/livekit/egress.yaml.tmpl:/etc/egress/egress.yaml.tmpl:ro
     # Egress serves its health endpoint on health_port 9090 (egress.yaml.tmpl).
     healthcheck:
-      test: ["CMD-SHELL", "exec 3</dev/tcp/127.0.0.1/9090"]
+      test: ["CMD", "bash", "-c", "exec 3</dev/tcp/127.0.0.1/9090"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -565,7 +565,7 @@ services:
     restart: unless-stopped
     networks: [edge]
 
-  # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres on the internal backend network.
+  # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres on its own internal network.
   analytics-db:
     mem_limit: 1g
     cpus: 1.0
@@ -585,7 +585,7 @@ services:
       retries: 5
       start_period: 15s
     restart: unless-stopped
-    networks: [backend]
+    networks: [analytics]
 
   analytics:
     mem_limit: 512m
@@ -610,25 +610,25 @@ services:
       retries: 3
       start_period: 30s
     restart: unless-stopped
-    networks: [edge, backend]
+    networks: [edge, analytics]
 
-# RF-093/#365: explicit names so data volumes are never silently recreated under a
-# different project prefix. Existing unnamed volumes are not migrated automatically.
+# RF-093/#365: explicit names matching Compose's default project_volume form, so
+# existing dev volumes (e.g. gestiaph_db-data) keep attaching with no migration.
 volumes:
   nats-data:
-    name: ${COMPOSE_PROJECT_NAME:-gestiaph}-nats-data
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_nats-data
   analytics-db-data:
-    name: ${COMPOSE_PROJECT_NAME:-gestiaph}-analytics-db-data
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_analytics-db-data
   redis-data:
-    name: ${COMPOSE_PROJECT_NAME:-gestiaph}-redis-data
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_redis-data
   seaweedfs-data:
-    name: ${COMPOSE_PROJECT_NAME:-gestiaph}-seaweedfs-data
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_seaweedfs-data
   db-data:
-    name: ${COMPOSE_PROJECT_NAME:-gestiaph}-db-data
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_db-data
   mqtt-data:
-    name: ${COMPOSE_PROJECT_NAME:-gestiaph}-mqtt-data
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_mqtt-data
   browser-egress-logs:
-    name: ${COMPOSE_PROJECT_NAME:-gestiaph}-browser-egress-logs
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_browser-egress-logs
 
 networks:
   # Exposed services (published loopback ports) and their inbound callers.
@@ -636,6 +636,10 @@ networks:
     driver: bridge
   # Databases, Redis and their only clients: no route to or from the outside.
   backend:
+    driver: bridge
+    internal: true
+  # Umami and its own Postgres stay isolated from the main backend network.
+  analytics:
     driver: bridge
     internal: true
   agents:
