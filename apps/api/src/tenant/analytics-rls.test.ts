@@ -165,40 +165,44 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0103
 
   afterAll(async () => {
     // Analytics partitions: delete from each partition table seeded in beforeAll (metric is first-describe local).
-    // First delete analytics_applied_event and analytics_projector_dlq (no metric_key) per coproperty
-    // inside ownerTx to bypass RLS and clear FKs before deleting coproperties.
+    // For each coproperty, use ownerTx (sets app.coproperty_id GUC so RLS policies allow deletes).
+    // The metric is unique per suite, shared across all coproperties in this suite.
     for (const co of [coA, coB, coSuspended, coEnded, coC]) {
       await ownerTx(co, async (tx) => {
+        // Delete analytics tables (no metric_key, FK to coproperties)
         await tx.execute(sql`delete from analytics_applied_event where coproperty_id = ${co}`);
         await tx.execute(sql`delete from analytics_projector_dlq where coproperty_id = ${co}`);
+        // Delete metric_key tables for this coproperty (metric is unique per suite)
+        const metricTables = [
+          "analytics_fact_daily",
+          "analytics_fact_daily_default",
+          "analytics_fact_daily_2026_12",
+          "analytics_fact_daily_2027_01",
+          "analytics_fact_daily_2027_02",
+          "analytics_fact_daily_2027_03",
+          "analytics_fact_daily_2027_04",
+          "analytics_fact_daily_2027_05",
+          "analytics_fact_daily_2027_06",
+          "analytics_fact_daily_2027_07",
+          "analytics_fact_daily_2027_08",
+          "analytics_fact_daily_2027_09",
+          "analytics_fact_daily_2027_10",
+          "analytics_fact_daily_2027_11",
+          "analytics_fact_daily_2027_12",
+          "analytics_metric_latest",
+          "analytics_coverage",
+        ];
+        for (const table of metricTables) {
+          await tx.execute(sql`delete from ${sql.identifier(table)} where coproperty_id = ${co} and metric_key = ${metric}`);
+        }
+        // Delete coproperty_managements (FK to coproperties)
         await tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`);
       });
     }
-    // Now delete metric_key partitioned tables using db (no coproperty filter needed, metric is unique per suite)
-    const metricTables = [
-      "analytics_fact_daily",
-      "analytics_fact_daily_default",
-      "analytics_fact_daily_2026_12",
-      "analytics_fact_daily_2027_01",
-      "analytics_fact_daily_2027_02",
-      "analytics_fact_daily_2027_03",
-      "analytics_fact_daily_2027_04",
-      "analytics_fact_daily_2027_05",
-      "analytics_fact_daily_2027_06",
-      "analytics_fact_daily_2027_07",
-      "analytics_fact_daily_2027_08",
-      "analytics_fact_daily_2027_09",
-      "analytics_fact_daily_2027_10",
-      "analytics_fact_daily_2027_11",
-      "analytics_fact_daily_2027_12",
-      "analytics_metric_latest",
-      "analytics_coverage",
-    ];
-    for (const table of metricTables) {
-      await db.execute(sql`delete from ${sql.identifier(table)} where metric_key = ${metric}`);
-    }
     // Finally delete coproperties and management companies via ownerTx (FORCE RLS)
-    await ownerTx(coA, (tx) => tx.delete(coproperties).where(sql`id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`));
+    for (const co of [coA, coB, coSuspended, coEnded, coC]) {
+      await ownerTx(co, (tx) => tx.delete(coproperties).where(sql`id = ${co}`));
+    }
     await ownerTx(coA, (tx) => tx.delete(managementCompanies).where(sql`id in (${mcA}, ${mcB})`));
   });
 });
@@ -248,9 +252,10 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: applied_event idempotency and pa
 
   afterAll(async () => {
     // Second suite: clean its own co/mc and applied_event rows.
-    // Delete applied_event first (inside ownerTx to bypass RLS and clear FKs)
+    // Use ownerTx (sets app.coproperty_id GUC so RLS policies allow deletes).
     await ownerTx(co, async (tx) => {
       await tx.execute(sql`delete from analytics_applied_event where coproperty_id = ${co}`);
+      await tx.execute(sql`delete from analytics_projector_dlq where coproperty_id = ${co}`);
       await tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`);
     });
     // Now delete coproperties and management companies using ownerTx (FORCE RLS)
