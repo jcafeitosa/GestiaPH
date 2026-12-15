@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   graphifyBin,
+  graphifyOut,
   readPinnedCommit,
   root,
   vendorDir,
@@ -86,12 +87,18 @@ if (!existsSync(join(venvDir, "pyvenv.cfg"))) {
 
 const pip = join(venvDir, process.platform === "win32" ? "Scripts" : "bin", "pip");
 run(`"${pip}" install -q --upgrade pip`);
-console.log(`graphify: installing graphifyy==${pypiVersion} from PyPI`);
-run(`"${pip}" install -q "graphifyy==${pypiVersion}"`);
+console.log(`graphify: installing graphifyy[sql,terraform]==${pypiVersion} from PyPI`);
+run(`"${pip}" install -q "graphifyy[sql,terraform]==${pypiVersion}"`);
 
 if (!existsSync(graphifyBin)) {
   throw new Error(`graphify: CLI not found at ${graphifyBin} after install`);
 }
+
+// Local Astro masking fix for self-closing external script tags in .astro
+// files (issue #656) — see docs/graphify/README.md. Idempotent; fails loud
+// if the upstream anchor it patches ever moves.
+const venvPython = join(venvDir, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
+run(`"${venvPython}" "${join(root, "scripts", "graphify-astro-patch.py")}" --cache-dir "${join(graphifyOut, "cache", "ast")}"`);
 
 const version = execSync(`"${graphifyBin}" --version`, { encoding: "utf8" }).trim();
 console.log(`graphify: ${version} ready (${graphifyBin})`);

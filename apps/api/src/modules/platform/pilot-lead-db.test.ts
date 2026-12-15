@@ -135,6 +135,35 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
     expect(await countLeads("no-es-correo")).toBe(0);
   });
 
+  test("C1 controls and Unicode spaces are rejected by explicit code points (#678)", async () => {
+    const call = (name: string, email: string, company: string, bucket: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+        const rows = await tx.execute(sql`
+          select platform_pilot_lead_submit(${name}, ${email}, ${company}, 1, 'pilot-provisional-1', ${bucket}) as outcome`);
+        return (rows as unknown as { outcome: string }[])[0]?.outcome;
+      });
+    const bucket = (tag: string) => `hash-${tag}-${RUN}`;
+    // Every C1 control U+0080-U+009F (incl. U+0085 NEL) in the e-mail local part: the POSIX classes
+    // migration 0090 used let these escape under the C locale, where [:space:]/[:cntrl:] are ASCII-only.
+    for (const cp of Array.from({ length: 32 }, (_, i) => 0x80 + i)) {
+      const ch = String.fromCharCode(cp);
+      await expect(call("Ana Prueba", `a${ch}b.${RUN}@a.test`, "Empresa C1", bucket(`c1-${cp}`))).rejects.toThrow();
+    }
+    await expect(call("Ana\u0085Prueba", `nel-name.${RUN}@a.test`, "Empresa NEL", bucket("nel-name"))).rejects.toThrow();
+    await expect(call("Ana Prueba", `nel-co.${RUN}@a.test`, "Empresa\u0085NEL", bucket("nel-co"))).rejects.toThrow();
+    await expect(call("Ana\u0001Prueba", `c0.${RUN}@a.test`, "Empresa C0", bucket("c0"))).rejects.toThrow();
+    const spaces = [["nbsp", "\u00A0"], ["em", "\u2003"], ["nnbsp", "\u202F"], ["ideo", "\u3000"], ["bom", "\uFEFF"]] as const;
+    for (const [tag, sp] of spaces) {
+      await expect(call("Ana Prueba", `a${sp}b.${RUN}@a.test`, "Empresa Space", bucket(tag))).rejects.toThrow();
+    }
+    expect(await countLeads(`nel-name.${RUN}@a.test`)).toBe(0);
+    expect(await countLeads(`nel-co.${RUN}@a.test`)).toBe(0);
+    const okEmail = `clean.${RUN}@a.test`;
+    await expect(call("Ana Prueba", okEmail, `Empresa Limpia ${RUN}`, bucket("clean"))).resolves.toBe("accepted");
+    expect(await countLeads(okEmail)).toBe(1);
+  });
+
   test("the request role cannot insert consent rows or touch the rate counter directly", async () => {
     await expect(
       db.transaction(async (tx) => {

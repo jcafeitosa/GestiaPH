@@ -6,7 +6,7 @@ import { ownerTx } from "../../tenant/owner-write.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_GAMMA } from "../../tenant/dev-store.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { type ConsumeApprovalInput } from "./consumption.ts";
+import type { ConsumeApprovalInput } from "./consumption.ts";
 import { approvalConsumptionStore } from "./consumption-store.ts";
 import { DomainError } from "./domain.ts";
 

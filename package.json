@@ -21,6 +21,7 @@
     "compose:build": "docker compose build",
     "compose:down": "docker compose down",
     "compose:up": "docker compose up -d",
+    "graphify:astro-check": "bun scripts/graphify-astro-check.mjs",
     "graphify:check": "bun scripts/graphify-check.mjs",
     "graphify:doctor": "bun scripts/graphify-doctor.mjs",
     "graphify:index": "bun scripts/graphify-index.mjs",

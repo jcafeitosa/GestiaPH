@@ -57,6 +57,31 @@ describe("parsePilotLead", () => {
     }
   });
 
+  test("C1 controls and Unicode spaces in e-mail, name or company are 422 (explicit code points)", async () => {
+    const badEmails = [
+      "rosa\u0085@admin.example",
+      "rosa\u0080@admin.example",
+      "ros\u009Fa@admin.example",
+      "rosa@admin\u00A0.example",
+      "rosa@admin\u2003.example",
+      "rosa@admin.exam\u2028ple",
+      "ros\u0007a@admin.example",
+      "rosa\u007F@admin.example",
+      "rosa@adm\uFEFFin.example",
+    ];
+    for (const email of badEmails) {
+      const out = parsePilotLead({ ...valid, email });
+      expect(out).toBeInstanceOf(Response);
+      expect(((await (out as Response).json()) as { error: string }).error).toBe("invalid_email");
+    }
+    const badName = parsePilotLead({ ...valid, name: "Ana\u0085Prueba" });
+    expect(badName).toBeInstanceOf(Response);
+    expect(((await (badName as Response).json()) as { error: string }).error).toBe("invalid_name");
+    const badCompany = parsePilotLead({ ...valid, company: "Empresa\u009FX" });
+    expect(badCompany).toBeInstanceOf(Response);
+    expect(((await (badCompany as Response).json()) as { error: string }).error).toBe("invalid_company");
+  });
+
   test("a non-object body is rejected", () => {
     for (const body of [null, "x", [1]]) expect(parsePilotLead(body)).toBeInstanceOf(Response);
   });

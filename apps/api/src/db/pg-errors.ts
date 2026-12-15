@@ -58,3 +58,13 @@ export function isExclusionViolation(err: unknown): boolean {
   }
   return false;
 }
+
+/** True when err (or a cause within 5 levels) is a Postgres insufficient_privilege / RLS denial (SQLSTATE 42501). */
+export function isInsufficientPrivilege(err: unknown): boolean {
+  return sqlStateOf(err) === "42501";
+}
+
+/** True when err (or a cause within 5 levels) is a Postgres data exception (SQLSTATE 22023). */
+export function isDataException(err: unknown): boolean {
+  return sqlStateOf(err) === "22023";
+}

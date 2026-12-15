@@ -61,7 +61,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /** True only when the object has exactly the allowed keys: no missing key and no extra key. */
 function hasExactKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
   const keys = Object.keys(value);
-  return keys.length === allowed.length && allowed.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+  return keys.length === allowed.length && allowed.every((key) => Object.hasOwn(value, key));
 }
 
 /** True when the PII minimizer finds nothing to redact (e-mail, celular, document number). */

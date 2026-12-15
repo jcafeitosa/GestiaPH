@@ -21,7 +21,7 @@ import {
 } from "../../db/schema.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
-import { tenantErrors } from "../../tenant/errors.ts";
+import type { tenantErrors } from "../../tenant/errors.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {

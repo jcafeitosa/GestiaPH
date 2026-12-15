@@ -34,7 +34,9 @@ const COMPANY_MAX = 200;
 const CONTACT_NAME_MAX = 120;
 const PHONE_MAX = 30;
 const EMAIL_MAX = 254;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Explicit code points (#678): \s alone lets C0 controls, DEL and C1 (U+007F-U+009F, incl. U+0085 NEL) through. Mirrors pilot-lead.ts.
+const EMAIL_RE = /^[^@\u0000-\u0020\u007F-\u009F\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+@[^@\u0000-\u0020\u007F-\u009F\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+\.[^@\u0000-\u0020\u007F-\u009F\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+$/;
+const CONTROL_RE = /[\u0000-\u0008\u000E-\u001F\u007F-\u009F]/;
 const COUNTRY_RE = /^[A-Z]{2}$/;
 const PIPELINE_LIMIT = 50;
 
@@ -67,10 +69,12 @@ export type LeadInput = {
 /** Validates a lead body. RN-4: company_name is required; a lead without a company is rejected (T-3). */
 export function parseLeadInput(body: Record<string, unknown>): LeadInput | Response {
   const company = typeof body.company_name === "string" ? body.company_name.trim() : "";
+  if (CONTROL_RE.test(company)) return err("invalid_company", `company_name es obligatorio (empresa, ${NAME_MIN} a ${COMPANY_MAX} caracteres). El producto es B2B.`, 422);
   if (company.length < NAME_MIN || company.length > COMPANY_MAX) {
     return err("invalid_company", `company_name es obligatorio (empresa, ${NAME_MIN} a ${COMPANY_MAX} caracteres). El producto es B2B.`, 422);
   }
   const contactName = typeof body.contact_name === "string" ? body.contact_name.trim() : "";
+  if (CONTROL_RE.test(contactName)) return err("invalid_contact", `contact_name debe tener entre ${NAME_MIN} y ${CONTACT_NAME_MAX} caracteres.`, 422);
   if (contactName.length < NAME_MIN || contactName.length > CONTACT_NAME_MAX) {
     return err("invalid_contact", `contact_name debe tener entre ${NAME_MIN} y ${CONTACT_NAME_MAX} caracteres.`, 422);
   }

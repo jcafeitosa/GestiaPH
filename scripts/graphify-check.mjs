@@ -6,7 +6,7 @@ import { graphifyOut, root } from "./graphify-env.mjs";
 
 // Doctor/index already print the actionable message; propagate their exit
 // code instead of dumping a bun stack trace on a fresh clone.
-for (const script of ["graphify-doctor.mjs", "graphify-index.mjs"]) {
+for (const script of ["graphify-doctor.mjs", "graphify-index.mjs", "graphify-astro-check.mjs"]) {
   try {
     execFileSync(process.execPath, [join(root, "scripts", script)], { stdio: "inherit" });
   } catch (err) {
