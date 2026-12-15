@@ -42,7 +42,27 @@ export function handleAgentCard(request: Request): Response {
   });
 }
 
+/**
+ * ADR-019 §3: the MCP endpoints are for agents. A caller with a person's tenant session is refused with
+ * 403 human_only_action before any MCP work. Unauthenticated discovery stays public (401 from the guard is not a
+ * refusal here), and agent callers go on to the normal MCP path.
+ */
+async function refuseHumanCaller(request: Request): Promise<Response | null> {
+  const caller = await requireTenantContext(request);
+  if (caller instanceof Response || caller.principalKind !== "human") return null;
+  return Response.json(
+    {
+      error: "human_only_action",
+      message: "Este endpoint MCP es solo para agentes; una persona no puede usarlo.",
+      request_id: crypto.randomUUID(),
+    },
+    { status: 403 },
+  );
+}
+
 export async function handleMcpPost(request: Request): Promise<Response> {
+  const refusal = await refuseHumanCaller(request);
+  if (refusal) return refusal;
   const origin = resolveApiOrigin(request);
   const originErr = validateMcpOrigin(request, origin);
   if (originErr) return originErr;
@@ -70,6 +90,8 @@ export async function handleMcpPost(request: Request): Promise<Response> {
 
 /** GET (SSE or discovery hint) requires a valid tenant session; no session means 401 with challenge. */
 export async function handleMcpGet(request: Request): Promise<Response> {
+  const refusal = await refuseHumanCaller(request);
+  if (refusal) return refusal;
   const origin = resolveApiOrigin(request);
   const originErr = validateMcpOrigin(request, origin);
   if (originErr) return originErr;
