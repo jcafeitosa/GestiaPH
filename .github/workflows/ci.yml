@@ -171,6 +171,24 @@ jobs:
           REQUIRE_DB: "1"
         run: bun test
 
+      # DIAGNOSTIC (throwaway branch, do not merge): person(A, ZETA) suites in two orders on the same database.
+      - name: Order check (diagnostic)
+        if: always()
+        continue-on-error: true
+        working-directory: apps/api
+        env:
+          REQUIRE_DB: "1"
+        run: |
+          files="src/modules/communications/preferences-http.test.ts src/modules/moves/moves-http.test.ts src/modules/polls/polls-http.test.ts src/modules/operations/visits-db.test.ts src/modules/operations/parcel-persistence.test.ts src/modules/operations/pqrs-persistence.test.ts src/modules/directorio/directorio-wifi-contract.test.ts src/modules/platform/billing-db.test.ts"
+          rev=$(echo $files | tr ' ' '\n' | tac | tr '\n' ' ')
+          for order in "$files" "$rev"; do
+            for f in $order; do
+              log=$(mktemp)
+              if bun test "$f" >"$log" 2>&1; then echo "PASS $f"; else echo "FAIL $f"; grep '^(fail)' "$log" | sed 's/ \[[0-9.]*ms\]$//'; fi
+            done
+            echo "---- end order"
+          done
+
   contracts:
     name: Contracts tests
     runs-on: ubuntu-latest
