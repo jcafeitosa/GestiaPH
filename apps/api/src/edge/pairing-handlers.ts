@@ -93,6 +93,11 @@ export async function handleClaimEdgePairing(request: Request): Promise<Response
  * Stores one detection event (gp.edge.event.v1) for the authenticated tenant. The coproperty always comes from the
  * authenticated tenant context, never from the body: it is passed as the cert-bound coproperty, so validateEdgeEvent
  * rejects any body naming another tenant. The device must be enrolled in that coproperty (checked in ingest).
+ *
+ * Trust boundary: device_id comes from the body under a human session. It stands in for the mTLS client-certificate
+ * identity that does not exist yet (no cert fingerprint is verified on this path); the only device checks are that the
+ * id matches the body and that an enrolled device with that id exists in the tenant. Do not expose this route to
+ * device credentials until certificate identity is wired.
  */
 export async function handleEdgeEventIngest(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
