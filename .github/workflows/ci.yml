@@ -302,7 +302,7 @@ jobs:
             -v "$conf_dir/nats.conf:/etc/nats/nats.conf:ro" \
             -v gestiaph-nats-prov-data:/data \
             nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
-            -c /etc/nats/nats.conf -js -sd /data -m 8222
+            -c /etc/nats/nats.conf -js -m 8222
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' nats-prov-ci)" != "true" ]; then
               docker logs nats-prov-ci || true

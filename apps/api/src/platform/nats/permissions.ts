@@ -285,8 +285,8 @@ export function renderBrokerConfig(
     `  users: [`,
     `    { user: "noauth", permissions: { pub: { deny: [">"] }, sub: { deny: [">"] } } }`,
     `  ]`,
-    `  no_auth_user: "noauth"`,
     `}`,
+    `no_auth_user: "noauth"`,
   ].join("\n");
 
   return [
