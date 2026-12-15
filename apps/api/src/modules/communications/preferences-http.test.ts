@@ -2,7 +2,7 @@
 // Channel/body validation runs before any query, so that matrix needs no database. The write and
 // tenant-isolation cases need TEST_DATABASE_URL.
 import { beforeAll, describe, expect, test } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { contactPreference, persons, user } from "../../db/schema.ts";
 import { createApp } from "../../app.ts";
 import {
@@ -102,6 +102,14 @@ describe.skipIf(!DB_TESTS)("M6 #559 HTTP with Postgres", () => {
       { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
     ]);
     // The resident persona of ZETA in coproperty A: contact_preference hangs from person, not from user.
+    // A previous suite may have seeded its own ZETA person (unique per coproperty+user); remove it so
+    // PERSON_ID below is the row the service resolves.
+    await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+      await tx.execute(
+        sql`delete from contact_preference where person_id in (select id from person where coproperty_id = ${DEV_COPROPERTY_A}::uuid and user_id = ${DEV_USER_ZETA})`,
+      );
+      await tx.delete(persons).where(and(eq(persons.copropertyId, DEV_COPROPERTY_A), eq(persons.userId, DEV_USER_ZETA)));
+    });
     await ownerTx(DEV_COPROPERTY_A, async (tx) => {
       await tx
         .insert(user)

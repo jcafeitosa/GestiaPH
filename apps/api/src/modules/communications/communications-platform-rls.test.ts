@@ -85,7 +85,9 @@ describe.skipIf(!enabled)("M6 communications platform tables (Postgres)", () => 
            and p.tablename in ('contact_preference', 'delivery_attempt', 'notification_request')
          order by p.tablename`),
     );
-    expect(rows.map((r) => r.tablename).sort()).toEqual(["contact_preference", "delivery_attempt", "notification_request"]);
+    // Migration 0143 added a *_support_session_read policy (gestiaph_app) to each table; the tenant policy
+    // remains, so each table now appears twice. The per-row assertions below cover every policy.
+    expect([...new Set(rows.map((r) => r.tablename))].sort()).toEqual(["contact_preference", "delivery_attempt", "notification_request"]);
     for (const row of rows) {
       expect({ table: row.tablename, roles: row.roles, forced: row.forced }).toEqual({
         table: row.tablename,

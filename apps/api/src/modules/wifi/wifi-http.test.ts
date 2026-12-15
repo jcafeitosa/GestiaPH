@@ -15,7 +15,7 @@ import {
   DEV_USER_DELTA,
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { deriveGuestPassword, localDateKey, DEFAULT_TIME_ZONE } from "./guest-password.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -65,6 +65,8 @@ describe.skipIf(!enabled)("wifi routes (HTTP, Postgres)", () => {
         .values({ id, name: "wifi-http", email: `${id}@test.local`, emailVerified: false, createdAt: now, updatedAt: now })
         .onConflictDoNothing();
     }
+    // RF-166: wifi_credential.user_id now FKs to memberships (ZETA in A, BETA in B).
+    await ensureDevMemberships();
   });
 
   // The resident holds at most 3 active credentials, so each test revokes what it created (own rows only).

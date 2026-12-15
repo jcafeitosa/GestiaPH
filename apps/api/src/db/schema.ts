@@ -8,7 +8,6 @@ import {
   foreignKey,
   index,
   integer,
-  pgSequence,
   numeric,
   pgPolicy,
   pgTable,
@@ -147,6 +146,8 @@ export const memberships = pgTable(
       sql`cardinality(${t.roles}) >= 1 AND ${t.roles} <@ ARRAY['platform_operator','director','admin_ph','accountant','presidente_consejo','consejero','tesorero_consejo','secretario_consejo','revisor_fiscal','porteria','staff','residente','copropietario']::text[]`,
     ),
     index("memberships_coproperty_id_idx").on(t.copropertyId),
+    // RF-164 (migration 0144): management_company_id had no index behind its FK cascade.
+    index("memberships_management_company_idx").on(t.managementCompanyId),
     // A user may always read their own memberships (needed to resolve tenant before a tenant context exists).
     pgPolicy("memberships_self_select", {
       as: "permissive",
@@ -301,6 +302,8 @@ export const units = pgTable(
       columns: [t.copropertyId, t.nodeId],
       foreignColumns: [spaceNodes.copropertyId, spaceNodes.id],
     }),
+    // RF-164 (migration 0144): the space-node FK had no index behind the cascade/restrict checks.
+    index("unit_coproperty_node_idx").on(t.copropertyId, t.nodeId),
     copropertyIsolation("unit_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -356,6 +359,14 @@ export const recordingConsents = pgTable(
   },
   (t) => [
     unique("recording_consent_room_user_unique").on(t.copropertyId, t.room, t.userId),
+    // RF-164/RF-166 (migration 0144): user-leading index for the user FK cascade, and a membership FK so a
+    // consent row can only name a member of its own coproperty.
+    index("recording_consent_user_coproperty_idx").on(t.userId, t.copropertyId),
+    foreignKey({
+      name: "recording_consent_user_member_fk",
+      columns: [t.userId, t.copropertyId],
+      foreignColumns: [memberships.userId, memberships.copropertyId],
+    }).onDelete("cascade"),
     copropertyIsolation("recording_consent_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -428,6 +439,14 @@ export const securityAlerts = pgTable(
   },
   (t) => [
     index("security_alert_coproperty_created_idx").on(t.copropertyId, t.createdAt),
+    // RF-164/RF-166 (migration 0144): raised_by had no index behind the user cascade; the composite FK binds
+    // the raiser to a membership of the same coproperty (panic alerts are raised by members, alert-handlers).
+    index("security_alert_raised_by_coproperty_idx").on(t.raisedByUserId, t.copropertyId),
+    foreignKey({
+      name: "security_alert_raised_by_member_fk",
+      columns: [t.raisedByUserId, t.copropertyId],
+      foreignColumns: [memberships.userId, memberships.copropertyId],
+    }).onDelete("cascade"),
     copropertyIsolation("security_alert_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -527,6 +546,9 @@ export const edgeEvents = pgTable(
     check("edge_event_score_check", sql`${t.score} >= 0 and ${t.score} <= 1`),
     uniqueIndex("edge_event_coproperty_event_uq").on(t.copropertyId, t.eventId),
     index("edge_event_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    // RF-164 (migration 0144): device/camera cascades (and SET NULL on camera) had no index on either FK.
+    index("edge_event_device_coproperty_idx").on(t.deviceId, t.copropertyId),
+    index("edge_event_camera_coproperty_idx").on(t.cameraId, t.copropertyId),
     foreignKey({
       columns: [t.deviceId, t.copropertyId],
       foreignColumns: [edgeDevices.id, edgeDevices.copropertyId],
@@ -599,6 +621,14 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [
     unique("push_subscription_user_endpoint_unique").on(t.userId, t.endpoint),
+    // RF-164 (migration 0144): the tenant predicate and the coproperty cascade need a coproperty-leading index;
+    // the unique above leads with user_id. The composite FK also binds the subscription to a membership (RF-166).
+    index("push_subscription_coproperty_user_idx").on(t.copropertyId, t.userId),
+    foreignKey({
+      name: "push_subscription_user_member_fk",
+      columns: [t.userId, t.copropertyId],
+      foreignColumns: [memberships.userId, memberships.copropertyId],
+    }).onDelete("cascade"),
     copropertyIsolation("push_subscription_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -631,6 +661,8 @@ export const unitMemberships = pgTable(
       .on(t.unitId)
       .where(sql`${t.role} = 'copropietario' and ${t.validTo} is null`),
     index("unit_membership_coproperty_unit_idx").on(t.copropertyId, t.unitId),
+    // RF-164 (migration 0144): the person FK cascade had no person-leading index.
+    index("unit_membership_person_coproperty_idx").on(t.personId, t.copropertyId),
     copropertyIsolation("unit_membership_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -669,6 +701,9 @@ export const coefficientValues = pgTable(
   },
   (t) => [
     index("coefficient_value_unit_id_idx").on(t.unitId),
+    // RF-164 (migration 0144): no index led with coproperty_id, so the tenant predicate and the coproperty
+    // cascade seq-scanned; coefficient reads filter by version under the same tenant predicate.
+    index("coefficient_value_coproperty_version_idx").on(t.copropertyId, t.versionId),
     primaryKey({ columns: [t.versionId, t.unitId] }),
     foreignKey({
       name: "coefficient_value_version_fk",
@@ -715,6 +750,9 @@ export const copropertyManagements = pgTable(
     uniqueIndex("coproperty_management_one_active")
       .on(t.managementCompanyId, t.copropertyId)
       .where(sql`${t.endedAt} is null`),
+    // RF-164 (migration 0144): the partial index above cannot serve ended links (the tenant-read predicate or
+    // the coproperty cascade); this full index leads with coproperty_id.
+    index("coproperty_management_coproperty_company_idx").on(t.copropertyId, t.managementCompanyId),
     pgPolicy("coproperty_management_tenant_read", {
       as: "permissive",
       for: "select",
@@ -839,6 +877,8 @@ export const membershipInvitations = pgTable(
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   },
   (t) => [
+    // RF-164 (migration 0144): management_company_id had no index behind its FK cascade.
+    index("membership_invitation_management_company_idx").on(t.managementCompanyId),
     uniqueIndex("membership_invitation_pending_email_uidx")
       .on(t.copropertyId, t.email)
       .where(sql`${t.status} = 'pending'`),
@@ -1284,11 +1324,9 @@ export const signEvidence = pgTable(
 
 // ---- Operaciones (M5, M7, M11, M21): fixture arrays moved to Postgres --------------------------
 // Text ids keep the fixture format (`pqrs-001`, `area-bbq`). Primary key (coproperty_id, id): the same
-// id may exist in two coproperties. Generated ids come from a per-table sequence; the dev fixture row
-// takes 001, so sequences start at 2. No FK on coproperty_id (same as approval_vote: dev-store copropertyId).
-export const pqrsIdSeq = pgSequence("pqrs_id_seq", { startWith: 2 });
-export const reservationIdSeq = pgSequence("reservation_id_seq", { startWith: 2 });
-export const securityIncidentIdSeq = pgSequence("security_incident_id_seq", { startWith: 2 });
+// id may exist in two coproperties. Generated ids are random (`pqrs-<12 hex>`, migration 0144, RF-167):
+// the old global sequences let one tenant infer how many rows other tenants were creating from the gap
+// between its own ids. The per-coproperty radicado_number remains the human reference for a PQRS case.
 
 export const obligation = pgTable(
   "obligation",
@@ -1310,7 +1348,7 @@ export const obligation = pgTable(
 export const pqrs = pgTable(
   "pqrs",
   {
-    id: text("id").notNull().default(sql`'pqrs-' || lpad(nextval('pqrs_id_seq')::text, 3, '0')`),
+    id: text("id").notNull().default(sql`'pqrs-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)`),
     copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     // Per-coproperty radicado (#n), assigned by the API under an advisory lock; never reused (migration 0018).
     radicadoNumber: integer("radicado_number").notNull(),
@@ -1362,6 +1400,14 @@ export const pqrs = pgTable(
       columns: [t.unitId, t.copropertyId],
       foreignColumns: [units.id, units.copropertyId],
     }).onDelete("restrict"),
+    // RF-166 (migration 0144): only the operational assignee gets a membership FK (assignPqrs already
+    // requires a staff/admin_ph member). requester/answered_by/escalated_by stay FK-free snapshots: the
+    // audit history must outlive the membership, as the comment above records.
+    foreignKey({
+      name: "pqrs_assignee_member_fk",
+      columns: [t.assigneeUserId, t.copropertyId],
+      foreignColumns: [memberships.userId, memberships.copropertyId],
+    }).onDelete("restrict"),
     index("pqrs_coproperty_requester_idx").on(t.copropertyId, t.requesterUserId),
     copropertyIsolation("pqrs_tenant_isolation", t.copropertyId),
   ],
@@ -1386,7 +1432,7 @@ export const commonArea = pgTable(
 export const reservation = pgTable(
   "reservation",
   {
-    id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
+    id: text("id").notNull().default(sql`'res-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)`),
     copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     areaId: text("area_id").notNull(),
     // Migration 0065: uuid with composite FK to unit. Null only for legacy rows kept in legacyUnitRef.
@@ -1417,6 +1463,9 @@ export const reservation = pgTable(
       foreignColumns: [units.id, units.copropertyId],
     }),
     index("reservation_unit_idx").on(t.copropertyId, t.unitId),
+    // RF-164: reservation_area_idx exists in the database since migration 0013; modeled here (0144) so the
+    // snapshot and the database agree. The area FK prefix is (coproperty_id, area_id).
+    index("reservation_area_idx").on(t.copropertyId, t.areaId),
     check("reservation_range_check", sql`${t.startsAt} < ${t.endsAt}`),
     check(
       "reservation_status_check",
@@ -1539,6 +1588,14 @@ export const workTask = pgTable(
       columns: [t.copropertyId, t.pqrsId],
       foreignColumns: [pqrs.copropertyId, pqrs.id],
     }).onDelete("restrict"),
+    // RF-166 (migration 0144): an assignee must be a member of this coproperty. The store already validates
+    // it (selectMembership); the FK is the database backstop. Restrict: a membership with open assignments
+    // cannot be removed from under them. Null assignee passes (MATCH SIMPLE).
+    foreignKey({
+      name: "work_task_assignee_member_fk",
+      columns: [t.assigneeUserId, t.copropertyId],
+      foreignColumns: [memberships.userId, memberships.copropertyId],
+    }).onDelete("restrict"),
     check("work_task_pqrs_link_check", sql`${t.pqrsId} is null or ${t.sourceType} = 'pqrs'`),
     uniqueIndex("work_task_pqrs_unique")
       .on(t.copropertyId, t.pqrsId)
@@ -1550,7 +1607,7 @@ export const workTask = pgTable(
 export const securityIncident = pgTable(
   "security_incident",
   {
-    id: text("id").notNull().default(sql`'inc-' || lpad(nextval('security_incident_id_seq')::text, 3, '0')`),
+    id: text("id").notNull().default(sql`'inc-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)`),
     copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
     kind: text("kind").notNull(),
     severity: text("severity").notNull(),
@@ -1599,6 +1656,14 @@ export const sacTicket = pgTable(
       sql`${t.status} in ('nuevo', 'en_proceso', 'pendiente_cliente', 'escalado', 'resuelto', 'cerrado')`,
     ),
     check("sac_ticket_priority_check", sql`${t.priority} is null or ${t.priority} in ('P0', 'P1', 'P2', 'P3')`),
+    // RF-166 (migration 0144): the assignee must be a member of this coproperty; assignSacTicket validates
+    // it in the store and this FK is the database backstop. requester_user_id stays FK-free on purpose: it
+    // is the historical snapshot of who opened the ticket, as in pqrs/audit trails.
+    foreignKey({
+      name: "sac_ticket_assignee_member_fk",
+      columns: [t.assigneeUserId, t.copropertyId],
+      foreignColumns: [memberships.userId, memberships.copropertyId],
+    }).onDelete("restrict"),
     copropertyIsolation("sac_ticket_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1752,6 +1817,14 @@ export const wifiCredential = pgTable(
   },
   (t) => [
     unique("wifi_credential_username_unique").on(t.copropertyId, t.username),
+    // RF-164/RF-166 (migration 0144): user_id had no index and no membership bond; a credential may only be
+    // issued to a member of its own coproperty (the service already writes the caller's own id).
+    index("wifi_credential_user_coproperty_idx").on(t.userId, t.copropertyId),
+    foreignKey({
+      name: "wifi_credential_user_member_fk",
+      columns: [t.userId, t.copropertyId],
+      foreignColumns: [memberships.userId, memberships.copropertyId],
+    }).onDelete("restrict"),
     check("wifi_credential_status_check", sql`${t.status} in ('active', 'revoked')`),
     check("wifi_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check("wifi_credential_hash_check", sql`char_length(${t.passwordHash}) between 20 and 200`),
@@ -3929,7 +4002,11 @@ export const paymentSettlements = pgTable(
   "payment_settlement",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    // RF-161..167 batch (migration 0144): direct tenant FK, like billing_charge. The 0135 hand SQL created
+    // this table after the 0132 sweep without it, which the G-TENANT 1e inventory now flags.
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
     paymentIntentId: uuid("payment_intent_id").notNull(),
     /** Wompi transaction id. Globally unique: a redelivery can never apply twice. */
     wompiTransactionId: text("wompi_transaction_id").notNull(),
@@ -3964,7 +4041,10 @@ export const paymentAllocations = pgTable(
   "payment_allocation",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    // Direct tenant FK (migration 0144), same note as payment_settlement above.
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
     settlementId: uuid("settlement_id").notNull(),
     chargeId: uuid("charge_id").notNull(),
     fundKind: text("fund_kind").notNull(),

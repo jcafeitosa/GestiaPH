@@ -14,11 +14,7 @@ import {
 	notificationRequest,
 	user,
 } from "../../db/schema.ts";
-import {
-	DEV_COPROPERTY_A,
-	DEV_COPROPERTY_B,
-	DEV_MANAGEMENT_COMPANY_ID,
-} from "../../tenant/dev-store.ts";
+import { DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unwiredDecisionSupport } from "./ai-port.ts";
@@ -34,8 +30,10 @@ import {
 import { castApprovalVote } from "../governance/store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
-const CO_A = DEV_COPROPERTY_A;
-const CO_B = DEV_COPROPERTY_B;
+// Fresh coproperties per run: council eligibility counts memberships, and the shared dev coproperties
+// accumulate council-role memberships from other suites (deterministic only on a fresh tenant).
+const CO_A = randomUUID();
+const CO_B = randomUUID();
 const FIXED_NOW = new Date("2026-12-10T15:00:00Z");
 
 const member = (userId: string, copropertyId = CO_A, roles: string[] = ["consejero"]): TenantContext => ({

@@ -1,6 +1,6 @@
 ---
-journal_head: 0143
-proximo_slot: 0144
+journal_head: 0144
+proximo_slot: 0145
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -59,7 +59,18 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0141 | este PR (#867) | M11→M7: `work_task.area_id/starts_at/ends_at` (triplo atômico, FK composta a `common_area`) + `reservation_blackout.work_task_id` (vínculo 1:1 da OT, FK composta a `work_task`, índice único parcial, CHECK de vínculo por `source`) | **no turno** (renumerado de 0139 após #874/#876 mergearem; regra C: nenhuma policy nova — as de `work_task`/`reservation_blackout` já cobrem as colunas; só grants de coluna `UPDATE` mínimos; snapshot 0141 regenerado do `schema.ts` via drizzle-kit com `prevId` do 0140 da main, SQL só com as mudanças do turno) | a concessão `UPDATE` de coluna em `reservation_blackout` é só para o sync da OT mover a própria linha; rotas admin seguem sem UPDATE |
 | 0142 | este PR (#677, #678, #679, #680, #681, #682) | ONB-1: classe de recusa do nome legal completa (todo Cc exceto TAB..CR + todo Cf + fillers/tags, code points explícitos) em `platform_create_tenant_shell` + backfill de `won_lead_id` refeito sob o owner (policies temporárias TO `gestiaph_owner` pinadas em `current_user`, dropeadas na mesma migration) | **no turno** (renumerado de 0139 após #874/#876/#878 mergearem com a main em 0141; sem policy líquida nova — exceção regra C temporária justificada no header; snapshot 0142 = cópia do 0141 com ids novos, função fora do `schema.ts`) | contas legadas sem match ficam `won_lead_id` NULL por desenho (ADR-050): `tenant_created` falha `lead_not_found` |
 | 0143 | #868 | M7 retenção do motivo: `reservation.motivo_purged_at` + CHECK + índice parcial de purga; trigger `reservation_motivo_guard` e função `reservation_motivo_purge_expired` (SECURITY DEFINER, GUC do tenant) hand-written, mesmo formato da 0124 | **no turno** neste PR (renumerado de 0142 para 0143 após a main mergear a 0142 ONB-1 (#875); sem policy nova — regra C preservada, RLS da `reservation` intacta; grants mínimos: `EXECUTE` da função só a `gestiaph_app`, sem UPDATE em `motivo`; snapshot 0143 = conteúdo do snapshot do PR encadeado no 0142 da main, SQL só com as mudanças do turno + hand-written) | prazo provisório de 12 meses, revisão jurídica pendente |
+| 0144 | este PR (#433, #434, #435, #436, #437, #438, #439) | Lote segurança/RLS RF-161–RF-167: FORCE em `platform_role_grant`/`wompi_webhook_events` (+ policies owner justificadas); `search_path` com `pg_temp` por último nos DEFINER e em `platform_support_session_active`, GUC do convite limpo na função; 97 policies `*_support_session_read` TO `gestiaph_app` (cobertura pós-0025, exclusões com motivo no teste de inventário); 13 índices de FK/`coproperty_id`; 7 FKs compostas `(user_id, coproperty_id) -> memberships` NOT VALID (+ FK direta de tenant em `payment_settlement`/`payment_allocation`); ids `pqrs-`/`res-`/`inc-` aleatórios e DROP das 3 sequências globais | **no turno** (renumerado de 0143 para 0144 após #880 mergear com a main em 0143; regra C: 97 policies TO `gestiaph_app` + 3 policies owner justificadas no header da migration; snapshot 0144 regenerado do `schema.ts` com `prevId` do 0143 da main) | VALIDATE das FKs NOT VALID fica como follow-up após limpeza de órfãos em produção |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
+
+Higiene de journal (RF-165, #437): as lacunas de `idx` 0023, 0024, 0036, 0045, 0046, 0048 e
+0054–0080 são históricas e definitivas (nunca existiram ou foram renumeradas antes da fila);
+são inofensivas porque o migrator aplica pela ordem do journal com `when` crescente. O arquivo
+órfão `0002_tenant_rls_empty_guc.sql` foi removido pelo guarda da fila (#704). Os `when` de
+0029/0030/0032 estão fora da ordem numérica da tag, mas estritamente crescentes por `idx` —
+não renumerar. O `prevId` do snapshot 0047 apontava para um snapshot inexistente (renumeração
+da 0046 apagada); reparado para o snapshot 0042 neste PR (migration 0144), e
+`scripts/check-migration-journal.mjs` agora falha em órfão `.sql` sem entrada, entrada sem
+`.sql` e `prevId` quebrado.
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
 plano mestre (ondas). Só o próximo slot (0119) está

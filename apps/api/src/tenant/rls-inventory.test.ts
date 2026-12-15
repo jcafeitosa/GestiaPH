@@ -14,6 +14,7 @@
 //    owner connection sees rows, scoped to one coproperty. Unscoped, the owner sees none (FORCE, migration 0020).
 // 4. Static guard (heuristic, see its section for the limits): source files that call the raw `db` client and also
 //    import a tenant table must be in ALLOWLIST (justified) or KNOWN_GAPS (open findings, warned, not silenced).
+import { randomUUID } from "node:crypto";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
@@ -21,8 +22,9 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/store.ts";
 import { resetOperationsFixtures } from "../modules/operations/fixture-store.ts";
-import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "./dev-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA, DEV_USER_BETA } from "./dev-store.ts";
 import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
+import { ensureDevMemberships } from "./owner-write.ts";
 import { RLS_APP_ROLE, enterOwnerTenantScope, enterUserContext, type DbTx } from "./rls.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -35,7 +37,12 @@ const FIXTURE_TABLES = ["pqrs", "reservation", "approval"] as const;
 // M42 migration 0117) are visible to every tenant by design, and only the
 // platform operator writes them. The exclusion applies to the app role without context only; the owner's
 // unscoped check counts every row.
-const GLOBAL_ROW_PREDICATES: Record<string, string> = { gaos_kill_switch: "scope = 'global'" };
+const GLOBAL_ROW_PREDICATES: Record<string, string> = {
+  gaos_kill_switch: "scope = 'global'",
+  // memberships_self_select (schema.ts) admits the caller's own rows with no coproperty scope by design
+  // (pre-tenant resolution); only the fixture user's own row is excluded from the fail-closed count.
+  memberships: `user_id = '${DEV_USER_ALPHA}'`,
+};
 
 // Tables whose tenant key column is not named coproperty_id. The inventory treats them as tenant tables: RLS
 // enabled, a policy, a write policy with WITH CHECK and fail closed. Each entry needs a reason.
@@ -138,6 +145,12 @@ const TRUE_POLICY_ALLOW: { [key: string]: string } = {
   // the app role keeps its insert-only grants and never matches them.
   platform_outbox_event:
     "relay policies (0127): SELECT USING (true) and UPDATE USING (published_at is null) TO gestiaph_relay for the platform relay; no other role matches them.",
+  // Migration 0144 (RF-161): FORCE on the two tables that lacked it needs an owner writer policy. Both are
+  // TO gestiaph_owner only; gestiaph_app has no INSERT grant on either (SELECT-self on grants, none on wompi).
+  platform_role_grant:
+    "owner-insert policy (0144): WITH CHECK (true) TO gestiaph_owner for the seed/ops writer; the app role holds SELECT only and the self-select policy still scopes its reads.",
+  wompi_webhook_events:
+    "owner policies (0144): INSERT/SELECT TO gestiaph_owner so the SECURITY DEFINER wompi_record_event can persist under FORCE (the SELECT policy is what makes ON CONFLICT DO NOTHING see the arbiter row); gestiaph_app has no grant and no policy (deny-all preserved).",
 };
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does
@@ -532,6 +545,421 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1e: coproperty_id references coproperties",
     const undocumented = missing.filter((t) => !Object.hasOwn(NO_COPROPERTY_FK_ALLOW, t));
     const stale = Object.keys(NO_COPROPERTY_FK_ALLOW).filter((t) => !missing.includes(t));
     expect({ undocumented, stale }).toEqual({ undocumented: [], stale: [] });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// RF-161..RF-167 (issues #433-#439, migration 0144): security/RLS batch. Each section pins one finding so a
+// regression fails here instead of in a review. Behavioral probes run in one transaction that always rolls
+// back (the platform-support-session-ab.test.ts pattern), because several tables are append-only.
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Tables with RLS enabled but deliberately without FORCE (RF-161 exceptions). Each entry needs a reason; an
+// entry whose table disappears or gains FORCE fails (stale), so the list cannot rot.
+const NO_FORCE_EXCEPTIONS: Record<string, string> = {
+  account: "auth domain (0015/0116): policies TO gestiaph_auth only; the auth pool is the writer, the owner is infra/migrations.",
+  session: "auth domain (0015/0116): policies TO gestiaph_auth only; session.user_id is enforced by the FK to user(id).",
+  user: "auth domain (0015/0116): policies TO gestiaph_auth only; gestiaph_api/gestiaph_app get 42501 (identity-e2e).",
+  verification: "auth domain (0015/0116): policies TO gestiaph_auth only; DELETE kept for consumed tokens.",
+  jurisdiction_rule:
+    "global reference data (0015): owner writes seed rows directly; gestiaph_app has SELECT only and USING (true) is allow-listed above.",
+  jwks: "Better Auth JWKS cache (0122): RLS on with no policy and no grant to gestiaph_app, the 0015 auth model.",
+};
+
+// Tables with no RLS at all, beyond NO_RLS_TENANT_TABLES (relay ids). Each entry needs a reason.
+const NO_RLS_EXCEPTIONS: Record<string, string> = {
+  ...NO_RLS_TENANT_TABLES,
+  two_factor: "auth domain (0116): no RLS by design; column grants to gestiaph_auth only, no grant to gestiaph_app/api.",
+  rate_limit: "auth domain (0116): no RLS by design; column grants to gestiaph_auth only.",
+  unit_kind: "global catalog (0040): unit-kind labels, no tenant data; SELECT grant to gestiaph_app, writes by migration only.",
+  analytics_metric_def: "global metric definitions (0103): no tenant rows; SELECT grant to gestiaph_app.",
+  vendor_bid_seal_keys:
+    "global key-version registry (0092): holds key check values (fingerprints), never key material or tenant rows; app grant is SELECT/INSERT for rotation by the vendor flow.",
+};
+
+describe.skipIf(!DB_TESTS)("RF-161 (#433): every public table is FORCE RLS or a documented exception", () => {
+  test("forced everywhere except NO_FORCE_EXCEPTIONS (RLS on) and NO_RLS_EXCEPTIONS (RLS off)", async () => {
+    const rows = await db.execute<{ table_name: string; rls: boolean; forced: boolean }>(sql`
+      select c.relname as table_name, c.relrowsecurity as rls, c.relforcerowsecurity as forced
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+       order by 1`);
+    expect(rows.length).toBeGreaterThan(0);
+    const names = new Set(rows.map((r) => r.table_name));
+    const offenders: string[] = [];
+    for (const row of rows) {
+      if (Object.hasOwn(NO_RLS_EXCEPTIONS, row.table_name)) {
+        if (row.rls) offenders.push(`${row.table_name}: listed in NO_RLS_EXCEPTIONS but RLS is on`);
+      } else if (Object.hasOwn(NO_FORCE_EXCEPTIONS, row.table_name)) {
+        if (!row.rls || row.forced) offenders.push(`${row.table_name}: listed in NO_FORCE_EXCEPTIONS but rls=${row.rls} forced=${row.forced}`);
+      } else if (!row.rls || !row.forced) {
+        offenders.push(`${row.table_name}: rls=${row.rls} forced=${row.forced} without a documented exception`);
+      }
+    }
+    const stale = [...Object.keys(NO_FORCE_EXCEPTIONS), ...Object.keys(NO_RLS_EXCEPTIONS)].filter((t) => !names.has(t));
+    expect({ offenders, stale }).toEqual({ offenders: [], stale: [] });
+    // The four tables named by RF-161: coproperties/management_companies since 0084, the other two since 0144.
+    const byName = new Map(rows.map((r) => [r.table_name, r]));
+    for (const table of ["coproperties", "management_companies", "platform_role_grant", "wompi_webhook_events"]) {
+      expect(byName.get(table)?.forced, `${table} must have FORCE ROW LEVEL SECURITY`).toBe(true);
+    }
+  });
+});
+
+/** search_path of a function from its proconfig, as a list; empty when unset. */
+function searchPathOf(proconfig: unknown): string[] {
+  const text = Array.isArray(proconfig) ? proconfig.join("\n") : String(proconfig ?? "");
+  const entry = text.split("\n").find((e) => e.startsWith("search_path="));
+  if (!entry) return [];
+  return entry.slice("search_path=".length).split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+describe.skipIf(!DB_TESTS)("RF-162 (#434): DEFINER functions pin search_path with pg_temp last", () => {
+  test("every SECURITY DEFINER function in public ends its search_path with pg_temp", async () => {
+    const rows = await db.execute<{ proname: string; proconfig: unknown }>(sql`
+      select p.proname, p.proconfig
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.prosecdef
+       order by 1`);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((r) => r.proname)).toContain("wompi_record_event");
+    const offenders = rows
+      .filter((r) => searchPathOf(r.proconfig).at(-1) !== "pg_temp")
+      .map((r) => `${r.proname} (search_path=${searchPathOf(r.proconfig).join(", ") || "unset"})`);
+    expect(offenders).toEqual([]);
+  });
+
+  test("platform_support_session_active (INVOKER, used inside RLS policies) pins its search_path too", async () => {
+    const [row] = await db.execute<{ proconfig: unknown }>(sql`
+      select p.proconfig
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname = 'platform_support_session_active'`);
+    expect(row, "platform_support_session_active must exist").toBeDefined();
+    expect(searchPathOf(row?.proconfig).at(-1)).toBe("pg_temp");
+  });
+});
+
+// Tenant tables deliberately WITHOUT a *_support_session_read policy (RF-163). The coverage test below
+// fails on any other uncovered table and on a stale entry, so a new tenant table forces a decision.
+const SUPPORT_READ_EXCLUSIONS: Record<string, string> = {
+  access_codes: "one-time access code hashes (0124): secret capability material, support never needs the rows.",
+  bid_opening_index: "owner-only enumeration (0092): gestiaph_app has no grant by design; a policy would be dead data.",
+  platform_support_session: "the support-session log itself: governed by its own operator/compliance policies (0022/0081).",
+  push_subscription: "push endpoints and keys (0050): device secrets/PII; support reads stay closed (RF-163 review).",
+  sign_evidence: "sealed signature evidence (0136): legal proof payloads, not support-debugging data.",
+  sign_signer: "signer OTP hashes (0136): secret material.",
+  vendor_invitations: "no SELECT grant to gestiaph_app (0092): access only through SECURITY DEFINER vendor functions.",
+  visitor_doc_key: "visitor document encryption keys (0124): secret material.",
+  wifi_credential: "Wi-Fi password hashes (0047): secret material.",
+  wifi_event_credential: "event Wi-Fi credential hashes (0086): secret material.",
+  wifi_nas_device: "NAS API key hash and encrypted RADIUS secret (0052): secret material.",
+};
+// Prefix families excluded as a whole, each with its reason.
+const SUPPORT_READ_EXCLUSION_PREFIXES: Record<string, string> = {
+  analytics_: "analytics aggregates (0103): portfolio_read policies govern cross-tenant reads; support sessions read tenant operations, not aggregates.",
+  gaos_: "platform agent runtime (0117): operator policies govern; run/tool payloads can carry tenant PII.",
+  ai_: "platform AI usage (0115): operator policies govern, same reason as gaos_*.",
+};
+
+function supportReadExclusion(table: string, isPartition: boolean): string | null {
+  if (isPartition) return "partition of analytics_fact_daily: analytics family excluded above (0103 partitions carry their own tenant/portfolio policies).";
+  if (Object.hasOwn(SUPPORT_READ_EXCLUSIONS, table)) return SUPPORT_READ_EXCLUSIONS[table] ?? "";
+  for (const prefix of Object.keys(SUPPORT_READ_EXCLUSION_PREFIXES)) {
+    if (table.startsWith(prefix)) return SUPPORT_READ_EXCLUSION_PREFIXES[prefix] ?? "";
+  }
+  return null;
+}
+
+describe.skipIf(!DB_TESTS)("RF-163 (#435): support-session read coverage for every tenant table", () => {
+  test("every coproperty_id table has a gestiaph_app support-read policy or a documented exclusion", async () => {
+    const rows = await db.execute<{ table_name: string; is_partition: boolean; support_policies: number }>(sql`
+      select c.relname as table_name, c.relispartition as is_partition,
+             (select count(*)::int from pg_policies p
+               where p.schemaname = 'public' and p.tablename = c.relname
+                 and p.policyname = c.relname || '_support_session_read'
+                 and 'gestiaph_app' = any(p.roles)
+                 and p.qual like '%platform_support_session_active%') as support_policies
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)
+       order by 1`);
+    expect(rows.length).toBeGreaterThan(0);
+    const names = new Set(rows.map((r) => r.table_name));
+    const offenders: string[] = [];
+    let covered = 0;
+    for (const row of rows) {
+      if (row.table_name in NO_RLS_TENANT_TABLES) continue;
+      const hasSupport = Number(row.support_policies) > 0;
+      const exclusion = supportReadExclusion(row.table_name, row.is_partition === true);
+      if (hasSupport && exclusion !== null) offenders.push(`${row.table_name}: has a support-read policy but is also excluded (${exclusion})`);
+      else if (!hasSupport && exclusion === null) offenders.push(`${row.table_name}: no *_support_session_read policy and no documented exclusion`);
+      else if (hasSupport) covered += 1;
+    }
+    const staleNamed = Object.keys(SUPPORT_READ_EXCLUSIONS).filter((t) => !names.has(t));
+    const stalePrefixes = Object.keys(SUPPORT_READ_EXCLUSION_PREFIXES).filter(
+      (prefix) => ![...names].some((t) => t.startsWith(prefix)),
+    );
+    // 21 pre-0025 coproperty tables (0025 also covered coproperties, which has no coproperty_id column and
+    // is outside this query) + 97 policies from migration 0144.
+    expect(covered).toBeGreaterThanOrEqual(118);
+    expect({ offenders, staleNamed, stalePrefixes }).toEqual({ offenders: [], staleNamed: [], stalePrefixes: [] });
+  });
+});
+
+// The RF-164 indexes (migration 0144): name -> leading columns, in order.
+const RF164_INDEXES: Record<string, string[]> = {
+  push_subscription_coproperty_user_idx: ["coproperty_id", "user_id"],
+  coefficient_value_coproperty_version_idx: ["coproperty_id", "version_id"],
+  edge_event_device_coproperty_idx: ["device_id", "coproperty_id"],
+  edge_event_camera_coproperty_idx: ["camera_id", "coproperty_id"],
+  unit_membership_person_coproperty_idx: ["person_id", "coproperty_id"],
+  unit_coproperty_node_idx: ["coproperty_id", "node_id"],
+  reservation_area_idx: ["coproperty_id", "area_id"],
+  wifi_credential_user_coproperty_idx: ["user_id", "coproperty_id"],
+  recording_consent_user_coproperty_idx: ["user_id", "coproperty_id"],
+  security_alert_raised_by_coproperty_idx: ["raised_by_user_id", "coproperty_id"],
+  memberships_management_company_idx: ["management_company_id"],
+  membership_invitation_management_company_idx: ["management_company_id"],
+  coproperty_management_coproperty_company_idx: ["coproperty_id", "management_company_id"],
+};
+
+describe.skipIf(!DB_TESTS)("RF-164 (#436): the enumerated FK/coproperty indexes exist", () => {
+  test("each RF-164 index exists with exactly the expected leading columns", async () => {
+    const allRows = await db.execute<{ indexname: string; indexdef: string }>(sql`
+      select indexname, indexdef from pg_indexes where schemaname = 'public'`);
+    const rows = allRows.filter((r) => Object.hasOwn(RF164_INDEXES, r.indexname));
+    const byName = new Map(rows.map((r) => [r.indexname, r.indexdef]));
+    const offenders: string[] = [];
+    for (const [name, columns] of Object.entries(RF164_INDEXES)) {
+      const def = byName.get(name);
+      if (!def) {
+        offenders.push(`${name}: missing`);
+        continue;
+      }
+      const cols = /\(([^)]*)\)\s*$/.exec(def)?.[1]?.split(",").map((c) => c.trim().replaceAll('"', ""));
+      if (JSON.stringify(cols) !== JSON.stringify(columns)) offenders.push(`${name}: columns ${cols?.join(", ")} != ${columns.join(", ")}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+// The RF-166 membership FKs (migration 0144).
+const RF166_CONSTRAINTS = [
+  "work_task_assignee_member_fk",
+  "pqrs_assignee_member_fk",
+  "sac_ticket_assignee_member_fk",
+  "wifi_credential_user_member_fk",
+  "push_subscription_user_member_fk",
+  "recording_consent_user_member_fk",
+  "security_alert_raised_by_member_fk",
+] as const;
+
+const RF_ROLLBACK = Symbol("rf161-167-rollback");
+
+/** Runs fn in one owner transaction that always rolls back (append-only tables cannot be cleaned up). */
+async function rfRolledBack<T>(fn: (tx: DbTx) => Promise<T>): Promise<T> {
+  let out: T | undefined;
+  try {
+    await db.transaction(async (tx) => {
+      out = await fn(tx);
+      throw RF_ROLLBACK;
+    });
+  } catch (err) {
+    if (err !== RF_ROLLBACK) throw err;
+  }
+  return out as T;
+}
+
+/** Runs fn as the app role with the given user/coproperty inside a savepoint that is always undone. */
+async function rfAsApp<T>(
+  tx: DbTx,
+  userId: string,
+  copropertyId: string,
+  fn: (tx: DbTx) => Promise<T>,
+): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+  const sp = `rf_${randomUUID().replaceAll("-", "")}`;
+  await tx.execute(sql.raw(`savepoint ${sp}`));
+  try {
+    await tx.execute(sql`set local role ${sql.identifier(RLS_APP_ROLE)}`);
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
+    const value = await fn(tx);
+    return { ok: true, value };
+  } catch (error) {
+    return { ok: false, error };
+  } finally {
+    await tx.execute(sql.raw(`rollback to savepoint ${sp}`));
+    await tx.execute(sql.raw(`release savepoint ${sp}`));
+  }
+}
+
+function rfCount(rows: unknown): number {
+  return Number((rows as { n: number }[])[0]?.n ?? 0);
+}
+
+function rfErrorText(err: unknown): string {
+  let cur: unknown = err;
+  const parts: string[] = [];
+  for (let depth = 0; cur && depth < 6; depth++) {
+    if (cur instanceof Error) parts.push(cur.message);
+    cur = (cur as { cause?: unknown }).cause;
+  }
+  return parts.join(" | ");
+}
+
+describe.skipIf(!DB_TESTS)("RF-162/163/166/167 (#434, #435, #438, #439): behavioral probes in a rolled-back transaction", () => {
+  beforeAll(async () => {
+    await resetOperationsFixtures();
+    await resetApprovalFixtures();
+    // The probes name ALPHA (member of A) and BETA (member of B only) as FK subjects (RF-166).
+    await ensureDevMemberships();
+  });
+
+  test("RF-163: a support session on B reads B's space_node under an A scope, but not B's wifi_credential", async () => {
+    const operator = `rf163-operator-${randomUUID()}`;
+    const nodeId = randomUUID();
+    const username = `rf163${randomUUID().slice(0, 8)}`;
+    await rfRolledBack(async (tx) => {
+      await tx.execute(sql`
+        insert into "user" (id, name, email, email_verified, created_at, updated_at)
+        values (${operator}, 'RF163 Op', ${operator + "@test.local"}, true, now(), now())
+        on conflict (id) do nothing`);
+      // Owner insert under FORCE (the RF-161 owner policy), then the session under its operator policy (0081).
+      await tx.execute(sql`insert into platform_role_grant (user_id, role) values (${operator}, 'platform_support') on conflict do nothing`);
+      await tx.execute(sql`select set_config('app.user_id', ${operator}, true)`);
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+      await tx.execute(sql`
+        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
+        values (${operator}, ${DEV_COPROPERTY_B}::uuid, 'soporte de prueba rf163', now(), now() + interval '1 hour')`);
+      await tx.execute(sql`
+        insert into space_node (id, coproperty_id, kind, code, name, depth)
+        values (${nodeId}::uuid, ${DEV_COPROPERTY_B}::uuid, 'piso', 'RF163B', 'Nodo de prueba', 1)`);
+      await tx.execute(sql`
+        insert into wifi_credential (coproperty_id, user_id, username, password_hash)
+        values (${DEV_COPROPERTY_B}::uuid, ${DEV_USER_BETA}, ${username}, ${"x".repeat(60)})`);
+
+      // As the operator scoped to A (the wrong tenant), the support policy admits B's space_node row...
+      const seenNode = await rfAsApp(tx, operator, DEV_COPROPERTY_A, (t) =>
+        t.execute(sql`select count(*)::int as n from space_node where id = ${nodeId}::uuid`),
+      );
+      expect(seenNode.ok && rfCount(seenNode.value)).toBe(1);
+      // ...but wifi_credential is excluded from support reads, so B's credential stays invisible.
+      const seenWifi = await rfAsApp(tx, operator, DEV_COPROPERTY_A, (t) =>
+        t.execute(sql`select count(*)::int as n from wifi_credential where username = ${username}`),
+      );
+      expect(seenWifi.ok && rfCount(seenWifi.value)).toBe(0);
+      // Control: a B member scoped to B reads its own credential.
+      const ownWifi = await rfAsApp(tx, DEV_USER_BETA, DEV_COPROPERTY_B, (t) =>
+        t.execute(sql`select count(*)::int as n from wifi_credential where username = ${username}`),
+      );
+      expect(ownWifi.ok && rfCount(ownWifi.value)).toBe(1);
+    });
+  });
+
+  test("RF-162: membership_invitation_by_token clears the token GUC before returning", async () => {
+    const tokenHash = `rf162-${randomUUID()}`;
+    await rfRolledBack(async (tx) => {
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+      await tx.execute(sql`
+        insert into membership_invitation (coproperty_id, management_company_id, email, roles, token_hash, expires_at, created_by)
+        values (${DEV_COPROPERTY_A}::uuid, ${DEV_MANAGEMENT_COMPANY_ID}::uuid, ${`rf162-${randomUUID()}@test.local`},
+                array['residente'], ${tokenHash}, now() + interval '1 day', ${DEV_USER_ALPHA})`);
+      const looked = await rfAsApp(tx, DEV_USER_ALPHA, "", (t) =>
+        t.execute(sql`select count(*)::int as n from membership_invitation_by_token(${tokenHash})`),
+      );
+      expect(looked.ok && rfCount(looked.value)).toBe(1);
+      // Same app-role transaction, no tenant scope: the GUC is cleared, so the token policy admits nothing.
+      const after = await rfAsApp(tx, DEV_USER_ALPHA, "", (t) =>
+        t.execute(sql`select count(*)::int as n from membership_invitation where token_hash = ${tokenHash}`),
+      );
+      expect(after.ok && rfCount(after.value)).toBe(0);
+    });
+  });
+
+  test("RF-166: membership FKs exist and reject a user who is not a member of the row's coproperty", async () => {
+    const rows = await db.execute<{ conname: string }>(sql`
+      select con.conname from pg_constraint con
+        join pg_namespace n on n.oid = con.connamespace
+       where n.nspname = 'public' and con.contype = 'f'`);
+    const present = new Set(rows.map((r) => r.conname));
+    expect(RF166_CONSTRAINTS.filter((c) => !present.has(c))).toEqual([]);
+
+    const wifiUser = `rf166${randomUUID().slice(0, 8)}`;
+    // BETA belongs to coproperty B only: naming BETA inside A must fail the membership FK, not the user FK.
+    let wifiError = "";
+    try {
+      await rfRolledBack(async (tx) => {
+        await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+        await tx.execute(sql`
+          insert into wifi_credential (coproperty_id, user_id, username, password_hash)
+          values (${DEV_COPROPERTY_A}::uuid, ${DEV_USER_BETA}, ${wifiUser}, ${"x".repeat(60)})`);
+      });
+    } catch (err) {
+      wifiError = rfErrorText(err);
+    }
+    expect(wifiError).toContain("wifi_credential_user_member_fk");
+
+    let taskError = "";
+    try {
+      await rfRolledBack(async (tx) => {
+        await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+        await tx.execute(sql`
+          insert into work_task (id, coproperty_id, title, status, priority, source_type, assignee_user_id)
+          values (${`rf166-task-${randomUUID()}`}, ${DEV_COPROPERTY_A}::uuid, 'rf166 probe', 'todo', 'routine', 'manual', ${DEV_USER_BETA})`);
+      });
+    } catch (err) {
+      taskError = rfErrorText(err);
+    }
+    expect(taskError).toContain("work_task_assignee_member_fk");
+
+    // Members (and a null assignee, MATCH SIMPLE) still insert.
+    await rfRolledBack(async (tx) => {
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+      await tx.execute(sql`
+        insert into wifi_credential (coproperty_id, user_id, username, password_hash)
+        values (${DEV_COPROPERTY_A}::uuid, ${DEV_USER_ALPHA}, ${wifiUser}, ${"x".repeat(60)})`);
+      await tx.execute(sql`
+        insert into work_task (id, coproperty_id, title, status, priority, source_type, assignee_user_id)
+        values (${`rf166-task-${randomUUID()}`}, ${DEV_COPROPERTY_A}::uuid, 'rf166 probe', 'todo', 'routine', 'manual', ${DEV_USER_ALPHA})`);
+      await tx.execute(sql`
+        insert into work_task (id, coproperty_id, title, status, priority, source_type)
+        values (${`rf166-task-${randomUUID()}`}, ${DEV_COPROPERTY_A}::uuid, 'rf166 unassigned', 'todo', 'routine', 'manual')`);
+    });
+  });
+
+  test("RF-167: generated ids are random (no global sequence) and the old sequences are gone", async () => {
+    const seqs = await db.execute<{ sequencename: string }>(sql`
+      select sequencename from pg_sequences where schemaname = 'public'`);
+    const names = new Set(seqs.map((r) => r.sequencename));
+    expect(["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"].filter((s) => names.has(s))).toEqual([]);
+
+    const ids = await rfRolledBack(async (tx) => {
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+      const [pqrsA] = await tx.execute<{ id: string }>(sql`
+        insert into pqrs (coproperty_id, radicado_number, subject, type_code, routed_to, status, received_at, response_days_business)
+        values (${DEV_COPROPERTY_A}::uuid, 990001, 'rf167 probe', 'PQRS-PET', 'M5', 'open', now(), 15) returning id`);
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+      const [pqrsB] = await tx.execute<{ id: string }>(sql`
+        insert into pqrs (coproperty_id, radicado_number, subject, type_code, routed_to, status, received_at, response_days_business)
+        values (${DEV_COPROPERTY_B}::uuid, 990002, 'rf167 probe', 'PQRS-PET', 'M5', 'open', now(), 15) returning id`);
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+      const [res] = await tx.execute<{ id: string }>(sql`
+        insert into reservation (coproperty_id, area_id, starts_at, ends_at, guest_count, status)
+        values (${DEV_COPROPERTY_A}::uuid, 'area-bbq', now() + interval '1 day', now() + interval '1 day 1 hour', 2, 'confirmed') returning id`);
+      const [inc] = await tx.execute<{ id: string }>(sql`
+        insert into security_incident (coproperty_id, kind, severity, summary, status)
+        values (${DEV_COPROPERTY_A}::uuid, 'novedad', 'low', 'rf167 probe', 'radicado') returning id`);
+      return { pqrsA: pqrsA?.id, pqrsB: pqrsB?.id, res: res?.id, inc: inc?.id };
+    });
+    expect(ids.pqrsA).toMatch(/^pqrs-[0-9a-f]{12}$/);
+    expect(ids.pqrsB).toMatch(/^pqrs-[0-9a-f]{12}$/);
+    expect(ids.pqrsA).not.toBe(ids.pqrsB);
+    expect(ids.res).toMatch(/^res-[0-9a-f]{12}$/);
+    expect(ids.inc).toMatch(/^inc-[0-9a-f]{12}$/);
   });
 });
 
