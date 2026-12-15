@@ -46,7 +46,7 @@ import {
   DEV_USER_THETA,
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
@@ -123,6 +123,8 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
         .values({ id, name: "contract", email: `${id}@test.local`, emailVerified: false, createdAt: now, updatedAt: now })
         .onConflictDoNothing();
     }
+    // wifi_credential_user_member_fk needs memberships(ZETA, A). Other suites create and delete that row, so the test ensures it.
+    await ensureDevMemberships();
   });
 
   afterAll(async () => {
