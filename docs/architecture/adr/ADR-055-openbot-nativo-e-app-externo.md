@@ -129,6 +129,14 @@ Todas as telas do OpenBot devem aparecer integradas nos dashboards da plataforma
 - A integração segue o design system da plataforma (tokens, shadcn dashboard-01, textos em espanhol de Colombia), não a interface do fork.
 - Telas que só fazem sentido no desktop continuam no app externo, com link a partir do dashboard. Essa exceção precisa de registro por tela.
 
+### 10. Paridade funcional (requisito do dono, 2026-12-15)
+
+Tudo do OpenBot deve funcionar na plataforma. Todas as funcionalidades, recursos e comportamentos são mantidos, e podem ser melhorados. Nenhum recurso é removido sem decisão registrada do dono.
+
+- Critério de aceite por funcionalidade: o comportamento do OpenBot original tem um teste equivalente na plataforma, que passa.
+- Qualquer diferença de comportamento é listada como melhoria ou como exceção aprovada, com justificativa.
+- O mapa de telas (seção 9) e o inventário de áreas (seção 3) são a lista de controle. Uma funcionalidade só é dada como integrada quando está mapeada, implementada e testada.
+
 ## Questões em aberto (para o CEO)
 
 1. A interface do OpenBot aparece **dentro** da web da plataforma, ou só o runtime fica embutido?
