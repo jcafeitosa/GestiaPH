@@ -3,7 +3,7 @@
 import { EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient } from "livekit-server-sdk";
 import { and, eq } from "drizzle-orm";
 import { recordingConsents } from "../db/schema.ts";
-import { appendEvents, currentStreamVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
+import { appendEventsAtCurrentVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
@@ -70,11 +70,10 @@ export async function handleRecordingConsent(request: Request): Promise<Response
           noticeVersion: RECORDING_NOTICE_VERSION,
         })
         .onConflictDoNothing();
-      await appendEvents(tx, {
+      await appendEventsAtCurrentVersion(tx, {
         copropertyId: ctxOrErr.copropertyId,
         countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
-        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: RECORDING_CONSENTED,
@@ -166,11 +165,10 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
         );
       }
 
-      await appendEvents(tx, {
+      await appendEventsAtCurrentVersion(tx, {
         copropertyId: ctxOrErr.copropertyId,
         countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
-        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: RECORDING_STARTED,
