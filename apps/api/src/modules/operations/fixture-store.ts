@@ -49,12 +49,23 @@ import {
 } from "../../tenant/owner-write.ts";
 import { enterOwnerTenantScope, type DbTx } from "../../tenant/rls.ts";
 
-/** The seeded slot of res-001: 7 days after load, 18:00 UTC. */
-const SEED_RESERVATION_START = (() => {
-  const d = new Date();
-  d.setUTCHours(18, 0, 0, 0);
-  return new Date(d.getTime() + 7 * 86_400_000);
-})();
+/** Bogotá is UTC-5 with no DST, so a fixed offset gives its wall clock from an instant. */
+const BOGOTA_OFFSET_MS = 5 * 3_600_000;
+
+/**
+ * The seeded slot of res-001: 18:00 Bogotá on the Bogotá day 7 days after `nowMs` (RF-099, #371).
+ * Pure function of the injected instant: every process computing it on the same Bogotá day derives
+ * the same slot, and it is always ~7 days in the future. The old load-time constant set 18:00 UTC
+ * *today* + 7 days, which was in the past whenever the module loaded after 18:00 UTC.
+ */
+export function seedReservationSlot(nowMs = Date.now()): { startsAt: Date; endsAt: Date } {
+  const bogota = new Date(nowMs - BOGOTA_OFFSET_MS);
+  const slotBogota = new Date(
+    Date.UTC(bogota.getUTCFullYear(), bogota.getUTCMonth(), bogota.getUTCDate() + 7, 18, 0, 0, 0),
+  );
+  const startsAt = new Date(slotBogota.getTime() + BOGOTA_OFFSET_MS);
+  return { startsAt, endsAt: new Date(startsAt.getTime() + 4 * 3_600_000) };
+}
 
 /** Fixed unit ids of the dev coproperty A (units table). */
 export const SEED_UNITS = {
@@ -63,9 +74,6 @@ export const SEED_UNITS = {
   "2001": "c0000000-0000-4000-8000-000000002001",
   "2002": "c0000000-0000-4000-8000-000000002002",
 } as const;
-
-/** Bogotá is UTC-5 with no DST, so a fixed offset gives its wall clock from an instant. */
-const BOGOTA_OFFSET_MS = 5 * 3_600_000;
 
 /** A Bogotá calendar slot, minute-aligned to the current minute past the hour. */
 function fixtureSlot(offsetDays: number, hour: number, now: number): Date {
@@ -192,8 +200,8 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     copropertyId,
     areaId: row.areaId,
     unitId: row.id === "res-001" ? SEED_UNITS["1204"] : SEED_UNITS["1501"],
-    startsAt: row.id === "res-001" ? SEED_RESERVATION_START : fixtureSlot(row.offsetDays, 18, now),
-    endsAt: row.id === "res-001" ? new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) : fixtureSlot(row.offsetDays, 22, now),
+    startsAt: row.id === "res-001" ? seedReservationSlot(now).startsAt : fixtureSlot(row.offsetDays, 18, now),
+    endsAt: row.id === "res-001" ? seedReservationSlot(now).endsAt : fixtureSlot(row.offsetDays, 22, now),
     guestCount: row.guestCount,
     status: row.status,
   }));
@@ -349,7 +357,7 @@ export function fixturePqrsRadicadoBase(): number {
 
 /** The fixture booking slot, so tests need not hard-code a calendar date. */
 export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt: Date; endsAt: Date } {
-  if (id === "res-001") return { startsAt: SEED_RESERVATION_START, endsAt: new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) };
+  if (id === "res-001") return seedReservationSlot(now);
   const row = RESERVATION_FIXTURES.find((fixture) => fixture.id === id);
   if (!row) throw new Error(`unknown reservation fixture: ${id}`);
   return { startsAt: fixtureSlot(row.offsetDays, 18, now), endsAt: fixtureSlot(row.offsetDays, 22, now) };

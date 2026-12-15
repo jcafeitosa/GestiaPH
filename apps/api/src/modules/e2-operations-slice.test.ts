@@ -117,5 +117,12 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
     expect(res.status).toBe(201);
   });
 });
-// Remove the fixture person so the other suites can insert the same dev user (person is unique per coproperty and user).
-afterAll(() => unlinkResidentFixture(DEV_USER_ZETA));
+// Cleanup (RF-100, #372): restore the canonical seeded operations fixtures so rows this file created
+// through the API (PQRS, incident, patched task) do not leak into later suites sharing DEV_COPROPERTY_A
+// on a persistent test database, then remove the fixture person so the other suites can insert the same
+// dev user (person is unique per coproperty and user).
+afterAll(async () => {
+  if (!DB_TESTS) return;
+  await resetOperationsFixtures();
+  await unlinkResidentFixture(DEV_USER_ZETA);
+});

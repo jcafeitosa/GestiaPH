@@ -12,13 +12,15 @@
 // 2. Role: RLS_APP_ROLE is neither superuser nor BYPASSRLS. Either flag would make every policy a no-op.
 // 3. Fail closed: as RLS_APP_ROLE, with no app.coproperty_id set, every tenant table returns 0 rows, even where the
 //    owner connection sees rows, scoped to one coproperty. Unscoped, the owner sees none (FORCE, migration 0020).
-// 4. Static guard (heuristic, see its section for the limits): source files that call the raw `db` client and also
-//    import a tenant table must be in ALLOWLIST (justified) or KNOWN_GAPS (open findings, warned, not silenced).
+// 4. Static guard (AST-based, see its section for the limits): source files that call the raw `db` client and also
+//    reference a tenant table must be in ALLOWLIST (justified) or KNOWN_GAPS (open findings, warned, not silenced).
+//    The same scan enforces that owner-scope helpers (ownerTx, enterOwnerTenantScope) stay in test/seed infra.
 import { randomUUID } from "node:crypto";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { sql } from "drizzle-orm";
+import { scanSource } from "../../test/source-scan.ts";
 import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/fixture-store.ts";
 import { resetOperationsFixtures } from "../modules/operations/fixture-store.ts";
@@ -327,17 +329,26 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// 4. Static guard.
+// 4. Static guard (RF-101, #373).
 //
-// Heuristic, file-level, regex based. It does NOT parse TypeScript, so it can miss:
-//   - access through another name for the client (`import { db as x }`, a re-export, a wrapper module);
-//   - access through a client variable created elsewhere (`client.unsafe`, the raw postgres handle);
-//   - a tenant table referenced without importing it from ../db/schema.ts (string SQL, sql.identifier);
-//   - a violation in a file that imports no tenant table, even if the query touches one by name.
-// It does flag a file that uses `db.<method>` and imports a tenant table, even when that file also uses a tenant
-// wrapper. Such a file has to be allowlisted with a reason or listed in KNOWN_GAPS.
-// Its job is to stop new raw-db access to tenant tables from landing unnoticed. It is not proof of isolation;
-// section 1 to 3 prove the database side.
+// Token-level scan over the TypeScript scanner stream, file-level. Within one file it resolves:
+//   - the raw `db` client under any import alias (`import { db as client }`), through a namespace
+//     client import (`c.db.select(...)`), and through a local `const c = db` alias;
+//   - tenant tables imported under any alias, or reached as `schema.<table>` via a namespace schema
+//     import (the regex guard stored those as `ns:<alias>` and never matched them);
+//   - tenant DB table names (snake_case, derived from the pgTable declarations) in SQL text —
+//     template literals and string arguments of sql.raw / sql.identifier / execute-like calls —
+//     so `db.execute(sql`delete from work_task ...`)` is seen even with no schema import at all.
+//     (The regex guard searched templates for camelCase export names, which snake_case SQL rarely
+//     contains, so SQL-string access passed silently.)
+// It still cannot see, and sections 1-3 remain the proof against:
+//   - a client or table re-exported through another module (aliases resolve only within the file);
+//   - dynamic import() destructuring, or a table name assembled by concatenating string pieces;
+//   - a wrapper in another module that runs raw queries on the caller's behalf.
+// It does flag a file that uses the raw client and references a tenant table, even when that file also
+// uses a tenant wrapper. Such a file has to be allowlisted with a reason or listed in KNOWN_GAPS.
+// The owner-scope half (describe 4b below) enforces the other half of #373 statically: ownerTx and
+// enterOwnerTenantScope were "tests/seed only" by convention, with nothing imposing it in code.
 // ---------------------------------------------------------------------------------------------------------------------
 
 const API_SRC = resolve(import.meta.dir, "..");
@@ -345,8 +356,6 @@ const API_SRC = resolve(import.meta.dir, "..");
 // Files the guard skips: the migration runner, the dev seed and the client itself.
 const EXCLUDED_FILES = new Set(["db/seed.ts", "db/migrate.ts", "db/client.ts"]);
 
-// Raw client methods. A `db.<method>` call bypasses withTenantContext / withTenantRequest unless it runs on a tx.
-const RAW_DB_CALL = /\bdb\.(select|insert|update|delete|execute|transaction|query)\b/;
 
 // Tables that are tenant roots but carry no coproperty_id column (coproperties.id is the tenant key itself).
 const EXTRA_TENANT_TABLES = ["coproperties"];
@@ -371,6 +380,10 @@ const ALLOWLIST: Record<string, string> = {
     "M52 catalog provisioning/backfill. provisionWorkforceCatalog runs on the owner connection in a transaction that sets the coproperty scope (enterOwnerTenantScope), for the operator backfill CLI only; the request path uses provisionWorkforceCatalogTx inside withTenantContext. Inserts only the closed spec catalog rows for the scoped coproperty.",
   "edge/pairing-service.ts":
     "Pre-tenant edge pairing (ADR-031, M71): the appliance has no tenant when it announces or polls, so announce/status run as the app role in transactions that present the code/poll-token hash the edge_announce policy admits (migration 0129); claim runs in withTenantContext. Every statement is bounded by that capability or by the caller's tenant.",
+  "modules/agent-os/test-fixtures.ts":
+    "Test-only fixture seeder (found by the AST scan, RF-101 #373): inserts the dev users and GAOS rows on the owner connection with onConflictDoNothing. Imported only by agent-os test suites, never by a request handler.",
+  "modules/operations/convivencia-fixtures.ts":
+    "Test-only M25 fixtures (found by the AST scan, RF-101 #373): ensureTenants seeds the dev users with onConflictDoNothing and createUnit inserts units through ownerTx. Imported only by convivencia test suites, never by a request handler.",
 };
 
 // Open findings: real raw access to tenant tables outside withTenantContext / withTenantRequest. Not fixed here.
@@ -409,37 +422,13 @@ function tenantTableExports(): Set<string> {
   return names;
 }
 
-/** Identifiers imported from db/schema.ts (handles multi-line braces and `as` aliases). */
-function schemaImports(source: string): Set<string> {
-  const names = new Set<string>();
-  const importRe = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*db\/schema(?:\.ts)?["']/g;
-  for (const match of source.matchAll(importRe)) {
-    for (const raw of (match[1] ?? "").split(",")) {
-      const name = raw.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim();
-      if (name) names.add(name);
-    }
-  }
-  // Also catch namespace imports: import * as x from "db/schema" — any usage of x.tableName.
-  // We approximate by scanning for "from 'db/schema'" and treating the namespace as a tenant-table carrier.
-  const nsRe = /import\s+\*\s+as\s+(\w+)\s+from\s*["'][^"']*db\/schema(?:\.ts)?["']/g;
-  for (const match of source.matchAll(nsRe)) {
-    names.add(`ns:${match[1]}`);
-  }
-  return names;
-}
-
-/** Tenant-table names appearing in SQL template strings (sql`...table_name...`). */
-function sqlStringTenantTables(source: string, tenantTables: Set<string>): Set<string> {
-  const names = new Set<string>();
-  // sql`...` tagged template literals — look for pgTable export names inside the template.
-  const sqlRe = /sql`([^`]*)`/gs;
-  for (const match of source.matchAll(sqlRe)) {
-    const template = match[1] ?? "";
-    for (const table of tenantTables) {
-      // Match table name as word boundary (quoted or unquoted).
-      const re = new RegExp(`(^|[^a-zA-Z0-9_])${table}(?![a-zA-Z0-9_])`);
-      if (re.test(template)) names.add(table);
-    }
+/** DB table name (snake_case) per schema.ts export, from the pgTable("...", ...) declarations. */
+function tenantTableDbNames(): Map<string, string> {
+  const schemaSource = readFileSync(join(API_SRC, "db", "schema.ts"), "utf8");
+  const names = new Map<string, string>();
+  for (const chunk of schemaSource.split(/^(?=export const )/m)) {
+    const match = /^export const (\w+) = pgTable\(\s*"([^"]+)"/.exec(chunk);
+    if (match?.[1] && match?.[2]) names.set(match[1], match[2]);
   }
   return names;
 }
@@ -448,20 +437,16 @@ type Finding = { file: string; firstLine: number; importedTenantTables: string[]
 
 function scanForRawTenantAccess(): Finding[] {
   const tenantTables = tenantTableExports();
+  const dbNameToExport = new Map([...tenantTableDbNames()].map(([exp, dbName]) => [dbName, exp]));
+  // Root tenant tables carry the tenant key as their own id and may hold no snake_case surprise.
+  dbNameToExport.set("coproperties", "coproperties");
   const findings: Finding[] = [];
   for (const full of listSourceFiles(API_SRC)) {
     const file = relative(API_SRC, full).split(sep).join("/");
     if (EXCLUDED_FILES.has(file)) continue;
-    const source = readFileSync(full, "utf8");
-    const importedTenantTables = [...schemaImports(source)].filter((n) => tenantTables.has(n));
-    // Also detect tenant tables referenced inside SQL template strings (sql`...`).
-    const sqlTenantTables = sqlStringTenantTables(source, tenantTables);
-    const allTenantTables = [...new Set([...importedTenantTables, ...sqlTenantTables])];
-    if (allTenantTables.length === 0) continue;
-    const lines = source.split("\n");
-    const firstLine = lines.findIndex((line) => RAW_DB_CALL.test(line));
-    if (firstLine < 0) continue;
-    findings.push({ file, firstLine: firstLine + 1, importedTenantTables: allTenantTables });
+    const scan = scanSource(readFileSync(full, "utf8"), tenantTables, dbNameToExport);
+    if (scan.rawDbLine === null || scan.referencedTables.size === 0) continue;
+    findings.push({ file, firstLine: scan.rawDbLine, importedTenantTables: [...scan.referencedTables] });
   }
   return findings;
 }
@@ -999,6 +984,120 @@ describe("G-TENANT 4: static guard against raw db access to tenant tables", () =
     }
   });
 
+  // The guard's own coverage, on synthetic sources (RF-101, #373): the regex-era blind spots must stay
+  // closed — db import alias, schema namespace, and snake_case table names in SQL strings.
+  test("scanner sees an aliased raw client and aliased tenant import", () => {
+    const exports = new Set(["pqrs"]);
+    const scan = scanSource(
+      `import { db as client } from "../db/client.ts";\nimport { pqrs as p } from "../db/schema.ts";\nexport const q = () => client.select().from(p);`,
+      exports,
+      new Map([["pqrs", "pqrs"]]),
+    );
+    expect(scan.rawDbLine).toBe(3);
+    expect([...scan.referencedTables]).toEqual(["pqrs"]);
+  });
+
+  test("scanner sees a local client alias and a namespace schema import", () => {
+    const source = [
+      `import { db } from "../db/client.ts";`,
+      `import * as schema from "../db/schema.ts";`,
+      `const c = db;`,
+      `export const q = () => c.select().from(schema.workTask);`,
+    ].join("\n");
+    const scan = scanSource(source, new Set(["workTask"]), new Map([["work_task", "workTask"]]));
+    expect(scan.rawDbLine).toBe(4);
+    expect([...scan.referencedTables]).toEqual(["workTask"]);
+  });
+
+  test("scanner sees snake_case tenant tables in SQL templates and sql.raw strings, with no schema import", () => {
+    const source = [
+      `import { db } from "../db/client.ts";`,
+      "export const del = (id: string) => db.execute(sql`delete from work_task where id = ${id}`);",
+      `export const upd = () => db.execute(sql.raw("update common_area set name = 'x'"));`,
+    ].join("\n");
+    const scan = scanSource(
+      source,
+      new Set(["workTask", "commonArea"]),
+      new Map([
+        ["work_task", "workTask"],
+        ["common_area", "commonArea"],
+      ]),
+    );
+    expect(scan.rawDbLine).toBe(2);
+    expect([...scan.referencedTables].sort()).toEqual(["commonArea", "workTask"]);
+  });
+
+  test("scanner does not flag raw access that touches no tenant table", () => {
+    const source = [
+      `import { db } from "../db/client.ts";`,
+      `import { user } from "../db/schema.ts";`,
+      `export const q = () => db.select().from(user);`,
+    ].join("\n");
+    const scan = scanSource(source, new Set(["pqrs"]), new Map([["pqrs", "pqrs"]]));
+    expect(scan.rawDbLine).toBe(3);
+    expect(scan.referencedTables.size).toBe(0);
+  });
+
+  test("scanner reports owner-scope imports from import clauses, not from comments", () => {
+    const handler = [
+      `import { ownerTx } from "../../tenant/owner-write.ts";`,
+      `import { enterOwnerTenantScope as scope } from "../../tenant/rls.ts";`,
+      `// ownerTx mentioned in a comment must not count`,
+      `export const run = ownerTx;`,
+    ].join("\n");
+    const scan = scanSource(handler, new Set(), new Map());
+    expect(scan.ownerWriteImports).toEqual(["ownerTx"]);
+    expect(scan.enterOwnerScopeImports).toEqual(["enterOwnerTenantScope"]);
+  });
+});
+
+// enterOwnerTenantScope from tenant/rls.ts sets a coproperty scope with no role switch — the helper
+// for owner-connection statements in seeds, fixture resets and documented owner jobs. Unlike ownerTx
+// (runtime-enforced by assertOwnerHelperAllowed and statically by owner-helpers-scope.test.ts), it
+// had no enforcement at all (RF-101, #373): this static half imposes that boundary. A request-path
+// module importing it fails here unless listed with a reason.
+const ENTER_OWNER_SCOPE_ALLOWLIST: Record<string, string> = {
+  "modules/procurement/vendor-bid-integrity.ts":
+    "M43 integrity audit CLI: owner connection, sets the coproperty scope per verification. Same justification as its ALLOWLIST entry in section 4.",
+  "modules/procurement/vendor-bid-integrity-job.ts":
+    "M43 daily integrity job: owner-connection enumeration, scoped writes inside enterOwnerTenantScope. Same justification as section 4.",
+  "modules/workforce/catalog.ts":
+    "M52 operator backfill: provisionWorkforceCatalog runs on the owner connection inside enterOwnerTenantScope; every request path uses provisionWorkforceCatalogTx inside withTenantContext.",
+  "modules/agent-os/service.ts":
+    "Platform kill-switch fan-out: the transaction sets `SET LOCAL ROLE gestiaph_app` first, then enterOwnerTenantScope per killed run only sets that run's coproperty GUC so its events land in its own stream. Operator-initiated, tenant never selects the scope.",
+};
+
+// Allowed by exact path shape instead of per-file entries: the fixture stores the seed/tests share,
+// the owner-write module itself (every helper there scopes through it), and the dev seed modules.
+const ENTER_OWNER_SCOPE_ALLOWED_BASENAMES = new Set([
+  "fixture-store.ts",
+  "owner-write.ts",
+  "rls.ts",
+]);
+
+function enterOwnerScopeAllowedByPath(file: string): boolean {
+  if (file.startsWith("db/seed/")) return true;
+  const base = file.split("/").at(-1) ?? file;
+  return ENTER_OWNER_SCOPE_ALLOWED_BASENAMES.has(base);
+}
+
+describe("G-TENANT 4b: enterOwnerTenantScope stays out of production handlers (RF-101)", () => {
+  test("enterOwnerTenantScope is imported only by test infra, seed, fixtures or allowlisted owner paths", () => {
+    const offenders: string[] = [];
+    const flagged = new Set<string>();
+    for (const full of listSourceFiles(API_SRC)) {
+      const file = relative(API_SRC, full).split(sep).join("/");
+      const scan = scanSource(readFileSync(full, "utf8"), new Set(), new Map());
+      if (scan.enterOwnerScopeImports.length === 0) continue;
+      flagged.add(file);
+      if (enterOwnerScopeAllowedByPath(file) || file in ENTER_OWNER_SCOPE_ALLOWLIST) continue;
+      offenders.push(`${file} (imports enterOwnerTenantScope)`);
+    }
+    expect(offenders).toEqual([]);
+    // Stale entries fail, so the allowance cannot rot.
+    const stale = Object.keys(ENTER_OWNER_SCOPE_ALLOWLIST).filter((f) => !flagged.has(f));
+    expect(stale).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
