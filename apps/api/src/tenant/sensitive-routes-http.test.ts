@@ -93,7 +93,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     const body = { room: `gp:${DEV_COPROPERTY_A}:assembly:22222222-2222-4222-8222-222222222222` };
     // Only secretario_consejo can start (RECORDING_STARTERS in recording-policy.ts).
     // None of the dev users has that role, so all get 403 role_not_allowed (or 503/409 if LiveKit not configured).
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+    for (const headers of Object.values(roleHeaders)) {
       const res = await call("POST", "/v1/calls/recording/start", headers, body);
       // 403 role_not_allowed if LiveKit configured and room active; 503 if not configured; 409 if room not active
       expect([403, 409, 503]).toContain(res.status);
