@@ -40,9 +40,7 @@ type GapCheck = "401" | "403_role";
  */
 /** Gaps that stay with a database: the check is not reachable through this generic suite. */
 const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
-  "POST /v1/memberships/invitations": { checks: ["401", "403_role"], reason: "returns 501 dev_auth_unsupported under dev auth; covered by tenant/invitations tests on the Better Auth path" },
   "POST /v1/memberships/invitations/batch-by-unit": { checks: ["401", "403_role"], reason: "returns 501 dev_auth_unsupported under dev auth; covered by tenant/invitations-batch-db tests on the Better Auth path" },
-  "POST /v1/memberships/invitations/accept": { checks: ["401"], reason: "returns 501 dev_auth_unsupported under dev auth; needs the Better Auth path" },
   "POST /v1/calls/token": { checks: ["403_role"], reason: "validates the room kind (422) before the per-kind role grant; role rule lives in livekit/rooms.ts" },
   "POST /v1/calls/recording/consent": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
   "POST /v1/calls/recording/start": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
