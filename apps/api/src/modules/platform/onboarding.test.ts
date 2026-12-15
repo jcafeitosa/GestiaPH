@@ -58,6 +58,20 @@ describe("tenantShellErrorCode (#681/#682)", () => {
     expect(tenantShellErrorCode(wrapped("42501", "platform_operator role required"))).toBe("platform_role_required");
   });
 
+  // The real drizzle shape: the wrapper message carries the SQL text, the driver error (deepest cause) the refusal.
+  test("42501 maps by the deepest cause message, not by the wrapper's SQL text", () => {
+    const failedQuery = (state: string, message: string) =>
+      Object.assign(new Error("Failed query: select platform_create_tenant_shell($1,$2)\nparams: 11111111-1111-4111-8111-111111111111, Acme Ltda"), {
+        cause: Object.assign(new Error("driver wrap"), { cause: fakeError(state, message) }),
+      });
+    expect(tenantShellErrorCode(failedQuery("42501", "platform_operator role required"))).toBe("platform_role_required");
+    // The role phrase in an outer message must not map an RLS denial: only the deepest (driver) message counts.
+    const spoofedOuter = Object.assign(new Error("Failed query: platform_operator role required\nparams: x"), {
+      cause: fakeError("42501", "new row violates row-level security policy"),
+    });
+    expect(tenantShellErrorCode(spoofedOuter)).toBeUndefined();
+  });
+
   test("42501 from an RLS denial is NOT platform_role_required (undefined: rethrow)", () => {
     expect(tenantShellErrorCode(fakeError("42501", "new row violates row-level security policy"))).toBeUndefined();
     expect(tenantShellErrorCode(fakeError("42501", "permission denied for table management_companies"))).toBeUndefined();
