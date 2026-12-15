@@ -459,9 +459,13 @@ export function createApp(
       const origin = request.headers.get("origin");
       if (origin === null) return;
       if (TRUSTED_MUTATION_ORIGINS.has(originOf(origin) ?? "")) return;
+      // Early return short-circuits the later onRequest/mapResponse hooks, so this refusal carries the
+      // security headers and the request id itself: every response keeps the RF-172 header contract.
+      const headers = new Headers({ "x-request-id": assignRequestId(request) });
+      applySecurityHeaders(headers);
       return Response.json(
         { error: "invalid_origin", message: "Origen no permitido para esta solicitud." },
-        { status: 403 },
+        { status: 403, headers },
       );
     })
     // Security headers on handler-returned Response objects (value returns are covered in onRequest below).

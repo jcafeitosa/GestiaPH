@@ -181,6 +181,10 @@ describe("origin gate for /v1 mutations (RF-172, #444)", () => {
       error: "invalid_origin",
       message: "Origen no permitido para esta solicitud.",
     });
+    // The early refusal short-circuits the header hooks: it must still carry the security headers and id.
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("x-request-id")).toBeTruthy();
   });
 
   test("the configured web origin passes the gate (and then routes normally)", async () => {
