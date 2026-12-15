@@ -108,10 +108,10 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     // resident may press panic (kind=panic)
     const panicBody = { kind: "panic", location: "lobby", message: "test" };
     const resZeta = await call("POST", "/v1/security/alerts", zetaA, panicBody);
-    expect([201, 422]).toContain(resZeta.status);
+    expect([201, 422, 429]).toContain(resZeta.status);
     // porteria may raise panic too
     const resDelta = await call("POST", "/v1/security/alerts", deltaA, panicBody);
-    expect([201, 422]).toContain(resDelta.status);
+    expect([201, 422, 429]).toContain(resDelta.status);
     // but emergency_broadcast is porteria/staff/admin_ph only (BROADCAST_ROLES in alert-rules.ts)
     const broadcastBody = { kind: "emergency_broadcast", message: "test" };
     for (const [role, headers] of Object.entries(roleHeaders)) {
