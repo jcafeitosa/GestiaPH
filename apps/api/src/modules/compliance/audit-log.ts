@@ -18,7 +18,7 @@ export type AuditActorType = (typeof AUDIT_ACTOR_TYPES)[number];
 const GENESIS = "0".repeat(64);
 const HEX64 = /^[0-9a-f]{64}$/;
 const MIN_KEY_BYTES = 32;
-/** Backfilled key_id for rows signed before CISO #633 (migration 0150). Omitted from canonicalRow so legacy MACs stay valid. */
+/** Backfilled key_id for rows signed before CISO #633 (migration 0151). Omitted from canonicalRow so legacy MACs stay valid. */
 const LEGACY_KEY_ID = "00000000";
 
 export interface AuditEntryInput {
@@ -75,7 +75,7 @@ export interface AuditRowFields {
   entity_ref: string;
   payload_ref: string | null;
   payload_hash: string | null,
-  /** Key identifier that signed this row (CISO #633 condition 1). Absent or "00000000" (legacy sentinel) on rows signed before migration 0150. */
+  /** Key identifier that signed this row (CISO #633 condition 1). Absent or "00000000" (legacy sentinel) on rows signed before migration 0151. */
   key_id?: string;
   /** Epoch milliseconds. */
   occurred_at_ms: number;
@@ -84,7 +84,7 @@ export interface AuditRowFields {
 
 /** Canonical form of a row for the MAC: a JSON array of text, so no separator in a value can be spoofed. */
 export function canonicalRow(row: AuditRowFields): string {
-  // Legacy rows (before CISO #633 migration 0150) have no key_id, or the '00000000'
+  // Legacy rows (before CISO #633 migration 0151) have no key_id, or the '00000000'
   // sentinel backfilled by that migration. Omit key_id from the canonical form for
   // those rows so their MACs remain valid; rows signed with a real key include it
   // (position 9), and such rows never existed before this migration.
@@ -184,7 +184,7 @@ export interface StoredAuditRow {
   entity_ref: string;
   payload_ref: string | null;
   payload_hash: string | null;
-  /** Key identifier that signed this row (CISO #633 condition 1). "00000000" (legacy sentinel) on rows signed before migration 0150. */
+  /** Key identifier that signed this row (CISO #633 condition 1). "00000000" (legacy sentinel) on rows signed before migration 0151. */
   key_id?: string | null;
   prev_hash: string;
   row_hash: string;
@@ -259,7 +259,7 @@ export interface AuditCheckpoint {
   last_seq: number;
   last_hash: string;
   issued_at: string;
-  /** Key identifier that signed this checkpoint (CISO #633 condition 1). Absent or "00000000" (legacy sentinel) on checkpoints issued before migration 0150. */
+  /** Key identifier that signed this checkpoint (CISO #633 condition 1). Absent or "00000000" (legacy sentinel) on checkpoints issued before migration 0151. */
   key_id?: string;
   mac: string;
 }
