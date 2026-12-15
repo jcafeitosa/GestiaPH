@@ -15,11 +15,24 @@ COPY packages/contracts packages/contracts
 COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
-# Unprivileged nginx: runs as UID 101 and listens on 8080. Use 1.32-alpine which has security patches for CVEs in 1.30.
-FROM nginxinc/nginx-unprivileged:1.32-alpine
+# Unprivileged nginx: runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-14).
+FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
 USER root
-RUN apk upgrade --no-cache && apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
+RUN apk upgrade --no-cache && \
+    apk add --no-cache --upgrade \
+    busybox=1.37.0-r32 \
+    busybox-binsh=1.37.0-r32 \
+    ssl_client=1.37.0-r32 \
+    brotli-libs \
+    curl \
+    libcurl \
+    libexpat \
+    libxml2 \
+    libxslt \
+    musl-utils \
+    nginx \
+    zlib
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
