@@ -560,12 +560,17 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
   });
 
   afterAll(async () => {
-    // Cleanup vendor portal test fixtures, children before parents: bid_opening_approvals and bid_openings reference
-    // vendor_bids, and vendor_bids references vendor_invitations, all ON DELETE restrict (migration 0092). The user
-    // delete below is no action for the openers and creators, so these rows go first. vendor_accounts is global (no
-    // coproperty_id): the user delete cascades its rows through auth_user_id.
-    for (const table of ["bid_opening_approvals", "bid_openings", "vendor_bids", "vendor_invitations"] as const) {
-      await db.execute(sql`delete from ${sql.identifier(table)} where coproperty_id in (${coA}, ${coB})`);
+    // Cleanup on the owner connection, one coproperty at a time. The plain db connection carries no tenant scope, so
+    // FORCE RLS filters these DELETEs to 0 rows without an error. The rows survive and the user delete fails on
+    // bid_opening_approvals_opener_user_id_user_id_fk. Children before parents: bid_opening_approvals and bid_openings
+    // reference vendor_bids, and vendor_bids references vendor_invitations, all ON DELETE restrict (migration 0092).
+    // vendor_accounts is global (no coproperty_id): the user delete below cascades its rows through auth_user_id.
+    for (const copro of [coA, coB]) {
+      await ownerTx(copro, async (tx) => {
+        for (const table of ["bid_opening_approvals", "bid_openings", "vendor_bids", "vendor_invitations"] as const) {
+          await tx.execute(sql`delete from ${sql.identifier(table)} where coproperty_id = ${copro}`);
+        }
+      });
     }
     await db.delete(user).where(sql`id in (${adminA}, ${adminB}, ${vendorX}, ${vendorY}, ${presB}, ${secB})`);
     await db.execute(sql`delete from coproperties where id in (${coA}, ${coB})`);
