@@ -1069,7 +1069,7 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		holdMode: "conditional",
 		humanOnly: false,
 		reason:
-			"Re-runs a job after its latest run failed (409 otherwise). JOB_CODES includes retention_purge, which purges access_auth_log and security_audit records past retention (apps/api/src/compliance/retention.ts), so a retry can destroy data; the hold decision is open.",
+			"Re-runs a job after its latest run failed (409 otherwise). JOB_CODES includes retention_purge; since #314 the purge is fail-closed (apps/api/src/compliance/retention.ts): it only anonymises records past a configured retention_policy period with legal basis, never DELETES rows, and every default policy has no period, so a retry destroys nothing until the legal opinion sets one.",
 	},
 	{
 		method: "POST",

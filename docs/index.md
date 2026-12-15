@@ -189,6 +189,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Matriz de SLA canónica](ops/matriz-sla-canonica.md)
 - [Diccionario de KPIs y SLAs operativos](ops/diccionario-kpis-sla.md)
 - [Revisión privacidad M3 portería](seguranca/revisao-privacidade-m3-porteria.md)
+- [Política única de retenção e gate de dados reais (#314/#421)](seguranca/retencao-politica-unica.md)
 - [Acta Ops roster SAC-L0](ops/acta-ops-sac-l0-roster.md)
 - [Status page GAP-18](ops/status-page-publica-gestiaph.md)
 - [Crisis PH GAP-23](ops/playbook-comunicacion-crisis-ph.md)

@@ -43,15 +43,17 @@ describe("walk-in role gate: portería and admin only", () => {
 });
 
 describe("RN-1: walk-in identity answers 400 before any write", () => {
-  test("missing document answers document_required", async () => {
-    const res = await app.handle(post(DEV_USER_DELTA, { visitor_name: "Ana" }));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: "document_required", message: expect.stringContaining("documento") });
-  });
-  test("missing name answers name_required", async () => {
+  // RF-149 (#421): in synthetic intake (this suite's environment) the document is optional, so a
+  // missing document no longer answers document_required here; the persisted no-document walk-in is
+  // proven in compliance/retention-gate-db.test.ts. RN-1 still requires it on the real-intake path
+  // (visitor-policy.test.ts) and a malformed sent document still answers 400 below.
+  test("missing name answers name_required even without a document", async () => {
     const res = await app.handle(post(DEV_USER_DELTA, { document_number: "1020" }));
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: "name_required" });
+    const noNameNoDoc = await app.handle(post(DEV_USER_DELTA, {}));
+    expect(noNameNoDoc.status).toBe(400);
+    expect(await noNameNoDoc.json()).toMatchObject({ error: "name_required" });
   });
 });
 

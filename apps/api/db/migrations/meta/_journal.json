@@ -834,6 +834,13 @@
       "when": 1798009310000,
       "tag": "0151_audit_log_key_id",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1798009410000,
+      "tag": "0152_retention_policy_gate",
+      "breakpoints": true
     }
   ]
 }
