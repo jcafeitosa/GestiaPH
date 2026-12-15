@@ -104,19 +104,19 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   });
 
   // ---- POST /v1/security/alerts ----
-  test("POST /v1/security/alerts: resident/porteria may raise panic; broadcast is admin_ph/director only", async () => {
-    // resident may press panic (type=panic)
-    const panicBody = { type: "panic", location: "lobby", description: "test" };
+  test("POST /v1/security/alerts: resident/porteria may raise panic; broadcast is porteria/staff/admin_ph only", async () => {
+    // resident may press panic (kind=panic)
+    const panicBody = { kind: "panic", location: "lobby", message: "test" };
     const resZeta = await call("POST", "/v1/security/alerts", zetaA, panicBody);
     expect([201, 422]).toContain(resZeta.status);
     // porteria may raise panic too
     const resDelta = await call("POST", "/v1/security/alerts", deltaA, panicBody);
     expect([201, 422]).toContain(resDelta.status);
-    // but broadcast (type=broadcast) is admin_ph/director only
-    const broadcastBody = { type: "broadcast", message: "test" };
+    // but emergency_broadcast is porteria/staff/admin_ph only (BROADCAST_ROLES in alert-rules.ts)
+    const broadcastBody = { kind: "emergency_broadcast", message: "test" };
     for (const [role, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/security/alerts", headers, broadcastBody);
-      if (role === "admin_ph" || role === "director") {
+      if (role === "admin_ph" || role === "porteria" || role === "staff") {
         expect([201, 422]).toContain(res.status);
       } else {
         expect(res.status, `/security/alerts broadcast`).toBe(403);
