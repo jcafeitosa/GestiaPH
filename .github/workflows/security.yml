@@ -75,7 +75,8 @@ jobs:
           path: codeql-results/*.sarif
           if-no-files-found: error
 
-      # Gate: blocks when there is no valid CodeQL SARIF or when it has error-level findings.
+      # Gate (#262): blocks when there is no valid CodeQL SARIF, on error-level findings,
+      # or on any finding with security-severity >= 7.0.
       - name: Fail on CodeQL error findings
         env:
           ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
@@ -95,11 +96,18 @@ jobs:
               runs = d.get("runs") or []
               if not runs or not any((r.get("tool", {}).get("driver", {}).get("name") == "CodeQL") for r in runs):
                   sys.exit(f"::error::SARIF {f} has no CodeQL run.")
-              errors += sum(1 for r in runs for x in r.get("results", []) if x.get("level") == "error")
+              def blocking(x):
+                  if x.get("level") == "error":
+                      return True
+                  try:
+                      return float((x.get("properties") or {}).get("security-severity")) >= 7.0
+                  except (TypeError, ValueError):
+                      return False
+              errors += sum(1 for r in runs for x in r.get("results", []) if blocking(x))
           analyze, retry = os.environ["ANALYZE_OUTCOME"], os.environ["RETRY_OUTCOME"]
           if analyze == "failure" and retry != "success":
               print("::warning title=CodeQL post-processing failed::Analyze failed after exporting the SARIF (likely API rate limit). Findings were still evaluated from the SARIF.")
-          print(f"CodeQL error-level findings: {errors}")
+          print(f"CodeQL blocking findings (level error or security-severity >= 7.0): {errors}")
           sys.exit(1 if errors else 0)
           PY
 
