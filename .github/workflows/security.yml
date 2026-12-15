@@ -96,14 +96,40 @@ jobs:
               runs = d.get("runs") or []
               if not runs or not any((r.get("tool", {}).get("driver", {}).get("name") == "CodeQL") for r in runs):
                   sys.exit(f"::error::SARIF {f} has no CodeQL run.")
-              def blocking(x):
-                  if x.get("level") == "error":
-                      return True
+              def sev_of(props):
                   try:
-                      return float((x.get("properties") or {}).get("security-severity")) >= 7.0
+                      return float((props or {}).get("security-severity"))
                   except (TypeError, ValueError):
-                      return False
-              errors += sum(1 for r in runs for x in r.get("results", []) if blocking(x))
+                      return None
+              for r in runs:
+                  tool = r.get("tool") or {}
+                  driver = tool.get("driver") or {}
+                  extensions = tool.get("extensions") or []
+                  by_id = {}
+                  for comp in [driver] + list(extensions):
+                      for rule in comp.get("rules") or []:
+                          if rule.get("id"):
+                              sev = sev_of(rule.get("properties"))
+                              if sev is not None:
+                                  by_id[rule.get("id")] = sev
+                  for x in r.get("results") or []:
+                      sev = sev_of(x.get("properties"))
+                      if sev is None:
+                          ref = x.get("rule") or {}
+                          idx = ref.get("index")
+                          if isinstance(idx, int):
+                              cidx = (ref.get("toolComponent") or {}).get("index")
+                              comp = driver
+                              if isinstance(cidx, int) and len(extensions) > cidx and cidx >= 0:
+                                  comp = extensions[cidx]
+                              rules_list = comp.get("rules") or []
+                              if len(rules_list) > idx and idx >= 0:
+                                  sev = sev_of(rules_list[idx].get("properties"))
+                      if sev is None:
+                          rid = x.get("ruleId") or (x.get("rule") or {}).get("id")
+                          sev = by_id.get(rid) if rid else None
+                      if x.get("level") == "error" or (sev is not None and sev >= 7.0):
+                          errors += 1
           analyze, retry = os.environ["ANALYZE_OUTCOME"], os.environ["RETRY_OUTCOME"]
           if analyze == "failure" and retry != "success":
               print("::warning title=CodeQL post-processing failed::Analyze failed after exporting the SARIF (likely API rate limit). Findings were still evaluated from the SARIF.")
