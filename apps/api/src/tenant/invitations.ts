@@ -177,10 +177,10 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
  * expires that invitation and counts as failed. Tokens never leave in the batch response (e-mail only).
  */
 export async function handleCreateBatchInvitationsByUnit(req: Request): Promise<Response> {
-  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
-
+  // Tenant guard first: a missing or malformed X-Coproperty-Id is 400 and a foreign coproperty is 403 before the dev-auth refusal.
   const ctx = await requireTenantContext(req);
   if (ctx instanceof Response) return ctx;
+  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
   if (!ctx.roles.includes(Role.ADMIN_PH)) return errorResponse("forbiddenRole");
 
   const json: unknown = await req.json().catch(() => undefined);

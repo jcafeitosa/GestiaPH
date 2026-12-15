@@ -41,7 +41,7 @@ type GapCheck = "401" | "403_role";
 /** Gaps that stay with a database: the check is not reachable through this generic suite. */
 const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/memberships/invitations": { checks: ["401", "403_role"], reason: "returns 501 dev_auth_unsupported under dev auth; covered by tenant/invitations tests on the Better Auth path" },
-  "POST /v1/memberships/invitations/batch-by-unit": { checks: ["401", "403_role"], reason: "returns 501 dev_auth_unsupported under dev auth; covered by tenant/invitations-batch-db tests on the Better Auth path" },
+  "POST /v1/memberships/invitations/batch-by-unit": { checks: ["403_role"], reason: "returns 501 dev_auth_unsupported under dev auth after the tenant guard, before the role check; the role check is covered by tenant/invitations-batch-db on the Better Auth path" },
   "POST /v1/memberships/invitations/accept": { checks: ["401"], reason: "returns 501 dev_auth_unsupported under dev auth; needs the Better Auth path" },
   // Documents: the handler loads the asset (404 for an unknown id) or parses the multipart body (422 for a JSON body)
   // before its capability check. This suite probes a random id with a JSON body, so the 403 is not reachable here.
@@ -65,7 +65,7 @@ function gapFor(key: RouteKey, check: GapCheck): { checks: GapCheck[]; reason: s
 
 const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/memberships/invitations": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
-  "POST /v1/memberships/invitations/batch-by-unit": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/memberships/invitations/batch-by-unit": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "POST /v1/memberships/invitations/accept": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "GET /v1/tenant/ping": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "POST /v1/calls/token": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },

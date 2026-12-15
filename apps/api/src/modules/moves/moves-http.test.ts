@@ -7,6 +7,7 @@ import { createApp } from "../../app.ts";
 import { user } from "../../db/auth-schema.ts";
 import { db } from "../../db/client.ts";
 import { moveRequest, persons, unitMemberships, units } from "../../db/schema.ts";
+import { unlinkResidentFixture } from "../operations/resident-fixture.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
@@ -193,6 +194,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
       .onConflictDoNothing()
       .returning({ id: user.id });
     userInserted = inserted.length > 0;
+    await unlinkResidentFixture(DEV_USER_ZETA);
     await ownerTx(DEV_COPROPERTY_A, async (tx) => {
       await tx.insert(units).values({ id: unitId, copropertyId: DEV_COPROPERTY_A, countryCode: "CO", unitCode: `m${tag}`, unitType: "apartamento", kindCode: "apartamento" });
       await tx.insert(persons).values({ id: personId, copropertyId: DEV_COPROPERTY_A, countryCode: "CO", documentType: "CC", documentNumber: `m${tag}`, userId: DEV_USER_ZETA, fullName: `zeta-${tag}` });

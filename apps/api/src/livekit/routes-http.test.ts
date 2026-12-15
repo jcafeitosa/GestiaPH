@@ -18,6 +18,7 @@ import {
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_GAMMA,
+  DEV_USER_LAMBDA,
   DEV_USER_ETA,
   DEV_USER_ZETA,
   findMembership,
@@ -130,6 +131,8 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   const asDelta = { user: DEV_USER_DELTA, copro: A };
   const asZeta = { user: DEV_USER_ZETA, copro: A };
   const asGamma = { user: DEV_USER_GAMMA, copro: A };
+  // The starter role (RECORDING_STARTERS = secretario_consejo) belongs to LAMBDA. Config and egress tests need an authorized caller.
+  const asStarter = { user: DEV_USER_LAMBDA, copro: A };
 
   // Fake LiveKit: answers ListParticipants and StartRoomCompositeEgress, nothing else.
   let fakeMode: FakeMode = "ok";
@@ -487,7 +490,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
       const saved = ENV_KEYS.map((k) => [k, process.env[k]] as const);
       for (const k of ENV_KEYS) delete process.env[k];
       try {
-        expect((await post("/v1/calls/recording/start", { ...asGamma, body: { room: roomA } })).status).toBe(503);
+        expect((await post("/v1/calls/recording/start", { ...asStarter, body: { room: roomA } })).status).toBe(503);
       } finally {
         for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
       }
@@ -513,80 +516,56 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   }
 
   test("start: LiveKit configured and recording storage empty or absent answers 503 recording_storage_not_configured, never an egress", async () => {
-    const gamma = findMembership(DEV_USER_GAMMA, A);
-    if (!gamma) throw new Error("dev fixture missing: Gamma in A");
-    const savedRoles = gamma.roles;
-    gamma.roles = [...savedRoles, "secretario_consejo"];
-    try {
-      const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
-      const egressBefore = egressRequests.length;
-      fakeMode = "ok";
-      fakeParticipants = [DEV_USER_ZETA];
-      // The LiveKit variables stay set, so the 503 comes from the storage gate, not from livekit_not_configured.
-      const emptyValues = { RECORDING_S3_ENDPOINT: "", RECORDING_S3_BUCKET: "", RECORDING_S3_ACCESS_KEY: "", RECORDING_S3_SECRET_KEY: "" };
-      await withRecordingS3Env(emptyValues, async () => {
-        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
-        expect(res.status).toBe(503);
-        expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
-      });
-      // Absent: an empty object deletes all four keys.
-      await withRecordingS3Env({}, async () => {
-        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
-        expect(res.status).toBe(503);
-        expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
-      });
-      expect(egressRequests.length).toBe(egressBefore);
-    } finally {
-      gamma.roles = savedRoles;
-    }
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    const egressBefore = egressRequests.length;
+    fakeMode = "ok";
+    fakeParticipants = [DEV_USER_ZETA];
+    // The LiveKit variables stay set, so the 503 comes from the storage gate, not from livekit_not_configured.
+    const emptyValues = { RECORDING_S3_ENDPOINT: "", RECORDING_S3_BUCKET: "", RECORDING_S3_ACCESS_KEY: "", RECORDING_S3_SECRET_KEY: "" };
+    await withRecordingS3Env(emptyValues, async () => {
+      const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
+      expect(res.status).toBe(503);
+      expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
+    });
+    // Absent: an empty object deletes all four keys.
+    await withRecordingS3Env({}, async () => {
+      const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
+      expect(res.status).toBe(503);
+      expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
+    });
+    expect(egressRequests.length).toBe(egressBefore);
   });
 
   test("start: a partial recording storage config (endpoint and bucket, no secret) throws, answers 500, and never falls back to local disk", async () => {
-    const gamma = findMembership(DEV_USER_GAMMA, A);
-    if (!gamma) throw new Error("dev fixture missing: Gamma in A");
-    const savedRoles = gamma.roles;
-    gamma.roles = [...savedRoles, "secretario_consejo"];
-    try {
-      const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
-      const egressBefore = egressRequests.length;
-      fakeMode = "ok";
-      fakeParticipants = [DEV_USER_ZETA];
-      await withRecordingS3Env(
-        { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: undefined },
-        async () => {
-          const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
-          expect(res.status).toBe(500);
-          expect(((await res.json()) as { error: string }).error).toBe("internal");
-        },
-      );
-      expect(egressRequests.length).toBe(egressBefore);
-    } finally {
-      gamma.roles = savedRoles;
-    }
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    const egressBefore = egressRequests.length;
+    fakeMode = "ok";
+    fakeParticipants = [DEV_USER_ZETA];
+    await withRecordingS3Env(
+      { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: undefined },
+      async () => {
+        const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
+        expect(res.status).toBe(500);
+        expect(((await res.json()) as { error: string }).error).toBe("internal");
+      },
+    );
+    expect(egressRequests.length).toBe(egressBefore);
   });
 
   test("start: a complete recording storage config with test values does not answer 503 (the room is not active, so 409)", async () => {
-    const gamma = findMembership(DEV_USER_GAMMA, A);
-    if (!gamma) throw new Error("dev fixture missing: Gamma in A");
-    const savedRoles = gamma.roles;
-    gamma.roles = [...savedRoles, "secretario_consejo"];
-    try {
-      const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
-      fakeMode = "roomNotFound";
-      fakeParticipants = [];
-      await withRecordingS3Env(
-        { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: "test-secret" },
-        async () => {
-          const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
-          expect(res.status).not.toBe(503);
-          expect(res.status).toBe(409);
-          expect(((await res.json()) as { error: string }).error).toBe("room_not_active");
-        },
-      );
-      fakeMode = "ok";
-    } finally {
-      gamma.roles = savedRoles;
-    }
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    fakeMode = "roomNotFound";
+    fakeParticipants = [];
+    await withRecordingS3Env(
+      { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: "test-secret" },
+      async () => {
+        const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
+        expect(res.status).not.toBe(503);
+        expect(res.status).toBe(409);
+        expect(((await res.json()) as { error: string }).error).toBe("room_not_active");
+      },
+    );
+    fakeMode = "ok";
   });
 
   test("start: a resident is refused with 403 forbidden_role (the fake room is live)", async () => {
