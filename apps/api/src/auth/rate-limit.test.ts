@@ -64,6 +64,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("auth rate limits (Postgres)", (
     expect(statuses.at(-1)).toBe(429);
   });
 
+  test("rotating X-Forwarded-For does not escape the bucket keyed by X-Real-IP", async () => {
+    const email = `rl-${crypto.randomUUID()}@test.local`;
+    emails.push(email);
+    const ip = clientIp();
+    await auth.api.signUpEmail({ body: { email, password: "Clave-segura-2026!", name: "RL" } });
+    await authDb.update(user).set({ emailVerified: true }).where(eq(user.email, email));
+
+    const statuses: number[] = [];
+    for (let i = 0; i !== AUTH_RATE_LIMIT_RULES["/sign-in/email"].max + 2; i++) {
+      const res = await auth.handler(
+        new Request(`${env.BETTER_AUTH_URL}/api/auth/sign-in/email`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin, "x-real-ip": ip, "x-forwarded-for": clientIp() },
+          body: JSON.stringify({ email, password: "equivocada-000" }),
+        }),
+      );
+      statuses.push(res.status);
+    }
+    expect(statuses.slice(0, AUTH_RATE_LIMIT_RULES["/sign-in/email"].max).every((s) => s === 401)).toBe(true);
+    expect(statuses.at(-1)).toBe(429);
+  });
+
   test("the counter lives in the rate_limit table, not process memory", async () => {
     const ip = clientIp();
     const email = `rl-${crypto.randomUUID()}@test.local`;
