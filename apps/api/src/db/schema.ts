@@ -955,6 +955,8 @@ export const auditLog = pgTable(
     payloadHash: char("payload_hash", { length: 64 }),
     prevHash: char("prev_hash", { length: 64 }).notNull(),
     rowHash: char("row_hash", { length: 64 }).notNull(),
+    /** Key identifier that signed this row (CISO #633 condition 1). Sentinel "00000000" for legacy rows. */
+    keyId: char("key_id", { length: 8 }).notNull(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   },
   (t) => [
@@ -986,6 +988,7 @@ export const auditLog = pgTable(
     ),
     check("audit_log_prev_hash_check", sql`${t.prevHash} ~ '^[0-9a-f]{64}$'`),
     check("audit_log_row_hash_check", sql`${t.rowHash} ~ '^[0-9a-f]{64}$'`),
+    check("audit_log_key_id_check", sql`${t.keyId} ~ '^[0-9a-f]{8}$'`),
     pgPolicy("audit_log_tenant_select", {
       as: "permissive",
       for: "select",
@@ -1012,10 +1015,13 @@ export const auditLogHead = pgTable(
     lastHash: char("last_hash", { length: 64 })
       .notNull()
       .default("0000000000000000000000000000000000000000000000000000000000000000"),
+    /** Key identifier of the head row (CISO #633 condition 1). Sentinel "00000000" for legacy heads. */
+    lastKeyId: char("last_key_id", { length: 8 }).notNull(),
   },
   (t) => [
     check("audit_log_head_last_seq_check", sql`${t.lastSeq} >= 0`),
     check("audit_log_head_last_hash_check", sql`${t.lastHash} ~ '^[0-9a-f]{64}$'`),
+    check("audit_log_head_last_key_id_check", sql`${t.lastKeyId} ~ '^[0-9a-f]{8}$'`),
     copropertyIsolation("audit_log_head_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

@@ -32,15 +32,35 @@ export interface AuditEntryInput {
 
 export interface AuditChainKey {
   readonly bytes: Buffer;
+  /** Key identifier for rotation (CISO #633). Never logged, only stored in audit rows/checkpoints. */
+  readonly keyId: string;
 }
 
-/** Reads the chain key from the environment (base64, at least 32 bytes). Never logged, never stored in the database. */
+/** Reads the chain key from file or environment (base64, at least 32 bytes). Never logged, never stored in the database.
+ * Priority: AUDIT_CHAIN_HMAC_KEY_FILE (file mount from secret store) > AUDIT_CHAIN_HMAC_KEY (env var, dev only).
+ * CISO #633: key must not appear in process env or container inspect in production. */
 export function loadAuditChainKey(env: Record<string, string | undefined> = process.env): AuditChainKey {
-  const raw = env.AUDIT_CHAIN_HMAC_KEY;
-  if (!raw) throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY is not set");
-  const bytes = Buffer.from(raw, "base64");
+  const filePath = env.AUDIT_CHAIN_HMAC_KEY_FILE;
+  let raw: string | undefined;
+  if (filePath) {
+    // Read from secret store file mount (production). File contains base64 key.
+    // Sync read is intentional: runs once at boot, before server listens.
+    const fs = require("node:fs");
+    raw = fs.readFileSync(filePath, "utf8").trim();
+    if (!raw) throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY_FILE is empty");
+  } else {
+    raw = env.AUDIT_CHAIN_HMAC_KEY;
+    if (!raw) throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY is not set (set AUDIT_CHAIN_HMAC_KEY_FILE in production)");
+  }
+  const bytes = Buffer.from(raw!, "base64");
   if (bytes.length < MIN_KEY_BYTES) throw new Error(`audit_chain_key_short: at least ${MIN_KEY_BYTES} bytes are required`);
-  return { bytes };
+  return { bytes, keyId: deriveKeyId(bytes) };
+}
+
+/** Derives a stable key identifier from key bytes (first 8 hex of SHA-256). CISO #633 rotation. */
+function deriveKeyId(bytes: Buffer): string {
+  const crypto = require("node:crypto");
+  return crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 8);
 }
 
 export interface AuditRowFields {
@@ -52,7 +72,9 @@ export interface AuditRowFields {
   action: string;
   entity_ref: string;
   payload_ref: string | null;
-  payload_hash: string | null;
+  payload_hash: string | null,
+  /** Key identifier that signed this row (CISO #633 condition 1). Sentinel "00000000" for legacy rows. */
+  keyId?: string;
   /** Epoch milliseconds. */
   occurred_at_ms: number;
   prev_hash: string;
@@ -60,7 +82,10 @@ export interface AuditRowFields {
 
 /** Canonical form of a row for the MAC: a JSON array of text, so no separator in a value can be spoofed. */
 export function canonicalRow(row: AuditRowFields): string {
-  return JSON.stringify([
+  // Legacy rows (before CISO #633 migration 0146) have key_id = '00000000' sentinel.
+  // Omit key_id from canonical form for sentinel so their MACs remain valid.
+  // New rows with real key_id include it in position 9.
+  const base = [
     row.id,
     row.coproperty_id,
     String(row.seq),
@@ -70,9 +95,10 @@ export function canonicalRow(row: AuditRowFields): string {
     row.entity_ref,
     row.payload_ref,
     row.payload_hash,
-    String(row.occurred_at_ms),
-    row.prev_hash,
-  ]);
+  ];
+  if (row.keyId && row.keyId !== "00000000") base.push(row.keyId);
+  base.push(String(row.occurred_at_ms), row.prev_hash);
+  return JSON.stringify(base);
 }
 
 export function rowMac(key: AuditChainKey, row: AuditRowFields): string {
@@ -129,16 +155,17 @@ export async function appendAuditEntry(
     entity_ref: entry.entityRef,
     payload_ref: entry.payloadRef ?? null,
     payload_hash: entry.payloadHash ?? null,
+    keyId: key.keyId,
     occurred_at_ms: Math.max(Date.now(), lastMs + 1),
     prev_hash: head.last_hash.trim(),
   };
   const mac = rowMac(key, row);
 
   await tx.execute(sql`
-    insert into audit_log (id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, prev_hash, row_hash, occurred_at)
+    insert into audit_log (id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, key_id, prev_hash, row_hash, occurred_at)
     values (
       ${row.id}::uuid, ${row.coproperty_id}::uuid, ${row.seq}, ${row.actor_type}, ${row.actor_id}, ${row.action}, ${row.entity_ref},
-      ${row.payload_ref}, ${row.payload_hash}, ${row.prev_hash}, ${mac}, ${new Date(row.occurred_at_ms).toISOString()}::timestamptz
+      ${row.payload_ref}, ${row.payload_hash}, ${row.keyId}, ${row.prev_hash}, ${mac}, ${new Date(row.occurred_at_ms).toISOString()}::timestamptz
     )`);
   return { id: row.id, seq: row.seq };
 }
@@ -153,6 +180,8 @@ export interface StoredAuditRow {
   entity_ref: string;
   payload_ref: string | null;
   payload_hash: string | null;
+  /** Key identifier that signed this row (CISO #633 condition 1). Sentinel "00000000" for legacy rows. */
+  keyId?: string;
   prev_hash: string;
   row_hash: string;
   occurred_at: Date | string;
@@ -160,9 +189,10 @@ export interface StoredAuditRow {
 
 /** Reads the trail in seq order, under the caller's tenant context. */
 export async function loadAuditRows(tx: DbTx, copropertyId: string): Promise<StoredAuditRow[]> {
-  return (await tx.execute(sql`
-    select id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, prev_hash, row_hash, occurred_at
-    from audit_log where coproperty_id = ${copropertyId}::uuid order by seq`)) as unknown as StoredAuditRow[];
+  const rows = (await tx.execute(sql`
+    select id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, key_id, prev_hash, row_hash, occurred_at
+    from audit_log where coproperty_id = ${copropertyId}::uuid order by seq`)) as unknown as Array<StoredAuditRow & { key_id: string }>;
+  return rows.map(r => ({ ...r, keyId: r.key_id }));
 }
 
 /**
@@ -197,6 +227,7 @@ export function verifyAuditChain(
       entity_ref: stored.entity_ref,
       payload_ref: stored.payload_ref,
       payload_hash: stored.payload_hash === null ? null : stored.payload_hash.trim(),
+      keyId: stored.keyId,
       occurred_at_ms: new Date(stored.occurred_at).getTime(),
       prev_hash: stored.prev_hash.trim(),
     };
@@ -224,15 +255,17 @@ export interface AuditCheckpoint {
   last_seq: number;
   last_hash: string;
   issued_at: string;
+  /** Key identifier that signed this checkpoint (CISO #633 condition 1). */
+  keyId: string;
   mac: string;
 }
 
 function checkpointPayload(cp: Omit<AuditCheckpoint, "mac">): string {
-  return JSON.stringify([cp.coproperty_id, String(cp.last_seq), cp.last_hash, cp.issued_at]);
+  return JSON.stringify([cp.coproperty_id, String(cp.last_seq), cp.last_hash, cp.issued_at, cp.keyId]);
 }
 
 export function signCheckpoint(key: AuditChainKey, head: { coproperty_id: string; last_seq: number; last_hash: string }, issuedAt: Date): AuditCheckpoint {
-  const body = { ...head, issued_at: issuedAt.toISOString() };
+  const body = { ...head, issued_at: issuedAt.toISOString(), keyId: key.keyId };
   return { ...body, mac: createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex") };
 }
 
