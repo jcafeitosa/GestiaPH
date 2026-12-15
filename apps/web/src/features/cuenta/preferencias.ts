@@ -1,35 +1,12 @@
-import { z } from "zod";
+import { apiGetParsed, apiPut } from "@/api/client.ts";
+import { type Preferencias, preferenciasSchema } from "@gestiaph/contracts/preferences";
 
-/**
- * Personal preferences of the OpenBot settings tab (ADR-055 section 9.1, fatia 1).
- * Stored on this device until the server table user_preferences ships (migration pending, issue #962).
- * Parsing is strict: anything unknown or out of range falls back to the defaults, never throws.
- */
-export const PREFERENCIAS_KEY = "gestiaph.preferencias.v1";
+export { PREFERENCIAS_POR_DEFECTO, type Preferencias, preferenciasSchema } from "@gestiaph/contracts/preferences";
 
-export const preferenciasSchema = z.object({
-  idioma: z.enum(["es-CO", "pt-BR"]).default("es-CO"),
-  atajoEnvio: z.enum(["enter", "ctrl-enter"]).default("enter"),
-  sonido: z.boolean().default(true),
-  notificaciones: z.boolean().default(true),
-});
-
-export type Preferencias = z.infer<typeof preferenciasSchema>;
-
-export const PREFERENCIAS_POR_DEFECTO: Preferencias = preferenciasSchema.parse({});
-
-/** Reads and validates a raw stored value. Corrupt or missing data yields the defaults. */
-export function leerPreferencias(raw: string | null): Preferencias {
-  if (raw === null) return PREFERENCIAS_POR_DEFECTO;
-  try {
-    const parsed = preferenciasSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : PREFERENCIAS_POR_DEFECTO;
-  } catch {
-    return PREFERENCIAS_POR_DEFECTO;
-  }
-}
-
-/** Serialises only valid preferences, so the stored value is always readable back. */
-export function escribirPreferencias(valor: Preferencias): string {
-  return JSON.stringify(preferenciasSchema.parse(valor));
-}
+/** Preferências pessoais da conta na API (sessão, sem X-Coproperty-Id). GET sempre devolve um objeto completo. */
+export const preferenciasApi = {
+  obtener: () => apiGetParsed("/v1/me/preferences", preferenciasSchema),
+  /** PUT é substituição completa: envia o objeto inteiro e valida a resposta com o mesmo contrato. */
+  guardar: async (p: Preferencias): Promise<Preferencias> =>
+    preferenciasSchema.parse(await apiPut("/v1/me/preferences", p)),
+};

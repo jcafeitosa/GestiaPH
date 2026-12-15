@@ -32,6 +32,7 @@ import { seedSeguros } from "./modules/seguros.ts";
 import { seedSpatial } from "./modules/spatial.ts";
 import { seedTenants } from "./modules/tenants.ts";
 import { seedWorkforce } from "./modules/workforce.ts";
+import { seedUserPreferences } from "./modules/user-preferences.ts";
 import { type DemoUsers, seedUsers } from "./modules/users.ts";
 import { seedVisitor } from "./modules/visitor.ts";
 
@@ -49,6 +50,7 @@ const SEED_STEPS: SeedStep[] = [
 		run: async (ctx) => void Object.assign(ctx.users, await seedUsers()),
 	},
 	{ name: "memberships", run: ({ users }) => seedMemberships(users) },
+	{ name: "user-preferences", run: ({ users }) => seedUserPreferences(users) },
 	{ name: "residents", run: ({ users }) => seedResidents(users) },
 	{ name: "cartera-porteria", run: ({ users }) => seedCarteraPorteria(users) },
 	{ name: "visitor", run: ({ users }) => seedVisitor(users) },
