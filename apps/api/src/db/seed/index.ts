@@ -23,6 +23,7 @@ import { seedMoves } from "./modules/moves.ts";
 import { seedParcel } from "./modules/parcel.ts";
 import { seedPatrimonio } from "./modules/patrimonio.ts";
 import { seedPlataforma } from "./modules/plataforma.ts";
+import { seedSaasMeteringAndRetencao } from "./modules/saas.ts";
 import { seedPolls } from "./modules/polls.ts";
 import { seedPqrs } from "./modules/pqrs.ts";
 import { seedProveedores } from "./modules/proveedores.ts";
@@ -64,6 +65,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "ai", run: () => seedAi() },
 	{ name: "agent-os", run: () => seedAgentOs() },
 	{ name: "plataforma", run: ({ users }) => seedPlataforma(users) },
+	{ name: "saas-metering-retencao", run: () => seedSaasMeteringAndRetencao() },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
 	{
 		name: "operations",
