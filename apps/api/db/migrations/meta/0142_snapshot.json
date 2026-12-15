@@ -1,5 +1,5 @@
 {
-  "id": "b82bd09d-9fd9-40b2-b268-930670c7a9a8",
+  "id": "393962c7-ef12-44f7-8079-1effb87c2f14",
   "prevId": "3d3dcda3-8ce8-4c84-95cf-7d569bd24a60",
   "version": "7",
   "dialect": "postgresql",
@@ -16871,6 +16871,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "motivo_purged_at": {
+          "name": "motivo_purged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -16891,6 +16897,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservation_motivo_purge_idx": {
+          "name": "reservation_motivo_purge_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ends_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reservation\".\"motivo\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -16975,6 +17003,10 @@
         "reservation_motivo_check": {
           "name": "reservation_motivo_check",
           "value": "\"reservation\".\"motivo\" is null or char_length(\"reservation\".\"motivo\") between 1 and 500"
+        },
+        "reservation_motivo_purge_check": {
+          "name": "reservation_motivo_purge_check",
+          "value": "\"reservation\".\"motivo_purged_at\" is null or \"reservation\".\"motivo\" is null"
         }
       },
       "isRLSEnabled": true

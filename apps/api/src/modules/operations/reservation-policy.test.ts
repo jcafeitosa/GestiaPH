@@ -2,6 +2,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   MAX_MOTIVO_LENGTH,
+  RESERVATION_MOTIVO_RETENTION_DAYS,
+  RESERVATION_MOTIVO_RETENTION_MAX_DAYS,
+  RESERVATION_MOTIVO_RETENTION_MIN_DAYS,
   RESERVATION_POLICY,
   checkActiveLimit,
   checkAnticipation,
@@ -11,7 +14,9 @@ import {
   checkTransition,
   initialStatus,
   isBlocking,
+  isMotivoPastRetention,
   isReminderDue,
+  motivoRetentionExpiresAt,
   validateMotivo,
 } from "./reservation-policy.ts";
 
@@ -130,6 +135,33 @@ describe("RN-6: motivo for on-behalf bookings", () => {
       ok: true,
       motivo: "x".repeat(MAX_MOTIVO_LENGTH),
     });
+  });
+});
+
+describe("motivo retention (#868, Q-5): 12 months from the reservation end", () => {
+  const endsAt = new Date("2026-01-10T12:00:00Z");
+
+  test("the default expiry is 365 days after endsAt and the bounds bracket it", () => {
+    expect(motivoRetentionExpiresAt(endsAt).getTime()).toBe(endsAt.getTime() + 365 * D);
+    expect(RESERVATION_MOTIVO_RETENTION_DAYS).toBe(365);
+    expect(RESERVATION_MOTIVO_RETENTION_MIN_DAYS).toBeLessThan(RESERVATION_MOTIVO_RETENTION_DAYS);
+    expect(RESERVATION_MOTIVO_RETENTION_DAYS).toBeLessThanOrEqual(RESERVATION_MOTIVO_RETENTION_MAX_DAYS);
+  });
+
+  test("past retention from the expiry instant on, never before", () => {
+    expect(isMotivoPastRetention(endsAt, motivoRetentionExpiresAt(endsAt))).toBe(true);
+    expect(isMotivoPastRetention(endsAt, new Date(motivoRetentionExpiresAt(endsAt).getTime() - 1))).toBe(false);
+    expect(isMotivoPastRetention(endsAt, endsAt)).toBe(false);
+  });
+
+  test("a reservation that has not ended is never past retention", () => {
+    expect(isMotivoPastRetention(at(D), now)).toBe(false);
+    expect(isMotivoPastRetention(at(400 * D), now)).toBe(false);
+  });
+
+  test("a caller retention overrides the default", () => {
+    expect(isMotivoPastRetention(endsAt, new Date(endsAt.getTime() + 30 * D), 30)).toBe(true);
+    expect(isMotivoPastRetention(endsAt, new Date(endsAt.getTime() + 364 * D), 365)).toBe(false);
   });
 });
 

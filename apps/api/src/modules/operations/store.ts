@@ -72,6 +72,7 @@ import {
   checkTransition,
   initialStatus,
   isReminderDue,
+  RESERVATION_MOTIVO_RETENTION_DAYS,
   RESERVATION_REMINDER_LEAD_MS,
   type ReservationActor,
   type ReservationStatus,
@@ -1166,6 +1167,27 @@ export function listReservationsForUnits(ctx: TenantContext, unitIds: string[]):
         .orderBy(reservation.startsAt)
     ).map(toReservation),
   );
+}
+
+/**
+ * Retention purge of the on-behalf motivo (#868, M7 Q-5): anonymizes (motivo = NULL,
+ * motivo_purged_at = now()) reservations that ended more than `retentionDays` ago. Runs the SQL
+ * function reservation_motivo_purge_expired (migration 0142), which checks the tenant GUC; the
+ * reservation rows stay as the operational history. With `unitId`, purges that unit's ended
+ * reservations ahead of the calendar: the titular suppression path (Ley 1581 arts. 8 e and 15),
+ * to be called only under a recorded reclamo. Returns the number of rows anonymized.
+ */
+export function purgeExpiredReservationMotivos(
+  ctx: TenantContext,
+  retentionDays: number = RESERVATION_MOTIVO_RETENTION_DAYS,
+  unitId?: string,
+) {
+  return withTenantContext(ctx, async (tx) => {
+    const rows = await tx.execute(
+      sql`select reservation_motivo_purge_expired(${ctx.copropertyId}::uuid, make_interval(days => ${retentionDays}), ${unitId ?? null}::uuid) as n`,
+    );
+    return Number((rows[0] as { n: number } | undefined)?.n ?? 0);
+  });
 }
 
 export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
