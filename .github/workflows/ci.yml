@@ -420,7 +420,7 @@ jobs:
           echo "GESTIAPH_TEST_NATS_URL=nats://127.0.0.1:4222" >> "$GITHUB_ENV"
       - name: Test focused suites
         working-directory: apps/agent-runtime
-        run: bun test src/runtime-database.test.ts contract-tests adapters/nats adapters/catalog adapters/gates
+        run: bun test src/runtime-database.test.ts src/headless-broker.test.ts src/headless-health.test.ts src/secret-broker-client.test.ts contract-tests adapters/nats adapters/catalog adapters/gates
 
       # apps/agent-runtime is the bun workspace root and excludes upstream/apps/*, so the installs
       # above never install apps/mobile deps. Without them, mobile codegen (expo customize via the
