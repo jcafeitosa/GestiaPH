@@ -217,7 +217,7 @@ Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integraci
   - Por país, como dado de regra (nunca constante no código): fuso, locale, tipos de documento, prazo de retenção, texto de autorização e franja de aviso. Esta spec não propõe código com constante de país.
   - Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por país (Q-14).
 - Disponibilidade: SaaS 99,5 % mensal (debate-sd). Portería precisa de modo degradado: libreta física se o app não sincroniza (runbook P1).
-- SLA de bloqueio de portería: 4 h (debate-ccs, tabela de SLA) contra escalado de 30 min no runbook. Conflito D-8.
+- SLA de bloqueio de portería: 4 h (debate-ccs, tabela de SLA) contra escalado de 30 min no runbook. Conflito D-8 — resolvido em D-8 (`aceita`, #411): disparador único > 30 min sem sync (matriz canónica §4); a cifra de 4 h fica descartada.
 - MQTT: sem conexão anônima em produção; TLS; credencial por edge agent; ACL deny-by-default (D5, ADR-004). Estado atual: `infra/mqtt/mosquitto.conf:1-2` escuta na 1883 com `allow_anonymous true`.
 - RPO 24 h e RTO 4 h (debate-sd, valores de proposta).
 
@@ -321,7 +321,7 @@ Objeções do Crítico (C-n):
 | Q-7 | ¿Qué texto de autorización se muestra al visitante y qué tratamiento tienen menores y placas? (RN-9 a RN-11) | asesor legal |
 | Q-8 | ¿Cuál es la duración por defecto de una autorización de visita? | CEO + CPO |
 | Q-9 | ¿Un visitante puede bloquearse por mora de la unidad? (D-12) | asesor legal |
-| Q-10 | ¿Qué SLA de portería se compromete en contrato (4 h, 30 min o cifra de operación)? (D-8) | CEO + COO (G-OPS) |
+| Q-10 | ¿Qué SLA de portería se compromete en contrato? El disparador interno ya está decidido en D-8 (> 30 min sin sync, #411); la promesa pública/contractual numérica sigue pendiente del acta G-OPS y del KPI medido (matriz canónica §5) | CEO + COO (G-OPS) |
 | Q-11 | ¿El guarda de vigilancia puede hacer check-in, o solo leer el turno? | CEO + COO |
 | Q-12 | ¿Qué OEM certificado se comunica al cliente antes de la acta del lab? (D-11) | CEO + Integraciones |
 | Q-13 | ¿Qué clave de idempotencia usa la escritura de acceso? (D-14) | CEO + CTO |
