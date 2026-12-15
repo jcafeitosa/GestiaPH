@@ -3,3 +3,8 @@ apps/agent-runtime/TRIAGE.md
 
 # Ignore vendor code (not our code)
 apps/agent-runtime/upstream/packages/whatsapp/vendor/
+
+# Fixtures de teste E2E: tokens ya29 fictícios gerados para mock (issue #943). Não são credenciais.
+apps/agent-runtime/upstream/scripts/gmail-send-draft-e2e.ts
+apps/agent-runtime/upstream/scripts/mcp-google-broker-e2e.ts
+apps/agent-runtime/upstream/scripts/signal-security-e2e.ts
