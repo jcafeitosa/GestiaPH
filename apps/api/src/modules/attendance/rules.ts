@@ -4,6 +4,55 @@ import { HUMAN_EMPLOYMENT_KINDS, employmentKindValues, type AttendanceKind, type
 /** RN-1: a device event whose clock differs from the server's by more than this is rejected. */
 export const MAX_DEVICE_SKEW_MS = 5 * 60_000;
 
+/**
+ * Ley 2101 de 2021 weekly ordinary-hours cap, parametrized by effective date (#418, RF-146).
+ * Source: Ley 2101 de 2021 (Colombia), gradual reduction schedule — 47 h from 2023-07-15,
+ * 46 h from 2024-07-15, 44 h from 2025-07-15, 42 h from 2026-07-15. There is no fixed 40 h cap.
+ * Special regimes (private surveillance, special working days) and the effects of Ley 2466 de
+ * 2025 are not decided here: they stay pending legal review (see ADR-007).
+ */
+export interface Ley2101WeeklyCapStep {
+  /** ISO date (America/Bogota) from which this cap applies, inclusive. */
+  effectiveFrom: string;
+  weeklyHours: number;
+}
+
+export const LEY_2101_WEEKLY_CAP_SCHEDULE: readonly Ley2101WeeklyCapStep[] = [
+  { effectiveFrom: "2023-07-15", weeklyHours: 47 },
+  { effectiveFrom: "2024-07-15", weeklyHours: 46 },
+  { effectiveFrom: "2025-07-15", weeklyHours: 44 },
+  { effectiveFrom: "2026-07-15", weeklyHours: 42 },
+];
+
+function isIsoCalendarDate(value: string): boolean {
+  const parts = value.split("-");
+  if (parts.length !== 3) return false;
+  if (parts[0].length !== 4 || parts[1].length !== 2 || parts[2].length !== 2) return false;
+  if (!parts.every((part) => /^[0-9]+$/.test(part))) return false;
+  const [year, month, day] = parts.map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
+/**
+ * Weekly ordinary-hours cap in force on an ISO date (YYYY-MM-DD). Returns null before the first
+ * scheduled step, and for malformed dates, instead of asserting a cap the schedule does not cover.
+ */
+export function weeklyOrdinaryHoursOn(date: string): number | null {
+  if (!isIsoCalendarDate(date)) return null;
+  let cap: number | null = null;
+  for (const step of LEY_2101_WEEKLY_CAP_SCHEDULE) {
+    if (date >= step.effectiveFrom) cap = step.weeklyHours;
+  }
+  return cap;
+}
+
+/** The same cap in minutes, for shift-planning sums. Null when no cap applies on that date. */
+export function weeklyOrdinaryMinutesOn(date: string): number | null {
+  const hours = weeklyOrdinaryHoursOn(date);
+  return hours === null ? null : hours * 60;
+}
+
 export type RuleError =
   | { error: "human_only_action" }
   | { error: "clock_skew_exceeded" }
