@@ -124,8 +124,8 @@ services:
 
   agent-runtime:
     build:
-      context: .
-      dockerfile: apps/agent-runtime/Dockerfile
+      context: apps/agent-runtime
+      dockerfile: Dockerfile
     environment:
       HOST: 0.0.0.0
       PORT: "3100"
