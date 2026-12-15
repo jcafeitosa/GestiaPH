@@ -1172,7 +1172,7 @@ export function listReservationsForUnits(ctx: TenantContext, unitIds: string[]):
 /**
  * Retention purge of the on-behalf motivo (#868, M7 Q-5): anonymizes (motivo = NULL,
  * motivo_purged_at = now()) reservations that ended more than `retentionDays` ago. Runs the SQL
- * function reservation_motivo_purge_expired (migration 0142), which checks the tenant GUC; the
+ * function reservation_motivo_purge_expired (migration 0143), which checks the tenant GUC; the
  * reservation rows stay as the operational history. With `unitId`, purges that unit's ended
  * reservations ahead of the calendar: the titular suppression path (Ley 1581 arts. 8 e and 15),
  * to be called only under a recorded reclamo. Returns the number of rows anonymized.

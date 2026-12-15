@@ -1400,7 +1400,7 @@ export const reservation = pgTable(
     status: text("status").notNull(),
     // Migration 0130: RN-6 on-behalf motivo (es-CO), persisted for the holder and the audit trail.
     motivo: text("motivo"),
-    // Migration 0142 (#868): set only by the retention purge, which clears motivo in the same UPDATE.
+    // Migration 0143 (#868): set only by the retention purge, which clears motivo in the same UPDATE.
     // Null means the text is either live or never existed (own booking).
     motivoPurgedAt: timestamp("motivo_purged_at", { withTimezone: true }),
   },
