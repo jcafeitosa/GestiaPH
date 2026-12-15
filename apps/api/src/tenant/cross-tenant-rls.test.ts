@@ -15,6 +15,16 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
 	accessAuditLog,
+	accessCodes,
+	assembly,
+	assemblyItem,
+	attendanceExceptions,
+	attendancePolicies,
+	attendancePosts,
+	attendanceShifts,
+	overtimePreApprovals,
+	visitorDocKey,
+	visits,
 	memberships,
 	announcement,
 	approval,
@@ -443,6 +453,16 @@ const SEEDED_TABLES: string[] = [
   ...ANALYTICS_SEEDED_TABLES,
 	"unit",
 	"membership_invitation",
+	"access_codes",
+	"assembly",
+	"assembly_item",
+	"attendance_exceptions",
+	"attendance_policies",
+	"attendance_posts",
+	"attendance_shifts",
+	"overtime_pre_approvals",
+	"visitor_doc_key",
+	"visits",
 	"event_store",
 	"push_subscription",
 	"coproperty_management",
@@ -485,6 +505,11 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	audit_log_head:
 		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain head for two coproperties; the RLS policy is FORCE and tenant-scoped.",
+	assembly_vote: "covered by modules/assembly/assembly-vote-db.test.ts: tenant B neither sees nor votes on tenant A's assembly (RLS + composite FK).",
+	contact_preference: "covered by modules/communications/preferences-http.test.ts: a member of A naming B is refused, and B sees no preference.",
+	delivery_attempt: "covered by modules/communications/communications-platform-rls.test.ts (#561): B's read of A's attempts is not_found.",
+	notification_request: "covered by modules/communications/communications-platform-rls.test.ts (#563): B's query of notification_request returns no rows of A.",
+	visit_events: "covered by modules/operations/visits-db.test.ts: B selects no visit_events of A's visit.",
 	gaos_agent_mandates: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
 	gaos_ai_runs: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
 	gaos_approval_requests: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
@@ -636,6 +661,127 @@ describe.skipIf(!DB_TESTS)(
 				);
 				if (co === A) inviteA = id;
 				else inviteB = id;
+			}
+
+			// Attendance, assembly and visit tables that no probe file seeds: one row per tenant each, with the parents they
+			// need. attendance_policies is unique per coproperty and visitor_doc_key per (coproperty, version); the fixture
+			// coproperties persist across runs, so those two inserts are idempotent.
+			for (const [co, unit] of [
+				[A, unitA],
+				[B, unitB],
+			] as const) {
+				const staffId = randomUUID();
+				await ownerTx(co, (tx) =>
+					tx.insert(staffMembers).values({
+						id: staffId,
+						copropertyId: co,
+						countryCode: "CO",
+						fullName: `cross-att-${staffId.slice(0, 8)}`,
+					}),
+				);
+				const assemblyId = randomUUID();
+				await ownerTx(co, (tx) =>
+					tx.insert(assembly).values({
+						id: assemblyId,
+						copropertyId: co,
+						type: "ordinaria",
+						modality: "presencial",
+						status: "scheduled",
+						scheduledAt: new Date(Date.now() + 86_400_000),
+						convenedAt: new Date(),
+						createdByUserId: DEV_USER_ALPHA,
+					}),
+				);
+				await ownerTx(co, (tx) =>
+					tx.insert(assemblyItem).values({
+						copropertyId: co,
+						assemblyId,
+						position: 1,
+						title: "cross item",
+						voteType: "simple",
+						status: "pending",
+					}),
+				);
+				const postId = randomUUID();
+				await ownerTx(co, (tx) =>
+					tx.insert(attendancePosts).values({
+						id: postId,
+						copropertyId: co,
+						code: `cross-${postId.slice(0, 8)}`,
+						name: "Cross post",
+					}),
+				);
+				await ownerTx(co, (tx) =>
+					tx
+						.insert(attendancePolicies)
+						.values({ copropertyId: co, rulePackId: "cross-rules" })
+						.onConflictDoNothing(),
+				);
+				await ownerTx(co, (tx) =>
+					tx.insert(attendanceShifts).values({
+						copropertyId: co,
+						postId,
+						staffMemberId: staffId,
+						startsAt: new Date(Date.now() + 86_400_000),
+						endsAt: new Date(Date.now() + 86_400_000 + 7_200_000),
+						status: "draft",
+					}),
+				);
+				await ownerTx(co, (tx) =>
+					tx.insert(attendanceExceptions).values({
+						copropertyId: co,
+						staffMemberId: staffId,
+						type: "late",
+						status: "requested",
+						requestedBy: DEV_USER_ALPHA,
+					}),
+				);
+				await ownerTx(co, (tx) =>
+					tx.insert(overtimePreApprovals).values({
+						copropertyId: co,
+						staffMemberId: staffId,
+						requestedBy: DEV_USER_ALPHA,
+						requestedByRoles: ["admin_ph"],
+						date: "2026-12-10",
+						minutesRequested: 30,
+						status: "pending",
+					}),
+				);
+				const visitId = randomUUID();
+				await ownerTx(co, (tx) =>
+					tx.insert(visits).values({
+						id: visitId,
+						copropertyId: co,
+						countryCode: "CO",
+						unitId: unit,
+						kind: "pre_registered",
+						status: "planned",
+						visitorName: "Cross visitor",
+						validFrom: new Date(Date.now() + 86_400_000),
+						validTo: new Date(Date.now() + 2 * 86_400_000),
+					}),
+				);
+				await ownerTx(co, (tx) =>
+					tx.insert(accessCodes).values({
+						copropertyId: co,
+						countryCode: "CO",
+						visitId,
+						codeHash: Buffer.from(randomUUID().replace(/-/g, ""), "hex"),
+						expiresAt: new Date(Date.now() + 86_400_000),
+					}),
+				);
+				await ownerTx(co, (tx) =>
+					tx
+						.insert(visitorDocKey)
+						.values({
+							copropertyId: co,
+							keyVersion: 1,
+							keyId: randomUUID().replace(/-/g, "").slice(0, 16),
+							wrappedDek: Buffer.from(randomUUID().replace(/-/g, ""), "hex"),
+							wrappedBlindKey: Buffer.from(randomUUID().replace(/-/g, ""), "hex"),
+						})
+						.onConflictDoNothing(),
+				);
 			}
 
     // M11 work task history (0105): one task and its created event per coproperty. The event table is append-only, so

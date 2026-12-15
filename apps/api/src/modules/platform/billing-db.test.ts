@@ -83,7 +83,9 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
 
   test("a bigint total above 2^31 survives the API (#295)", async () => {
     const big = 2_147_483_648n + 123_456n; // above the old integer ceiling (~COP 21.4 million)
-    const period = `${PERIOD.slice(0, 4)}-${String(Number(PERIOD.slice(5)) === 1 ? 2 : 1).padStart(2, "0")}`;
+    // Previous year: PERIOD and PERIOD_NEXT share PERIOD's year (its month is 1-11), so this never collides with them.
+    // The old "month 1 or 2" choice equalled PERIOD_NEXT when PERIOD's month was 01 (~1 run in 11).
+    const period = `${Number(PERIOD.slice(0, 4)) - 1}-01`;
     const invoiceId = crypto.randomUUID();
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${financeId}, true)`);
