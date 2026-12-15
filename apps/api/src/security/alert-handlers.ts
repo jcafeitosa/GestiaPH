@@ -1,22 +1,33 @@
 // POST /v1/security/alerts (M65 slice 11). Writes the alert row and appends security.alert.raised.v1 in one tenant
 // transaction. Any coproperty member may press panic; only porteria, staff and admin_ph may broadcast.
-import { and, desc, eq, sql } from "drizzle-orm";
-import { eventStore, securityAlerts } from "../db/schema.ts";
-import { appendEvents } from "../events/event-store.ts";
+import { and, desc, eq } from "drizzle-orm";
+import { securityAlerts } from "../db/schema.ts";
+import { appendEventsAtCurrentVersion, StreamVersionConflictError } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
-import { withTenantContext, type DbTx } from "../tenant/rls.ts";
+import { withTenantContext } from "../tenant/rls.ts";
 import { ALERT_RAISED, canRaiseAlert, isPanicInCooldown, validateAlertInput } from "./alert-rules.ts";
 import { copropertyCountryCode } from "../tenant/country.ts";
 
-async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
+/**
+ * A version conflict that outlives the retries (appendEventsAtCurrentVersion retries three times) rolls the whole
+ * transaction back, the alert row included. Nothing was committed, so answer 503 and let the caller send it again.
+ * The catch sits outside the transaction on purpose: inside it, the alert row would still commit without its event.
+ */
+export async function handleRaiseSecurityAlert(request: Request): Promise<Response> {
+  try {
+    return await raiseSecurityAlert(request);
+  } catch (err) {
+    if (err instanceof StreamVersionConflictError) {
+      return Response.json(
+        { error: "alert_busy", message: "No pudimos registrar la alerta por un envío simultáneo. Intenta de nuevo." },
+        { status: 503, headers: { "Retry-After": "1" } },
+      );
+    }
+    throw err;
+  }
 }
 
-export async function handleRaiseSecurityAlert(request: Request): Promise<Response> {
+async function raiseSecurityAlert(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
@@ -67,12 +78,10 @@ export async function handleRaiseSecurityAlert(request: Request): Promise<Respon
         return Response.json({ error: "alert_not_created", message: "No pudimos registrar la alerta. Intenta de nuevo." }, { status: 500 });
       }
 
-      const streamId = `security_alert:${ctxOrErr.copropertyId}`;
-      await appendEvents(tx, {
+      await appendEventsAtCurrentVersion(tx, {
         copropertyId: ctxOrErr.copropertyId,
         countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
-        streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        streamId: `security_alert:${ctxOrErr.copropertyId}`,
         events: [
           {
             type: ALERT_RAISED,
