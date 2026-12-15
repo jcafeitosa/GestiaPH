@@ -55,7 +55,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
 
   // ---- POST /v1/calls/token ----
   test("POST /v1/calls/token: only roles with call-kind grant may mint; rejected call creates no token", async () => {
-    const body = { room: "w-1", kind: "walkie" };
+    const body = { kind: "walkie", resourceId: "11111111-1111-4111-8111-111111111111" };
     // admin_ph, porteria, staff have walkie grant -> 200 (or 422 for fake room, but role passes)
     const resAlpha = await call("POST", "/v1/calls/token", alphaA, body);
     expect([200, 422]).toContain(resAlpha.status);
@@ -74,7 +74,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
 
   // ---- POST /v1/calls/recording/consent ----
   test("POST /v1/calls/recording/consent: only assembly-consent roles may consent; rejected call records nothing", async () => {
-    const body = { room: "w-1" };
+    const body = { room: `gp:${DEV_COPROPERTY_A}:assembly:22222222-2222-4222-8222-222222222222` };
     // admin_ph and residente are in ASSEMBLY_CONSENT_ROLES -> 200/422; others -> 403
     const resAlpha = await call("POST", "/v1/calls/recording/consent", alphaA, body);
     expect([200, 422]).toContain(resAlpha.status);
@@ -90,7 +90,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
 
   // ---- POST /v1/calls/recording/start ----
   test("POST /v1/calls/recording/start: only assembly-consent roles may start; rejected call records nothing", async () => {
-    const body = { room: "w-1" };
+    const body = { room: `gp:${DEV_COPROPERTY_A}:assembly:22222222-2222-4222-8222-222222222222` };
     const resAlpha = await call("POST", "/v1/calls/recording/start", alphaA, body);
     expect([200, 422]).toContain(resAlpha.status);
     const resZeta = await call("POST", "/v1/calls/recording/start", zetaA, body);
