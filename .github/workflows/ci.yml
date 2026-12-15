@@ -75,11 +75,6 @@ jobs:
   api:
     name: API tests
     runs-on: ubuntu-latest
-    # Self-hosted runners share one Mac: these jobs bind fixed ports (5432, 8883, 4222, 8080...)
-    # and fixed container names (gestiaph-ci-pg, mqtt-ci). Serialize them so they never collide.
-    concurrency:
-      group: local-mac-ports
-      cancel-in-progress: false
     timeout-minutes: 45
     # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres. It runs as the
     # non-superuser owner, so FORCE RLS is exercised on every route, not only in the Tenant RLS job.
@@ -374,11 +369,6 @@ jobs:
   agent-runtime:
     name: Agent runtime
     runs-on: ubuntu-latest
-    # Self-hosted runners share one Mac: these jobs bind fixed ports (5432, 8883, 4222, 8080...)
-    # and fixed container names (gestiaph-ci-pg, mqtt-ci). Serialize them so they never collide.
-    concurrency:
-      group: local-mac-ports
-      cancel-in-progress: false
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -524,11 +514,6 @@ jobs:
   marketing:
     name: Marketing build + E2E (Playwright + axe)
     runs-on: ubuntu-latest
-    # Self-hosted runners share one Mac: these jobs bind fixed ports (5432, 8883, 4222, 8080...)
-    # and fixed container names (gestiaph-ci-pg, mqtt-ci). Serialize them so they never collide.
-    concurrency:
-      group: local-mac-ports
-      cancel-in-progress: false
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -576,11 +561,6 @@ jobs:
   tenant-rls:
     name: Tenant RLS (Postgres)
     runs-on: ubuntu-latest
-    # Self-hosted runners share one Mac: these jobs bind fixed ports (5432, 8883, 4222, 8080...)
-    # and fixed container names (gestiaph-ci-pg, mqtt-ci). Serialize them so they never collide.
-    concurrency:
-      group: local-mac-ports
-      cancel-in-progress: false
     timeout-minutes: 45
     env:
       NODE_ENV: test
@@ -818,11 +798,6 @@ jobs:
   demo-seed:
     name: Demo seed (Postgres)
     runs-on: ubuntu-latest
-    # Self-hosted runners share one Mac: these jobs bind fixed ports (5432, 8883, 4222, 8080...)
-    # and fixed container names (gestiaph-ci-pg, mqtt-ci). Serialize them so they never collide.
-    concurrency:
-      group: local-mac-ports
-      cancel-in-progress: false
     timeout-minutes: 30
     # Runs the demo seed twice on a clean database as the non-superuser owner: it must succeed and be idempotent.
     # Users are only created here; the demo password is random per run, masked, and never stored.
@@ -903,11 +878,6 @@ jobs:
   backup-restore-drill:
     name: Backup and restore drill (Postgres)
     runs-on: ubuntu-latest
-    # Self-hosted runners share one Mac: these jobs bind fixed ports (5432, 8883, 4222, 8080...)
-    # and fixed container names (gestiaph-ci-pg, mqtt-ci). Serialize them so they never collide.
-    concurrency:
-      group: local-mac-ports
-      cancel-in-progress: false
     # The drill starts an ephemeral Postgres container and waits for it; 30 minutes bounds a stuck run.
     timeout-minutes: 30
     env:
@@ -994,11 +964,6 @@ jobs:
   mqtt-tenant:
     name: MQTT cross-tenant (Mosquitto TLS)
     runs-on: ubuntu-latest
-    # Self-hosted runners share one Mac: these jobs bind fixed ports (5432, 8883, 4222, 8080...)
-    # and fixed container names (gestiaph-ci-pg, mqtt-ci). Serialize them so they never collide.
-    concurrency:
-      group: local-mac-ports
-      cancel-in-progress: false
     timeout-minutes: 45
     env:
       NODE_ENV: test
