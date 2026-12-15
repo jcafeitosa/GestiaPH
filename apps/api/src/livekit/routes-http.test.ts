@@ -22,7 +22,7 @@ import {
   DEV_USER_ZETA,
   findMembership,
 } from "../tenant/dev-store.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { buildRoomName } from "./rooms.ts";
 
 type CleanupReporter = (error: unknown) => void;
@@ -158,6 +158,8 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   const post = (path: string, opts: Opts) => call(path, { ...opts, method: "POST" });
 
   beforeAll(async () => {
+    // This suite inserts recording_consent rows, which reference memberships by FK (0144): seed the bonds it needs.
+    await ensureDevMemberships();
     for (const k of ENV_KEYS) prevEnv[k] = process.env[k];
     fake = Bun.serve({
       port: 0,
@@ -587,12 +589,12 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     }
   });
 
-  test("start: a resident is refused with 403 role_not_allowed (the fake room is live)", async () => {
+  test("start: a resident is refused with 403 forbidden_role (the fake room is live)", async () => {
     fakeMode = "ok";
     fakeParticipants = [DEV_USER_ZETA];
     const res = await post("/v1/calls/recording/start", { ...asZeta, body: { room: roomA } });
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe("role_not_allowed");
+    expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
   });
 
   test("start: a room that is not active is 409 room_not_active for the secretary", async () => {
@@ -663,13 +665,13 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     }
   });
 
-  test("start: a resident on a room that is not active gets 403 role_not_allowed, not 409", async () => {
+  test("start: a resident on a room that is not active gets 403 forbidden_role, not 409", async () => {
     fakeMode = "roomNotFound";
     fakeParticipants = [];
     try {
       const res = await post("/v1/calls/recording/start", { ...asZeta, body: { room: roomA } });
       expect(res.status).toBe(403);
-      expect(((await res.json()) as { error: string }).error).toBe("role_not_allowed");
+      expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
     } finally {
       fakeMode = "ok";
     }
@@ -682,7 +684,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(((await consent.json()) as { error: string }).error).toBe("forbidden_role");
     const start = await post("/v1/calls/recording/start", { ...asEta, body: {} });
     expect(start.status).toBe(403);
-    expect(((await start.json()) as { error: string }).error).toBe("role_not_allowed");
+    expect(((await start.json()) as { error: string }).error).toBe("forbidden_role");
     const token = await post("/v1/calls/token", { ...asEta, body: { kind: "bogus" } });
     expect(token.status).toBe(403);
     expect(((await token.json()) as { error: string }).error).toBe("forbidden_role");
