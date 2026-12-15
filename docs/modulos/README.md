@@ -116,8 +116,8 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M49 | Concesiones y autoservicio | planejado | 3 | P3 | DB | [provisória (D-R1/D-J)](../specs/modulos/M49-concesiones-autoservicio.md) |
 | M50 | Infraestructura, energía y telecom | planejado | 3 | P3 | DB | [provisória (D-R1/D-J)](../specs/modulos/M50-infraestructura-energia-telecom.md) |
 | M51 | Locación de espacios ociosos | planejado | 8 | P2 | DB | [provisória (D-R1/D-J)](../specs/modulos/M51-locacion-espacios-ociosos.md) |
-| M52 | Equipo operativo y administrativo | parcial | 30 | P1 | DB | [provisória, código mergeado](../specs/modulos/M52-equipo-operativo.md) |
-| M53 | Anti-fraude | parcial | 40 | P1 | DB | [provisória, núcleo real](../specs/modulos/M53-anti-fraude.md) |
+| M52 | Equipo operativo y administrativo | parcial | 30 | P1 | DB | [parcial, código mergeado](../specs/modulos/M52-equipo-operativo.md) |
+| M53 | Anti-fraude | parcial | 40 | P1 | DB | [parcial, núcleo real](../specs/modulos/M53-anti-fraude.md) |
 | M54 | Cobranza Ley 2300 | dominio | 15 | P1 | DB | [proposta](../specs/propostas/M54-cobranza-ley-2300.md) |
 | M55 | Pagos y conciliación Bre-B | dominio | 10 | P1 | DB | [proposta](../specs/propostas/M55-bre-b-pagos-conciliacion.md) |
 | M56 | Parqueadero tarifado | planejado | 5 | P2 | DB | [proposta](../specs/propostas/M56-parqueadero-tarifado.md) |

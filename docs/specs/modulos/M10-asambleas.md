@@ -184,6 +184,8 @@ Rotas planejadas. Não existem `/v1/assemblies*`. Hoje só há `/v1/governance/a
 
 `Idempotency-Key`: não exigido. M10 não tem escrita financeira ou de pagamento. Unicidade de voto e de presença é garantida por constraint (RN-5, RN-11), não por chave de requisição.
 
+**Dono único do rascunho de acta (RF-121, reconciliação 2026-12-14):** tabela `acta_draft`, estados e rotas `POST /v1/assemblies/:id/acta-drafts` e `.../send-to-signature` são do **M10**. O M46 é só a tela de secretaria que lê e revisa (a rota `review` dele grava `review_status` na mesma tabela); o M57 (proposta) gera texto assistido em `minutes_drafts` próprio e, ao aprovar, materializa o `acta_draft` do M10 — nunca publica acta por conta própria.
+
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
 | POST | `/v1/assemblies` | secretario_consejo, presidente_consejo, admin_ph | `type`, `modality`, `scheduled_at` | 201 `assembly` | 403 `forbidden_role`; 422 `invalid_type_or_modality` |
