@@ -21,6 +21,7 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { db } from "../../db/client.ts";
 import { coproperties, managementCompanies } from "../../db/schema.ts";
 import { createPreAuthorization } from "./porteria-store.ts";
+import { unlinkResidentFixture } from "./resident-fixture.ts";
 
 const DAY = 86_400_000;
 const app = createApp();
@@ -114,6 +115,7 @@ async function linkResidentToUnit(): Promise<{ unitId: string; personId: string 
     })
     .onConflictDoNothing();
   const unitId = await newUnit(DEV_COPROPERTY_A);
+  await unlinkResidentFixture(DEV_USER_ZETA);
   const [person] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
     tx
       .insert(persons)
