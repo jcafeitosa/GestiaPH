@@ -79,7 +79,9 @@ describe.skipIf(!enabled)("app_enter_tenant_scope (B' slice)", () => {
 
     // RF-114 (#386): platform client accounts backing copropeties of this suite. The ACTIVE coproperty gets
     // an active account (no effect); a second coproperty gets a suspended coproperty-kind account; a third
-    // sits under a second management company whose account is closing.
+    // sits under a second management company whose account is closing AND gets an active coproperty-kind
+    // account of its own: the blocked management-company account must still win in the scope refusal and
+    // in the status read the JS paths rely on.
     // A SEPARATE operator user inserts the accounts: granting the tenant user would change what the
     // copropeties RLS shows and would hide the production path (a plain tenant has no L0 grant).
     await db.insert(platformRoleGrants).values({ userId: operatorUserId, role: "platform_operator" });
@@ -102,6 +104,7 @@ describe.skipIf(!enabled)("app_enter_tenant_scope (B' slice)", () => {
         insert into platform_client_account (id, kind, ref_id, status, plan_code, country_code)
         values (${crypto.randomUUID()}, 'coproperty', ${coActive}, 'active', 'pro', 'CO'),
                (${crypto.randomUUID()}, 'coproperty', ${coAccountSuspended}, 'suspended', 'pro', 'CO'),
+               (${crypto.randomUUID()}, 'coproperty', ${coMcClosing}, 'active', 'pro', 'CO'),
                (${crypto.randomUUID()}, 'management_company', ${mcBlocked}, 'closing', 'pro', 'CO')
       `);
     });

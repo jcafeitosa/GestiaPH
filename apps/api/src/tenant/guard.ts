@@ -130,7 +130,7 @@ export async function findDbMembership(userId: string, copropertyId: string) {
   if (!activeCompanies.includes(membership.managementCompanyId)) return null
 
   // RF-114 (#386): a suspended/closing/closed platform client account ends tenant use even with an ACTIVE
-  // link. The production request path refuses this in app_enter_tenant_scope (migration 0147); this check
+  // link. The production request path refuses this in app_enter_tenant_scope (migration 0148); this check
   // covers the JS-set scope paths (active-coproperty switch) through the same status function.
   const accountStatus = await withUserContext(userId, (tx) =>
     platformAccountStatus(tx, copropertyId, membership.managementCompanyId),
@@ -139,7 +139,7 @@ export async function findDbMembership(userId: string, copropertyId: string) {
   return membership;
 }
 
-/** Platform client-account statuses that block tenant use (RF-114, migration 0147). `provisioning` does not. */
+/** Platform client-account statuses that block tenant use (RF-114, migration 0148). `provisioning` does not. */
 export const BLOCKED_ACCOUNT_STATUSES: readonly string[] = ["suspended", "closing", "closed"];
 
 export function isBlockedAccountStatus(status: string | null): boolean {
@@ -148,7 +148,7 @@ export function isBlockedAccountStatus(status: string | null): boolean {
 
 /**
  * Status of the platform client account backing this coproperty or its management company, read through
- * app_platform_account_status (0147): platform_client_account is invisible to gestiaph_app without an L0
+ * app_platform_account_status (0148): platform_client_account is invisible to gestiaph_app without an L0
  * grant, so only the definer function can answer. Null when no account row exists (legacy/demo tenants).
  */
 export async function platformAccountStatus(

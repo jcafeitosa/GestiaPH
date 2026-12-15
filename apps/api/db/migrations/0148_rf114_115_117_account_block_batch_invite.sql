@@ -1,4 +1,4 @@
--- 0147: RF-114 (#386) — a suspended/closing/closed platform client account blocks tenant use.
+-- 0148: RF-114 (#386) — a suspended/closing/closed platform client account blocks tenant use.
 --
 -- app_enter_tenant_scope (0137) derived the tenant identity from the session token but never looked at
 -- platform_client_account, so suspending a client in M59 changed a label in L0 and nothing else: every
@@ -138,11 +138,15 @@ DECLARE
 BEGIN
   PERFORM set_config('app.account_status_coproperty_id', coalesce(p_coproperty_id::text, ''), true);
   PERFORM set_config('app.account_status_management_company_id', coalesce(p_management_company_id::text, ''), true);
+  -- A coproperty can be backed by both kinds of account at once, and app_enter_tenant_scope refuses
+  -- when either is suspended/closing/closed. The status read must agree with that refusal, so a blocked
+  -- account wins over the other kind's status; between two unblocked (or two blocked) rows the
+  -- coproperty-kind account is the one reported.
   SELECT a.status INTO v_status
   FROM public.platform_client_account a
   WHERE (a.kind = 'coproperty' AND a.ref_id = p_coproperty_id)
      OR (a.kind = 'management_company' AND a.ref_id = p_management_company_id)
-  ORDER BY (a.kind = 'coproperty') DESC
+  ORDER BY (a.status IN ('suspended', 'closing', 'closed')) DESC, (a.kind = 'coproperty') DESC
   LIMIT 1;
   PERFORM set_config('app.account_status_coproperty_id', '', true);
   PERFORM set_config('app.account_status_management_company_id', '', true);

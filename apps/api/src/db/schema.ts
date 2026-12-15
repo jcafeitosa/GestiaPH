@@ -905,7 +905,7 @@ export const membershipInvitations = pgTable(
       sql`(${t.status} = 'accepted') = (${t.acceptedBy} IS NOT NULL AND ${t.acceptedAt} IS NOT NULL)`,
     ),
     copropertyIsolation("membership_invitation_tenant_isolation", t.copropertyId),
-    // RF-114 (migration 0147): the offboarding definer app_expire_pending_invitations sets
+    // RF-114 (migration 0148): the offboarding definer app_expire_pending_invitations sets
     // app.offboard_management_company_id and may expire the pending invitations of one management
     // company across its copropeties; without the GUC nobody matches and nothing is admitted.
     pgPolicy("membership_invitation_offboarding_update", {

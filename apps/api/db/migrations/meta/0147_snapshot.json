@@ -1,5 +1,5 @@
 {
-  "id": "341f3746-d73e-4849-9d9e-76a125250139",
+  "id": "f57690d2-b398-4290-9357-9539d1ff6a64",
   "prevId": "3813191c-bb54-49bd-8de5-fc99183f3e45",
   "version": "7",
   "dialect": "postgresql",
@@ -13463,16 +13463,6 @@
           ],
           "using": "\"membership_invitation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"membership_invitation\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        },
-        "membership_invitation_offboarding_update": {
-          "name": "membership_invitation_offboarding_update",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "\"membership_invitation\".\"management_company_id\"::text = nullif(current_setting('app.offboard_management_company_id', true), '')",
-          "withCheck": "\"membership_invitation\".\"management_company_id\"::text = nullif(current_setting('app.offboard_management_company_id', true), '')"
         }
       },
       "checkConstraints": {

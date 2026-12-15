@@ -160,7 +160,7 @@ async function changeStatus(
   });
 }
 
-/** POST /v1/platform/clients/:id/suspend {reason}. platform_operator only. active -> suspended. Blocks tenant use (0147). */
+/** POST /v1/platform/clients/:id/suspend {reason}. platform_operator only. active -> suspended. Blocks tenant use (0148). */
 export function handleSuspendClient(request: Request, id: string): Promise<Response> {
   return changeStatus(request, id, ["active"], "suspended");
 }
@@ -172,7 +172,7 @@ export function handleReactivateClient(request: Request, id: string): Promise<Re
 
 /**
  * POST /v1/platform/clients/:id/begin-closing {reason}. platform_operator only. active|suspended -> closing.
- * Closing starts the offboarding: tenant use is blocked (0147) and pending invitations expire.
+ * Closing starts the offboarding: tenant use is blocked (0148) and pending invitations expire.
  */
 export function handleBeginClosingClient(request: Request, id: string): Promise<Response> {
   return changeStatus(request, id, ["active", "suspended"], "closing");
