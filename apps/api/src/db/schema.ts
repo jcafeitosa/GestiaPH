@@ -5643,3 +5643,33 @@ export const accessCodes = pgTable(
     copropertyIsolation("access_codes_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+
+/**
+ * Preferências pessoais da conta (ADR-055 seção 9.1, fatia 1; issue #962). Pertence ao usuário, não ao condomínio:
+ * por isso não tem coproperty_id (mesmo modelo de vendor_accounts). Self-only: a linha é do próprio auth user.
+ */
+export const userPreferences = pgTable(
+  "user_preferences",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    idioma: text("idioma").notNull().default("es-CO"),
+    atajoEnvio: text("atajo_envio").notNull().default("enter"),
+    sonido: boolean("sonido").notNull().default(true),
+    notificaciones: boolean("notificaciones").notNull().default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("user_preferences_idioma_check", sql`${t.idioma} in ('es-CO', 'pt-BR')`),
+    check("user_preferences_atajo_check", sql`${t.atajoEnvio} in ('enter', 'ctrl-enter')`),
+    pgPolicy("user_preferences_self", {
+      as: "permissive",
+      for: "all",
+      to: "gestiaph_app",
+      using: sql`${t.userId} = ${currentUser}`,
+      withCheck: sql`${t.userId} = ${currentUser}`,
+    }),
+  ],
+).enableRLS();
