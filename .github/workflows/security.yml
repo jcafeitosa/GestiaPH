@@ -269,12 +269,13 @@ jobs:
         with:
           category: upstream-codeql
 
+      # A step cannot take a `container:` key (actionlint: unexpected key), so the workflow failed before any job was
+      # created (issue #929). Semgrep runs in its image through docker run, writing the SARIF into the workspace.
       - name: Semgrep (upstream, SARIF only)
         continue-on-error: true
-        container:
-          image: semgrep/semgrep:latest
         run: |
-          semgrep scan \
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src" -w /src semgrep/semgrep:latest \
+            semgrep scan \
             --config p/typescript \
             --config p/security-audit \
             --config p/secrets \
