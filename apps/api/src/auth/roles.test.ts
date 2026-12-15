@@ -2,7 +2,7 @@
 // The three groups must stay disjoint and together cover every canonical role id.
 import { describe, expect, test } from "bun:test";
 import {
-  COPROPERY_ROLE_IDS,
+  COPROPERTY_ROLE_IDS,
   MANAGEMENT_COMPANY_ROLE_IDS,
   PLATFORM_ROLE_IDS,
   ROLE_SCOPES,
@@ -18,7 +18,7 @@ describe("RF-170: role types separated by scope", () => {
     const all = [
       ...PLATFORM_ROLE_IDS,
       ...MANAGEMENT_COMPANY_ROLE_IDS,
-      ...COPROPERY_ROLE_IDS,
+      ...COPROPERTY_ROLE_IDS,
     ] as RoleId[];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual(Object.values(Role).sort());

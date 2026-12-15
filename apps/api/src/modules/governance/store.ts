@@ -122,6 +122,9 @@ export async function listApprovals(ctx: TenantContext, filter: ListApprovalsFil
   if ((filter.subjectType === undefined) !== (filter.subjectId === undefined)) {
     throw new DomainError("invalid_subject", "subject_type and subject_id are set together");
   }
+  if (filter.subjectType !== undefined && filter.subjectId !== undefined) {
+    assertSubjectRef({ subjectType: filter.subjectType, subjectId: filter.subjectId });
+  }
   return withTenantContext(ctx, async (tx) => {
     const rows = await tx
       .select({ approval, votes: sql<number>`count(${approvalVote.id})::int` })
@@ -130,10 +133,16 @@ export async function listApprovals(ctx: TenantContext, filter: ListApprovalsFil
         approvalVote,
         and(eq(approvalVote.copropertyId, approval.copropertyId), eq(approvalVote.approvalId, approval.id)),
       )
+      // Explicit tenant predicate (like getVerifiedApprovalRecord): the subject filter must never
+      // surface another coproperty's approval even under a broader role than gestiaph_app.
       .where(
         filter.subjectType !== undefined && filter.subjectId !== undefined
-          ? and(eq(approval.subjectType, filter.subjectType), eq(approval.subjectId, filter.subjectId))
-          : undefined,
+          ? and(
+              eq(approval.copropertyId, ctx.copropertyId),
+              eq(approval.subjectType, filter.subjectType),
+              eq(approval.subjectId, filter.subjectId),
+            )
+          : eq(approval.copropertyId, ctx.copropertyId),
       )
       .groupBy(approval.copropertyId, approval.id)
       .orderBy(approval.id);

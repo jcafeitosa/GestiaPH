@@ -2,7 +2,9 @@
 // Handlers and the OpenAPI catalog read role sets from here instead of repeating local allow-lists,
 // so a route's documented roles can no longer drift from the roles its gate actually accepts.
 // The snapshot test (permission-matrix.test.ts) pins every entry: changing access is a deliberate
-// edit to this file plus its snapshot. New modules add their permissions here as they adopt it.
+// edit to this file plus its snapshot. New modules add their permissions here as they adopt it;
+// modules not yet adopted (e.g. signatures, PQRS) still carry local allow-lists and migrate here
+// incrementally — this file is the single source for the permissions listed below.
 import { COUNCIL_SHELL_ROLES, Role, hasAnyRole, type RoleId } from "./roles.ts";
 
 export const PERMISSIONS = {

@@ -202,6 +202,25 @@ describe.skipIf(!DB_TESTS)("RF-174 (#446): approval anchored to its subject obje
     expect(filteredBody.items).toEqual([
       expect.objectContaining({ id: approvalId, status: "approved" }),
     ]);
+
+    // Decided exactly once: a later vote on the closed flow answers 404 (never a second decision).
+    const lateVote = await app.handle(
+      req("POST", `/v1/governance/approvals/${approvalId}/vote`, { vote: "approve" }),
+    );
+    expect(lateVote.status).toBe(404);
+    const afterLate = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx
+        .select({ type: eventStore.type, payload: eventStore.payload })
+        .from(eventStore)
+        .where(eq(eventStore.streamId, `governance:${DEV_COPROPERTY_A}`)),
+    );
+    expect(
+      afterLate.filter(
+        (e) =>
+          e.type === "governance.approval.decided.v1" &&
+          (e.payload as { approval_id?: string }).approval_id === approvalId,
+      ),
+    ).toHaveLength(1);
   });
 
   test("an unanchored approval stays out of every subject filter", async () => {
@@ -238,8 +257,13 @@ describe.skipIf(!DB_TESTS)("RF-174 (#446): approval anchored to its subject obje
     expect(await res.json()).toMatchObject({ error: "forbidden_role" });
   });
 
+  // Same denied set as POST /approvals: the matrix gives both creates to council shell + admin_ph.
   test.each([
     ["residente", DEV_USER_ZETA],
+    ["porteria", DEV_USER_DELTA],
+    ["staff", DEV_USER_THETA],
+    ["supervisor_seguridad", DEV_USER_KAPPA],
+    ["director", DEV_USER_ETA],
     ["revisor_fiscal", DEV_USER_EPSILON],
     ["accountant", DEV_USER_IOTA],
   ])("POST /v1/governance/approval-requests denies %s with 403 forbidden_role", async (_role, user) => {
@@ -259,6 +283,9 @@ describe.skipIf(!DB_TESTS)("RF-174 (#446): approval anchored to its subject obje
     ).rejects.toMatchObject({ code: "invalid_subject" });
     await expect(
       listApprovals(ctx(DEV_USER_GAMMA), { subjectId: "doc-anchored-1" }),
+    ).rejects.toMatchObject({ code: "invalid_subject" });
+    await expect(
+      listApprovals(ctx(DEV_USER_GAMMA), { subjectType: "DocumentAsset", subjectId: "doc-anchored-1" }),
     ).rejects.toMatchObject({ code: "invalid_subject" });
   });
 });

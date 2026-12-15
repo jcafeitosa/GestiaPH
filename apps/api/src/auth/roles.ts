@@ -73,7 +73,7 @@ export const MANAGEMENT_COMPANY_ROLE_IDS: readonly ManagementCompanyRoleId[] = [
   Role.ACCOUNTANT,
 ];
 
-export const COPROPERY_ROLE_IDS: readonly CopropertyRoleId[] = [
+export const COPROPERTY_ROLE_IDS: readonly CopropertyRoleId[] = [
   Role.PRESIDENTE_CONSEJO,
   Role.CONSEJERO,
   Role.TESORERO_CONSEJO,
@@ -117,7 +117,7 @@ export function isManagementCompanyRole(role: string): role is ManagementCompany
 }
 
 export function isCopropertyRole(role: string): role is CopropertyRoleId {
-  return (COPROPERY_ROLE_IDS as readonly string[]).includes(role);
+  return (COPROPERTY_ROLE_IDS as readonly string[]).includes(role);
 }
 
 /** es-CO display labels for user-facing copy (invitation e-mail). Keys are exhaustive. */

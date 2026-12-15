@@ -53,11 +53,11 @@ Envelope de firma implementado em 2026-12-14 em `apps/api/src/modules/signatures
 
 Papéis reais: `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo` (`apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25-30`). `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`) inclui `revisor_fiscal` e `accountant`. Papéis citados no documento de produto que não existem no código: `board_member`, `president_board`.
 
-Leitura real: `GET /v1/governance/approvals` aceita council shell, `admin_ph` e `revisor_fiscal` (`apps/api/src/modules/governance/handlers.ts:13-26`). Voto real: `POST /v1/governance/approvals/:id/vote` só para council shell (`handlers.ts:29-40`).
+Leitura real: `GET /v1/governance/approvals` e `GET /v1/governance/rendicion-status` aceitam council shell, `admin_ph`, `revisor_fiscal` e `accountant`. Criação (`POST /v1/governance/approvals` e `POST /v1/governance/approval-requests`) aceita council shell + `admin_ph`. Voto real: `POST /v1/governance/approvals/:id/vote` só para `presidente_consejo`, `consejero` e `tesorero_consejo` (o `secretario_consejo` lê e redige, nunca vota). Os cinco conjuntos vivem uma única vez na matriz central (`apps/api/src/auth/permission-matrix.ts`, RF-170 #442), consumida pelos handlers, pelo adapter M53 e pelo catálogo OpenAPI.
 
 | Ação | presidente_consejo | consejero | tesorero_consejo | secretario_consejo | admin_ph | revisor_fiscal | legal_external | agente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Criar fluxo | ✔ | ✖ | ✖ | ✔ | ✔ (cria, não firma como consejo) | ✖ | ✖ | ✖ |
+| Criar fluxo | ✔ | ✔ | ✔ | ✔ | ✔ (cria, não firma como consejo) | ✖ | ✖ | ✖ |
 | Votar ou firmar como consejo | ✔ | ✔ | ✔ | ✖ (não firma como consejero, mapa §2.15) | ✖ | ✖ | ✖ | ✖ (RN-12) |
 | Ver envelope e pacote | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ (leitura de evidência) | ✔ (M22, quando ligado) | ✖ |
 | Cancelar envelope | ✔ | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ |
@@ -142,10 +142,10 @@ RLS implementada em `sign_envelope`, `sign_signer` e `sign_evidence` por `coprop
 ## 6. API
 
 Existente:
-- `GET /v1/governance/approvals` (`apps/api/src/app.ts:127`; `handlers.ts:13-26`). Papéis: council shell, `admin_ph`, `revisor_fiscal`.
-- `POST /v1/governance/approvals/:id/vote` (`app.ts:130`; `handlers.ts:29-40`). Papéis: council shell. Hoje não há identidade nem dedupe (ver seção 5).
+- `GET /v1/governance/approvals` (filtro RF-174 `?subject_type=&subject_id=`; par incompleto ou `subject_type` inválido → 422 `invalid_subject`, nunca lista sem filtro). Papéis (matriz central, `auth/permission-matrix.ts`): council shell, `admin_ph`, `revisor_fiscal`, `accountant`.
+- `POST /v1/governance/approvals/:id/vote`. Papéis: `presidente_consejo`, `consejero`, `tesorero_consejo` (o `secretario_consejo` lê e redige, nunca vota).
 - `POST /v1/sign/envelopes` (criar), `POST /v1/sign/envelopes/:id/send`, `POST /v1/sign/envelopes/:id/otp` (emitir OTP do signatário), `POST /v1/sign/envelopes/:id/sign`, `POST /v1/sign/envelopes/:id/decline` e `GET /v1/sign/envelopes/:id/evidence-package` (`apps/api/src/modules/signatures/handlers.ts`; papéis na seção 3). O código OTP nunca vai na resposta: é entregue pela porta `otp-delivery.ts` (stub até D-5).
-- Erro atual de papel: 403 `forbiddenRole`.
+- Erro atual de papel: 403 `forbidden_role`.
 
 Planejada (as rotas `/v1/sign/*` da tabela já existem desde 2026-12-14; o resto segue sem rota):
 
