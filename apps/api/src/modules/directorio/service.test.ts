@@ -310,6 +310,7 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       const current = await getCurrentCoefficients(scopeA);
       expect(current?.version.id).toBe(v1);
       expect(current?.values.length).toBe(2);
+      expect(current?.sum).toBe("100.000000");
     });
 
     test("concurrent drafts get distinct version numbers", async () => {

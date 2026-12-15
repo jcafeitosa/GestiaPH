@@ -639,12 +639,16 @@ jobs:
           echo "::add-mask::$pb"
           echo "MQTT_TEST_PASS_A=$pa" >> "$GITHUB_ENV"
           echo "MQTT_TEST_PASS_B=$pb" >> "$GITHUB_ENV"
+          # RF-176: entrypoint copia a chave do broker (600 no host) para /mosquitto/data como mosquitto:600
+          # antes do broker perder privilégios (keyfile no mosquitto.conf aponta para a cópia).
           docker run -d --name mqtt-ci -p 127.0.0.1:8883:8883 \
             -v "$PWD/infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
             -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
-            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+            --entrypoint sh \
+            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
           # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then

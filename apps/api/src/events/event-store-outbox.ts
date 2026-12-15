@@ -1,12 +1,15 @@
 // Outbox adapter over event_store (ADR-024: one table for store and outbox; ADR-020 §3: the relay
 // reads `published_at IS NULL` ordered by seq, with FOR UPDATE SKIP LOCKED, and sets published_at per row).
 //
-// Production relay (relayPendingTenants, migration 0091_outbox_relay_functions.sql), per pass:
+// Production relay (relayPendingTenants, migrations 0091_outbox_relay_functions.sql and 0145_rf175_relay_login.sql), per pass:
 //   1. listTenantsWithPending: runs as gestiaph_relay (relayDb, RELAY_DATABASE_URL) and calls outbox_list_tenants_with_pending(limit). The function
 //      returns coproperty ids only (no payload), in pending_seq order (first pending tenant first).
-//   2. For each tenant (at most maxPerTenant events, default 100, per pass): TenantScopedOutbox opens withTenantContext(tenant). Fetch reads that tenant's unpublished rows
-//      through the normal tenant policy with FOR UPDATE SKIP LOCKED. Mark calls outbox_mark_published, which refuses
-//      any tenant other than the one in app.coproperty_id.
+//   2. For each tenant (at most maxPerTenant events, default 100, per pass): TenantScopedOutbox opens a transaction on
+//      relayDb as gestiaph_relay (RF-175: the relay's own login, NOBYPASSRLS, no membership in gestiaph_app, so no
+//      SET LOCAL ROLE) with only the tenant GUCs set. Fetch reads that tenant's unpublished rows through the
+//      event_store_relay_select policy (0145) with FOR UPDATE SKIP LOCKED. Mark is a direct UPDATE(published_at)
+//      through event_store_relay_update, like PlatformOutbox.markPublished: the column grant plus the
+//      event_store_immutable trigger still allow exactly one published_at NULL -> NOT NULL transition per row.
 // There is no cross-tenant role, BYPASSRLS, or global credential in the relay path. The only cross-tenant read is the
 // list function, which returns ids.
 //
@@ -18,7 +21,7 @@
 import { and, asc, inArray, isNull, sql } from "drizzle-orm";
 import { relayDb } from "../db/client.ts";
 import { eventStore } from "../db/schema.ts";
-import { type DbTx, type TenantScope, withTenantContext } from "../tenant/rls.ts";
+import { type DbTx, setTenantScope, type TenantScope } from "../tenant/rls.ts";
 import { type HandlerRegistry, type OutboxEvent, type OutboxStore, type RelayOptions, type RelayResult, relayOnce } from "./outbox-relay.ts";
 
 export type RunInTx = <R>(fn: (tx: DbTx) => Promise<R>) => Promise<R>;
@@ -89,15 +92,29 @@ export async function listTenantsWithPending(limit: number): Promise<string[]> {
 }
 
 /**
- * OutboxStore for one tenant. Every call opens withTenantContext for that tenant, so the tenant policy limits fetch
- * and the outbox_mark_published check limits mark (fail closed, as in the database).
+ * Runs `fn` in one transaction on the relay connection (gestiaph_relay) scoped to one tenant by GUC only.
+ * No SET LOCAL ROLE: gestiaph_relay has no membership in gestiaph_app, and the 0145 policies name the relay
+ * login itself. Without the scope the policies match no rows (fail closed, as in the database).
+ */
+function withRelayTenant<T>(copropertyId: string, fn: (tx: DbTx) => Promise<T>): Promise<T> {
+  return relayDb.transaction(async (tx) => {
+    const dbTx = tx as unknown as DbTx;
+    await setTenantScope(dbTx, relayScope(copropertyId));
+    return fn(dbTx);
+  });
+}
+
+/**
+ * OutboxStore for one tenant on the relay login (RF-175, migration 0145). Every call opens a relayDb
+ * transaction with that tenant's GUCs, so the relay policies limit fetch and mark to that tenant
+ * (fail closed, as in the database). The relay login has no INSERT or DELETE privilege on event_store.
  */
 export class TenantScopedOutbox implements OutboxStore {
   constructor(private readonly copropertyId: string) {}
 
   async fetchUnpublished(limit: number): Promise<OutboxEvent[]> {
     if (!Number.isInteger(limit) || limit < 1) throw new Error("fetchUnpublished: limit must be an integer >= 1");
-    return withTenantContext(relayScope(this.copropertyId), (tx) =>
+    return withRelayTenant(this.copropertyId, (tx) =>
       tx
         .select({
           seq: eventStore.seq,
@@ -121,12 +138,13 @@ export class TenantScopedOutbox implements OutboxStore {
 
   async markPublished(seqs: bigint[]): Promise<void> {
     if (seqs.length === 0) return;
-    const list = sql.join(
-      seqs.map((s) => sql`${s.toString()}::bigint`),
-      sql`, `,
-    );
-    await withTenantContext(relayScope(this.copropertyId), (tx) =>
-      tx.execute(sql`select outbox_mark_published(${this.copropertyId}::uuid, array[${list}]::bigint[])`),
+    // Only this tenant's unpublished rows can match (relay policy + GUC), so a foreign seq changes nothing
+    // and a repeated call is a no-op (idempotent). The immutable trigger allows published_at and nothing else.
+    await withRelayTenant(this.copropertyId, (tx) =>
+      tx
+        .update(eventStore)
+        .set({ publishedAt: sql`now()` })
+        .where(and(inArray(eventStore.seq, seqs), isNull(eventStore.publishedAt))),
     );
   }
 }

@@ -539,7 +539,13 @@ export function createApp(
           // During shutdown the instance must report not-ready so load balancers stop routing to it
           // while in-flight requests drain (see shutdown.ts). Fails fast, before touching the pool.
           if (options.isDraining?.()) throw new Error("shutting down");
-          await db.execute(sql`select 1`);
+          // RF-173 P2-1: bound the probe statement server-side (1 s, below the pool's 30 s default) inside
+          // its own transaction, so a slow database frees this connection at the deadline instead of holding
+          // it while orchestrator probes pile up.
+          await db.transaction(async (tx) => {
+            await tx.execute(sql`set local statement_timeout = '1000'`);
+            await tx.execute(sql`select 1`);
+          });
         },
       });
       if (body.status !== "ok") set.status = 503;

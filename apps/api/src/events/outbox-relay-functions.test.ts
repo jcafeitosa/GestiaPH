@@ -7,7 +7,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, relayDb } from "../db/client.ts";
 import { coproperties, eventStore } from "../db/schema.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
-import { type DbTx, enterTenantContext, enterUserContext, RLS_APP_ROLE, withTenantContext } from "../tenant/rls.ts";
+import { type DbTx, enterTenantContext, enterUserContext, RLS_APP_ROLE, setTenantScope, withTenantContext } from "../tenant/rls.ts";
 import { appendEvents } from "./event-store.ts";
 import { listTenantsWithPending, relayPendingTenants, TenantScopedOutbox } from "./event-store-outbox.ts";
 import { HandlerRegistry } from "./outbox-relay.ts";
@@ -223,6 +223,50 @@ describe.skipIf(!enabled)("outbox relay functions (0091, Postgres)", () => {
     expect(floored.length).toBeLessThanOrEqual(1);
   });
 
+  test("relay login fetches and marks only the scoped tenant's events, and cannot insert or delete (migration 0145, RF-175)", async () => {
+    const fresh = await newPendingTenant();
+    const streamA = await appendOne(fresh);
+    const streamB = await appendOne(ctxB);
+    const seqsB = await seqsOf(coB, streamB);
+    const scope = { userId: "outbox-relay", copropertyId: fresh.copropertyId, managementCompanyId: "" };
+
+    // Fetch on the relay login sees this tenant's pending rows only.
+    const fetched = await new TenantScopedOutbox(fresh.copropertyId).fetchUnpublished(10);
+    expect(fetched.length).toBeGreaterThan(0);
+    expect(fetched.every((e) => e.copropertyId === fresh.copropertyId)).toBe(true);
+    expect(fetched.some((e) => e.streamId === streamA)).toBe(true);
+
+    // The same select on the relay connection is tenant-scoped by the GUC: tenant B's stream is invisible.
+    const foreign = await asRelayNoTenant(async (tx) => {
+      await setTenantScope(tx, scope);
+      return tx.execute(sql`select seq from event_store where stream_id = ${streamB}`);
+    });
+    expect(foreign.length).toBe(0);
+
+    // Marking tenant B's seqs from tenant A's relay scope changes nothing.
+    await new TenantScopedOutbox(fresh.copropertyId).markPublished(seqsB);
+    expect(await unpublishedCount(coB, streamB)).toBe(1);
+
+    // The relay login has no INSERT or DELETE privilege on event_store.
+    const insertMsg = await rejectionText(
+      asRelayNoTenant(async (tx) => {
+        await setTenantScope(tx, scope);
+        await tx.execute(sql`
+          insert into event_store (coproperty_id, country_code, stream_id, stream_version, type, payload)
+          values (${fresh.copropertyId}::uuid, 'CO', 'relay-probe', 1, 'coefficient.version.drafted.v1', '{}'::jsonb)
+        `);
+      }),
+    );
+    expect(insertMsg).toContain("permission denied");
+    const deleteMsg = await rejectionText(
+      asRelayNoTenant(async (tx) => {
+        await setTenantScope(tx, scope);
+        await tx.execute(sql`delete from event_store where stream_id = ${streamA}`);
+      }),
+    );
+    expect(deleteMsg).toContain("permission denied");
+  });
+
   test("a tenant's first unpublished event adds the tenant to the pending table", async () => {
     const fresh = await newTenant();
     expect(await pendingCount(fresh.copropertyId)).toBe(0);
@@ -400,18 +444,20 @@ describe.skipIf(!enabled)("outbox relay functions (0091, Postgres)", () => {
     }
   });
 
-  test("gestiaph_relay holds exactly its relay privileges in public: SELECT on the pending table and the platform outbox, column UPDATE on published_at, EXECUTE on the list function, and no role attribute beyond LOGIN", async () => {
+  test("gestiaph_relay holds exactly its relay privileges in public: SELECT on the pending table, the platform outbox and event_store, column UPDATE on published_at, EXECUTE on the list function, and no role attribute beyond LOGIN", async () => {
     const tables = await db.execute<{ table_name: string; privilege_type: string }>(sql`
       select table_name, privilege_type
         from information_schema.role_table_grants
        where grantee = ${RELAY_ROLE} and table_schema = 'public'
        order by table_name, privilege_type`);
     expect(tables).toEqual([
+      { table_name: "event_store", privilege_type: "SELECT" },
       { table_name: "event_store_pending_tenant", privilege_type: "SELECT" },
       { table_name: "platform_outbox_event", privilege_type: "SELECT" },
     ]);
 
-    // 0127 lets the platform relay mark events delivered: UPDATE on published_at only, never the table.
+    // 0127 lets the platform relay mark events delivered and 0145 (RF-175) lets the tenant relay mark
+    // events published: UPDATE on published_at only on both tables, never the whole table.
     // (role_column_grants also mirrors the table-level SELECT per column, so filter to UPDATE.)
     const columns = await db.execute<{ table_name: string; column_name: string; privilege_type: string }>(sql`
       select table_name, column_name, privilege_type
@@ -419,6 +465,7 @@ describe.skipIf(!enabled)("outbox relay functions (0091, Postgres)", () => {
        where grantee = ${RELAY_ROLE} and table_schema = 'public' and privilege_type = 'UPDATE'
        order by table_name, column_name, privilege_type`);
     expect(columns).toEqual([
+      { table_name: "event_store", column_name: "published_at", privilege_type: "UPDATE" },
       { table_name: "platform_outbox_event", column_name: "published_at", privilege_type: "UPDATE" },
     ]);
 
