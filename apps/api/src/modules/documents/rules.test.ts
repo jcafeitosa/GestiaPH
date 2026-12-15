@@ -2,6 +2,7 @@
 // No database: runs everywhere. The DB-backed counterparts live in documents-db.test.ts.
 import { describe, expect, test } from "bun:test";
 import {
+	canApproveCategory,
 	canDo,
 	canEditCategory,
 	canViewAsset,
@@ -168,10 +169,25 @@ describe("M16 §3 actions: approve, publish, archive, log", () => {
 		});
 	}
 
-	// GAP (spec §3 "A em FIN"): handlers.ts approve checks only the role, not the category. A tesorero can approve GOV too.
-	test.todo(
-		"tesorero_consejo approves only FIN: enforced in handlers.ts handleApprove; covered by handler test pending",
-	);
+	// Spec §3 "A em FIN": canApproveCategory is the rule handleApprove enforces (403 forbidden_role outside it).
+	test("tesorero_consejo approves only FIN; presidente_consejo and consejero approve any category", () => {
+		expect(canApproveCategory(["tesorero_consejo"], "FIN")).toBe(true);
+		expect(canApproveCategory(["tesorero_consejo", "consejero"], "GOV")).toBe(true);
+		for (const category of DOCUMENT_CATEGORIES) {
+			if (category !== "FIN")
+				expect(canApproveCategory(["tesorero_consejo"], category)).toBe(false);
+			expect(canApproveCategory(["presidente_consejo"], category)).toBe(true);
+			expect(canApproveCategory(["consejero"], category)).toBe(true);
+		}
+		for (const role of [
+			"admin_ph",
+			"director",
+			"accountant",
+			"secretario_consejo",
+			"revisor_fiscal",
+		])
+			expect(canApproveCategory([role], "FIN")).toBe(false);
+	});
 	for (const category of [...GENERAL, "LEG", "FIN"] as const) {
 		test(`director cannot edit drafts in ${category}`, () => {
 			expect(canEditCategory(["director"], category)).toBe(false);
