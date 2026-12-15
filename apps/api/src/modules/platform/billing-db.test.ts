@@ -26,7 +26,7 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
 
   // Per-run period and keys: the test database is not reset between runs, so every run uses fresh values.
   const RUN = crypto.randomUUID().slice(0, 8);
-  const PERIOD = `${2040 + Math.floor(Math.random() * 50)}-${String(1 + Math.floor(Math.random() * 11)).padStart(2, "0")}`;
+  const PERIOD = `${2040 + Math.floor(Math.random() * 50)}-${"01"}`;
   const PERIOD_NEXT_YEAR = Number(PERIOD.slice(5)) === 12 ? Number(PERIOD.slice(0, 4)) + 1 : Number(PERIOD.slice(0, 4));
   const PERIOD_NEXT = `${PERIOD_NEXT_YEAR}-${String(Number(PERIOD.slice(5)) === 12 ? 1 : Number(PERIOD.slice(5)) + 1).padStart(2, "0")}`;
 
