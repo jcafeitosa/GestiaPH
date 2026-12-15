@@ -1,8 +1,12 @@
 // CCTV camera rules (M65 slice 5a). Pure validation only: no I/O, no database, no LiveKit calls.
 // An RTSP URL can carry credentials. It is sent once to LiveKit ingress and never stored in our database.
+// Destination is validated (RF-179): loopback, private, link-local/cloud-metadata and other
+// non-public literal hosts are refused, so a manager role cannot steer the ingress into SSRF.
 
 export const CAMERA_KINDS = ["rtsp", "rtmp", "whip"] as const;
 export type CameraKind = (typeof CAMERA_KINDS)[number];
+
+import { isInternalHost } from "../security/ssrf-host.ts";
 
 export const MAX_CAMERA_NAME_LENGTH = 80;
 export const MAX_CAMERA_LOCATION_LENGTH = 120;
@@ -25,7 +29,13 @@ export function canManageCameras(roles: readonly string[]): boolean {
   return roles.some((r) => (CAMERA_MANAGER_ROLES as readonly string[]).includes(r));
 }
 
-/** RTSP or RTSPS URL with a host, no whitespace, and a length cap. Credentials are allowed (they go to LiveKit only). */
+/**
+ * RTSP or RTSPS URL with a public host, no whitespace, and a length cap. Credentials are allowed
+ * (they go to LiveKit only and authenticate the camera), but the destination host itself must be
+ * public: private, loopback, link-local/metadata, CGNAT and obfuscated numeric forms are refused
+ * (security/ssrf-host.ts). DNS rebinding of a public name is covered by the egress policy of the
+ * environment, since the ingress — not this process — resolves the camera host.
+ */
 export function isValidRtspUrl(value: string): boolean {
   if (value.length > MAX_RTSP_URL_LENGTH) return false;
   if (/\s/.test(value)) return false;
@@ -35,7 +45,8 @@ export function isValidRtspUrl(value: string): boolean {
   } catch {
     return false;
   }
-  return (parsed.protocol === "rtsp:" || parsed.protocol === "rtsps:") && parsed.hostname.length > 0;
+  if (parsed.protocol !== "rtsp:" && parsed.protocol !== "rtsps:") return false;
+  return parsed.hostname.length > 0 && !isInternalHost(parsed.hostname);
 }
 
 /** Validates the POST /v1/cctv/cameras body. RTSP needs a URL; RTMP and WHIP get their keys from LiveKit, so no URL. */

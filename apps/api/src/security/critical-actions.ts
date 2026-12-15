@@ -697,6 +697,21 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/memberships/invitations/batch-by-unit",
+		module: "M2",
+		action: "membership.invitation.create_batch_by_unit",
+		classification: "critical",
+		risk: "high",
+		signals: ["privilege_change", "membership_change", "bulk"],
+		holdRecommended: true,
+		holdMode: "before",
+		callers: ["M2"],
+		humanOnly: false,
+		reason:
+			"An admin invites every person of whole units at once; each role comes from the person's unit membership, never from the request.",
+	},
+	{
+		method: "POST",
 		path: "/v1/memberships/invitations/accept",
 		module: "M2",
 		action: "membership.invitation.accept",
@@ -859,6 +874,34 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: false,
 		reason:
 			"conditional: never hold incident response; evaluate after effect. Reactivates a suspended tenant and restores access for all its users.",
+	},
+	{
+		method: "POST",
+		path: "/v1/platform/clients/:id/begin-closing",
+		module: "platform",
+		action: "platform.client.begin_closing",
+		classification: "critical",
+		risk: "critical",
+		signals: ["tenant_status_change", "mass_access_cut", "offboarding"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"conditional: never hold incident response; evaluate after effect. Begins the offboarding of a tenant: tenant use is blocked and pending invitations expire.",
+	},
+	{
+		method: "POST",
+		path: "/v1/platform/clients/:id/finish-closing",
+		module: "platform",
+		action: "platform.client.finish_closing",
+		classification: "critical",
+		risk: "critical",
+		signals: ["tenant_status_change", "offboarding"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"conditional: evaluate after effect. Closes a tenant account for good (terminal): no transition leaves closed, and the offboarding already happened at begin-closing.",
 	},
 	{
 		method: "POST",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { INVITABLE_ROLES } from "./tenant.ts";
+import { ACCOUNT_STATUSES } from "./platform-ops.ts";
 
 // Session, memberships and invitations. Shapes mirror apps/api/src/tenant/{routes,invitations}.ts and app.ts (GET /v1/me).
 
@@ -66,6 +67,8 @@ export const membershipSchema = z.object({
   coproperty_id: z.uuid(),
   coproperty_name: z.string().optional(),
   status: z.enum(MEMBERSHIP_STATUS_IDS),
+  /** Platform client-account status (RF-114): suspended/closing/closed block tenant use. Absent when none exists. */
+  account_status: z.enum(ACCOUNT_STATUSES).optional(),
   roles: z.array(z.enum(COPROPERTY_ROLE_IDS)),
 });
 

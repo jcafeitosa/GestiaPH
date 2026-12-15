@@ -8,7 +8,7 @@ import {
   DEV_USER_GAMMA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
-import { resetApprovalFixtures } from "./store.ts";
+import { resetApprovalFixtures } from "./fixture-store.ts";
 
 const app = createApp();
 

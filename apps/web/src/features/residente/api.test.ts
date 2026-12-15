@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { residenteEs } from "@/locales/es-CO/residente.ts";
-import { buildReservationPayload, parseCreatedResidentePqrs, toBogotaIso } from "./api.ts";
+import { buildReservationPayload, parseCreatedResidentePqrs, toBogotaIso, visiblePqrsAnswer } from "./api.ts";
 
 const createdPqrs = {
   pqrs: {
@@ -71,5 +71,19 @@ describe("resident reservation payload builder", () => {
 
   test("toBogotaIso appends seconds and the -05:00 offset", () => {
     expect(toBogotaIso("2026-12-20T18:00")).toBe("2026-12-20T18:00:00-05:00");
+  });
+});
+
+// RF-115 (#387): the resident receives the administration answer on her own case.
+describe("resident PQRS answer visibility", () => {
+  test("shows the final answer once the case is answered", () => {
+    expect(visiblePqrsAnswer({ answer_text: "Ya se radicó la visita del técnico." })).toBe(
+      "Ya se radicó la visita del técnico.",
+    );
+  });
+
+  test("shows nothing while the case has no answer", () => {
+    expect(visiblePqrsAnswer({ answer_text: null })).toBeNull();
+    expect(visiblePqrsAnswer({ answer_text: "   " })).toBeNull();
   });
 });

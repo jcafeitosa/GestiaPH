@@ -22,7 +22,8 @@ describe("RADIUS authorize endpoint guards", () => {
         COPRO,
       );
       expect(response.status).toBe(401);
-      expect(await response.json()).toEqual({ control: { "Auth-Type": "Reject" } });
+      // rlm_rest wire shape (RF-180): flat `control:<attr>` keys with structured values.
+      expect(await response.json()).toEqual({ "control:Auth-Type": { value: ["Reject"] } });
     } finally {
       if (previousSecret === undefined) delete process.env.RADIUS_REST_SECRET;
       else process.env.RADIUS_REST_SECRET = previousSecret;
@@ -40,10 +41,22 @@ describe("RADIUS authorize endpoint guards", () => {
   test("rejects a malformed copropiedad id", async () => {
     const res = await handleRadiusAuthorize(req(good, { username: "a.b.c", password: "x" }), "no-uuid");
     expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ control: { "Auth-Type": "Reject" } });
+    expect(await res.json()).toEqual({ "control:Auth-Type": { value: ["Reject"] } });
   });
 
   test("rejects a body without username or password", async () => {
     expect((await handleRadiusAuthorize(req(good, { username: "a.b.c" }), COPRO)).status).toBe(401);
+  });
+
+  test("accepts the rlm_rest structured JSON body (User-Name/User-Password value lists)", async () => {
+    // A structured body missing the password is refused at the same gate as a plain one missing
+    // it; the positive structured login is covered end-to-end in radius-authorize.test.ts (DB).
+    const structured = {
+      "User-Name": { type: "string", value: ["a.b.c"] },
+      "NAS-Identifier": { type: "string", value: ["mk-piscina"] },
+    };
+    expect((await handleRadiusAuthorize(req(good, structured), COPRO)).status).toBe(401);
+    const structuredNoUser = { "User-Password": { type: "string", value: ["x"] } };
+    expect((await handleRadiusAuthorize(req(good, structuredNoUser), COPRO)).status).toBe(401);
   });
 });

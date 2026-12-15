@@ -1,4 +1,3 @@
-import { findMembership } from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { isDevAuthEnabled, isUuidV4, resolveUserIdFromRequest } from "./auth-dev.ts";
 import {
@@ -9,7 +8,7 @@ import {
   type DbTx,
 } from "./rls.ts";
 import { copropertyManagements, memberships } from "../db/schema.ts";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import type { CopropertyRole, TenantContext } from "./types.ts";
 import { getSessionForRequest } from "../auth/session.ts";
 
@@ -64,6 +63,8 @@ export async function requireTenantContext(
     if (!copropertyRaw) return errorResponse("missingCopropertyHeader");
     if (!isUuidV4(copropertyRaw)) return errorResponse("invalidCopropertyId");
 
+    // Dev store is loaded lazily: production never bundles or reads the E0 fixtures (RF-169, #441).
+    const { findMembership } = await import("./dev-store.ts");
     const membership = findMembership(userOrErr, copropertyRaw);
     if (!membership) return errorResponse("forbiddenCoproperty");
 
@@ -127,7 +128,38 @@ export async function findDbMembership(userId: string, copropertyId: string) {
   // The scope is the link's management company, which equals the claim here: no ACTIVE link to the claim, no scope.
   const activeCompanies = await findActiveManagementCompanies(userId, copropertyId, membership.managementCompanyId);
   if (!activeCompanies.includes(membership.managementCompanyId)) return null
+
+  // RF-114 (#386): a suspended/closing/closed platform client account ends tenant use even with an ACTIVE
+  // link. The production request path refuses this in app_enter_tenant_scope (migration 0148); this check
+  // covers the JS-set scope paths (active-coproperty switch) through the same status function.
+  const accountStatus = await withUserContext(userId, (tx) =>
+    platformAccountStatus(tx, copropertyId, membership.managementCompanyId),
+  );
+  if (isBlockedAccountStatus(accountStatus)) return null;
   return membership;
+}
+
+/** Platform client-account statuses that block tenant use (RF-114, migration 0148). `provisioning` does not. */
+export const BLOCKED_ACCOUNT_STATUSES: readonly string[] = ["suspended", "closing", "closed"];
+
+export function isBlockedAccountStatus(status: string | null): boolean {
+  return status !== null && BLOCKED_ACCOUNT_STATUSES.includes(status);
+}
+
+/**
+ * Status of the platform client account backing this coproperty or its management company, read through
+ * app_platform_account_status (0148): platform_client_account is invisible to gestiaph_app without an L0
+ * grant, so only the definer function can answer. Null when no account row exists (legacy/demo tenants).
+ */
+export async function platformAccountStatus(
+  tx: DbTx,
+  copropertyId: string,
+  managementCompanyId: string,
+): Promise<string | null> {
+  const rows = (await tx.execute(
+    sql`select app_platform_account_status(${copropertyId}, ${managementCompanyId}) as status`,
+  )) as unknown as Array<{ status: string | null }>;
+  return rows[0]?.status ?? null;
 }
 
 /**

@@ -269,7 +269,8 @@ export const wifiPasswordChangeBodySchema = z.object({
 export const guestPasswordSchema = z.object({
   guest: z.object({
     username: z.literal("gest"),
-    password: z.string().length(8),
+    // RF-180 (#452): 12 chars (~59 bits over the 31-char alphabet); was 8 (~39 bits).
+    password: z.string().length(12),
     dateKey: isoDateSchema,
     validUntil: z.string(),
     timeZone: z.string(),

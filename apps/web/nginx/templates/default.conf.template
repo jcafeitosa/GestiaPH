@@ -1,5 +1,6 @@
 server {
-  listen 80;
+  # Unprivileged nginx (UID 101) listens on 8080 (#453); TLS terminates at the ingress, which forwards plain http here.
+  listen 8080;
   server_name _;
   root /usr/share/nginx/html;
   index index.html;
@@ -7,6 +8,9 @@ server {
   # Security headers for the SPA and proxied responses. `always` keeps them on error responses too.
   # CSP matches the built SPA: script-src 'self' covers the external /theme-init.js bootstrap. The only third-party origin is the LiveKit server (ADR-028), injected
   # at container start from LIVEKIT_CSP_CONNECT (ws/wss + http/https of LIVEKIT_URL); empty = none.
+  # HSTS (#453): honoured by browsers once TLS terminates at the edge; the header must also be repeated in every
+  # location that sets its own add_header lines (e.g. /proveedor/ below), or those responses would lose it.
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "DENY" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -16,6 +20,7 @@ server {
   # A location with add_header does not inherit the server-level headers, so they are repeated here.
   location ^~ /proveedor/ {
     access_log off;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;

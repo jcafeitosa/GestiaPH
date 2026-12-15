@@ -17,8 +17,13 @@ const ALLOWED: Record<string, string> = {
   "tenant/owner-write.ts":
     "owner-only root inserts (migration 0084). Runs with the owner role, never with gestiaph_app. Replaced by B' (ADR-036 stage 2).",
   "tenant/cross-tenant-probe.ts": "test harness for the cross-tenant probes. Not on the request path.",
-  "modules/signatures/store.ts":
+  "modules/governance/fixture-store.ts":
+    "resetApprovalFixtures (test and dev only): sets the coproperty scope on the owner connection to seed the dev coproperties and clear the M36 fixtures. Request paths use withTenantContext; the reset is guarded by assertOwnerHelperAllowed and never imported by a request handler.",
+  "modules/signatures/fixture-store.ts":
     "resetSignFixtures (test and dev only): sets the coproperty scope on the owner connection to clear the M36 fixtures. Every request path uses withTenantContext; the reset is never imported by a request handler.",
+  // RF-101 (#373) allowlist review: this entry was missing and the guard was red on main.
+  "edge/pairing-service.ts":
+    "pre-tenant edge pairing (ADR-031, M71): sets only the capability GUCs app.edge_announce_code_hash / app.edge_announce_poll_token_hash that the edge_announce policy admits (migration 0129); never app.coproperty_id or app.user_id. The claim path runs in withTenantContext.",
 };
 
 const SET_CALL = /set_config\s*\(\s*'app\./i;

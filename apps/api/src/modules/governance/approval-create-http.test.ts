@@ -38,7 +38,7 @@ function req(
 
 describe.skipIf(!DB_TESTS)("M36 create approval over HTTP", () => {
   beforeEach(async () => {
-    await import("./store.ts").then(({ resetApprovalFixtures }) =>
+    await import("./fixture-store.ts").then(({ resetApprovalFixtures }) =>
       resetApprovalFixtures(),
     );
   });
@@ -84,7 +84,7 @@ describe.skipIf(!DB_TESTS)("M36 create approval over HTTP", () => {
 
 describe.skipIf(!DB_TESTS)("M36 approval-requests over HTTP (RN-8)", () => {
   beforeEach(async () => {
-    await import("./store.ts").then(({ resetApprovalFixtures }) =>
+    await import("./fixture-store.ts").then(({ resetApprovalFixtures }) =>
       resetApprovalFixtures(),
     );
   });

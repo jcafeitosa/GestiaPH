@@ -1,12 +1,10 @@
 import { and, count, eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { approval, approvalRecord, approvalRequest, approvalVote } from "../../db/schema.ts";
 import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { copropertyCountryCode } from "../../tenant/country.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
-import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
+import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { assertSubjectRef } from "../approvals-signature/consumption.ts";
 import {
@@ -107,8 +105,24 @@ async function appendGovernanceAudit(
   );
 }
 
-/** Approvals of the caller's coproperty. votes_cast is the count of approval_vote rows. */
-export function listApprovals(ctx: TenantContext): Promise<ApprovalRecord[]> {
+export type ListApprovalsFilter = {
+  subjectType?: string;
+  subjectId?: string;
+};
+
+/**
+ * Approvals of the caller's coproperty. votes_cast is the count of approval_vote rows.
+ * RF-174 (#446): `filter.subjectType`/`subjectId` anchor the read to one approved object — both
+ * or neither (a half filter is `invalid_subject`, never a silent unfiltered list), so consumers
+ * (M35, M45, M51, M53) fetch exactly the approvals bound to their act's subject.
+ */
+export async function listApprovals(ctx: TenantContext, filter: ListApprovalsFilter = {}): Promise<ApprovalRecord[]> {
+  if ((filter.subjectType === undefined) !== (filter.subjectId === undefined)) {
+    throw new DomainError("invalid_subject", "subject_type and subject_id are set together");
+  }
+  if (filter.subjectType !== undefined && filter.subjectId !== undefined) {
+    assertSubjectRef({ subjectType: filter.subjectType, subjectId: filter.subjectId });
+  }
   return withTenantContext(ctx, async (tx) => {
     const rows = await tx
       .select({ approval, votes: sql<number>`count(${approvalVote.id})::int` })
@@ -116,6 +130,17 @@ export function listApprovals(ctx: TenantContext): Promise<ApprovalRecord[]> {
       .leftJoin(
         approvalVote,
         and(eq(approvalVote.copropertyId, approval.copropertyId), eq(approvalVote.approvalId, approval.id)),
+      )
+      // Explicit tenant predicate (like getVerifiedApprovalRecord): the subject filter must never
+      // surface another coproperty's approval even under a broader role than gestiaph_app.
+      .where(
+        filter.subjectType !== undefined && filter.subjectId !== undefined
+          ? and(
+              eq(approval.copropertyId, ctx.copropertyId),
+              eq(approval.subjectType, filter.subjectType),
+              eq(approval.subjectId, filter.subjectId),
+            )
+          : eq(approval.copropertyId, ctx.copropertyId),
       )
       .groupBy(approval.copropertyId, approval.id)
       .orderBy(approval.id);
@@ -226,6 +251,7 @@ export async function findApprovalInTx(
 export type VerifiedApprovalLookup = {
   id: string;
   status: string;
+  moduleRef: string;
   subjectType: string | null;
   subjectId: string | null;
 };
@@ -239,6 +265,7 @@ export function getVerifiedApprovalRecord(
       .select({
         id: approval.id,
         status: approval.status,
+        moduleRef: approval.moduleRef,
         subjectType: approval.subjectType,
         subjectId: approval.subjectId,
       })
@@ -334,6 +361,16 @@ export async function castApprovalVote(
           subject_id: row.subjectId,
           votes_cast: votesCast,
         });
+        // RF-174 (#446): the decision event consumers await, anchored to the approved object.
+        await appendGovernanceEvent(tx, ctx, "governance.approval.decided.v1", {
+          approval_id: approvalId,
+          status: newStatus,
+          module_ref: row.moduleRef,
+          decision: newStatus,
+          subject_type: row.subjectType,
+          subject_id: row.subjectId,
+          votes_cast: votesCast,
+        });
         await appendGovernanceAudit(tx, ctx, "approval.completed", `approval:${approvalId}`);
       }
 
@@ -342,6 +379,9 @@ export async function castApprovalVote(
         voter: ctx.userId,
         vote,
         new_status: newStatus,
+        module_ref: row.moduleRef,
+        subject_type: row.subjectType,
+        subject_id: row.subjectId,
       });
       await appendGovernanceAudit(tx, ctx, "approval.voted", `approval:${approvalId}`);
 
@@ -403,68 +443,5 @@ export async function createApprovalRequest(
       order: input.order,
     });
     await appendGovernanceAudit(tx, ctx, "approval_request.created", `approval_request:${input.id}`);
-  });
-}
-
-/** Dev seed: the two fixture approvals with their prior votes cast by synthetic voters. Idempotent. */
-export async function seedApprovalFixtures(tx: DbTx, copropertyId: string): Promise<void> {
-  await enterOwnerTenantScope(tx, copropertyId);
-  await tx
-    .insert(approval)
-    .values([
-      // COP 18,500,000 in minor units (x100): amount_minor stores centavos since #294 (#297).
-      { id: "appr-001", copropertyId, title: "Pago vigilancia Noviembre 2025", amountMinor: 1_850_000_000, quorum: "double", votesRequired: 2, moduleRef: "M36", mode: "DUAL", signatureOrder: "sequential" },
-      { id: "appr-002", copropertyId, title: "Aprobación rendición Q3 2025", amountMinor: null, quorum: "plenary", votesRequired: 5, moduleRef: "M32", mode: "BOARD_ALL", signatureOrder: "parallel" },
-    ])
-    .onConflictDoNothing();
-  await tx
-    .insert(approvalVote)
-    .values([
-      { copropertyId, approvalId: "appr-001", voterUserId: "seed-voter-1", vote: "approve" },
-      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-1", vote: "approve" },
-      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-2", vote: "approve" },
-      { copropertyId, approvalId: "appr-002", voterUserId: "seed-voter-3", vote: "approve" },
-    ])
-    .onConflictDoNothing();
-  await tx
-    .insert(approvalRequest)
-    .values({
-      id: "ar-seed-001",
-      copropertyId,
-      ownerPersonId: "seed-owner-1",
-      subjectType: "payment_intent",
-      subjectId: "pay-seed-1",
-      mode: "DUAL",
-      signatureOrder: "sequential",
-      reason: "Excepción de agente para pago recurrente",
-      status: "pending",
-    })
-    .onConflictDoNothing();
-}
-
-/** Dev and test only: runs on the owner connection (approval_vote has no DELETE grant for the app role). */
-export async function resetApprovalFixtures(): Promise<void> {
-  // The dev tenant store is in memory, but the governance events read the coproperty country from Postgres, so the
-  // DB suites need the two dev coproperties as real rows. Idempotent, owner connection, tests/dev only.
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.management_company_id', ${DEV_MANAGEMENT_COMPANY_ID}, true)`);
-    await tx.execute(
-      sql`insert into management_companies (id, legal_name) values (${DEV_MANAGEMENT_COMPANY_ID}::uuid, 'GestiaPH dev') on conflict (id) do nothing`,
-    );
-    for (const co of [DEV_COPROPERTY_A, DEV_COPROPERTY_B]) {
-      await tx.execute(sql`select set_config('app.coproperty_id', ${co}, true)`);
-      await tx.execute(
-        sql`insert into coproperties (id, management_company_id, display_name, country_code)
-            values (${co}::uuid, ${DEV_MANAGEMENT_COMPANY_ID}::uuid, ${`Dev ${co.slice(0, 1).toUpperCase()}`}, 'CO')
-            on conflict (id) do nothing`,
-      );
-    }
-    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    await tx.delete(approvalRecord).where(eq(approvalRecord.copropertyId, DEV_COPROPERTY_A));
-    await tx.execute(sql`delete from approval_consumption where coproperty_id = ${DEV_COPROPERTY_A}::uuid`);
-    await tx.delete(approvalVote).where(eq(approvalVote.copropertyId, DEV_COPROPERTY_A));
-    await tx.delete(approval).where(eq(approval.copropertyId, DEV_COPROPERTY_A));
-    await tx.delete(approvalRequest).where(eq(approvalRequest.copropertyId, DEV_COPROPERTY_A));
-    await seedApprovalFixtures(tx, DEV_COPROPERTY_A);
   });
 }

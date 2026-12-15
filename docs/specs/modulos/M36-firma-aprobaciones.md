@@ -53,11 +53,11 @@ Envelope de firma implementado em 2026-12-14 em `apps/api/src/modules/signatures
 
 Papéis reais: `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo` (`apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25-30`). `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`) inclui `revisor_fiscal` e `accountant`. Papéis citados no documento de produto que não existem no código: `board_member`, `president_board`.
 
-Leitura real: `GET /v1/governance/approvals` aceita council shell, `admin_ph` e `revisor_fiscal` (`apps/api/src/modules/governance/handlers.ts:13-26`). Voto real: `POST /v1/governance/approvals/:id/vote` só para council shell (`handlers.ts:29-40`).
+Leitura real: `GET /v1/governance/approvals` e `GET /v1/governance/rendicion-status` aceitam council shell, `admin_ph`, `revisor_fiscal` e `accountant`. Criação (`POST /v1/governance/approvals` e `POST /v1/governance/approval-requests`) aceita council shell + `admin_ph`. Voto real: `POST /v1/governance/approvals/:id/vote` só para `presidente_consejo`, `consejero` e `tesorero_consejo` (o `secretario_consejo` lê e redige, nunca vota). Os cinco conjuntos vivem uma única vez na matriz central (`apps/api/src/auth/permission-matrix.ts`, RF-170 #442), consumida pelos handlers, pelo adapter M53 e pelo catálogo OpenAPI.
 
 | Ação | presidente_consejo | consejero | tesorero_consejo | secretario_consejo | admin_ph | revisor_fiscal | legal_external | agente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Criar fluxo | ✔ | ✖ | ✖ | ✔ | ✔ (cria, não firma como consejo) | ✖ | ✖ | ✖ |
+| Criar fluxo | ✔ | ✔ | ✔ | ✔ | ✔ (cria, não firma como consejo) | ✖ | ✖ | ✖ |
 | Votar ou firmar como consejo | ✔ | ✔ | ✔ | ✖ (não firma como consejero, mapa §2.15) | ✖ | ✖ | ✖ | ✖ (RN-12) |
 | Ver envelope e pacote | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ (leitura de evidência) | ✔ (M22, quando ligado) | ✖ |
 | Cancelar envelope | ✔ | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ |
@@ -142,10 +142,10 @@ RLS implementada em `sign_envelope`, `sign_signer` e `sign_evidence` por `coprop
 ## 6. API
 
 Existente:
-- `GET /v1/governance/approvals` (`apps/api/src/app.ts:127`; `handlers.ts:13-26`). Papéis: council shell, `admin_ph`, `revisor_fiscal`.
-- `POST /v1/governance/approvals/:id/vote` (`app.ts:130`; `handlers.ts:29-40`). Papéis: council shell. Hoje não há identidade nem dedupe (ver seção 5).
+- `GET /v1/governance/approvals` (filtro RF-174 `?subject_type=&subject_id=`; par incompleto ou `subject_type` inválido → 422 `invalid_subject`, nunca lista sem filtro). Papéis (matriz central, `auth/permission-matrix.ts`): council shell, `admin_ph`, `revisor_fiscal`, `accountant`.
+- `POST /v1/governance/approvals/:id/vote`. Papéis: `presidente_consejo`, `consejero`, `tesorero_consejo` (o `secretario_consejo` lê e redige, nunca vota).
 - `POST /v1/sign/envelopes` (criar), `POST /v1/sign/envelopes/:id/send`, `POST /v1/sign/envelopes/:id/otp` (emitir OTP do signatário), `POST /v1/sign/envelopes/:id/sign`, `POST /v1/sign/envelopes/:id/decline` e `GET /v1/sign/envelopes/:id/evidence-package` (`apps/api/src/modules/signatures/handlers.ts`; papéis na seção 3). O código OTP nunca vai na resposta: é entregue pela porta `otp-delivery.ts` (stub até D-5).
-- Erro atual de papel: 403 `forbiddenRole`.
+- Erro atual de papel: 403 `forbidden_role`.
 
 Planejada (as rotas `/v1/sign/*` da tabela já existem desde 2026-12-14; o resto segue sem rota):
 
@@ -165,8 +165,9 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
-| `governance.approval.voted.v1` | M36 | M36 (fluxo), M37 (uso) | `approval_id`, `voter`, `vote`, `new_status`; nome anterior `approval.voted` (inválido no padrão de 3 segmentos do event store) | outbox |
+| `governance.approval.voted.v1` | M36 | M36 (fluxo), M37 (uso) | `approval_id`, `voter`, `vote`, `new_status`, `module_ref`, `subject_type`, `subject_id`; nome anterior `approval.voted` (inválido no padrão de 3 segmentos do event store) | outbox |
 | `governance.approval.completed.v1` | M36 | M32, M45, M51, M39, M53 | `approval_flow_id`, `module_ref`, `decision` (approved ou rejected; sem nomes de votantes); nome anterior `approval.completed` | outbox |
+| `governance.approval.decided.v1` | M36 | M35, M45, M51, M53 | `approval_id`, `module_ref`, `decision`, `subject_type`, `subject_id` — a decisão ancorada no objeto aprovado (RF-174 #446), emitida na mesma transação do fechamento | outbox |
 | `sign.envelope.created` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
 | `sign.envelope.completed` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
 | `sign.envelope.declined` | M36 | M36 (fluxo), M37 | `sign_envelope_id`, `reason` (sem PII) | outbox |
@@ -192,9 +193,10 @@ Implementado (2026-12-14, sufixo `.v1` exigido pelo event store): `sign.envelope
 ## 9. Estado real no repo
 
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES`.
-- `apps/api/src/modules/governance/handlers.ts`: lista de aprovações, criação, criação de `approval_request` e voto (só council shell vota; `admin_ph` e `revisor_fiscal` leem).
+- `apps/api/src/modules/governance/handlers.ts`: lista de aprovações (filtro `?subject_type=&subject_id=`, RF-174 #446), criação, criação de `approval_request` e voto — gates pela matriz central (RF-170 #442): quem vota é presidente/consejero/tesorero; leitura inclui council shell, `admin_ph`, `revisor_fiscal` e `accountant`.
 - `apps/api/src/app.ts`: `GET /v1/governance/approvals`, `POST /v1/governance/approvals`, `POST /v1/governance/approval-requests`, `POST /v1/governance/approvals/:id/vote`, `GET /v1/governance/rendicion-status`.
-- `apps/api/src/modules/governance/store.ts`: `ApprovalRecord`, `listApprovals`, `createApproval`, `castApprovalVote`, `createApprovalRequest`, `countPendingApprovals` (Postgres). Desde o #543/#544/#545: `insertApprovalFlow` (insert transacional reutilizável por consumidores entre módulos), `hasApprovedRendicionApproval` (porta M32: só há rendición completada com fluxo M32 aprovado no tenant; o handler responde 409 `signature_not_completed` sem ele e 200 `completada` com ele), `getVerifiedApprovalRecord` (leitura tenant-scoped do registro que o M45 exige acima do threshold) e `findApprovalInTx`; o voto do proponente de um fluxo M53 é recusado no `castApprovalVote` (membro vinculado, RN-12) e o evento `governance.approval.completed.v1` carrega `module_ref`/`decision` além de `approval_id`/`status`.
+- `apps/api/src/auth/roles.ts` + `apps/api/src/auth/permission-matrix.ts` (RF-170 #442): tipos de papel separados por escopo (`PlatformRoleId`, `ManagementCompanyRoleId`, `CopropertyRoleId`, `ROLE_SCOPES`) e a matriz central `PERMISSION_MATRIX` — fonte única dos conjuntos de papéis das rotas de governança, consumida pelos handlers, pelo adapter M53 e pelo catálogo OpenAPI; snapshot em `permission-matrix.test.ts`.
+- `apps/api/src/modules/governance/store.ts`: `ApprovalRecord`, `listApprovals` (com filtro por objeto `subjectType`/`subjectId`, RF-174 #446; par incompleto é `invalid_subject`), `createApproval`, `castApprovalVote`, `createApprovalRequest`, `countPendingApprovals` (Postgres). Desde o #543/#544/#545: `insertApprovalFlow` (insert transacional reutilizável por consumidores entre módulos), `hasApprovedRendicionApproval` (porta M32: só há rendición completada com fluxo M32 aprovado no tenant; o handler responde 409 `signature_not_completed` sem ele e 200 `completada` com ele), `getVerifiedApprovalRecord` (leitura tenant-scoped do registro que o M45 exige acima do threshold) e `findApprovalInTx`; o voto do proponente de um fluxo M53 é recusado no `castApprovalVote` (membro vinculado, RN-12) e o evento `governance.approval.completed.v1` carrega `module_ref`/`decision` além de `approval_id`/`status`.
 - `apps/api/src/modules/fraud/council-adapter.ts` (#545): adapter M36 real da porta M53 — abre o voto `BOARD_MAJORITY`/`module_ref M53` (subject `fraud_hold/<hold id>`, maioria dos elegíveis excluindo o proponente) na transação da avaliação, grava `notification_request` (dedupe `fraud.alert.opened.v1:<hold id>`, `source_event_id` = evento do alerta) e um `delivery_attempt` in-app por membro do consejo; sem elegíveis, não abre nada (fail-closed). O `module_ref` M53 exige a migration `0139_m36_m53_approval_module_ref.sql` (só o CHECK; regra C sem policy nova).
 - `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary`: widget `pending_approvals_m36`.
 - `packages/contracts/src/governance.ts`: `approvalRecordSchema` (com `mode`, `order`, sujeito), schemas de corpo de criação, voto e `approval_request`.

@@ -132,13 +132,13 @@ export async function handleLiveKitWebhook(
   config: LiveKitConfig | null,
   persist: typeof persistWebhookEvent = persistWebhookEvent,
 ): Promise<Response> {
-  if (!config) return Response.json({ error: "livekit_not_configured" }, { status: 503 });
+  if (!config) return Response.json({ error: "livekit_not_configured", message: "El servicio de video no está configurado." }, { status: 503 });
   const body = await request.text();
   let verified: VerifiedWebhook | null;
   try {
     verified = await verifyWebhook(config, body, request.headers.get("authorization") ?? undefined);
   } catch {
-    return Response.json({ error: "invalid_signature" }, { status: 401 });
+    return Response.json({ error: "invalid_signature", message: "La firma de la solicitud no es válida." }, { status: 401 });
   }
   if (!verified) return new Response(null, { status: 204 });
   try {
@@ -147,6 +147,6 @@ export async function handleLiveKitWebhook(
     return Response.json({ accepted: true, event: verified.event, result }, { status: 202 });
   } catch (error) {
     logError("livekit_webhook_persist_failed", { event: verified.event }, error);
-    return Response.json({ error: "persist_failed" }, { status: 500 });
+    return Response.json({ error: "persist_failed", message: "No pudimos registrar el evento. Intenta de nuevo." }, { status: 500 });
   }
 }

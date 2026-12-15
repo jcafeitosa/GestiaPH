@@ -132,8 +132,10 @@ Nota: nomes de coluna são planejados. `coproperty_id` é o tenant de L2; L1 usa
 ## 6. API
 
 Existente:
-- `GET /v1/finance/month-close?period=YYYY-MM` (`apps/api/src/app.ts:136-138`; `apps/api/src/modules/finance/handlers.ts`). Sem snapshot: devolve `bank_reconciled`, `wompi_matched` e `ledger_closed` como `false` (`handlers.ts:31-48`). Com snapshot: devolve a fixture (`handlers.ts:32-39`). Contrato: `packages/contracts/src/finance.ts:3-9` (`monthCloseSchema`).
-- Erro atual: 403 `forbiddenRole` (`errorResponse`, `handlers.ts:24`).
+- `GET /v1/finance/month-close?period=YYYY-MM` (`apps/api/src/app.ts:606-607`; `apps/api/src/modules/finance/handlers.ts:19-54`). Responde o checklist real do período (200, #402): `wompi_matched` pelos `payment_intents` persistidos; `bank_reconciled`/`ledger_closed` ficam `false` até essas fontes existirem. Contrato: `packages/contracts/src/finance.ts:8-25` (`monthCloseSchema`).
+- Erro atual: 403 `forbiddenRole` (`errorResponse`, `handlers.ts:32`).
+
+**Dono único da rota (RF-121, reconciliação 2026-12-14):** `GET` e `POST /v1/finance/month-close` são do **M35** (contrato `monthCloseSchema` + handler em `finance/`). O M13 fornece o `ledger_closed` (o fechamento contábil dele é `POST /v1/accounting/periods/:id/close`, §6 do M13) e M45, M8 e M9 apenas leem ou fornecem pagamentos — nenhum deles define esta rota.
 
 Planejada (sem rota implementada):
 

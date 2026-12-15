@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-// One error body for every route: { error: "<snake_case_code>", message: "<es-CO text>" }, see
-// packages/contracts/src/errors.ts. This scan reads the non-test sources under apps/api/src and fails on the
-// two legacy shapes that must not come back: camelCase codes (`error: "forbiddenRole"`) and the message key of
-// the old OpenBot/MCP tool body (`message_es_co`). Response bodies are checked at runtime by the route suites.
+// One error body for every route (RF-168, #440): { error: "<snake_case_code>", message: "<es-CO text>" }, see
+// packages/contracts/src/errors.ts for the formal delimitation (canonical body plus the allowed extras:
+// request_id on 500/MCP bodies, domain fields after error+message). This scan reads the non-test sources
+// under apps/api/src and fails on the legacy shapes that must not come back: camelCase codes
+// (`error: "forbiddenRole"`), the message key of the old OpenBot/MCP tool body (`message_es_co`), and error
+// literals without a `message` key. Response bodies are also checked at runtime by the route suites.
 
 const SRC = resolve(import.meta.dir, "..");
 const CAMEL_CASE_ERROR_CODE = /\berror:\s*["'][a-z]+[A-Z][A-Za-z0-9]*["']/;
@@ -41,5 +43,20 @@ describe("error body format: static scan of non-test sources", () => {
 
   test("no legacy message_es_co key: tool and MCP errors use { error, message }", () => {
     expect(offendersOf(LEGACY_MESSAGE_KEY, files)).toEqual([]);
+  });
+
+  test("every literal error body carries a message key: { error, message, ... }", () => {
+    const offenders: string[] = [];
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      for (const match of text.matchAll(/Response\.json\(\{\s*error:[^}]*?\}/gs)) {
+        const block = match[0];
+        // `message:` key or `message` shorthand after `{` or `,`; a bare `err.message` value does not count.
+        if (/(?:[{,]\s*)message\s*[:,}]/.test(block)) continue;
+        const line = text.slice(0, match.index).split("\n").length;
+        offenders.push(`${relative(SRC, file)}:${line}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

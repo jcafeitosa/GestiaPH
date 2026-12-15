@@ -19,6 +19,9 @@ export const DEV_USER_KAPPA = "00000000-0000-4000-8000-00000000000a";
 // M36 envelope: second council signer (secretario_consejo) so the sequential turn and multi-signer flow have two
 // distinct people in coproperty A.
 export const DEV_USER_LAMBDA = "00000000-0000-4000-8000-00000000000b";
+// RF-115 (#387): second own-scope PQRS reader (copropietario) so the resident cycle can prove one
+// resident never reads another resident's case.
+export const DEV_USER_MU = "00000000-0000-4000-8000-00000000000c";
 
 const memberships: MembershipRecord[] = [
   {
@@ -87,6 +90,12 @@ const memberships: MembershipRecord[] = [
     managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
     copropertyId: DEV_COPROPERTY_A,
     roles: ["secretario_consejo"],
+  },
+  {
+    userId: DEV_USER_MU,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["copropietario"],
   },
 ];
 

@@ -1,4 +1,6 @@
-# LiveKit server config for local development (ADR-028). Keys come from LIVEKIT_KEYS in compose (env, never this file).
+# LiveKit server config for local development (ADR-028). The compose entrypoint appends the `keys:` map from the
+# LIVEKIT_*_API_KEY/SECRET env pairs (never this file): one pair per service (#453) — API, egress, ingress and SIP
+# each authenticate with their own pair.
 # Production: TLS in front (wss), a fixed region, TURN with TLS, and recording storage configured separately (M65 §3).
 port: 7880
 rtc:
@@ -9,8 +11,8 @@ rtc:
 logging:
   level: info
   json: true
-# Webhooks (M65 §5): signed with the API key below, which must be the key name of LIVEKIT_API_KEY (the secret comes from
-# LIVEKIT_KEYS, never from this file). livekit-server does not expand env vars in its config file, so the compose
+# Webhooks (M65 §5): signed with the API key below, which must be the key name of LIVEKIT_API_KEY (its secret comes
+# from the appended `keys:` map, never from this file). livekit-server does not expand env vars in its config file, so the compose
 # entrypoint renders __LIVEKIT_API_KEY__ from the environment into /tmp/livekit.yaml at startup (#617). The API
 # verifies signature and body hash, validates the tenant from the room name we issued, and stores the event as the
 # system actor system:livekit-webhook. In production use the internal API URL.

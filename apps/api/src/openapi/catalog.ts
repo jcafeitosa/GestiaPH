@@ -26,7 +26,7 @@ import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLE
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
 import { OBLIGATION_READ_ROLES } from "../modules/operations/obligation-rules.ts";
-import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
+import { activeCopropertyBodySchema, acceptInvitationBodySchema, batchByUnitInvitationsBodySchema, batchByUnitInvitationsResponseSchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
   invitationAcceptedSchema,
@@ -59,7 +59,8 @@ import {
   visitRegisterResponseSchema,
 } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
-import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalCreateRequestSchema, approvalRequestCreateResponseSchema, approvalRequestCreateRequestSchema, evidencePackageResponseSchema, signEnvelopeCreateRequestSchema, signEnvelopeCreateResponseSchema, signEnvelopeDeclineRequestSchema, signEnvelopeResponseSchema, signEnvelopeSignRequestSchema, signOtpIssueResponseSchema } from "@gestiaph/contracts/governance";
+import { approvalsListSchema, approvalListQuerySchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalCreateRequestSchema, approvalRequestCreateResponseSchema, approvalRequestCreateRequestSchema, evidencePackageResponseSchema, signEnvelopeCreateRequestSchema, signEnvelopeCreateResponseSchema, signEnvelopeDeclineRequestSchema, signEnvelopeResponseSchema, signEnvelopeSignRequestSchema, signOtpIssueResponseSchema } from "@gestiaph/contracts/governance";
+import { PERMISSIONS, rolesForPermission } from "../auth/permission-matrix.ts";
 import { SIGN_MANAGE_ROLES, SIGN_READ_ROLES, SIGN_SIGNER_ROLES } from "../modules/signatures/handlers.ts";
 import {
   commonAreasListSchema,
@@ -326,6 +327,8 @@ import {
   adminAcceptanceAcceptedSchema,
   adminAcceptanceBodySchema,
   onboardingChecklistItemSchema,
+  onboardingRunCancelBodySchema,
+  onboardingRunCancelledSchema,
   onboardingRunDetailSchema,
   onboardingRunReadySchema,
   onboardingRunStartBodySchema,
@@ -426,16 +429,14 @@ import { aiAskBodySchema, aiAskResponseSchema, aiUsageResponseSchema } from "@ge
 /** Roles that may read the PQRS list and detail. */
 const PQRS_READ_ROLES = [Role.ADMIN_PH, Role.STAFF, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO] as const;
 
-/** Council members who vote on approvals (the secretario drafts and convenes, it does not vote). */
-const COUNCIL_VOTING_ROLES = [Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO] as const;
-
-/** Readers of approvals and rendicion status. */
-const APPROVAL_READ_ROLES = [
-  ...COUNCIL_SHELL_ROLES,
-  Role.ADMIN_PH,
-  Role.REVISOR_FISCAL,
-  Role.ACCOUNTANT,
-] as const;
+/** Governance role sets come from the central permission matrix (RF-170 #442), the same source the handlers enforce. */
+const COUNCIL_VOTING_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_VOTE);
+const APPROVAL_READ_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_READ);
+const APPROVAL_CREATE_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_CREATE);
+const APPROVAL_REQUEST_CREATE_ROLES = rolesForPermission(
+  PERMISSIONS.GOVERNANCE_APPROVAL_REQUESTS_CREATE,
+);
+const RENDICION_READ_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_RENDICION_READ);
 
 /** Roles that can obtain a LiveKit grant in at least one room kind (see livekit/rooms.ts GRANTS). */
 const CALL_TOKEN_ROLES = [
@@ -761,6 +762,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: invitationCreatedSchema,
     successStatus: 201,
   },
+  "POST /v1/memberships/invitations/batch-by-unit": {
+    access: "tenant",
+    tag: "tenant",
+    summary: "Invite the people of whole units in one batch (role from each unit membership)",
+    roles: [Role.ADMIN_PH],
+    body: batchByUnitInvitationsBodySchema,
+    response: batchByUnitInvitationsResponseSchema,
+  },
   "POST /v1/memberships/invitations/accept": {
     access: "session",
     tag: "tenant",
@@ -789,13 +798,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "List governance approvals",
     roles: APPROVAL_READ_ROLES,
+    query: approvalListQuerySchema,
     response: approvalsListSchema,
   },
   "POST /v1/governance/approvals": {
     access: "tenant",
     tag: "governance",
     summary: "Create a governance approval",
-    roles: APPROVAL_READ_ROLES,
+    roles: APPROVAL_CREATE_ROLES,
     body: approvalCreateRequestSchema,
     response: approvalCreateResponseSchema,
     successStatus: 201,
@@ -812,7 +822,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "governance",
     summary: "Create a governance approval request",
-    roles: COUNCIL_VOTING_ROLES,
+    roles: APPROVAL_REQUEST_CREATE_ROLES,
     body: approvalRequestCreateRequestSchema,
     response: approvalRequestCreateResponseSchema,
     successStatus: 201,
@@ -821,7 +831,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "governance",
     summary: "Read the rendicion de cuentas status",
-    roles: APPROVAL_READ_ROLES,
+    roles: RENDICION_READ_ROLES,
     response: rendicionStatusSchema,
   },
 
@@ -2733,6 +2743,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: clientStatusBodySchema,
     response: clientStatusResponseSchema,
   },
+  "POST /v1/platform/clients/:id/begin-closing": {
+    access: "platform",
+    tag: "platform-clients",
+    summary: "Begin closing a platform client (offboarding: blocks tenant use, expires pending invitations)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: clientStatusBodySchema,
+    response: clientStatusResponseSchema,
+  },
+  "POST /v1/platform/clients/:id/finish-closing": {
+    access: "platform",
+    tag: "platform-clients",
+    summary: "Finish closing a platform client (terminal closed state)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: clientStatusBodySchema,
+    response: clientStatusResponseSchema,
+  },
 
   // Platform: sales
   "POST /v1/public/pilot-leads": {
@@ -2847,6 +2873,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_OPERATOR],
     noBody: true,
     response: onboardingRunReadySchema,
+  },
+  "POST /v1/platform/onboarding/runs/:id/cancel": {
+    access: "platform",
+    tag: "platform-onboarding",
+    summary: "Cancel a stuck onboarding run (cancelled or failed terminal outcome)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: onboardingRunCancelBodySchema,
+    response: onboardingRunCancelledSchema,
   },
   "POST /v1/onboarding/admin-invitation/accept": {
     access: "session",

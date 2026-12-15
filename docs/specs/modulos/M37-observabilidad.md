@@ -120,20 +120,20 @@ Fixture com PII (estado atual, a remover): `visitor_name` em `apps/api/src/modul
 ## 6. API
 
 Existente:
-- `GET /health` (`apps/api/src/app.ts:60`; `apps/api/src/health.ts:1-9`). Sem autenticação; sem dado de tenant.
-- `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts:124`). Fixture do widget do consejo (M14). Não é endpoint de observabilidade.
+- `GET /health` (`apps/api/src/app.ts:536`; `apps/api/src/health.ts:1-9`). Sem autenticação; sem dado de tenant.
+- `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts:572`). Fixture do widget do consejo (M14). Não é endpoint de observabilidade.
 - Log de boot (`apps/api/src/index.ts:9`). Texto livre; sem `trace_id`.
 
-Não implementado (sem rota):
+Não implementado (sem rota). As rotas abaixo são **API sob `/v1`** (RF-125); os caminhos de shell web da §1 não levam `/v1` — não confundir (ex.: o shell L0 real hoje é `/plataforma/observabilidad`):
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/platform/observability` | `platform_operator` | `window` | métricas agregadas | 403 |
-| GET | `/platform/audit/dashboards` | `platform_operator` | `window` | uso agregado sem conjunto (RN-8) | 403 |
-| GET | `/director/observabilidad` | `director` | `window` | uso da carteira | 403 |
-| GET | `/admin/auditoria-uso` | `admin_ph` | `window`, `cursor` | eventos do conjunto (metadado) | 403 |
-| GET | `/contador/trazabilidad` | `accountant` | `period` | trilha de exportação e conciliação | 403 |
-| GET | `/consejo/actividad` | `COUNCIL_SHELL_ROLES` | `window` | atividade do consejo | 403 |
+| GET | `/v1/platform/observability` | `platform_operator` | `window` | métricas agregadas | 403 |
+| GET | `/v1/platform/audit/dashboards` | `platform_operator` | `window` | uso agregado sem conjunto (RN-8) | 403 |
+| GET | `/v1/director/observabilidad` | `director` | `window` | uso da carteira | 403 |
+| GET | `/v1/admin/auditoria-uso` | `admin_ph` | `window`, `cursor` | eventos do conjunto (metadado) | 403 |
+| GET | `/v1/contador/trazabilidad` | `accountant` | `period` | trilha de exportação e conciliação | 403 |
+| GET | `/v1/consejo/actividad` | `COUNCIL_SHELL_ROLES` | `window` | atividade do consejo | 403 |
 | POST | `/v1/audit/dashboard-events` | cliente (shell) | `shell_id`, `event`, `from_scope`, `to_coproperty_id` | 202 | 422 `invalid_event`; 403 |
 
 Filtro por pessoa exige `user_pseudo_id` (hash); busca por nome não existe (RN-3).

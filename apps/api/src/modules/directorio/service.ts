@@ -437,15 +437,19 @@ export function getCurrentCoefficients(
       .orderBy(desc(coefficientVersions.version))
       .limit(1);
     if (!version) return null;
-    const values = await tx
-      .select({ unitId: coefficientValues.unitId, value: coefficientValues.value })
+    // RF-173 P2-2: one scan of coefficient_value carries both the rows and their sum (window aggregate),
+    // instead of a second query that re-reads the same rows just to sum them. The SQL sum keeps the exact
+    // numeric text (for example "100.000000") that summing the strings in JS would lose.
+    const rows = await tx
+      .select({
+        unitId: coefficientValues.unitId,
+        value: coefficientValues.value,
+        sum: sql<string>`coalesce(sum(${coefficientValues.value}) over (), 0)::text`,
+      })
       .from(coefficientValues)
       .where(eq(coefficientValues.versionId, version.id));
-    const [agg] = await tx
-      .select({ sum: sql<string>`coalesce(sum(${coefficientValues.value}), 0)::text` })
-      .from(coefficientValues)
-      .where(eq(coefficientValues.versionId, version.id));
-    return { version, values, sum: agg?.sum ?? "0" };
+    const values = rows.map((r) => ({ unitId: r.unitId, value: r.value }));
+    return { version, values, sum: rows[0]?.sum ?? "0" };
   });
 }
 

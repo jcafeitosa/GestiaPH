@@ -9,15 +9,21 @@ export const LEAD_STAGES = ["new", "qualified", "proposal", "won", "lost"] as co
 export const LEAD_SOURCES = ["referral", "website", "partner", "event", "other"] as const;
 export const SALES_PLAN_CODES = ["basic", "pro"] as const;
 export const PROPOSAL_STATUSES = ["draft", "sent", "accepted", "rejected"] as const;
-export const ONBOARDING_RUN_STATUSES = ["running", "ready"] as const;
+export const ONBOARDING_RUN_STATUSES = ["running", "ready", "failed", "cancelled"] as const;
+/** Terminal outcomes an operator can close a stuck run with (#408): `cancelled` (abandoned) or `failed` (gave up on errors). */
+export const ONBOARDING_CANCEL_OUTCOMES = ["cancelled", "failed"] as const;
 export const ONBOARDING_STEP_CODES = [
   "account_linked",
   "tenant_created",
   "admin_invited",
   "units_imported",
   "sedes_configured",
+  "payments_configured",
+  "fiscal_configured",
+  "users_invited",
+  "migration_completed",
 ] as const;
-export const ONBOARDING_STEP_STATUSES = ["pending", "running", "done", "failed"] as const;
+export const ONBOARDING_STEP_STATUSES = ["pending", "running", "done", "failed", "cancelled"] as const;
 export const ONBOARDING_CHECKLIST_ITEMS = ["admin_accepted", "units_checked", "sedes_checked", "go_live_reviewed"] as const;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -246,6 +252,24 @@ export const onboardingChecklistItemSchema = z.object({
     item_code: z.enum(ONBOARDING_CHECKLIST_ITEMS),
     done: z.literal(true),
   }),
+});
+
+/**
+ * Body of POST /v1/platform/onboarding/runs/:id/cancel (#408). Optional: absent means `cancelled`.
+ * `failed` closes the run as failed; both leave the account in `provisioning` so a fresh run can start.
+ */
+export const onboardingRunCancelBodySchema = z.object({
+  outcome: z.enum(ONBOARDING_CANCEL_OUTCOMES).optional(),
+});
+
+/** POST /v1/platform/onboarding/runs/:id/cancel. A repeat with the same outcome answers 200 replayed. */
+export const onboardingRunCancelledSchema = z.object({
+  run: z.object({
+    id: z.string().uuid(),
+    account_id: z.string().uuid(),
+    status: z.enum(ONBOARDING_CANCEL_OUTCOMES),
+  }),
+  replayed: z.boolean(),
 });
 
 /** POST /v1/platform/onboarding/runs/:id/ready. No body. Succeeds only when every step and checklist item is complete. */

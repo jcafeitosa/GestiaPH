@@ -13,7 +13,7 @@ prioridade: P2
 Status de evidência: `spec-only`. Nada de M22 está implementado no repo (seção 9).
 Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 e D-3 a D-14 pendentes, D-2 e D-4 resolvidos; ver seção 2).
 Jurisdição: `CO` (Colômbia). Brasil fora do sistema (D-O1); nenhum requisito, termo ou integração brasileira.
-Épica: `E6 ext.` segundo `docs/programa/catalogo-modulos.md:59,109`; a spec anterior dizia `E5 ext.` (D-1).
+Épica: `E6 ext.` segundo `docs/archive/2026-12/programa/catalogo-modulos.md:43,126`; a spec anterior dizia `E5 ext.` (D-1).
 Estado de produto: `accepted` (`docs/product/modulo-gestion-juridica.md:3`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:3,10`).
 
 Esta spec não é parecer jurídico. Toda regra legal, plazo, porcentaje ou franja horária sem fonte citada aparece como `[PENDENTE-ASESOR]` e vira pergunta (seção 12).
@@ -131,8 +131,8 @@ Regras de dado em `jurisdiction_rule` para M22 (todas CO, nenhuma no código):
 | `rule_key` | Valor | `legal_status` | Fonte |
 | --- | --- | --- | --- |
 | `legal.alert.offsets_days` | `[90, 60, 30]` | `producto` | `modulo-gestion-juridica.md:45` |
-| `cobranza.contact.window` | L–V 07:00–19:00; sábado 08:00–15:00; sem domingo nem festivo | `pendente-asesor` | Texto citado em `modulo-dashboard-asesoria-juridica-cobranza.md:186` (Ley 2300 de 2023, art. 3) |
-| `cobranza.contact.max_per_day` | 1 contato por dia | `pendente-asesor` | Mesma fonte (interpretação pendente, Q-4) |
+| `cobranza.contact.window` | definido só no M54 (`collection_contact_rules`); aqui não se redefine (RF-121) | `pendente-asesor` | [M54](../propostas/M54-cobranza-ley-2300.md) RN-2/D-1 (Ley 2300 de 2023, art. 3) |
+| `cobranza.contact.max_per_day` | idem M54 (RN-2) | `pendente-asesor` | Mesma fonte M54 (interpretação pendente, Q-4) |
 | `cobranza.honorario.percent_cap` | [PENDENTE-ASESOR] | `pendente-asesor` | `plantilla…l1-l2.md` (campo em branco) |
 | `legal.judicial.authorization` | [PENDENTE-ASESOR] (órgão: consejo, asamblea ou acta M36) | `pendente-asesor` | `critico-consolidado.md:44` |
 | `legal.retention.years` | [PENDENTE-ASESOR] | `pendente-asesor` | Não há fonte |
@@ -252,8 +252,8 @@ Decisões (D-n):
 
 | ID | Decisão | Dono | Estado |
 | --- | --- | --- | --- |
-| D-1 | Épica do M22: `E6 ext.` (`catalogo-modulos.md:59,109`) ou `E5 ext.` (spec anterior). | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): épica E6 ext., conforme o catálogo principal: o catálogo é a fonte canônica |
-| D-2 | ID M22: `catalogo-modulos.md:59` (gestión jurídica) vence; pasarela (`:271`) → INT-* (Pasarela); "Bitácora operativa" (`debate-cso.md:15`) → M21 (D-O3(4)). | D-O3(4) | `resolvido` |
+| D-1 | Épica do M22: `E6 ext.` (`catalogo-modulos.md:43,126`) ou `E5 ext.` (spec anterior). | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): épica E6 ext., conforme o catálogo principal: o catálogo é a fonte canônica |
+| D-2 | ID M22: `catalogo-modulos.md:43` (gestión jurídica) vence; pasarela (`:247`, INT-PAY) → INT-* (Pasarela); "Bitácora operativa" (`debate-cso.md:15`) → M21 (D-O3(4)). | D-O3(4) | `resolvido` |
 | D-3 | Rotas do centro jurídico: `/centro-juridico` (catálogo) × `/director/centro-juridico` e `/admin/centro-juridico` (produto). | CTO + CPO | `pendente CEO` |
 | D-4 | Estado de G-LEGAL-COBRANZA e de G-LEGAL-MKT entre as tabelas de `critico-consolidado.md`: `abierto` (D-O3(2), sem dossiê datado; regra mais restritiva). | D-O3(2) | `resolvido` |
 | D-5 | Modo de proveedor A/B/C e política de cobro judicial com acta. `[INFERÊNCIA]` (sem fonte citada). | CEO + CCO | `pendente CEO` |
@@ -276,9 +276,9 @@ Objeções do Crítico:
 
 ### Conflitos de fonte (registrados, não resolvidos)
 
-- ID `M22` repetido: "Gestión jurídica" (`catalogo-modulos.md:59`), "Pasarela — checkout y settlement" (`catalogo-modulos.md:252`) e "Bitácora operativa" (`debate-cso.md:15`, wireframe ops M22). Ver D-2.
-- Épica: `E6 ext.` (`catalogo-modulos.md:59,109`) × `E5 ext.` (spec anterior). Ver D-1.
-- Rota: `/centro-juridico` (`catalogo-modulos.md:59`) × `/director/centro-juridico` e `/admin/centro-juridico` (`dashboard…md:7-8`). Ver D-3.
+- ID `M22` repetido: "Gestión jurídica" (`catalogo-modulos.md:43`), "Pasarela — checkout y settlement" (`catalogo-modulos.md:247`, INT-PAY) e "Bitácora operativa" (`debate-cso.md:15`, wireframe ops M22). Ver D-2.
+- Épica: `E6 ext.` (`catalogo-modulos.md:43,126`) × `E5 ext.` (spec anterior). Ver D-1.
+- Rota: `/centro-juridico` (`catalogo-modulos.md:43`) × `/director/centro-juridico` e `/admin/centro-juridico` (`docs/archive/2026-12/product/modulo-dashboard-asesoria-juridica-cobranza.md:7-8`). Ver D-3.
 - Gate G-LEGAL-COBRANZA: `en progreso` (`critico-consolidado.md:44`) × `abierto` (`docs/programa/gates/cluster-juridico-privacidade.md:27`, proposta). Ver D-4.
 - Estados de gates divergentes entre as duas tabelas de `critico-consolidado.md` (ex.: G-LEGAL-MKT, `:27` × `:82`). Ver D-4.
 - Roles: `legal_ops_l1`, `legal_external` e `consejo` não existem em `roles.ts`. Ver D-6.

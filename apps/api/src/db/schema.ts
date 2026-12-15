@@ -475,7 +475,8 @@ export const edgeDevices = pgTable(
   (t) => [
     check("edge_device_status_check", sql`${t.status} in ('pending', 'enrolled', 'disabled')`),
     uniqueIndex("edge_device_coproperty_name_uq").on(t.copropertyId, t.name),
-    uniqueIndex("edge_device_cert_fingerprint_uq").on(t.certFingerprint),
+    // RF-179 (#451): fingerprint uniqueness is scoped per copropiedad, never global.
+    uniqueIndex("edge_device_coproperty_cert_fingerprint_uq").on(t.copropertyId, t.certFingerprint),
     unique("edge_device_id_coproperty_uq").on(t.id, t.copropertyId),
     copropertyIsolation("edge_device_tenant_isolation", t.copropertyId),
   ],
@@ -850,6 +851,14 @@ export const eventStore = pgTable(
       sql`${t.type} ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*\\.[a-z][a-z_]*\\.v[1-9][0-9]*$'`,
     ),
     copropertyIsolation("event_store_tenant_isolation", t.copropertyId),
+    // RF-175 (migration 0145): the tenant outbox relay fetches and marks on its own login (gestiaph_relay,
+    // RELAY_DATABASE_URL), never as gestiaph_app, through the event_store_relay_select /
+    // event_store_relay_update policies with the same GUC tenant predicate as copropertyIsolation. Those
+    // two policies live only in the migration SQL, not here: the queue guard admits only gestiaph_app /
+    // gestiaph_owner in schema.ts pgPolicy declarations, so the Rule C exception for the relay login
+    // follows the platform-relay precedent (migration 0133), whose policies are likewise migration-only.
+    // The column grant UPDATE(published_at) plus the event_store_immutable trigger limit the mark to
+    // exactly one published_at NULL -> NOT NULL transition per row.
   ],
 ).enableRLS();
 
@@ -896,6 +905,16 @@ export const membershipInvitations = pgTable(
       sql`(${t.status} = 'accepted') = (${t.acceptedBy} IS NOT NULL AND ${t.acceptedAt} IS NOT NULL)`,
     ),
     copropertyIsolation("membership_invitation_tenant_isolation", t.copropertyId),
+    // RF-114 (migration 0148): the offboarding definer app_expire_pending_invitations sets
+    // app.offboard_management_company_id and may expire the pending invitations of one management
+    // company across its copropeties; without the GUC nobody matches and nothing is admitted.
+    pgPolicy("membership_invitation_offboarding_update", {
+      as: "permissive",
+      for: "all",
+      to: "gestiaph_app",
+      using: sql`${t.managementCompanyId}::text = nullif(current_setting('app.offboard_management_company_id', true), '')`,
+      withCheck: sql`${t.managementCompanyId}::text = nullif(current_setting('app.offboard_management_company_id', true), '')`,
+    }),
   ],
 ).enableRLS();
 

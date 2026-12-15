@@ -28,4 +28,24 @@ describe("createReadinessBody", () => {
     const result = await runProbe(() => new Promise<void>(() => {}), 20);
     expect(result).toBe("timeout");
   });
+
+  test("a timed-out probe gets its AbortSignal aborted so it can stop holding the connection (RF-173 P2-1)", async () => {
+    let aborted = false;
+    const result = await runProbe(
+      (signal) =>
+        new Promise<void>((_resolve, reject) => {
+          signal.addEventListener(
+            "abort",
+            () => {
+              aborted = true;
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
+        }),
+      20,
+    );
+    expect(result).toBe("timeout");
+    expect(aborted).toBe(true);
+  });
 });

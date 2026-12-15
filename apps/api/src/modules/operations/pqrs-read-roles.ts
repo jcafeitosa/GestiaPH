@@ -9,7 +9,7 @@ import { hasAnyRole, Role } from "../../auth/roles.ts";
  * column yet, so the API cannot tell a resident's own case from a neighbour's, and the subject carries
  * personal data. Owner-scoped reads for residents return once D-4 is decided and the requester link exists.
  */
-const PQRS_READ_ROLES: readonly string[] = [
+export const PQRS_READ_ROLES: readonly string[] = [
   Role.ADMIN_PH,
   Role.STAFF,
   Role.PRESIDENTE_CONSEJO,

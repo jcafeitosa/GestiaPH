@@ -17,6 +17,7 @@ import {
   storeInvitationToken,
   tokenFromFragment,
 } from "../invitation-token.ts";
+import { applyInvitationMetaTags } from "../invitation-meta.ts";
 import { proveedorStrings } from "../strings.ts";
 import { fetchVendorBidInvitation, type VendorBidReceipt } from "../vendor-client.ts";
 
@@ -57,6 +58,10 @@ export default function InvitacionPage() {
   useEffect(() => {
     clearTokenFragment(window);
   }, []);
+
+  // RF-108 (#380): noindex + no-referrer on the document while the invitation is open
+  // (the nginx location sends the same directives as headers; see invitation-meta.ts).
+  useEffect(() => applyInvitationMetaTags(document), []);
 
   // A 404 or 410 will not change on retry, so the query never retries on its own. Without a token nothing is sent.
   const invitation = useQuery({

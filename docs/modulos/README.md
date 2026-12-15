@@ -116,8 +116,8 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M49 | Concesiones y autoservicio | planejado | 3 | P3 | DB | [provisória (D-R1/D-J)](../specs/modulos/M49-concesiones-autoservicio.md) |
 | M50 | Infraestructura, energía y telecom | planejado | 3 | P3 | DB | [provisória (D-R1/D-J)](../specs/modulos/M50-infraestructura-energia-telecom.md) |
 | M51 | Locación de espacios ociosos | planejado | 8 | P2 | DB | [provisória (D-R1/D-J)](../specs/modulos/M51-locacion-espacios-ociosos.md) |
-| M52 | Equipo operativo y administrativo | parcial | 30 | P1 | DB | [provisória, código mergeado](../specs/modulos/M52-equipo-operativo.md) |
-| M53 | Anti-fraude | parcial | 40 | P1 | DB | [provisória, núcleo real](../specs/modulos/M53-anti-fraude.md) |
+| M52 | Equipo operativo y administrativo | parcial | 30 | P1 | DB | [parcial, código mergeado](../specs/modulos/M52-equipo-operativo.md) |
+| M53 | Anti-fraude | parcial | 40 | P1 | DB | [parcial, núcleo real](../specs/modulos/M53-anti-fraude.md) |
 | M54 | Cobranza Ley 2300 | dominio | 15 | P1 | DB | [proposta](../specs/propostas/M54-cobranza-ley-2300.md) |
 | M55 | Pagos y conciliación Bre-B | dominio | 10 | P1 | DB | [proposta](../specs/propostas/M55-bre-b-pagos-conciliacion.md) |
 | M56 | Parqueadero tarifado | planejado | 5 | P2 | DB | [proposta](../specs/propostas/M56-parqueadero-tarifado.md) |
@@ -132,7 +132,7 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M59 | Clientes L0 (contas) | parcial | 65 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M59-administracion-clientes-l0.md) |
 | M60 | Billing SaaS L0 | parcial | 55 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M60-facturacion-saas-l0.md) |
 | M61 | CRM vendas L0 | parcial | 70 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M61-ventas-crm-l0.md) |
-| M62 | Onboarding cliente L0 | parcial | 65 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M62-onboarding-clientes-l0.md) |
+| M62 | Onboarding cliente L0 | parcial | 80 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M62-onboarding-clientes-l0.md) |
 | M63 | Operações L0 | parcial | 60 | P1 | ARQ | [defasada](../specs/modulos/M63-operaciones-plataforma-l0.md) |
 | M64 | Barramento agentes | planejado | 15 | P2 | ARQ | [vigente, bloqueada D-1…D-8](../specs/modulos/M64-barramento-agentes.md) |
 | M65 | LiveKit tempo real | parcial | 60 | P1 | ARQ | [defasada](../specs/modulos/M65-comunicacion-tiempo-real-livekit.md) |

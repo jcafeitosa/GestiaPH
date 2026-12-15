@@ -24,6 +24,9 @@
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // MOVE_PLATE_HMAC_KEY (unset = plates refused with 503; min 32 chars) -> modules/moves/move-rules.ts (plate HMAC, M18)
+// WIFI_GUEST_MASTER_KEY (unset = guest widget 503, guest RADIUS login refused; min 32 chars, validated if set),
+//   WIFI_GUEST_MASTER_KEY_VERSION (1), WIFI_GUEST_MASTER_KEY_PREVIOUS (unset; rotation overlap),
+//   WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION (1; 0 = legacy pre-versioning format) -> modules/wifi/guest-password.ts (M70 §5.2)
 // AI_DECISION_SUPPORT_ENABLED (off; "1" enables, read per call) -> modules/ai/service runDecisionSupport (M19 gate)
 // VENDOR_BID_OPENING_ENABLED (unset: on in development/test, off in production; "1"/"0" explicit) -> app (M43 opening gate)
 // VENDOR_BID_INTEGRITY_JOB_ENABLED (off; "1" starts the daily M43 integrity job) -> worker.ts (the gate host)
@@ -41,6 +44,8 @@
 // - APP_ENV and NODE_ENV must agree. One exception: NODE_ENV=test with APP_ENV=development, because bun test sets
 //   NODE_ENV=test and must not fail under a development .env.
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
+// - In development (never under bun test, i.e. raw NODE_ENV=test), assertServerEnv refuses non-local public
+//   origins (PUBLIC_ORIGIN_VARS): dev mode must never serve real hosts fail-open (#454).
 // - STAFF_PII_KEY and STAFF_PII_INDEX_KEY, when set, must be 32 bytes in standard base64 and differ (checked here, not at use).
 // - The fixed dev keys are used only under NODE_ENV=test or with STAFF_PII_ALLOW_DEV_KEY=1; never with NODE_ENV=production.
 // DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
@@ -49,6 +54,11 @@ import { createHash } from "node:crypto";
 import { createHmac } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	DEFAULT_GUEST_KEY_VERSION,
+	MIN_GUEST_MASTER_KEY_LENGTH,
+	parseGuestKeyVersion,
+} from "./modules/wifi/guest-password.ts";
 
 // Required values are read lazily: importing this module never fails for them, only using a missing value does.
 function required(name: string): string {
@@ -190,6 +200,34 @@ const PUBLIC_ORIGIN_VARS = [
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
 /**
+ * Development boot guard (#454, CTO-seg 18): development disables the production requirements (secrets, https
+ * origins, real mail), so it must never serve real hosts. A staged deploy that copies production origins into a
+ * development .env would run fail-open; refuse to boot unless every set public origin points at a local host.
+ * Test mode (bun test) is exempt: suites pin example.test origins without booting a public server.
+ */
+export function assertLocalOriginsForDevelopment(
+	source: Record<string, string | undefined> = process.env,
+): void {
+	for (const name of PUBLIC_ORIGIN_VARS) {
+		const raw = source[name]?.trim();
+		if (!raw) continue;
+		let url: URL;
+		try {
+			url = new URL(raw);
+		} catch {
+			throw new Error(
+				`${name} must be an absolute URL pointing at a local host in development (got ${name}=${raw})`,
+			);
+		}
+		if (!LOCAL_HOSTNAMES.has(url.hostname)) {
+			throw new Error(
+				`${name} must point to a local host in development (got ${name}=${raw}); development mode refuses non-local origins, use APP_ENV=production with https origins and real secrets for a public host`,
+			);
+		}
+	}
+}
+
+/**
  * Production public URLs must be absolute https origins on a real host. A localhost default left in a production
  * .env would bind cookies and trustedOrigins to the wrong host without any error at boot.
  */
@@ -289,9 +327,37 @@ export function assertDocMasterKeys(
 	}
 }
 
+/**
+ * Wi-Fi guest master keys (RF-180, #452): the guest feature is opt-in (absent key = widget 503 and
+ * RADIUS guest login refused), but a key that IS set must be strong and its version well-formed —
+ * in every environment, at boot, values never echoed. Version 0 is the legacy pre-versioning format.
+ */
+export function assertWifiGuestMasterKeys(
+	source: Record<string, string | undefined> = process.env,
+): void {
+	for (const name of ["WIFI_GUEST_MASTER_KEY", "WIFI_GUEST_MASTER_KEY_PREVIOUS"] as const) {
+		const raw = source[name]?.trim();
+		if (raw && raw.length < MIN_GUEST_MASTER_KEY_LENGTH) {
+			throw new Error(
+				`${name} must be at least ${MIN_GUEST_MASTER_KEY_LENGTH} characters (generate with: openssl rand -hex 32)`,
+			);
+		}
+	}
+	parseGuestKeyVersion(source.WIFI_GUEST_MASTER_KEY_VERSION, DEFAULT_GUEST_KEY_VERSION, "WIFI_GUEST_MASTER_KEY_VERSION");
+	parseGuestKeyVersion(
+		source.WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION,
+		DEFAULT_GUEST_KEY_VERSION,
+		"WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION",
+	);
+}
+
 /** HTTP server boot (src/index.ts): outside development/test these have no defaults and must be set. */
 export function assertServerEnv(): void {
+	assertWifiGuestMasterKeys(process.env);
 	if (IS_DEV) {
+		// Raw NODE_ENV=test (bun test) stays exempt even with APP_ENV=development from a local .env, where the
+		// derived NODE_ENV above reads "development": suites pin example.test origins without serving a public host.
+		if (NODE_ENV === "development" && nodeEnvRaw !== "test") assertLocalOriginsForDevelopment(process.env);
 		assertDocMasterKeys(process.env, false);
 		return;
 	}
@@ -400,6 +466,17 @@ export const env = {
 	get WIFI() {
 		return {
 			WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
+			WIFI_GUEST_MASTER_KEY_PREVIOUS: process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS,
+			WIFI_GUEST_MASTER_KEY_VERSION: parseGuestKeyVersion(
+				process.env.WIFI_GUEST_MASTER_KEY_VERSION,
+				DEFAULT_GUEST_KEY_VERSION,
+				"WIFI_GUEST_MASTER_KEY_VERSION",
+			),
+			WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION: parseGuestKeyVersion(
+				process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION,
+				DEFAULT_GUEST_KEY_VERSION,
+				"WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION",
+			),
 			RADIUS_NAS_SECRET_KEY: process.env.RADIUS_NAS_SECRET_KEY,
 		};
 	},
@@ -472,7 +549,7 @@ export const env = {
 		process.env.EMAIL_OUTBOX_FILE ??
 		join(tmpdir(), "gestiaph-email-outbox.jsonl"),
 	TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
-	// Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
+	// Relay connection (gestiaph_relay: list 0091, tenant fetch/mark 0145). Optional: without it the relay cannot run.
 	RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
 	/** Outbox relay loop (events/composition.ts). Off by default: enabling drains the backlog. */
 	get OUTBOX_RELAY() {

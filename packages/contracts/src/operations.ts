@@ -24,6 +24,8 @@ export const pqrsSchema = z.object({
   routed_to: z.enum(["M5", "M11", "M21", "M25", "M33"]),
   status: z.enum(pqrsStatusValues),
   created_at: z.string(),
+  /** Final human answer (RF-115): the resident receives it on her own case. Null while open. */
+  answer_text: z.string().nullable().optional(),
 });
 
 export const pqrsListSchema = z.object({

@@ -10,10 +10,128 @@ import { administracionEs } from "@/locales/es-CO/administracion.ts";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Input } from "@/ui/input.tsx";
-import { useCreateInvitation, type InvitableRole } from "../api.ts";
+import { useQuery } from "@tanstack/react-query";
+import { fetchAllUnits } from "@/features/directorio/unidades-api.ts";
+import {
+  summarizeBatchInvitations,
+  useBatchInvitationsByUnit,
+  useCreateInvitation,
+  type InvitableRole,
+} from "../api.ts";
 
 const t = administracionEs.equipo;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** RF-117 (#389): invite every active person of the selected units in one batch. */
+function BatchByUnitCard() {
+  const batch = t.batch;
+  const mutation = useBatchInvitationsByUnit();
+  const unitsQuery = useQuery({ queryKey: ["directorio", "units", "batch"], queryFn: fetchAllUnits });
+  const [selected, setSelected] = useState<string[]>([]);
+  const [unitsError, setUnitsError] = useState<string | undefined>();
+
+  const toggleUnit = (id: string) => {
+    setSelected((current) => (current.includes(id) ? current.filter((u) => u !== id) : [...current, id]));
+    setUnitsError(undefined);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (selected.length === 0) {
+      setUnitsError(batch.unitsRequired);
+      return;
+    }
+    mutation.mutate(selected);
+  };
+
+  const units = unitsQuery.data ?? [];
+  const summary = mutation.data ? summarizeBatchInvitations(mutation.data.results) : null;
+  const named = (mutation.data?.results ?? []).filter((r) => r.outcome !== "invited");
+
+  return (
+    <Card className="max-w-2xl">
+      <CardHeader>
+        <CardTitle>{batch.title}</CardTitle>
+        <CardDescription>{batch.description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="flex flex-col gap-6" onSubmit={handleSubmit} noValidate>
+          <fieldset className="flex flex-col gap-3" aria-describedby={unitsError ? "batch-units-error" : "batch-units-hint"}>
+            <legend className="text-sm font-medium">{batch.units}</legend>
+            <p id="batch-units-hint" className="text-sm text-muted-foreground">
+              {batch.unitsHint}
+            </p>
+            {unitsQuery.isError ? (
+              <StateMessage variant="error" message={batch.loadError} error={unitsQuery.error} />
+            ) : unitsQuery.isPending ? (
+              <p className="text-sm text-muted-foreground">…</p>
+            ) : units.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{batch.noUnits}</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {units.map((unit) => {
+                  const checked = selected.includes(unit.id);
+                  return (
+                    <label
+                      key={unit.id}
+                      className={cn(
+                        "flex min-h-11 sm:min-h-9 cursor-pointer items-center gap-3 rounded-md border border-border px-3 text-sm",
+                        "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring",
+                        checked && "border-primary bg-primary/5",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        checked={checked}
+                        onChange={() => toggleUnit(unit.id)}
+                      />
+                      <span>{unit.unitCode}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            {unitsError ? (
+              <p id="batch-units-error" className="text-sm text-destructive">
+                {unitsError}
+              </p>
+            ) : null}
+          </fieldset>
+
+          {mutation.isError ? <StateMessage variant="error" error={mutation.error} /> : null}
+
+          <div className="flex flex-col gap-3">
+            <SubmitButton
+              className="min-h-11 self-start sm:min-h-8"
+              pending={mutation.isPending}
+              done={mutation.isSuccess}
+              pendingLabel={batch.pending}
+              doneLabel={batch.done}
+            >
+              {batch.submit}
+            </SubmitButton>
+            {summary ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {batch.summary(summary.invited, summary.skipped, summary.failed)}
+              </p>
+            ) : null}
+            {named.length > 0 ? (
+              <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+                {named.map((r) => (
+                  <li key={`${r.unit_id}:${r.email ?? "sin-correo"}:${r.role}:${r.reason ?? ""}`}>
+                    {r.email ?? batch.reasons.no_email}
+                    {r.reason ? ` — ${batch.reasons[r.reason as keyof typeof batch.reasons]}` : ""}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
 
 function inviteError(err: unknown): { kind: "alert" | "error"; message: string } {
   if (err instanceof ApiError) {
@@ -53,6 +171,8 @@ export default function EquipoPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t.title} description={t.description} />
+
+      <BatchByUnitCard />
 
       <Card className="max-w-2xl">
         <CardHeader>
@@ -96,7 +216,7 @@ export default function EquipoPage() {
                       key={role}
                       className={cn(
                         "flex min-h-11 sm:min-h-9 cursor-pointer items-center gap-3 rounded-md border border-border px-3 text-sm",
-                        "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                        "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring",
                         checked && "border-primary bg-primary/5",
                       )}
                     >

@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { createApp } from "./app.ts";
+import { probeProductionApp } from "../test/prod-child.ts";
 import { httpRed } from "./observability/http.ts";
 
 describe("global error handling", () => {
@@ -139,5 +140,97 @@ describe("request id contract", () => {
     expect(res.status).toBe(404);
     expect(res.headers.get("x-request-id")).toBe("client-id-404");
     expect(await res.json()).toEqual({ error: "not_found", message: "Recurso no encontrado." });
+  });
+});
+
+describe("security headers (RF-172, #444)", () => {
+  test("every response carries nosniff, frame denial and no-referrer", async () => {
+    const app = createApp();
+    for (const path of ["/health", "/no-such-route", "/v1"]) {
+      const res = await app.handle(new Request(`http://localhost${path}`));
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+      // HSTS is production-only (https there); the test runner is not production.
+      expect(res.headers.get("strict-transport-security")).toBeNull();
+    }
+  });
+
+  test("handler-returned Response objects carry the headers too", async () => {
+    const app = createApp().get("/__headers", () =>
+      Response.json({ error: "x", message: "y" }, { status: 418 }),
+    );
+    const res = await app.handle(new Request("http://localhost/__headers"));
+    expect(res.status).toBe(418);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+  });
+});
+
+describe("origin gate for /v1 mutations (RF-172, #444)", () => {
+  test("a state-changing call with an untrusted Origin is refused before routing", async () => {
+    const res = await createApp().handle(
+      new Request("http://localhost/v1/no-such-route", {
+        method: "POST",
+        headers: { origin: "https://evil.test", "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "invalid_origin",
+      message: "Origen no permitido para esta solicitud.",
+    });
+    // The early refusal short-circuits the header hooks: it must still carry the security headers and id.
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("x-request-id")).toBeTruthy();
+  });
+
+  test("the configured web origin passes the gate (and then routes normally)", async () => {
+    const res = await createApp().handle(
+      new Request("http://localhost/v1/no-such-route", {
+        method: "POST",
+        headers: { origin: "http://localhost:5173", "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(res.status).toBe(404);
+  });
+
+  test("non-browser calls without an Origin header pass the gate", async () => {
+    const res = await createApp().handle(
+      new Request("http://localhost/v1/no-such-route", { method: "POST", body: "{}" }),
+    );
+    expect(res.status).toBe(404);
+  });
+
+  test("safe methods are not gated", async () => {
+    const res = await createApp().handle(
+      new Request("http://localhost/v1/no-such-route", { headers: { origin: "https://evil.test" } }),
+    );
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("route list and docs surface (RF-171/RF-172, #443/#444)", () => {
+  test("GET /v1 lists the generated routes in the test environment", async () => {
+    const res = await createApp().handle(new Request("http://localhost/v1"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.tenant).toContain("GET /v1/session/memberships");
+    expect(body.tenant).toContain("POST /v1/session/active-coproperty");
+  });
+
+  test("in production the OpenAPI docs and the route list stay hidden, with HSTS on", async () => {
+    const res = await probeProductionApp({
+      docs: { path: "/openapi/json" },
+      root: { path: "/v1" },
+    });
+    expect(res.docs.status).toBe(404);
+    expect(JSON.parse(res.docs.body).error).toBe("not_found");
+    expect(Object.keys(JSON.parse(res.root.body) as object).sort()).toEqual(["docs", "epic", "name"]);
+    expect(res.root.headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
+    expect(res.root.headers["x-content-type-options"]).toBe("nosniff");
   });
 });

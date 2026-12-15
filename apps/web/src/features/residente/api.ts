@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { pqrsDetailSchema } from "@gestiaph/contracts/operations";
-import { apiGet, apiPost, apiPostRaw } from "@/api/client.ts";
+import { pqrsDetailSchema, pqrsListSchema, pqrsSchema } from "@gestiaph/contracts/operations";
+import { apiGet, apiGetParsed, apiPost, apiPostRaw } from "@/api/client.ts";
 
 export const PQRS_TYPE_CODES = ["PQRS-PET", "PQRS-QUE", "PQRS-REC", "PQRS-DEN", "PQRS-ACC"] as const;
 export type PqrsTypeCode = (typeof PQRS_TYPE_CODES)[number];
@@ -38,6 +38,22 @@ export async function createResidentePqrs(
 ): Promise<number | null> {
   const response = await apiPostRaw("/v1/pqrs", { subject: input.subject, type_code: input.typeCode });
   return parseCreatedResidentePqrs(response);
+}
+
+export type MyPqrs = z.infer<typeof pqrsSchema>;
+
+/**
+ * RF-115 (#387): the resident follows her own cases. GET /v1/pqrs is own-scoped for residente/
+ * copropietario on the server (D-4), so this list only ever holds the caller's radicados.
+ */
+export async function fetchMyPqrs(): Promise<MyPqrs[]> {
+  return (await apiGetParsed("/v1/pqrs", pqrsListSchema)).items;
+}
+
+/** The administration's final answer, when one exists; null while the case is still open. */
+export function visiblePqrsAnswer(pqrs: Pick<MyPqrs, "answer_text">): string | null {
+  const answer = pqrs.answer_text?.trim();
+  return answer ? answer : null;
 }
 
 const myUnitSchema = z.object({ id: z.string(), unitCode: z.string(), unitType: z.string() });
