@@ -71,9 +71,7 @@ export function remaining(counter: UsageCounter): bigint | null {
 
 /** True when `amount` can be consumed from `counter` without passing its limit. */
 export function canConsume(counter: UsageCounter, amount: bigint): boolean {
-  if (typeof amount !== "bigint" || amount <= 0n) {
-    throw new MeteringError(AMOUNT_MUST_BE_POSITIVE, "amount must be a positive bigint of minor units");
-  }
+  assertPositiveMinor(amount, "amount");
   if (counter.limit == null) return true;
   return counter.value + amount <= counter.limit;
 }
