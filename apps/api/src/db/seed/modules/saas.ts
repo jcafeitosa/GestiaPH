@@ -34,7 +34,7 @@ export async function seedSaasMeteringAndRetencao(): Promise<void> {
   `);
 
   await tx.execute(sql`
-    insert into saas_usage_counter (id, coproperty_id, metric, period, value, limit)
+    insert into saas_usage_counter (id, coproperty_id, metric, period, "value", "limit")
     values (
       ${SAAS_COUNTER_ID}, ${CO_A}, 'addon_events', '2026-12', 0, 1000
     )

@@ -1398,7 +1398,7 @@ describe.skipIf(!DB_TESTS)(
           values (${randomUUID()}, ${co}, ${planRows[0]?.id}, 'active', '2026-01-01T00:00:00Z')
           on conflict (id) do nothing`);
         await tx.execute(sql`
-          insert into saas_usage_counter (id, coproperty_id, metric, period, value, limit)
+          insert into saas_usage_counter (id, coproperty_id, metric, period, "value", "limit")
           values (${randomUUID()}, ${co}, 'cross_seed', '2026-12', 0, 1000)
           on conflict (coproperty_id, metric, period) do nothing`);
         await tx.execute(sql`
