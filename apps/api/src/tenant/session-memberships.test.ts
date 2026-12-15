@@ -83,7 +83,7 @@ for (const [name, id] of Object.entries(cases)) {
   );
   // Data statements only: the set_config / SET LOCAL ROLE setup issued by the context helpers is
   // excluded, everything else sent on the tx client is counted.
-  const infra = /set_config\s*\(|set\s+local\s+role/i;
+  const infra = /set_config\\s*\\(|set\\s+local\\s+role/i;
   out[name] = {
     status: res.status,
     body: await res.json(),
