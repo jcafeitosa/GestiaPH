@@ -6,6 +6,12 @@ import { join, resolve } from "node:path";
 import { createGestiaPHLogger } from "../upstream/packages/logging/src/index";
 import { runCauseEffect } from "../upstream/src/backend/effect-boundary";
 import { GestiaPHDatabase } from "../upstream/src/backend/gestiaph-database";
+import {
+  createSecretBrokerClient,
+  isSecretBrokerClientError,
+  type SecretBrokerClient,
+  type SecretBrokerClientFailure,
+} from "./secret-broker-client";
 
 const logger = createGestiaPHLogger("agent-runtime");
 
@@ -118,7 +124,7 @@ export interface RuntimeService {
 
 const SECRET_KEYRING_FILE = "secret-storage.key";
 
-function checkForKeyringFile(volumeRoot: string): Error | null {
+function checkForKeyringFile(volumeRoot: string, organizationId: string, userId: string): Error | null {
   // Check for keyring file at the top level of the data directory
   // The data dir is <volumeRoot>/organizations/<org_hash>/users/<user_hash>
   // But the keyring file might be placed at the volume root level by tests
@@ -134,7 +140,7 @@ function checkForKeyringFile(volumeRoot: string): Error | null {
     try {
       readFileSync(keyringPath, "utf8");
       return new Error(
-        `Agent cannot start with secret keyring file present: ${keyringPath}. ` +
+        "Agent cannot start with a secret keyring file present in its data directory. " +
         "Remove the file or use a data directory without a keyring.",
       );
     } catch {
@@ -149,7 +155,7 @@ export async function startRuntimeService(options: RuntimeServiceOptions): Promi
   if (!volumeRoot.trim()) throw new Error("Runtime volume root is required.");
   if (!organizationId.trim() || !userId.trim()) throw new Error("Runtime organization and user IDs are required.");
 
-  const checkError = checkForKeyringFile(volumeRoot);
+  const checkError = checkForKeyringFile(volumeRoot, organizationId, userId);
   if (checkError) throw checkError;
 
   const userDataPath = join(
@@ -230,10 +236,45 @@ function scopeDirectory(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
+const BROKER_BODY_LIMIT_BYTES = 64 * 1024;
+const FORWARDED_RESPONSE_HEADERS = new Set(["host", "content-length", "transfer-encoding", "connection", "cookie"]);
+
+function brokerHttpStatus(reason: SecretBrokerClientFailure): number {
+  switch (reason) {
+    case "invalid_request":
+    case "host_not_allowed":
+    case "invalid_url":
+      return 400;
+    case "unauthorized":
+      return 401;
+    case "timeout":
+      return 504;
+    case "secret_unavailable":
+    case "unavailable":
+      return 503;
+    case "unreachable":
+      return 502;
+  }
+}
+
+function brokerClientFromEnv(): SecretBrokerClient | null {
+  const brokerUrl = process.env.GESTIAPH_SECRET_BROKER_URL?.trim();
+  if (!brokerUrl) return null;
+  try {
+    return createSecretBrokerClient({
+      brokerUrl,
+      brokerToken: process.env.GESTIAPH_SECRET_BROKER_TOKEN?.trim() || undefined,
+    });
+  } catch {
+    return null;
+  }
+}
+
 function createManagedHeadlessServer(
   onClose?: () => void,
   apiOptions?: ApiHealthOptions,
 ): { server: Server; cleanup: () => void } {
+  const brokerClient = brokerClientFromEnv();
   const server = createServer((request, response) => {
     if (request.url === "/health") {
       // The runtime's own health never depends on the API: a configured-but-down
@@ -260,6 +301,57 @@ function createManagedHeadlessServer(
     if (request.url?.startsWith("/browser")) {
       response.writeHead(503, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: "browser unavailable in headless build" }));
+      return;
+    }
+
+    if (request.url === "/broker/execute" && request.method === "POST") {
+      void (async () => {
+        const sendError = (status: number, reason: string) => {
+          if (response.headersSent) return;
+          response.writeHead(status, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: "secret broker unavailable", reason }));
+        };
+        if (!brokerClient) {
+          sendError(503, "unavailable");
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        for await (const chunk of request) {
+          const buffer = Buffer.from(chunk as Uint8Array);
+          total += buffer.byteLength;
+          if (total > BROKER_BODY_LIMIT_BYTES) {
+            sendError(413, "invalid_request");
+            return;
+          }
+          chunks.push(buffer);
+        }
+        let spec: unknown;
+        try {
+          spec = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+        } catch {
+          sendError(400, "invalid_request");
+          return;
+        }
+        try {
+          const result = await brokerClient.execute(spec);
+          const headers: { [key: string]: string } = {};
+          for (const [name, value] of Object.entries(result.headers)) {
+            const lower = name.toLowerCase();
+            if (!FORWARDED_RESPONSE_HEADERS.has(lower)) headers[lower] = value;
+          }
+          if (!response.headersSent) {
+            response.writeHead(result.status, headers);
+            response.end(result.body);
+          }
+        } catch (error) {
+          if (isSecretBrokerClientError(error)) {
+            sendError(brokerHttpStatus(error.reason), error.reason);
+          } else {
+            sendError(502, "unreachable");
+          }
+        }
+      })();
       return;
     }
 

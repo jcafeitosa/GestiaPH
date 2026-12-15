@@ -49,7 +49,7 @@ export class SecretBrokerClientError extends Error {
 }
 
 export interface SecretBrokerClient {
-  execute(spec: BrokeredActionSpec): Promise<BrokeredActionResult>;
+  execute(spec: unknown): Promise<BrokeredActionResult>;
 }
 
 export interface SecretBrokerClientOptions {
@@ -97,14 +97,17 @@ function reasonFrom(payload: unknown, status: number): SecretBrokerClientFailure
   return "unavailable";
 }
 
-function assertActionSpec(spec: BrokeredActionSpec): void {
+function assertActionSpec(spec: unknown): BrokeredActionSpec {
   if (spec === null || typeof spec !== "object") throw new SecretBrokerClientError("invalid_request");
-  if (typeof spec.ref !== "string" || !SECRET_REF_PATTERN.test(spec.ref) || spec.ref.length > 128) {
+  if (!("ref" in spec) || typeof spec.ref !== "string" || !SECRET_REF_PATTERN.test(spec.ref) || spec.ref.length > 128) {
     throw new SecretBrokerClientError("invalid_request");
   }
-  if (typeof spec.url !== "string" || spec.url.length === 0) {
+  if (!("url" in spec) || typeof spec.url !== "string" || spec.url.length === 0) {
     throw new SecretBrokerClientError("invalid_request");
   }
+  // Ref and URL are validated above; remaining fields pass through untouched
+  // so the broker can reject specs that try to smuggle a secret value.
+  return spec as BrokeredActionSpec;
 }
 
 /**
@@ -120,8 +123,8 @@ export function createSecretBrokerClient(options: SecretBrokerClientOptions): Se
   const fetchFn = options.fetchFn ?? globalThis.fetch;
 
   return {
-    async execute(spec: BrokeredActionSpec): Promise<BrokeredActionResult> {
-      assertActionSpec(spec);
+    async execute(spec: unknown): Promise<BrokeredActionResult> {
+      const validated = assertActionSpec(spec);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       let response: Response;
@@ -132,7 +135,7 @@ export function createSecretBrokerClient(options: SecretBrokerClientOptions): Se
             "content-type": "application/json",
             ...(options.brokerToken ? { authorization: `Bearer ${options.brokerToken}` } : {}),
           },
-          body: JSON.stringify(spec),
+          body: JSON.stringify(validated),
           signal: controller.signal,
         });
       } catch (error) {

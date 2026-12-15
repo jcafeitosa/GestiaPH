@@ -62,7 +62,7 @@ async function startUpstream(
 }
 
 function envVault(extra: Record<string, string> = {}) {
-  return createHostSecretVault(new EnvSecretVault({ GESTIAPH_SECRET_MODEL_OPENAI: MARKER, ...extra }));
+  return createHostSecretVault(new EnvSecretVault({ env: { GESTIAPH_SECRET_MODEL_OPENAI: MARKER, ...extra } }));
 }
 
 describe("EnvSecretVault (initial server-side implementation)", () => {

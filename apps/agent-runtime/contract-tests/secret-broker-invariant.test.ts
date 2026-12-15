@@ -158,7 +158,7 @@ function readTreeBytes(root: string): Buffer[] {
 describe("secret broker invariant (#581)", () => {
   test("product secret reaches only the upstream: never transcript, log or agent filesystem", async () => {
     const upstream = await startUpstream();
-    const vault = createHostSecretVault(new EnvSecretVault({ GESTIAPH_SECRET_MODEL_OPENAI: MARKER }));
+    const vault = createHostSecretVault(new EnvSecretVault({ env: { GESTIAPH_SECRET_MODEL_OPENAI: MARKER } }));
     const broker = createSecretBrokerServer({ vault, allowedHosts: ["127.0.0.1"] });
     const brokerPort = await listen(broker);
 
