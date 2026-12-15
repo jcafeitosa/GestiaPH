@@ -74,13 +74,19 @@ export function createAuth({
       sendOnSignUp: true,
       autoSignInAfterVerification: false,
       expiresIn: 60 * 60, // 1 hour
+      // Not awaited (RF-072): the sign-up response must not wait on the mail provider. A failed delivery is logged;
+      // the user can ask for a new verification e-mail.
       sendVerificationEmail: async ({ user, url }) => {
-        await emailSender.sendVerificationEmail({
-          to: user.email,
-          subject: "Verifique su correo electrónico — GestiaPH",
-          text: `Hola ${user.name},\n\nConfirme su correo para iniciar sesión en GestiaPH:\n${url}\n\nEl enlace vence en 1 hora. Si no creó esta cuenta, ignore este mensaje.`,
-          verificationUrl: url,
-        });
+        void emailSender
+          .sendVerificationEmail({
+            to: user.email,
+            subject: "Verifique su correo electrónico — GestiaPH",
+            text: `Hola ${user.name},\n\nConfirme su correo para iniciar sesión en GestiaPH:\n${url}\n\nEl enlace vence en 1 hora. Si no creó esta cuenta, ignore este mensaje.`,
+            verificationUrl: url,
+          })
+          .catch((error: unknown) => {
+            logError("auth_verification_email_failed", {}, error);
+          });
       },
     },
     session: {
