@@ -39,12 +39,9 @@ export function anonymousBucket(pathname: string, method: string): AnonymousBuck
   if (pathname === "/v1/edge/announce/status" && m === "GET") {
     return { name: "edge-announce", limit: ANONYMOUS_INTERACTIVE_LIMIT };
   }
-  if (pathname === "/v1/webhooks/wompi" && m === "POST") {
-    return { name: "wompi-webhook", limit: ANONYMOUS_MACHINE_LIMIT };
-  }
-  if (pathname === "/v1/livekit/webhook" && m === "POST") {
-    return { name: "livekit-webhook", limit: ANONYMOUS_MACHINE_LIMIT };
-  }
+  // Signed machine webhooks (Wompi, LiveKit) are not counted here: the signature already gates them, and a per-IP
+  // quota would throttle a sender that shares one IP across the cluster (LiveKit), dropping legitimate events.
+  // nginx's zone still limits them at the edge.
   // /v1/internal/* is secret-authenticated machine traffic (e.g. FreeRADIUS calling from one host
   // for every Wi-Fi login), so a per-IP app quota would 429 legitimate bursts; the nginx zone
   // still limits it at the edge.
@@ -69,13 +66,19 @@ export function anonymousBucket(pathname: string, method: string): AnonymousBuck
  * Stable bucket identity for the client IP, hashed so raw addresses are not kept in quota keys.
  * The web nginx overwrites X-Real-IP with the peer address, so only that header counts (the
  * same rule as clientIp in tenant/audit.ts); X-Forwarded-For is client-controlled and ignored.
- * Requests with no such header share one strict "no-ip" bucket.
  */
 export function clientIdentity(request: Request): string {
-  const ip =
-    request.headers.get("x-real-ip")?.trim() ||
-    "no-ip";
+  const ip = request.headers.get("x-real-ip")?.trim() ?? "";
   return createHash("sha256").update(ip).digest("hex").slice(0, 32);
+}
+
+/**
+ * True when the request carries the proxy-set client address the quota is keyed on. Requests without it are not
+ * counted: a shared key would let one unproxied caller throttle every client. nginx always sets the header on /v1,
+ * so the edge zone is the bound for those requests.
+ */
+export function hasClientIp(request: Request): boolean {
+  return (request.headers.get("x-real-ip")?.trim() ?? "") !== "";
 }
 
 /**

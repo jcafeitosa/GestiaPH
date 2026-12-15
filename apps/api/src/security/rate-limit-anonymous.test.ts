@@ -5,7 +5,6 @@ import { describe, expect, test } from "bun:test";
 import { createApp, MAX_BODY_BYTES, requestBodyTooLarge } from "../app.ts";
 import {
   ANONYMOUS_INTERACTIVE_LIMIT,
-  ANONYMOUS_MACHINE_LIMIT,
   anonymousBucket,
   anonymousRateLimitKey,
   clientIdentity,
@@ -28,11 +27,9 @@ describe("anonymousBucket", () => {
     expect(anonymousBucket("/v1/public/vendor-bids/submit", "POST")?.name).toBe("vendor-bids");
     expect(anonymousBucket("/v1/edge/announce", "POST")?.name).toBe("edge-announce");
     expect(anonymousBucket("/v1/edge/announce/status", "GET")?.name).toBe("edge-announce");
-    expect(anonymousBucket("/v1/webhooks/wompi", "POST")).toEqual({
-      name: "wompi-webhook",
-      limit: ANONYMOUS_MACHINE_LIMIT,
-    });
-    expect(anonymousBucket("/v1/livekit/webhook", "POST")?.name).toBe("livekit-webhook");
+    // Signed webhooks are not counted per IP: a LiveKit sender shares one IP across the cluster.
+    expect(anonymousBucket("/v1/webhooks/wompi", "POST")).toBeNull();
+    expect(anonymousBucket("/v1/livekit/webhook", "POST")).toBeNull();
     // Secret machine routes stay out of the app quota (single-host callers); nginx limits them.
     expect(anonymousBucket("/v1/internal/radius/c1/authorize", "POST")).toBeNull();
     expect(anonymousBucket("/v1/agents/mcp", "POST")?.name).toBe("mcp-discovery");
@@ -242,5 +239,30 @@ describe("app wiring (RF-055, #339)", () => {
     }
     expect(statuses.slice(0, ANONYMOUS_INTERACTIVE_LIMIT.max).every((s) => s !== 429)).toBe(true);
     expect(statuses[ANONYMOUS_INTERACTIVE_LIMIT.max]).toBe(429);
+  });
+
+  test("a request without the proxy client address is not counted, even when the quota refuses everything", async () => {
+    const denyAll: AnonymousRateLimiter = { consume: async () => false };
+    const app = createApp({ anonymousRateLimiter: denyAll });
+    const res = await app.handle(requestFor("/v1/edge/announce/status"));
+    expect(res.status).not.toBe(429);
+  });
+
+  test("a quota store failure admits the request instead of answering 500", async () => {
+    const broken: AnonymousRateLimiter = {
+      consume: async () => {
+        throw new Error("rate_limit store unavailable");
+      },
+    };
+    const app = createApp({ anonymousRateLimiter: broken });
+    const res = await app.handle(
+      requestFor("/v1/public/pilot-leads", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.7" },
+        body: "{}",
+      }),
+    );
+    expect(res.status).not.toBe(429);
+    expect(res.status).not.toBe(500);
   });
 });

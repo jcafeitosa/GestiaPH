@@ -45,6 +45,8 @@ import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import {
   anonymousBucket,
   anonymousRateLimitKey,
+  hasClientIp,
+  type AnonymousBucket,
   type AnonymousRateLimiter,
 } from "./security/rate-limit-anonymous.ts";
 import { consumePublicQuota } from "./security/public-rate-limit.ts";
@@ -488,6 +490,24 @@ function applySecurityHeaders(headers: Headers): void {
   }
 }
 
+/**
+ * Admission for one anonymous request. The quota bounds traffic and is not a gate: when its store fails, the request
+ * is admitted and the failure logged, so a database outage does not turn public forms and webhooks into 500s
+ * (nginx's zone still applies at the edge).
+ */
+async function admitAnonymous(
+  limiter: AnonymousRateLimiter,
+  request: Request,
+  bucket: AnonymousBucket,
+): Promise<boolean> {
+  try {
+    return await limiter.consume(anonymousRateLimitKey(request, bucket), bucket.limit);
+  } catch (error) {
+    logError("anonymous_rate_limit_unavailable", { bucket: bucket.name }, error);
+    return true;
+  }
+}
+
 export function createApp(
   options: {
     isDraining?: () => boolean;
@@ -544,11 +564,8 @@ export function createApp(
       if (request.method === "OPTIONS" || request.method === "HEAD") return;
       const { pathname } = new URL(request.url);
       const bucket = anonymousBucket(pathname, request.method);
-      if (bucket) {
-        const admitted = await anonymousLimiter.consume(
-          anonymousRateLimitKey(request, bucket),
-          bucket.limit,
-        );
+      if (bucket && hasClientIp(request)) {
+        const admitted = await admitAnonymous(anonymousLimiter, request, bucket);
         if (!admitted) {
           const headers = new Headers({
             "x-request-id": assignRequestId(request),
