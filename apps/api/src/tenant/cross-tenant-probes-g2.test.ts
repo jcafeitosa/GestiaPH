@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
   commonArea,
+  copropertyManagements,
+  memberships,
   pqrs,
   persons,
   recordingConsents,
@@ -24,8 +26,12 @@ import { DB_TESTS, defineProbeSuite, findParent, parentOf, setParent, type Probe
 
 const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
 
-/** A user row for one coproperty, for the tables whose rows reference a user. */
-async function seedUser(tx: Parameters<Probe["parents"]>[0], userId: string): Promise<void> {
+/**
+ * A user row for one coproperty, for the tables whose rows reference a user. RF-166: recording_consent and
+ * security_alert now FK to memberships, so the probe user also gets an ACTIVE link and a membership row
+ * (removed again by removeUser below, so no probe-owned link outlives the suite).
+ */
+async function seedUser(tx: Parameters<Probe["parents"]>[0], userId: string, copropertyId: string): Promise<void> {
   await tx.insert(user).values({
     id: userId,
     name: "cross-g2",
@@ -34,6 +40,31 @@ async function seedUser(tx: Parameters<Probe["parents"]>[0], userId: string): Pr
     createdAt: new Date(),
     updatedAt: new Date(),
   });
+  await tx
+    .insert(copropertyManagements)
+    .values({ managementCompanyId: DEV_MC, copropertyId, status: "ACTIVE" })
+    .onConflictDoNothing();
+  await tx.insert(memberships).values({
+    userId,
+    copropertyId,
+    managementCompanyId: DEV_MC,
+    roles: ["residente"],
+  });
+}
+
+/** Removes a seedUser probe user: membership first, then the link the probe created, then the user row. */
+async function removeUser(tx: Parameters<NonNullable<Probe["cleanup"]>>[0], userId: string, copropertyId: string): Promise<void> {
+  await tx.execute(sql`delete from memberships where user_id = ${userId}`);
+  // No DELETE policy exists on coproperty_management; delete the probe link with RLS disabled (owner only).
+  await tx.execute(sql`ALTER TABLE "coproperty_management" DISABLE ROW LEVEL SECURITY`);
+  try {
+    await tx.execute(
+      sql`delete from coproperty_management where management_company_id = ${DEV_MC}::uuid and coproperty_id = ${copropertyId}::uuid`,
+    );
+  } finally {
+    await tx.execute(sql`ALTER TABLE "coproperty_management" ENABLE ROW LEVEL SECURITY`);
+  }
+  await tx.execute(sql`delete from "user" where id = ${userId}`);
 }
 
 const PROBES: Probe[] = [
@@ -67,7 +98,7 @@ const PROBES: Probe[] = [
     parents: async (tx, co, scope) => {
       const userId = `cross-g2-rec-${randomUUID()}`;
       setParent(scope, "rec-user", co, userId);
-      await seedUser(tx, userId);
+      await seedUser(tx, userId, co);
     },
     seedManagementCompany: () => DEV_MC,
     insert: async (tx, co, ctx) => {
@@ -85,7 +116,7 @@ const PROBES: Probe[] = [
     cleanup: async (tx, co, scope) => {
       await tx.execute(sql`delete from recording_consent where room like 'cross-g2-room-%'`);
       const userId = findParent(scope, "rec-user", co);
-      if (userId) await tx.execute(sql`delete from "user" where id = ${userId}`);
+      if (userId) await removeUser(tx, userId, co);
     },
   },
   {
@@ -157,7 +188,7 @@ const PROBES: Probe[] = [
     parents: async (tx, co, scope) => {
       const userId = `cross-g2-alert-${randomUUID()}`;
       setParent(scope, "alert-user", co, userId);
-      await seedUser(tx, userId);
+      await seedUser(tx, userId, co);
     },
     seedManagementCompany: () => DEV_MC,
     insert: async (tx, co, ctx) => {
@@ -175,7 +206,7 @@ const PROBES: Probe[] = [
     cleanup: async (tx, co, scope) => {
       await tx.execute(sql`delete from security_alert where message = 'cross-g2'`);
       const userId = findParent(scope, "alert-user", co);
-      if (userId) await tx.execute(sql`delete from "user" where id = ${userId}`);
+      if (userId) await removeUser(tx, userId, co);
     },
   },
   {

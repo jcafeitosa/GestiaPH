@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine AS build
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS build
 WORKDIR /repo
 
 # Workspace manifests first, so the dependency layer caches independently of sources.
@@ -15,12 +15,16 @@ COPY packages/contracts packages/contracts
 COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
-FROM nginx:1.30-alpine
+# Unprivileged nginx (#453): runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-14).
+FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+# The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
+USER root
 RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 COPY apps/web/public/health /usr/share/nginx/html/health
-EXPOSE 80
+USER 101
+EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
-  CMD wget -qO- http://127.0.0.1/health >/dev/null || exit 1
+  CMD wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1

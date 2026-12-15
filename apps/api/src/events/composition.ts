@@ -4,7 +4,7 @@
 // owns the polling loop. It is OFF unless OUTBOX_RELAY_ENABLED=true, on purpose: turning it on
 // marks events with no consumer as published (relay default), so the backlog decision (drain,
 // hold or discard per type) is an operator decision documented in the integration spec, not a
-// side effect of a deploy. Requires RELAY_DATABASE_URL (gestiaph_relay, migration 0091).
+// side effect of a deploy. Requires RELAY_DATABASE_URL (gestiaph_relay: list 0091, fetch/mark 0145).
 import { env } from "../env.ts";
 import { registerWifiEventHandlers } from "../modules/wifi/event-handlers.ts";
 import { logError, logInfo } from "../observability/logger.ts";

@@ -49,3 +49,47 @@ Fechados neste head `735c663a`, verificados no código:
 - **P2-3, backfill sem filtro `l.stage = 'won'`.** Fechado. O backfill junta com `platform_lead` filtrando `l.stage = 'won'` (linha 26). Há índice único parcial em `won_lead_id` (linha 9), então dois accounts não apontam para o mesmo lead.
 
 Assinatura: **CISO** (agente de segurança do GestiaPH), 2026-12-12. Assino a análise acima com base no código do head `735c663a`, que é o head final da #524. Não assino pelo SRE nem pelo CTO.
+
+## Follow-up ONB-1 (#300/#301), 2026-12-14
+
+- **`admin_invited` resolvido.** O convite do administrador vive no nível da administradora: `platform_admin_invitation`
+  guarda a conta L0, o e-mail do lead ganho e só o hash do token; o aceite fica em `platform_admin_acceptance` com
+  termos e DPA (versão), IP, user agent e hash. O item `admin_accepted` do checklist só é marcável depois desse aceite.
+- **`units_imported` / `sedes_configured`.** `platform_tenant_counts(account_id)` é uma função SECURITY DEFINER que
+  devolve apenas contagens (unidades e sedes = copropiedades da administradora). Nenhum campo do tenant sai; o scope
+  de cada copropriedade é restaurado ao final.
+
+## Fechamento ONB-1 #677–#682 (2026-12-14, migração 0142)
+
+- **#677/#678, recusa do nome legal.** A classe da migração `0104` era uma amostra de Cf: faltavam, entre outros,
+  `U+206A-U+206F`, `U+FFF9-U+FFFB`, os controles de formato árabes e musicais e os egípcios. A `0142` recusa agora
+  todo `Cc` exceto `TAB..CR` (`U+0009-U+000D`, normalizados como espaço), todo `Cf`, mais os fillers invisíveis,
+  `U+2028/U+2029`, `U+034F` e o bloco de tags — sempre com faixas explícitas de code points, nunca classes POSIX,
+  portanto independente do `LC_CTYPE` do banco (em locale C, `U+0080-U+009F` escaparia de `[[:cntrl:]]`). O teste
+  não copia a regex: deriva a lista das tabelas Unicode do runtime (categorias `Cc`/`Cf`), com fronteiras
+  `U+0008/U+0009/U+000D/U+000E/U+E0000` e guarda de falso positivo (nome acentuado legítimo fica verbatim; nome só
+  de espaços colapsa a vazio e cai no `22023` de tamanho). Resíduo aceito, substituindo o P2-1 anterior: variation
+  selectors (`U+FE00-U+FE0F`, `U+E0100-U+E01EF`) são marcas de combinação, não controles de formato nem bidi; podem
+  alterar a apresentação de um glifo, mas não disfarçar a identidade do nome. Voltam ao backlog se surgir caso real.
+- **#679, backfill de `won_lead_id`.** O statement da `0104` funcionava no teste (contexto de operador, com
+  `app.user_id`), mas como owner de migração tocava **zero linhas**: as três tabelas têm FORCE RLS, todas as
+  policies presas ao GUC `app.user_id` que nenhuma migration define, e o owner é `NOSUPERUSER NOBYPASSRLS`.
+  Provado no contexto exato (`current_user = gestiaph_owner`, GUC nulo → `won_lead_id` segue NULL). A `0142`
+  refaz o backfill com policies temporárias `TO gestiaph_owner` pinadas em `current_user`, dropeadas na mesma
+  migration (exceção regra C justificada no header; superfície líquida zero), com desempate determinístico pelo
+  id do evento e a mesma guarda `IS NULL` (idempotente). Cobertura: payload malformado (`account_id` e `lead_id`),
+  dois eventos `won` (o mais recente vence), lead inexistente, lead fora de `won`, conta `coproperty` (guarda de
+  `kind` + CHECK), não-sobrescrita de vínculo já preenchido e segunda execução. **Conta antiga sem match fica com
+  `won_lead_id` NULL por desenho**: `tenant_created` falha `lead_not_found` até um operador religar o vínculo
+  manualmente; não há remediação automática.
+- **#680, produtor ponta a ponta.** O teste conduz o lead pela API real (criar → `qualified` → `proposal` →
+  `won`): `handleWinLead` grava `won_lead_id`, o evento de outbox confere `account_id`/`lead_id`, e
+  `tenant_created` lê a coluna relacional até criar o casco com o nome da empresa.
+- **#681/#682, mapeamento de erros.** Unitários do helper (42501 por mensagem, P0002, 22023, GP001 e
+  não-mapeado) + runtime: um papel que lê conta e lead mas não é operador (`platform_finance`) termina o passo
+  com `platform_role_required`; um `23505` interno (auditoria duplicada) relança e o savepoint desfaz o casco.
+  Fecha o risco aceito P2-4 acima. Correção de bug encontrada pelo teste: `errorMessageOf` retornava a **primeira**
+  mensagem da cadeia — o texto SQL do wrapper do Drizzle — e nunca mapeava um 42501 real (o teste `wrapped` já
+  estava vermelho em main); agora vale a mensagem mais profunda (erro do driver). O `42501` de RLS relança como
+  500, não vira `platform_role_required`; o `22023` ficou só para o nome (`GP001` cobre o `kind` desde a `0104`).
+

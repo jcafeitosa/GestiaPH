@@ -13,7 +13,14 @@ x-api-database-url: &api-database-url ${DATABASE_URL:-postgres://gestiaph_api:${
 x-auth-database-url: &auth-database-url ${AUTH_DATABASE_URL:-postgres://gestiaph_auth:${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
+  # Resource ceilings per service (RF-183/#455, SRE P2): generous dev/staging
+  # guards so one service cannot starve the host; raise per environment in an
+  # override file instead of removing the limit. Validated with
+  # `docker compose config`.
   db:
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
     image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
@@ -38,6 +45,9 @@ services:
     networks: [app]
 
   mqtt:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["realtime"]
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
@@ -46,12 +56,16 @@ services:
       - ./infra/mqtt/secrets/acl:/mosquitto/config/acl:ro
       - ./infra/mqtt/secrets/tls:/mosquitto/config/tls:ro
       - mqtt-data:/mosquitto/data
+    # RF-176: a chave do broker fica 600 no host e o broker perde privilégios antes de lê-la; o entrypoint
+    # (root) copia a chave para o volume de dados como mosquitto:600 e só então executa o broker
+    # (keyfile /mosquitto/data/server.key). Ver infra/mqtt/mosquitto.conf.
+    command: ["sh", "-c", "cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf"]
     ports:
       - "127.0.0.1:8883:8883"
     # TLS check: a TLS handshake against the broker's own CA, then the expected rejection of an anonymous client
     # (mosquitto_sub exit 5 = "not authorised"). Any other exit (TLS failure, no listener) marks the container unhealthy.
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 8883 --cafile /mosquitto/config/tls/ca.crt -t healthcheck -C 1 -W 2 >/dev/null 2>&1; [ $? -eq 5 ]"]
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 8883 --cafile /mosquitto/config/tls/ca.crt -i gestiaph-healthcheck -t healthcheck -C 1 -W 2 >/dev/null 2>&1; [ $? -eq 5 ]"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -63,8 +77,11 @@ services:
   # broker config (apps/api/src/platform/nats/permissions.ts); this base config holds the
   # provisioner user from .env. The API reaches it at nats://nats:4222 inside the network.
   nats:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["agents"]
-    image: nats:2.15.3
+    image: nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961
     command: ["-c", "/etc/nats/nats.conf"]
     environment:
       NATS_PROVISIONER_USER: ${NATS_PROVISIONER_USER:-provisioner}
@@ -75,11 +92,22 @@ services:
     ports:
       - "127.0.0.1:${NATS_PORT:-4222}:4222"
     networks: [app]
-  # M70 fatia 1-2: FreeRADIUS multi-tenant (NAS por copropiedad). Imagem fixada na latest estável 3.2.x (Docker Hub).
-  # Clientes NAS e a leitura de credenciais chegam na fatia 2; aqui só sobe o daemon com a configuração padrão.
+  # M70 fatia 1-2 + RF-180 (#452): FreeRADIUS multi-tenant (NAS por copropiedad) com raddb próprio
+  # (infra/radius): sem segredos padrão da imagem, sem clientes ativos até o provisionamento por NAS
+  # escrever os blocos (tarefa M70-RADIUS-E2E, spec M70 §17). Autorização via rlm_rest à API interna.
   radius:
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     profiles: ["access"]
-    image: freeradius/freeradius-server:3.2.11-alpine
+    image: freeradius/freeradius-server:3.2.11-alpine@sha256:3573f5701d8e47d88016f2e306444f4e0b2860a09720a4f17f4cc068fe85c316
+    volumes:
+      - ./infra/radius/clients.conf:/etc/raddb/clients.conf:ro
+      - ./infra/radius/mods-available/rest:/etc/raddb/mods-available/rest:ro
+      - ./infra/radius/mods-enabled/rest:/etc/raddb/mods-enabled/rest:ro
+      - ./infra/radius/mods-enabled/eap:/etc/raddb/mods-enabled/eap:ro
+      - ./infra/radius/sites-enabled/default:/etc/raddb/sites-enabled/default:ro
+      - ./infra/radius/sites-enabled/inner-tunnel:/etc/raddb/sites-enabled/inner-tunnel:ro
     ports:
       - "127.0.0.1:1812:1812/udp"
       - "127.0.0.1:1813:1813/udp"
@@ -93,6 +121,9 @@ services:
     networks: [app]
 
   migrate:
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
     build: *api-build
     command: ["bun", "run", "db:migrate"]
     environment:
@@ -105,6 +136,9 @@ services:
     networks: [app]
 
   api:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
     build: *api-build
     stop_grace_period: 30s
     environment:
@@ -132,6 +166,7 @@ services:
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       LIVEKIT_URL: ${LIVEKIT_URL:-}
+      # The API service pair (#453): signs client tokens and calls RoomService/Egress. Egress/ingress/SIP use their own pairs.
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       # Server-side calls (RoomService, Egress) reach LiveKit inside the compose network; LIVEKIT_URL stays the browser URL.
@@ -182,9 +217,12 @@ services:
     networks: [app]
 
   redis:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["realtime"]
     # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
-    image: redis:8.12.2
+    image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
@@ -196,10 +234,15 @@ services:
     networks: [app]
 
   seaweedfs:
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
     profiles: ["realtime"]
     # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
+    # Dev only: plain http on the internal compose network, published on loopback. Production recording storage is an
+    # https S3 endpoint (the API refuses http in production, #453) — never expose this service as the prod store front.
     # Pin verified before merge: [VERIFICAR] tag (Docker Hub lists 4.57_large_disk as the newest seen on 2026-12-10).
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     command: ["server", "-filer", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.encryptVolumeData", "-dir=/data", "-volume.max=0"]
     environment:
       AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
@@ -212,9 +255,12 @@ services:
     networks: [app]
 
   egress:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
     profiles: ["realtime"]
     # Recording and streaming worker (M65 slice 4). Pinned to the newest stable tag seen on Docker Hub (2026-09 snapshot, v1.14.1); [VERIFICAR] before merge.
-    image: livekit/egress:v1.14.1
+    image: livekit/egress:v1.14.1@sha256:bf2b648b947349c3e9ff7aa8c718f00378d5c06af7624652a3653318e00333ce
     depends_on:
       redis:
         condition: service_healthy
@@ -222,28 +268,53 @@ services:
         condition: service_started
       seaweedfs:
         condition: service_started
+    # The entrypoint renders the S3 endpoint/bucket from RECORDING_S3_* into /tmp/egress.yaml, then runs the image
+    # entrypoint (pulseaudio + egress as the egress user). $$ escapes compose interpolation: the container shell
+    # expands the variables itself. Production sets RECORDING_S3_ENDPOINT=https://... (#453); the fallback is the
+    # internal dev SeaweedFS endpoint.
+    entrypoint: ["bash", "-c", "set -eu; sed -e \"s|__RECORDING_S3_ENDPOINT__|$${RECORDING_S3_ENDPOINT:-http://seaweedfs:8333}|g\" -e \"s|__RECORDING_S3_BUCKET__|$${RECORDING_S3_BUCKET:-gestiaph-recordings}|g\" /etc/egress/egress.yaml.tmpl > /tmp/egress.yaml; export EGRESS_CONFIG_FILE=/tmp/egress.yaml; exec /entrypoint.sh"]
     environment:
-      EGRESS_CONFIG_FILE: /etc/egress/egress.yaml
-      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
-      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      EGRESS_CONFIG_FILE: /tmp/egress.yaml
+      # Per-service key pair (#453): the egress binary reads LIVEKIT_API_KEY/SECRET, but the values are its own pair,
+      # never the API pair.
+      LIVEKIT_API_KEY: ${LIVEKIT_EGRESS_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_EGRESS_API_SECRET:-}
       LIVEKIT_WS_URL: ws://livekit:7880
+      RECORDING_S3_ENDPOINT: ${RECORDING_S3_ENDPOINT:-}
+      RECORDING_S3_BUCKET: ${RECORDING_S3_BUCKET:-}
       AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
       AWS_SECRET_ACCESS_KEY: ${RECORDING_S3_SECRET_KEY:-}
       AWS_DEFAULT_REGION: us-east-1
     volumes:
-      - ./infra/livekit/egress.yaml:/etc/egress/egress.yaml:ro
+      - ./infra/livekit/egress.yaml.tmpl:/etc/egress/egress.yaml.tmpl:ro
     networks: [app]
 
   livekit:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
     profiles: ["realtime"]
     # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
-    image: livekit/livekit-server:v1.14.0
-    command: ["--config", "/etc/livekit/livekit.yaml"]
+    image: livekit/livekit-server:v1.14.0@sha256:b0d5e14b41154c43a4b0128f58f82be2aa2ed1eaddbc4bb9aec2913b4fc23df2
+    # livekit-server does not expand env vars in its config file (verified v1.14.0), and the webhook api_key must be the
+    # key NAME of LIVEKIT_API_KEY, so the entrypoint renders the template from the environment and fails loudly if the
+    # placeholder survives (#617). $$ escapes compose interpolation: the container shell expands the variable itself.
+    # entrypoint (not command): the image ENTRYPOINT is /livekit-server itself, so command args would land after it.
+    # Per-service keys (#453): the entrypoint appends the API pair plus each service pair that is set
+    # (egress/ingress/sip) as the config file `keys:` map (the LIVEKIT_KEYS env parser accepts a single pair only,
+    # verified against v1.14.0), and refuses a half pair or a pair that reuses the API key name or secret.
+    entrypoint: ["sh", "-c", "set -eu; : \"$${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}\"; : \"$${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}\"; sed \"s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g\" /etc/livekit/livekit.yaml.tmpl > /tmp/livekit.yaml; if grep -q __LIVEKIT_API_KEY__ /tmp/livekit.yaml; then echo livekit-template-render-failed >&2; exit 1; fi; printf 'keys:\\n  %s: %s\\n' \"$${LIVEKIT_API_KEY}\" \"$${LIVEKIT_API_SECRET}\" >> /tmp/livekit.yaml; if [ -n \"$${LIVEKIT_EGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_EGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_EGRESS_API_KEY:?LIVEKIT_EGRESS_API_KEY and LIVEKIT_EGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_EGRESS_API_SECRET:?LIVEKIT_EGRESS_API_SECRET and LIVEKIT_EGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_EGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_EGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_EGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_EGRESS_API_KEY}\" \"$${LIVEKIT_EGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_INGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_INGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_INGRESS_API_KEY:?LIVEKIT_INGRESS_API_KEY and LIVEKIT_INGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_INGRESS_API_SECRET:?LIVEKIT_INGRESS_API_SECRET and LIVEKIT_INGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_INGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_INGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_INGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_INGRESS_API_KEY}\" \"$${LIVEKIT_INGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_SIP_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_SIP_API_SECRET:-}\" ]; then : \"$${LIVEKIT_SIP_API_KEY:?LIVEKIT_SIP_API_KEY and LIVEKIT_SIP_API_SECRET must be set together}\"; : \"$${LIVEKIT_SIP_API_SECRET:?LIVEKIT_SIP_API_SECRET and LIVEKIT_SIP_API_KEY must be set together}\"; if [ \"$${LIVEKIT_SIP_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_SIP_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_SIP_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_SIP_API_KEY}\" \"$${LIVEKIT_SIP_API_SECRET}\" >> /tmp/livekit.yaml; fi; exec /livekit-server --config /tmp/livekit.yaml"]
     environment:
-      # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
-      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_EGRESS_API_KEY: ${LIVEKIT_EGRESS_API_KEY:-}
+      LIVEKIT_EGRESS_API_SECRET: ${LIVEKIT_EGRESS_API_SECRET:-}
+      LIVEKIT_INGRESS_API_KEY: ${LIVEKIT_INGRESS_API_KEY:-}
+      LIVEKIT_INGRESS_API_SECRET: ${LIVEKIT_INGRESS_API_SECRET:-}
+      LIVEKIT_SIP_API_KEY: ${LIVEKIT_SIP_API_KEY:-}
+      LIVEKIT_SIP_API_SECRET: ${LIVEKIT_SIP_API_SECRET:-}
     volumes:
-      - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+      - ./infra/livekit/livekit.yaml.tmpl:/etc/livekit/livekit.yaml.tmpl:ro
     ports:
       - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
       - "127.0.0.1:7881:7881"   # RTC over TCP fallback
@@ -252,6 +323,9 @@ services:
 
   # Edge stack for local dev (ADR-031, M71 P4). Only with `--profile edge`, so default up, CI and build are unchanged.
   edge-mqtt:
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     profiles: ["edge"]
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
@@ -259,9 +333,12 @@ services:
     networks: [edge]
 
   edge-mediamtx:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     # Pinned to the latest release seen on GitHub (v1.21.3, 2026-10-27 snapshot). [VERIFICAR] before merge.
     profiles: ["edge"]
-    image: bluenviron/mediamtx:1.21.3
+    image: bluenviron/mediamtx:1.21.3@sha256:59e43552f3be43695b70c19424dc2a42fcec18075f88d91561a24ac5d70a586c
     volumes:
       - ./infra/edge/mediamtx.yml:/mediamtx.yml:ro
     ports:
@@ -270,9 +347,12 @@ services:
     networks: [edge]
 
   edge-camera-sim:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     # Fake RTSP camera: test pattern with a sine tone, published to edge-mediamtx as path "fake". [VERIFICAR] tag.
     profiles: ["edge"]
-    image: jrottenberg/ffmpeg:6.1-ubuntu
+    image: jrottenberg/ffmpeg:6.1-ubuntu@sha256:1275eb6dbd392e5bf1711d8ce9af7f2a5d7e7b198cad632764682e450a9eeeb7
     entrypoint: ["ffmpeg"]
     command:
       - -re
@@ -302,9 +382,12 @@ services:
     networks: [edge]
 
   edge-frigate:
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 1024
     # Frigate NVR, pinned to the latest release seen on GitHub (v0.18.3, 2026-11-25 snapshot). [VERIFICAR] before merge.
     profiles: ["edge"]
-    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    image: ghcr.io/blakeblackshear/frigate:0.18.3@sha256:d1a3e0008557bb3f3314d442ecd4ba68e9b16ab7872d64612649f7a6e5156635
     shm_size: "256mb"
     volumes:
       - ./infra/edge/frigate.yml:/config/config.yml:ro
@@ -317,6 +400,9 @@ services:
     networks: [edge]
 
   browser-egress:
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 1024
     # Egress proxy for the agent runtime browser (OpenBot port, #589). Not livekit/egress.
     # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
     # Pinned by digest (ubuntu/squid 6.13, 25.04 base). Bump by digest, never by tag alone.
@@ -342,13 +428,16 @@ services:
     networks: [agents]
 
   ingress:
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     profiles: ["realtime"]
-    # RTMP/WHIP ingest for the LiveKit stack. Config comes from INGRESS_CONFIG_BODY (secrets interpolated from .env, never a file).
-    image: livekit/ingress:v1.6.0
+    # RTMP/WHIP ingest for the LiveKit stack. Config comes from INGRESS_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service ingress key pair (#453).
+    image: livekit/ingress:v1.6.0@sha256:8417446ede56ed378a83fc97bcdc335a328d62b5fb5b1061377f56741b3c276e
     environment:
       INGRESS_CONFIG_BODY: |
-        api_key: ${LIVEKIT_API_KEY:-}
-        api_secret: ${LIVEKIT_API_SECRET:-}
+        api_key: ${LIVEKIT_INGRESS_API_KEY:-}
+        api_secret: ${LIVEKIT_INGRESS_API_SECRET:-}
         ws_url: ws://livekit:7880
         redis:
           address: redis:6379
@@ -366,13 +455,16 @@ services:
     networks: [app]
 
   sip:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["realtime"]
-    # SIP trunking for the LiveKit stack. Config comes from SIP_CONFIG_BODY (secrets interpolated from .env, never a file).
-    image: livekit/sip:v1.28.0
+    # SIP trunking for the LiveKit stack. Config comes from SIP_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service SIP key pair (#453).
+    image: livekit/sip:v1.28.0@sha256:facaa93b14a344eaf5196a6fa09e2f78133c1081f83c2d368682d4fab3875ce8
     environment:
       SIP_CONFIG_BODY: |
-        api_key: ${LIVEKIT_API_KEY:-}
-        api_secret: ${LIVEKIT_API_SECRET:-}
+        api_key: ${LIVEKIT_SIP_API_KEY:-}
+        api_secret: ${LIVEKIT_SIP_API_SECRET:-}
         ws_url: ws://livekit:7880
         redis:
           address: redis:6379
@@ -392,6 +484,9 @@ services:
     networks: [app]
 
   web:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -403,15 +498,18 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${WEB_PORT:-8080}:80"
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null"]
       interval: 30s
       timeout: 3s
       retries: 3
     networks: [app]
 
   site:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     build:
       context: .
       dockerfile: apps/marketing/Dockerfile
@@ -423,9 +521,9 @@ services:
         PUBLIC_ANALYTICS_URL: ${PUBLIC_ANALYTICS_URL:-}
         PUBLIC_ANALYTICS_WEBSITE_ID: ${PUBLIC_ANALYTICS_WEBSITE_ID:-}
     ports:
-      - "127.0.0.1:${SITE_PORT:-4321}:80"
+      - "127.0.0.1:${SITE_PORT:-4321}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null"]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -433,6 +531,9 @@ services:
 
   # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres and network.
   analytics-db:
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["analytics"]
     image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
@@ -450,6 +551,9 @@ services:
     networks: [analytics]
 
   analytics:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     profiles: ["analytics"]
     # Pinned by tag and digest (multi-arch index). Update both together; see the runbook.
     image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0

@@ -12,7 +12,7 @@ prioridade: P2
 > **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate. Alertas dependem do M74.
 
 Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes e pareceres jurídicos marcados.
-Estado de evidência: `spec-only`. Já existe em `main`: regras de câmera para LiveKit Ingress (`apps/api/src/cctv/camera-rules.ts`, PR #174) e tabela de incidentes M21 (`security_incident`, RLS por `coproperty_id`).
+Estado de evidência: `spec-only`. Já existe em `main`: regras de câmera para LiveKit Ingress (`apps/api/src/cctv/camera-rules.ts`, PR #174), tabela de incidentes M21 (`security_incident`, RLS por `coproperty_id`) e o pareamento de borda em `apps/api/src/edge/`: `edge_announce` (0087) agora com RLS FORCE e policy `TO gestiaph_app` (migration 0129, QA F-10: acesso por tenant vinculado ou por hash de código/token de poll, sem listagem).
 Decisão de origem: Julio Cezar (2026-12-10), via coordenador como CEO delegado. **Todas as decisões são revogáveis por Julio.**
 ADR de base: [ADR-031](../../architecture/adr/ADR-031-video-seguridad-frigate-mediamtx.md).
 Estende: M21 (seguridad del conjunto: incidentes), M12 (IoT MQTT), M65 (intercom e LiveKit), M3 (portería), M7 e M52 (áreas comunes), M2 (roles).
@@ -170,7 +170,7 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 ## 7. Privacidade e retenção
 
 - Placas e imagens de pessoas são dados pessoais (Ley 1581 de 2012, regulada pelo Decreto 1377 de 2013). Finalidade declarada: controle de acesso da copropiedad. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Fontes: Decreto 1377 de 2013 e Concepto SIC 23-281341 sobre videovigilância em propiedades horizontales; a SIC também publicou concepto em 2026 (N0584456). Estas fontes foram lidas em resumo de pesquisa e devem ser lidas em texto integral na revisão jurídica.
-- Retenção default proposta: eventos e snapshots 30 dias; clipes de incidente 90 dias ou até o fechamento do incidente, o que for menor; logs de abertura de cancela pelo prazo de auditoria do produto. Prazos e base na SIC e no Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+- Retenção default proposta: eventos e snapshots 30 dias; clipes de incidente 90 dias ou até o fechamento do incidente, o que for menor; logs de abertura de cancela pelo prazo de auditoria do produto. Prazos e base na SIC e no Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. *(RF-179 #451, migration 0146: a purga de mídia de `edge_event` está implementada — `edge_event_media_purge_expired` limpa `snapshot_ref` e `plate_hash` após a retenção (default 30 dias, faixa 7–365), com trigger guard contra escrita fora da purga. A linha do evento permanece como telemetria operacional. O `plate_hash` chega como HMAC calculado no appliance (a senha em claro nunca entra na API); chave por tenant e rotação são provisionamento do appliance, fora do servidor. A unicidade do fingerprint de certificado do dispositivo passou a ser por copropiedad, nunca global.)*
 - Câmeras de áreas comuns (piscina, gimnasio) podem ser vistas por moradores somente com base em reglamento ou decisão de asamblea registrada (P9). Sem essa base, a visualização fica restrita à administração e à segurança. Base em Ley 675 de 2001 (propiedad horizontal) e Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - Aviso visível de videovigilância nas áreas monitoradas (texto a validar com legal).
 - Sem reconhecimento facial. Sem biometria (G-DPA-BIO).

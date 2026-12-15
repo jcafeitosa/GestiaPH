@@ -6,6 +6,8 @@ locale_producto: es-CO
 
 # Mercado inicial: Colombia
 
+> **Visão de mercado, não estado do produto (2026-12-14).** Este documento descreve o mercado que queremos atender e a direção do produto. O que existe hoje está na [matriz spec × código](../archive/2026-12/programa/matriz-spec-codigo-2026-12-10.md) e no [índice de módulos](../modulos/README.md). Pagamentos, DIAN e NIIF são **visão** até fechar os gates G-PAY e G-FISC; não são promessa do site nem da proposta comercial.
+
 **Marca:** **GestiaPH** ([marca-gestiaph.md](marca-gestiaph.md)). **Mercado:** **Colombia exclusivo en producto** (software **100 % colombiano**: contabilidad, **DIAN**, **NIIF**, PH, operación y pagos locales). Arquitectura multi-tenant preparada para otros países **solo después** de dominar CO.
 
 ## Segmento
@@ -34,7 +36,7 @@ Marco de referencia: **Ley 675 de 2001** (régimen de PH); plazos y trazabilidad
 
 **Moneda y zona horaria por defecto:** COP, `America/Bogota`.
 
-## Módulos prioritários (ordem de valor no mercado)
+## Módulos prioritários (visão de mercado; estado real por módulo no [índice](../modulos/README.md))
 
 1. **Portería y control de acceso** — visitantes, QR, correspondencia; **hardware ZKTeco, Hikvision, Dahua, HID Global y Suprema** + bus MQTT ([modulo-control-acceso-hardware.md](modulo-control-acceso-hardware.md)).
 2. **PQRS** — radicado, plazos, asignación y historial; **calificación opcional** del servicio por el residente al cierre (1–5, paridad [SIPHO](auditoria-sipho-sitio-completo-vs-gestiaph.md) PQRS/paquetería/reservas; agregado en dashboard M14; no sustituye encuesta M17).
@@ -55,7 +57,7 @@ Estrategia competitiva: **soma** das capacidades dos líderes CO + moat próprio
 - **Cliente SaaS:** `management_company_id` (empresa administradora). **Aislamiento de datos:** `coproperty_id` (cada conjunto); RLS obligatorio.
 - Identificadores de dominio en código: preferir inglés (`management_company_id`, `coproperty_id`, `unit_id`); etiquetas UI en `es-CO`.
 - **Pagos:** Wompi + webhooks → cartera → libro contable; ver [integracion-wompi.md](../engineering/integracion-wompi.md).
-- **Contabilidad y DIAN** en el núcleo: [modulo-contabilidad-dian-niif.md](modulo-contabilidad-dian-niif.md); export opcional solo para migración legado.
+- **Contabilidad y DIAN** son visión de mercado: [modulo-contabilidad-dian-niif.md](modulo-contabilidad-dian-niif.md); export opcional solo para migración legado. Estado real en el índice de módulos.
 
 ## Agentes
 

@@ -16,7 +16,7 @@
 //     Step 2 is vendor_open_bid_countersigned: one SECURITY DEFINER function that consumes the approval and writes the
 //     opening, re-checking both openers under FOR SHARE in the same transaction.
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
-import { isForeignKeyViolation, isUniqueViolation, violatedConstraint } from "../../db/pg-errors.ts";
+import { isForeignKeyViolation, isUniqueViolation, violatedConstraint, withoutQueryParams } from "../../db/pg-errors.ts";
 import { bidOpeningApprovals, bidOpenings, eventStore, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
 import { appendEvents } from "../../events/event-store.ts";
 import { recordAccessAudit } from "../../tenant/audit.ts";
@@ -51,6 +51,9 @@ import {
   type VendorAuditEntry,
   type VendorBidRepository,
 } from "./vendor-bid-repository.ts";
+
+// Re-exported for the existing importers (seal tests); the implementation lives in db/pg-errors.ts.
+export { withoutQueryParams };
 
 /** Context user for public (sessionless) statements. No vendor_accounts row can match it. */
 export const PUBLIC_VENDOR_CONTEXT_USER = VENDOR_ANONYMOUS_USER;
@@ -148,19 +151,9 @@ async function setCopropertyScope(tx: DbTx, copropertyId: string): Promise<void>
   await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
 }
 
-/**
- * Drizzle's query error puts the statement's parameters in its message ("Failed query: ... params: ..."), and the global
- * error handler logs err.message. The opening statement carries the amount and the document reference, so its failures
- * are rethrown without the parameters: a bare error whose cause is the driver error (which keeps the SQLSTATE and the
- * constraint name for the refusal mapping). Logs then never carry a value of the sealed bid (CISO P2, canary test).
- */
-export function withoutQueryParams(err: unknown): unknown {
-  if (!(err instanceof Error) || !err.message.startsWith("Failed query:")) return err;
-  const sanitized = new Error("the database refused the statement");
-  sanitized.name = "DatabaseStatementError";
-  sanitized.cause = (err as { cause?: unknown }).cause;
-  return sanitized;
-}
+// withoutQueryParams (re-exported above from db/pg-errors.ts) strips statement parameters from Drizzle query
+// errors before they reach the global handler's log: the opening statement carries the amount and the document
+// reference, so its failures must never carry a value of the sealed bid (CISO P2, canary test).
 
 /** Stream per aggregate: invitations and bids each get one stream, so the version check is per aggregate. */
 function streamIdOf(event: DomainEvent): string {

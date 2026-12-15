@@ -10,8 +10,12 @@ import {
   getPqrsAccess,
   listPqrsEvents,
   createReservation,
+  createReservationBlackout,
   createSecurityIncident,
+  emitDueReservationReminders,
+  listReservationBlackouts,
   listReservationsForUnits,
+  removeReservationBlackout,
   transitionReservation,
   listCommonAreas,
   listObligations,
@@ -78,10 +82,10 @@ import { OBLIGATION_READ_ROLES } from "./obligation-rules.ts";
 import {
   canAssignInTier,
   canSetPriority,
-  canViewTier,
   isSacPriority,
   openTierFor,
   SAC_STATUSES,
+  tenantViewableTiers,
   type SacStatus,
 } from "./sac-policy.ts";
 import { unitsOfUser } from "../directorio/service.ts";
@@ -623,6 +627,130 @@ export function handleCancelReservation(request: Request, id: string): Promise<R
   return handleReservationAction(request, id, "cancelled");
 }
 
+// M7 RN-7 (US-6): blackout windows are admin/director data. Reads also open to porteria and staff,
+// who see the blocked slots; writes stay with the two roles that manage common areas.
+const BLACKOUT_READ_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF];
+const BLACKOUT_WRITE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
+
+export async function handleListReservationBlackouts(request: Request, areaId: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, BLACKOUT_READ_ROLES)) return errorResponse("forbiddenRole");
+  return Response.json({ items: await listReservationBlackouts(ctxOrErr, areaId) });
+}
+
+export async function handleCreateReservationBlackout(request: Request, areaId: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, BLACKOUT_WRITE_ROLES)) return errorResponse("forbiddenRole");
+
+  let body: { starts_at?: unknown; ends_at?: unknown; reason?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  if (typeof body !== "object" || body === null) {
+    return Response.json({ error: "invalid_payload", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  if (typeof body.starts_at !== "string" || typeof body.ends_at !== "string" || !body.starts_at || !body.ends_at) {
+    return Response.json({ error: "invalid_payload", message: "Faltan las fechas del bloqueo." }, { status: 400 });
+  }
+  if (
+    body.reason !== undefined &&
+    (typeof body.reason !== "string" || body.reason.trim().length === 0 || body.reason.trim().length > MAX_MOTIVO_LENGTH)
+  ) {
+    return Response.json(
+      { error: "invalid_reason", message: "El motivo debe tener entre 1 y " + MAX_MOTIVO_LENGTH + " caracteres." },
+      { status: 400 },
+    );
+  }
+
+  const result = await createReservationBlackout(ctxOrErr, areaId, {
+    starts_at: body.starts_at,
+    ends_at: body.ends_at,
+    reason: typeof body.reason === "string" ? body.reason : null,
+  });
+  if (!result.ok) {
+    if (result.code === "invalid_range") {
+      return Response.json(
+        { error: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio." },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "Zona común no encontrada." }, { status: 404 });
+    }
+    return Response.json(
+      { error: "blackout_overlap", message: "Ya existe un bloqueo que se cruza con ese horario." },
+      { status: 409 },
+    );
+  }
+  return Response.json({ blackout: result.blackout }, { status: 201 });
+}
+
+export async function handleRemoveReservationBlackout(
+  request: Request,
+  areaId: string,
+  blackoutId: string,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, BLACKOUT_WRITE_ROLES)) return errorResponse("forbiddenRole");
+
+  const result = await removeReservationBlackout(ctxOrErr, areaId, blackoutId);
+  if (!result.ok) {
+    return Response.json({ error: "not_found", message: "Bloqueo no encontrado." }, { status: 404 });
+  }
+  return Response.json({ removed: true });
+}
+
+// M7 RN-8 (US-7): per-tenant entry point for the scheduler. The scheduler host (one call per tenant)
+// is external to this API, so the route is what actually calls emitDueReservationReminders.
+export async function handleEmitReservationReminders(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH])) return errorResponse("forbiddenRole");
+  return Response.json(await emitDueReservationReminders(ctxOrErr));
+}
+
+type WorkOrderWindowParse =
+  | { areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null }
+  | Response;
+
+/**
+ * #867: parses the optional area window (area_id, starts_at, ends_at) of a M11 work order from a
+ * request body. An absent field stays undefined (the store keeps the stored value on PATCH);
+ * null clears it. A non-string/non-null field answers 400 invalid_window here; the atomicity and
+ * range rules are the store's call (checkWorkOrderWindow), which also answers invalid_window.
+ */
+function parseWorkOrderWindow(body: {
+  area_id?: unknown;
+  starts_at?: unknown;
+  ends_at?: unknown;
+}): WorkOrderWindowParse {
+  const window: { areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null } = {};
+  const invalid = () =>
+    Response.json(
+      { error: "invalid_window", message: "La ventana de la orden de trabajo es inválida." },
+      { status: 400 },
+    );
+  if (body.area_id !== undefined) {
+    if (body.area_id !== null && typeof body.area_id !== "string") return invalid();
+    window.areaId = body.area_id as string | null;
+  }
+  for (const [field, key] of [
+    ["starts_at", "startsAt"],
+    ["ends_at", "endsAt"],
+  ] as const) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (value !== null && typeof value !== "string") return invalid();
+    window[key] = value === null ? null : new Date(value);
+  }
+  return window;
+}
+
 export async function handleListWorkTasks(
   request: Request,
 ): Promise<Response> {
@@ -647,9 +775,15 @@ export async function handlePatchWorkTask(
   // Role gate first (work-order-policy.ts): porteria, accountant and residentes are refused before the body is read.
   if (!workTaskScope(ctxOrErr.roles, false).ok) return errorResponse("forbiddenRole");
 
-  let body: { status?: unknown; assignee_user_id?: unknown };
+  let body: { status?: unknown; assignee_user_id?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   try {
-    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown };
+    body = (await request.json()) as {
+      status?: unknown;
+      assignee_user_id?: unknown;
+      area_id?: unknown;
+      starts_at?: unknown;
+      ends_at?: unknown;
+    };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -687,10 +821,14 @@ export async function handlePatchWorkTask(
   const scope = workTaskScope(ctxOrErr.roles, assigneeUserId !== undefined);
   if (!scope.ok) return errorResponse("forbiddenRole");
 
+  // #867: the optional area window travels with the status change; the store syncs the blackout.
+  const window = parseWorkOrderWindow(body);
+  if (window instanceof Response) return window;
+
   const result = await changeWorkTaskStatus(
     ctxOrErr,
     taskId,
-    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}) },
+    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}), ...window },
     scope.scope,
   );
   if (!result.ok) {
@@ -708,6 +846,15 @@ export async function handlePatchWorkTask(
         { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
         { status: 400 },
       );
+    }
+    if (result.code === "invalid_window") {
+      return Response.json(
+        { error: "invalid_window", message: "La ventana de la orden de trabajo es inválida." },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "Zona común no encontrada." }, { status: 404 });
     }
     return Response.json(
       { error: "conflict", message: "La tarea cambió mientras se actualizaba. Recargue e intente de nuevo." },
@@ -732,9 +879,9 @@ export async function handleCreateWorkTaskFromPqrs(
 
   if (!workTaskScope(ctxOrErr.roles, true).ok) return errorResponse("forbiddenRole");
 
-  let body: { priority?: unknown };
+  let body: { priority?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   try {
-    body = (await request.json()) as { priority?: unknown };
+    body = (await request.json()) as { priority?: unknown; area_id?: unknown; starts_at?: unknown; ends_at?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -754,8 +901,13 @@ export async function handleCreateWorkTaskFromPqrs(
     );
   }
 
+  // #867: an optional area window makes the new order block reservations from creation.
+  const window = parseWorkOrderWindow(body);
+  if (window instanceof Response) return window;
+
   const result = await createTaskFromPqrs(ctxOrErr, pqrsId, {
     priority: body.priority as WorkTaskPriority,
+    ...window,
   });
   if (!result.ok) {
     if (result.code === "pqrs_not_found") return pqrsNotFound();
@@ -770,6 +922,15 @@ export async function handleCreateWorkTaskFromPqrs(
         { error: "pqrs_closed", message: "La PQRS está cerrada y no puede generar una tarea nueva." },
         { status: 409 },
       );
+    }
+    if (result.code === "invalid_window") {
+      return Response.json(
+        { error: "invalid_window", message: "La ventana de la orden de trabajo es inválida." },
+        { status: 400 },
+      );
+    }
+    if (result.code === "unknown_area") {
+      return Response.json({ error: "unknown_area", message: "Zona común no encontrada." }, { status: 404 });
     }
     return Response.json(
       { error: "conflict", message: "La solicitud cambió mientras se procesaba. Recargue e intente de nuevo." },
@@ -872,11 +1033,14 @@ export async function handleListSacTickets(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canViewTier(ctxOrErr.roles, "L2")) {
+  // Tier separation (#304): the tenant route serves only the tiers the caller may view (L1/L2 for customer
+  // roles, never L0, which belongs to the platform queue behind a support session).
+  const viewable = tenantViewableTiers(ctxOrErr.roles);
+  if (viewable.length === 0) {
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: await listSacTickets(ctxOrErr) });
+  return Response.json({ items: await listSacTickets(ctxOrErr, viewable) });
 }
 
 // M33: the tenant routes serve only the L2 queue. L0 is the platform desk and never reaches a tenant route (sac-policy.ts).
@@ -891,12 +1055,12 @@ export async function handleGetSacTicket(request: Request, id: string): Promise<
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!canViewTier(ctxOrErr.roles, "L2")) {
-    return errorResponse("forbiddenRole");
-  }
-
+  // Tier separation (#304): a role outside every tier queue gets 403 before any lookup; a role that
+  // may see some tier but not this ticket's tier gets the same 404 as a missing ticket.
+  const viewable = tenantViewableTiers(ctxOrErr.roles);
+  if (viewable.length === 0) return errorResponse("forbiddenRole");
   const row = await getSacTicket(ctxOrErr, id);
-  if (!row) return sacTicketNotFound();
+  if (!row || !viewable.includes(row.tier)) return sacTicketNotFound();
   return Response.json({ ticket: row, events: await listSacTicketEvents(ctxOrErr, id) });
 }
 
@@ -982,7 +1146,7 @@ export async function handleChangeSacStatus(request: Request, id: string): Promi
   return Response.json({ ticket: result.ticket });
 }
 
-/** POST /v1/sac/tickets/:id/assign. Body { assignee_user_id }. The assignee is not checked against memberships yet (report). */
+/** POST /v1/sac/tickets/:id/assign. Body { assignee_user_id }. The store requires the assignee to be a member of this coproperty (RF-166). */
 export async function handleAssignSacTicket(request: Request, id: string): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
@@ -1001,6 +1165,12 @@ export async function handleAssignSacTicket(request: Request, id: string): Promi
   const result = await assignSacTicket(ctxOrErr, id, assignee);
   if (!result.ok) {
     if (result.code === "not_found") return sacTicketNotFound();
+    if (result.code === "invalid_assignee") {
+      return Response.json(
+        { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
+        { status: 400 },
+      );
+    }
     return sacChangeConflict(result.code);
   }
   return Response.json({ ticket: result.ticket });

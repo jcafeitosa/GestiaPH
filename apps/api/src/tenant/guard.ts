@@ -1,16 +1,24 @@
-import { findMembership } from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { isDevAuthEnabled, isUuidV4, resolveUserIdFromRequest } from "./auth-dev.ts";
-import { withTenantContext, withUserContext, type DbTx } from "./rls.ts";
+import {
+  isTenantScopeDenied,
+  withDerivedTenantScope,
+  withTenantContext,
+  withUserContext,
+  type DbTx,
+} from "./rls.ts";
 import { copropertyManagements, memberships } from "../db/schema.ts";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import type { CopropertyRole, TenantContext } from "./types.ts";
 import { getSessionForRequest } from "../auth/session.ts";
 
-/** Production caller from the Better Auth session and X-Coproperty-Id. No database access. */
-export type SessionCaller = { userId: string; copropertyId: string };
+/**
+ * Production caller from the Better Auth session and X-Coproperty-Id. No database access. The opaque session token
+ * travels to the database function that derives the tenant identity (ADR-036 B', migration 0137).
+ */
+export type SessionCaller = { userId: string; copropertyId: string; sessionToken: string };
 
-/** Resolves the Better Auth session once per request and returns { userId, copropertyId }.
+/** Resolves the Better Auth session once per request and returns { userId, copropertyId, sessionToken }.
  *  Caller MUST invoke this BEFORE opening the tenant transaction (runTenantRequestTx / withTenantRequest),
  *  so the session lookup does NOT hold a tenant-pool connection. The result is cached per-request in
  *  auth/session.ts via WeakMap, so repeated calls within the same request reuse the cached promise.
@@ -28,7 +36,7 @@ export async function resolveSessionCaller(
   if (!copropertyId || !isUuidV4(copropertyId)) {
     return errorResponse("missingCopropertyHeader");
   }
-  return { userId: session.user.id, copropertyId };
+  return { userId: session.user.id, copropertyId, sessionToken: session.session.token };
 }
 
 /**
@@ -55,6 +63,8 @@ export async function requireTenantContext(
     if (!copropertyRaw) return errorResponse("missingCopropertyHeader");
     if (!isUuidV4(copropertyRaw)) return errorResponse("invalidCopropertyId");
 
+    // Dev store is loaded lazily: production never bundles or reads the E0 fixtures (RF-169, #441).
+    const { findMembership } = await import("./dev-store.ts");
     const membership = findMembership(userOrErr, copropertyRaw);
     if (!membership) return errorResponse("forbiddenCoproperty");
 
@@ -78,17 +88,20 @@ export async function requireTenantContext(
     caller = resolved;
   }
 
-  // Membership lookup runs under the user context; RLS policies enforce coproperty isolation.
-  const m = await findDbMembership(caller.userId, caller.copropertyId);
-  if (!m) return errorResponse("forbiddenCoproperty");
-
-  return {
-    userId: caller.userId,
-    managementCompanyId: m.managementCompanyId,
-    copropertyId: m.copropertyId,
-    roles: m.roles as CopropertyRole[],
-    principalKind: "human",
-  };
+  // ADR-036 B' (slice): the database derives the user, the membership and the ACTIVE management link from the
+  // opaque session token. The caller names only the coproperty header; no identity comes from JavaScript.
+  try {
+    return await withDerivedTenantScope(caller.sessionToken, caller.copropertyId, async (_tx, scope) => ({
+      userId: scope.userId,
+      managementCompanyId: scope.managementCompanyId,
+      copropertyId: scope.copropertyId,
+      roles: scope.roles as CopropertyRole[],
+      principalKind: "human" as const,
+    }));
+  } catch (err) {
+    if (isTenantScopeDenied(err)) return errorResponse("forbiddenCoproperty");
+    throw err;
+  }
 }
 
 /** Membership row of `userId` in `copropertyId`. Runs on `tx`, so RLS applies to it. */
@@ -115,7 +128,38 @@ export async function findDbMembership(userId: string, copropertyId: string) {
   // The scope is the link's management company, which equals the claim here: no ACTIVE link to the claim, no scope.
   const activeCompanies = await findActiveManagementCompanies(userId, copropertyId, membership.managementCompanyId);
   if (!activeCompanies.includes(membership.managementCompanyId)) return null
+
+  // RF-114 (#386): a suspended/closing/closed platform client account ends tenant use even with an ACTIVE
+  // link. The production request path refuses this in app_enter_tenant_scope (migration 0148); this check
+  // covers the JS-set scope paths (active-coproperty switch) through the same status function.
+  const accountStatus = await withUserContext(userId, (tx) =>
+    platformAccountStatus(tx, copropertyId, membership.managementCompanyId),
+  );
+  if (isBlockedAccountStatus(accountStatus)) return null;
   return membership;
+}
+
+/** Platform client-account statuses that block tenant use (RF-114, migration 0148). `provisioning` does not. */
+export const BLOCKED_ACCOUNT_STATUSES: readonly string[] = ["suspended", "closing", "closed"];
+
+export function isBlockedAccountStatus(status: string | null): boolean {
+  return status !== null && BLOCKED_ACCOUNT_STATUSES.includes(status);
+}
+
+/**
+ * Status of the platform client account backing this coproperty or its management company, read through
+ * app_platform_account_status (0148): platform_client_account is invisible to gestiaph_app without an L0
+ * grant, so only the definer function can answer. Null when no account row exists (legacy/demo tenants).
+ */
+export async function platformAccountStatus(
+  tx: DbTx,
+  copropertyId: string,
+  managementCompanyId: string,
+): Promise<string | null> {
+  const rows = (await tx.execute(
+    sql`select app_platform_account_status(${copropertyId}, ${managementCompanyId}) as status`,
+  )) as unknown as Array<{ status: string | null }>;
+  return rows[0]?.status ?? null;
 }
 
 /**

@@ -3,6 +3,7 @@ import { and, eq, gt, gte, inArray, isNull, lt, lte, max, notInArray, sql } from
 import {
   commonArea,
   coproperties,
+  eventStore,
   memberships,
   obligation,
   parcel,
@@ -10,6 +11,7 @@ import {
   pqrs,
   pqrsEvent,
   reservation,
+  reservationBlackout,
   sacCategory,
   sacSlaPolicy,
   sacTicket,
@@ -53,9 +55,11 @@ import {
 } from "./sac-policy.ts";
 
 import {
+  checkWorkOrderWindow,
   checkWorkTaskTransition,
   pqrsTaskSource,
   slaDueAt,
+  workOrderBlackout,
   type WorkTaskPriority,
   type WorkTaskScope,
   type WorkTaskStatus,
@@ -68,6 +72,7 @@ import {
   checkTransition,
   initialStatus,
   isReminderDue,
+  RESERVATION_MOTIVO_RETENTION_DAYS,
   RESERVATION_REMINDER_LEAD_MS,
   type ReservationActor,
   type ReservationStatus,
@@ -146,6 +151,10 @@ export type WorkTask = {
   source_id: string | null;
   due_at: string | null;
   assignee_user_id: string | null;
+  /** #867: the area/window this order blocks in M7; all three null blocks nothing. */
+  area_id: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
 };
 
 export type SecurityIncident = {
@@ -215,16 +224,15 @@ export type ReservationCreateInput = {
   ends_at: string;
   guest_count: number;
   /**
-   * On-behalf booking (RN-6, US-5): set by the handler when a unit-wide actor books for a unit
-   * they do not hold. SCHEMA-GAP: there is no reservation.motivo column yet, so the motivo text
-   * is validated at the API and NOT persisted here; only the on-behalf act is audited, in the
-   * reservation.booking.created.v1 event (actorUserId plus the onBehalf flag in its payload).
+   * On-behalf booking (RN-6, US-5): set by the handler when a unit-wide actor books for a unit they
+   * do not hold. Persisted in reservation.motivo (migration 0130); the created event carries only
+   * hasMotivo, never the text (CTO decision, #313).
    */
   motivo?: string | null;
   onBehalf?: boolean;
 };
 
-/** Injectable reservation dependencies. `blackouts` defaults to the in-memory port (SCHEMA-GAP). */
+/** Injectable reservation dependencies. `blackouts` defaults to the reservation_blackout adapter. */
 export type ReservationStoreOptions = {
   blackouts?: ReservationBlackoutSource;
 };
@@ -249,6 +257,31 @@ export type ReservationCreateResult =
 export type ReservationTransitionResult =
   | { ok: true; reservation: Reservation }
   | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" | "blackout" };
+
+/** One blackout window of an area (reservation_blackout, migration 0130). */
+export type ReservationBlackout = {
+  id: string;
+  copropertyId: string;
+  area_id: string;
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
+  source: "admin" | "work_order";
+  /** #867: the M11 task that owns a work_order row; null on admin rows. */
+  work_task_id: string | null;
+};
+
+export type ReservationBlackoutCreateInput = {
+  starts_at: string;
+  ends_at: string;
+  reason?: string | null;
+};
+
+export type ReservationBlackoutCreateResult =
+  | { ok: true; blackout: ReservationBlackout }
+  | { ok: false; code: "invalid_range" | "unknown_area" | "blackout_overlap" };
+
+export type ReservationBlackoutRemoveResult = { ok: true } | { ok: false; code: "not_found" };
 
 export const RESERVATION_EVENT = {
   created: "reservation.booking.created.v1",
@@ -326,6 +359,19 @@ function toReservation(row: typeof reservation.$inferSelect): Reservation {
   };
 }
 
+function toReservationBlackout(row: typeof reservationBlackout.$inferSelect): ReservationBlackout {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    area_id: row.areaId,
+    starts_at: iso(row.startsAt),
+    ends_at: iso(row.endsAt),
+    reason: row.reason,
+    source: row.source as ReservationBlackout["source"],
+    work_task_id: row.workTaskId,
+  };
+}
+
 function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
   return {
     id: row.id,
@@ -337,6 +383,9 @@ function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
     source_id: row.sourceId,
     due_at: row.dueAt ? iso(row.dueAt) : null,
     assignee_user_id: row.assigneeUserId,
+    area_id: row.areaId,
+    starts_at: row.startsAt ? iso(row.startsAt) : null,
+    ends_at: row.endsAt ? iso(row.endsAt) : null,
   };
 }
 
@@ -730,6 +779,103 @@ export function listCommonAreas(ctx: TenantContext): Promise<CommonArea[]> {
   );
 }
 
+/** Blackouts of one area, current and past, ordered by window start (admin screen and audit). */
+export function listReservationBlackouts(ctx: TenantContext, areaId: string): Promise<ReservationBlackout[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(reservationBlackout)
+        .where(and(eq(reservationBlackout.copropertyId, ctx.copropertyId), eq(reservationBlackout.areaId, areaId)))
+        .orderBy(reservationBlackout.startsAt)
+    ).map(toReservationBlackout),
+  );
+}
+
+/**
+ * Creates an admin blackout for one area (RN-7, US-6). A blackout overlapping another blackout of
+ * the same area answers blackout_overlap: the advisory lock serialises two concurrent creations,
+ * so both cannot pass the overlap read.
+ */
+export function createReservationBlackout(
+  ctx: TenantContext,
+  areaId: string,
+  input: ReservationBlackoutCreateInput,
+): Promise<ReservationBlackoutCreateResult> {
+  const startsAt = new Date(input.starts_at);
+  const endsAt = new Date(input.ends_at);
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt >= endsAt) {
+    return Promise.resolve({ ok: false, code: "invalid_range" });
+  }
+  const reason = input.reason?.trim() || null;
+  return withTenantContext(ctx, async (tx): Promise<ReservationBlackoutCreateResult> => {
+    const [area] = await tx
+      .select({ id: commonArea.id })
+      .from(commonArea)
+      .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, areaId)));
+    if (!area) return { ok: false, code: "unknown_area" };
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-blackout:${ctx.copropertyId}:${areaId}`}, 0))`,
+    );
+    const [overlap] = await tx
+      .select({ id: reservationBlackout.id })
+      .from(reservationBlackout)
+      .where(
+        and(
+          eq(reservationBlackout.copropertyId, ctx.copropertyId),
+          eq(reservationBlackout.areaId, areaId),
+          lt(reservationBlackout.startsAt, endsAt),
+          gt(reservationBlackout.endsAt, startsAt),
+        ),
+      )
+      .limit(1);
+    if (overlap) return { ok: false, code: "blackout_overlap" };
+    const countryCode = await copropertyCountryCode(tx, ctx.copropertyId);
+    const [row] = await tx
+      .insert(reservationBlackout)
+      .values({
+        copropertyId: ctx.copropertyId,
+        countryCode,
+        areaId,
+        startsAt,
+        endsAt,
+        reason,
+        source: "admin",
+        createdByUserId: ctx.userId,
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return { ok: true, blackout: toReservationBlackout(row) };
+  });
+}
+
+/**
+ * Removes one admin blackout of the area. Unknown ids and ids of another area answer not_found.
+ * Rows with source='work_order' are owned by the M11 sync (#867, RN-11): they live while the
+ * order is open and are removed by concluding or clearing the order, so this route refuses them
+ * (not_found) instead of desyncing an open order from its blackout.
+ */
+export function removeReservationBlackout(
+  ctx: TenantContext,
+  areaId: string,
+  blackoutId: string,
+): Promise<ReservationBlackoutRemoveResult> {
+  return withTenantContext(ctx, async (tx) => {
+    const removed = await tx
+      .delete(reservationBlackout)
+      .where(
+        and(
+          eq(reservationBlackout.copropertyId, ctx.copropertyId),
+          eq(reservationBlackout.areaId, areaId),
+          eq(reservationBlackout.id, blackoutId),
+          eq(reservationBlackout.source, "admin"),
+        ),
+      )
+      .returning({ id: reservationBlackout.id });
+    return removed.length > 0 ? { ok: true } : { ok: false, code: "not_found" };
+  });
+}
+
 export function listReservations(ctx: TenantContext): Promise<Reservation[]> {
   return withTenantContext(ctx, async (tx) =>
     (await tx.select().from(reservation).where(eq(reservation.copropertyId, ctx.copropertyId)).orderBy(reservation.id)).map(toReservation),
@@ -782,6 +928,7 @@ export function createReservation(
       ctx.copropertyId,
       input.area_id,
       now,
+      tx,
     );
     const blackout = checkBlackout(window, blackouts);
     if (!blackout.ok) return { ok: false, code: "blackout" };
@@ -834,12 +981,13 @@ export function createReservation(
         endsAt,
         guestCount: input.guest_count,
         status: initialStatus(area.approvalMode === "auto" ? "auto" : "manual"),
+        motivo: input.motivo ?? null,
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
-    // RN-6 audit: every creation is audited in its stream; on-behalf creations carry the flag
-    // (and the actorUserId the append stamps), never the free-text motivo (see the input type).
-    await appendReservationEvent(tx, ctx, row, "created", { onBehalf: input.onBehalf ?? false });
+    // RN-6 audit: every creation is audited in its stream; on-behalf creations carry the flag and
+    // whether a motivo was recorded (the text stays in the tenant row), plus the actorUserId.
+    await appendReservationEvent(tx, ctx, row, "created", { onBehalf: input.onBehalf ?? false, hasMotivo: row.motivo != null });
     if (row.status === "confirmed") await appendReservationEvent(tx, ctx, row, "confirmed");
     return { ok: true, reservation: toReservation(row) };
   }).catch((err: unknown): ReservationCreateResult => {
@@ -882,6 +1030,7 @@ export function transitionReservation(
         ctx.copropertyId,
         row.areaId,
         new Date(),
+        tx,
       );
       const blackout = checkBlackout({ startsAt: row.startsAt, endsAt: row.endsAt }, blackouts);
       if (!blackout.ok) return { ok: false, code: "blackout" };
@@ -908,10 +1057,12 @@ export function transitionReservation(
 
 /**
  * RN-8 producer (US-7): emits one reservation.booking.reminder_due.v1 per confirmed reservation
- * starting within the lead window. Dedupe without new storage: a reminder already in the
- * reservation stream (same event type) suppresses a second one. The M6 consumer registered in
- * events/composition.ts turns the event into the resident reminder push. No route calls this
- * yet: a scheduler wiring it periodically is the remaining ops step (documented gap).
+ * starting within the lead window. Dedupe without new storage: the reminder event in the
+ * reservation stream is the idempotency record, and a transaction-scoped advisory lock on the
+ * stream is the claim, so two concurrent scheduler runs cannot both emit it. The M6 consumer
+ * registered in events/composition.ts turns the event into the resident reminder push. POST
+ * /v1/reservations/reminders is the per-tenant scheduler entry point (the scheduler host itself
+ * stays external), so the producer is reachable in production.
  */
 export function emitDueReservationReminders(
   ctx: TenantContext,
@@ -930,11 +1081,18 @@ export function emitDueReservationReminders(
           gt(reservation.startsAt, now),
           lte(reservation.startsAt, until),
         ),
-      );
+      )
+      // Claim order: two runs lock the same streams in the same order, so they cannot deadlock.
+      .orderBy(reservation.id);
     const reservationIds: string[] = [];
     for (const row of rows) {
       if (!isReminderDue({ status: row.status as ReservationStatus, startsAt: row.startsAt }, now, leadMs)) continue;
       const streamId = "reservation:" + row.id;
+      // Atomic claim: a concurrent run blocks here until this transaction commits, then its
+      // dedupe read below sees the reminder and skips it instead of failing on expectedVersion.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-reminder:${ctx.copropertyId}:${row.id}`}, 0))`,
+      );
       const [already] = await tx
         .select({ eventId: eventStore.eventId })
         .from(eventStore)
@@ -960,7 +1118,7 @@ async function appendReservationEvent(
   ctx: TenantContext,
   row: typeof reservation.$inferSelect,
   kind: ReservationEventKind,
-  extra: { onBehalf?: boolean } = {},
+  extra: { onBehalf?: boolean; hasMotivo?: boolean } = {},
 ): Promise<void> {
   const [co] = await tx
     .select({ countryCode: coproperties.countryCode })
@@ -989,6 +1147,7 @@ async function appendReservationEvent(
           endsAt: row.endsAt.toISOString(),
           maxOccupancy: area?.maxOccupancy ?? null,
           ...(extra.onBehalf === undefined ? {} : { onBehalf: extra.onBehalf }),
+          ...(extra.hasMotivo === undefined ? {} : { hasMotivo: extra.hasMotivo }),
         },
         actorUserId: ctx.userId,
       },
@@ -1010,21 +1169,105 @@ export function listReservationsForUnits(ctx: TenantContext, unitIds: string[]):
   );
 }
 
+/**
+ * Retention purge of the on-behalf motivo (#868, M7 Q-5): anonymizes (motivo = NULL,
+ * motivo_purged_at = now()) reservations that ended more than `retentionDays` ago. Runs the SQL
+ * function reservation_motivo_purge_expired (migration 0143), which checks the tenant GUC; the
+ * reservation rows stay as the operational history. With `unitId`, purges that unit's ended
+ * reservations ahead of the calendar: the titular suppression path (Ley 1581 arts. 8 e and 15),
+ * to be called only under a recorded reclamo. Returns the number of rows anonymized.
+ */
+export function purgeExpiredReservationMotivos(
+  ctx: TenantContext,
+  retentionDays: number = RESERVATION_MOTIVO_RETENTION_DAYS,
+  unitId?: string,
+) {
+  return withTenantContext(ctx, async (tx) => {
+    const rows = await tx.execute(
+      sql`select reservation_motivo_purge_expired(${ctx.copropertyId}::uuid, make_interval(days => ${retentionDays}), ${unitId ?? null}::uuid) as n`,
+    );
+    return Number((rows[0] as { n: number } | undefined)?.n ?? 0);
+  });
+}
+
 export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   return withTenantContext(ctx, async (tx) =>
     (await tx.select().from(workTask).where(eq(workTask.copropertyId, ctx.copropertyId)).orderBy(workTask.id)).map(toWorkTask),
   );
 }
 
-export type WorkTaskPatch = { status: WorkTaskStatus; assigneeUserId?: string | null };
+export type WorkTaskPatch = {
+  status: WorkTaskStatus;
+  assigneeUserId?: string | null;
+  /** #867: the area/window triple. Undefined keeps the stored value; null clears that field of it. */
+  areaId?: string | null;
+  startsAt?: Date | null;
+  endsAt?: Date | null;
+};
 
 export type WorkTaskUpdateResult =
   | { ok: true; task: WorkTask }
-  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" };
+  | {
+      ok: false;
+      code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" | "invalid_window" | "unknown_area";
+    };
 
 /**
- * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
- * transition rule runs on the stored status. The update is guarded by that status and assignee (the app role has
+ * #867: keeps the task's reservation_blackout row (source='work_order') in sync with the task, in
+ * the same transaction as the task write. An open order with the triple upserts its row; a done
+ * order, or one whose triple was cleared, deletes it. The advisory lock per task serialises two
+ * concurrent syncs so both cannot pass the "existing row" read and collide on the unique index.
+ * The reason is generic es-CO copy, never the task title, which may carry resident data.
+ */
+const WORK_ORDER_BLACKOUT_REASON = "Orden de trabajo vigente";
+
+async function syncWorkOrderBlackout(
+  tx: DbTx,
+  ctx: TenantContext,
+  task: { id: string; status: string; areaId: string | null; startsAt: Date | null; endsAt: Date | null },
+): Promise<void> {
+  const scoped = [eq(reservationBlackout.copropertyId, ctx.copropertyId), eq(reservationBlackout.workTaskId, task.id)];
+  const window = workOrderBlackout({ ...task, status: task.status as WorkTaskStatus });
+  if (!window) {
+    await tx
+      .delete(reservationBlackout)
+      .where(and(...scoped, eq(reservationBlackout.source, "work_order")));
+    return;
+  }
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`work-order-blackout:${ctx.copropertyId}:${task.id}`}, 0))`,
+  );
+  const [existing] = await tx
+    .select({ id: reservationBlackout.id })
+    .from(reservationBlackout)
+    .where(and(...scoped))
+    .limit(1);
+  if (existing) {
+    await tx
+      .update(reservationBlackout)
+      .set({ areaId: window.areaId, startsAt: window.startsAt, endsAt: window.endsAt, reason: WORK_ORDER_BLACKOUT_REASON })
+      .where(and(eq(reservationBlackout.copropertyId, ctx.copropertyId), eq(reservationBlackout.id, existing.id)));
+    return;
+  }
+  const countryCode = await copropertyCountryCode(tx, ctx.copropertyId);
+  await tx.insert(reservationBlackout).values({
+    copropertyId: ctx.copropertyId,
+    countryCode,
+    areaId: window.areaId,
+    startsAt: window.startsAt,
+    endsAt: window.endsAt,
+    reason: WORK_ORDER_BLACKOUT_REASON,
+    source: "work_order",
+    workTaskId: task.id,
+    createdByUserId: ctx.userId,
+  });
+}
+
+/**
+ * Changes a work task's status (RN-6) and, when given, its assignee and area window (#867), in one
+ * transaction, syncing the work_order blackout with the result: concluding removes it, activating
+ * with a window writes or updates it. The row is read first, so the transition rule runs on the
+ * stored status. The update is guarded by that status, assignee and window triple (the app role has
  * no row lock), so a concurrent change answers "conflict". `scope: "assigned"` (staff) limits both read and write to tasks assigned to
  * ctx.userId: a task that is not theirs answers "not_found", the same as a missing task. The handler checks who may
  * assign (workTaskScope) before calling this.
@@ -1047,20 +1290,47 @@ export function changeWorkTaskStatus(
     // A same-status PATCH that does not change the assignee is not a transition: refuse it so that no spurious
     // status_changed event is written and a racing duplicate request deterministically gets 409.
     const assigneeChanged = patch.assigneeUserId !== undefined && patch.assigneeUserId !== current.assigneeUserId;
-    if (from === patch.status && !assigneeChanged) return { ok: false, code: "invalid_transition" };
+    // #867: the resulting triple merges the patch over the stored one. Changing it (including
+    // clearing it) is a real change even at the same status, so it passes the no-op guard below.
+    const nextAreaId = patch.areaId !== undefined ? patch.areaId : current.areaId;
+    const nextStartsAt = patch.startsAt !== undefined ? patch.startsAt : current.startsAt;
+    const nextEndsAt = patch.endsAt !== undefined ? patch.endsAt : current.endsAt;
+    const sameInstant = (a: Date | null, b: Date | null) => (a === null || b === null ? a === b : a.getTime() === b.getTime());
+    const windowChanged =
+      nextAreaId !== current.areaId || !sameInstant(nextStartsAt, current.startsAt) || !sameInstant(nextEndsAt, current.endsAt);
+    if (from === patch.status && !assigneeChanged && !windowChanged) return { ok: false, code: "invalid_transition" };
     // The assignee must be a member of this copropiedad (membership runs under RLS on tx).
     if (typeof patch.assigneeUserId === "string") {
       const [member] = await selectMembership(tx, patch.assigneeUserId, ctx.copropertyId);
       if (!member) return { ok: false, code: "invalid_assignee" };
     }
+    // #867: the resulting triple must be atomic (all null, or a valid window over a known area).
+    const checkedWindow = checkWorkOrderWindow({ areaId: nextAreaId, startsAt: nextStartsAt, endsAt: nextEndsAt });
+    if (!checkedWindow.ok) return { ok: false, code: "invalid_window" };
+    if (checkedWindow.window) {
+      const [area] = await tx
+        .select({ id: commonArea.id })
+        .from(commonArea)
+        .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, checkedWindow.window.areaId)));
+      if (!area) return { ok: false, code: "unknown_area" };
+    }
 
-    const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
+    const set: Partial<typeof workTask.$inferInsert> = {
+      status: patch.status,
+      areaId: nextAreaId,
+      startsAt: nextStartsAt,
+      endsAt: nextEndsAt,
+    };
     if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
-    // Guard on the assignee we read too, not only the status: two concurrent assignment-only PATCHes share the
-    // starting status, so a status-only guard lets both through and the second silently overwrites the first
-    // while both write a history event with the same from_assignee.
+    // Guard on the assignee and window triple we read too, not only the status: two concurrent assignment-only
+    // PATCHes share the starting status, so a status-only guard lets both through and the second silently
+    // overwrites the first while both write a history event with the same from_assignee.
     const currentAssigneeGuard =
       current.assigneeUserId === null ? isNull(workTask.assigneeUserId) : eq(workTask.assigneeUserId, current.assigneeUserId);
+    const currentAreaGuard = current.areaId === null ? isNull(workTask.areaId) : eq(workTask.areaId, current.areaId);
+    const currentStartsGuard =
+      current.startsAt === null ? isNull(workTask.startsAt) : eq(workTask.startsAt, current.startsAt);
+    const currentEndsGuard = current.endsAt === null ? isNull(workTask.endsAt) : eq(workTask.endsAt, current.endsAt);
     const [row] = await tx
       .update(workTask)
       .set(set)
@@ -1070,6 +1340,9 @@ export function changeWorkTaskStatus(
           eq(workTask.id, taskId),
           eq(workTask.status, from),
           currentAssigneeGuard,
+          currentAreaGuard,
+          currentStartsGuard,
+          currentEndsGuard,
           assigneeFilter,
         ),
       )
@@ -1085,24 +1358,32 @@ export function changeWorkTaskStatus(
       toAssigneeUserId: row.assigneeUserId,
       actorUserId: ctx.userId,
     });
+    // #867: same transaction -- a done order drops its blackout, an open one with a window keeps it.
+    await syncWorkOrderBlackout(tx, ctx, row);
     return { ok: true, task: toWorkTask(row) };
   });
 }
 
 export type PqrsTaskResult =
   | { ok: true; task: WorkTask; created: boolean }
-  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" };
+  | {
+      ok: false;
+      code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" | "invalid_window" | "unknown_area";
+    };
 
 /**
  * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. An advisory lock serializes creation for a case,
  * and lookup plus the unique index use `pqrs_id` so a case never yields two linked tasks. The task id is a UUID to
  * avoid collisions with manual tasks. Title carries the radicado number only, never the subject (it may hold personal
  * data, spec 5.1). Needs INSERT on work_task for gestiaph_app, which migration 0013 does not grant.
+ * #867: an optional area window (triple) is stored on the new task and written as its work_order
+ * blackout in the same transaction; a replayed call returns the existing task untouched (RN-10),
+ * window included, so the triple is only validated when a task is actually created.
  */
 export function createTaskFromPqrs(
   ctx: TenantContext,
   pqrsId: string,
-  options: { priority: WorkTaskPriority },
+  options: { priority: WorkTaskPriority; areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null },
 ): Promise<PqrsTaskResult> {
   return withTenantContext(ctx, async (tx): Promise<PqrsTaskResult> => {
     const [caseRow] = await tx
@@ -1124,6 +1405,21 @@ export function createTaskFromPqrs(
     // A closed case is terminal (M5 RN-6): it cannot start new maintenance work. An existing task is still returned above.
     if (caseRow.status === "closed") return { ok: false, code: "pqrs_closed" };
 
+    // #867: the optional triple must be atomic and name a known area of this copropiedad.
+    const checkedWindow = checkWorkOrderWindow({
+      areaId: options.areaId ?? null,
+      startsAt: options.startsAt ?? null,
+      endsAt: options.endsAt ?? null,
+    });
+    if (!checkedWindow.ok) return { ok: false, code: "invalid_window" };
+    if (checkedWindow.window) {
+      const [area] = await tx
+        .select({ id: commonArea.id })
+        .from(commonArea)
+        .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, checkedWindow.window.areaId)));
+      if (!area) return { ok: false, code: "unknown_area" };
+    }
+
     // D-6: an emergency task's response deadline runs from the moment the case was reported.
     const [row] = await tx
       .insert(workTask)
@@ -1137,6 +1433,9 @@ export function createTaskFromPqrs(
         sourceId: source.source_id,
         pqrsId,
         dueAt: slaDueAt(options.priority, caseRow.createdAt),
+        areaId: checkedWindow.window?.areaId ?? null,
+        startsAt: checkedWindow.window?.startsAt ?? null,
+        endsAt: checkedWindow.window?.endsAt ?? null,
       })
       .onConflictDoNothing()
       .returning();
@@ -1149,6 +1448,8 @@ export function createTaskFromPqrs(
       toAssigneeUserId: null,
       actorUserId: ctx.userId,
     });
+    // #867: the new open order writes its work_order blackout in the same transaction, if it has a window.
+    await syncWorkOrderBlackout(tx, ctx, row);
     return { ok: true, task: toWorkTask(row), created: true };
   });
 }
@@ -1181,10 +1482,16 @@ export function createSecurityIncident(
   });
 }
 
-export function listSacTickets(ctx: TenantContext): Promise<SacTicket[]> {
-  return withTenantContext(ctx, async (tx) =>
-    (await tx.select().from(sacTicket).where(eq(sacTicket.copropertyId, ctx.copropertyId)).orderBy(sacTicket.id)).map(toSacTicket),
-  );
+/** Tickets of the coproperty, optionally limited to the tiers the caller may view (#304 tier separation). */
+export function listSacTickets(ctx: TenantContext, tiers?: readonly SacTier[]): Promise<SacTicket[]> {
+  return withTenantContext(ctx, async (tx) => {
+    if (tiers !== undefined && tiers.length === 0) return [];
+    const where =
+      tiers === undefined
+        ? eq(sacTicket.copropertyId, ctx.copropertyId)
+        : and(eq(sacTicket.copropertyId, ctx.copropertyId), inArray(sacTicket.tier, [...tiers]));
+    return (await tx.select().from(sacTicket).where(where).orderBy(sacTicket.id)).map(toSacTicket);
+  });
 }
 
 /** One ticket of the coproperty in scope. Another coproperty's id answers null: RLS hides the row (RN-1). */
@@ -1577,7 +1884,8 @@ export type SacTicketChangeResult =
   | { ok: true; ticket: SacTicket }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "invalid_transition"; from: SacStatus }
-  | { ok: false; code: "ticket_closed" };
+  | { ok: false; code: "ticket_closed" }
+  | { ok: false; code: "invalid_assignee" };
 
 /**
  * Moves a ticket to `toStatus` as an agent (sac-policy checkSacTransition). Locks the row, checks the edge, updates the
@@ -1618,7 +1926,12 @@ export function changeSacTicketStatus(ctx: TenantContext, id: string, toStatus: 
   });
 }
 
-/** Sets the assignee of an open ticket and appends an `assign` event. A closed ticket is not reassigned. */
+/**
+ * Sets the assignee of an open ticket and appends an `assign` event. A closed ticket is not reassigned.
+ * RF-166: the assignee must be a member of this coproperty (selectMembership under the tenant tx, the same
+ * rule as work-task assignment); eligibility by role stays with the caller's tier check in the handler.
+ * The sac_ticket_assignee_member_fk (migration 0144) is the database backstop.
+ */
 export function assignSacTicket(
   ctx: TenantContext,
   id: string,
@@ -1632,6 +1945,8 @@ export function assignSacTicket(
       .for("update");
     if (!current) return { ok: false, code: "not_found" };
     if (current.status === "cerrado") return { ok: false, code: "ticket_closed" };
+    const [member] = await selectMembership(tx, assigneeUserId, ctx.copropertyId);
+    if (!member) return { ok: false, code: "invalid_assignee" };
     const [row] = await tx
       .update(sacTicket)
       .set({ assigneeUserId })

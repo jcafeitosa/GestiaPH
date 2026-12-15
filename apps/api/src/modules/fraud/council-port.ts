@@ -3,6 +3,11 @@
 //
 // M53 RN-28 / D-19: the vote is BOARD_MAJORITY, module_ref M53, subject_type "fraud_hold", subject_id = hold id.
 // Without a wired adapter the hold stays open, which is the fail-closed outcome.
+//
+// Both operations run inside the caller's transaction (#545): the vote, its M6 notifications and the hold update
+// commit or roll back together with the assessment that opened the hold.
+import type { DbTx } from "../../tenant/rls.ts";
+
 export type CouncilVoteStatus = "pending" | "approved" | "rejected";
 
 export type CouncilOpenInput = {
@@ -16,7 +21,7 @@ export type CouncilOpenInput = {
 	/** Always "BOARD_MAJORITY" for M53 (D-19). The quorum comes from the council's rule (quorum_rule). */
 	policy: "BOARD_MAJORITY";
 	moduleRef: "M53";
-	amountCop: number | null;
+	amountMinor: number | null;
 };
 
 export type CouncilVoteRecord = {
@@ -28,20 +33,21 @@ export type CouncilVoteRecord = {
 };
 
 export interface CouncilApprovalPort {
-	/** Opens the vote. Returns the approval id, or null when no council adapter answers (the hold stays open). */
-	openVote(input: CouncilOpenInput): Promise<{ approvalId: string } | null>;
-	/** Reads the vote by id within a coproperty. Null when it does not exist there. */
+	/**
+	 * Opens the vote inside the caller's transaction and notifies every council member. Returns the approval id,
+	 * or null when no eligible council member can vote (the hold stays open, fail-closed).
+	 */
+	openVote(tx: DbTx, input: CouncilOpenInput): Promise<{ approvalId: string } | null>;
+	/** Reads the vote by id within a coproperty, inside the caller's transaction. Null when it does not exist there. */
 	readVote(
+		tx: DbTx,
 		approvalId: string,
 		copropertyId: string,
 	): Promise<CouncilVoteRecord | null>;
 }
 
-/** Default adapter: no M36 consumer is wired. Opens nothing and reads nothing, so no hold can be released through it. */
+/** Default adapter: opens nothing and reads nothing, so no hold can be released through it. */
 export const unwiredCouncilApproval: CouncilApprovalPort = {
-	// TODO(F4 integrator): wire the M36 adapter (governance approvals, branch owned by F4). M36 must accept module_ref M53 and
-	// the subject_type/subject_id pair; today apps/api/src/modules/governance/store.ts only has module_ref M36/M32/M10.
-	// The consume contract for releases: a vote in status "approved" with subjectType "fraud_hold" and subjectId = hold id.
 	async openVote() {
 		return null;
 	},

@@ -93,14 +93,14 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `funds` | `id` | uuid | não | não | | | |
 | | `coproperty_id` | uuid | não | não | sim | | |
-| | `kind` | enum `imprevistos`, `extraordinario`, `inversion` | não | não | | | `inversion` = Fondo de inversión y mejoras (FINV), destino padrão da receita extra (D24, 2026-12-13), separado de `imprevistos`; fundos de reserva fora (D-1) |
+| | `kind` | enum `imprevistos`, `extraordinario`, `inversion` | não | não | | | Valores do vocabulário único `FUND_KIND` (`packages/contracts/src/funds.ts`, #299). `inversion` = Fondo de inversión y mejoras (FINV), destino padrão da receita extra (D24, 2026-12-13), separado de `imprevistos`; `operativo` é do M8 e fundos de reserva ficam fora (D-1) |
 | | `currency` | char(3) | não | não | | | `COP` em CO; variável por país |
 | | `status` | enum `abierto`, `cerrado` | não | não | | | |
 | | `country_code` | char(2) | não | não | | sim | `CO` |
 | `fund_movements` | `id` | uuid | não | não | | | |
 | | `coproperty_id` | uuid | não | não | sim | | |
 | | `fund_id` | uuid | não | não | | | FK `funds` |
-| | `amount_cop` | numeric(18,2) | não | não | | | assinado; entrada positiva, saída negativa |
+| | `amount_minor` | bigint | não | não | | | assinado; entrada positiva, saída negativa; unidade menor da moeda (`amount_minor`) |
 | | `source_ref` | text | sim | não | | | ID da acta M10 ou da ApprovalRecord M36 (RN-1) |
 | | `reverses_id` | uuid | sim | não | | | FK `fund_movements` (RN-3) |
 | | `reason` | text | sim | não | | | obrigatório em reversão |
@@ -112,7 +112,7 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 **Índices:** `fund_movements (coproperty_id, fund_id, posted_at)`; `fund_movements (coproperty_id, source_ref)`.
 **Unicidade:** `fund_movements (coproperty_id, source_ref)` quando `source_ref` não é nulo (uma acta gera um movimento); `fund_movements (reverses_id)` (reversão única).
 **Idempotência:** registro e saída com `Idempotency-Key` (seção 6).
-**Restrição:** `amount_cop` nunca editado; correção é reversão (RN-2, RN-3).
+**Restrição:** `amount_minor` nunca editado; correção é reversão (RN-2, RN-3). Convenção monetária única (`amount_minor`, `bigint`, unidade menor; `packages/contracts/src/money.ts`) e vocabulário de fundos único (`FUND_KIND`; `packages/contracts/src/funds.ts`) compartilhados com M8 e M13 (#294, #299).
 
 **Evidência de existência:** nenhuma tabela. Schema real tem apenas `managementCompanies`, `coproperties`, `memberships` (`apps/api/src/db/schema.ts`). `ApprovalRecord` existe em fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `module_ref` M36|M32|M10).
 
@@ -120,10 +120,10 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Observação |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/finance/month-close` (real, `apps/api/src/app.ts:136`) | COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES | — | 200 | 403 `forbidden_role` | real (somente month-close; `finance/handlers.ts:17-19`) |
+| GET | `/v1/finance/month-close` (real, `apps/api/src/app.ts:606`) | COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES | — | 200 | 403 `forbidden_role` | real; dono da rota é o M35 (RF-121) — M45 só lê (`finance/handlers.ts:25-32`) |
 | GET | `/v1/funds` | tesorero, presidente, secretario, consejero, revisor_fiscal, accountant | — | 200 `{items: fund[]}` com saldo | 403 `forbiddenRole` | planejado |
 | GET | `/v1/funds/:id/movements` | mesmos | `from`, `to` | 200 `{items: fund_movement[]}` | 403; 404 | planejado |
-| POST | `/v1/funds/:id/movements` | tesorero | `amount_cop`, `kind`, `source_ref?` | 201 `fund_movement` | 403 `forbidden_role`; 409 `source_required` (RN-1); 422 `insufficient_balance` (RN-5); 409 `human_only_action` | `Idempotency-Key` obrigatório (financeiro) |
+| POST | `/v1/funds/:id/movements` | tesorero | `amount_minor`, `kind`, `source_ref?` | 201 `fund_movement` | 403 `forbidden_role`; 409 `source_required` (RN-1); 422 `insufficient_balance` (RN-5); 409 `human_only_action` | `Idempotency-Key` obrigatório (financeiro) |
 | POST | `/v1/funds/movements/:id/reverse` | presidente ou secretario, em dupla | `reason` | 201 `fund_movement` (reversão) | 422 `reason_required`; 409 `dual_approval_required` (RN-3) | `Idempotency-Key` obrigatório |
 | POST | `/v1/funds/movements/:id/reconcile` | revisor_fiscal, accountant | `reconciliation_ref` | 200 | 409 `same_role_as_registrant` (RN-4) | `Idempotency-Key` obrigatório |
 
@@ -133,7 +133,7 @@ Erros do M53 (`403 human_only_action`, `409 dual_approval_required`, `409 kill_s
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
-| `fund.movement.posted.v1` | M45 | M34, M35 | `event_id`, `movement_id`, `fund_id`, `coproperty_id`, `amount_cop`, `posted_at` | outbox |
+| `fund.movement.posted.v1` | M45 | M34, M35 | `event_id`, `movement_id`, `fund_id`, `coproperty_id`, `amount_minor`, `posted_at` | outbox |
 | `fund.movement.reversed.v1` | M45 | M34 | `event_id`, `movement_id`, `reverses_id`, `coproperty_id` | outbox |
 | `fund.movement.reconciled.v1` | M35 | M45, M34 | `event_id`, `movement_id`, `coproperty_id`, `reconciled_by_role` | outbox |
 

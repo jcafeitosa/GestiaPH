@@ -16,10 +16,17 @@ import {
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 import { buildRoomName } from "../../livekit/rooms.ts";
-import { resetApprovalFixtures } from "../governance/store.ts";
+import { resetApprovalFixtures } from "../governance/fixture-store.ts";
 import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 import { pqrsCreateBodySchema, pqrsDetailSchema, pqrsStatusBodySchema, sacTicketsListSchema, visitorsListSchema, parcelsPendingListSchema } from "@gestiaph/contracts/operations";
-import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
+import {
+  reservationBlackoutCreateBodySchema,
+  reservationBlackoutCreateResponseSchema,
+  reservationBlackoutRemoveResponseSchema,
+  reservationBlackoutsListSchema,
+  reservationCreateBodySchema,
+  reservationCreateResponseSchema,
+} from "@gestiaph/contracts/reservations";
 import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
 import {
   securityAlertBodySchema,
@@ -28,7 +35,7 @@ import {
   securityIncidentCreateResponseSchema,
 } from "@gestiaph/contracts/security";
 import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
-import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
+import { monthCloseSchema } from "@gestiaph/contracts/finance";
 import {
   callTokenBodySchema,
   callTokenSchema,
@@ -193,6 +200,39 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     expect(bad.status).toBe(400);
   });
 
+  test("POST/GET/DELETE /v1/common-areas/:id/blackouts match their contracts; an overlap is 409", async () => {
+    const start = new Date(Date.now() + 30 * 86_400_000);
+    start.setUTCHours(9, 0, 0, 0);
+    const body = {
+      starts_at: start.toISOString(),
+      ends_at: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
+      reason: "Mantenimiento de contrato",
+    };
+    expect(reservationBlackoutCreateBodySchema.parse(body)).toBeDefined();
+
+    const created = await call("POST", "/v1/common-areas/area-bbq/blackouts", { ...asAdmin, body });
+    expect(created.status).toBe(201);
+    const blackout = reservationBlackoutCreateResponseSchema.parse(await created.json()).blackout;
+
+    const listed = await call("GET", "/v1/common-areas/area-bbq/blackouts", asAdmin);
+    expect(listed.status).toBe(200);
+    expect(reservationBlackoutsListSchema.parse(await listed.json()).items.map((b) => b.id)).toContain(blackout.id);
+
+    const overlap = await call("POST", "/v1/common-areas/area-bbq/blackouts", {
+      ...asAdmin,
+      body: {
+        ...body,
+        starts_at: new Date(start.getTime() + 3_600_000).toISOString(),
+        ends_at: new Date(start.getTime() + 3 * 3_600_000).toISOString(),
+      },
+    });
+    expect(overlap.status).toBe(409);
+
+    const removed = await call("DELETE", `/v1/common-areas/area-bbq/blackouts/${blackout.id}`, asAdmin);
+    expect(removed.status).toBe(200);
+    expect(reservationBlackoutRemoveResponseSchema.parse(await removed.json()).removed).toBe(true);
+  });
+
   test("PATCH /v1/workforce/tasks/:id: an update matches the contract (200); an unknown status is 400", async () => {
     // task-002 is seeded as todo; todo -> done is not a legal transition (RN-3), so the 200 path moves it to in_progress.
     const body = { status: "in_progress" } as const;
@@ -233,10 +273,13 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     expect(denied.status).toBe(403);
   });
 
-  test("GET /v1/finance/month-close: the documented 501 not_implemented body matches the contract", async () => {
+  test("GET /v1/finance/month-close: the real checklist matches the contract (200, #402)", async () => {
     const res = await call("GET", "/v1/finance/month-close?period=2026-11", asAdmin);
-    expect(res.status).toBe(501);
-    expect(monthCloseNotImplementedSchema.parse(await res.json()).error).toBe("not_implemented");
+    expect(res.status).toBe(200);
+    const body = monthCloseSchema.parse(await res.json());
+    expect(body.period).toBe("2026-11");
+    expect(body.bank_reconciled).toBe(false);
+    expect(body.ledger_closed).toBe(false);
   });
 
   test("GET /v1/calls/walkie/channels: the default channels match the contract (200)", async () => {

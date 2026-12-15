@@ -1,49 +1,48 @@
 import { describe, expect, test } from "bun:test";
-import {
-  monthCloseNotImplementedSchema,
-  monthCloseResponseSchema,
-  monthCloseSchema,
-} from "./finance.ts";
+import { monthCloseQuerySchema, monthCloseResponseSchema, monthCloseSchema } from "./finance.ts";
 
-// #349: the month-close contract must model every body the route can answer.
-// The route answers 501 not_implemented today (handlers.test.ts pins that
-// against the live app); the success branch is the persisted shape to come.
+// #402: the month-close route no longer answers 501. The success body is the real checklist:
+// wompi_matched from the persisted payment intents, the other two checks false until their source exists.
 const successBody = {
   period: "2026-11",
   coproperty_id: "11111111-1111-4111-8111-111111111111",
-  bank_reconciled: true,
-  wompi_matched: false,
+  bank_reconciled: false,
+  wompi_matched: true,
   ledger_closed: false,
+  closable: false,
+  payments: {
+    total: 2,
+    pending: 0,
+    approved: 2,
+    declined: 0,
+    voided: 0,
+    error: 0,
+    approved_cents: 25_000,
+    pending_cents: 0,
+  },
 };
 
-const notImplementedBody = {
-  error: "not_implemented",
-  message: "Cierre mensual aún no está disponible.",
-};
-
-describe("month-close response contract (#349)", () => {
-  test("the success body parses as monthCloseSchema and as the union's success branch", () => {
+describe("month-close response contract (#402)", () => {
+  test("the checklist parses as the success schema and as the route response", () => {
     expect(monthCloseSchema.parse(successBody)).toEqual(successBody);
-    const parsed = monthCloseResponseSchema.parse(successBody);
-    expect(parsed).toEqual(successBody);
-    expect("error" in parsed).toBe(false);
+    expect(monthCloseResponseSchema.parse(successBody)).toEqual(successBody);
   });
 
-  test("the 501 body parses as monthCloseNotImplementedSchema and as the union's error branch", () => {
-    expect(monthCloseNotImplementedSchema.parse(notImplementedBody)).toEqual(notImplementedBody);
-    const parsed = monthCloseResponseSchema.parse(notImplementedBody);
-    expect(parsed).toEqual(notImplementedBody);
-    expect("error" in parsed && parsed.error).toBe("not_implemented");
+  test("the old 501 body is no longer part of the contract", () => {
+    const notImplemented = { error: "not_implemented", message: "Cierre mensual aún no está disponible." };
+    expect(monthCloseSchema.safeParse(notImplemented).success).toBe(false);
   });
 
-  test("the two branches are mutually exclusive", () => {
-    expect(monthCloseSchema.safeParse(notImplementedBody).success).toBe(false);
-    expect(monthCloseNotImplementedSchema.safeParse(successBody).success).toBe(false);
+  test("closable and the payment counters are required: a partial body is refused", () => {
+    const { closable: _closable, ...withoutClosable } = successBody;
+    expect(monthCloseSchema.safeParse(withoutClosable).success).toBe(false);
+    expect(monthCloseSchema.safeParse({ ...successBody, payments: { total: 1 } }).success).toBe(false);
   });
 
-  test("the union rejects bodies that match neither branch", () => {
-    expect(monthCloseResponseSchema.safeParse({}).success).toBe(false);
-    expect(monthCloseResponseSchema.safeParse({ error: "other", message: "x" }).success).toBe(false);
-    expect(monthCloseResponseSchema.safeParse({ period: "2026-11" }).success).toBe(false);
+  test("the period in the body and in the query is YYYY-MM", () => {
+    expect(monthCloseQuerySchema.parse({ period: "2026-01" })).toEqual({ period: "2026-01" });
+    expect(monthCloseQuerySchema.safeParse({ period: "2026-13" }).success).toBe(false);
+    expect(monthCloseQuerySchema.safeParse({}).success).toBe(false);
+    expect(monthCloseSchema.safeParse({ ...successBody, period: "2026-1" }).success).toBe(false);
   });
 });

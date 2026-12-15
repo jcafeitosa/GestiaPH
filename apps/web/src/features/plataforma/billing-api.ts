@@ -5,9 +5,9 @@ export type Invoice = {
   number: string;
   account_id: string;
   period: string;
-  subtotal_cents: string;
-  tax_cents: string;
-  total_cents: string;
+  subtotal_minor: number | string;
+  tax_minor: number | string;
+  total_minor: number | string;
   currency: string;
   country_code: string;
   plan_code: string;
@@ -18,12 +18,12 @@ export type MrrBreakdown = {
   country_code: string;
   plan_code: string;
   invoices: number;
-  total_cents: number;
-  credited_cents: number;
-  net_cents: number;
+  total_minor: number | string;
+  credited_minor: number | string;
+  net_minor: number | string;
 };
 
-export type Mrr = { period: string; currency: string; net_cents: number; breakdown: MrrBreakdown[] };
+export type Mrr = { period: string; currency: string; net_minor: number | string; breakdown: MrrBreakdown[] };
 
 /** GET /v1/platform/finance/invoices?period. platform_finance, operator, or compliance. */
 export async function fetchInvoices(period: string): Promise<Invoice[]> {

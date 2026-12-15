@@ -81,10 +81,12 @@ export const proveedorStrings = {
       title: "Propuestas abiertas",
       description:
         "La apertura de sobres se hace en dos pasos: un miembro del consejo la solicita y otro miembro la confirma desde tu propia sesión.",
-      tableTitle: "Sobres abiertos en esta sesión",
-      tableDescription: "Lista de la sesión actual. Las propuestas aparecen aquí al abrirse.",
+      tableTitle: "Sobres abiertos",
+      tableDescription: "Propuestas ya abiertas y registradas en esta copropiedad, incluidas las de sesiones anteriores.",
       caption: "Propuestas abiertas por el consejo",
-      empty: "Aún no hay propuestas abiertas en esta sesión.",
+      empty: "Aún no hay propuestas abiertas en esta copropiedad.",
+      openedForbidden: "Tu rol no puede ver las propuestas abiertas.",
+      openedLoadError: "No pudimos cargar las propuestas abiertas. Intenta de nuevo.",
       columns: {
         reference: "Referencia",
         amount: "Valor (COP)",

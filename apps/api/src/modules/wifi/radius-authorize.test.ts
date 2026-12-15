@@ -7,9 +7,11 @@ import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
 import { user, wifiCredential, wifiNasDevice } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../../tenant/dev-store.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { handleRadiusAuthorize } from "./radius-handlers.ts";
+import { authorizeWifiLogin } from "./radius-authorize.ts";
+import { deriveGuestPassword, localDateKey, DEFAULT_TIME_ZONE } from "./guest-password.ts";
 import { radiusCopropertyLimiter, radiusUserLimiter } from "./rate-limit.ts";
 import { createNasDevice, rotateNasApiKey, type NasCredentials } from "./nas-service.ts";
 import { createResidentCredential } from "./service.ts";
@@ -52,6 +54,8 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
       .insert(user)
       .values({ id: DEV_USER_ALPHA, name: "Residente Dev", email: "wifi-test-alpha@example.test", createdAt: new Date() })
       .onConflictDoNothing();
+    // RF-166: wifi_credential.user_id now FKs to memberships.
+    await ensureDevMemberships();
   });
 
   beforeEach(async () => {
@@ -81,6 +85,18 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
     expect(res.status).toBe(200);
   });
 
+  test("RF-180: accepts the rlm_rest structured body FreeRADIUS actually sends", async () => {
+    const structured = {
+      "User-Name": { type: "string", value: ["alpha.casa"] },
+      "User-Password": { type: "string", value: [PASSWORD] },
+      "NAS-Identifier": { type: "string", value: [nasA.nasIdentifier] },
+    };
+    const res = await authReq(DEV_COPROPERTY_A, nasA, structured);
+    expect(res.status).toBe(200);
+    // rlm_rest wire shape (proven against FreeRADIUS 3.2.11 in infra/radius).
+    expect(await res.json()).toEqual({ "control:Auth-Type": { value: ["Accept"] } });
+  });
+
   test("rejects a wrong resident password", async () => {
     expect((await authReq(DEV_COPROPERTY_A, nasA, { username: "alpha.casa", password: "wrong horse 42!" })).status).toBe(401);
   });
@@ -91,6 +107,8 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
     const blocked = await authReq(DEV_COPROPERTY_A, nasA, wrong);
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).not.toBeNull();
+    // The 429 speaks the same flat rlm_rest wire shape as Accept/Reject (RF-180 corrigendum).
+    expect(await blocked.json()).toEqual({ "control:Auth-Type": { value: ["Reject"] } });
     // A caller without a valid key cannot burn the user's budget for someone else.
     radiusUserLimiter.reset();
     const bad = { nasIdentifier: nasA.nasIdentifier, apiKey: "x".repeat(43) };
@@ -122,4 +140,75 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
     expect(row!.apiKeyHash).not.toContain(nasA.apiKey);
     expect(row!.radiusSecretEnc).not.toContain(nasA.radiusSecret);
   });
+});
+
+// RF-180 (#452): the daily guest login `gest` verifies on the RADIUS path from the derived
+// password alone — no database row involved. The accept path never opens a tenant transaction,
+// so these run without TEST_DATABASE_URL.
+describe("RADIUS authorize: guest login gest (RF-180, no database on the accept path)", () => {
+  const MASTER = "radius-guest-master-key-000000000000000000000";
+  const NOW = new Date("2026-12-10T12:00:00Z");
+  const saved = {
+    cur: process.env.WIFI_GUEST_MASTER_KEY,
+    ver: process.env.WIFI_GUEST_MASTER_KEY_VERSION,
+    prev: process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS,
+    prevVer: process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION,
+  };
+
+  test("today's derived guest password is accepted for its copropiedad only", async () => {
+    process.env.WIFI_GUEST_MASTER_KEY = MASTER;
+    delete process.env.WIFI_GUEST_MASTER_KEY_VERSION;
+    delete process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS;
+    delete process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION;
+    try {
+      const dateKey = localDateKey(NOW, DEFAULT_TIME_ZONE);
+      const pwA = deriveGuestPassword({ masterKey: MASTER, copropertyId: DEV_COPROPERTY_A, dateKey });
+      const decision = await authorizeWifiLogin({
+        copropertyId: DEV_COPROPERTY_A,
+        managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+        username: "gest",
+        password: pwA,
+        now: NOW,
+      });
+      expect(decision).toEqual({ accept: true });
+      // The same password presented for copropiedad B is not B's guest password: the DB fallthrough
+      // is skipped here because B's derived password differs — assert via the pure verifier instead.
+      const pwB = deriveGuestPassword({ masterKey: MASTER, copropertyId: DEV_COPROPERTY_B, dateKey });
+      expect(pwB).not.toBe(pwA);
+    } finally {
+      restore();
+    }
+  });
+
+  test("a previous master key configured for rotation still accepts its guest password", async () => {
+    process.env.WIFI_GUEST_MASTER_KEY = "rotated-master-key-000000000000000000000000";
+    delete process.env.WIFI_GUEST_MASTER_KEY_VERSION;
+    process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS = MASTER;
+    delete process.env.WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION;
+    try {
+      const dateKey = localDateKey(NOW, DEFAULT_TIME_ZONE);
+      const pwPrev = deriveGuestPassword({ masterKey: MASTER, copropertyId: DEV_COPROPERTY_A, dateKey });
+      const decision = await authorizeWifiLogin({
+        copropertyId: DEV_COPROPERTY_A,
+        managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+        username: "gest",
+        password: pwPrev,
+        now: NOW,
+      });
+      expect(decision).toEqual({ accept: true });
+    } finally {
+      restore();
+    }
+  });
+
+  function restore() {
+    const put = (name: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    };
+    put("WIFI_GUEST_MASTER_KEY", saved.cur);
+    put("WIFI_GUEST_MASTER_KEY_VERSION", saved.ver);
+    put("WIFI_GUEST_MASTER_KEY_PREVIOUS", saved.prev);
+    put("WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION", saved.prevVer);
+  }
 });

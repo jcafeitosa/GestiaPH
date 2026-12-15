@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
-import { memberships, membershipInvitations, user } from "../db/schema.ts";
+import { memberships, membershipInvitations, session, user } from "../db/schema.ts";
 import { hashInvitationToken } from "./invitations.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 
@@ -47,22 +47,23 @@ auth.api.getSession = async ({ headers }) => {
   if (!id) return null;
   return {
     user: { id, email: headers.get("x-test-email"), emailVerified: headers.get("x-test-verified") === "1" },
-    session: { id: "s-" + id },
+    // ADR-036 B': the tenant scope is derived in the database from the opaque session token, so the stub session
+    // carries one, and the parent inserts the matching "session" row (see beforeAll).
+    session: { id: "s-" + id, token: "s-" + id },
   };
 };
 const app = createApp();
 `;
 
 async function runChild(script: string): Promise<string> {
-  // Deterministic test-mode child: NODE_ENV=test suppresses access-log writes to stderr,
-  // APP_ENV=development is the only APP_ENV allowed alongside NODE_ENV=test (see env.ts).
+  // Deterministic test-mode child: NODE_ENV=test with APP_ENV unset makes env.NODE_ENV derive "test"
+  // (see env.ts), so the app never writes access-log lines to stderr.
   const childEnv: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
       childEnv[key] = value;
   }
   childEnv.NODE_ENV = "test";
-  childEnv.APP_ENV = "development";
   childEnv.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
   const proc = Bun.spawn([process.execPath, "-e", preamble + script], { cwd: apiRoot, env: childEnv, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, exitCode] = await Promise.all([
@@ -174,6 +175,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitation HTTP routes (product
         mk(expiredUser, expiredEmail),
         mk(crossB, crossEmail),
       ]),
+    );
+    // The stub session token of the child ("s-" + user id) must exist in the database for app_enter_tenant_scope.
+    await ownerTx(coA, (tx) =>
+      tx.insert(session).values(
+        [adminA, memberA, adminB, invitee, expiredUser, crossB].map((id) => ({
+          id: `s-${id}`,
+          token: `s-${id}`,
+          userId: id,
+          expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+          createdAt: now,
+          updatedAt: now,
+        })),
+      ),
     );
     await ownerInsertManagementCompanies({ id: mcId, legalName: `Invitaciones HTTP ${RUN}` });
     await ownerInsertCoproperties([

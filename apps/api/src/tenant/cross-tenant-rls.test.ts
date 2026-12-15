@@ -96,6 +96,18 @@ const PROBES: Probe[] = [
 				createdAt: new Date(),
 				updatedAt: new Date(),
 			});
+			// RF-166: push_subscription.user_id now FKs to memberships of the same coproperty; the membership
+			// needs an ACTIVE link first (0085 policy), created here and removed by the cleanup below.
+			await tx
+				.insert(copropertyManagements)
+				.values({ managementCompanyId: DEV_MC, copropertyId: co, status: "ACTIVE" })
+				.onConflictDoNothing();
+			await tx.insert(memberships).values({
+				userId,
+				copropertyId: co,
+				managementCompanyId: DEV_MC,
+				roles: ["residente"],
+			});
 		},
 		seedManagementCompany: () => DEV_MC,
 		insert: async (tx, co, ctx) => {
@@ -117,13 +129,39 @@ const PROBES: Probe[] = [
 			// The probe's own user goes by id, after its subscriptions. A pattern delete would also remove B's user while
 			// B's subscription still references it.
 			const userId = findParent(scope, "user", co);
-			if (userId)
+			if (userId) {
+				await tx.execute(sql`delete from memberships where user_id = ${userId}`);
+				// No DELETE policy exists on coproperty_management; delete the probe link with RLS disabled (owner only).
+				await tx.execute(sql`ALTER TABLE "coproperty_management" DISABLE ROW LEVEL SECURITY`);
+				try {
+					await tx.execute(
+						sql`delete from coproperty_management where management_company_id = ${DEV_MC}::uuid and coproperty_id = ${co}::uuid`,
+					);
+				} finally {
+					await tx.execute(sql`ALTER TABLE "coproperty_management" ENABLE ROW LEVEL SECURITY`);
+				}
 				await tx.execute(sql`delete from "user" where id = ${userId}`);
+			}
 		},
 	},
 	{
 		table: "coproperty_management",
-		parents: async () => {},
+		parents: async (tx, co) => {
+			// The dev fixtures seed an ACTIVE (DEV_MC, B) link for BETA's membership; under A's DEV_MC scope
+			// that row is legitimately readable through the management company, which would mask this probe.
+			// Remove it for the probe (ensureDevMemberships recreates it on the next reset). No DELETE policy
+			// exists on the table, so the delete runs with RLS disabled for the statement (owner only).
+			if (co === B) {
+				await tx.execute(sql`ALTER TABLE "coproperty_management" DISABLE ROW LEVEL SECURITY`);
+				try {
+					await tx.execute(
+						sql`delete from coproperty_management where management_company_id = ${DEV_MC}::uuid and coproperty_id = ${B}::uuid`,
+					);
+				} finally {
+					await tx.execute(sql`ALTER TABLE "coproperty_management" ENABLE ROW LEVEL SECURITY`);
+				}
+			}
+		},
 		// A is linked through the dev management company. B is linked through MC_OTHER. The attack writes a link to B
 		// through A's own management company.
 		seedManagementCompany: (co) => (co === B ? MC_OTHER : DEV_MC),
@@ -441,6 +479,8 @@ const SEEDED_TABLES: string[] = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+	reservation_blackout:
+		"covered by modules/operations/reservation-blackout-db.test.ts: the M7 suite seeds blackouts for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE, migration 0130).",
 	audit_log:
 		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	audit_log_head:
@@ -452,10 +492,26 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 	gaos_tool_calls: "not seeded here. Referenced by tenant/agent-os-tenant-isolation.test.ts, not verified here.",
 	payment_intents:
 		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100_payment_intents).",
+	billing_charge:
+		"covered by modules/cartera/handlers-db.test.ts and payments/settlement-db.test.ts: FORCE RLS with the coproperty policy, seeded and read under real tenant GUCs. A dedicated A→B probe is still pending.",
+	payment_settlement:
+		"covered by payments/settlement-db.test.ts: FORCE RLS, unique Wompi transaction id and composite FKs keep rows inside their coproperty. A dedicated A→B probe is still pending.",
+	payment_allocation:
+		"covered by payments/settlement-db.test.ts: FORCE RLS and append-only trigger; the settlement writes it inside one tenant. A dedicated A→B probe is still pending.",
 	document_access_log:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_approval_use:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	approval_record:
+		"covered by modules/governance/approval-core-db.test.ts: the M36 suite creates a record under A, reads it there and proves B sees none (FORCE RLS, policy TO gestiaph_app, rule C).",
+	approval_request:
+		"covered by modules/governance/approval-core-db.test.ts: the M36 suite writes a request under A, reads it there and proves B sees none (FORCE RLS, policy TO gestiaph_app, rule C).",
+	sign_envelope:
+		"covered by modules/signatures/signatures-db.test.ts: the M36 signature suite creates envelopes under A and B and asserts that tenant A neither reads nor moves B's rows, nor inserts a signer into B's envelope (FORCE RLS, policy TO gestiaph_app, rule C, migration 0136).",
+	sign_signer:
+		"covered by modules/signatures/signatures-db.test.ts: signers are created with their envelope under A and B, and tenant A reads none of B's signers (FORCE RLS, policy TO gestiaph_app, rule C, migration 0136).",
+	sign_evidence:
+		"append-only child of sign_envelope (written only when the envelope completes, SELECT+INSERT grants): it has no independent write path, and its tenant policy is the same <table>_tenant_isolation predicate over coproperty_id, probed through sign_envelope in modules/signatures/signatures-db.test.ts.",
 	document_asset:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_download_grant:
@@ -478,6 +534,8 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"covered by fiscal-db.test.ts (M13 review-findings #531-#533): seeds two coproperties and asserts cross-tenant isolation and the insert check (RLS FORCE).",
 	fiscal_emission_number:
 		"covered by fiscal-db.test.ts (M13 review-findings #531-#534): seeds two coproperties, asserts that a consecutive is consumed once and that tenant B neither reads nor writes tenant A rows (RLS FORCE).",
+	fiscal_queue_item:
+		"covered by fiscal-db.test.ts and fiscal-http.test.ts (M13 review-findings #531/#534): seeds two coproperties and asserts over the DB and over HTTP that tenant B neither reads nor changes tenant A queue items, and that the append-only guard holds (RLS FORCE).",
 	fraud_hold:
 		"covered by fraud-db.test.ts: the M53 suite seeds rows for two coproperties and asserts cross-tenant isolation and append-only triggers (RLS FORCE).",
 	bid_opening_index:
@@ -926,16 +984,16 @@ describe.skipIf(!DB_TESTS)(
   });
 
 		test("M52 staff: a login linked to a staff row must hold a membership in that coproperty (FK, not only app code)", async () => {
-			// The fixtures have no membership for A, so this test adds one for DEV_USER_ALPHA and removes it afterwards.
+			// A fresh login (the dev fixtures now seed DEV_USER_ALPHA's membership, so it cannot be the subject).
 			// Memberships need an ACTIVE coproperty_management link (migration 0085 policy), so link A first.
+			const subjectId = `cross-m52-${randomUUID()}`;
 			await ownerLinkActive(A, DEV_MANAGEMENT_COMPANY_ID);
-			// The membership references the user table, which the seed does not fill for this id.
 			await db
 				.insert(user)
 				.values({
-					id: DEV_USER_ALPHA,
+					id: subjectId,
 					name: "cross-m52",
-					email: `${DEV_USER_ALPHA}@test.local`,
+					email: `${subjectId}@test.local`,
 					emailVerified: true,
 					createdAt: new Date(),
 					updatedAt: new Date(),
@@ -945,7 +1003,7 @@ describe.skipIf(!DB_TESTS)(
 				tx
 					.insert(memberships)
 					.values({
-						userId: DEV_USER_ALPHA,
+						userId: subjectId,
 						copropertyId: A,
 						managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
 						roles: ["residente"],
@@ -965,7 +1023,7 @@ describe.skipIf(!DB_TESTS)(
 									copropertyId: B,
 									countryCode: "CO",
 									fullName: `cross-fk-${randomUUID().slice(0, 8)}`,
-									userId: DEV_USER_ALPHA,
+									userId: subjectId,
 								}),
 						)
 						.then(
@@ -981,11 +1039,12 @@ describe.skipIf(!DB_TESTS)(
 						.delete(memberships)
 						.where(
 							and(
-								eq(memberships.userId, DEV_USER_ALPHA),
+								eq(memberships.userId, subjectId),
 								eq(memberships.copropertyId, A),
 							),
 						),
 				);
+				await db.delete(user).where(eq(user.id, subjectId));
 			}
 		});
 

@@ -61,10 +61,17 @@ const contingencyRecord: EmissionRecord = {
 };
 
 describe("taxMinorOf", () => {
-  test("rounds down in bigint minor units", () => {
+  test("IVA rounds half-up in bigint minor units (P27 provisional, #297)", () => {
     expect(taxMinorOf(15_000_000n, 1900)).toBe(2_850_000n);
     expect(taxMinorOf(1n, 1900)).toBe(0n);
     expect(taxMinorOf(100n, 0)).toBe(0n);
+    // 19% of 50 minor = 9.5 -> 10 half-up (floor would give 9); 19% of 5 = 0.95 -> 1.
+    expect(taxMinorOf(50n, 1900)).toBe(10n);
+    expect(taxMinorOf(5n, 1900)).toBe(1n);
+    expect(taxMinorOf(2n, 1900)).toBe(0n);
+    // Exact half at 50% rate rounds up, symmetrically with applyBps(..., "half_up").
+    expect(taxMinorOf(1n, 5000)).toBe(1n);
+    expect(taxMinorOf(3n, 5000)).toBe(2n);
   });
 
   test("rejects rates outside 0..10000 basis points", () => {
@@ -152,7 +159,9 @@ describe("validateEmissionRecord", () => {
   });
 
   test("talonario reference needs a 96-hex CUFE (Anexo 1.9 FAI03)", () => {
-    const withCufe = (cufe: string) => ({ ...contingencyRecord, contingencyReference: { ...contingencyRecord.contingencyReference!, cufe } });
+    const reference = contingencyRecord.contingencyReference;
+    if (!reference) throw new Error("fixture must carry a contingency reference");
+    const withCufe = (cufe: string) => ({ ...contingencyRecord, contingencyReference: { ...reference, cufe } });
     expect(() => validateEmissionRecord(withCufe("c".repeat(95)))).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord(withCufe("C".repeat(96)))).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord(withCufe(""))).toThrow(FiscalProviderError);

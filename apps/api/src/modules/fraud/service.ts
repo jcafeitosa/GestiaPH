@@ -20,10 +20,8 @@ import {
 	unwiredDecisionSupport,
 } from "./ai-port.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
-import {
-	type CouncilApprovalPort,
-	unwiredCouncilApproval,
-} from "./council-port.ts";
+import type { CouncilApprovalPort } from "./council-port.ts";
+import { m36CouncilAdapter } from "./council-adapter.ts";
 import { decide } from "./decision.ts";
 import {
 	bogotaDayStart,
@@ -60,7 +58,9 @@ export type FraudDeps = {
 
 const defaultDeps: FraudDeps = {
 	ai: unwiredDecisionSupport,
-	council: unwiredCouncilApproval,
+	// #545: the real M36 adapter opens the council vote and notifies the members in this transaction.
+	// Tests or environments without a council pass unwiredCouncilApproval through setFraudDeps.
+	council: m36CouncilAdapter,
 	now: () => new Date(),
 	aiTimeoutMs: DEFAULT_AI_TIMEOUT_MS,
 	aiDailyBudget: DEFAULT_AI_DAILY_BUDGET,
@@ -322,7 +322,7 @@ export async function assessAct(
 					subjectType: body.subject_type,
 					subjectId: body.subject_id,
 					payeeId: body.payee_id ?? null,
-					amountCop: body.amount_cop ?? null,
+					amountMinor: body.amount_minor ?? null,
 					actorUserId: ctx.userId,
 					ruleOutcome: rules.outcome,
 					rules: rules.rules,
@@ -405,7 +405,7 @@ export async function assessAct(
 			let councilApprovalId: string | null = null;
 			try {
 				const opened = await tx.transaction(async (sub) => {
-					const vote = await deps.council.openVote({
+					const vote = await deps.council.openVote(sub, {
 						copropertyId: ctx.copropertyId,
 						managementCompanyId: ctx.managementCompanyId,
 						actorUserId: ctx.userId,
@@ -413,7 +413,7 @@ export async function assessAct(
 						subjectId: hold.id,
 						policy: "BOARD_MAJORITY",
 						moduleRef: "M53",
-						amountCop: body.amount_cop ?? null,
+						amountMinor: body.amount_minor ?? null,
 					});
 					if (vote) {
 						await sub
@@ -629,10 +629,7 @@ export async function releaseHold(
 
 		if (hold.councilApprovalId !== councilApprovalId)
 			throw new FraudCouncilMismatchError();
-		const vote = await deps.council.readVote(
-			councilApprovalId,
-			ctx.copropertyId,
-		);
+		const vote = await deps.council.readVote(tx, councilApprovalId, ctx.copropertyId);
 		if (
 			vote?.status !== "approved" ||
 			vote.subjectType !== "fraud_hold" ||
@@ -646,26 +643,9 @@ export async function releaseHold(
 		// If the status update below matches no row, the throw rolls the consumption back, so the approval stays unconsumed.
 		await consumeCouncilApproval(tx, ctx, now, councilApprovalId, holdId);
 
-		// RN-12 / T-11: the council decision on this hold is published so M36 (and notifiers) see the outcome.
-		const decisionStreamId = `fraud:alert:${holdId}`;
-		await appendEvents(tx, {
-			copropertyId: ctx.copropertyId,
-			countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
-			streamId: decisionStreamId,
-			expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, decisionStreamId),
-			events: [
-				{
-					type: "governance.approval.completed.v1",
-					payload: {
-						approval_id: councilApprovalId,
-						status: "approved",
-						subject_type: "fraud_hold",
-						subject_id: holdId,
-					},
-					actorUserId: ctx.userId,
-				},
-			],
-		});
+		// RN-12 / T-11: no second governance.approval.completed.v1 here. M36 already emitted it (with
+		// module_ref/decision) when the vote concluded; M53 only consumes that outcome to release the hold,
+		// so re-emitting the same type on the fraud stream would double-notify consumers at release time.
 
 		const updated = await tx
 			.update(fraudHold)

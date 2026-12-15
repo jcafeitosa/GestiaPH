@@ -1,10 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { paymentIntents } from "../db/schema.ts";
 import { withTenantContext, type TenantScope } from "../tenant/rls.ts";
+import { newPaymentReference, parsePaymentReference } from "./reference.ts";
 
 export type PaymentIntentRow = {
   reference: string;
-  amountInCents: bigint;
+  amountMinor: bigint;
   currency: string;
   status: string;
 };
@@ -18,7 +19,7 @@ export function findPaymentIntent(scope: TenantScope, reference: string): Promis
     const [row] = await tx
       .select({
         reference: paymentIntents.reference,
-        amountInCents: paymentIntents.amountInCents,
+        amountMinor: paymentIntents.amountMinor,
         currency: paymentIntents.currency,
         status: paymentIntents.status,
       })
@@ -29,19 +30,34 @@ export function findPaymentIntent(scope: TenantScope, reference: string): Promis
   });
 }
 
-/** Persists a pending intent. The amount is the server's value; callers must derive it from the charge, not a request. */
+/**
+ * Persists a pending intent for a unit. The amount is the server's value; callers must derive it from the charge,
+ * not a request. The reference is generated from the coproperty id unless the caller supplies one (seed, tests),
+ * in which case it must belong to the same coproperty.
+ */
 export function insertPaymentIntent(
   scope: TenantScope,
-  input: { reference: string; amountInCents: bigint },
-): Promise<void> {
+  input: { unitId: string; amountMinor: bigint; reference?: string },
+): Promise<string> {
+  const reference = input.reference ?? newPaymentReference(scope.copropertyId);
+  const parsed = parsePaymentReference(reference);
+  if (parsed?.copropertyId !== scope.copropertyId.toLowerCase()) {
+    throw new Error("payment reference does not belong to the caller's coproperty");
+  }
   return withTenantContext(scope, async (tx) => {
-    await tx.insert(paymentIntents).values({
-      copropertyId: scope.copropertyId,
-      reference: input.reference,
-      amountInCents: input.amountInCents,
-      currency: "COP",
-      status: "pending",
-      createdByUserId: scope.userId,
-    });
+    const [row] = await tx
+      .insert(paymentIntents)
+      .values({
+        copropertyId: scope.copropertyId,
+        reference,
+        amountMinor: input.amountMinor,
+        currency: "COP",
+        status: "pending",
+        unitId: input.unitId,
+        createdByUserId: scope.userId,
+      })
+      .returning({ reference: paymentIntents.reference });
+    if (!row) throw new Error("payment intent insert returned no row");
+    return row.reference;
   });
 }

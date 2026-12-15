@@ -88,6 +88,7 @@ Conservamos los datos mientras dure la finalidad y el vínculo, y después por l
 | Soportes contables y financieros | 10 años |
 | Actas y registros de gobierno de la copropiedad | permanente (según la copropiedad) |
 | Datos operativos de la copropiedad | durante el contrato y el plazo que defina la copropiedad |
+| Motivo de una reserva creada en nombre del titular (auditoría de la reserva en nombre, Ley 1581 art. 4 b/c) | 12 meses desde el fin de la reserva; luego se suprime el texto del motivo (la reserva permanece sin el texto, y el aviso al titular nunca incluye el motivo) |
 
 Vencido el plazo, los datos se suprimen o anonimizan, salvo deber legal de conservación.
 

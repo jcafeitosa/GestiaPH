@@ -85,7 +85,7 @@ export default function BillingPage() {
     { id: "account", header: t.invoices.account, cell: (row) => <code className="font-mono text-xs break-all">{row.account_id}</code> },
     { id: "plan", header: t.invoices.plan, cell: (row) => row.plan_code },
     { id: "country", header: t.invoices.country, cell: (row) => row.country_code },
-    { id: "total", header: t.invoices.total, cell: (row) => formatCopCents(row.total_cents) },
+    { id: "total", header: t.invoices.total, cell: (row) => formatCopCents(row.total_minor) },
     { id: "issued", header: t.invoices.issued, cell: (row) => dateFormat.format(new Date(row.issued_at)) },
   ];
   const creditColumn: DataColumn<Invoice> = {
@@ -112,7 +112,7 @@ export default function BillingPage() {
         {caps.canReadMrr ? (
           <div className="rounded-lg border p-4 md:col-span-2">
             <p className="text-sm text-muted-foreground">{t.mrr}</p>
-            <p className="text-2xl font-semibold">{mrr.data ? formatCopCents(mrr.data.net_cents) : "—"}</p>
+            <p className="text-2xl font-semibold">{mrr.data ? formatCopCents(mrr.data.net_minor) : "—"}</p>
             <p className="text-xs text-muted-foreground">{t.mrrHint(period)}</p>
           </div>
         ) : null}

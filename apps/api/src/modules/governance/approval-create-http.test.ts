@@ -38,7 +38,7 @@ function req(
 
 describe.skipIf(!DB_TESTS)("M36 create approval over HTTP", () => {
   beforeEach(async () => {
-    await import("./store.ts").then(({ resetApprovalFixtures }) =>
+    await import("./fixture-store.ts").then(({ resetApprovalFixtures }) =>
       resetApprovalFixtures(),
     );
   });
@@ -49,7 +49,7 @@ describe.skipIf(!DB_TESTS)("M36 create approval over HTTP", () => {
         "POST",
         "/v1/governance/approvals",
         DEV_USER_GAMMA,
-        { title: "Limpieza escalera", amount_cop: 500_000, mode: "DUAL", order: "sequential" },
+        { title: "Limpieza escalera", amount_minor: 500_000, mode: "DUAL", order: "sequential" },
       ),
     );
     expect(created.status).toBe(201);
@@ -84,7 +84,7 @@ describe.skipIf(!DB_TESTS)("M36 create approval over HTTP", () => {
 
 describe.skipIf(!DB_TESTS)("M36 approval-requests over HTTP (RN-8)", () => {
   beforeEach(async () => {
-    await import("./store.ts").then(({ resetApprovalFixtures }) =>
+    await import("./fixture-store.ts").then(({ resetApprovalFixtures }) =>
       resetApprovalFixtures(),
     );
   });

@@ -1,5 +1,6 @@
 # Default-deny for the GestiaPH namespace, with explicit allows. Applies to every pod in the namespace.
-# Allowed flows: web -> api (3000), api -> db (5432), migrate -> db (5432), DNS to kube-system (53).
+# Allowed flows: web -> api (3000), api -> db (5432), migrate -> db (5432), DNS to kube-system (53),
+# api -> public HTTPS (443) for the M34-1 checkpoint sink (#635), with private ranges excepted below.
 # Ingress to web is allowed from the ingress controller namespaces. Local port-forward traffic depends on the CNI;
 # see the runbook for what to check if port-forward is blocked.
 apiVersion: networking.k8s.io/v1
@@ -57,7 +58,7 @@ spec:
               kubernetes.io/metadata.name: ingress-nginx
       ports:
         - protocol: TCP
-          port: 80
+          port: 8080
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -166,3 +167,44 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+---
+# M34-1 checkpoint sink (#635): the API publishes signed audit checkpoints to AUDIT_CHECKPOINT_URL (public HTTPS,
+# port 443 only). assertSafeCheckpointUrl validates the URL text and literal addresses but does not resolve DNS, so a
+# public name resolving to a private IP would pass the code check. This egress rule closes that gap at the network
+# layer: TCP/443 to any public address EXCEPT RFC1918, link-local (incl. cloud metadata 169.254.169.254), CGNAT,
+# loopback, benchmarking and multicast/reserved ranges. A hostname resolving into an excepted range has no route.
+# IPv6 egress stays denied by default-deny (no v6 allow), so AAAA records to private v6 ranges are blocked as well.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-checkpoint-egress
+  labels:
+    app.kubernetes.io/part-of: gestiaph
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.0.2.0/24
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+              - 198.51.100.0/24
+              - 203.0.113.0/24
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+      ports:
+        - protocol: TCP
+          port: 443

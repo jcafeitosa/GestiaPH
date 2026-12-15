@@ -138,7 +138,11 @@ describe.skipIf(!DB_TESTS)("event wifi credentials (Postgres, FORCE RLS)", () =>
     const active = (await listBookerEventCredentials(ctxFor(DEV_COPROPERTY_A), KEY)).find((c) => c.reservationId === ridNow)!;
     const ok = await authReq(DEV_COPROPERTY_A, nasA, active.username, active.password);
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ control: { "Auth-Type": "Accept", "Simultaneous-Use": 25 }, reply: {} });
+    // RF-180: rlm_rest wire shape (flat control:<attr> keys, proven against FreeRADIUS 3.2.11).
+    expect(await ok.json()).toEqual({
+      "control:Auth-Type": { value: ["Accept"] },
+      "control:Simultaneous-Use": { value: [25] },
+    });
     expect((await authReq(DEV_COPROPERTY_A, nasA, active.username, "WRONGPASS1")).status).toBe(401);
   });
 

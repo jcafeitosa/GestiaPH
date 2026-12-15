@@ -141,6 +141,13 @@ export default function PqrsDetailPage() {
             </div>
           </dl>
 
+          {pqrs.answer_text ? (
+            <div className="flex flex-col gap-3">
+              <h2 className="text-sm font-medium">{t.answerLabel}</h2>
+              <p className="text-sm whitespace-pre-wrap">{pqrs.answer_text}</p>
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-3">
             <h2 className="text-sm font-medium">{t.changeStatus}</h2>
             {pqrs.status === "closed" ? (

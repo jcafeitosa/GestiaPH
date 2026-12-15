@@ -162,6 +162,77 @@ export const tenantErrors = {
     message: "La asignación ya fue cerrada y no se puede cambiar.",
     status: 409,
   },
+  // M39 attendance (#551, #552, #553).
+  attendancePolicyNotFound: {
+    code: "attendance_policy_not_found",
+    message: "La copropiedad no tiene política de asistencia configurada.",
+    status: 404,
+  },
+  attendancePostNotFound: {
+    code: "attendance_post_not_found",
+    message: "El puesto de trabajo no existe en esta copropiedad.",
+    status: 404,
+  },
+  attendanceShiftNotFound: {
+    code: "attendance_shift_not_found",
+    message: "El turno no existe en esta copropiedad.",
+    status: 404,
+  },
+  attendanceExceptionNotFound: {
+    code: "attendance_exception_not_found",
+    message: "La excepción de asistencia no existe en esta copropiedad.",
+    status: 404,
+  },
+  overtimePreApprovalNotFound: {
+    code: "overtime_pre_approval_not_found",
+    message: "La pre-aprobación de hora extra no existe en esta copropiedad.",
+    status: 404,
+  },
+  timeEntryNotFound: {
+    code: "time_entry_not_found",
+    message: "La marcación no existe para este colaborador en esta copropiedad.",
+    status: 404,
+  },
+  invalidAttendanceRequest: {
+    code: "invalid_attendance_request",
+    message: "Revisa los datos de asistencia enviados.",
+    status: 400,
+  },
+  invalidShift: {
+    code: "invalid_shift",
+    message: "El turno debe terminar después de empezar y durar máximo 24 horas.",
+    status: 400,
+  },
+  outsideShiftWindow: {
+    code: "outside_shift_window",
+    message: "La hora está fuera de la ventana del turno y sus tolerancias.",
+    status: 400,
+  },
+  invalidAttendanceTransition: {
+    code: "invalid_attendance_transition",
+    message: "Ese cambio de estado no está permitido.",
+    status: 409,
+  },
+  selfApprovalForbidden: {
+    code: "self_approval_forbidden",
+    message: "No puedes aprobar tu propia solicitud.",
+    status: 403,
+  },
+  approverRoleRequired: {
+    code: "approver_role_required",
+    message: "Tu rol no puede aprobar solicitudes de asistencia.",
+    status: 403,
+  },
+  distinctRoleRequired: {
+    code: "distinct_role_required",
+    message: "La aprobación debe venir de un rol distinto al del registrador.",
+    status: 403,
+  },
+  approvalNotPending: {
+    code: "approval_not_pending",
+    message: "La solicitud ya fue decidida.",
+    status: 409,
+  },
   userNotInTenant: {
     code: "user_not_in_tenant",
     message: "El usuario no tiene acceso a esta copropiedad. Invítalo primero.",
@@ -301,6 +372,17 @@ export const tenantErrors = {
   membershipExists: {
     code: "membership_exists",
     message: "Ya perteneces a esta copropiedad.",
+    status: 409,
+  },
+  // M62 administrator acceptance (#301): the platform invitation is management-company level (ADR-050).
+  adminInvitationNotFound: {
+    code: "admin_invitation_not_found",
+    message: "La invitación no existe o ya no es válida.",
+    status: 404,
+  },
+  adminAcceptanceRequired: {
+    code: "admin_acceptance_required",
+    message: "El administrador del cliente aún no acepta los términos y el acuerdo de tratamiento de datos.",
     status: 409,
   },
   obligationInvalidDate: {

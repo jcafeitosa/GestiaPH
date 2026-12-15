@@ -31,7 +31,7 @@ Entra:
 - Aprovação obrigatória por humano com papel de secretario o presidente, antes de publicar ou firmar.
 - Registro de qué fuente de dado originou cada frase.
 
-Não entra: decisão automática de conteúdo; firma (M36); validade jurídica da acta (asesor); transcrição de audio em tempo real (ver M46 para gravação, se aplicável).
+Não entra: decisão automática de conteúdo; firma (M36); validade jurídica da acta (asesor); transcrição de audio em tempo real (ver M46 para gravação, se aplicável); acta canônica `acta_draft` do M10 (RF-121, reconciliação 2026-12-14: o M57 gera rascunho assistido em `minutes_drafts` próprio e, ao aprovar, materializa o `acta_draft` do M10 — nunca publica acta por conta própria).
 
 Público: secretario, presidente del consejo, administradora (secretaría), asesor jurídico (revisa).
 

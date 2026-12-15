@@ -7,7 +7,6 @@ import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
-  DEV_USER_ALPHA,
   DEV_USER_BETA,
   resetDevTenantStore,
 } from "./dev-store.ts";
@@ -17,7 +16,6 @@ const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 describe.skipIf(!DB_TESTS)("route A→B: B's header with A's id returns 404 (not 403)", () => {
   const app = createApp();
   const PARAM_UUID = "7f3c1d2e-5a6b-4c8d-9e0f-1a2b3c4d5e6f";
-  const alpha = { "x-dev-user-id": DEV_USER_ALPHA, "x-coproperty-id": DEV_COPROPERTY_A };
   const beta = { "x-dev-user-id": DEV_USER_BETA, "x-coproperty-id": DEV_COPROPERTY_B };
 
   beforeEach(resetDevTenantStore);

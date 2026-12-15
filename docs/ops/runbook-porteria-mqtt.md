@@ -59,14 +59,39 @@ Verificação após provisionar ou trocar o ACL:
 
 Topics: a forma `gestiaph/<coproperty_id>/command|event|health/...` vale para o ACL, mas M12 §7 ainda lista `.../access/...`. Não ligar um edge real antes de o CTO fixar a forma.
 
+## Hardening del broker y rotación de la CA (RF-176, #448)
+
+Configuración versionada: `infra/mqtt/mosquitto.conf` (montada en el broker y en el job CI `mqtt-tenant`).
+
+| Control | Valor / mecanismo |
+| --- | --- |
+| TLS | Solo puerto 8883, `tls_version tlsv1.2` como piso mínimo. En la imagen fijada (mosquitto 2.1.4, digest en `compose.yaml`) el piso no es techo: TLS 1.3 negocia (verificado 2026-12-14) |
+| Anonimato | `allow_anonymous false` + `password_file` + `acl_file` (deny-by-default) |
+| Límites | `max_connections 500`, `max_inflight_messages 50`, `max_queued_messages 1000`, `max_packet_size 262144`, `allow_zero_length_clientid false` |
+| Clave del broker | `server.key` 600 en el host (nunca 644). Al arrancar, el entrypoint (compose y CI) copia la clave a `/mosquitto/data/server.key` como `mosquitto:600` antes de bajar privilegios; `keyfile` apunta a la copia. Si el broker no arranca tras rotar TLS, revisar primero ese paso |
+| Contraseñas de agentes | `provision-agent.sh` nunca pasa la contraseña por argv (visible en `ps`): viaja por un archivo temporal 600 dentro de `secrets/` (700) hasta el stdin de `mosquitto_passwd`, y se borra al salir |
+
+**CA de desarrollo vs. CA de producción.** `infra/mqtt/gen-tls.sh` crea una CA local/de CI (825 días, clave de la CA borrada al terminar); **no** es la CA de producción y ningún edge real debe confiar en ella.
+
+**Rotación de la CA de producción (procedimiento):**
+
+1. Generar la CA nueva fuera del repo (HSM o máquina custodiada), con vigencia menor que la anterior y revisión agendada 90 días antes de expirar (la dev vive 825 días; la de producción debe rotar antes, nunca al borde).
+2. Emitir el certificado del broker con la CA nueva y distribuir el `ca.crt` nuevo a cada edge/agente **antes** del corte. Durante la ventana de rotación el `cafile` puede ser un bundle con ambas CA (`cat ca-vieja.crt ca-nueva.crt > ca-bundle.crt`): primero se distribuye la CA nueva a los clientes, después se cambia el certificado del broker.
+3. Sustituir `server.crt`/`server.key` en `secrets/tls/` (clave siempre 600), reiniciar el broker (el entrypoint vuelve a copiar la clave) y verificar: handshake TLS 1.2 y 1.3 contra la CA nueva, CONNECT anónimo rechazado, y un agente `device`/`agent` publicando en su prefijo.
+4. Retirar la CA vieja del bundle recién cuando todos los clientes hayan migrado; conservar la revocada/inactiva según la política de custodia.
+5. Revocación: generar la CRL (`openssl ca -gencrl`) como `tls/crl.pem`, descomentar `crlfile` en `mosquitto.conf` y recargar. Sin el archivo el broker no arranca: publicar la CRL **antes** de descomentar.
+
+Fuera de este alcance (pendiente, no cambia con esta rotación): mTLS por dispositivo (`require_certificate` + identidad del certificado como usuario) — hoy la autenticidad es usuario/contraseña + ACL por copropiedad.
+
 ## Apertura remota (PR 1)
 
 `POST /v1/access/doors/:id/unlock` existe, com rol `supervisor_seguridad`, `Idempotency-Key` y `reason`. Hoy solo registra el comando en el event store (`access.door_command.requested.v1`); **no envía nada al broker**. Por eso, con el broker caído o sin él, la portería sigue con el procedimiento manual de P2.
 
-## SLA comunicación (qualitativo v1)
+## SLA de comunicación (alineado a la matriz canónica §4)
 
-- Respuesta administrador a incidente P1: **mismo turno** portería.
-- Sin cifras públicas en marketing hasta acta Ops firmada (**G-OPS**).
+- Disparador interno: portería sin sync **> 30 min** → ticket SAC L2 categoría `operations/porteria` (paso 3 arriba). Es un disparador operativo, no una promesa pública.
+- La respuesta del administrador al incidente P1 en el mismo turno es el objetivo cualitativo v1; la cifra rectora es la de la [matriz canónica §4](matriz-sla-canonica.md) (`> 30 min sin sync` → escalar a L2). La cifra de 4 h de debates previos quedó descartada (#411).
+- Sin cifras públicas en marketing hasta acta Ops firmada y KPI medido (**G-OPS**; matriz §5).
 
 ## Referencias
 

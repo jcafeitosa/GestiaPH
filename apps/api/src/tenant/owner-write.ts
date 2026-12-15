@@ -3,7 +3,23 @@
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { isBunTestRuntime } from "../db/runtime.ts";
-import { copropertyManagements, coproperties, managementCompanies } from "../db/schema.ts";
+import { copropertyManagements, coproperties, managementCompanies, memberships, user } from "../db/schema.ts";
+import {
+  DEV_COPROPERTY_A,
+  DEV_COPROPERTY_B,
+  DEV_MANAGEMENT_COMPANY_ID,
+  DEV_USER_ALPHA,
+  DEV_USER_BETA,
+  DEV_USER_DELTA,
+  DEV_USER_EPSILON,
+  DEV_USER_ETA,
+  DEV_USER_GAMMA,
+  DEV_USER_IOTA,
+  DEV_USER_LAMBDA,
+  DEV_USER_THETA,
+  DEV_USER_ZETA,
+  listMembershipsForUser,
+} from "./dev-store.ts";
 import { enterOwnerTenantScope, type DbTx } from "./rls.ts";
 
 // CISO condition (2026-12-11): the owner connection writes only from tests and the dev seed. Production refuses always.
@@ -79,5 +95,65 @@ export async function ownerInsertCoproperties(rows: CopropertyRow | CopropertyRo
       await tx.execute(sql`select set_config('app.coproperty_id', ${row.id ?? ""}, true)`);
       await tx.insert(coproperties).values(row).onConflictDoNothing();
     });
+  }
+}
+
+/**
+ * Seeds the dev-store users and memberships as real rows (idempotent). Suites used to rely on memberships
+ * seeded by whichever suite ran first in the shared test database; since migration 0144 (RF-166) tenant
+ * rows name memberships through FKs, so a suite that inserts them must seed the bond itself. The management
+ * company and both dev coproperties are ensured here (idempotent).
+ * KAPPA is skipped: its dev-store role supervisor_seguridad is not in the memberships_roles_check list,
+ * a pre-existing divergence between auth/roles.ts and the database constraint.
+ */
+export async function ensureDevMemberships(): Promise<void> {
+  assertOwnerHelperAllowed();
+  const now = new Date();
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+  await ownerInsertCoproperties([
+    { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+    { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+  ]);
+  await ownerLinkActive(DEV_COPROPERTY_A, DEV_MANAGEMENT_COMPANY_ID);
+  await ownerLinkActive(DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID);
+  const userIds = [
+    DEV_USER_ALPHA,
+    DEV_USER_BETA,
+    DEV_USER_GAMMA,
+    DEV_USER_DELTA,
+    DEV_USER_EPSILON,
+    DEV_USER_ZETA,
+    DEV_USER_ETA,
+    DEV_USER_THETA,
+    DEV_USER_IOTA,
+    DEV_USER_LAMBDA,
+  ];
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(user)
+      .values(
+        userIds.map((id) => ({
+          id,
+          name: "Prueba dev",
+          email: `${id}@test.local`,
+          emailVerified: true,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .onConflictDoNothing(),
+  );
+  for (const copropertyId of [DEV_COPROPERTY_A, DEV_COPROPERTY_B]) {
+    const rows = userIds
+      .flatMap((id) => listMembershipsForUser(id))
+      .filter((m) => m.copropertyId === copropertyId && !m.roles.includes("supervisor_seguridad"))
+      .map((m) => ({
+        userId: m.userId,
+        copropertyId: m.copropertyId,
+        managementCompanyId: m.managementCompanyId,
+        roles: m.roles,
+      }));
+    if (rows.length === 0) continue;
+    await ownerTx(copropertyId, (tx) => tx.insert(memberships).values(rows).onConflictDoNothing());
   }
 }

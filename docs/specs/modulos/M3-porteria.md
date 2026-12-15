@@ -217,7 +217,7 @@ Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integraci
   - Por país, como dado de regra (nunca constante no código): fuso, locale, tipos de documento, prazo de retenção, texto de autorização e franja de aviso. Esta spec não propõe código com constante de país.
   - Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por país (Q-14).
 - Disponibilidade: SaaS 99,5 % mensal (debate-sd). Portería precisa de modo degradado: libreta física se o app não sincroniza (runbook P1).
-- SLA de bloqueio de portería: 4 h (debate-ccs, tabela de SLA) contra escalado de 30 min no runbook. Conflito D-8.
+- SLA de bloqueio de portería: 4 h (debate-ccs, tabela de SLA) contra escalado de 30 min no runbook. Conflito D-8 — resolvido em D-8 (`aceita`, #411): disparador único > 30 min sem sync (matriz canónica §4); a cifra de 4 h fica descartada.
 - MQTT: sem conexão anônima em produção; TLS; credencial por edge agent; ACL deny-by-default (D5, ADR-004). Estado atual: `infra/mqtt/mosquitto.conf:1-2` escuta na 1883 com `allow_anonymous true`.
 - RPO 24 h e RTO 4 h (debate-sd, valores de proposta).
 
@@ -290,7 +290,7 @@ Decisões:
 | D-5 | Forma do app da portería: "App Campo nativa + web demo" (catálogo L29) contra "PWA Campo" (catálogo L34) e contra o limite de seis apps nativos (debate-cpo). | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) L29, L34 | `pendente CEO` + CPO |
 | D-6 | Biometria de visitante: desligada por padrão (produto, G-DPA-BIO) contra "modo solo registro manual (MVP)" em debate-legal R2 sem decisão. | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) R2; [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L71 | `pendente CEO` + asesor |
 | D-7 | Retenção de documento, foto e metadados de visitante. Sem número em fonte. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) R4 (TTL configurável) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) |
-| D-8 | SLA de bloqueio de portería: 4 h (debate-ccs) contra escalado em 30 min (runbook P1). Sem cifra aprovada pela operação. | [debate-ccs.md](../../archive/2026-12/programa/debates/debate-ccs.md) L330; [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | `pendente CEO` + COO |
+| D-8 | SLA de bloqueio de portería: 4 h (debate-ccs) contra escalado em 30 min (runbook P1). Sem cifra aprovada pela operação. | [debate-ccs.md](../../archive/2026-12/programa/debates/debate-ccs.md) L330; [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | `aceita` (2026-12-14, #411): cifra única en la [matriz canónica](../../ops/matriz-sla-canonica.md) §4 — escalar a L2 si > 30 min sin sync; la cifra de 4 h queda descartada (decisión CEO 2026-12-10) |
 | D-9 | Estado de G-DPA-BIO divergente entre seções do Crítico (`abierto` em L71/L92/L123; `en progreso` em L133). | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): G-DPA-BIO como `abierto` até registro datado: regra mais restritiva do D-O3; sem dossiê datado de fechamento |
 | D-10 | ADR-004 com data 2026-12-09, posterior à data de revisão 2026-12-08. | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): data da revisão do ADR-004 corrigida para a data real de 2026-12-10: corrige a incoerência de datas sem alterar conteúdo |
 | D-11 | Matriz OEM marca ZKTeco e Hikvision como "Certificado" enquanto o lab H1 não está montado. | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md](../../archive/2026-12/programa/acta-lab-h1-hardware.md) L7 | `pendente CEO` + Integrações |
@@ -321,7 +321,7 @@ Objeções do Crítico (C-n):
 | Q-7 | ¿Qué texto de autorización se muestra al visitante y qué tratamiento tienen menores y placas? (RN-9 a RN-11) | asesor legal |
 | Q-8 | ¿Cuál es la duración por defecto de una autorización de visita? | CEO + CPO |
 | Q-9 | ¿Un visitante puede bloquearse por mora de la unidad? (D-12) | asesor legal |
-| Q-10 | ¿Qué SLA de portería se compromete en contrato (4 h, 30 min o cifra de operación)? (D-8) | CEO + COO (G-OPS) |
+| Q-10 | ¿Qué SLA de portería se compromete en contrato? El disparador interno ya está decidido en D-8 (> 30 min sin sync, #411); la promesa pública/contractual numérica sigue pendiente del acta G-OPS y del KPI medido (matriz canónica §5) | CEO + COO (G-OPS) |
 | Q-11 | ¿El guarda de vigilancia puede hacer check-in, o solo leer el turno? | CEO + COO |
 | Q-12 | ¿Qué OEM certificado se comunica al cliente antes de la acta del lab? (D-11) | CEO + Integraciones |
 | Q-13 | ¿Qué clave de idempotencia usa la escritura de acceso? (D-14) | CEO + CTO |

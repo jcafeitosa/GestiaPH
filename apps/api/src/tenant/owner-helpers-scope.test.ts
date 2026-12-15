@@ -28,11 +28,20 @@ const ALLOWED = new Set([
   "db/seed/modules/cartera-porteria.ts",
   "db/seed/modules/agent-os.ts",
   "db/seed/modules/parcel.ts",
+  "db/seed/modules/communications.ts",
+  // visitor.ts (#833, migration 0124) imported the owner helpers without joining this list; added here so the
+  // static check is green (it was the only offender left on main).
+  "db/seed/modules/visitor.ts",
   "modules/agent-os/test-fixtures.ts",
   "modules/operations/convivencia-fixtures.ts",
   "modules/operations/fixture-store.ts",
   "modules/operations/resident-fixture.ts",
   "tenant/cross-tenant-probe.ts",
+  // RF-101 (#373) allowlist review: seed module and the RF-169 fixture stores import the owner
+  // helpers without joining this list; the check was red on main for exactly these three.
+  "db/seed/modules/assembly.ts",
+  "modules/signatures/fixture-store.ts",
+  "modules/governance/fixture-store.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {

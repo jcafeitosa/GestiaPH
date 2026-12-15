@@ -4,6 +4,8 @@ import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
+import { handleAppError } from "./app-errors.ts";
+import { buildRouteList } from "./openapi/route-list.ts";
 import { createReadinessBody } from "./health.ts";
 import { logError } from "./observability/logger.ts";
 import {
@@ -13,7 +15,6 @@ import {
   recordRequest,
   assignRequestId,
   requestIdOf,
-  routeLabel,
   toPrometheusText,
 } from "./observability/http.ts";
 import { db } from "./db/client.ts";
@@ -24,6 +25,7 @@ import {
   handleWompiMerchantConfig,
   handleWompiWebhook,
 } from "./payments/wompi-routes.ts";
+import { settleWompiTransaction } from "./payments/settlement.ts";
 import {
   handleDevAuthStatus,
   handleListMemberships,
@@ -41,7 +43,7 @@ import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import { handleUnlockDoor } from "./access/door-unlock-handlers.ts";
-import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
+import { handleAcceptInvitation, handleCreateBatchInvitationsByUnit, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
   handleCreateApproval,
@@ -50,7 +52,16 @@ import {
   handleRendicionStatus,
   handleVoteApproval,
 } from "./modules/governance/handlers.ts";
+import {
+  handleCreateSignEnvelope,
+  handleDeclineSignEnvelope,
+  handleGetSignEvidencePackage,
+  handleIssueSignerOtp,
+  handleSendSignEnvelope,
+  handleSignEnvelope,
+} from "./modules/signatures/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
+import { handleMyAccount, handleUnitStatement } from "./modules/cartera/handlers.ts";
 import {
   handleDeliverParcel,
   handleListParcelsByUnit,
@@ -69,6 +80,10 @@ import {
   handleApproveReservation,
   handleCancelReservation,
   handleCreateReservation,
+  handleCreateReservationBlackout,
+  handleEmitReservationReminders,
+  handleListReservationBlackouts,
+  handleRemoveReservationBlackout,
   handleRejectReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
@@ -112,6 +127,7 @@ import {
   handleListAnnouncementDeliveries,
   handleListAnnouncements,
   handleMarkAnnouncementRead,
+  handleUpdateContactPreference,
 } from "./modules/communications/handlers.ts";
 import {
   handleCountersignVendorBidOpening,
@@ -121,6 +137,7 @@ import {
   handleRequestVendorBidOpening,
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
+import { openingDisabledResponse, vendorBidOpeningEnabled } from "./modules/procurement/opening-gate.ts";
 import {
   handleUnblockVendor,
   handleCreateContract,
@@ -169,6 +186,8 @@ import {
 import { PILOT_LEAD_PATH, handlePilotLead, pilotLeadPreflight, withPilotLeadCors } from "./modules/platform/pilot-lead.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
+  handleBeginClosingClient,
+  handleFinishClosingClient,
   handleGetClient,
   handleListClients,
   handleReactivateClient,
@@ -187,12 +206,15 @@ import {
   handleWinLead,
 } from "./modules/platform/sales.ts";
 import {
+  handleCancelRun,
   handleChecklistItem,
   handleGetRun,
   handleReady,
   handleRetryStep,
   handleStartRun,
 } from "./modules/platform/onboarding.ts";
+import { handleAcceptAdminInvitation } from "./modules/platform/admin-acceptance.ts";
+import { handleGetPlatformSacTicket, handleListPlatformSacTickets } from "./modules/platform/sac-l0.ts";
 import {
   handleHealth,
   handleMoveIncident,
@@ -203,8 +225,10 @@ import {
 import {
   handleCreditNote,
   handleIssueInvoice,
+  handleListFiscalDocuments,
   handleListInvoices,
   handleMrr,
+  handleRegisterFiscalDocument,
 } from "./modules/platform/billing.ts";
 import {
   handleCreatePerson,
@@ -253,8 +277,21 @@ import {
   handleUpdateStaffAssignment,
 } from "./modules/workforce/handlers.ts";
 import {
+  handleCreateAttendanceException,
+  handleCreateAttendancePost,
+  handleCreateAttendanceShift,
+  handleCreateOvertimePreApproval,
   handleCreateTimeEntry,
+  handleDecideAttendanceException,
+  handleDecideOvertimePreApproval,
+  handleGetAttendancePolicy,
+  handleListAttendanceExceptions,
+  handleListAttendancePosts,
+  handleListAttendanceShifts,
+  handleListOvertimePreApprovals,
   handleListOwnTimeEntries,
+  handleUpdateAttendanceShift,
+  handleUpsertAttendancePolicy,
 } from "./modules/attendance/handlers.ts";
 import {
   handleListFiscalQueue,
@@ -363,92 +400,48 @@ import {
 
 const wompiConfig = getWompiConfig();
 
-// Client-side Elysia errors keep their default responses; every other error becomes a generic 500.
-const CLIENT_ERROR_CODES: Record<string, true> = {
-  INVALID_COOKIE_SIGNATURE: true,
-  INVALID_FILE_TYPE: true,
-  NOT_FOUND: true,
-  PARSE: true,
-  VALIDATION: true,
-};
-
-// Route map served by GET /v1. Outside development/test it is omitted: that endpoint is unauthenticated.
+// Route map served by GET /v1 is generated from ROUTE_CATALOG (openapi/route-list.ts), the single source
+// the OpenAPI builder reads. Outside development/test it is omitted: that endpoint is unauthenticated.
 const ROUTE_LIST_VISIBLE = DEV_NODE_ENVS[env.NODE_ENV] === true;
-const ROUTE_LIST = {
-  tenant: {
-    memberships: "GET /v1/session/memberships",
-    activeCoproperty: "POST /v1/session/active-coproperty",
-    ping: "GET /v1/tenant/ping (requires X-Coproperty-Id + dev auth)",
-  },
-  council: {
-    dashboardSummary: "GET /v1/council/dashboard-summary (DB-D; council, fiscal, admin_ph)",
-  },
-  governance: {
-    approvals: "GET /v1/governance/approvals",
-    createApproval: "POST /v1/governance/approvals",
-    approvalRequests: "POST /v1/governance/approval-requests",
-    vote: "POST /v1/governance/approvals/:id/vote",
-    rendicion: "GET /v1/governance/rendicion-status",
-  },
-  finance: {
-    monthClose: "GET /v1/finance/month-close?period=YYYY-MM",
-  },
-  operations: {
-    obligations: "GET /v1/obligations",
-    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/work-task, POST /v1/pqrs/:id/assign, POST /v1/pqrs/:id/answer, POST /v1/pqrs/:id/escalate",
-    sac: "GET|POST /v1/sac/tickets, GET /v1/sac/tickets/:id, PATCH /v1/sac/tickets/:id/status, POST /v1/sac/tickets/:id/assign, POST /v1/sac/tickets/:id/comments, PATCH /v1/sac/tickets/:id/priority, POST /v1/sac/tickets/:id/escalate",
-    porteria: "GET /v1/porteria/visitors, GET /v1/porteria/visits/open, POST /v1/porteria/visits, POST /v1/porteria/visits/:id/check-out",
-    parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels, POST /v1/parcels/:id/notify, PATCH /v1/parcels/:id/deliver, PATCH /v1/parcels/:id/return",
-    commonAreas: "GET /v1/common-areas",
-    reservations: "GET|POST /v1/reservations",
-    reservationsMine: "GET /v1/reservations/mine",
-    workforceTasks: "GET /v1/workforce/tasks",
-    workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
-    securityIncidents: "GET|POST /v1/security/incidents",
-  },
-  access: {
-    doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
-  },
-  insurance: {
-    policies: "GET|POST /v1/insurance/policies, GET /v1/insurance/policies/:id (M26; council, admin_ph, director, accountant)",
-    claims: "GET|POST /v1/insurance/claims, GET /v1/insurance/claims/:id (M26)",
-    riskMatrix: "GET|POST /v1/insurance/risk-matrix-items, PUT /v1/insurance/risk-matrix-items/:id (M26)",
-  },
-  procurement: {
-    vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
-    vendorBidSubmit: "POST /v1/public/vendor-bids/submit (X-Vendor-Token, Idempotency-Key)",
-    vendorInvitations: "POST /v1/vendor-invitations (admin_ph)",
-    vendorBidOpeningRequest: "POST /v1/vendor-bids/:id/opening (opener A, Idempotency-Key)",
-    vendorBidOpeningCountersign: "POST /v1/vendor-bids/:id/opening/countersign (opener B, own session)",
-    vendorBidsPendingOpening: "GET /v1/vendor-bids?status=pending_opening (consejo)",
-    vendorBidsOpened: "GET /v1/vendor-bids?status=opened",
-  },
-  payments: {
-    wompiMerchant: "GET /v1/payments/wompi/merchant-config",
-    wompiCheckoutSignature: "POST /v1/payments/wompi/checkout-signature",
-    wompiWebhook: "POST /v1/webhooks/wompi",
-  },
-  auth: {
-    betterAuth: "POST /api/auth/*",
-  },
-  agents: {
-    mcp: "POST|GET /v1/agents/mcp",
-    agentCard: "GET /.well-known/agent-card.json",
-    tools: "POST /v1/agents/tool/:toolId",
-    wellKnown: "/.well-known/oauth-protected-resource/mcp",
-  },
-  fraud: {
-    assess: "POST /v1/fraud/assessments (act evaluated before effect; DB-backed)",
-    holds: "GET /v1/fraud/holds, GET /v1/fraud/holds/:id",
-    holdDecisions: "POST /v1/fraud/holds/:id/release, POST /v1/fraud/holds/:id/reject (human only)",
-  },
-  openbot: {
-    mcp: "POST /v1/integrations/openbot/mcp (alias)",
-    tools: "POST /v1/integrations/openbot/tool/:toolId (alias)",
-  },
-};
 
-export function createApp(options: { isDraining?: () => boolean } = {}) {
+/** Origin (scheme://host:port) of an absolute URL, or null when the value does not parse. */
+function originOf(value: string): string | null {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Origins a browser may mutate /v1 from (RF-172, #444): the web app and the auth origin. Requests without
+ * an Origin header are non-browser clients (webhooks, tokens, agents) and pass; a present Origin that is
+ * not trusted is refused before any handler runs. The pilot-lead route is exempt: it has its own origin
+ * (the marketing site) and never takes credentials.
+ */
+const TRUSTED_MUTATION_ORIGINS = new Set(
+  [originOf(env.WEB_ORIGIN), originOf(env.BETTER_AUTH_URL)].filter((o): o is string => o !== null),
+);
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** Browser hardening headers on every response (RF-172, #444). HSTS only in production (https there). */
+function applySecurityHeaders(headers: Headers): void {
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "DENY");
+  headers.set("referrer-policy", "no-referrer");
+  if (env.NODE_ENV === "production") {
+    headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  }
+}
+
+export function createApp(
+  options: { isDraining?: () => boolean; isOpeningEnabled?: () => boolean } = {},
+) {
+  // M43 opening gate (spec §8/§9, condition B): off means the two opening routes answer 503 before auth or any DB
+  // access. The default reads the flag per request; tests pass their own function.
+  const isOpeningEnabled = options.isOpeningEnabled ?? (() => vendorBidOpeningEnabled());
+  const openingDisabled = (): Response | null => openingDisabledResponse(isOpeningEnabled());
+
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
     // Registered before the global CORS so its preflight is answered here.
@@ -460,6 +453,34 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
       }
     })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true, exposeHeaders: ["x-request-id"] }))
+    // Origin gate for state-changing /v1 calls (RF-172, #444). CORS alone does not stop a cross-site form
+    // POST from reaching a handler; a present-but-untrusted Origin is refused here, in the canonical body.
+    .onRequest(({ request }) => {
+      if (!MUTATION_METHODS.has(request.method)) return;
+      const { pathname } = new URL(request.url);
+      if (!pathname.startsWith("/v1") || pathname === PILOT_LEAD_PATH) return;
+      const origin = request.headers.get("origin");
+      if (origin === null) return;
+      if (TRUSTED_MUTATION_ORIGINS.has(originOf(origin) ?? "")) return;
+      // Early return short-circuits the later onRequest/mapResponse hooks, so this refusal carries the
+      // security headers and the request id itself: every response keeps the RF-172 header contract.
+      const headers = new Headers({ "x-request-id": assignRequestId(request) });
+      applySecurityHeaders(headers);
+      return Response.json(
+        { error: "invalid_origin", message: "Origen no permitido para esta solicitud." },
+        { status: 403, headers },
+      );
+    })
+    // Security headers on handler-returned Response objects (value returns are covered in onRequest below).
+    .mapResponse({ as: "global" }, ({ response, set }) => {
+      if (response instanceof Response) {
+        applySecurityHeaders(response.headers);
+        return response;
+      }
+      const headers = new Headers();
+      applySecurityHeaders(headers);
+      for (const [name, value] of headers) set.headers[name] = value;
+    })
     // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
     .mapResponse({ as: "global" }, ({ request, response, set }) => {
       if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;
@@ -475,6 +496,14 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
       markRequestStart(request);
       // One id per request: echoed to the client, written to the access log and to the error log.
       set.headers["x-request-id"] = assignRequestId(request);
+      // Security headers for value-returning handlers (composed from `set`); the mapResponse below covers
+      // handler-returned Response objects (RF-172, #444).
+      set.headers["x-content-type-options"] = "nosniff";
+      set.headers["x-frame-options"] = "DENY";
+      set.headers["referrer-policy"] = "no-referrer";
+      if (env.NODE_ENV === "production") {
+        set.headers["strict-transport-security"] = "max-age=31536000; includeSubDomains";
+      }
     })
     .onAfterResponse({ as: "global" }, ({ request, route, response, set }) => {
       // Telemetry must never fail the request it describes.
@@ -492,38 +521,7 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     })
     .onError({ as: "global" }, (ctx) => {
       const { code, error, request, set } = ctx;
-      const requestId = requestIdOf(request);
-      if (code === "NOT_FOUND") {
-        // The access log and RED read the status from `set`, not from a Response returned here.
-        set.status = 404;
-        // Unknown route: same JSON contract as every other API error, not Elysia's bare text.
-        return Response.json(
-          { error: "not_found", message: "Recurso no encontrado." },
-          { status: 404, headers: { "x-request-id": requestId } },
-        );
-      }
-      if (CLIENT_ERROR_CODES[code] === true) return;
-      // Route template only: the raw pathname can carry a public vendor-portal token.
-      const route = (ctx as { route?: string }).route;
-      logError(
-        "unhandled_error",
-        {
-          request_id: requestId,
-          method: request.method,
-          route: routeLabel(route, 500),
-          code: String(code),
-        },
-        error,
-      );
-      set.status = 500;
-      return Response.json(
-        {
-          error: "internal",
-          message: "Ocurrió un error interno. Intenta de nuevo más tarde.",
-          request_id: requestId,
-        },
-        { status: 500, headers: { "x-request-id": requestId } },
-      );
+      return handleAppError({ code, error, request, set, route: (ctx as { route?: string }).route });
     })
     .get("/metrics", ({ request, set }) => {
       const token = env.METRICS_TOKEN;
@@ -544,7 +542,13 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
           // During shutdown the instance must report not-ready so load balancers stop routing to it
           // while in-flight requests drain (see shutdown.ts). Fails fast, before touching the pool.
           if (options.isDraining?.()) throw new Error("shutting down");
-          await db.execute(sql`select 1`);
+          // RF-173 P2-1: bound the probe statement server-side (1 s, below the pool's 30 s default) inside
+          // its own transaction, so a slow database frees this connection at the deadline instead of holding
+          // it while orchestrator probes pile up.
+          await db.transaction(async (tx) => {
+            await tx.execute(sql`set local statement_timeout = '1000'`);
+            await tx.execute(sql`select 1`);
+          });
         },
       });
       if (body.status !== "ok") set.status = 503;
@@ -556,7 +560,7 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
       name: "GestiaPH API",
       epic: "E0",
       docs: "/health",
-      ...(ROUTE_LIST_VISIBLE ? ROUTE_LIST : {}),
+      ...(ROUTE_LIST_VISIBLE ? buildRouteList() : {}),
     }))
     .get("/v1/session/memberships", ({ request }) =>
       handleListMemberships(request),
@@ -565,7 +569,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
       handleSetActiveCoproperty(request),
     )
     .post("/v1/memberships/invitations", ({ request }) => runInRequestTx(() => handleCreateInvitation(request)))
+    .post("/v1/memberships/invitations/batch-by-unit", ({ request }) => runInRequestTx(() => handleCreateBatchInvitationsByUnit(request)))
     .post("/v1/memberships/invitations/accept", ({ request }) => runInRequestTx(() => handleAcceptInvitation(request)))
+    .post("/v1/onboarding/admin-invitation/accept", ({ request }) => handleAcceptAdminInvitation(request))
     .get("/v1/tenant/ping", async ({ request }) => runInRequestTx(() => handleTenantPing(request)))
     .get("/v1/council/dashboard-summary", async ({ request }) =>
       handleCouncilDashboardSummary(request),
@@ -584,6 +590,22 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .get("/v1/governance/rendicion-status", async ({ request }) =>
       handleRendicionStatus(request),
+    )
+    .post("/v1/sign/envelopes", async ({ request }) => handleCreateSignEnvelope(request))
+    .post("/v1/sign/envelopes/:id/send", async ({ request, params }) =>
+      handleSendSignEnvelope(request, params.id),
+    )
+    .post("/v1/sign/envelopes/:id/otp", async ({ request, params }) =>
+      handleIssueSignerOtp(request, params.id),
+    )
+    .post("/v1/sign/envelopes/:id/sign", async ({ request, params }) =>
+      handleSignEnvelope(request, params.id),
+    )
+    .post("/v1/sign/envelopes/:id/decline", async ({ request, params }) =>
+      handleDeclineSignEnvelope(request, params.id),
+    )
+    .get("/v1/sign/envelopes/:id/evidence-package", async ({ request, params }) =>
+      handleGetSignEvidencePackage(request, params.id),
     )
     .get("/v1/finance/month-close", async ({ request }) =>
       handleMonthClose(request),
@@ -625,6 +647,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .get("/v1/communications/announcements/:id/deliveries", async ({ request, params }) =>
       runInRequestTx(() => handleListAnnouncementDeliveries(request, params.id)),
+    )
+    .put("/v1/communications/preferences/:channel", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateContactPreference(request, params.channel)),
     )
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
     .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))
@@ -703,6 +728,15 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/common-areas", async ({ request }) =>
       handleListCommonAreas(request),
     )
+    .get("/v1/common-areas/:id/blackouts", async ({ request, params }) =>
+      handleListReservationBlackouts(request, params.id),
+    )
+    .post("/v1/common-areas/:id/blackouts", async ({ request, params }) =>
+      handleCreateReservationBlackout(request, params.id),
+    )
+    .delete("/v1/common-areas/:id/blackouts/:blackoutId", async ({ request, params }) =>
+      handleRemoveReservationBlackout(request, params.id, params.blackoutId),
+    )
     .get("/v1/reservations", async ({ request }) =>
       handleListReservations(request),
     )
@@ -711,6 +745,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     )
     .post("/v1/reservations", async ({ request }) =>
       handleCreateReservation(request),
+    )
+    .post("/v1/reservations/reminders", async ({ request }) =>
+      handleEmitReservationReminders(request),
     )
     .post("/v1/reservations/:id/approve", async ({ request, params }) =>
       handleApproveReservation(request, params.id),
@@ -796,8 +833,10 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/fraud/holds/:id/release", async ({ request, params }) => handleReleaseHold(request, params.id))
     .post("/v1/fraud/holds/:id/reject", async ({ request, params }) => handleRejectHold(request, params.id))
     // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
-    .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
-    .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
+    // The public routes open no request transaction: the pairing service takes its own connection for the app-role
+    // transaction, and holding one connection in runInRequestTx while taking another starves the pool (M43 pool test).
+    .post("/v1/edge/announce", ({ request }) => handleEdgeAnnounce(request))
+    .get("/v1/edge/announce/status", ({ request }) => handleEdgeAnnounceStatus(request))
     .post("/v1/seguridad/video/pairing/claim", async ({ request }) =>
       runInRequestTx(() => handleClaimEdgePairing(request)),
     )
@@ -912,11 +951,34 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
     .post("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleCreateTimeEntry(request)))
     .get("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleListOwnTimeEntries(request)))
+    .get("/v1/attendance/policy", async ({ request }) => runInRequestTx(() => handleGetAttendancePolicy(request)))
+    .put("/v1/attendance/policy", async ({ request }) => runInRequestTx(() => handleUpsertAttendancePolicy(request)))
+    .post("/v1/attendance/posts", async ({ request }) => runInRequestTx(() => handleCreateAttendancePost(request)))
+    .get("/v1/attendance/posts", async ({ request }) => runInRequestTx(() => handleListAttendancePosts(request)))
+    .post("/v1/attendance/shifts", async ({ request }) => runInRequestTx(() => handleCreateAttendanceShift(request)))
+    .get("/v1/attendance/shifts", async ({ request }) => runInRequestTx(() => handleListAttendanceShifts(request)))
+    .patch("/v1/attendance/shifts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateAttendanceShift(request, params.id)),
+    )
+    .post("/v1/attendance/exceptions", async ({ request }) => runInRequestTx(() => handleCreateAttendanceException(request)))
+    .get("/v1/attendance/exceptions", async ({ request }) => runInRequestTx(() => handleListAttendanceExceptions(request)))
+    .post("/v1/attendance/exceptions/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideAttendanceException(request, params.id)),
+    )
+    .post("/v1/attendance/overtime-pre-approvals", async ({ request }) =>
+      runInRequestTx(() => handleCreateOvertimePreApproval(request)),
+    )
+    .get("/v1/attendance/overtime-pre-approvals", async ({ request }) =>
+      runInRequestTx(() => handleListOvertimePreApprovals(request)),
+    )
+    .post("/v1/attendance/overtime-pre-approvals/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideOvertimePreApproval(request, params.id)),
+    )
     .get("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleListFiscalQueue(request)))
     .post("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleCreateFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request }) => runInRequestTx(() => handleBillFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request }) => runInRequestTx(() => handleFiscalQueueEvent(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request, params }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request, params }) => runInRequestTx(() => handleBillFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request, params }) => runInRequestTx(() => handleFiscalQueueEvent(request, params.itemId)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )
@@ -1004,7 +1066,10 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
       handleRetryStep(request, params.id, params.code))
     .post("/v1/platform/onboarding/runs/:id/checklist/:item", async ({ request, params }) =>
       handleChecklistItem(request, params.id, params.item))
+    .post("/v1/platform/onboarding/runs/:id/cancel", async ({ request, params }) => handleCancelRun(request, params.id))
     .post("/v1/platform/onboarding/runs/:id/ready", async ({ request, params }) => handleReady(request, params.id))
+    .get("/v1/platform/sac/queue", async ({ request }) => handleListPlatformSacTickets(request))
+    .get("/v1/platform/sac/tickets/:id", async ({ request, params }) => handleGetPlatformSacTicket(request, params.id))
     .get("/v1/platform/ops/health", async ({ request }) => handleHealth(request))
     .post("/v1/platform/ops/incidents", async ({ request }) => handleOpenIncident(request))
     .patch("/v1/platform/ops/incidents/:id", async ({ request, params }) => handleMoveIncident(request, params.id))
@@ -1015,10 +1080,18 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .get("/v1/platform/finance/invoices", async ({ request }) => handleListInvoices(request))
     .post("/v1/platform/finance/invoices", async ({ request }) => handleIssueInvoice(request))
     .post("/v1/platform/finance/credit-notes", async ({ request }) => handleCreditNote(request))
+    .get("/v1/platform/finance/fe-documents", async ({ request }) => handleListFiscalDocuments(request))
+    .post("/v1/platform/finance/fe-documents/:id/register", async ({ request, params }) => handleRegisterFiscalDocument(request, params.id))
     .get("/v1/platform/finance/mrr", async ({ request }) => handleMrr(request))
     .post("/v1/platform/clients/:id/suspend", async ({ request, params }) => handleSuspendClient(request, params.id))
     .post("/v1/platform/clients/:id/reactivate", async ({ request, params }) =>
       handleReactivateClient(request, params.id),
+    )
+    .post("/v1/platform/clients/:id/begin-closing", async ({ request, params }) =>
+      handleBeginClosingClient(request, params.id),
+    )
+    .post("/v1/platform/clients/:id/finish-closing", async ({ request, params }) =>
+      handleFinishClosingClient(request, params.id),
     )
     .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
@@ -1036,9 +1109,9 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .post("/v1/public/vendor-bids/submit", ({ request }) => handleSubmitVendorBid(request))
     .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
     .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
-      runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
+      openingDisabled() ?? runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
     .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
-      runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
+      openingDisabled() ?? runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
     .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     // M24 proveedores, slice 1 (vendors and contracts). The path coproperty_id must equal the X-Coproperty-Id header.
     .post("/v1/coproperties/:coproperty_id/vendors", ({ request, params }) =>
@@ -1068,7 +1141,13 @@ export function createApp(options: { isDraining?: () => boolean } = {}) {
     .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
     .post("/v1/livekit/webhook", async ({ request }) => handleLiveKitWebhook(request, loadLiveKitConfig()))
     .post("/v1/webhooks/wompi", async ({ request }) =>
-      handleWompiWebhook(request, wompiConfig),
+      handleWompiWebhook(request, wompiConfig, undefined, { settle: settleWompiTransaction }),
+    )
+    .get("/v1/billing/my-account", async ({ request }) =>
+      runInRequestTx(() => handleMyAccount(request)),
+    )
+    .get("/v1/billing/units/:unitId/statement", async ({ request, params }) =>
+      runInRequestTx(() => handleUnitStatement(request, params.unitId)),
     )
     .get("/.well-known/oauth-protected-resource/mcp", ({ request }) =>
       handleProtectedResourceMetadata(request),

@@ -1,4 +1,5 @@
 // Validação pura das credenciais de hotspot do residente (M70 §4.1). Sem base de dados: testável sozinha.
+import { GUEST_USERNAME } from "./guest-password.ts";
 export const WIFI_USERNAME_RE = /^[a-z0-9._-]{3,32}$/;
 export const WIFI_PASSWORD_MIN = 12;
 export const WIFI_PASSWORD_MAX = 128;
@@ -31,7 +32,8 @@ export function validateResidentPassword(password: unknown): password is string 
 
 export function parseCredentialInput(body: Record<string, unknown>): CredentialValidation {
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
-  if (!WIFI_USERNAME_RE.test(username)) return { ok: false, field: "username" };
+  // RF-180: `gest` é o login de convidado derivado (senha diária), nunca uma credencial de residente.
+  if (!WIFI_USERNAME_RE.test(username) || username === GUEST_USERNAME) return { ok: false, field: "username" };
   if (!validateResidentPassword(body.password)) return { ok: false, field: "password" };
   return { ok: true, value: { username, password: body.password } };
 }

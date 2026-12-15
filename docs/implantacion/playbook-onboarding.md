@@ -21,10 +21,14 @@ queda como registro, no como instrucción).
 
 - [ ] Administradora creada (P-ADM) o conjunto autogestionado (P-AUTO)
 - [ ] Copropiedad(es) del piloto creada(s) con NIT y ciudad reales
-- [ ] Administrador invitado y con acceso verificado en vivo — **aún
-      manual**: el paso `admin_invited` del onboarding de plataforma no
-      está modelado completo (handoff FDE-02/03); verificar a mano que la
-      invitación llegó y la persona entró
+- [ ] Administrador invitado desde el paso `admin_invited` del wizard
+      (invitación idempotente al correo del contacto del lead ganado;
+      reintentar no duplica) y acceso verificado en vivo, con la aceptación
+      registrada en el checklist (`admin_accepted`)
+- [ ] Los 5 pasos del wizard quedan `done` (`account_linked`,
+      `tenant_created`, `admin_invited`, `units_imported`,
+      `sedes_configured`); `ready` solo se marca con el checklist completo
+      (422 si falta algún paso o ítem)
 - [ ] Roles asignados: administración, portería, contador; consejo cuando
       aplique
 
@@ -32,9 +36,10 @@ queda como registro, no como instrucción).
 
 - [ ] Unidades importadas con la [plantilla](plantilla-datos/README.md)
       (`POST /v1/onboarding/imports`, CSV)
-- [ ] **Aún manual**: copropietarios, coeficientes, contactos y saldos no
-      los importa el CSV hoy — se cargan/verifican a mano y se firman en el
-      [checklist go-live](checklist-go-live.md)
+- [ ] El CSV solo carga unidades; copropietarios, coeficientes, contactos
+      y saldos **aún no** los importa el wizard (el paso `units_imported`
+      solo observa que el tenant ya tiene unidades) — se cargan/verifican a
+      mano y se firman en el [checklist go-live](checklist-go-live.md)
 - [ ] Coeficientes suman 100% (verificación firmada, no automática)
 
 ## 3. Pagos y fiscal (si entra en el piloto)

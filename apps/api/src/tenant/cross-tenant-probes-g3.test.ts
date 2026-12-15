@@ -13,6 +13,8 @@ import { describe } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
+  copropertyManagements,
+  memberships,
   user,
   visitorLog,
   walkieChannelMembers,
@@ -39,7 +41,14 @@ export const PROBES: Probe[] = [
     },
     mutate: sql`visitor_name = 'pwned'`,
     cleanup: async (tx) => {
-      await tx.execute(sql`delete from visitor_log where id like 'cross-v-%'`);
+      // visitor_log_guard refuses every DELETE (0124); disable it around the probe cleanup, the same
+      // pattern resetOperationsFixtures uses for its scoped deletes.
+      await tx.execute(sql`ALTER TABLE "visitor_log" DISABLE TRIGGER "visitor_log_guard"`);
+      try {
+        await tx.execute(sql`delete from visitor_log where id like 'cross-v-%'`);
+      } finally {
+        await tx.execute(sql`ALTER TABLE "visitor_log" ENABLE TRIGGER "visitor_log_guard"`);
+      }
     },
   },
   {
@@ -146,6 +155,8 @@ export const PROBES: Probe[] = [
   {
     table: "wifi_credential",
     // wifi_credential.user_id references "user" (ON DELETE RESTRICT), so each coproperty gets its own user row first.
+    // RF-166: it also FKs to memberships, so the probe user gets an ACTIVE link and a membership row,
+    // removed again by the cleanup below.
     parents: async (tx, co, scope) => {
       const userId = `cross-wifi-${randomUUID()}`;
       setParent(scope, "user", co, userId);
@@ -156,6 +167,16 @@ export const PROBES: Probe[] = [
         emailVerified: false,
         createdAt: new Date(),
         updatedAt: new Date(),
+      });
+      await tx
+        .insert(copropertyManagements)
+        .values({ managementCompanyId: DEV_MC, copropertyId: co, status: "ACTIVE" })
+        .onConflictDoNothing();
+      await tx.insert(memberships).values({
+        userId,
+        copropertyId: co,
+        managementCompanyId: DEV_MC,
+        roles: ["residente"],
       });
     },
     seedManagementCompany: () => DEV_MC,
@@ -174,7 +195,19 @@ export const PROBES: Probe[] = [
     cleanup: async (tx, co, scope) => {
       await tx.execute(sql`delete from wifi_credential where username like 'cross-%'`);
       const userId = findParent(scope, "user", co);
-      if (userId) await tx.execute(sql`delete from "user" where id = ${userId}`);
+      if (userId) {
+        await tx.execute(sql`delete from memberships where user_id = ${userId}`);
+        // No DELETE policy exists on coproperty_management; delete the probe link with RLS disabled (owner only).
+        await tx.execute(sql`ALTER TABLE "coproperty_management" DISABLE ROW LEVEL SECURITY`);
+        try {
+          await tx.execute(
+            sql`delete from coproperty_management where management_company_id = ${DEV_MC}::uuid and coproperty_id = ${co}::uuid`,
+          );
+        } finally {
+          await tx.execute(sql`ALTER TABLE "coproperty_management" ENABLE ROW LEVEL SECURITY`);
+        }
+        await tx.execute(sql`delete from "user" where id = ${userId}`);
+      }
     },
   },
   {

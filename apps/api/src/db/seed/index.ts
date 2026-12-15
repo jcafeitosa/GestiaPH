@@ -4,15 +4,18 @@
 // Rule: each module owns one file under modules/ and registers it in SEED_STEPS below. A PR that adds or changes a
 // module's tables or screens also updates that module's seed file (see AGENTS.md, "Seed de demonstração").
 import "./context.ts"; // guards first: a refused run never touches the database
-import { seedApprovalFixtures } from "../../modules/governance/store.ts";
+import { seedApprovalFixtures } from "../../modules/governance/fixture-store.ts";
+import { seedSignatureFixtures } from "../../modules/signatures/fixture-store.ts";
 import { seedOperationsFixtures } from "../../modules/operations/fixture-store.ts";
 import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 import { db } from "../client.ts";
 import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
 import { seedAgentOs } from "./modules/agent-os.ts";
 import { seedAi } from "./modules/ai.ts";
+import { seedAssembly } from "./modules/assembly.ts";
 import { seedAttendance } from "./modules/attendance.ts";
 import { seedCarteraPorteria } from "./modules/cartera-porteria.ts";
+import { seedCommunications } from "./modules/communications.ts";
 import { seedFiscal } from "./modules/fiscal.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
@@ -49,10 +52,11 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "visitor", run: ({ users }) => seedVisitor(users) },
 	{ name: "intranet", run: () => seedIntranet(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
-	{ name: "attendance", run: ({ users }) => seedAttendance(users.staffA) },
+	{ name: "attendance", run: ({ users }) => seedAttendance(users) },
 	{ name: "proveedores", run: ({ users }) => seedProveedores(users) },
 	{ name: "spatial", run: () => seedSpatial() },
 	{ name: "polls", run: () => seedPolls() },
+	{ name: "assembly", run: () => seedAssembly() },
 	{ name: "patrimonio", run: ({ users }) => seedPatrimonio(users) },
 	{ name: "seguros", run: ({ users }) => seedSeguros(users) },
 	{ name: "fiscal", run: () => seedFiscal() },
@@ -68,10 +72,14 @@ const SEED_STEPS: SeedStep[] = [
 	},
 	{ name: "parcel", run: () => seedParcel() },
 	{ name: "pqrs", run: () => seedPqrs() },
+	{ name: "communications", run: ({ users }) => seedCommunications(users) },
 	{
 		name: "governance",
 		run: () =>
-			db.transaction((tx) => seedApprovalFixtures(tx, DEV_COPROPERTY_A)),
+			db.transaction(async (tx) => {
+				await seedApprovalFixtures(tx, DEV_COPROPERTY_A);
+				await seedSignatureFixtures(tx, DEV_COPROPERTY_A);
+			}),
 	},
 ];
 

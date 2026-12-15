@@ -174,17 +174,17 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
     expect(await displayNameOf(coW)).toBe("committed");
   });
 
+  test("pool connections carry the server-side statement timeout (#288)", async () => {
+    const rows = await db.execute<{ statement_timeout: string }>(sql`show statement_timeout`);
+    expect(rows[0]?.statement_timeout).toBe("30s");
+  });
+
   test("concurrent requests on the pool never see another request's tenant", async () => {
-    const plan: Array<{ cookie: string; co: string }> = [
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-    ];
+    // More requests than pool connections (max 10): the extra ones wait for a slot instead of deadlocking,
+    // and a connection is never reused with another request's tenant settings.
+    const plan: Array<{ cookie: string; co: string }> = Array.from({ length: 16 }, (_, i) =>
+      i % 2 === 0 ? { cookie: cookieA, co: coA } : { cookie: cookieB, co: coB },
+    );
     const results = await Promise.all(plan.map((p) => observed(p.cookie, p.co)));
     results.forEach((seen, i) => {
       const expected = plan[i]?.co;
@@ -192,7 +192,7 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
       expect(seen.appCoproperty).toBe(expected ?? null);
       expect(seen.visible).toEqual([expected ?? ""]);
     });
-  });
+  }, 30_000);
 
   test("tenant settings and role do not survive the transaction on the pool", async () => {
     await observed(cookieA, coA);

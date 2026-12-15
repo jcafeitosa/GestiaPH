@@ -97,7 +97,7 @@ export function BidSubmitForm({
               inputMode="numeric"
               autoComplete="off"
               value={amount}
-              className="min-h-11 sm:min-h-9"
+              className="min-h-11 sm:min-h-10"
               onChange={(event) => {
                 setAmount(event.target.value);
                 setAmountError(undefined);
@@ -120,7 +120,7 @@ export function BidSubmitForm({
               {...control}
               autoComplete="off"
               value={documentRef}
-              className="min-h-11 sm:min-h-9"
+              className="min-h-11 sm:min-h-10"
               onChange={(event) => {
                 setDocumentRef(event.target.value);
                 setRefError(undefined);
@@ -132,8 +132,8 @@ export function BidSubmitForm({
         <div className="flex flex-col gap-2">
           <label
             className={cn(
-              "flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-border p-3 text-sm sm:min-h-9",
-              "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+              "flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-border p-3 text-sm sm:min-h-10",
+              "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring",
               terms && "border-primary bg-primary/5",
             )}
           >
@@ -167,7 +167,7 @@ export function BidSubmitForm({
 
       {!locked && (
         <SubmitButton
-          className="min-h-11 self-start sm:min-h-8"
+          className="min-h-11 self-start sm:min-h-10"
           pending={mutation.isPending}
           done={mutation.isSuccess}
           pendingLabel={t.submitPending}

@@ -23,7 +23,7 @@ Entra (escopo completo do módulo):
 - Convocatória enviada por M6 (evento `governance.assembly.convened.v1`), com plazo mínimo lido de `jurisdiction_rule`.
 - Registro de presença (copropietario, residente não votante, apoderado com poder M16).
 - Cálculo de quórum por coeficiente, com snapshot de versão de coeficiente vinda de M1.
-- Votação por item, uma vez por pessoa habilitada, com registro de `person_id` e coeficiente.
+- Votação por item, uma vez por unidade habilitada, com registro do `person_id` que exerceu o voto e do coeficiente.
 - Fechamento de item com resultado congelado; rascunho de acta enviado a M36 para firma (proposta).
 - Trilha de auditoria append-only (M34).
 
@@ -51,7 +51,7 @@ Não entra:
 
 ## 3. Atores, permissões e matriz de partes
 
-Papéis de `apps/api/src/auth/roles.ts:6-19` e RBAC de [personas-consejo-roles-rbac](../../product/personas-consejo-roles-rbac.md). Legenda: ✔ permitido; ✖ negado; ✔ própria unidade (copropietario vota só pela sua unidade e pessoa).
+Papéis de `apps/api/src/auth/roles.ts:6-19` e RBAC de [personas-consejo-roles-rbac](../../product/personas-consejo-roles-rbac.md). Legenda: ✔ permitido; ✖ negado; ✔ própria unidade (copropietario vota só pela sua unidade; o voto é da unidade, D-3).
 
 | Ação | presidente_consejo | consejero | secretario_consejo | tesorero_consejo | admin_ph | copropietario habilitado | residente | revisor_fiscal |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Papéis de `apps/api/src/auth/roles.ts:6-19` e RBAC de [personas-consejo-roles-r
 
 Regras:
 - `admin_ph` não substitui consejo em voto e não recebe voto por delegação (personas-consejo-roles-rbac l.37). Pode operar cadastro e presença, sem voto.
-- Quem vota é copropietario habilitado (product doc). A matriz de personas marca `R*` para consejo votar M10 (personas l.44). Conflito: D-3.
+- Quem vota é a unidade, exercida por copropietario habilitado ou apoderado com poder vigente em M16 (D-3, [DECIDIDO-CEO 2026-12-10, revogável]). Cargo de consejo não dá voto próprio: o consejero vota só pela própria unidade; `admin_ph` nunca vota. A matriz de personas `R*` (personas l.44) lê-se assim.
 - Apoderado vota só com poder vigente em M16 (Q-5).
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
@@ -103,7 +103,7 @@ US (usuário) e RN (regra) com fonte. Regra jurídica sem fonte verificada = `[P
   - RN-9: cada cálculo grava `assembly_quorum_check` (append-only). Só o último cálculo com `quorum_met=true` libera votação.
   - RN-10: quórum insuficiente → `suspended`. Regra de retomada: `[PENDENTE-ASESOR]` (Q-8).
 - **US-5** Como copropietario habilitado, voto em cada item. Fonte: product doc (tipos de voto).
-  - RN-11: um voto por `(assembly_item_id, person_id)` (constraint). Repetição = erro, não sobrescrita.
+  - RN-11: um voto por `(assembly_item_id, unit_id)` (constraint). O `person_id` é o ator que exerceu o voto da unidade, não a identidade do voto: dois copropietarios da mesma unidade não votam duas vezes. Repetição = erro, não sobrescrita (D-3).
   - RN-12: o voto grava `coefficient_version_id` e `coefficient` (snapshot). Mudança posterior de coeficiente não altera voto (AC-4).
   - RN-13: votação só em `voting`. Em `suspended` ou fora de estado, rejeita.
   - RN-14: coeficiente da versão usada: snapshot na convocatoria ou no voto. Conflito: D-2.
@@ -143,9 +143,10 @@ Proposta de engenharia. Tabelas planejadas, não existentes. Todas com `coproper
 | | power_ref | uuid | sim | não | — | — | referência M16 |
 | | identity_method | text | sim | sim | — | sim | `[PENDENTE-ASESOR]` (Q-3) |
 | | country_code | char(2) | não | não | — | sim | |
-| `vote` | id, assembly_item_id, coproperty_id | uuid | não | não | sim | — | unique (assembly_item_id, person_id) (RN-11); índice (assembly_id) |
+| `vote` | id, assembly_item_id, coproperty_id | uuid | não | não | sim | — | unique (assembly_item_id, unit_id) (RN-11, D-3); índice (assembly_id) |
 | | assembly_id | uuid | não | não | — | — | herda `country_code` de assembly |
-| | person_id | uuid | não | sim | — | — | |
+| | unit_id | uuid | não | não | — | — | unidade que vota (M1); identidade do voto |
+| | person_id | uuid | não | sim | — | — | ator que exerceu o voto da unidade (trilha, não unicidade) |
 | | choice | text enum | não | sim | — | — | `yes`, `no`, `abstain`, `blank`, `candidate_id` (conforme vote_type) |
 | | coefficient_version_id | uuid | não | não | — | — | referência M1 |
 | | coefficient | numeric(10,6) | não | não | — | — | snapshot (RN-12) |
@@ -182,6 +183,8 @@ Eventos de auditoria (M34) gravam `actor`, `action`, `entity`, `before`/`after` 
 Rotas planejadas. Não existem `/v1/assemblies*`. Hoje só há `/v1/governance/approvals` (fixture, `apps/api/src/app.ts:127-130`, `apps/api/src/modules/governance/handlers.ts:13`, `:29`). Formato de erro planejado conforme M8: `{ error: { code, message_es_co } }`. O handler atual usa `{ error, message }` (`handlers.ts:44-48`). Unificação: engenharia (sem D-n de produto).
 
 `Idempotency-Key`: não exigido. M10 não tem escrita financeira ou de pagamento. Unicidade de voto e de presença é garantida por constraint (RN-5, RN-11), não por chave de requisição.
+
+**Dono único do rascunho de acta (RF-121, reconciliação 2026-12-14):** tabela `acta_draft`, estados e rotas `POST /v1/assemblies/:id/acta-drafts` e `.../send-to-signature` são do **M10**. O M46 é só a tela de secretaria que lê e revisa (a rota `review` dele grava `review_status` na mesma tabela); o M57 (proposta) gera texto assistido em `minutes_drafts` próprio e, ao aprovar, materializa o `acta_draft` do M10 — nunca publica acta por conta própria.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
@@ -230,7 +233,9 @@ Outros RNF:
 ## 9. Estado real no repo
 
 Verificado (`grep` em `/tmp/wt-gates`):
-- Núcleo de domínio existe: `apps/api/src/modules/assembly/domain.ts` (teste em `domain.test.ts`). Contém máquina de estados (`check_quorum`, `open_voting`, `suspend`), quórum por coeficiente em micro-unidades (1e-6, `bigint`; `numeric(10,6)` guardado como string) e regras de voto ponderado por coeficiente.
+- Núcleo de domínio existe: `apps/api/src/modules/assembly/domain.ts` (teste em `domain.test.ts`). Contém máquina de estados (`check_quorum`, `open_voting`, `suspend`), quórum por coeficiente em micro-unidades (1e-6, `bigint`; `numeric(10,6)` guardado como string), regras de voto ponderado por coeficiente e `assertNoPriorVoteByUnit` (RF-123: dois copropietarios da mesma unidade não votam duas vezes).
+- Fatia M10-1 (2026-12-14, PR deste turno): tabelas `assembly`, `assembly_item` e `assembly_vote` em `schema.ts` + migration 0135, com RLS FORCE, policy `TO gestiaph_app` (regra C), PK/FK compostas por `coproperty_id`, grants mínimos (voto só SELECT/INSERT, guarda append-only) e `unique(assembly_item_id, unit_id)` (RN-11/D-3). Teste Postgres: `apps/api/src/modules/assembly/assembly-vote-db.test.ts` (segundo dono da mesma unidade recusado 23505; outra unidade aceita; RLS; append-only).
+- `assemblyExists` (`apps/api/src/livekit/assembly-access.ts`) já lê a tabela `assembly` sob RLS (antes retornava `false` fixo); sem linha, nenhum token de assembleia.
 - Maiorias e quórum, Ley 675 arts. 45-46 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: maioria ordinária = mais da metade dos coeficientes representados, com abstenções no denominador; maioria qualificada = 70% inclusive; nenhuma maioria acima de 70%, salvo extinção da propiedad horizontal. Quórum = mais da metade dos coeficientes. Segunda convocatória (art. 41) = qualquer número plural de proprietários; o código deixa o tratamento para a fatia M10-2.
 - M1 `coefficient_version` e `jurisdiction_rule` já existem no repo (`apps/api/src/db/schema.ts`). A linha "M1 coeficiente" de §2 estava desatualizada e foi corrigida.
 - Roles de consejo existem: `apps/api/src/auth/roles.ts:6-19`. `Role.PRESIDENTE_CONSEJO`, `CONSEJERO`, `TESORERO_CONSEJO`, `SECRETARIO_CONSEJO`, `ADMIN_PH`, `COPROPIETARIO`, `RESIDENTE`.
@@ -238,8 +243,8 @@ Verificado (`grep` em `/tmp/wt-gates`):
 - Contrato: `packages/contracts/src/governance.ts:3-13`. `quorum: double|triple|plenary` e `module_ref` com `M10`. Sem coeficiente, sem pessoa.
 - Rotas existentes: `GET /v1/governance/approvals`, `POST /v1/governance/approvals/:id/vote` (`apps/api/src/app.ts:127-130`). Não há `/v1/assemblies*`.
 - Shell do consejo: `apps/web/src/features/consejo/pages/ConsejoPage.tsx` (rota `/consejo`; aba "Asambleas" é planejada no RBAC, não verificada como funcional).
-- Schema: `apps/api/src/db/schema.ts`, `:29-37`, `:50` (management_companies, coproperties, memberships). Sem tabela de assembleia. RLS: `apps/api/db/migrations/0001_tenant_rls.sql:1-8`.
-- Sem teste de rota de assembleia, sem `outbox`, sem `Idempotency-Key`, sem `country_code` no código (grep). `jurisdiction_rule` existe (ver topo de §9). Estado: `spec-only`.
+- Schema: `apps/api/src/db/schema.ts` (management_companies, coproperties, memberships) + `assembly`, `assembly_item`, `assembly_vote` (fatia M10-1). RLS: migration 0135 e `apps/api/db/migrations/0001_tenant_rls.sql:1-8`.
+- Sem rota de assembleia (`/v1/assemblies*`), sem `outbox`, sem `Idempotency-Key`, sem `country_code` nas tabelas da fatia. `jurisdiction_rule` existe (ver topo de §9). Estado: `dominio` + persistência parcial, sem rota.
 
 ## 10. Testes
 
@@ -249,7 +254,7 @@ Planejados. Nenhum existe. Mapeados a US/RN.
 | --- | --- | --- | --- |
 | T-1 | unidade | convocatoria recusada se `scheduled_at` < plazo mínimo lido de `jurisdiction_rule` (fixture com valor marcado) | US-2, RN-3 |
 | T-2 | unidade | quórum: presentes com coeficiente somado correto; `quorum_met` false → `suspended` | US-4, RN-8, RN-10 |
-| T-3 | unidade | voto duplicado mesma `(item, person)` → 409, sem sobrescrita | US-5, RN-11 |
+| T-3 | unidade | voto duplicado mesma `(item, unit)` → 409/23505, sem sobrescrita (implementado no teste Postgres do M10-1) | US-5, RN-11, D-3 |
 | T-4 | unidade | mudança de `coefficient_value` após voto não altera `vote.coefficient` | US-5, RN-12 (AC-4) |
 | T-5 | integração | voto em `suspended` → 409 `assembly_not_voting` | US-5, RN-13 |
 | T-6 | integração | acta com `quorum_met=false` → 422 `quorum_not_met` | US-7, RN-17 (AC-5) |
@@ -288,7 +293,7 @@ Decisões (D-n). Nenhuma escolha silenciosa.
 | --- | --- | --- | --- | --- |
 | D-1 | G-LEGAL-ASM: `en progreso` vs `abierto` | critico l.29, l.132 vs l.84, l.111, l.331; cluster-juridico l.24, l.36 | resolvido: `abierto` (D-O3 §3, sem dossiê datado → mais restritivo) | CEO (ratificar) |
 | D-2 | Snapshot de coeficiente: na convocatoria (M1 RN-8) ou no voto (M10 RN-12) | M1 RN-8; M10 AC-4 | pendente CEO + asesor | CEO / Legal |
-| D-3 | Quem vota: copropietario habilitado (product) vs consejo `R*` (personas l.44) | modulo-asambleas; personas l.44 | pendente CEO; recomendação CPO: voto por unidade ([R-1](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) | CEO |
+| D-3 | Quem vota: copropietario habilitado (product) vs consejo `R*` (personas l.44) | modulo-asambleas; personas l.44 | [DECIDIDO-CEO 2026-12-10, revogável]: voto é da unidade — copropietario habilitado ou apoderado com poder M16; cargo de consejo vota só pela própria unidade; `admin_ph` nunca vota. Constraint: `unique(assembly_item_id, unit_id)`, não `(item, person_id)` ([R-1](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) | CEO |
 | D-4 | Vigência dos Decretos 398/579 sem ano confirmado; prazo de retenção de voto e acta | cluster-juridico l.229; debate-legal R3; M34 | pendente asesor | Legal ext. |
 | D-5 | Publicação de voto individual ou PII em acta (integracion-firma l.34) | integracion-firma l.34; risco 5 | pendente CEO + asesor | CEO / Legal |
 | D-6 | Prazo "48 h configurables" de revisão do consejo: natureza e valor | integracion-firma l.31 | pendente asesor | Legal ext. |
@@ -356,7 +361,7 @@ Máximo 5.
 - [ ] US-2/RN-3/RN-4/T-1: convocatória antes do plazo mínimo de `jurisdiction_rule` é recusada; envio via M6 emite `governance.assembly.convened.v1` (WhatsApp só Baileys não oficial D6 via M74, nunca oficial).
 - [ ] US-3/RN-5: uma presença por `(assembly_id, unit_id)`; duplicada é recusada sem sobrescrever a primeira.
 - [ ] US-4/RN-8/RN-9/RN-10/T-2: quórum soma coeficientes das unidades presentes, grava `assembly_quorum_check` append-only e só `quorum_met=true` libera votação; insuficiente → `suspended`.
-- [ ] US-5/RN-11/RN-12/RN-13/T-3,T-4,T-5: um voto por `(item, person)` (repetição 409), voto fora de `voting` recusado e snapshot de coeficiente imune a mudança posterior em M1; evento de voto sem `choice` (T-8).
+- [ ] US-5/RN-11/RN-12/RN-13/T-3,T-4,T-5: um voto por `(item, unit)` (D-3; repetição 409/23505), voto fora de `voting` recusado e snapshot de coeficiente imune a mudança posterior em M1; evento de voto sem `choice` (T-8). Constraint e teste Postgres feitos; rota pendente.
 - [ ] US-6/RN-15/RN-16: resultado congelado por item após fecho; nenhuma decisão de estatuto é derivada de encuesta M17.
 - [ ] US-7/RN-17/RN-19/T-6,T-10: acta só gera com quórum e itens fechados (senão 422 `quorum_not_met`), com disclaimer aprovado; envio à firma M36 duplicado → 409 `already_sent`.
 - [ ] Seed demo es-CO: assembleia ordinaria híbrida de conjunto fictício em Cali com pauta (presupuesto, cuota extraordinaria), presenças por coeficiente somando quórum, um apoderado com poder M16 e acta em rascunho; contestação via SAC (D21) e docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.

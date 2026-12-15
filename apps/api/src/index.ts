@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { assertServerEnv, env } from "./env.ts";
 import { createApp } from "./app.ts";
 import { assertVendorSealKeyring } from "./modules/procurement/vendor-bid-seal-keys.ts";
+import { assertOpeningGate } from "./modules/procurement/opening-gate.ts";
 import { closePool, db } from "./db/client.ts";
 import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
@@ -15,6 +16,8 @@ installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDr
 
 // The HTTP server needs its production variables; migrate, seed and drizzle-kit do not (see env.ts).
 assertServerEnv();
+// M43 (condition B): production does not enable real bid opening without the daily integrity job host.
+assertOpeningGate();
 // M43 sealed bids: the master keys must match the key-check registry before the server accepts requests (CISO M3 §2).
 await assertVendorSealKeyring();
 

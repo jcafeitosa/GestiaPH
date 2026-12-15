@@ -8,7 +8,7 @@
  * contador are pending. Provider mapping (Wompi) lives in ../adapters.
  */
 
-export type Cents = bigint;
+export type MinorUnits = bigint;
 
 export const CARTERA_STATUS = {
   AL_DIA: "al_dia",
@@ -67,9 +67,9 @@ export interface OpenCharge {
   dueDate: string;
   kind: "ordinaria" | "extraordinaria";
   /** Capital still owed, > 0. */
-  outstanding: Cents;
+  outstanding: MinorUnits;
   /** Late interest accrued and unpaid, >= 0 (0n is valid). Paid before capital. */
-  accruedInterest: Cents;
+  accruedInterest: MinorUnits;
   /**
    * Fund that receives the money: operating, reserve or extraordinary. Non-empty.
    * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] CFO decision: funds stay
@@ -83,17 +83,17 @@ export interface ChargeAllocation {
   /** Fund of the charge that received the money. */
   fundKind: string;
   /** Part of the allocation that paid accrued late interest. */
-  interestAmount: Cents;
+  interestAmount: MinorUnits;
   /** Part of the allocation that paid capital. */
-  capitalAmount: Cents;
+  capitalAmount: MinorUnits;
   /** interestAmount + capitalAmount. */
-  amount: Cents;
+  amount: MinorUnits;
 }
 
 export interface AllocationResult {
   allocations: ChargeAllocation[];
   /** Part of the payment that no open charge absorbed (credit to the unit). */
-  unapplied: Cents;
+  unapplied: MinorUnits;
 }
 
 export class CarteraRuleError extends Error {
@@ -158,7 +158,7 @@ const DAY_COUNT_BASIS = 365n;
 
 export interface LateInterestInput {
   /** Capital still owed, minor units, >= 0. */
-  capitalOutstanding: Cents;
+  capitalOutstanding: MinorUnits;
   /** Whole days past due, integer >= 0. */
   daysLate: number;
   /**
@@ -177,7 +177,7 @@ export interface LateInterestInput {
  * 365-day count are a provisional convention, not verified against the law.
  * The function applies no cap and no 90-day stop: interest keeps accruing.
  */
-export function lateInterest(input: LateInterestInput): Cents {
+export function lateInterest(input: LateInterestInput): MinorUnits {
   const { capitalOutstanding, daysLate, annualRateBps } = input;
   assertBigint(capitalOutstanding, "capitalOutstanding");
   assertBigint(annualRateBps, "annualRateBps");
@@ -193,24 +193,23 @@ export function lateInterest(input: LateInterestInput): Cents {
 }
 
 /**
- * Allocation order (D-1 default, [DECIDIDO-CEO 2026-12-10, revogável]):
- * oldest due date first (antigüedad). On the same due date, ordinaria goes
- * before extraordinaria, then charge id for determinism.
+ * Statement/aging order: oldest due date first, then ordinaria before
+ * extraordinaria, then charge id for determinism. Display only.
  *
- * Issue #402: this antigüedad order is the registered default. The competing
- * mora -> vigente -> extraordinaria order (modulo-pagos-residente) is NOT
- * implemented here; where the two orders differ (an older extraordinaria vs a
- * newer ordinaria), antigüedad wins. Final sign-off with the contador
- * (PA-102) and syncing the M8 spec D-1 row remain pending.
+ * It is NOT the payment allocation order. M8 D-1 (#402) is decided
+ * provisionally [DECIDIDO-CEO 2026-12-11, revogável]: the payment goes only to
+ * the charge explicitly indicated by charge_id, with no automatic antiquity
+ * or priority imputation. The legal/accounting order between charges is still
+ * pending with the contador (PA-102).
  */
-function compareCharges(a: OpenCharge, b: OpenCharge): number {
+export function compareChargesByDueDate(a: OpenCharge, b: OpenCharge): number {
   const byDue = parseIsoDate(a.dueDate) - parseIsoDate(b.dueDate);
   if (byDue !== 0) return byDue;
   if (a.kind !== b.kind) return a.kind === "ordinaria" ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function minBigint(a: Cents, b: Cents): Cents {
+function minBigint(a: MinorUnits, b: MinorUnits): MinorUnits {
   return a < b ? a : b;
 }
 
@@ -218,13 +217,20 @@ function minBigint(a: Cents, b: Cents): Cents {
  * Applies one approved payment to open charges. Pure: the caller persists
  * the allocations as LedgerAllocation rows in the same transaction.
  *
- * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Within each charge, in
- * antigüedad order, accrued late interest is paid before capital. Source note:
- * Código Civil art. 1653 (text not verified). Each allocation carries the
- * fundKind of its charge so funds stay separated.
+ * The charges are paid in the order the caller passed them: that order is the
+ * explicit selection of the actor (M8 D-1, [DECIDIDO-CEO 2026-12-11,
+ * revogável]), never an automatic antiquity or priority order. A caller that
+ * wants the oldest first sorts with compareChargesByDueDate and records that
+ * choice. The legal/accounting order between charges remains pending with the
+ * contador (PA-102).
+ *
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Within each charge,
+ * accrued late interest is paid before capital. Source note: Código Civil
+ * art. 1653 (text not verified). Each allocation carries the fundKind of its
+ * charge so funds stay separated.
  */
 export function allocatePayment(
-  amount: Cents,
+  amount: MinorUnits,
   charges: readonly OpenCharge[],
 ): AllocationResult {
   assertBigint(amount, "payment amount");
@@ -250,10 +256,9 @@ export function allocatePayment(
     parseIsoDate(charge.dueDate);
   }
 
-  const ordered = [...charges].sort(compareCharges);
   let remaining = amount;
   const allocations: ChargeAllocation[] = [];
-  for (const charge of ordered) {
+  for (const charge of charges) {
     if (remaining === 0n) break;
     const interestAmount = minBigint(remaining, charge.accruedInterest);
     remaining -= interestAmount;
@@ -285,11 +290,11 @@ export function canApplySettledPayment(input: {
 
 export interface ReversalInput {
   /** Amount originally applied to the charge, > 0. */
-  originalAmount: Cents;
+  originalAmount: MinorUnits;
   /** Sum of reversals already recorded against this application. */
-  alreadyReversed: Cents;
+  alreadyReversed: MinorUnits;
   /** Amount requested now, > 0. */
-  requested: Cents;
+  requested: MinorUnits;
   reason: string;
   actorUserId: string;
 }
@@ -298,7 +303,7 @@ export interface ReversalInput {
  * RN-3 and the reversal model: a reversal needs a reason and an actor, and it
  * can never exceed what is still reversible. Returns the normalized reason.
  */
-export function planReversal(input: ReversalInput): { reason: string; amount: Cents } {
+export function planReversal(input: ReversalInput): { reason: string; amount: MinorUnits } {
   assertBigint(input.originalAmount, "originalAmount");
   assertBigint(input.alreadyReversed, "alreadyReversed");
   assertBigint(input.requested, "requested");

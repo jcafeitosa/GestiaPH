@@ -656,8 +656,169 @@
     {
       "idx": 126,
       "version": "7",
-      "when": 1797279419770,
-      "tag": "0126_0126_schema_sync",
+      "when": 1798006400000,
+      "tag": "0126_m6_communications_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798006500000,
+      "tag": "0127_m39_attendance_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798006600000,
+      "tag": "0128_fiscal_queue_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1798006700000,
+      "tag": "0129_m6_approver_edge_announce_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798006800000,
+      "tag": "0130_m7_blackouts_motivo",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798006900000,
+      "tag": "0131_m36_approval_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798007000000,
+      "tag": "0132_coproperty_fk_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798007100000,
+      "tag": "0133_platform_outbox_relay",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798007200000,
+      "tag": "0134_platform_onboarding_acceptance_sac_break_glass",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798007300000,
+      "tag": "0135_dinheiro_convencao_e_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798007400000,
+      "tag": "0136_m36_sign_envelope",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798007500000,
+      "tag": "0137_tenant_scope_session_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798007600000,
+      "tag": "0138_m10_vote_identity_m60_credit_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798007700000,
+      "tag": "0139_m36_m53_approval_module_ref",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798007800000,
+      "tag": "0140_m60_fe_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798007900000,
+      "tag": "0141_m11_work_order_blackout",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1798008000000,
+      "tag": "0142_onb1_won_lead_backfill_name_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1798008010000,
+      "tag": "0143_m7_reservation_motivo_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798008110000,
+      "tag": "0144_rf161_167_security_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1798008410000,
+      "tag": "0145_rf175_relay_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1798008710000,
+      "tag": "0146_rf179_edge_cert_scope_media_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1798008810000,
+      "tag": "0147_rf129_ledger_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1798009010000,
+      "tag": "0148_rf114_115_117_account_block_batch_invite",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1798009110000,
+      "tag": "0149_rf135_136_137_onboarding_terminal_steps",
       "breakpoints": true
     }
   ]

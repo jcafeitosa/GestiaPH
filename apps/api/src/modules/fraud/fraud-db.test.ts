@@ -81,7 +81,7 @@ function cleanBody(
 		subject_type: "payment_intent",
 		subject_id: randomUUID(),
 		payee_id: null,
-		amount_cop: 100_000,
+		amount_minor: 100_000,
 		payee_account_registered: true,
 		device_known: true,
 		ip_known: true,
@@ -110,7 +110,7 @@ function fakeCouncil() {
 	const votes = new Map<string, CouncilVoteRecord>();
 	const opened: CouncilOpenInput[] = [];
 	const port: CouncilApprovalPort = {
-		async openVote(input) {
+		async openVote(_tx, input) {
 			opened.push(input);
 			const approvalId = `apr-${randomUUID()}`;
 			votes.set(approvalId, {
@@ -122,7 +122,7 @@ function fakeCouncil() {
 			});
 			return { approvalId };
 		},
-		async readVote(approvalId, copropertyId) {
+		async readVote(_tx, approvalId, copropertyId) {
 			const vote = votes.get(approvalId);
 			return vote && vote.copropertyId === copropertyId ? vote : null;
 		},
@@ -354,14 +354,14 @@ describe.skipIf(!DB_TESTS)("M53 core against Postgres", () => {
 		for (let i = 0; i < 5; i += 1) {
 			const r = await assessAct(
 				actor,
-				cleanBody({ act_type: "billing.charge_waived", amount_cop: 1000 }),
+				cleanBody({ act_type: "billing.charge_waived", amount_minor: 1000 }),
 				`k-${randomUUID()}`,
 			);
 			expect(r.assessment.finalDecision).toBe("allow");
 		}
 		const sixth = await assessAct(
 			actor,
-			cleanBody({ act_type: "billing.charge_waived", amount_cop: 1000 }),
+			cleanBody({ act_type: "billing.charge_waived", amount_minor: 1000 }),
 			`k-${randomUUID()}`,
 		);
 		expect(sixth.rules.find((r) => r.code === "FR-06")?.outcome).toBe("hold");
@@ -461,9 +461,9 @@ describe.skipIf(!DB_TESTS)("M53 core against Postgres", () => {
 	test("idempotency: the same key with a different body is a conflict", async () => {
 		const ctx = tctx(CO_A, ["accountant"]);
 		const key = `k-${randomUUID()}`;
-		await assessAct(ctx, cleanBody({ amount_cop: 100 }), key);
+		await assessAct(ctx, cleanBody({ amount_minor: 100 }), key);
 		await expect(
-			assessAct(ctx, cleanBody({ amount_cop: 200 }), key),
+			assessAct(ctx, cleanBody({ amount_minor: 200 }), key),
 		).rejects.toBeInstanceOf(FraudIdempotencyConflictError);
 	});
 

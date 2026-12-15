@@ -212,7 +212,10 @@ record_usage() {
 # para sempre. `timeout` no Linux/nuvem, `gtimeout` no Mac (coreutils). Sem nenhum dos
 # dois (macOS sem GNU coreutils não tem `timeout`), o teto é imposto por um wrapper
 # python3 — já exigido pelo roteador — que mata o grupo do comando ao vencer o prazo
-# (SIGTERM, SIGKILL após 5 s), com a mesma semântica do GNU timeout. O stdin do comando
+# (SIGTERM, SIGKILL após 5 s) e encaminha ao grupo sinais recebidos (SIGTERM/SIGINT/
+# SIGHUP), com a mesma semântica do GNU timeout: sinal encaminhado sem efeito por
+# 5 s (ou um segundo sinal) vira SIGKILL no grupo, e neto que ignora o sinal mas
+# sobrevive ao líder também é morto — nenhuma lane segue órfã no grupo. O stdin do comando
 # é herdado intacto (o wrapper não lê stdin), então o heredoc do `python3 -` do NIM e os
 # redirecionamentos de prompt das lanes funcionam igual com ou sem o binário externo.
 with_lane_timeout() {
@@ -224,30 +227,82 @@ with_lane_timeout() {
     return $?
   fi
   python3 -c '
-import os, signal, subprocess, sys
+import os, signal, subprocess, sys, time
 secs = float(sys.argv[1])
+# Como o GNU timeout: sinal recebido pelo wrapper é encaminhado ao grupo da lane.
+# Sem isto, SIGTERM/SIGINT ao grupo do roteador mataria só o wrapper e a lane
+# (sessão própria) seguiria órfã até o fim, consumindo cota fora do roteador.
+p = None
+signaled = 0
+grace_deadline = None
+def _kill_group(sig):
+    if p is None:
+        return
+    try:
+        os.killpg(p.pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+def _group_alive():
+    if p is None:
+        return False
+    try:
+        os.killpg(p.pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+def _forward(sig, frame):
+    # 1º sinal: encaminha e abre a graça do --kill-after (5 s). Um 2º sinal
+    # encurta a graça: quem mandou sinal duas vezes quer o grupo morto já.
+    global signaled, grace_deadline
+    signaled = sig
+    grace_deadline = time.monotonic() + (5 if grace_deadline is None else 0)
+    _kill_group(sig)
+# Handlers registrados ANTES do spawn: sinal na janela do Popen não pode matar
+# o wrapper deixando a lane (sessão própria) sem ninguém para encaminhá-lo.
+for _sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    try:
+        signal.signal(_sig, _forward)
+    except (OSError, ValueError):
+        pass
 try:
     p = subprocess.Popen(sys.argv[2:], start_new_session=True)
 except OSError:
     sys.exit(127)
-try:
-    sys.exit(p.wait(timeout=secs))
-except subprocess.TimeoutExpired:
-    pass
-try:
-    os.killpg(p.pid, signal.SIGTERM)
-except (ProcessLookupError, PermissionError):
-    pass
+if signaled:
+    _kill_group(signaled)
+deadline = time.monotonic() + secs
+while True:
+    rc = p.poll()
+    if rc is not None:
+        if signaled:
+            # Líder morto pelo sinal, mas neto que ignora o sinal sobrevive no
+            # grupo: SIGKILL nos sobreviventes antes de sair, sem órfãos.
+            if _group_alive():
+                _kill_group(signal.SIGKILL)
+            sys.exit(128 + signaled)
+        sys.exit(rc if rc >= 0 else 128 - rc)
+    now = time.monotonic()
+    if signaled and grace_deadline is not None and now >= grace_deadline:
+        # Lane ignora o sinal encaminhado: esgotada a graça, mata o grupo todo.
+        _kill_group(signal.SIGKILL)
+        p.wait()
+        sys.exit(128 + signaled)
+    if now >= deadline:
+        break
+    time.sleep(0.02)
+# Prazo venceu sem sinal: SIGTERM ao grupo, SIGKILL após 5 s (como --kill-after).
+_kill_group(signal.SIGTERM)
 try:
     p.wait(timeout=5)
+    if _group_alive():
+        _kill_group(signal.SIGKILL)
+    sys.exit(128 + signaled if signaled else 124)
 except subprocess.TimeoutExpired:
-    try:
-        os.killpg(p.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
+    _kill_group(signal.SIGKILL)
     p.wait()
     sys.exit(137)
-sys.exit(124)
 ' "$secs" "$@"
 }
 

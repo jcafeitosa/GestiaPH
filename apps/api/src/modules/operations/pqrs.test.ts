@@ -17,7 +17,7 @@ import {
 } from "../../tenant/dev-store.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { listPqrs } from "./store.ts";
-import { fixtureSequenceCounts, resetOperationsFixtures } from "./fixture-store.ts";
+import { fixturePqrsRadicadoBase, resetOperationsFixtures } from "./fixture-store.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -122,7 +122,7 @@ describe.skipIf(!DB_TESTS)("M5 list: GET /v1/pqrs", () => {
 
 describe.skipIf(!DB_TESTS)("M5 radicado number: sequential per coproperty (RN-10, T-10)", () => {
   test("the fixture cases are #1..#N and each new case of the coproperty takes the next number", async () => {
-    const fixtures = fixtureSequenceCounts().pqrs_id_seq;
+    const fixtures = fixturePqrsRadicadoBase();
     const first = await radicar("Primera solicitud de prueba", "PQRS-PET");
     const second = await radicar("Segunda solicitud de prueba", "PQRS-SUG");
     expect(first.radicado_number).toBe(fixtures + 1);
@@ -146,7 +146,7 @@ describe.skipIf(!DB_TESTS)("M5 radicado number: sequential per coproperty (RN-10
       Array.from({ length: 8 }, (_, i) => radicar(`Solicitud concurrente ${i}`, "PQRS-PET")),
     );
     const numbers = created.map((p) => p.radicado_number).sort((a, b) => a - b);
-    const first = fixtureSequenceCounts().pqrs_id_seq + 1;
+    const first = fixturePqrsRadicadoBase() + 1;
     expect(numbers).toEqual(Array.from({ length: 8 }, (_, i) => first + i));
   });
 });

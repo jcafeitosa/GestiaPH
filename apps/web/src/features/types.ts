@@ -8,6 +8,7 @@ export type Role =
   | "platform_finance"
   | "platform_compliance"
   | "platform_sales"
+  | "support_break_glass"
   | "director"
   | "admin_ph"
   | "accountant"
@@ -48,4 +49,9 @@ export type FeatureRoute = {
   /** "split" renders the page inside AuthSplitLayout instead of AuthLayout. */
   layout?: "split";
   nav?: FeatureNav;
+  /**
+   * Roles that may open the page, for pages with no nav entry (deep links such as the
+   * intercomunicador). Mirrors the server grant: the shell gate is UX only, the API enforces.
+   */
+  roles?: readonly Role[];
 };

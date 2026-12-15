@@ -14,6 +14,7 @@ import {
   pqrs,
   pqrsEvent,
   reservation,
+  reservationBlackout,
   sacCategory,
   sacSlaPolicy,
   sacTicket,
@@ -34,11 +35,13 @@ import {
   DEV_COPROPERTY_B,
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
+  DEV_USER_ETA,
   DEV_USER_IOTA,
   DEV_USER_THETA,
 } from "../../tenant/dev-store.ts";
 import {
   assertOwnerHelperAllowed,
+  ensureDevMemberships,
   ownerInsertCoproperties,
   ownerInsertManagementCompanies,
   ownerLinkActive,
@@ -46,12 +49,23 @@ import {
 } from "../../tenant/owner-write.ts";
 import { enterOwnerTenantScope, type DbTx } from "../../tenant/rls.ts";
 
-/** The seeded slot of res-001: 7 days after load, 18:00 UTC. */
-const SEED_RESERVATION_START = (() => {
-  const d = new Date();
-  d.setUTCHours(18, 0, 0, 0);
-  return new Date(d.getTime() + 7 * 86_400_000);
-})();
+/** Bogotá is UTC-5 with no DST, so a fixed offset gives its wall clock from an instant. */
+const BOGOTA_OFFSET_MS = 5 * 3_600_000;
+
+/**
+ * The seeded slot of res-001: 18:00 Bogotá on the Bogotá day 7 days after `nowMs` (RF-099, #371).
+ * Pure function of the injected instant: every process computing it on the same Bogotá day derives
+ * the same slot, and it is always ~7 days in the future. The old load-time constant set 18:00 UTC
+ * *today* + 7 days, which was in the past whenever the module loaded after 18:00 UTC.
+ */
+export function seedReservationSlot(nowMs = Date.now()): { startsAt: Date; endsAt: Date } {
+  const bogota = new Date(nowMs - BOGOTA_OFFSET_MS);
+  const slotBogota = new Date(
+    Date.UTC(bogota.getUTCFullYear(), bogota.getUTCMonth(), bogota.getUTCDate() + 7, 18, 0, 0, 0),
+  );
+  const startsAt = new Date(slotBogota.getTime() + BOGOTA_OFFSET_MS);
+  return { startsAt, endsAt: new Date(startsAt.getTime() + 4 * 3_600_000) };
+}
 
 /** Fixed unit ids of the dev coproperty A (units table). */
 export const SEED_UNITS = {
@@ -60,9 +74,6 @@ export const SEED_UNITS = {
   "2001": "c0000000-0000-4000-8000-000000002001",
   "2002": "c0000000-0000-4000-8000-000000002002",
 } as const;
-
-/** Bogotá is UTC-5 with no DST, so a fixed offset gives its wall clock from an instant. */
-const BOGOTA_OFFSET_MS = 5 * 3_600_000;
 
 /** A Bogotá calendar slot, minute-aligned to the current minute past the hour. */
 function fixtureSlot(offsetDays: number, hour: number, now: number): Date {
@@ -189,21 +200,59 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     copropertyId,
     areaId: row.areaId,
     unitId: row.id === "res-001" ? SEED_UNITS["1204"] : SEED_UNITS["1501"],
-    startsAt: row.id === "res-001" ? SEED_RESERVATION_START : fixtureSlot(row.offsetDays, 18, now),
-    endsAt: row.id === "res-001" ? new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) : fixtureSlot(row.offsetDays, 22, now),
+    startsAt: row.id === "res-001" ? seedReservationSlot(now).startsAt : fixtureSlot(row.offsetDays, 18, now),
+    endsAt: row.id === "res-001" ? seedReservationSlot(now).endsAt : fixtureSlot(row.offsetDays, 22, now),
     guestCount: row.guestCount,
     status: row.status,
   }));
   await tx.insert(reservation).values(reservations).onConflictDoNothing();
 
-  const tasks = [
-    { id: "task-001", copropertyId, title: "Revisar filtración garaje N2", status: "in_progress", priority: "high", sourceType: "pqrs", sourceId: "pqrs-003", dueAt: fixtureSlot(2, 23, now) },
+  // M7 RN-7 demo blackout (spec §5/§9 checklist): one maintenance window on the gym, away from the
+  // areas the reservation tests book. Fixed id keeps the seed idempotent.
+  await tx
+    .insert(reservationBlackout)
+    .values({
+      id: "d0000000-0000-4000-8000-000000000001",
+      copropertyId,
+      countryCode: "CO",
+      areaId: "area-gym",
+      startsAt: fixtureSlot(20, 8, now),
+      endsAt: fixtureSlot(20, 11, now),
+      reason: "Mantenimiento de equipos",
+      source: "admin",
+      createdByUserId: DEV_USER_ALPHA,
+    })
+    .onConflictDoNothing();
+
+  // #867: the area window triple is atomic (migration 0141). task-001 is open with a window, so
+  // it carries the work_order blackout seeded below; task-004 is done and keeps its past window
+  // as history, with no blackout. The others block no reservation.
+  const tasks: Array<typeof workTask.$inferInsert> = [
+    { id: "task-001", copropertyId, title: "Revisar filtración garaje N2", status: "in_progress", priority: "high", sourceType: "pqrs", sourceId: "pqrs-003", dueAt: fixtureSlot(2, 23, now), areaId: "area-gym", startsAt: fixtureSlot(21, 8, now), endsAt: fixtureSlot(21, 12, now) },
     { id: "task-002", copropertyId, title: "Ronda nocturna torre B", status: "todo", priority: "routine", sourceType: "manual", sourceId: null, dueAt: null },
     { id: "task-003", copropertyId, title: "Mantenimiento preventivo ascensor A", status: "in_review", priority: "routine", sourceType: "preventive_plan", sourceId: null, dueAt: fixtureSlot(6, 23, now) },
-    { id: "task-004", copropertyId, title: "Reponer bombillos parque de juegos", status: "done", priority: "routine", sourceType: "manual", sourceId: null, dueAt: fixtureSlot(-3, 23, now) },
+    { id: "task-004", copropertyId, title: "Reponer bombillos parque de juegos", status: "done", priority: "routine", sourceType: "manual", sourceId: null, dueAt: fixtureSlot(-3, 23, now), areaId: "area-juegos", startsAt: fixtureSlot(-4, 9, now), endsAt: fixtureSlot(-4, 11, now) },
     { id: "task-005", copropertyId, title: "Fuga de agua en cuarto de basuras", status: "blocked", priority: "emergency", sourceType: "pqrs", sourceId: "pqrs-004", dueAt: fixtureSlot(-1, 23, now) },
   ];
   await tx.insert(workTask).values(tasks).onConflictDoNothing();
+
+  // #867 demo: the open task-001 window as its reservation_blackout row (source='work_order'),
+  // the same row syncWorkOrderBlackout writes in production. Fixed id keeps the seed idempotent.
+  await tx
+    .insert(reservationBlackout)
+    .values({
+      id: "d0000000-0000-4000-8000-000000000002",
+      copropertyId,
+      countryCode: "CO",
+      areaId: "area-gym",
+      startsAt: fixtureSlot(21, 8, now),
+      endsAt: fixtureSlot(21, 12, now),
+      reason: "Orden de trabajo vigente",
+      source: "work_order",
+      workTaskId: "task-001",
+      createdByUserId: DEV_USER_ALPHA,
+    })
+    .onConflictDoNothing();
 
   const existingEvents = await tx
     .select({ seq: workTaskEvent.seq })
@@ -297,18 +346,18 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   await tx.insert(parcel).values(parcels).onConflictDoNothing();
 }
 
-/** Table fixture ids generated from a sequence, mapped to the number of fixture rows. */
-export function fixtureSequenceCounts(): Record<"pqrs_id_seq" | "reservation_id_seq" | "security_incident_id_seq", number> {
-  return {
-    pqrs_id_seq: PQRS_FIXTURES.length,
-    reservation_id_seq: RESERVATION_FIXTURES.length,
-    security_incident_id_seq: INCIDENT_FIXTURES.length,
-  };
+/**
+ * Highest radicado_number among the PQRS fixtures (rows are numbered 1..N in order). The pqrs suite resets
+ * fixtures before each test, so the next radicado in coproperty A is this base + 1. Migration 0144 (RF-167)
+ * dropped the global id sequences this reset used to setval; radicado assignment never depended on them.
+ */
+export function fixturePqrsRadicadoBase(): number {
+  return PQRS_FIXTURES.length;
 }
 
 /** The fixture booking slot, so tests need not hard-code a calendar date. */
 export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt: Date; endsAt: Date } {
-  if (id === "res-001") return { startsAt: SEED_RESERVATION_START, endsAt: new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) };
+  if (id === "res-001") return seedReservationSlot(now);
   const row = RESERVATION_FIXTURES.find((fixture) => fixture.id === id);
   if (!row) throw new Error(`unknown reservation fixture: ${id}`);
   return { startsAt: fixtureSlot(row.offsetDays, 18, now), endsAt: fixtureSlot(row.offsetDays, 22, now) };
@@ -331,10 +380,9 @@ async function clearSacTicketsOf(tx: DbTx, copropertyId: string): Promise<void> 
   await tx.delete(sacCategory).where(eq(sacCategory.copropertyId, copropertyId));
 }
 
-/** Dev/test only: reset operations fixtures and generated-id sequences. */
+/** Dev/test only: reset operations fixtures. Generated ids are random since migration 0144 (RF-167), so no sequence reset remains. */
 export async function resetOperationsFixtures(): Promise<void> {
   assertOwnerHelperAllowed();
-  const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     // work_task_event is append-only (migration 0105): its trigger refuses row DELETE for every role, so the history is
@@ -361,7 +409,9 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     // sac_ticket and sac_ticket_event are cleared by clearSacTicketsOf (below), so only the plain tables remain.
     await tx.delete(parcelEvent).where(eq(parcelEvent.copropertyId, DEV_COPROPERTY_A));
-    for (const table of [reservation, commonArea, workTask, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
+    // workTask goes before commonArea (#867): work_task_area_fk is ON DELETE RESTRICT, so the
+    // orders referencing an area must be gone before the area row can be deleted.
+    for (const table of [reservationBlackout, reservation, workTask, commonArea, pqrsEvent, pqrs, securityIncident, obligation, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // visitor_log (0124) refuses DELETE via `visitor_log_guard`, and visit_events is append-only via
@@ -378,6 +428,7 @@ export async function resetOperationsFixtures(): Promise<void> {
       await clearSacTicketsOf(tx, DEV_COPROPERTY_A);
       await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
       await tx.delete(accessCodes).where(eq(accessCodes.copropertyId, DEV_COPROPERTY_B));
+      await tx.delete(reservationBlackout).where(eq(reservationBlackout.copropertyId, DEV_COPROPERTY_B));
       await tx.delete(visitEvents).where(eq(visitEvents.copropertyId, DEV_COPROPERTY_B));
       await tx.delete(visits).where(eq(visits.copropertyId, DEV_COPROPERTY_B));
       for (const table of [convivenciaSanction, convivenciaEvent, convivenciaDescargo, convivenciaHearing, convivenciaCase]) {
@@ -406,12 +457,11 @@ export async function resetOperationsFixtures(): Promise<void> {
     await tx.execute(sql`ALTER TABLE "parcel_event" ENABLE TRIGGER "parcel_event_append_only"`);
 
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    for (const [seq, count] of Object.entries(counts)) {
-      if (count === 0) continue;
-      await tx.execute(sql`select setval(${seq}::regclass, ${count}, true)`);
-    }
     await seedOperationsFixtures(tx, DEV_COPROPERTY_A);
   });
+  // RF-166: tenant rows now FK to memberships, so the reset leaves the dev bonds seeded (idempotent)
+  // instead of depending on whichever suite ran first in the shared test database.
+  await ensureDevMemberships();
 }
 
 /** Dev/test fixture: creates the assignee memberships required by work-task tests. */
@@ -430,6 +480,9 @@ export async function ensureAssigneeMembersOfA(): Promise<void> {
       .values([
         { id: DEV_USER_THETA, name: "Prueba M11 staff", email: `${DEV_USER_THETA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
         { id: DEV_USER_IOTA, name: "Prueba M11 contador", email: `${DEV_USER_IOTA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+        // RF-166: assignSacTicket now validates membership, so the SAC suite's director assignee needs the
+        // same seeded membership the work-task assignees get here (dev-store already lists ETA in A).
+        { id: DEV_USER_ETA, name: "Prueba director", email: `${DEV_USER_ETA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       ])
       .onConflictDoNothing(),
   );
@@ -440,6 +493,7 @@ export async function ensureAssigneeMembersOfA(): Promise<void> {
       .values([
         { userId: DEV_USER_THETA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["staff"] },
         { userId: DEV_USER_IOTA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["accountant"] },
+        { userId: DEV_USER_ETA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["director"] },
       ])
       .onConflictDoNothing(),
   );

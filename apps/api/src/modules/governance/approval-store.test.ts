@@ -18,8 +18,8 @@ import {
   castApprovalVote,
   countPendingApprovals,
   listApprovals,
-  resetApprovalFixtures,
 } from "./store.ts";
+import { resetApprovalFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -38,8 +38,9 @@ describe.skipIf(!DB_TESTS)("M36 approvals in Postgres", () => {
   test("list derives votes_cast from approval_vote rows", async () => {
     const items = await listApprovals(ctx(DEV_USER_GAMMA));
     const byId = Object.fromEntries(items.map((a) => [a.id, a]));
-    expect(byId["appr-001"]).toMatchObject({ votes_required: 2, votes_cast: 1, status: "pending", amountCop: 18_500_000 });
-    expect(byId["appr-002"]).toMatchObject({ votes_required: 5, votes_cast: 3, status: "pending", amountCop: null });
+    // COP 18,500,000 in minor units (x100, #297): amount_minor stores centavos, never whole pesos.
+    expect(byId["appr-001"]).toMatchObject({ votes_required: 2, votes_cast: 1, status: "pending", amountMinor: 1_850_000_000 });
+    expect(byId["appr-002"]).toMatchObject({ votes_required: 5, votes_cast: 3, status: "pending", amountMinor: null });
     expect(await countPendingApprovals(ctx(DEV_USER_GAMMA))).toBe(2);
   });
 

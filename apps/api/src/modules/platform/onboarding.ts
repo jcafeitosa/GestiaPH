@@ -10,6 +10,7 @@
  *   POST /v1/platform/onboarding/runs/:id/steps/:code/retry Idempotency-Key required
  *   POST /v1/platform/onboarding/runs/:id/checklist/:item   marks one checklist item done
  *   POST /v1/platform/onboarding/runs/:id/ready             422 when steps or checklist are incomplete
+ *   POST /v1/platform/onboarding/runs/:id/cancel            closes a stuck run as cancelled|failed (#408)
  */
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -17,8 +18,34 @@ import { Role } from "../../auth/roles.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import type { DbTx } from "../../tenant/rls.ts";
 import { sqlStateOf } from "../../db/pg-errors.ts";
+import {
+  ADMIN_INVITATION_TTL_MS,
+  newAdminInvitationToken,
+  sendAdminInvitationEmail,
+} from "./admin-acceptance.ts";
+import { loadWompiConfigFromEnv, type WompiEnvSource } from "../../wompi/config.ts";
+import { env as runtimeEnv } from "../../env.ts";
 
-export const STEP_CODES = ["account_linked", "tenant_created", "admin_invited", "units_imported", "sedes_configured"] as const;
+export const STEP_CODES = [
+  "account_linked",
+  "tenant_created",
+  "admin_invited",
+  "units_imported",
+  "sedes_configured",
+  "payments_configured",
+  "fiscal_configured",
+  "users_invited",
+  "migration_completed",
+] as const;
+/**
+ * Steps that gate `ready` (RN-3). `migration_completed` is deliberately excluded: the M31 transfer tool does not
+ * exist yet (gate G-MIGRATION-ADMIN, legal), so the step stays visible and never done instead of blocking a fresh
+ * go-live or faking success. It joins this list when M31 ships.
+ */
+export const REQUIRED_STEP_CODES: readonly StepCode[] = STEP_CODES.filter((c) => c !== "migration_completed");
+/** Terminal outcomes of a cancelled run (#408). Both free the account for a fresh run; neither deletes done-step data. */
+export const CANCEL_OUTCOMES = ["cancelled", "failed"] as const;
+export type CancelOutcome = (typeof CANCEL_OUTCOMES)[number];
 export type StepCode = (typeof STEP_CODES)[number];
 export const CHECKLIST_ITEMS = ["admin_accepted", "units_checked", "sedes_checked", "go_live_reviewed"] as const;
 export type ChecklistItem = (typeof CHECKLIST_ITEMS)[number];
@@ -28,8 +55,11 @@ const READ_ROLES = [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY_MIN = 8;
 const KEY_MAX = 128;
-/** Step handlers that exist today. The others are wired in later PRs and fail with handler_not_wired. */
-const WIRED_STEPS: readonly StepCode[] = ["account_linked", "tenant_created"];
+/**
+ * Step handlers that exist today (ADR-050): the platform creates the shell, invites the administrator and observes
+ * the tenant counts for units and sedes. `account_linked` is a no-op marker of the M59 account itself.
+ */
+const WIRED_STEPS: readonly StepCode[] = [...STEP_CODES];
 
 type StepOutcome = { ok: true } | { ok: false; code: string };
 
@@ -45,18 +75,22 @@ export const TENANT_SHELL_ERRORS: Record<string, string> = {
   GP001: "account_kind_unsupported",
 };
 
-/** Role-gate message of platform_create_tenant_shell (migration 0104): pins 42501 to platform_role_required. */
+/** Role-gate message of platform_create_tenant_shell (migrations 0104/0142): pins 42501 to platform_role_required. */
 const ROLE_GATE_MESSAGE = "platform_operator role required";
 
-/** Message of err or its first cause that has one (drizzle wraps the driver error). */
+/**
+ * Deepest message in the cause chain: drizzle's wrapper message carries the SQL text and params, so the first
+ * message would never hold the refusal; the driver error at the end of the chain does (#681/#682).
+ */
 function errorMessageOf(err: unknown): string {
   let cur: unknown = err;
+  let message = "";
   for (let depth = 0; cur && depth < 5; depth++) {
     const e = cur as { message?: unknown; cause?: unknown };
-    if (typeof e.message === "string" && e.message.length > 0) return e.message;
+    if (typeof e.message === "string" && e.message.length > 0) message = e.message;
     cur = e.cause;
   }
-  return "";
+  return message;
 }
 
 /**
@@ -112,8 +146,121 @@ export async function runTenantCreated(tx: DbTx, accountId: string): Promise<Ste
   return { ok: true };
 }
 
+/**
+ * admin_invited (#300): creates the administrator invitation at the management-company level, where ADR-050 says it
+ * belongs (memberships need a coproperty and the shell has none yet), and sends it to the won lead's contact e-mail.
+ * Idempotent: a pending or accepted invitation is the answer, so a retry never stacks invitations. If the e-mail
+ * cannot be sent, the invitation is expired so the next retry can create a fresh one.
+ */
+export async function runAdminInvited(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const rows = await tx.execute(sql`
+    select a.ref_id, l.contact_email
+    from platform_client_account a
+    left join platform_lead l on l.id = a.won_lead_id
+    where a.id = ${accountId}
+  `);
+  const [account] = rows as unknown as { ref_id: string | null; contact_email: string | null }[];
+  if (!account) return { ok: false, code: "account_not_found" };
+  if (!account.ref_id) return { ok: false, code: "tenant_not_created" };
+  const email = (account.contact_email ?? "").trim().toLowerCase();
+  if (email === "") return { ok: false, code: "admin_email_missing" };
+
+  // An expired invitation is closed first: the partial unique index only allows one pending row per account.
+  await tx.execute(sql`
+    update platform_admin_invitation set status = 'expired'
+    where account_id = ${accountId} and status = 'pending' and expires_at <= now()
+  `);
+  const prior = await tx.execute(sql`
+    select id from platform_admin_invitation
+    where account_id = ${accountId} and status in ('pending', 'accepted')
+    limit 1
+  `);
+  if ((prior as unknown as unknown[]).length > 0) return { ok: true };
+
+  const { token, tokenHash } = newAdminInvitationToken();
+  const invitationId = randomUUID();
+  const expiresAt = new Date(Date.now() + ADMIN_INVITATION_TTL_MS);
+  await tx.execute(sql`
+    insert into platform_admin_invitation (id, account_id, email, token_hash, created_by, expires_at)
+    values (${invitationId}, ${accountId}, ${email}, ${tokenHash}, current_setting('app.user_id', true), ${expiresAt.toISOString()})
+  `);
+  try {
+    await sendAdminInvitationEmail({ to: email, token, expiresAt });
+  } catch {
+    await tx.execute(sql`update platform_admin_invitation set status = 'expired' where id = ${invitationId}`);
+    return { ok: false, code: "invitation_email_failed" };
+  }
+  return { ok: true };
+}
+
+/** Counts of the tenant shell for an account, read through the SECURITY DEFINER observer (counts only, ADR-050). */
+async function tenantCounts(
+  tx: DbTx,
+  accountId: string,
+): Promise<{ units: number; sedes: number; fiscalRanges: number; activeUsers: number }> {
+  const rows = await tx.execute(sql`select units, sedes, fiscal_ranges, active_users from platform_tenant_counts(${accountId}::uuid)`);
+  const [counts] = rows as unknown as { units: number; sedes: number; fiscal_ranges: number; active_users: number }[];
+  return {
+    units: Number(counts?.units ?? 0),
+    sedes: Number(counts?.sedes ?? 0),
+    fiscalRanges: Number(counts?.fiscal_ranges ?? 0),
+    activeUsers: Number(counts?.active_users ?? 0),
+  };
+}
+
+/** units_imported (#300/#302): the client administrator imported units in its own tenant; the platform observes it. */
+export async function runUnitsImported(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.units > 0 ? { ok: true } : { ok: false, code: "units_not_imported" };
+}
+
+/** sedes_configured (#300): the account has at least one coproperty (sede) under its management company. */
+export async function runSedesConfigured(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.sedes > 0 ? { ok: true } : { ok: false, code: "sedes_not_configured" };
+}
+
+/**
+ * payments_configured (#409): Wompi is platform-env configured (unset keys = Wompi off). Done only when a full
+ * Wompi config loads; missing keys or a half-set WOMPI_ENV stay `pending_configuration` - never a fake success.
+ */
+export function paymentsOutcome(source: WompiEnvSource): StepOutcome {
+  try {
+    return loadWompiConfigFromEnv(source) ? { ok: true } : { ok: false, code: "pending_configuration" };
+  } catch {
+    return { ok: false, code: "pending_configuration" };
+  }
+}
+
+/** fiscal_configured (#409): the tenant has at least one DIAN numbering range (M13) in some coproperty of the shell. */
+export async function runFiscalConfigured(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.fiscalRanges > 0 ? { ok: true } : { ok: false, code: "pending_configuration" };
+}
+
+/** users_invited (#409): at least one tenant user holds a membership (invitation accepted) in the shell. */
+export async function runUsersInvited(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const counts = await tenantCounts(tx, accountId);
+  return counts.activeUsers > 0 ? { ok: true } : { ok: false, code: "users_not_invited" };
+}
+
+/**
+ * migration_completed (#409): the M31 administradora-transfer tool does not exist yet (open gate G-MIGRATION-ADMIN).
+ * The step is visible in the wizard and honest: it never reports done. It does not gate `ready` (REQUIRED_STEP_CODES).
+ */
+export async function runMigrationCompleted(_tx: DbTx, _accountId: string): Promise<StepOutcome> {
+  return { ok: false, code: "pending_configuration" };
+}
+
 const STEP_RUNNERS: Partial<Record<StepCode, (tx: DbTx, accountId: string) => Promise<StepOutcome>>> = {
   tenant_created: runTenantCreated,
+  admin_invited: runAdminInvited,
+  units_imported: runUnitsImported,
+  sedes_configured: runSedesConfigured,
+  payments_configured: async () => paymentsOutcome(runtimeEnv.WOMPI),
+  fiscal_configured: runFiscalConfigured,
+  users_invited: runUsersInvited,
+  migration_completed: runMigrationCompleted,
 };
 
 function err(code: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
@@ -149,7 +296,7 @@ export function missingForReady(
   const doneSteps = new Set(steps.filter((s) => s.status === "done").map((s) => s.step_code));
   const doneItems = new Set(checklist.map((c) => c.item_code));
   return {
-    steps: STEP_CODES.filter((c) => !doneSteps.has(c)),
+    steps: REQUIRED_STEP_CODES.filter((c) => !doneSteps.has(c)),
     checklist: CHECKLIST_ITEMS.filter((c) => !doneItems.has(c)),
   };
 }
@@ -223,7 +370,14 @@ export function handleGetRun(request: Request, runId: string): Promise<Response>
     const checklist = await tx.execute(sql`
       select item_code, done_at from platform_onboarding_checklist where run_id = ${runId} order by item_code
     `);
-    return Response.json({ run, steps, checklist });
+    // #301: the acceptance is evidence read from platform_admin_acceptance; it is never operator free text.
+    const acceptance = await tx.execute(sql`
+      select terms_version, dpa_version, accepted_by_user_id, accepted_at
+      from platform_admin_acceptance where account_id = ${String(run.account_id)}
+      order by accepted_at desc limit 1
+    `);
+    const [administratorAcceptance] = acceptance as unknown as Record<string, unknown>[];
+    return Response.json({ run, steps, checklist, administrator_acceptance: administratorAcceptance ?? null });
   });
 }
 
@@ -281,12 +435,79 @@ export function handleChecklistItem(request: Request, runId: string, item: strin
     const run = await loadRun(tx, runId);
     if (!run) return err("not_found", "Provisionamiento no encontrado.", 404);
     if (run.status !== "running") return err("run_closed", "El provisionamiento ya no está en curso.", 409);
+    // #301: admin_accepted is not self-certified. It requires the invitation acceptance with terms + DPA stored.
+    if (item === "admin_accepted") {
+      const rows = await tx.execute(sql`
+        select id from platform_admin_acceptance where account_id = ${String(run.account_id)} limit 1
+      `);
+      if ((rows as unknown as unknown[]).length === 0) {
+        return err(
+          "admin_acceptance_required",
+          "El administrador del cliente aún no acepta los términos y el acuerdo de tratamiento de datos.",
+          409,
+        );
+      }
+    }
     await tx.execute(sql`
       insert into platform_onboarding_checklist (run_id, item_code, done_by)
       values (${runId}, ${item}, ${operator.userId})
       on conflict (run_id, item_code) do nothing
     `);
     return Response.json({ checklist: { item_code: item, done: true } });
+  });
+}
+
+/** What a cancel request means for a run in `current` (#408): apply it, replay the same outcome, or refuse (closed). */
+export function resolveCancel(
+  current: string,
+  requested: CancelOutcome,
+): { kind: "apply" } | { kind: "replay" } | { kind: "closed" } {
+  if (current === "running") return { kind: "apply" };
+  if (current === requested) return { kind: "replay" };
+  return { kind: "closed" };
+}
+
+export function isCancelOutcome(value: unknown): value is CancelOutcome {
+  return value === "cancelled" || value === "failed";
+}
+
+/**
+ * POST /v1/platform/onboarding/runs/:id/cancel {outcome?}. operator only (#408).
+ * Rollback semantics: the run closes terminally (cancelled|failed), unfinished steps become cancelled and the
+ * one-running slot frees, so the account (still `provisioning`) can start a fresh run. Data from done steps is
+ * not deleted - there is no destructive rollback; attempts stay as audit. Repeating the same outcome replays.
+ */
+export function handleCancelRun(request: Request, runId: string): Promise<Response> {
+  return runAsPlatformRole(request, OPERATOR_ROLES, async (tx: DbTx) => {
+    if (!isUuid(runId)) return err("not_found", "Provisionamiento no encontrado.", 404);
+    let outcome: CancelOutcome = "cancelled";
+    try {
+      const body: unknown = await request.json();
+      const raw = (body as { outcome?: unknown } | null)?.outcome;
+      if (raw !== undefined) {
+        if (!isCancelOutcome(raw)) return err("invalid_outcome", "El desenlace debe ser cancelled o failed.", 400);
+        outcome = raw;
+      }
+    } catch {
+      // No body: the default outcome applies.
+    }
+    const run = await loadRun(tx, runId);
+    if (!run) return err("not_found", "Provisionamiento no encontrado.", 404);
+    const accountId = String(run.account_id);
+    const decision = resolveCancel(String(run.status), outcome);
+    if (decision.kind === "closed") return err("run_closed", "El provisionamiento ya no está en curso.", 409);
+    if (decision.kind === "replay") {
+      return Response.json({ run: { id: runId, account_id: accountId, status: outcome }, replayed: true });
+    }
+    await tx.execute(sql`
+      update platform_onboarding_run set status = ${outcome}, finished_at = now()
+      where id = ${runId} and status = 'running'
+    `);
+    await tx.execute(sql`
+      update platform_onboarding_step set status = 'cancelled', updated_at = now()
+      where run_id = ${runId} and status in ('pending', 'running', 'failed')
+    `);
+    return Response.json({ run: { id: runId, account_id: accountId, status: outcome }, replayed: false });
   });
 }
 

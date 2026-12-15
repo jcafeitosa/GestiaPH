@@ -1,16 +1,16 @@
 ---
 modulo: M36
 estado: parcial
-completude: 45
+completude: 55
 dono: SEG
 prioridade: P0
 ---
 
 # M36 — Firma y aprobaciones
 
-> **Estado auditado (2026-12-12):** `parcial` · 45% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Voto real persistido; firma/envelope só spec; sem criar aprovação via API. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-14):** `parcial` · 55% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Voto real persistido; envelope de firma com signatários, OTP e evidência persistidos (migration 0136); sem criar aprovação via API. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-- **Estado de evidência:** `parcial`. Aprovações e votos persistem em Postgres: tabelas `approval` e `approval_vote` com RLS (`apps/api/db/migrations/0017_approval_m36.sql`), FK composta voto→aprovação, um voto por votante, `votes_cast` derivado da contagem de votos e fechamento sob `SELECT … FOR UPDATE` (`apps/api/src/modules/governance/store.ts`; testes em `approval-store.test.ts`, incluindo concorrência e isolamento por tenant; 291 pass em Postgres limpo, 2026-12-09). Nenhum envelope de firma implementado e sem criação de aprovação via API (só seed de desenvolvimento).
+- **Estado de evidência:** `parcial`. Aprovações e votos persistem em Postgres: `approval` (fluxo, com `mode`, `signature_order`, `quorum_rule`, `currency_code`, `decided_at`), `approval_vote` (`vote`, `person_id`, `ip_hash`) e as novas `approval_record` e `approval_request` (migration `0131_m36_approval_core.sql`, RLS FORCE, políticas TO `gestiaph_app`; regra C). Rotas `POST /v1/governance/approvals`, `POST /v1/governance/approval-requests` e `POST /v1/governance/approvals/:id/vote`; `votes_cast` derivado da contagem de votos, fechamento sob `SELECT … FOR UPDATE`, evento no padrão do event store e entrada em `audit_log` (`apps/api/src/modules/governance/store.ts`; testes `approval-store.test.ts`, `approval-vote.test.ts`, `approval-core-db.test.ts`, incluindo concorrência e isolamento por tenant). O ato M51 `approveAsset` consome a aprovação na mesma transação (`approval_consumption`, RN-13). O envelope de firma persiste em `sign_envelope`, `sign_signer` e `sign_evidence` (migration `0136_m36_sign_envelope.sql`, RLS FORCE, políticas TO `gestiaph_app`, regra C): ordem `sequential`/`parallel`/`hybrid` aplicada no ato, OTP só em hash com TTL, uso único e limite de tentativas, e pacote de evidência selado (RN-3, RN-5, RN-6, RN-11; `apps/api/src/modules/signatures/`, testes `otp.test.ts`, `evidence.test.ts` e `signatures-db.test.ts`).
 - **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM `abierto`; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).
 - **Fontes:** [modulo-workflows-aprobacion-firma-electronica.md](../../product/modulo-workflows-aprobacion-firma-electronica.md); [modulo-firma-electronica-nativa.md](../../engineering/modulo-firma-electronica-nativa.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md); [integracion-firma-actas-rendicion-m10-m32.md](../../product/integracion-firma-actas-rendicion-m10-m32.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §3 (HUMAN_ONLY).
 - **Controles de fraude:** M36 é o ato de aprovação e firma que M53 bloqueia (R-20: bloqueio do ato). Pontos do mapa: M32 RN-2 depende de M36 `completado`; M46 secretario não firma como consejero (mapa §2.15); M45 movimento sem aprovação M36 (§2.14); M51 RN-4 ativo só com firma M36 (§2.18); M39 OvertimePreApproval via M36 (§2.13). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md).
@@ -47,17 +47,17 @@ Não entra:
 | G-LEGAL-OPS | Autorização judicial (M22) com `BOARD_MAJORITY` | Bloqueia fluxo judicial | critico L43 | `abierto` |
 | G-AGENT-OPS | Agente não aprova (M53 RN-12); `ApprovalRequest` (ADR-019) | Bloqueia exceções de agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) |
 
-Pendência de fato: M36 não tem código de envelope. `apps/api/src/signatures/` não existe.
+Envelope de firma implementado em 2026-12-14 em `apps/api/src/modules/signatures/` (migration 0136): pendem a entrega real do OTP (D-5) e o pipeline do PDF selado (M36-4).
 
 ## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo` (`apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25-30`). `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`) inclui `revisor_fiscal` e `accountant`. Papéis citados no documento de produto que não existem no código: `board_member`, `president_board`.
 
-Leitura real: `GET /v1/governance/approvals` aceita council shell, `admin_ph` e `revisor_fiscal` (`apps/api/src/modules/governance/handlers.ts:13-26`). Voto real: `POST /v1/governance/approvals/:id/vote` só para council shell (`handlers.ts:29-40`).
+Leitura real: `GET /v1/governance/approvals` e `GET /v1/governance/rendicion-status` aceitam council shell, `admin_ph`, `revisor_fiscal` e `accountant`. Criação (`POST /v1/governance/approvals` e `POST /v1/governance/approval-requests`) aceita council shell + `admin_ph`. Voto real: `POST /v1/governance/approvals/:id/vote` só para `presidente_consejo`, `consejero` e `tesorero_consejo` (o `secretario_consejo` lê e redige, nunca vota). Os cinco conjuntos vivem uma única vez na matriz central (`apps/api/src/auth/permission-matrix.ts`, RF-170 #442), consumida pelos handlers, pelo adapter M53 e pelo catálogo OpenAPI.
 
 | Ação | presidente_consejo | consejero | tesorero_consejo | secretario_consejo | admin_ph | revisor_fiscal | legal_external | agente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Criar fluxo | ✔ | ✖ | ✖ | ✔ | ✔ (cria, não firma como consejo) | ✖ | ✖ | ✖ |
+| Criar fluxo | ✔ | ✔ | ✔ | ✔ | ✔ (cria, não firma como consejo) | ✖ | ✖ | ✖ |
 | Votar ou firmar como consejo | ✔ | ✔ | ✔ | ✖ (não firma como consejero, mapa §2.15) | ✖ | ✖ | ✖ | ✖ (RN-12) |
 | Ver envelope e pacote | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ (leitura de evidência) | ✔ (M22, quando ligado) | ✖ |
 | Cancelar envelope | ✔ | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ |
@@ -109,7 +109,14 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Existente (Postgres): `ApprovalRecord` (`apps/api/src/modules/governance/store.ts:11`); `listApprovals` (`:42`); `countPendingApprovals` (`:57`); `castApprovalVote` (`:71`). A fixture `domain/dev-fixtures.ts` foi removida. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
+Implementado (Postgres, migration 0126):
+- `approval` é a tabela de fluxo (`approval_flow` da spec) sob o nome histórico: M16/M51 (documentos), M23 (patrimônio), M26 (seguros) e M53 (fraude) a consultam no código entregue, e as tabelas de consumo por ato (`document_approval_use`, `asset_decommission_approval_use`, `insurance_approval_use`, `fraud_council_consumption`, `approval_consumption`) guardam `approval_id`; renomeá-la exigiria mudar todos esses módulos sem ganho funcional. Decisão registrada na emenda de 2026-12-14 do [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md). Colunas do fluxo: `mode`, `signature_order` (`order` é palavra reservada), `quorum_rule jsonb`, `currency_code`, `created_by`, `decided_at`, além de `subject_type`/`subject_id`.
+- `approval_vote`: `vote` (`approve|reject|abstain`), `person_id uuid` (quando o id de sessão é uuid) e `ip_hash char(64)` (SHA-256 do IP, nunca o IP), unique por votante e unique parcial por `person_id`.
+- `approval_record`: decisão do fluxo, uma por aprovação (`pending|approved|rejected`, `decided_at`).
+- `approval_request`: exceção de agente (RN-8), entidade separada do voto humano (`owner_person_id`, `subject_type/id`, `mode`, `signature_order`, `reason`, `due_at`, `status`).
+- `listApprovals`, `createApproval`, `castApprovalVote`, `createApprovalRequest` em `apps/api/src/modules/governance/store.ts`. Contrato: `packages/contracts/src/governance.ts` (`approvalRecordSchema` com `mode`, `order`, `subject_type/id`; corpos `approvalCreateRequestSchema`, `approvalVoteRequestSchema`, `approvalRequestCreateRequestSchema`).
+- `sign_envelope`: envelope do ato de firma (`approval_id` opcional com FK composta a `approval`, `document_id` opcional, `document_sha256` do PDF original, `status`, `signature_order`, `expires_at`, `created_by`, `sent_at`/`completed_at`/`declined_at`). `sign_signer`: um por pessoa (`person_id` texto como em `approval_request.owner_person_id`), `order_index`, `status`, estado do OTP (`otp_hash char(64)`, `otp_expires_at`, `otp_used_at`, `otp_attempts`) e a evidência da assinatura (`ip_hash`, `user_agent_hash`, `signature_kind`, `signature_ref`). `sign_evidence`: pacote selado do envelope (`original_pdf_sha256`, `sealed_pdf_sha256`, `sealed_at`), append-only para o papel da aplicação (sem UPDATE/DELETE). Todas na migration `0136_m36_sign_envelope.sql`, com RLS ENABLE+FORCE, política `<tabela>_tenant_isolation` TO `gestiaph_app` e grants mínimos (regra C).
+- `createSignEnvelope`, `sendSignEnvelope`, `issueSignerOtp`, `signEnvelopeAsSigner`, `declineSignEnvelope`, `getSignEvidencePackage` e `expireSignEnvelope` em `apps/api/src/modules/signatures/store.ts`; OTP em `otp.ts` (HMAC com segredo do servidor, TTL e limite de tentativas), selo em `evidence.ts` e entrega em `otp-delivery.ts` (porta; stub até D-5). Contrato: `signEnvelopeCreateRequestSchema`, `signEnvelopeSignRequestSchema`, `signEnvelopeDeclineRequestSchema` e `evidencePackageResponseSchema` em `packages/contracts/src/governance.ts`.
 
 Widget: `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` (`pending_approvals_m36`, de `countPendingApprovals` no Postgres).
 
@@ -128,16 +135,19 @@ Planejado:
 
 Índices de idempotência: voto por `person_id` único; assinatura por `sign_signer_id` único; `sign_evidence` por envelope único. Escrita com `Idempotency-Key` em voto, envio e conclusão.
 
-RLS planejada em `sign_envelope` e `sign_signer` por `coproperty_id` (G-TENANT). Guarda de dados pessoais: `person_id`, `ip_hash` e `user_agent_hash` são PII; OTP só como hash; PDF e evidência ficam em storage com retenção (seção 8).
+Nota (2026-12-14): as tabelas `sign_envelope`, `sign_signer` e `sign_evidence` já existem (migration 0136, ver acima). A assinatura mora em `sign_signer` (não há `sign_signature` separada nesta fatia). `Idempotency-Key` em envio/conclusão segue pendente.
+
+RLS implementada em `sign_envelope`, `sign_signer` e `sign_evidence` por `coproperty_id` (G-TENANT; ENABLE+FORCE, política TO `gestiaph_app`, regra C). Guarda de dados pessoais: `person_id`, `ip_hash` e `user_agent_hash` são PII; OTP só como hash; PDF e evidência ficam em storage com retenção (seção 8).
 
 ## 6. API
 
 Existente:
-- `GET /v1/governance/approvals` (`apps/api/src/app.ts:127`; `handlers.ts:13-26`). Papéis: council shell, `admin_ph`, `revisor_fiscal`.
-- `POST /v1/governance/approvals/:id/vote` (`app.ts:130`; `handlers.ts:29-40`). Papéis: council shell. Hoje não há identidade nem dedupe (ver seção 5).
-- Erro atual de papel: 403 `forbiddenRole`.
+- `GET /v1/governance/approvals` (filtro RF-174 `?subject_type=&subject_id=`; par incompleto ou `subject_type` inválido → 422 `invalid_subject`, nunca lista sem filtro). Papéis (matriz central, `auth/permission-matrix.ts`): council shell, `admin_ph`, `revisor_fiscal`, `accountant`.
+- `POST /v1/governance/approvals/:id/vote`. Papéis: `presidente_consejo`, `consejero`, `tesorero_consejo` (o `secretario_consejo` lê e redige, nunca vota).
+- `POST /v1/sign/envelopes` (criar), `POST /v1/sign/envelopes/:id/send`, `POST /v1/sign/envelopes/:id/otp` (emitir OTP do signatário), `POST /v1/sign/envelopes/:id/sign`, `POST /v1/sign/envelopes/:id/decline` e `GET /v1/sign/envelopes/:id/evidence-package` (`apps/api/src/modules/signatures/handlers.ts`; papéis na seção 3). O código OTP nunca vai na resposta: é entregue pela porta `otp-delivery.ts` (stub até D-5).
+- Erro atual de papel: 403 `forbidden_role`.
 
-Planejada (sem rota implementada):
+Planejada (as rotas `/v1/sign/*` da tabela já existem desde 2026-12-14; o resto segue sem rota):
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
@@ -155,8 +165,9 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
-| `approval.voted` | M36 | M36 (fluxo), M37 (uso) | `approval_flow_id`, `person_id`, `vote` | outbox |
+| `governance.approval.voted.v1` | M36 | M36 (fluxo), M37 (uso) | `approval_id`, `voter`, `vote`, `new_status`, `module_ref`, `subject_type`, `subject_id`; nome anterior `approval.voted` (inválido no padrão de 3 segmentos do event store) | outbox |
 | `governance.approval.completed.v1` | M36 | M32, M45, M51, M39, M53 | `approval_flow_id`, `module_ref`, `decision` (approved ou rejected; sem nomes de votantes); nome anterior `approval.completed` | outbox |
+| `governance.approval.decided.v1` | M36 | M35, M45, M51, M53 | `approval_id`, `module_ref`, `decision`, `subject_type`, `subject_id` — a decisão ancorada no objeto aprovado (RF-174 #446), emitida na mesma transação do fechamento | outbox |
 | `sign.envelope.created` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
 | `sign.envelope.completed` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
 | `sign.envelope.declined` | M36 | M36 (fluxo), M37 | `sign_envelope_id`, `reason` (sem PII) | outbox |
@@ -164,6 +175,8 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 | `document.signing.completed` | M36 | M51 (RN-4) | `document_id`, `sign_envelope_id` | outbox |
 
 Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
+
+Implementado (2026-12-14, sufixo `.v1` exigido pelo event store): `sign.envelope.created.v1`, `sign.envelope.sent.v1`, `sign.envelope.signed.v1`, `sign.envelope.completed.v1`, `sign.envelope.declined.v1` e `sign.envelope.expired.v1`, no stream `sign:<coproperty_id>`. Nenhum payload leva OTP, IP, user agent ou identificador de pessoa.
 
 ## 8. Requisitos não funcionais
 
@@ -180,20 +193,22 @@ Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
 ## 9. Estado real no repo
 
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES`.
-- `apps/api/src/modules/governance/handlers.ts:13-26`: lista de aprovações. `:29-40`: voto (só council shell).
-- `apps/api/src/app.ts:127`: `GET /v1/governance/approvals`. `app.ts:130`: `POST .../vote`.
-- `apps/api/src/modules/governance/store.ts:11` tipo `ApprovalRecord`; `:42` `listApprovals`; `:57` `countPendingApprovals`; `:71` `castApprovalVote` (Postgres).
+- `apps/api/src/modules/governance/handlers.ts`: lista de aprovações (filtro `?subject_type=&subject_id=`, RF-174 #446), criação, criação de `approval_request` e voto — gates pela matriz central (RF-170 #442): quem vota é presidente/consejero/tesorero; leitura inclui council shell, `admin_ph`, `revisor_fiscal` e `accountant`.
+- `apps/api/src/app.ts`: `GET /v1/governance/approvals`, `POST /v1/governance/approvals`, `POST /v1/governance/approval-requests`, `POST /v1/governance/approvals/:id/vote`, `GET /v1/governance/rendicion-status`.
+- `apps/api/src/auth/roles.ts` + `apps/api/src/auth/permission-matrix.ts` (RF-170 #442): tipos de papel separados por escopo (`PlatformRoleId`, `ManagementCompanyRoleId`, `CopropertyRoleId`, `ROLE_SCOPES`) e a matriz central `PERMISSION_MATRIX` — fonte única dos conjuntos de papéis das rotas de governança, consumida pelos handlers, pelo adapter M53 e pelo catálogo OpenAPI; snapshot em `permission-matrix.test.ts`.
+- `apps/api/src/modules/governance/store.ts`: `ApprovalRecord`, `listApprovals` (com filtro por objeto `subjectType`/`subjectId`, RF-174 #446; par incompleto é `invalid_subject`), `createApproval`, `castApprovalVote`, `createApprovalRequest`, `countPendingApprovals` (Postgres). Desde o #543/#544/#545: `insertApprovalFlow` (insert transacional reutilizável por consumidores entre módulos), `hasApprovedRendicionApproval` (porta M32: só há rendición completada com fluxo M32 aprovado no tenant; o handler responde 409 `signature_not_completed` sem ele e 200 `completada` com ele), `getVerifiedApprovalRecord` (leitura tenant-scoped do registro que o M45 exige acima do threshold) e `findApprovalInTx`; o voto do proponente de um fluxo M53 é recusado no `castApprovalVote` (membro vinculado, RN-12) e o evento `governance.approval.completed.v1` carrega `module_ref`/`decision` além de `approval_id`/`status`.
+- `apps/api/src/modules/fraud/council-adapter.ts` (#545): adapter M36 real da porta M53 — abre o voto `BOARD_MAJORITY`/`module_ref M53` (subject `fraud_hold/<hold id>`, maioria dos elegíveis excluindo o proponente) na transação da avaliação, grava `notification_request` (dedupe `fraud.alert.opened.v1:<hold id>`, `source_event_id` = evento do alerta) e um `delivery_attempt` in-app por membro do consejo; sem elegíveis, não abre nada (fail-closed). O `module_ref` M53 exige a migration `0139_m36_m53_approval_module_ref.sql` (só o CHECK; regra C sem policy nova).
 - `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary`: widget `pending_approvals_m36`.
-- `packages/contracts/src/governance.ts:3-13`: `approvalRecordSchema` (sem modos de M36).
-- `apps/api/src/signatures/`: não existe.
-- Não existe: envelope, signatário, OTP, selo, pacote de evidência, `approval_flow`, `approval_vote`, `approval_request`.
-- ADR-005 (`docs/architecture/adr/ADR-005-firma-electronica-esign.md`): decisão nativa; implementação não iniciada no repo (estado de implementação na linha 54 do ADR).
+- `packages/contracts/src/governance.ts`: `approvalRecordSchema` (com `mode`, `order`, sujeito), schemas de corpo de criação, voto e `approval_request`.
+- `apps/api/src/modules/signatures/`: envelope, signatários, OTP, selo e pacote de evidência (`store.ts`, `handlers.ts`, `otp.ts`, `evidence.ts`, `otp-delivery.ts`).
+- Não existe: `sign_signature` separada (a assinatura mora em `sign_signer`), entrega real do OTP (D-5 pendente), pipeline de PDF que produza o PDF selado (o hash selado cobre o manifesto canônico de evidência) e uma tabela separada `approval_flow` (o fluxo mora em `approval`; ver §5).
+- ADR-005 (`docs/architecture/adr/ADR-005-firma-electronica-esign.md`): decisão nativa; envelope de firma implementado em 2026-12-14 (estado de implementação no ADR).
 
-Estado de evidência: `fixture`.
+Estado de evidência: `parcial` (núcleo de aprovação/voto em Postgres; envelope de firma persistido com OTP em hash e evidência selada; entrega do OTP e PDF selado pendentes).
 
 ## 10. Testes
 
-Especificação de aceite (nenhum existe hoje).
+Especificação de aceite. Desde 2026-12-14, T-3, T-5 (assinatura), T-6, T-7 e T-10 têm teste real em `apps/api/src/modules/signatures/signatures-db.test.ts` (HTTP + Postgres, via `scripts/test-db.sh`) e em `domain.test.ts`, `otp.test.ts` e `evidence.test.ts`; T-8 tem teste real em `apps/api/src/modules/governance/rendicion-gate-db.test.ts` (#543: sem fluxo M32 aprovado, 409 `signature_not_completed`; aprovado, 200 `completada`; outro tenant não completa) e T-11 em `apps/api/src/modules/fraud/council-adapter-db.test.ts` (#545: voto M53 aberto na avaliação, todos os membros notificados via M6, proponente recusado no voto, `governance.approval.completed.v1` emitido e liberação única pela M53). T-1, T-2, T-4 e T-9 seguem pendentes ou cobertos só no domínio.
 
 - T-1 (RN-1, modo DUAL): dois votos de pessoas distintas concluem; um voto não conclui. Falha se concluir com um voto.
 - T-2 (RN-2, RN-7): mesmo `person_id` votando duas vezes recebe 409 `already_voted` e conta uma vez. Falha se contar duas vezes.

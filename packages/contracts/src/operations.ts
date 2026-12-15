@@ -24,6 +24,8 @@ export const pqrsSchema = z.object({
   routed_to: z.enum(["M5", "M11", "M21", "M25", "M33"]),
   status: z.enum(pqrsStatusValues),
   created_at: z.string(),
+  /** Final human answer (RF-115): the resident receives it on her own case. Null while open. */
+  answer_text: z.string().nullable().optional(),
 });
 
 export const pqrsListSchema = z.object({
@@ -126,6 +128,34 @@ export const sacTicketPriorityBodySchema = z.object({
 /** POST /v1/sac/tickets/:id/escalate. A missing category is a business 400 (category_required), not a schema error. */
 export const sacTicketEscalationBodySchema = z.object({
   category_id: z.string().trim().min(1).optional(),
+});
+
+/**
+ * L0 desk view (#304, GET /v1/platform/sac/queue and /v1/platform/sac/tickets/:id).
+ * PII is masked unless the support session is break-glass and the reader holds support_break_glass.
+ */
+export const sacL0TicketSchema = z.object({
+  id: z.string(),
+  coproperty_id: z.string().uuid(),
+  tier: z.literal("L0"),
+  status: z.enum(sacStatusValues),
+  priority: z.enum(["P0", "P1", "P2", "P3"]).nullable(),
+  subject: z.string(),
+  requester_user_id: z.string().nullable(),
+  assignee_user_id: z.string().nullable(),
+  opened_at: z.string(),
+  first_response_due_at: z.string().nullable(),
+  resolution_due_at: z.string().nullable(),
+  pii: z.enum(["masked", "full"]),
+});
+
+export const sacL0QueueSchema = z.object({
+  tier: z.literal("L0"),
+  items: z.array(sacL0TicketSchema),
+});
+
+export const sacL0TicketResponseSchema = z.object({
+  ticket: sacL0TicketSchema,
 });
 
 export const visitorLogSchema = z.object({

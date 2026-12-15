@@ -7,7 +7,7 @@ import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { onboardingControls } from "../onboarding-access.ts";
-import { CHECKLIST_ITEMS, STEP_CODES, fetchRun, markChecklist, markReady, retryStep, startRun, type StepCode, type ChecklistItem } from "../onboarding-api.ts";
+import { CHECKLIST_ITEMS, STEP_CODES, cancelRun, fetchRun, markChecklist, markReady, retryStep, startRun, type CancelOutcome, type StepCode, type ChecklistItem } from "../onboarding-api.ts";
 
 const t = plataformaEs.onboarding;
 
@@ -51,6 +51,10 @@ export default function OnboardingPage() {
   });
   const check = useMutation({
     mutationFn: (item: ChecklistItem) => markChecklist(openRun as string, item),
+    onSuccess: refresh,
+  });
+  const cancel = useMutation({
+    mutationFn: (outcome: CancelOutcome) => cancelRun(openRun as string, outcome),
     onSuccess: refresh,
   });
   const ready = useMutation({
@@ -152,8 +156,8 @@ export default function OnboardingPage() {
             </ul>
           </div>
 
-          {!isRunning ? (
-            <p role="status" className="text-sm">{t.ready.done}</p>
+          {!isRunning && data ? (
+            <p role="status" className="text-sm">{t.runStatus[data.run.status]}</p>
           ) : controls.canOperate ? (
             <div className="flex flex-col gap-2">
               <Button className="self-start" disabled={ready.isPending} onClick={() => ready.mutate()}>
@@ -163,6 +167,15 @@ export default function OnboardingPage() {
                 <p role="alert" className="text-sm text-destructive">{t.ready.missing} {missing.join(", ")}</p>
               ) : null}
               {ready.error && !missing.length ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(ready.error)}</p> : null}
+              <div className="flex gap-2">
+                <Button variant="outline" className="self-start" disabled={cancel.isPending} onClick={() => cancel.mutate("cancelled")}>
+                  {cancel.isPending ? t.cancel.pending : t.cancel.submit}
+                </Button>
+                <Button variant="outline" className="self-start" disabled={cancel.isPending} onClick={() => cancel.mutate("failed")}>
+                  {t.cancel.failed}
+                </Button>
+              </div>
+              {cancel.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(cancel.error)}</p> : null}
             </div>
           ) : null}
           {controls.canOperate && retry.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(retry.error)}</p> : null}

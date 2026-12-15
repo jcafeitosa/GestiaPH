@@ -157,3 +157,10 @@ C-1 (Crítico): sem o gate G-PLATFORM-ADMIN, o botão de suspender fica exposto 
 - [ ] **Cross-role (T-4):** só `platform_operator` suspende/reativa, alteração de plano exige `platform_finance` com aprovação dupla, `platform_support`/`platform_compliance` não alteram estado fora do seu papel e qualquer papel de cliente/residente chamando `/v1/platform/*` recebe 403.
 - [ ] **RLS regra C:** tabelas `platform_*` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`) no escopo `platform_id`; contagens vêm de agregado por job sem `JOIN` em tabela de tenant e nenhum cliente lê ficha, estado ou contagem de outro cliente.
 - [ ] **Seed demo es-CO:** administradora fictícia e conjunto autogestionado fictício colombianos (ex.: Bogotá e Medellín) em estados ativo e suspenso com motivo, plano e contagens, usuários dos quatro papéis L0 e textos em es-CO, sem cliente real.
+
+## Atualização 2026-12-14 — RF-114 (#386): suspensão bloqueia e closing/closed têm offboarding
+
+- `suspended`, `closing` e `closed` recusam o escopo de tenant em `app_enter_tenant_scope` (migration 0148) para a conta kind=coproperty da copropriedade e para a conta kind=management_company da administradora vinculada; `provisioning` e ausência de conta não mudam nada. Divergência consciente da RN-2 acima (rascunho 423/leitura): a decisão implementada é bloqueio total de uso, sem apagar dado; propagação MQTT/evento segue pendente.
+- Novos endpoints do operador: `begin-closing` (active|suspended → closing) e `finish-closing` (closing → closed, terminal). Entrar em closing/closed expira as invitations pendentes da conta (`app_expire_pending_invitations`, offboarding); suspend não expira (reversível). Reativar só suspended→active.
+- `GET /v1/session/memberships` expõe `account_status` e o seletor web mostra a conta bloqueada como tal, sem oferecê-la.
+- Evidência: `tenant/tenant-scope-function.test.ts` (escopo recusado e `findDbMembership` nulo), `modules/platform/clients-db.test.ts` (transições, expiração, terminal).

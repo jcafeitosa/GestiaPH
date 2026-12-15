@@ -57,10 +57,10 @@ export async function fetchClients(status: ClientStatusFilter): Promise<ClientAc
   return raw.clients;
 }
 
-/** POST /v1/platform/clients/:id/suspend or /reactivate. platform_operator only; `reason` is 10 to 500 characters. */
+/** POST /v1/platform/clients/:id/<action>. platform_operator only; `reason` is 10 to 500 characters. */
 export async function changeClientStatus(
   id: string,
-  action: "suspend" | "reactivate",
+  action: "suspend" | "reactivate" | "begin-closing" | "finish-closing",
   reason: string,
 ): Promise<{ id: string; status: ClientAccount["status"] }> {
   const raw = await apiPost(`/v1/platform/clients/${encodeURIComponent(id)}/${action}`, { reason });

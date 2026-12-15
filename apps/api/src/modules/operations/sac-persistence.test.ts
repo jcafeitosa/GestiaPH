@@ -27,7 +27,7 @@ import {
   getSacTicket,
   listSacTicketEvents,
 } from "./store.ts";
-import { resetOperationsFixtures } from "./fixture-store.ts";
+import { ensureAssigneeMembersOfA, resetOperationsFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 if (!DB_TESTS && (process.env.CI !== undefined || process.env.REQUIRE_DB !== undefined)) {
@@ -191,7 +191,11 @@ describe.skipIf(!DB_TESTS)("M33 SAC cross-tenant writes are refused (RN-1, WITH 
 });
 
 describe.skipIf(!DB_TESTS)("M33 SAC transitions, assignment, comments and history", () => {
-  beforeEach(resetOperationsFixtures);
+  beforeEach(async () => {
+    await resetOperationsFixtures();
+    // RF-166: assignment validates membership; seed the director assignee's row (see fixture-store).
+    await ensureAssigneeMembersOfA();
+  });
 
   test("open writes the first history row with the requester", async () => {
     const ticket = await createSacTicket(ctxA, "  Ascensor  ");
@@ -245,6 +249,17 @@ describe.skipIf(!DB_TESTS)("M33 SAC transitions, assignment, comments and histor
     expect(last?.payload).toEqual({ assignee_user_id: DEV_USER_ETA });
   });
 
+  test("assignment to a non-member answers invalid_assignee and writes no assign event (RF-166)", async () => {
+    const ticket = await createSacTicket(ctxA, "Asignación inválida");
+    // DEV_USER_BETA is a member of coproperty B only, never of A.
+    const result = await assignSacTicket(ctxA, ticket.id, DEV_USER_BETA);
+    expect(result).toEqual({ ok: false, code: "invalid_assignee" });
+    const events = await listSacTicketEvents(ctxA, ticket.id);
+    expect(events.some((e) => e.action === "assign")).toBe(false);
+    const stored = await getSacTicket(ctxA, ticket.id);
+    expect(stored?.assignee_user_id).toBeNull();
+  });
+
   test("a comment is stored with its body and the first one sets first_responded_at", async () => {
     const ticket = await createSacTicket(ctxA, "Cobro duplicado");
     const first = await addSacTicketComment(ctxA, ticket.id, "Estamos revisando el cobro.");
@@ -295,6 +310,7 @@ describe.skipIf(!DB_TESTS)("M33 SAC routes: role checks, validation and tenant s
   let ticketId = "";
   beforeEach(async () => {
     await resetOperationsFixtures();
+    await ensureAssigneeMembersOfA();
     ticketId = (await createSacTicket(ctxA, "Ruido en la torre B")).id;
   });
 
@@ -315,6 +331,13 @@ describe.skipIf(!DB_TESTS)("M33 SAC routes: role checks, validation and tenant s
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toBe("invalid_transition");
     expect((await getSacTicket(ctxA, ticketId))?.status).toBe("nuevo");
+  });
+
+  test("assigning a non-member answers 400 invalid_assignee and writes nothing (RF-166)", async () => {
+    const res = await call("POST", `/v1/sac/tickets/${ticketId}/assign`, asAdminA, { assignee_user_id: DEV_USER_BETA });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("invalid_assignee");
+    expect((await getSacTicket(ctxA, ticketId))?.assignee_user_id).toBeNull();
   });
 
   test("admin_ph assigns and comments; the detail read returns the history", async () => {

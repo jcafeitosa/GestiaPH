@@ -145,12 +145,19 @@ describe.skipIf(!DB_TESTS)("M7 on-behalf booking, reminder producer and units/mi
       await ownerTx(DEV_COPROPERTY_A, (tx) =>
         tx.select().from(eventStore).where(eq(eventStore.streamId, "reservation:" + created.id)).orderBy(eventStore.streamVersion),
       )
-    ).filter((x) => x.type === "reservation.booking.created.v1");
+    ).filter(
+      (x) =>
+        x.type === "reservation.booking.created.v1" &&
+        (x.payload as { startsAt?: string }).startsAt === created.starts_at,
+    );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.actorUserId).toBe(DEV_USER_ALPHA);
     const payload = rows[0]?.payload as Record<string, unknown>;
     expect(payload.onBehalf).toBe(true);
-    // The free-text motivo never travels in an outbox payload (PII rule, contracts/events.ts).
+    // #569 + CTO decision: the motivo stays in the tenant row; the event only says one exists
+    // and never carries the free text (PII in the append-only store, #313).
+    expect(payload.hasMotivo).toBe(true);
+    expect(payload.motivo).toBeUndefined();
     expect(JSON.stringify(payload)).not.toContain("teléfono");
   });
 

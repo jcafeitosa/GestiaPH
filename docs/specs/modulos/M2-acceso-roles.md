@@ -314,3 +314,10 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | M2-8 | E0 | Remover `0001_tenant_rls_skeleton.sql` | — | **concluído** (`602c6c5`) |
 | M2-10 | E0 | Recuperación de contraseña (RN-13) y MFA TOTP + respaldo (RN-10) en backend; MFA obligatorio en `/v1/platform/*` | D-2 | parcial: backend implementado; pendiente política de recuperación, texto es-CO definitivo y UI web (`twoFactorClient`, páginas de reset y segundo factor) |
 | M2-9 | E0 | Parametrizar zona horaria, locale, retención y autoridad de protección de datos por `country pack` (núcleo neutro, sin constantes de país) | multi-país §4; G-TENANT | pendiente |
+
+## Atualização 2026-12-14 — RF-117 (#389): convite em lote por unidade e saída do beco
+
+- Novo `POST /v1/memberships/invitations/batch-by-unit {unit_ids}` (admin_ph): convida cada pessoa com `unit_membership` ativa nas unidades, com o papel da própria unidade (residente|copropietario, nunca do corpo). Sem e-mail, já membro, pendente ou repetida no lote → `skipped` nomeado por item; falha de e-mail expira o convite e conta `failed`. Tokens não voltam na resposta do lote (só e-mail).
+- UI: card "Invitar por unidad" em EquipoPage com resumo e motivos por pessoa.
+- Beco "sin membresías": o estado vazio do AuthGate agora explica a saída (link de convite com o e-mail convidado, botão para `/invitacion`, retry/sair) em vez de só pedir para falar com o administrador.
+- Evidência: `tenant/invitations-batch-db.test.ts` (lote misto, repetição, não-admin 403), resumo web em `features/administracion/api.ts`.

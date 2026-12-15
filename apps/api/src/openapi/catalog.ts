@@ -4,6 +4,8 @@ import {
   announcementCreateResponseSchema,
   announcementListResponseSchema,
   announcementDeliveriesResponseSchema,
+  contactPreferenceResponseSchema,
+  contactPreferenceUpdateBodySchema,
 } from "@gestiaph/contracts/communications";
 import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
 import {
@@ -24,7 +26,7 @@ import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLE
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
 import { OBLIGATION_READ_ROLES } from "../modules/operations/obligation-rules.ts";
-import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
+import { activeCopropertyBodySchema, acceptInvitationBodySchema, batchByUnitInvitationsBodySchema, batchByUnitInvitationsResponseSchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
   invitationAcceptedSchema,
@@ -49,7 +51,7 @@ import {
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
 } from "@gestiaph/contracts/agents";
-import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
+import { obligationsListSchema, pqrsListSchema, sacL0QueueSchema, sacL0TicketResponseSchema } from "@gestiaph/contracts/operations";
 import {
   openVisitsListSchema,
   visitCheckOutResponseSchema,
@@ -57,8 +59,19 @@ import {
   visitRegisterResponseSchema,
 } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
-import { approvalsListSchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalRequestCreateResponseSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import { approvalsListSchema, approvalListQuerySchema, rendicionStatusSchema, approvalCreateResponseSchema, approvalCreateRequestSchema, approvalRequestCreateResponseSchema, approvalRequestCreateRequestSchema, evidencePackageResponseSchema, signEnvelopeCreateRequestSchema, signEnvelopeCreateResponseSchema, signEnvelopeDeclineRequestSchema, signEnvelopeResponseSchema, signEnvelopeSignRequestSchema, signOtpIssueResponseSchema } from "@gestiaph/contracts/governance";
+import { PERMISSIONS, rolesForPermission } from "../auth/permission-matrix.ts";
+import { SIGN_MANAGE_ROLES, SIGN_READ_ROLES, SIGN_SIGNER_ROLES } from "../modules/signatures/handlers.ts";
+import {
+  commonAreasListSchema,
+  reservationActionResponseSchema,
+  reservationBlackoutCreateBodySchema,
+  reservationBlackoutCreateResponseSchema,
+  reservationBlackoutRemoveResponseSchema,
+  reservationBlackoutsListSchema,
+  reservationRemindersResponseSchema,
+  reservationsListSchema,
+} from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -72,12 +85,35 @@ import {
   intranetRsvpEnvelopeSchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
-import { createTimeEntryBodySchema, timeEntryListResponseSchema, timeEntryResponseSchema } from "@gestiaph/contracts/attendance";
+import {
+  attendanceExceptionListResponseSchema,
+  attendanceExceptionResponseSchema,
+  attendancePolicyResponseSchema,
+  attendancePostListResponseSchema,
+  attendancePostResponseSchema,
+  attendanceShiftListResponseSchema,
+  attendanceShiftResponseSchema,
+  createAttendanceExceptionBodySchema,
+  createAttendancePostBodySchema,
+  createAttendanceShiftBodySchema,
+  createOvertimePreApprovalBodySchema,
+  createTimeEntryBodySchema,
+  decideAttendanceExceptionBodySchema,
+  decideOvertimePreApprovalBodySchema,
+  overtimePreApprovalListResponseSchema,
+  overtimePreApprovalResponseSchema,
+  timeEntryListResponseSchema,
+  timeEntryResponseSchema,
+  updateAttendanceShiftBodySchema,
+  upsertAttendancePolicyBodySchema,
+} from "@gestiaph/contracts/attendance";
 import {
   billQueueEventSchema,
   buildPreInvoiceInputSchema,
-  queueEventSchema,
+  fiscalQueueQuerySchema,
+  operatorQueueEventSchema,
   queueItemResponseSchema,
+  queueListResponseSchema,
   registerQueueEventSchema,
 } from "@gestiaph/contracts/fiscal";
 import {
@@ -234,8 +270,8 @@ import {
   workTaskResponseSchema,
 } from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
-import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
-import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
+import { approvalVoteRequestSchema, approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
+import { monthCloseQuerySchema, monthCloseSchema } from "@gestiaph/contracts/finance";
 import {
   callTokenBodySchema,
   callTokenSchema,
@@ -262,6 +298,8 @@ import {
   complianceSupportSessionsResponseSchema,
   creditNoteBodySchema,
   creditNoteResponseSchema,
+  feDocumentsQuerySchema,
+  feDocumentsResponseSchema,
   financeCopropertiesQuerySchema,
   financeCopropertiesResponseSchema,
   invoicesListQuerySchema,
@@ -277,6 +315,8 @@ import {
   platformCopropertiesQuerySchema,
   platformCopropertiesResponseSchema,
   platformHealthSchema,
+  registerFiscalDocumentBodySchema,
+  registerFiscalDocumentResponseSchema,
   retryJobResponseSchema,
   setFlagBodySchema,
   setFlagResponseSchema,
@@ -284,7 +324,11 @@ import {
   startSupportSessionResponseSchema,
 } from "@gestiaph/contracts/platform-ops";
 import {
+  adminAcceptanceAcceptedSchema,
+  adminAcceptanceBodySchema,
   onboardingChecklistItemSchema,
+  onboardingRunCancelBodySchema,
+  onboardingRunCancelledSchema,
   onboardingRunDetailSchema,
   onboardingRunReadySchema,
   onboardingRunStartBodySchema,
@@ -385,16 +429,14 @@ import { aiAskBodySchema, aiAskResponseSchema, aiUsageResponseSchema } from "@ge
 /** Roles that may read the PQRS list and detail. */
 const PQRS_READ_ROLES = [Role.ADMIN_PH, Role.STAFF, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO] as const;
 
-/** Council members who vote on approvals (the secretario drafts and convenes, it does not vote). */
-const COUNCIL_VOTING_ROLES = [Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO] as const;
-
-/** Readers of approvals and rendicion status. */
-const APPROVAL_READ_ROLES = [
-  ...COUNCIL_SHELL_ROLES,
-  Role.ADMIN_PH,
-  Role.REVISOR_FISCAL,
-  Role.ACCOUNTANT,
-] as const;
+/** Governance role sets come from the central permission matrix (RF-170 #442), the same source the handlers enforce. */
+const COUNCIL_VOTING_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_VOTE);
+const APPROVAL_READ_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_READ);
+const APPROVAL_CREATE_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_CREATE);
+const APPROVAL_REQUEST_CREATE_ROLES = rolesForPermission(
+  PERMISSIONS.GOVERNANCE_APPROVAL_REQUESTS_CREATE,
+);
+const RENDICION_READ_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_RENDICION_READ);
 
 /** Roles that can obtain a LiveKit grant in at least one room kind (see livekit/rooms.ts GRANTS). */
 const CALL_TOKEN_ROLES = [
@@ -454,6 +496,36 @@ const INTRANET_READ_ROLES = [
   ...COUNCIL_SHELL_ROLES,
 ] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
+
+const accountStatementResponseSchema = z.object({
+  unit_id: z.string(),
+  as_of: z.string(),
+  balance_minor: z.string(),
+  aging_status: z.string(),
+  interest_status: z.enum(["applied", "sin_regla_certificada"]),
+  charges: z.array(z.object({
+    id: z.string(),
+    period: z.string(),
+    concept: z.string(),
+    fund_kind: z.string(),
+    due_date: z.string(),
+    status: z.string(),
+    amount_minor: z.string(),
+    paid_minor: z.string(),
+    outstanding_minor: z.string(),
+    accrued_interest_minor: z.string(),
+  })),
+  allocations: z.array(z.object({
+    id: z.string(),
+    charge_id: z.string(),
+    amount_minor: z.string(),
+    kind: z.string(),
+    created_at: z.string(),
+  })),
+});
+
+/** GET /v1/billing/my-account: handleMyAccount returns { units }, one statement per unit of the caller. */
+const myAccountResponseSchema = z.object({ units: z.array(accountStatementResponseSchema) });
 
 /** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
 const VENDOR_TOKEN_PARAM = {
@@ -690,6 +762,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: invitationCreatedSchema,
     successStatus: 201,
   },
+  "POST /v1/memberships/invitations/batch-by-unit": {
+    access: "tenant",
+    tag: "tenant",
+    summary: "Invite the people of whole units in one batch (role from each unit membership)",
+    roles: [Role.ADMIN_PH],
+    body: batchByUnitInvitationsBodySchema,
+    response: batchByUnitInvitationsResponseSchema,
+  },
   "POST /v1/memberships/invitations/accept": {
     access: "session",
     tag: "tenant",
@@ -718,13 +798,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "List governance approvals",
     roles: APPROVAL_READ_ROLES,
+    query: approvalListQuerySchema,
     response: approvalsListSchema,
   },
   "POST /v1/governance/approvals": {
     access: "tenant",
     tag: "governance",
     summary: "Create a governance approval",
-    roles: APPROVAL_READ_ROLES,
+    roles: APPROVAL_CREATE_ROLES,
+    body: approvalCreateRequestSchema,
     response: approvalCreateResponseSchema,
     successStatus: 201,
   },
@@ -733,14 +815,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "governance",
     summary: "Cast the caller's vote on an approval",
     roles: COUNCIL_VOTING_ROLES,
-    noBody: true,
+    body: approvalVoteRequestSchema,
     response: approvalVoteResponseSchema,
   },
   "POST /v1/governance/approval-requests": {
     access: "tenant",
     tag: "governance",
     summary: "Create a governance approval request",
-    roles: COUNCIL_VOTING_ROLES,
+    roles: APPROVAL_REQUEST_CREATE_ROLES,
+    body: approvalRequestCreateRequestSchema,
     response: approvalRequestCreateResponseSchema,
     successStatus: 201,
   },
@@ -748,8 +831,60 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "governance",
     summary: "Read the rendicion de cuentas status",
-    roles: APPROVAL_READ_ROLES,
+    roles: RENDICION_READ_ROLES,
     response: rendicionStatusSchema,
+  },
+
+  // M36 signature envelope (#540, #541, #542): order, OTP and evidence
+  "POST /v1/sign/envelopes": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Create a signature envelope with its ordered signers",
+    roles: SIGN_MANAGE_ROLES,
+    body: signEnvelopeCreateRequestSchema,
+    response: signEnvelopeCreateResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/sign/envelopes/:id/send": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Send a draft envelope to its signers (creator only)",
+    roles: SIGN_MANAGE_ROLES,
+    noBody: true,
+    response: signEnvelopeResponseSchema,
+  },
+  "POST /v1/sign/envelopes/:id/otp": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Issue the caller's OTP for an envelope (hash stored, code delivered)",
+    roles: SIGN_SIGNER_ROLES,
+    noBody: true,
+    response: signOtpIssueResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/sign/envelopes/:id/sign": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Sign an envelope with the OTP, respecting the signer turn",
+    roles: SIGN_SIGNER_ROLES,
+    body: signEnvelopeSignRequestSchema,
+    response: signEnvelopeResponseSchema,
+    validationErrors: ["400", "422"],
+  },
+  "POST /v1/sign/envelopes/:id/decline": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Decline an envelope as its signer",
+    roles: SIGN_SIGNER_ROLES,
+    body: signEnvelopeDeclineRequestSchema,
+    response: signEnvelopeResponseSchema,
+  },
+  "GET /v1/sign/envelopes/:id/evidence-package": {
+    access: "tenant",
+    tag: "signature",
+    summary: "Read the sealed evidence package of a completed envelope",
+    roles: SIGN_READ_ROLES,
+    response: evidencePackageResponseSchema,
   },
 
   // Finance and obligations
@@ -758,9 +893,10 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "finance",
     summary: "Read the month-close checklist for a period",
     roles: [...COUNCIL_SHELL_ROLES, ...FISCAL_OVERSIGHT_ROLES, Role.ADMIN_PH, Role.DIRECTOR],
-    // The handler always answers 501 not_implemented (no persisted close yet). Documented as the only response.
-    response: monthCloseNotImplementedSchema,
-    successStatus: 501,
+    query: monthCloseQuerySchema,
+    // #402: the real checklist (200). A missing/malformed period answers 422 invalid_period.
+    response: monthCloseSchema,
+    successStatus: 200,
   },
   "GET /v1/obligations": {
     access: "tenant",
@@ -1015,14 +1151,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "communications",
     summary: "Mark announcement as read (idempotent)",
+    noBody: true,
     response: noContentSchema,
     successStatus: 204,
   },
   "GET /v1/communications/announcements/:id/deliveries": {
     access: "tenant",
     tag: "communications",
-    summary: "List read receipts for an announcement",
+    summary: "List in-app read receipts and per-channel delivery attempts for an announcement",
     response: announcementDeliveriesResponseSchema,
+  },
+  "PUT /v1/communications/preferences/:channel": {
+    access: "tenant",
+    tag: "communications",
+    summary: "Set your own contact preference for a channel (WhatsApp opt-in needs consent)",
+    body: contactPreferenceUpdateBodySchema,
+    response: contactPreferenceResponseSchema,
   },
   "POST /v1/access/doors/:id/unlock": {
     access: "tenant",
@@ -1295,6 +1439,20 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: sacTicketEscalationBodySchema,
     response: sacTicketResponseSchema,
   },
+  "GET /v1/platform/sac/queue": {
+    access: "platform",
+    tag: "sac",
+    summary: "L0 SAC queue of a client inside an active support session (PII masked unless break-glass)",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    response: sacL0QueueSchema,
+  },
+  "GET /v1/platform/sac/tickets/:id": {
+    access: "platform",
+    tag: "sac",
+    summary: "Read one L0 SAC ticket inside an active support session",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    response: sacL0TicketResponseSchema,
+  },
   "GET /v1/porteria/visitors": {
     access: "tenant",
     tag: "porteria",
@@ -1356,6 +1514,30 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.RESIDENTE, Role.COPROPIETARIO, Role.PORTERIA, Role.STAFF],
     response: commonAreasListSchema,
   },
+  "GET /v1/common-areas/:id/blackouts": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the blackout windows of a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
+    response: reservationBlackoutsListSchema,
+  },
+  "POST /v1/common-areas/:id/blackouts": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Create a blackout window for a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    body: reservationBlackoutCreateBodySchema,
+    response: reservationBlackoutCreateResponseSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/common-areas/:id/blackouts/:blackoutId": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Remove a blackout window from a common area",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    noBody: true,
+    response: reservationBlackoutRemoveResponseSchema,
+  },
   "GET /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -1391,6 +1573,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "porteria",
     summary: "Check a visit out at the gatehouse",
     roles: [Role.PORTERIA, Role.ADMIN_PH],
+    noBody: true,
     response: visitCheckOutResponseSchema,
   },
   "POST /v1/reservations": {
@@ -1401,6 +1584,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/reminders": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Emit due reservation reminders for the caller's coproperty (scheduler entry point)",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: reservationRemindersResponseSchema,
   },
   "POST /v1/reservations/:id/approve": {
     access: "tenant",
@@ -1566,12 +1757,115 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.STAFF],
     response: timeEntryListResponseSchema,
   },
+  "GET /v1/attendance/policy": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Read the coproperty's attendance policy",
+    response: attendancePolicyResponseSchema,
+  },
+  "PUT /v1/attendance/policy": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Create or replace the coproperty's attendance policy",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: upsertAttendancePolicyBodySchema,
+    response: attendancePolicyResponseSchema,
+  },
+  "POST /v1/attendance/posts": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Create an attendance post (puesto)",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: createAttendancePostBodySchema,
+    successStatus: 201,
+    response: attendancePostResponseSchema,
+  },
+  "GET /v1/attendance/posts": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "List attendance posts of the coproperty",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD, Role.DIRECTOR],
+    response: attendancePostListResponseSchema,
+  },
+  "POST /v1/attendance/shifts": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Create a draft attendance shift",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: createAttendanceShiftBodySchema,
+    successStatus: 201,
+    response: attendanceShiftResponseSchema,
+  },
+  "GET /v1/attendance/shifts": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "List attendance shifts of the coproperty",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD, Role.DIRECTOR],
+    response: attendanceShiftListResponseSchema,
+  },
+  "PATCH /v1/attendance/shifts/:id": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Publish or cancel a draft attendance shift",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: updateAttendanceShiftBodySchema,
+    response: attendanceShiftResponseSchema,
+  },
+  "POST /v1/attendance/exceptions": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Record an attendance exception for a staff member",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: createAttendanceExceptionBodySchema,
+    successStatus: 201,
+    response: attendanceExceptionResponseSchema,
+  },
+  "GET /v1/attendance/exceptions": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "List attendance exceptions of the coproperty",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD, Role.DIRECTOR],
+    response: attendanceExceptionListResponseSchema,
+  },
+  "POST /v1/attendance/exceptions/:id/decision": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Approve or reject an attendance exception (never the requester)",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: decideAttendanceExceptionBodySchema,
+    response: attendanceExceptionResponseSchema,
+  },
+  "POST /v1/attendance/overtime-pre-approvals": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Request overtime pre-approval for a staff member (requester is the caller)",
+    roles: [Role.STAFF, Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: createOvertimePreApprovalBodySchema,
+    successStatus: 201,
+    response: overtimePreApprovalResponseSchema,
+  },
+  "GET /v1/attendance/overtime-pre-approvals": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "List overtime pre-approvals (staff see only their own)",
+    roles: [Role.STAFF, Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD, Role.DIRECTOR],
+    response: overtimePreApprovalListResponseSchema,
+  },
+  "POST /v1/attendance/overtime-pre-approvals/:id/decision": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Approve or reject overtime pre-approval from a distinct approver role",
+    roles: [Role.ADMIN_PH, Role.SUPERVISOR_SEGURIDAD],
+    body: decideOvertimePreApprovalBodySchema,
+    response: overtimePreApprovalResponseSchema,
+  },
   "GET /v1/fiscal/emisores/:emisorId/fila": {
     access: "tenant",
     tag: "fiscal",
-    summary: "List emission queue items with pre-invoices and portal checklists",
+    summary: "List emission queue items with pre-invoices and portal checklists, optionally filtered by state",
     roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
-    response: queueItemResponseSchema,
+    query: fiscalQueueQuerySchema,
+    response: queueListResponseSchema,
   },
   "POST /v1/fiscal/emisores/:emisorId/fila": {
     access: "tenant",
@@ -1605,7 +1899,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "fiscal",
     summary: "Apply a queue event: contingency, reject (DIAN rejection), or cancel",
     roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
-    body: queueEventSchema,
+    body: operatorQueueEventSchema,
     successStatus: 200,
     response: queueItemResponseSchema,
   },
@@ -2383,6 +2677,39 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     query: mrrQuerySchema,
     response: mrrResponseSchema,
   },
+  "GET /v1/platform/finance/fe-documents": {
+    access: "platform",
+    tag: "platform-finance",
+    summary: "List the FE ledger documents of one platform invoice",
+    roles: [Role.PLATFORM_FINANCE, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    query: feDocumentsQuerySchema,
+    response: feDocumentsResponseSchema,
+  },
+  "POST /v1/platform/finance/fe-documents/:id/register": {
+    access: "platform",
+    tag: "platform-finance",
+    summary: "Register the DIAN portal emission record of a platform FE document",
+    roles: [Role.PLATFORM_FINANCE],
+    body: registerFiscalDocumentBodySchema,
+    response: registerFiscalDocumentResponseSchema,
+  },
+
+  "GET /v1/billing/my-account": {
+    access: "tenant",
+    tag: "platform-finance",
+    summary: "Read resident account statement per unit",
+    // The handler only requires a tenant context (own units), so every tenant role can call it.
+    roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, Role.DIRECTOR, Role.ACCOUNTANT, Role.REVISOR_FISCAL, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO, Role.PORTERIA, Role.SUPERVISOR_SEGURIDAD, Role.STAFF, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    response: myAccountResponseSchema,
+  },
+  "GET /v1/billing/units/:unitId/statement": {
+    access: "tenant",
+    tag: "platform-finance",
+    summary: "Read the account statement of one unit",
+    // staffCanRead (admin, director, accountant, fiscal oversight, council shell) or a member of the unit.
+    roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, Role.DIRECTOR, Role.ACCOUNTANT, Role.REVISOR_FISCAL, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
+    response: accountStatementResponseSchema,
+  },
 
   // Platform: clients
   "GET /v1/platform/clients": {
@@ -2412,6 +2739,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "platform",
     tag: "platform-clients",
     summary: "Reactivate a platform client",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: clientStatusBodySchema,
+    response: clientStatusResponseSchema,
+  },
+  "POST /v1/platform/clients/:id/begin-closing": {
+    access: "platform",
+    tag: "platform-clients",
+    summary: "Begin closing a platform client (offboarding: blocks tenant use, expires pending invitations)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: clientStatusBodySchema,
+    response: clientStatusResponseSchema,
+  },
+  "POST /v1/platform/clients/:id/finish-closing": {
+    access: "platform",
+    tag: "platform-clients",
+    summary: "Finish closing a platform client (terminal closed state)",
     roles: [Role.PLATFORM_OPERATOR],
     body: clientStatusBodySchema,
     response: clientStatusResponseSchema,
@@ -2530,6 +2873,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_OPERATOR],
     noBody: true,
     response: onboardingRunReadySchema,
+  },
+  "POST /v1/platform/onboarding/runs/:id/cancel": {
+    access: "platform",
+    tag: "platform-onboarding",
+    summary: "Cancel a stuck onboarding run (cancelled or failed terminal outcome)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: onboardingRunCancelBodySchema,
+    response: onboardingRunCancelledSchema,
+  },
+  "POST /v1/onboarding/admin-invitation/accept": {
+    access: "session",
+    tag: "platform-onboarding",
+    summary: "Accept the administrator invitation with terms and DPA versions",
+    body: adminAcceptanceBodySchema,
+    response: adminAcceptanceAcceptedSchema,
+    successStatus: 201,
   },
 
   // Platform: ops, compliance, support

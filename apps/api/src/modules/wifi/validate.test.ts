@@ -14,6 +14,11 @@ describe("parseCredentialInput", () => {
     expect(parseCredentialInput({ username: "x".repeat(33), password: "correct horse 42" })).toEqual({ ok: false, field: "username" });
   });
 
+  test("RF-180: the guest login `gest` is reserved and never a resident credential", () => {
+    expect(parseCredentialInput({ username: "gest", password: "correct horse 42" })).toEqual({ ok: false, field: "username" });
+    expect(parseCredentialInput({ username: " GEST ", password: "correct horse 42" })).toEqual({ ok: false, field: "username" });
+  });
+
   test("rejects a password shorter than 12 characters", () => {
     expect(parseCredentialInput({ username: "maria", password: "short-1234" })).toEqual({ ok: false, field: "password" });
   });

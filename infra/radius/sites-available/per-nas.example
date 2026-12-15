@@ -1,0 +1,32 @@
+# Per-NAS virtual server template (RF-180, #452) — NOT enabled as shipped.
+#
+# Provisioning (M70-RADIUS-E2E, spec M70 §17) writes one enabled site per
+# registered NAS from the credentials shown once by the platform API rotation
+# endpoints, e.g. sites-enabled/<nas-identifier>:
+#
+#	server <nas-identifier> {
+#		listen {
+#			ipaddr = *
+#			type = auth
+#			port = 1812
+#		}
+#
+#		authorize {
+#			update control {
+#				&REST-HTTP-Header += "x-radius-nas: <nas-identifier>"
+#				&REST-HTTP-Header += "Authorization: Bearer <nas-api-key>"
+#			}
+#			rest
+#		}
+#
+#		authenticate {
+#			Auth-Type Accept {
+#			}
+#		}
+#	}
+#
+# The matching clients.conf block points at this site with
+# `virtual_server = <nas-identifier>` and sets
+# `nas_identifier = <coproperty-uuid>` so the REST URL is tenant-scoped.
+# The API key is verified by the platform against its scrypt hash; a key from
+# copropiedad A presented for B is refused there.

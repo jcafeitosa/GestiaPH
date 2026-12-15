@@ -178,12 +178,105 @@ describe("production boundaries", () => {
   });
 });
 
+describe("development boot refuses non-local origins (#454)", () => {
+  const boot = (vars: Record<string, string>) =>
+    runChild(
+      ["-e", `const { assertServerEnv } = await import(${JSON.stringify(envModule)}); assertServerEnv(); console.log("BOOTED");`],
+      { APP_ENV: "development", ...vars },
+    );
+
+  test("a public WEB_ORIGIN in development is refused and names the variable", async () => {
+    const { exitCode, stderr } = await boot({ WEB_ORIGIN: "https://app.example.test" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("WEB_ORIGIN must point to a local host in development");
+  });
+
+  test("a public API_PUBLIC_URL in development is refused and names the variable", async () => {
+    const { exitCode, stderr } = await boot({ API_PUBLIC_URL: "https://api.example.test" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("API_PUBLIC_URL must point to a local host in development");
+  });
+
+  test("localhost origins boot in development", async () => {
+    const { exitCode, stdout } = await boot({
+      WEB_ORIGIN: "http://localhost:8080",
+      API_PUBLIC_URL: "http://127.0.0.1:3000",
+    });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("BOOTED");
+  });
+
+  test.each(["BETTER_AUTH_URL", "PUBLIC_SITE_URL", "PUBLIC_APP_URL"])(
+    "a public %s in development is refused and names the variable",
+    async (name) => {
+      const { exitCode, stderr } = await boot({ [name]: "https://public.example.test" });
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain(`${name} must point to a local host in development`);
+    },
+  );
+
+  test("bun test stays exempt: APP_ENV=development with NODE_ENV=test boots with example.test origins", async () => {
+    const { exitCode, stdout } = await boot({
+      NODE_ENV: "test",
+      WEB_ORIGIN: "https://app.example.test",
+      BETTER_AUTH_URL: "https://api.example.test",
+    });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("BOOTED");
+  });
+});
+
 describe("M43 sealed bids: the master key is required outside development and test", () => {
   test("production boots only with VENDOR_BID_SEAL_KEY (fail closed at startup)", async () => {
     const { VENDOR_BID_SEAL_KEY: _omitted, ...withoutKey } = PRODUCTION_VARS;
     const { exitCode, stderr } = await runChild(["src/index.ts"], withoutKey);
     expect(exitCode).not.toBe(0);
     expectRedactedFatalError(stderr);
+  });
+});
+
+describe("Wi-Fi guest master keys (RF-180): validated if set, versioned, never echoed", () => {
+  const runAssert = (vars: Record<string, string>) =>
+    runChild(
+      [
+        "-e",
+        `const { assertWifiGuestMasterKeys } = await import(${JSON.stringify(envModule)}); assertWifiGuestMasterKeys(process.env); console.log("OK");`,
+      ],
+      vars,
+    );
+
+  test("absent keys are fine (guest feature opt-in, widget answers 503)", async () => {
+    const { exitCode, stdout } = await runAssert({});
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("OK");
+  });
+
+  test("a short current or previous key fails fast without echoing the value", async () => {
+    const cases: Array<Record<string, string>> = [
+      { WIFI_GUEST_MASTER_KEY: "too-short-secret" },
+      { WIFI_GUEST_MASTER_KEY_PREVIOUS: "too-short-secret" },
+    ];
+    for (const vars of cases) {
+      const { exitCode, stderr } = await runAssert(vars);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain("must be at least 32 characters");
+      expect(stderr).not.toContain("too-short-secret");
+    }
+  });
+
+  test("malformed key versions fail fast; well-formed keys and versions pass", async () => {
+    const bad = await runAssert({ WIFI_GUEST_MASTER_KEY_VERSION: "soon" });
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.stderr).toContain("WIFI_GUEST_MASTER_KEY_VERSION");
+
+    const good = await runAssert({
+      WIFI_GUEST_MASTER_KEY: "guest-master-key-at-least-32-characters",
+      WIFI_GUEST_MASTER_KEY_VERSION: "2",
+      WIFI_GUEST_MASTER_KEY_PREVIOUS: "previous-master-key-at-least-32-chars",
+      WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION: "0",
+    });
+    expect(good.exitCode).toBe(0);
+    expect(good.stdout).toBe("OK");
   });
 });
 

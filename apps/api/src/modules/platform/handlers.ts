@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { asc, count, eq, sql } from "drizzle-orm";
-import { coproperties } from "../../db/schema.ts";
+import { and, asc, count, eq, sql } from "drizzle-orm";
+import { coproperties, platformRoleGrants } from "../../db/schema.ts";
 import { appendEvents, currentStreamVersion, StreamVersionConflictError } from "../../events/event-store.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { setTenantScope } from "../../tenant/rls.ts";
@@ -74,7 +74,7 @@ export function handleListPlatformCoproperties(request: Request): Promise<Respon
   );
 }
 
-type SupportSessionInput = { coproperty_id: string; reason: string };
+type SupportSessionInput = { coproperty_id: string; reason: string; breakGlass: boolean };
 
 async function parseSupportSessionBody(request: Request): Promise<SupportSessionInput | Response> {
   let raw: unknown;
@@ -96,7 +96,10 @@ async function parseSupportSessionBody(request: Request): Promise<SupportSession
       400,
     );
   }
-  return { coproperty_id: body.coproperty_id, reason };
+  if (body.break_glass !== undefined && typeof body.break_glass !== "boolean") {
+    return platformError("invalid_break_glass", "break_glass debe ser booleano.", 400);
+  }
+  return { coproperty_id: body.coproperty_id, reason, breakGlass: body.break_glass === true };
 }
 
 /**
@@ -110,6 +113,22 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
     return await runAsPlatformRole(request, [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT], async (tx, operator) => {
       const input = await parseSupportSessionBody(request);
       if (input instanceof Response) return input;
+
+      // #304: break-glass is a property of this same audited session, never a second mechanism.
+      if (input.breakGlass) {
+        const [grant] = await tx
+          .select({ role: platformRoleGrants.role })
+          .from(platformRoleGrants)
+          .where(and(eq(platformRoleGrants.userId, operator.userId), eq(platformRoleGrants.role, Role.SUPPORT_BREAK_GLASS)))
+          .limit(1);
+        if (!grant) {
+          return platformError(
+            "break_glass_forbidden",
+            "La sesión break-glass exige el rol support_break_glass.",
+            403,
+          );
+        }
+      }
 
       const [target] = await tx
         .select({
@@ -134,8 +153,8 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
       const streamId = `access:${operator.userId}`;
       // DB-side record (migration 0022): the window is enforced by CHECK and read by platform_support_session_active().
       await tx.execute(sql`
-        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
-        values (${operator.userId}, ${target.id}, ${input.reason}, ${startedAt.toISOString()}, ${expiresAt.toISOString()})
+        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at, break_glass)
+        values (${operator.userId}, ${target.id}, ${input.reason}, ${startedAt.toISOString()}, ${expiresAt.toISOString()}, ${input.breakGlass})
       `);
       await appendEvents(tx, {
         copropertyId: target.id,
@@ -145,7 +164,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
         events: [
           {
             type: SUPPORT_SESSION_STARTED,
-            payload: { reason: input.reason, expires_at: expiresAt.toISOString() },
+            payload: { reason: input.reason, expires_at: expiresAt.toISOString(), break_glass: input.breakGlass },
             actorUserId: operator.userId,
             correlationId: randomUUID(),
           },
@@ -159,6 +178,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
             country_code: target.countryCode,
             reason: input.reason,
             expires_at: expiresAt.toISOString(),
+            break_glass: input.breakGlass,
             // Operator identity is masked; the raw e-mail and name never leave the server.
             operator: {
               id: operator.userId,
@@ -194,7 +214,7 @@ export function handleListActiveSupportSessions(request: Request): Promise<Respo
       return platformError("invalid_limit", `limit debe estar entre 1 y ${MAX_LIST_LIMIT}.`, 400);
     }
     const rows = await tx.execute(sql`
-      select id, operator_user_id, coproperty_id, reason, started_at, expires_at
+      select id, operator_user_id, coproperty_id, reason, started_at, expires_at, break_glass
       from platform_support_session
       where operator_user_id = ${operator.userId}
         and expires_at > now()
@@ -209,6 +229,7 @@ export function handleListActiveSupportSessions(request: Request): Promise<Respo
         reason: String(row.reason),
         started_at: row.started_at instanceof Date ? row.started_at.toISOString() : String(row.started_at),
         expires_at: row.expires_at instanceof Date ? row.expires_at.toISOString() : String(row.expires_at),
+        break_glass: row.break_glass === true,
       })),
     });
   });

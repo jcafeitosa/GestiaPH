@@ -16,6 +16,7 @@ import {
   validateMcpOrigin,
 } from "./mcp-transport.ts";
 import { invokeOpenBotTool, OPENBOT_TOOL_IDS } from "../openbot/tools.ts";
+import { MCP_PROTOCOL_VERSION } from "./constants.ts";
 
 export function handleProtectedResourceMetadata(request: Request): Response {
   const origin = resolveApiOrigin(request);
@@ -80,7 +81,26 @@ export async function handleMcpGet(request: Request): Promise<Response> {
   }
 
   if (prefersEventStream(request)) {
-    return mcpGetEventStreamResponse(request.signal);
+    // RF-177: per-user SSE ceiling. Overflow answers 429 in the JSON-RPC error shape.
+    const sse = mcpGetEventStreamResponse(request.signal, { userId: ctxOrErr.userId });
+    if (sse === null) {
+      return new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          error: { code: -32003, message: "Too many MCP streams for this user" },
+          id: null,
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+            "Retry-After": "30",
+          },
+        },
+      );
+    }
+    return sse;
   }
 
   return new Response(

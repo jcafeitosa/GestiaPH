@@ -63,8 +63,8 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     for (const [role, headers] of Object.entries(roleHeaders)) {
       if (role === "admin_ph") continue;
       const res = await call("POST", "/v1/calls/token", headers, body);
-      expect(res.status, `${role} /calls/token`).toBe(403);
-      expect((await res.json()).error).toBe("forbidden_role");
+      expect(res.status, `/calls/token`).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
     }
   });
 
@@ -77,8 +77,8 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     for (const [role, headers] of Object.entries(roleHeaders)) {
       if (role === "porteria") continue;
       const res = await call("POST", "/v1/calls/recording/consent", headers, body);
-      expect(res.status, `${role} /calls/recording/consent`).toBe(403);
-      expect((await res.json()).error).toBe("forbidden_role");
+      expect(res.status, `/calls/recording/consent`).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
     }
   });
 
@@ -90,8 +90,8 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     for (const [role, headers] of Object.entries(roleHeaders)) {
       if (role === "porteria") continue;
       const res = await call("POST", "/v1/calls/recording/start", headers, body);
-      expect(res.status, `${role} /calls/recording/start`).toBe(403);
-      expect((await res.json()).error).toBe("forbidden_role");
+      expect(res.status, `/calls/recording/start`).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
     }
   });
 
@@ -111,8 +111,8 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
       if (role === "admin_ph" || role === "director") {
         expect([201, 422]).toContain(res.status);
       } else {
-        expect(res.status, `${role} /security/alerts broadcast`).toBe(403);
-        expect((await res.json()).error).toBe("forbidden_role");
+        expect(res.status, `/security/alerts broadcast`).toBe(403);
+        expect((await res.json() as { error: string }).error).toBe("forbidden_role");
       }
     }
   });
@@ -124,8 +124,8 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     for (const [role, headers] of Object.entries(roleHeaders)) {
       if (role === "residente") continue;
       const res = await call("GET", "/v1/wifi/credentials", headers);
-      expect(res.status, `${role} /wifi/credentials`).toBe(403);
-      expect((await res.json()).error).toBe("forbidden_role");
+      expect(res.status, `/wifi/credentials`).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
     }
   });
 
@@ -137,8 +137,8 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     for (const [role, headers] of Object.entries(roleHeaders)) {
       if (role === "residente") continue;
       const res = await call("POST", "/v1/wifi/credentials", headers, body);
-      expect(res.status, `${role} /wifi/credentials create`).toBe(403);
-      expect((await res.json()).error).toBe("forbidden_role");
+      expect(res.status, `/wifi/credentials create`).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
     }
   });
 
@@ -151,8 +151,8 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
       if (role === "residente") {
         expect([200, 404, 422]).toContain(res.status); // 404 if id doesn't exist
       } else {
-        expect(res.status, `${role} /wifi/credentials/password`).toBe(403);
-        expect((await res.json()).error).toBe("forbidden_role");
+        expect(res.status, `/wifi/credentials/password`).toBe(403);
+        expect((await res.json() as { error: string }).error).toBe("forbidden_role");
       }
     }
   });
@@ -163,7 +163,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     // B's header for A's coproperty
     const res = await call("POST", `/v1/internal/radius/${DEV_COPROPERTY_A}/authorize`, betaB, body);
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe("forbidden_coproperty");
+    expect((await res.json() as { error: string }).error).toBe("forbidden_coproperty");
   });
 
   // ---- POST /v1/platform/finance/credit-notes (suspend) ----
@@ -177,7 +177,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
       reason: "test",
     });
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe("forbidden_role");
+    expect((await res.json() as { error: string }).error).toBe("forbidden_role");
   });
 
   // ---- POST /v1/memberships/invitations/accept ----
@@ -187,7 +187,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     const resNoSession = await call("POST", "/v1/memberships/invitations/accept", {}, body);
     expect(resNoSession.status).toBe(401);
     // Other roles (no valid token) -> 404/410/409/403
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+    for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/memberships/invitations/accept", headers, body);
       expect([401, 403, 404, 409, 410]).toContain(res.status);
     }
@@ -196,29 +196,29 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   // ---- POST /v1/agents/mcp ----
   test("POST /v1/agents/mcp: only agent tokens may post; human tokens 403 human_only_action", async () => {
     const body = { jsonrpc: "2.0", method: "tools/list", id: 1 };
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+    for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/agents/mcp", headers, body);
       expect(res.status).toBe(403);
-      expect((await res.json()).error).toBe("human_only_action");
+      expect((await res.json() as { error: string }).error).toBe("human_only_action");
     }
   });
 
   // ---- GET /v1/agents/mcp ----
   test("GET /v1/agents/mcp: only agent tokens may get; human tokens 403 human_only_action", async () => {
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+    for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("GET", "/v1/agents/mcp", headers);
       expect(res.status).toBe(403);
-      expect((await res.json()).error).toBe("human_only_action");
+      expect((await res.json() as { error: string }).error).toBe("human_only_action");
     }
   });
 
   // ---- POST /v1/integrations/openbot/mcp ----
   test("POST /v1/integrations/openbot/mcp: only agent tokens may post; human tokens 403 human_only_action", async () => {
     const body = { jsonrpc: "2.0", method: "tools/list", id: 1 };
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+    for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/integrations/openbot/mcp", headers, body);
       expect(res.status).toBe(403);
-      expect((await res.json()).error).toBe("human_only_action");
+      expect((await res.json() as { error: string }).error).toBe("human_only_action");
     }
   });
 });

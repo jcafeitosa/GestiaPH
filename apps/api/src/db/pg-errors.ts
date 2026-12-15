@@ -1,3 +1,18 @@
+/**
+ * Drizzle's query error puts the statement's parameters in its message ("Failed query: ... params: ..."), and the
+ * global error handler logs err.message (in error-detail mode). When a parameter is itself sensitive (a sealed bid
+ * amount or document reference, an opaque session token), the failure is rethrown without the parameters: a bare
+ * error whose cause is the driver error, which keeps the SQLSTATE and message for refusal mapping. Logs then never
+ * carry the parameter values. Non-query errors pass through untouched.
+ */
+export function withoutQueryParams(err: unknown): unknown {
+  if (!(err instanceof Error) || !err.message.startsWith("Failed query:")) return err;
+  const sanitized = new Error("the database refused the statement");
+  sanitized.name = "DatabaseStatementError";
+  sanitized.cause = (err as { cause?: unknown }).cause;
+  return sanitized;
+}
+
 /** Postgres SQLSTATE of err, or undefined. Walks the cause chain (drizzle wraps the driver error) up to 5 levels. */
 export function sqlStateOf(err: unknown): string | undefined {
   // The Bun SQL driver reports the SQLSTATE in `errno` (`code` is a generic server-error tag).

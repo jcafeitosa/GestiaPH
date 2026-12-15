@@ -1,7 +1,12 @@
 // M43 two-step opening on the web (D-12): the requests the admin page sends. The token never travels in a path, and the
 // second opener sends no body that names a person.
 import { describe, expect, test } from "bun:test";
-import { countersignVendorBidOpening, fetchPendingVendorBidOpenings, requestVendorBidOpening } from "./vendor-client.ts";
+import {
+  countersignVendorBidOpening,
+  fetchOpenedVendorBids,
+  fetchPendingVendorBidOpenings,
+  requestVendorBidOpening,
+} from "./vendor-client.ts";
 
 const BID = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
 
@@ -74,5 +79,38 @@ describe("pending approvals", () => {
     expect(calls[0]?.url).toBe("/v1/vendor-bids?status=pending_opening");
     expect(calls[0]?.init.method).toBe("GET");
     expect(result).toEqual([item]);
+  });
+});
+
+describe("opened bids", () => {
+  const OPENED = {
+    bid_id: BID,
+    reference_code: "LIC-2026-014",
+    amount_minor: 150000000,
+    currency: "COP",
+    document_ref: "DOC-1",
+    submitted_at: "2026-01-10T15:00:00-05:00",
+    opened_at: "2026-01-12T09:00:00-05:00",
+    opened_by_roles: ["presidente_consejo", "secretario_consejo"],
+  } as const;
+
+  test("GET ?status=opened reads the server list, not a session-only state", async () => {
+    let result: unknown;
+    const calls = await capture(async () => {
+      result = await fetchOpenedVendorBids();
+    }, { items: [OPENED] });
+    expect(calls[0]?.url).toBe("/v1/vendor-bids?status=opened");
+    expect(calls[0]?.init.method).toBe("GET");
+    expect(result).toEqual([OPENED]);
+  });
+
+  test("the call carries the active coproperty header", async () => {
+    const copropertyId = "00000000-0000-4000-8000-000000000001";
+    const calls = await capture(async () => {
+      localStorage.setItem("gestiaph_coproperty_id", copropertyId);
+      await fetchOpenedVendorBids();
+    }, { items: [] });
+    const headers = new Headers(calls[0]?.init.headers);
+    expect(headers.get("X-Coproperty-Id")).toBe(copropertyId);
   });
 });
