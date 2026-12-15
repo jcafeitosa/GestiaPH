@@ -43,6 +43,12 @@ const KNOWN_GAPS: Record<string, { reason: string; cross: Observed; malformed: O
     malformed: { status: 501, error: "dev_auth_unsupported" },
     missing: { status: 501, error: "dev_auth_unsupported" },
   },
+  "POST /v1/memberships/invitations/batch-by-unit": {
+    reason: "dev auth short-circuits with 501 before the membership check; production path not covered here",
+    cross: { status: 501, error: "dev_auth_unsupported" },
+    malformed: { status: 501, error: "dev_auth_unsupported" },
+    missing: { status: 501, error: "dev_auth_unsupported" },
+  },
 };
 
 type TenantRoute = { key: string; method: string; path: string };

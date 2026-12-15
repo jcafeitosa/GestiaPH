@@ -586,6 +586,8 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"not seeded here. Referenced by modules/porteria/* tests, not verified here.",
 	visitor_doc_key:
 		"visitor document encryption keys (0124): secret material.",
+	visits:
+		"not seeded here. Referenced by modules/porteria/* tests, not verified here.",
 };
 
 /** Error text from a rejected insert: drizzle may wrap the pg error, so check the message and the cause. */
