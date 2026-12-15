@@ -259,17 +259,19 @@ export interface AuditCheckpoint {
   last_seq: number;
   last_hash: string;
   issued_at: string;
-  /** Key identifier that signed this checkpoint (CISO #633 condition 1). */
-  keyId: string;
+  /** Key identifier that signed this checkpoint (CISO #633 condition 1). Absent or "00000000" (legacy sentinel) on checkpoints issued before migration 0150. */
+  key_id?: string;
   mac: string;
 }
 
 function checkpointPayload(cp: Omit<AuditCheckpoint, "mac">): string {
-  return JSON.stringify([cp.coproperty_id, String(cp.last_seq), cp.last_hash, cp.issued_at, cp.keyId]);
+  const base = [cp.coproperty_id, String(cp.last_seq), cp.last_hash, cp.issued_at];
+  if (cp.key_id && cp.key_id !== LEGACY_KEY_ID) base.push(cp.key_id);
+  return JSON.stringify(base);
 }
 
 export function signCheckpoint(key: AuditChainKey, head: { coproperty_id: string; last_seq: number; last_hash: string }, issuedAt: Date): AuditCheckpoint {
-  const body = { ...head, issued_at: issuedAt.toISOString(), keyId: key.keyId };
+  const body = { ...head, issued_at: issuedAt.toISOString(), key_id: key.keyId };
   return { ...body, mac: createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex") };
 }
 

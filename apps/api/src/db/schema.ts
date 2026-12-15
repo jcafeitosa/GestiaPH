@@ -974,6 +974,7 @@ export const auditLog = pgTable(
     unique("audit_log_chain_unique").on(t.copropertyId, t.seq),
     index("audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     index("audit_log_action_occurred_idx").on(t.action, t.occurredAt),
+    index("audit_log_key_id_idx").on(t.copropertyId, t.keyId),
     check("audit_log_seq_check", sql`${t.seq} >= 1`),
     check("audit_log_actor_type_check", sql`${t.actorType} in ('user', 'agent', 'system')`),
     check(

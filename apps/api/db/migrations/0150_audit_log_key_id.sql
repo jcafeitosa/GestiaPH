@@ -2,25 +2,25 @@
 -- Migration 0150 adds key_id column to audit_log and backfills existing rows.
 
 -- 1) Add column as nullable first (no default), then backfill, then add constraints
-ALTER TABLE "audit_log" ADD COLUMN "key_id" char(8);
+ALTER TABLE "audit_log" ADD COLUMN "key_id" char(8);--> statement-breakpoint
 
 -- 2) Backfill existing rows with sentinel "00000000" for rows created before this migration.
 -- These rows were signed with the single pre-rotation key; their key_id is unknown but constant.
 -- The canonicalRow function omits key_id when it equals "00000000" so their MACs remain valid.
-UPDATE "audit_log" SET "key_id" = '00000000' WHERE "key_id" IS NULL;
+UPDATE "audit_log" SET "key_id" = '00000000' WHERE "key_id" IS NULL;--> statement-breakpoint
 
 -- 3) Now make it NOT NULL and add check constraint
-ALTER TABLE "audit_log" ALTER COLUMN "key_id" SET NOT NULL;
-ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_key_id_check" CHECK ("key_id" ~ '^[0-9a-f]{8}$');
+ALTER TABLE "audit_log" ALTER COLUMN "key_id" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_key_id_check" CHECK ("key_id" ~ '^[0-9a-f]{8}$');--> statement-breakpoint
 
 -- 4) Index for rotation queries (e.g., find all rows signed with a given key)
-CREATE INDEX "audit_log_key_id_idx" ON "audit_log" USING btree ("coproperty_id", "key_id");
+CREATE INDEX "audit_log_key_id_idx" ON "audit_log" USING btree ("coproperty_id", "key_id");--> statement-breakpoint
 
 -- 5) Update audit_log_head table to track key_id of the head row (for rotation verification)
-ALTER TABLE "audit_log_head" ADD COLUMN "last_key_id" char(8);
-UPDATE "audit_log_head" SET "last_key_id" = '00000000' WHERE "last_key_id" IS NULL;
-ALTER TABLE "audit_log_head" ALTER COLUMN "last_key_id" SET NOT NULL;
-ALTER TABLE "audit_log_head" ADD CONSTRAINT "audit_log_head_last_key_id_check" CHECK ("last_key_id" ~ '^[0-9a-f]{8}$');
+ALTER TABLE "audit_log_head" ADD COLUMN "last_key_id" char(8);--> statement-breakpoint
+UPDATE "audit_log_head" SET "last_key_id" = '00000000' WHERE "last_key_id" IS NULL;--> statement-breakpoint
+ALTER TABLE "audit_log_head" ALTER COLUMN "last_key_id" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "audit_log_head" ADD CONSTRAINT "audit_log_head_last_key_id_check" CHECK ("last_key_id" ~ '^[0-9a-f]{8}$');--> statement-breakpoint
 
 -- 6) Advance last_key_id with the head: same trigger as 0109, plus last_key_id = NEW.key_id
 CREATE OR REPLACE FUNCTION "audit_log_chain"()
