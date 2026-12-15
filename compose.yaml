@@ -238,12 +238,17 @@ services:
     profiles: ["realtime"]
     # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
     image: livekit/livekit-server:v1.14.0
-    command: ["--config", "/etc/livekit/livekit.yaml"]
+    # livekit-server does not expand env vars in its config file (verified v1.14.0), and the webhook api_key must be the
+    # key NAME of LIVEKIT_API_KEY, so the entrypoint renders the template from the environment and fails loudly if the
+    # placeholder survives (#617). $$ escapes compose interpolation: the container shell expands the variable itself.
+    # entrypoint (not command): the image ENTRYPOINT is /livekit-server itself, so command args would land after it.
+    entrypoint: ["sh", "-c", "set -eu; : \"$${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}\"; sed \"s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g\" /etc/livekit/livekit.yaml.tmpl > /tmp/livekit.yaml; if grep -q __LIVEKIT_API_KEY__ /tmp/livekit.yaml; then echo livekit-template-render-failed >&2; exit 1; fi; exec /livekit-server --config /tmp/livekit.yaml"]
     environment:
       # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
     volumes:
-      - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+      - ./infra/livekit/livekit.yaml.tmpl:/etc/livekit/livekit.yaml.tmpl:ro
     ports:
       - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
       - "127.0.0.1:7881:7881"   # RTC over TCP fallback

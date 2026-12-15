@@ -1,5 +1,5 @@
 {
-  "id": "4fcc4d4a-fc34-4c04-bfcf-7cc7d63bcd54",
+  "id": "dcf5e4cb-6815-4e02-a233-1a699d186e77",
   "prevId": "b82bd09d-9fd9-40b2-b268-930670c7a9a8",
   "version": "7",
   "dialect": "postgresql",
@@ -5873,27 +5873,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "coefficient_value_coproperty_version_idx": {
-          "name": "coefficient_value_coproperty_version_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "version_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -7417,27 +7396,6 @@
           ],
           "isUnique": true,
           "where": "\"coproperty_management\".\"ended_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "coproperty_management_coproperty_company_idx": {
-          "name": "coproperty_management_coproperty_company_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "management_company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9364,48 +9322,6 @@
             },
             {
               "expression": "occurred_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "edge_event_device_coproperty_idx": {
-          "name": "edge_event_device_coproperty_idx",
-          "columns": [
-            {
-              "expression": "device_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "edge_event_camera_coproperty_idx": {
-          "name": "edge_event_camera_coproperty_idx",
-          "columns": [
-            {
-              "expression": "camera_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coproperty_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -13371,21 +13287,6 @@
         }
       },
       "indexes": {
-        "membership_invitation_management_company_idx": {
-          "name": "membership_invitation_management_company_idx",
-          "columns": [
-            {
-              "expression": "management_company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "membership_invitation_pending_email_uidx": {
           "name": "membership_invitation_pending_email_uidx",
           "columns": [
@@ -13514,21 +13415,6 @@
           "columns": [
             {
               "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "memberships_management_company_idx": {
-          "name": "memberships_management_company_idx",
-          "columns": [
-            {
-              "expression": "management_company_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -15113,19 +14999,6 @@
         }
       },
       "foreignKeys": {
-        "payment_allocation_coproperty_id_coproperties_id_fk": {
-          "name": "payment_allocation_coproperty_id_coproperties_id_fk",
-          "tableFrom": "payment_allocation",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "payment_allocation_settlement_fk": {
           "name": "payment_allocation_settlement_fk",
           "tableFrom": "payment_allocation",
@@ -15450,19 +15323,6 @@
         }
       },
       "foreignKeys": {
-        "payment_settlement_coproperty_id_coproperties_id_fk": {
-          "name": "payment_settlement_coproperty_id_coproperties_id_fk",
-          "tableFrom": "payment_settlement",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "payment_settlement_intent_fk": {
           "name": "payment_settlement_intent_fk",
           "tableFrom": "payment_settlement",
@@ -16261,7 +16121,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'pqrs-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)"
+          "default": "'pqrs-' || lpad(nextval('pqrs_id_seq')::text, 3, '0')"
         },
         "coproperty_id": {
           "name": "coproperty_id",
@@ -16426,21 +16286,6 @@
           ],
           "columnsTo": [
             "id",
-            "coproperty_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "pqrs_assignee_member_fk": {
-          "name": "pqrs_assignee_member_fk",
-          "tableFrom": "pqrs",
-          "tableTo": "memberships",
-          "columnsFrom": [
-            "assignee_user_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "user_id",
             "coproperty_id"
           ],
           "onDelete": "restrict",
@@ -16802,29 +16647,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "push_subscription_coproperty_user_idx": {
-          "name": "push_subscription_coproperty_user_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "push_subscription_coproperty_id_coproperties_id_fk": {
           "name": "push_subscription_coproperty_id_coproperties_id_fk",
@@ -16848,21 +16671,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "push_subscription_user_member_fk": {
-          "name": "push_subscription_user_member_fk",
-          "tableFrom": "push_subscription",
-          "tableTo": "memberships",
-          "columnsFrom": [
-            "user_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "user_id",
-            "coproperty_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -16937,29 +16745,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "recording_consent_user_coproperty_idx": {
-          "name": "recording_consent_user_coproperty_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "recording_consent_coproperty_id_coproperties_id_fk": {
           "name": "recording_consent_coproperty_id_coproperties_id_fk",
@@ -16983,21 +16769,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "recording_consent_user_member_fk": {
-          "name": "recording_consent_user_member_fk",
-          "tableFrom": "recording_consent",
-          "tableTo": "memberships",
-          "columnsFrom": [
-            "user_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "user_id",
-            "coproperty_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -17039,7 +16810,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'res-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)"
+          "default": "'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')"
         },
         "coproperty_id": {
           "name": "coproperty_id",
@@ -17100,6 +16871,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "motivo_purged_at": {
+          "name": "motivo_purged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -17124,8 +16901,8 @@
           "method": "btree",
           "with": {}
         },
-        "reservation_area_idx": {
-          "name": "reservation_area_idx",
+        "reservation_motivo_purge_idx": {
+          "name": "reservation_motivo_purge_idx",
           "columns": [
             {
               "expression": "coproperty_id",
@@ -17134,13 +16911,14 @@
               "nulls": "last"
             },
             {
-              "expression": "area_id",
+              "expression": "ends_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
+          "where": "\"reservation\".\"motivo\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -17225,6 +17003,10 @@
         "reservation_motivo_check": {
           "name": "reservation_motivo_check",
           "value": "\"reservation\".\"motivo\" is null or char_length(\"reservation\".\"motivo\") between 1 and 500"
+        },
+        "reservation_motivo_purge_check": {
+          "name": "reservation_motivo_purge_check",
+          "value": "\"reservation\".\"motivo_purged_at\" is null or \"reservation\".\"motivo\" is null"
         }
       },
       "isRLSEnabled": true
@@ -17758,21 +17540,6 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-        },
-        "sac_ticket_assignee_member_fk": {
-          "name": "sac_ticket_assignee_member_fk",
-          "tableFrom": "sac_ticket",
-          "tableTo": "memberships",
-          "columnsFrom": [
-            "assignee_user_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "user_id",
-            "coproperty_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -18054,27 +17821,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "security_alert_raised_by_coproperty_idx": {
-          "name": "security_alert_raised_by_coproperty_idx",
-          "columns": [
-            {
-              "expression": "raised_by_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -18100,21 +17846,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "security_alert_raised_by_member_fk": {
-          "name": "security_alert_raised_by_member_fk",
-          "tableFrom": "security_alert",
-          "tableTo": "memberships",
-          "columnsFrom": [
-            "raised_by_user_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "user_id",
-            "coproperty_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -18146,7 +17877,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'inc-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)"
+          "default": "'inc-' || lpad(nextval('security_incident_id_seq')::text, 3, '0')"
         },
         "coproperty_id": {
           "name": "coproperty_id",
@@ -20195,27 +19926,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "unit_membership_person_coproperty_idx": {
-          "name": "unit_membership_person_coproperty_idx",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -20359,29 +20069,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "unit_coproperty_node_idx": {
-          "name": "unit_coproperty_node_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "node_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "unit_coproperty_id_coproperties_id_fk": {
           "name": "unit_coproperty_id_coproperties_id_fk",
@@ -22248,29 +21936,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "wifi_credential_user_coproperty_idx": {
-          "name": "wifi_credential_user_coproperty_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "wifi_credential_coproperty_id_coproperties_id_fk": {
           "name": "wifi_credential_coproperty_id_coproperties_id_fk",
@@ -22294,21 +21960,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "wifi_credential_user_member_fk": {
-          "name": "wifi_credential_user_member_fk",
-          "tableFrom": "wifi_credential",
-          "tableTo": "memberships",
-          "columnsFrom": [
-            "user_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "user_id",
-            "coproperty_id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -22898,21 +22549,6 @@
           "columnsTo": [
             "coproperty_id",
             "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "work_task_assignee_member_fk": {
-          "name": "work_task_assignee_member_fk",
-          "tableFrom": "work_task",
-          "tableTo": "memberships",
-          "columnsFrom": [
-            "assignee_user_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "user_id",
-            "coproperty_id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -23608,7 +23244,38 @@
   },
   "enums": {},
   "schemas": {},
-  "sequences": {},
+  "sequences": {
+    "public.pqrs_id_seq": {
+      "name": "pqrs_id_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "2",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+    },
+    "public.reservation_id_seq": {
+      "name": "reservation_id_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "2",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+    },
+    "public.security_incident_id_seq": {
+      "name": "security_incident_id_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "2",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+    }
+  },
   "roles": {},
   "policies": {},
   "views": {},
