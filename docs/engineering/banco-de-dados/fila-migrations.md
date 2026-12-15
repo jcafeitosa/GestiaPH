@@ -1,7 +1,7 @@
 ---
-journal_head: 0145
-proximo_slot: 0146
-atualizado_em: 2026-12-14
+journal_head: 0147
+proximo_slot: 0148
+atualizado_em: 2026-12-15
 status: accepted
 owner: Banco de dados C
 ---
@@ -61,6 +61,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0143 | #868 | M7 retenção do motivo: `reservation.motivo_purged_at` + CHECK + índice parcial de purga; trigger `reservation_motivo_guard` e função `reservation_motivo_purge_expired` (SECURITY DEFINER, GUC do tenant) hand-written, mesmo formato da 0124 | **no turno** neste PR (renumerado de 0142 para 0143 após a main mergear a 0142 ONB-1 (#875); sem policy nova — regra C preservada, RLS da `reservation` intacta; grants mínimos: `EXECUTE` da função só a `gestiaph_app`, sem UPDATE em `motivo`; snapshot 0143 = conteúdo do snapshot do PR encadeado no 0142 da main, SQL só com as mudanças do turno + hand-written) | prazo provisório de 12 meses, revisão jurídica pendente |
 | 0144 | este PR (#433, #434, #435, #436, #437, #438, #439) | Lote segurança/RLS RF-161–RF-167: FORCE em `platform_role_grant`/`wompi_webhook_events` (+ policies owner justificadas); `search_path` com `pg_temp` por último nos DEFINER e em `platform_support_session_active`, GUC do convite limpo na função; 97 policies `*_support_session_read` TO `gestiaph_app` (cobertura pós-0025, exclusões com motivo no teste de inventário); 13 índices de FK/`coproperty_id`; 7 FKs compostas `(user_id, coproperty_id) -> memberships` NOT VALID (+ FK direta de tenant em `payment_settlement`/`payment_allocation`); ids `pqrs-`/`res-`/`inc-` aleatórios e DROP das 3 sequências globais | **no turno** (renumerado de 0143 para 0144 após #880 mergear com a main em 0143; regra C: 97 policies TO `gestiaph_app` + 3 policies owner justificadas no header da migration; snapshot 0144 regenerado do `schema.ts` com `prevId` do 0143 da main) | VALIDATE das FKs NOT VALID fica como follow-up após limpeza de órfãos em produção |
 | 0145 | este PR (#445, #447, #448) | RF-175: relay de tenant no login próprio `gestiaph_relay` — grants SELECT + UPDATE(`published_at`) em `event_store` e policies `event_store_relay_select`/`event_store_relay_update` com o predicado de tenant por GUC; fetch/mark passam para a conexão do relay | **no turno** (exceção regra C justificada no header da migration e no ADR-024: policies TO `gestiaph_relay` só no SQL da migration, precedente do relay de plataforma 0133 — o guard de fila admite só `gestiaph_app`/`gestiaph_owner` em `pgPolicy` do `schema.ts`; snapshot 0145 = cópia do 0144 com `prevId` encadeado, sem declarar as policies) | renumera no turno se outra migration mergear antes |
+| 0147 | este PR (#633) | CISO #633: `audit_log.key_id` + `audit_log_head.last_key_id` — coluna `key_id` char(8) NOT NULL com sentinela `00000000` (legado), CHECK hex 8, índice; `audit_log_head.last_key_id` idem; sentinela omitida em `canonicalRow` para preservar MACs legados; `keyId` propagado em checkpoints; `loadAuditChainKey` lê de file mount (`AUDIT_CHAIN_HMAC_KEY_FILE`) em produção | **no turno** (regra C: policy TO `gestiaph_app`; snapshot regenerado; migração 0146 hand-written; backfill sentinela `00000000` válido no CHECK) | — |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Higiene de journal (RF-165, #437): as lacunas de `idx` 0023, 0024, 0036, 0045, 0046, 0048 e

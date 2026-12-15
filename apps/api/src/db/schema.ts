@@ -475,7 +475,8 @@ export const edgeDevices = pgTable(
   (t) => [
     check("edge_device_status_check", sql`${t.status} in ('pending', 'enrolled', 'disabled')`),
     uniqueIndex("edge_device_coproperty_name_uq").on(t.copropertyId, t.name),
-    uniqueIndex("edge_device_cert_fingerprint_uq").on(t.certFingerprint),
+    // RF-179 (#451): fingerprint uniqueness is scoped per copropiedad, never global.
+    uniqueIndex("edge_device_coproperty_cert_fingerprint_uq").on(t.copropertyId, t.certFingerprint),
     unique("edge_device_id_coproperty_uq").on(t.id, t.copropertyId),
     copropertyIsolation("edge_device_tenant_isolation", t.copropertyId),
   ],

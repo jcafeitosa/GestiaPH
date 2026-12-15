@@ -37,6 +37,11 @@ const ALLOWED = new Set([
   "modules/operations/fixture-store.ts",
   "modules/operations/resident-fixture.ts",
   "tenant/cross-tenant-probe.ts",
+  // RF-101 (#373) allowlist review: seed module and the RF-169 fixture stores import the owner
+  // helpers without joining this list; the check was red on main for exactly these three.
+  "db/seed/modules/assembly.ts",
+  "modules/signatures/fixture-store.ts",
+  "modules/governance/fixture-store.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {

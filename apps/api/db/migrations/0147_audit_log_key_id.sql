@@ -1,5 +1,5 @@
 -- Audit chain key_id (CISO #633 condition 1): each row stores the key identifier that signed it.
--- Migration 0146 adds key_id column to audit_log and backfills existing rows.
+-- Migration 0147 adds key_id column to audit_log and backfills existing rows.
 
 -- 1) Add column as nullable first (no default), then backfill, then add constraints
 ALTER TABLE "audit_log" ADD COLUMN "key_id" char(8);

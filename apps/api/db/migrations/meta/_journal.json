@@ -796,8 +796,15 @@
     {
       "idx": 146,
       "version": "7",
-      "when": 1798008510000,
-      "tag": "0146_audit_log_key_id",
+      "when": 1798008710000,
+      "tag": "0146_rf179_edge_cert_scope_media_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1798008810000,
+      "tag": "0147_audit_log_key_id",
       "breakpoints": true
     }
   ]

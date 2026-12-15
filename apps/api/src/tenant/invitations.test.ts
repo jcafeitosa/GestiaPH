@@ -180,10 +180,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
   let results: Record<string, Result>;
   let race: Result[];
   let stepsStartedAtMs = 0;
+  let stepsFinishedAtMs = 0;
 
   beforeAll(async () => {
     const now = new Date();
-    const future = new Date(now.getTime() + 60_000);
+    // Seeded-token and session windows (RF-099, #371): wide relative margins, so a slow beforeAll or a
+    // loaded machine cannot expire the member/race tokens or the stub sessions mid-suite. The old
+    // 60 s token window could lapse before the child steps even ran.
+    const future = new Date(now.getTime() + 30 * 60_000);
     const past = new Date(now.getTime() - 60_000);
     await ownerTx(coA, (tx) => tx.insert(user).values([
       { id: adminA, email: adminEmail },
@@ -199,7 +203,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
           id: `s-${id}`,
           token: `s-${id}`,
           userId: id,
-          expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+          expiresAt: new Date(now.getTime() + 2 * 60 * 60 * 1000),
           createdAt: now,
           updatedAt: now,
         })),
@@ -240,6 +244,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     stepsStartedAtMs = Date.now();
     results = await runSteps();
     race = await runRace();
+    stepsFinishedAtMs = Date.now();
   });
 
   afterAll(async () => {
@@ -251,9 +256,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     const token = results["create"]?.body.invitation_token as string;
     expect(token.length).toBeGreaterThanOrEqual(40);
     const expiresAt = new Date(results["create"]?.body.expires_at as string).getTime();
-    // Anchor to when the create step actually ran (beforeAll), not to assertion time:
-    // a slow suite must not drift the 7-day expiry outside the tolerance window.
-    expect(Math.abs(expiresAt - (stepsStartedAtMs + 7 * 24 * 60 * 60 * 1000))).toBeLessThan(60_000);
+    // Deterministic bracket (RF-099, #371): the server stamped expiry = create-time + 7 days, and the
+    // create step ran between stepsStartedAtMs and stepsFinishedAtMs, so the expiry must lie in that
+    // shifted window (1 s slack for serialization rounding). No tolerance to tune: a slow suite widens
+    // the bracket itself instead of drifting out of a fixed one.
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    expect(expiresAt).toBeGreaterThanOrEqual(stepsStartedAtMs + weekMs - 1_000);
+    expect(expiresAt).toBeLessThanOrEqual(stepsFinishedAtMs + weekMs + 1_000);
     const [row] = await ownerTx(coA, (tx) => tx
       .select({ tokenHash: membershipInvitations.tokenHash })
       .from(membershipInvitations)

@@ -6,10 +6,25 @@ import { authenticateNas, resolveCopropertyScope } from "./nas-service.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAS_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const REJECT = () => Response.json({ control: { "Auth-Type": "Reject" } }, { status: 401 });
+// rlm_rest wire shape (RF-180, proven against FreeRADIUS 3.2.11): responses are flat
+// `control:<attr>` keys with structured values; the nested `{control:{...}}` form is ignored
+// by the daemon ("Value key missing"). Status codes also drive the decision (200/401).
+const REJECT = () => Response.json({ "control:Auth-Type": { value: ["Reject"] } }, { status: 401 });
 
 const TOO_MANY = (retryAfter: number) =>
-  Response.json({ control: { "Auth-Type": "Reject" } }, { status: 429, headers: { "retry-after": String(retryAfter) } });
+  Response.json({ "control:Auth-Type": { value: ["Reject"] } }, { status: 429, headers: { "retry-after": String(retryAfter) } });
+
+/** Reads a string field in plain shape or in rlm_rest structured shape (`{value: [string]}`). */
+function restStringField(b: Record<string, unknown>, plain: string, restName: string): string {
+  const direct = b[plain];
+  if (typeof direct === "string") return direct;
+  const structured = b[restName];
+  if (structured && typeof structured === "object") {
+    const value = (structured as { value?: unknown }).value;
+    if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+  }
+  return "";
+}
 
 function bearer(request: Request): string | null {
   const h = request.headers.get("authorization");
@@ -42,8 +57,11 @@ export async function handleRadiusAuthorize(request: Request, copropertyId: stri
 
   const body: unknown = await request.json().catch(() => undefined);
   const b = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  const username = typeof b.username === "string" ? b.username : "";
-  const password = typeof b.password === "string" ? b.password : "";
+  // The daemon sends rlm_rest's structured JSON encoding
+  // (`{"User-Name": {"type": "string", "value": ["..."]}, ...}`); direct callers may send the
+  // plain `{username, password}` shape. Both are read here; anything else is empty (refused).
+  const username = restStringField(b, "username", "User-Name");
+  const password = restStringField(b, "password", "User-Password");
   if (!username || !password) return REJECT();
 
   const scope = await resolveCopropertyScope(copropertyId);
@@ -58,8 +76,10 @@ export async function handleRadiusAuthorize(request: Request, copropertyId: stri
   const decision = await authorizeWifiLogin({ copropertyId, managementCompanyId: scope.managementCompanyId, username, password });
   if (!decision.accept) return REJECT();
   // Wi-Fi de evento: el daemon limita las sesiones simultáneas del usuario a la ocupación máxima del espacio.
-  const control: Record<string, string | number> = { "Auth-Type": "Accept" };
-  if (decision.simultaneousUse) control["Simultaneous-Use"] = decision.simultaneousUse;
-  return Response.json({ control, reply: {} });
+  const acceptBody: Record<string, { value: Array<string | number> }> = {
+    "control:Auth-Type": { value: ["Accept"] },
+  };
+  if (decision.simultaneousUse) acceptBody["control:Simultaneous-Use"] = { value: [decision.simultaneousUse] };
+  return Response.json(acceptBody);
 }
 

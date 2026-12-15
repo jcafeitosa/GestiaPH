@@ -235,6 +235,51 @@ describe("M43 sealed bids: the master key is required outside development and te
   });
 });
 
+describe("Wi-Fi guest master keys (RF-180): validated if set, versioned, never echoed", () => {
+  const runAssert = (vars: Record<string, string>) =>
+    runChild(
+      [
+        "-e",
+        `const { assertWifiGuestMasterKeys } = await import(${JSON.stringify(envModule)}); assertWifiGuestMasterKeys(process.env); console.log("OK");`,
+      ],
+      vars,
+    );
+
+  test("absent keys are fine (guest feature opt-in, widget answers 503)", async () => {
+    const { exitCode, stdout } = await runAssert({});
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("OK");
+  });
+
+  test("a short current or previous key fails fast without echoing the value", async () => {
+    const cases: Array<Record<string, string>> = [
+      { WIFI_GUEST_MASTER_KEY: "too-short-secret" },
+      { WIFI_GUEST_MASTER_KEY_PREVIOUS: "too-short-secret" },
+    ];
+    for (const vars of cases) {
+      const { exitCode, stderr } = await runAssert(vars);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain("must be at least 32 characters");
+      expect(stderr).not.toContain("too-short-secret");
+    }
+  });
+
+  test("malformed key versions fail fast; well-formed keys and versions pass", async () => {
+    const bad = await runAssert({ WIFI_GUEST_MASTER_KEY_VERSION: "soon" });
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.stderr).toContain("WIFI_GUEST_MASTER_KEY_VERSION");
+
+    const good = await runAssert({
+      WIFI_GUEST_MASTER_KEY: "guest-master-key-at-least-32-characters",
+      WIFI_GUEST_MASTER_KEY_VERSION: "2",
+      WIFI_GUEST_MASTER_KEY_PREVIOUS: "previous-master-key-at-least-32-chars",
+      WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION: "0",
+    });
+    expect(good.exitCode).toBe(0);
+    expect(good.stdout).toBe("OK");
+  });
+});
+
 describe("SHUTDOWN_TIMEOUT_MS", () => {
   const readTimeout = (vars: Record<string, string>) =>
     runChild(["-e", `const { env } = await import(${JSON.stringify(envModule)}); console.log(env.SHUTDOWN_TIMEOUT_MS);`], vars);

@@ -8,6 +8,7 @@ import { eq, inArray } from "drizzle-orm";
 import { authDb, db } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { env } from "../env.ts";
+import { expectStaysEmptyFor, waitForCondition } from "../../test/wait-for.ts";
 import { createAuth } from "./auth.ts";
 import { createOutboxSender, type OutgoingEmail } from "./email-sender.ts";
 
@@ -106,14 +107,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
       .filter((message) => message.to === address);
   }
 
-  // Integration test: background sends (sign-up verification, reset) have no completion handle, so the outbox is polled.
-  async function waitForMail(address: string, pick: (message: SentEmail) => boolean): Promise<SentEmail[]> {
-    const deadline = Date.now() + 5_000;
-    for (;;) {
-      const found = (await sentTo(address)).filter(pick);
-      if (found.length > 0 || Date.now() > deadline) return found;
-      await Bun.sleep(50); // real-time poll of the outbox; the send has no awaitable signal
-    }
+  // Integration test: background sends (sign-up verification, reset) have no completion handle, so the
+  // outbox is awaited by condition (RF-099, #371) — it returns the moment the mail lands, and times
+  // out naming the expected mail instead of returning [] for a downstream assertion to trip on.
+  async function waitForMail(address: string, pick: (message: SentEmail) => boolean): Promise<SentEmail> {
+    return waitForCondition(
+      async () => (await sentTo(address)).filter(pick)[0] ?? null,
+      { label: `outbox mail for ${address}` },
+    );
   }
 
   afterAll(async () => {
@@ -130,8 +131,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
     );
     expect((rejected as { body?: { code?: string } } | null)?.body?.code).toBe("EMAIL_NOT_VERIFIED");
 
-    const [message] = await waitForMail(email, (m) => m.verificationUrl !== undefined);
-    const verificationUrl = message?.verificationUrl ?? "";
+    const message = await waitForMail(email, (m) => m.verificationUrl !== undefined);
+    const verificationUrl = message.verificationUrl ?? "";
     expect(verificationUrl).toContain("/api/auth/verify-email?token=");
 
     await auth.handler(new Request(verificationUrl));
@@ -151,27 +152,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
     });
 
     // Better Auth mails its own reset URL; it redirects to the web page with ?token= (see recovery-mfa.test.ts).
-    const [message] = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
-    expect(message?.resetUrl).toStartWith(`${env.BETTER_AUTH_URL}/api/auth/reset-password/`);
+    const message = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
+    expect(message.resetUrl).toStartWith(`${env.BETTER_AUTH_URL}/api/auth/reset-password/`);
   });
 
   test("password reset answers the same for an unknown address and sends nothing", async () => {
     const response = await auth.api.requestPasswordReset({ body: { email: unknownEmail } });
     expect(response).toEqual(knownResetResponse);
-    // Negative check: sends are background with no awaitable signal, so poll for a bounded
-    // window and fail fast if anything appears; assert empty only at the end of the window.
-    const deadline = Date.now() + 1_000;
-    for (;;) {
-      expect(await sentTo(unknownEmail)).toEqual([]);
-      if (Date.now() >= deadline) break;
-      await Bun.sleep(50);
-    }
+    // Negative check: sends are background with no awaitable signal, so absence is asserted over a
+    // bounded observation window (RF-099): any stray send fails the moment it lands.
+    await expectStaysEmptyFor(() => sentTo(unknownEmail), { label: `mail for unknown ${unknownEmail}` });
   });
 
   test("a valid reset token sets the new password; the old password stops working", async () => {
     const newPassword = "clave-nueva-456-xyz";
-    const [message] = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
-    const token = new URL(message?.resetUrl ?? "").pathname.split("/").at(-1) ?? "";
+    const message = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
+    const token = new URL(message.resetUrl ?? "").pathname.split("/").at(-1) ?? "";
     expect(token).not.toBe("");
 
     await auth.api.resetPassword({ body: { newPassword, token } });
