@@ -132,7 +132,7 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M59 | Clientes L0 (contas) | parcial | 65 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M59-administracion-clientes-l0.md) |
 | M60 | Billing SaaS L0 | parcial | 55 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M60-facturacion-saas-l0.md) |
 | M61 | CRM vendas L0 | parcial | 70 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M61-ventas-crm-l0.md) |
-| M62 | Onboarding cliente L0 | parcial | 65 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M62-onboarding-clientes-l0.md) |
+| M62 | Onboarding cliente L0 | parcial | 80 | P1 | ARQ | [defasada (diz spec-only)](../specs/modulos/M62-onboarding-clientes-l0.md) |
 | M63 | Operações L0 | parcial | 60 | P1 | ARQ | [defasada](../specs/modulos/M63-operaciones-plataforma-l0.md) |
 | M64 | Barramento agentes | planejado | 15 | P2 | ARQ | [vigente, bloqueada D-1…D-8](../specs/modulos/M64-barramento-agentes.md) |
 | M65 | LiveKit tempo real | parcial | 60 | P1 | ARQ | [defasada](../specs/modulos/M65-comunicacion-tiempo-real-livekit.md) |

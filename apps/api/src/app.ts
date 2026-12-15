@@ -206,6 +206,7 @@ import {
   handleWinLead,
 } from "./modules/platform/sales.ts";
 import {
+  handleCancelRun,
   handleChecklistItem,
   handleGetRun,
   handleReady,
@@ -1065,6 +1066,7 @@ export function createApp(
       handleRetryStep(request, params.id, params.code))
     .post("/v1/platform/onboarding/runs/:id/checklist/:item", async ({ request, params }) =>
       handleChecklistItem(request, params.id, params.item))
+    .post("/v1/platform/onboarding/runs/:id/cancel", async ({ request, params }) => handleCancelRun(request, params.id))
     .post("/v1/platform/onboarding/runs/:id/ready", async ({ request, params }) => handleReady(request, params.id))
     .get("/v1/platform/sac/queue", async ({ request }) => handleListPlatformSacTickets(request))
     .get("/v1/platform/sac/tickets/:id", async ({ request, params }) => handleGetPlatformSacTicket(request, params.id))
