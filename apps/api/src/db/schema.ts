@@ -1400,6 +1400,9 @@ export const reservation = pgTable(
     status: text("status").notNull(),
     // Migration 0130: RN-6 on-behalf motivo (es-CO), persisted for the holder and the audit trail.
     motivo: text("motivo"),
+    // Migration 0143 (#868): retention and legal basis for reservation cancellation motive per Law 1581/2012.
+    motivoRetentionExpiresAt: timestamp("motivo_retention_expires_at", { withTimezone: true }),
+    motivoLegalBasis: text("motivo_legal_basis"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -1422,6 +1425,10 @@ export const reservation = pgTable(
     check(
       "reservation_motivo_check",
       sql`${t.motivo} is null or char_length(${t.motivo}) between 1 and 500`,
+    ),
+    check(
+      "reservation_motivo_legal_basis_check",
+      sql`${t.motivoLegalBasis} is null or ${t.motivoLegalBasis} in ('consent', 'legitimate_interest', 'legal_obligation', 'vital_interest', 'public_task', 'contract')`,
     ),
     // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
     // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.

@@ -80,6 +80,7 @@ import {
   reservationBlackoutSource,
   type ReservationBlackoutSource,
 } from "./reservation-blackouts.ts";
+import { retentionExpiresAt, DEFAULT_LEGAL_BASIS, type RetentionCategory } from "../../compliance/retention.ts";
 
 export type ObligationRecord = {
   id: string;
@@ -1034,9 +1035,16 @@ export function transitionReservation(
       const blackout = checkBlackout({ startsAt: row.startsAt, endsAt: row.endsAt }, blackouts);
       if (!blackout.ok) return { ok: false, code: "blackout" };
     }
+    // #868: when cancelling with a motivo, set retention expiration and legal basis per Law 1581/2012.
+    const updateData: Partial<typeof reservation.$inferInsert> = { status: to };
+    if (to === "cancelled" && row.motivo) {
+      const category: RetentionCategory = "reservation_motivo";
+      updateData.motivoRetentionExpiresAt = retentionExpiresAt(category, new Date());
+      updateData.motivoLegalBasis = DEFAULT_LEGAL_BASIS[category];
+    }
     const [updated] = await tx
       .update(reservation)
-      .set({ status: to })
+      .set(updateData)
       .where(
         and(
           eq(reservation.copropertyId, ctx.copropertyId),

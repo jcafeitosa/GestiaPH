@@ -18,6 +18,18 @@ describe("retention (PA-31 provisional)", () => {
     expect(retentionExpiresAt("security_audit", created).toISOString()).toBe("2031-01-15T10:00:00.000Z");
     expect(isPastRetention("security_audit", created, new Date("2030-12-31T00:00:00Z"))).toBe(false);
   });
+
+  test("reservation motivo expires after 24 months (Law 1581 default)", () => {
+    const created = new Date("2026-01-15T10:00:00Z");
+    expect(retentionExpiresAt("reservation_motivo", created).toISOString()).toBe("2028-01-15T10:00:00.000Z");
+    expect(isPastRetention("reservation_motivo", created, new Date("2028-01-14T23:59:59Z"))).toBe(false);
+    expect(isPastRetention("reservation_motivo", created, new Date("2028-01-15T10:00:00Z"))).toBe(true);
+  });
+
+  test("default legal basis for reservation_motivo is legitimate_interest", () => {
+    const { DEFAULT_LEGAL_BASIS } = require("./retention.ts");
+    expect(DEFAULT_LEGAL_BASIS.reservation_motivo).toBe("legitimate_interest");
+  });
 });
 
 describe("audit export leak test (OPS-09)", () => {
