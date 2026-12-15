@@ -56,12 +56,16 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   // ---- POST /v1/calls/token ----
   test("POST /v1/calls/token: only roles with call-kind grant may mint; rejected call creates no token", async () => {
     const body = { room: "w-1", kind: "walkie" };
-    // admin_ph has walkie grant -> 200 (or 422 for fake room, but role passes)
+    // admin_ph, porteria, staff have walkie grant -> 200 (or 422 for fake room, but role passes)
     const resAlpha = await call("POST", "/v1/calls/token", alphaA, body);
     expect([200, 422]).toContain(resAlpha.status);
-    // porteria, director, staff, accountant -> 403 forbidden_role
+    const resDelta = await call("POST", "/v1/calls/token", deltaA, body);
+    expect([200, 422]).toContain(resDelta.status);
+    const resTheta = await call("POST", "/v1/calls/token", thetaA, body);
+    expect([200, 422]).toContain(resTheta.status);
+    // director, accountant, supervisor_seguridad -> 403 forbidden_role
     for (const [role, headers] of Object.entries(roleHeaders)) {
-      if (role === "admin_ph") continue;
+      if (role === "admin_ph" || role === "porteria" || role === "staff") continue;
       const res = await call("POST", "/v1/calls/token", headers, body);
       expect(res.status, `/calls/token`).toBe(403);
       expect((await res.json() as { error: string }).error).toBe("forbidden_role");
@@ -71,11 +75,13 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   // ---- POST /v1/calls/recording/consent ----
   test("POST /v1/calls/recording/consent: only assembly-consent roles may consent; rejected call records nothing", async () => {
     const body = { room: "w-1" };
-    // porteria (assembly consent role) -> 200/422; others -> 403
-    const resDelta = await call("POST", "/v1/calls/recording/consent", deltaA, body);
-    expect([200, 422]).toContain(resDelta.status);
+    // admin_ph and residente are in ASSEMBLY_CONSENT_ROLES -> 200/422; others -> 403
+    const resAlpha = await call("POST", "/v1/calls/recording/consent", alphaA, body);
+    expect([200, 422]).toContain(resAlpha.status);
+    const resZeta = await call("POST", "/v1/calls/recording/consent", zetaA, body);
+    expect([200, 422]).toContain(resZeta.status);
     for (const [role, headers] of Object.entries(roleHeaders)) {
-      if (role === "porteria") continue;
+      if (role === "admin_ph" || role === "residente") continue;
       const res = await call("POST", "/v1/calls/recording/consent", headers, body);
       expect(res.status, `/calls/recording/consent`).toBe(403);
       expect((await res.json() as { error: string }).error).toBe("forbidden_role");
@@ -85,10 +91,12 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   // ---- POST /v1/calls/recording/start ----
   test("POST /v1/calls/recording/start: only assembly-consent roles may start; rejected call records nothing", async () => {
     const body = { room: "w-1" };
-    const resDelta = await call("POST", "/v1/calls/recording/start", deltaA, body);
-    expect([200, 422]).toContain(resDelta.status);
+    const resAlpha = await call("POST", "/v1/calls/recording/start", alphaA, body);
+    expect([200, 422]).toContain(resAlpha.status);
+    const resZeta = await call("POST", "/v1/calls/recording/start", zetaA, body);
+    expect([200, 422]).toContain(resZeta.status);
     for (const [role, headers] of Object.entries(roleHeaders)) {
-      if (role === "porteria") continue;
+      if (role === "admin_ph" || role === "residente") continue;
       const res = await call("POST", "/v1/calls/recording/start", headers, body);
       expect(res.status, `/calls/recording/start`).toBe(403);
       expect((await res.json() as { error: string }).error).toBe("forbidden_role");
