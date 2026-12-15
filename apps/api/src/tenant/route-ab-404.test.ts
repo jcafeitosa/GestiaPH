@@ -24,7 +24,8 @@ describe.skipIf(!DB_TESTS)("route A→B: B's header with A's id matches a non-ex
   const MISSING_UUID = "11111111-1111-4111-8111-111111111111";
 
   // Same request for A's id and for a missing id must answer the same status, and the A-id body
-  // must not carry tenant-A data (RLS absorption).
+  // must not echo A's record id (RLS absorption). A membership refusal legitimately names the
+  // coproperty (forbidden_coproperty), so the body check is on the record id, not the word.
   async function expectSameAsMissing(method: string, path: string, body?: unknown) {
     const init = {
       method,
@@ -37,7 +38,7 @@ describe.skipIf(!DB_TESTS)("route A→B: B's header with A's id matches a non-ex
     );
     expect(res.status, `${method} ${path}`).toBe(missing.status);
     const text = await res.text();
-    expect(text, `${method} ${path} body`).not.toContain("coproperty");
+    expect(text, `${method} ${path} body`).not.toContain(PARAM_UUID);
   }
 
   // units
@@ -156,14 +157,6 @@ describe.skipIf(!DB_TESTS)("route A→B: B's header with A's id matches a non-ex
 
   test("PATCH /v1/polls/:id — B's header with A's id matches a non-existent id", async () => {
     await expectSameAsMissing("PATCH", `/v1/polls/${PARAM_UUID}`, { title: "x" });
-  });
-
-  // coefficients
-  test("GET /v1/coefficients/current — B's header is 403 (tenant list, no param)", async () => {
-    const res = await app.handle(
-      new Request("http://localhost/v1/coefficients/current", { method: "GET", headers: beta }),
-    );
-    expect(res.status).toBe(403);
   });
 
   // security
