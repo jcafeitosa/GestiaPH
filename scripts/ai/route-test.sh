@@ -51,6 +51,12 @@ if [[ "${1:-}" == "-p" ]]; then
   model=""; prev=""
   for a in "$@"; do [[ "$prev" == "--model" ]] && model="$a"; prev="$a"; done
   echo "omp $*" >> "$FAKE_LOG"
+  if [[ -n "${FAKE_OMP_IGNORE_GC:-}" ]]; then
+    # Neto que ignora os sinais terminais: so escreve o marcador se sobreviver ao
+    # forward do wrapper. O .gc-ready so sai depois de instalar o SIG_IGN.
+    python3 -c 'import signal,sys,time; [signal.signal(s, signal.SIG_IGN) for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)]; open(sys.argv[1]+".gc-ready","w").close(); time.sleep(2); open(sys.argv[1]+".gc-wrote","w").close()' "$FAKE_PROMPT" &
+  fi
+  if [[ -n "${FAKE_OMP_IGNORE_TERM:-}" ]]; then trap '' TERM INT HUP; fi
   if [[ -n "${FAKE_OMP_SLEEP:-}" ]]; then python3 -c 'import time,sys; time.sleep(float(sys.argv[1]))' "$FAKE_OMP_SLEEP"; fi
   if [[ -n "${FAKE_OMP_FAIL:-}" && " $FAKE_OMP_FAIL " == *" $model "* ]]; then echo "falha simulada" >&2; exit 1; fi
   cat > "$FAKE_PROMPT"
@@ -486,13 +492,15 @@ check "302 para host externo: so o endereco validado recebeu a requisicao" "1" \
 # função mascararia o caminho do wrapper python3 que este teste precisa exercitar).
 check "sem timeout/gtimeout no PATH: nenhum dos dois resolve" "0" \
   "$(env -i PATH="$work/mac-bin:$work/no-gtimeout-bin" bash -c 'type -P timeout || type -P gtimeout' >/dev/null 2>&1 && echo 1 || echo 0)"
-# Lane omp dorme 4 s com teto de 1 s: o wrapper python3 corta ~1 s, registra a falha
-# e a próxima lane (codex exec, sem dormir) responde — sem o wrapper, demoraria os 4 s.
+# Lane omp dorme 10 s com teto de 1 s: o wrapper python3 corta ~1 s, registra a falha
+# e a próxima lane (codex exec, sem dormir) responde — sem o wrapper, demoraria os 10 s.
+# Dormir 10 s (e nao 4 s) com corte em 1 s deixa margem para a sobrecarga de subida
+# da rota em runner lento/emulado, onde teto de 1 s + overhead passava de 4 s.
 ft="$(S)"; exhaust_nim "$ft"
 t0=$(date +%s)
 set +e
 env -i PATH="$work/mac-bin:$work/no-gtimeout-bin" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
-  FAKE_LOG="$FAKE_LOG" FAKE_PROMPT="$FAKE_PROMPT" FAKE_OMP_SLEEP=4 \
+  FAKE_LOG="$FAKE_LOG" FAKE_PROMPT="$FAKE_PROMPT" FAKE_OMP_SLEEP=10 \
   ROUTE_DRY_RUN=0 ROUTE_LANE_TIMEOUT_S=1 ROUTE_STATE_DIR="$ft" \
   "$route" worker "$work/teste.txt" > "$work/out" 2> "$work/err"
 echo $? > "$work/code"
@@ -500,8 +508,8 @@ set -e
 t_elapsed=$(( $(date +%s) - t0 ))
 check "642 sem gtimeout: lane lenta cortada pelo wrapper, cli-luna responde" \
   "resposta-codex-gpt-6-luna" "$(cat "$work/out")"
-check "642 sem gtimeout: teto externo de 1 s venceu (nao esperou os 4 s)" "1" \
-  "$([[ $t_elapsed -lt 4 ]] && echo 1 || echo 0)"
+check "642 sem gtimeout: teto externo de 1 s venceu (nao esperou os 10 s)" "1" \
+  "$([[ $t_elapsed -lt 6 ]] && echo 1 || echo 0)"
 check "642 sem gtimeout: corte registrado como falha da primaria" "1" \
   "$(grep -c '"lane":"codex-luna","ok":false' "$ft/usage.jsonl")"
 # Caminho rápido e o heredoc do NIM sobrevivem ao wrapper (stdin herdado intacto).
@@ -517,7 +525,8 @@ check "642 sem gtimeout: NIM direto responde pelo wrapper (heredoc intacto)" "re
 
 # ---------- 2d2. Teto externo com GNU timeout REAL, sem shim (#642) ----------
 # Ação original do #642: rodar sem shim e validar o corte. Quando o host tem
-# timeout/gtimeout (Linux/CI ou coreutils explícito), exercita esse caminho do
+# timeout/gtimeout (Linux — o job repo-sanity do CI roda esta suite num runner
+# ubuntu, que tem o binario — ou coreutils explicito), exercita esse caminho do
 # with_lane_timeout; sem ele no host, a seção é pulada às claras (o wrapper
 # python3 já foi provado acima) — nunca conta como prova do caminho GNU.
 real_timeout="$(type -P timeout || type -P gtimeout || true)"
@@ -533,7 +542,7 @@ if [[ -n "$real_timeout" ]]; then
   t0=$(date +%s)
   set +e
   env -i PATH="$work/mac-bin:$work/gnu-bin" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
-    FAKE_LOG="$FAKE_LOG" FAKE_PROMPT="$FAKE_PROMPT" FAKE_OMP_SLEEP=4 \
+    FAKE_LOG="$FAKE_LOG" FAKE_PROMPT="$FAKE_PROMPT" FAKE_OMP_SLEEP=10 \
     ROUTE_DRY_RUN=0 ROUTE_LANE_TIMEOUT_S=1 ROUTE_STATE_DIR="$gt" \
     "$route" worker "$work/teste.txt" > "$work/out" 2> "$work/err"
   echo $? > "$work/code"
@@ -541,12 +550,12 @@ if [[ -n "$real_timeout" ]]; then
   t_elapsed=$(( $(date +%s) - t0 ))
   check "642 GNU real ($real_timeout): lane lenta cortada, cli-luna responde" \
     "resposta-codex-gpt-6-luna" "$(cat "$work/out")"
-  check "642 GNU real: teto de 1 s venceu (nao esperou os 4 s)" "1" \
-    "$([[ $t_elapsed -lt 4 ]] && echo 1 || echo 0)"
+  check "642 GNU real: teto de 1 s venceu (nao esperou os 10 s)" "1" \
+    "$([[ $t_elapsed -lt 6 ]] && echo 1 || echo 0)"
   check "642 GNU real: corte registrado como falha da primaria" "1" \
     "$(grep -c '"lane":"codex-luna","ok":false' "$gt/usage.jsonl")"
 else
-  echo "skip 642 GNU real: host sem timeout/gtimeout (caminho GNU provado no CI Linux)"
+  echo "skip 642 GNU real: host sem timeout/gtimeout (rode em Linux ou instale o GNU coreutils para exercitar este caminho)"
 fi
 
 # ---------- 2d3. Wrapper python3 encaminha sinal a lane (#642) ----------
@@ -558,6 +567,8 @@ fi
 cat > "$work/killpg_launcher.py" <<'LAUNCH'
 import os, signal, subprocess, sys, time
 route, prompt, conf_log, out_path = sys.argv[1:5]
+# Arg opcional: arquivo de prontidao extra (ex.: neto ja instalou o SIG_IGN dele).
+ready_path = sys.argv[5] if len(sys.argv) > 5 else ""
 started = 0
 t0 = time.monotonic()
 with open(out_path, "w") as out:
@@ -567,7 +578,8 @@ with open(out_path, "w") as out:
     while time.monotonic() < deadline:
         try:
             with open(conf_log) as f:
-                if "omp -p --model openai-codex/gpt-6-luna" in f.read():
+                if "omp -p --model openai-codex/gpt-6-luna" in f.read() and \
+                        (not ready_path or os.path.exists(ready_path)):
                     started = 1
                     break
         except FileNotFoundError:
@@ -606,6 +618,54 @@ check "642 sinal: lane via omp nao segue orfa (prompt nunca gravado apos o sleep
   "$([[ -e "$FAKE_PROMPT" ]] && echo 1 || echo 0)"
 check "642 sinal: lock liberado (plano seguinte roda no mesmo estado)" "1" \
   "$(has_lane "$(plan "$sig_st" "PATH=$work/mac-bin:$work/no-gtimeout-bin" -- worker)" codex-luna)"
+
+# ---------- 2d4. Lane que ignora o sinal encaminhado (#642) ----------
+# Lider com SIGTERM/SIGINT/SIGHUP ignorados (trap '' + herdado pelo python): o
+# forward sozinho nao mata ninguem. O wrapper tem de escalar para SIGKILL no
+# grupo apos a graca de 5 s. A lane dorme 8 s e so grava o prompt ao acordar, e
+# o lancador so sinaliza com a lane em voo (linha no FAKE_LOG): se a lane
+# sobrevivesse, o prompt existiria ao fim da janela. Sem assert de tempo de
+# saida do roteador: com o lider ignorando o sinal, quem espera o wrapper e o
+# bash do roteador (Linux defere o SIGTERM ate o filho sair; macOS sai na hora).
+rm -f "$FAKE_PROMPT"; : > "$FAKE_LOG"
+ign_st="$(S)"; exhaust_nim "$ign_st"
+set +e
+env -i PATH="$work/mac-bin:$work/no-gtimeout-bin" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+  FAKE_LOG="$FAKE_LOG" FAKE_PROMPT="$FAKE_PROMPT" FAKE_OMP_SLEEP=8 FAKE_OMP_IGNORE_TERM=1 \
+  ROUTE_DRY_RUN=0 ROUTE_LANE_TIMEOUT_S=600 ROUTE_STATE_DIR="$ign_st" \
+  python3 "$work/killpg_launcher.py" "$route" "$work/teste.txt" "$FAKE_LOG" "$work/sig2.out" \
+  > "$work/sig2-launcher.out" 2>&1
+ign_code=$?
+set -e
+check "642 sinal ignorado: lane estava em voo quando o grupo foi sinalizado" "lane-started=1" \
+  "$(grep -c '^lane-started=1$' "$work/sig2-launcher.out" >/dev/null && grep '^lane-started=1$' "$work/sig2-launcher.out" || true)"
+check "642 sinal ignorado: lancador concluiu sem o timeout de 10 s do lancador" "1" \
+  "$([[ $ign_code -ne 3 ]] && echo 1 || echo 0)"
+sleep 9
+check "642 sinal ignorado: lane que ignora SIGTERM morre pelo SIGKILL (prompt nunca gravado)" "0" \
+  "$([[ -e "$FAKE_PROMPT" ]] && echo 1 || echo 0)"
+
+# ---------- 2d5. Neto que ignora o sinal, lider obediente (#642) ----------
+# O lider morre com o SIGTERM encaminhado, mas o neto (python com SIG_IGN ja
+# instalado, provado pelo .gc-ready) sobreviveria no grupo se o wrapper saisse
+# na morte do lider. O wrapper tem de matar os sobreviventes do grupo. O neto
+# dorme 2 s ate gravar o marcador: morto antes, o arquivo nunca aparece.
+rm -f "$FAKE_PROMPT" "$FAKE_PROMPT.gc-ready" "$FAKE_PROMPT.gc-wrote"; : > "$FAKE_LOG"
+gc_st="$(S)"; exhaust_nim "$gc_st"
+set +e
+env -i PATH="$work/mac-bin:$work/no-gtimeout-bin" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+  FAKE_LOG="$FAKE_LOG" FAKE_PROMPT="$FAKE_PROMPT" FAKE_OMP_SLEEP=6 FAKE_OMP_IGNORE_GC=1 \
+  ROUTE_DRY_RUN=0 ROUTE_LANE_TIMEOUT_S=600 ROUTE_STATE_DIR="$gc_st" \
+  python3 "$work/killpg_launcher.py" "$route" "$work/teste.txt" "$FAKE_LOG" "$work/sig3.out" \
+  "$FAKE_PROMPT.gc-ready" > "$work/sig3-launcher.out" 2>&1
+gc_code=$?
+set -e
+check "642 neto ignorando sinal: lane e neto estavam prontos quando o grupo foi sinalizado" "lane-started=1" \
+  "$(grep -c '^lane-started=1$' "$work/sig3-launcher.out" >/dev/null && grep '^lane-started=1$' "$work/sig3-launcher.out" || true)"
+check "642 neto ignorando sinal: roteador sai na hora (lider obedeceu)" "0" "$gc_code"
+sleep 3
+check "642 neto ignorando sinal: sobrevivente do grupo morto (marcador nunca gravado)" "0" \
+  "$([[ -e "$FAKE_PROMPT.gc-wrote" ]] && echo 1 || echo 0)"
 
 # ---------- 2e. Concorrência: seleção+registro atômicos sob lock portável (#652) ----------
 # Orçamento NIM = 1 e a lane NIM falha (429): serializadas pelo lock, a 1ª execução

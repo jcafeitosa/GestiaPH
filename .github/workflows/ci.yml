@@ -65,6 +65,12 @@ jobs:
       - name: Migration journal is monotonic (drizzle skips out-of-order entries)
         run: bun run db:check-journal
 
+      # Router suite on this Linux runner: exercises the real GNU `timeout` path
+      # (#642) that a macOS host without coreutils can only skip. The suite is
+      # self-contained (fake omp/codex/NIM on 127.0.0.1, no model calls).
+      - name: Router tests (scripts/ai/route-test.sh)
+        run: bash scripts/ai/route-test.sh
+
   api:
     name: API tests
     runs-on: ubuntu-latest
