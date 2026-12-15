@@ -574,6 +574,109 @@ jobs:
         working-directory: apps/api
         run: bun run db:migrate
 
+      # S3 documents proof (s3-storage.test.ts) against a real S3-compatible endpoint: SeaweedFS, the same server and pin as compose.yaml.
+      # MinIO was the first choice, but its official image is no longer published (Docker Hub returns 404 for minio/minio, verified 2026-12-15).
+      - name: Start S3-compatible storage and create the documents bucket
+        run: |
+          set -euo pipefail
+          access_key="$(openssl rand -hex 16)"
+          secret_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$access_key"
+          echo "::add-mask::$secret_key"
+          s3_conf_dir="$RUNNER_TEMP/gestiaph-s3-ci"
+          mkdir -p "$s3_conf_dir"
+          printf '{"identities":[{"name":"ci-documents","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$access_key" "$secret_key" > "$s3_conf_dir/s3.json"
+          docker run -d --name s3-ci -p 127.0.0.1:8333:8333 \
+            -e AWS_ACCESS_KEY_ID="$access_key" -e AWS_SECRET_ACCESS_KEY="$secret_key" \
+            -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
+            -v gestiaph-s3-ci-data:/data \
+            chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f \
+            server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=0
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
+              docker logs s3-ci || true
+              echo "::error::SeaweedFS container exited before listening on 8333"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null
+          # Create the bucket (retry: the S3 port opens before the filer and volume servers can take writes, so TCP alone is not readiness).
+          for _ in $(seq 30); do
+            if AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3 mb s3://gestiaph-documents; then
+              break
+            fi
+            sleep 2
+          done
+          AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3api head-bucket --bucket gestiaph-documents
+          echo "DOCUMENT_S3_ENDPOINT=http://127.0.0.1:8333" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_BUCKET=gestiaph-documents" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_ACCESS_KEY=$access_key" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
+
+      - name: Generate broker TLS material (CI only)
+        run: bash infra/mqtt/gen-tls.sh
+
+      - name: Provision MQTT tenant agents and start the broker
+        run: |
+          set -euo pipefail
+          bash infra/mqtt/provision-agent.sh agent-a "11111111-1111-4111-8111-111111111111" > /tmp/agent-a.txt
+          bash infra/mqtt/provision-agent.sh agent-b "22222222-2222-4222-8222-222222222222" > /tmp/agent-b.txt
+          bash infra/mqtt/provision-agent.sh device-a "11111111-1111-4111-8111-111111111111" device > /tmp/device-a.txt
+          bash infra/mqtt/provision-agent.sh agent-role-a "11111111-1111-4111-8111-111111111111" agent > /tmp/agent-role-a.txt
+          bash infra/mqtt/provision-agent.sh device-b "22222222-2222-4222-8222-222222222222" device > /tmp/device-b.txt
+          pa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-a.txt)"
+          pb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-b.txt)"
+          pda="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-a.txt)"
+          paa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-role-a.txt)"
+          pdb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-b.txt)"
+          echo "::add-mask::$pa"
+          echo "::add-mask::$pb"
+          echo "::add-mask::$pda"
+          echo "::add-mask::$paa"
+          echo "::add-mask::$pdb"
+          echo "MQTT_TEST_HOST=127.0.0.1" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_TLS_PORT=8883" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_CA=$GITHUB_WORKSPACE/infra/mqtt/secrets/tls/ca.crt" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_A=agent-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_B=agent-b" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_DEVICE_A=device-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_AGENT_A=agent-role-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_DEVICE_B=device-b" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_COPROPERTY_A=11111111-1111-4111-8111-111111111111" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_COPROPERTY_B=22222222-2222-4222-8222-222222222222" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_A=$pa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_B=$pb" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_A=$pda" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_AGENT_A=$paa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_B=$pdb" >> "$GITHUB_ENV"
+          # RF-176: entrypoint copia a chave do broker (600 no host) para /mosquitto/data como mosquitto:600
+          # antes do broker perder privilégios (keyfile no mosquitto.conf aponta para a cópia).
+          docker run -d --name mqtt-ci -p 127.0.0.1:8883:8883 \
+            -v "$PWD/infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
+            -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
+            -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
+            -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
+            --entrypoint sh \
+            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
+          # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
+              docker logs mqtt-ci || true
+              echo "::error::Mosquitto container exited before listening on 8883"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null
+
       - name: Test API with RLS
         working-directory: apps/api
         env:
