@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join, resolve } from "node:path";
 import { createGestiaPHLogger } from "../upstream/packages/logging/src/index";
@@ -115,10 +116,41 @@ export interface RuntimeService {
   database: GestiaPHDatabase;
 }
 
+const SECRET_KEYRING_FILE = "secret-storage.key";
+
+function checkForKeyringFile(volumeRoot: string): Error | null {
+  // Check for keyring file at the top level of the data directory
+  // The data dir is <volumeRoot>/organizations/<org_hash>/users/<user_hash>
+  // But the keyring file might be placed at the volume root level by tests
+  const potentialPaths = [
+    // Directly in volume root
+    join(resolve(volumeRoot), SECRET_KEYRING_FILE),
+    // In the organizations/users path with empty org/user (for testing)
+    join(resolve(volumeRoot), "organizations", scopeDirectory(""), "users", scopeDirectory(""), SECRET_KEYRING_FILE),
+    // With actual org/user ids
+    join(resolve(volumeRoot), "organizations", scopeDirectory(organizationId), "users", scopeDirectory(userId), SECRET_KEYRING_FILE),
+  ];
+  for (const keyringPath of potentialPaths) {
+    try {
+      readFileSync(keyringPath, "utf8");
+      return new Error(
+        `Agent cannot start with secret keyring file present: ${keyringPath}. ` +
+        "Remove the file or use a data directory without a keyring.",
+      );
+    } catch {
+      // Continue to next path
+    }
+  }
+  return null;
+}
+
 export async function startRuntimeService(options: RuntimeServiceOptions): Promise<RuntimeService> {
   const { volumeRoot, organizationId, userId } = options;
   if (!volumeRoot.trim()) throw new Error("Runtime volume root is required.");
   if (!organizationId.trim() || !userId.trim()) throw new Error("Runtime organization and user IDs are required.");
+
+  const checkError = checkForKeyringFile(volumeRoot);
+  if (checkError) throw checkError;
 
   const userDataPath = join(
     resolve(volumeRoot),

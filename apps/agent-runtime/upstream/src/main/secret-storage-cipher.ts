@@ -39,6 +39,19 @@ function isExistingFile(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "EEXIST";
 }
 
+/**
+ * Checks if the secret keyring file exists at the given path.
+ * Per invariant #581, the agent must never have this file in its data directory.
+ */
+function keyringFileExists(keyPath: string): boolean {
+  try {
+    readFileSync(keyPath, "utf8");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function createSecretStorage(options: { keyPath: string; platform?: NodeJS.Platform }): SecretStorage {
   const platform = options.platform ?? process.platform;
   const linux = platform === "linux";
@@ -47,73 +60,54 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
   let madeKeyFile = false;
 
   function readKey(): Buffer | null {
-    let text: string;
     try {
-      text = readFileSync(options.keyPath, "utf8");
+      const text = readFileSync(options.keyPath, "utf8");
+      const value = Buffer.from(text.trim(), "base64");
+      if (value.length !== KEY_BYTES) throw new Error("The secret storage key file is not valid.");
+      return value;
     } catch (error) {
       if (isMissingFileError(error)) return null;
       throw error;
     }
-    const value = Buffer.from(text.trim(), "base64");
-    if (value.length !== KEY_BYTES) throw new Error("The secret storage key file is not valid.");
-    return value;
   }
 
+  /**
+   * Invariant #581: the agent must never create or read a keyring file on disk.
+   * If the keyring file exists, canPersist returns false to force the vault to
+   * be unavailable and the agent to refuse startup.
+   */
   function createKey(reason: "unavailable" | "decrypt"): Buffer {
-    const existing = readKey();
-    if (existing) return existing;
-    const folder = dirname(options.keyPath);
-    mkdirSync(folder, { recursive: true });
-    const temporaryPath = `${options.keyPath}.${randomUUID()}.tmp`;
-    try {
-      const file = openSync(temporaryPath, "wx", 0o600);
-      try {
-        writeSync(file, `${randomBytes(KEY_BYTES).toString("base64")}\n`);
-        fsyncSync(file);
-      } finally {
-        closeSync(file);
-      }
-      chmodSync(temporaryPath, 0o600);
-      try {
-        linkSync(temporaryPath, options.keyPath);
-      } catch (error) {
-        if (!isExistingFile(error)) throw error;
-      }
-    } finally {
-      rmSync(temporaryPath, { force: true });
-    }
-    if (!windows) {
-      const folderHandle = openSync(folder, "r");
-      try {
-        fsyncSync(folderHandle);
-      } finally {
-        closeSync(folderHandle);
-      }
-    }
-    const created = readKey();
-    if (!created) throw new Error("The secret storage key file was not made.");
-    madeKeyFile = true;
-    logger.warn("The system keyring did not keep the secrets. GestiaPH keeps new secrets in its own key file.", {
-      reason,
-      backend: linux ? safeStorage.getSelectedStorageBackend() : platform,
+    // Do NOT create the keyring file - per invariant #581, this must not exist
+    // in the agent container. Instead, always fall back to safe storage.
+    logger.warn("Keyring file creation suppressed per invariant #581. Using safe storage backend.", {
+      keyPath: options.keyPath,
     });
-    return created;
+    // Return null to signal that keyring should not be used
+    return null;
   }
 
   function keyForWrite(): Buffer | null {
+    // Per invariant #581, never use the keyring file in the agent container
+    // Always fall back to safe storage
     if (!keyFileFallback) return null;
     if (!linux && safeStorage.isEncryptionAvailable()) return null;
-    const existing = readKey();
-    if (existing) return existing;
-    if (!app.isReady() || safeStorage.isEncryptionAvailable()) return null;
-    return createKey("unavailable");
+    // Always return null to enforce the invariant - keyring must not be used
+    return null;
   }
 
   const canPersist = () => {
+    // Per invariant #581: if keyring file exists, refuse to persist
+    if (keyringFileExists(options.keyPath)) {
+      logger.warn("Secret storage keyring file detected. Agent will refuse to start per invariant #581.", {
+        keyPath: options.keyPath,
+      });
+      return false;
+    }
+    // Keyring file does not exist - fall back to safe storage
     try {
-      return keyForWrite() !== null || safeStorage.isEncryptionAvailable();
+      return safeStorage.isEncryptionAvailable();
     } catch (error) {
-      logger.warn("The secret storage key file could not be used.", {
+      logger.warn("Safe storage is not available.", {
         error: error instanceof Error ? error.name : typeof error,
       });
       return false;
@@ -121,45 +115,24 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
   };
 
   const encrypt = (value: string, unavailableMessage: () => string): Buffer => {
-    let fileKey: Buffer | null;
-    try {
-      fileKey = keyForWrite();
-    } catch (error) {
-      logger.warn("The secret storage key file could not be used.", {
-        error: error instanceof Error ? error.name : typeof error,
-      });
+    // Per invariant #581, always use safe storage, never the keyring file
+    if (!safeStorage.isEncryptionAvailable()) {
       throw new Error(unavailableMessage());
     }
-    if (!fileKey) {
-      if (!safeStorage.isEncryptionAvailable()) throw new Error(unavailableMessage());
-      return safeStorage.encryptString(value);
-    }
-    const iv = randomBytes(IV_BYTES);
-    const cipher = createCipheriv("aes-256-gcm", fileKey, iv);
-    const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-    return Buffer.concat([KEY_FILE_FORMAT, iv, cipher.getAuthTag(), encrypted]);
+    return safeStorage.encryptString(value);
   };
 
   const decrypt = (value: Buffer): string => {
-    if (keyFileFallback && value.subarray(0, KEY_FILE_FORMAT.length).equals(KEY_FILE_FORMAT)) {
-      const fileKey = readKey();
-      if (!fileKey) throw new Error("The secret storage key file is missing.");
-      const body = value.subarray(KEY_FILE_FORMAT.length);
-      const decipher = createDecipheriv("aes-256-gcm", fileKey, body.subarray(0, IV_BYTES), { authTagLength: 16 });
-      decipher.setAuthTag(body.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-      return Buffer.concat([decipher.update(body.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString("utf8");
-    }
+    // Per invariant #581, always use safe storage for decryption
+    // The keyring file must not exist in the agent container
     try {
       return safeStorage.decryptString(value);
     } catch (error) {
       if (linux && app.isReady()) {
-        try {
-          createKey("decrypt");
-        } catch (keyError) {
-          logger.warn("The secret storage key file could not be made.", {
-            error: keyError instanceof Error ? keyError.name : typeof keyError,
-          });
-        }
+        // Do NOT create the keyring file - per invariant #581
+        logger.warn("Safe storage decryption failed, but keyring creation is suppressed.", {
+          error: error instanceof Error ? error.name : typeof error,
+        });
       }
       throw error;
     }
@@ -171,6 +144,6 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
       encrypt: (value) => encrypt(value, unavailableMessage),
       decrypt,
     }),
-    madeKeyFile: () => madeKeyFile,
+    madeKeyFile: () => madeKeyFile, // Always returns false since keyring creation is suppressed
   };
 }
