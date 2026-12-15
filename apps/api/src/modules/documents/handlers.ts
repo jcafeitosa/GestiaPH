@@ -6,9 +6,11 @@ import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
+	canApproveCategory,
 	canDo,
 	canEditCategory,
 	DOCUMENT_MAX_BYTES,
+	editableCategories,
 	hasNoDocumentAccess,
 	isDocumentCategory,
 	isDocumentMimeType,
@@ -191,6 +193,10 @@ export async function handleListFolders(request: Request): Promise<Response> {
 export async function handleCreateAsset(request: Request): Promise<Response> {
 	const ctx = await context(request);
 	if (ctx instanceof Response) return ctx;
+	// Role-only pre-check before the multipart body is parsed: a role that edits no category gets 403, not 422.
+	// The category-specific check after parsing still applies (accountant edits FIN only).
+	if (editableCategories(ctx.roles).length === 0)
+		return errorResponse("forbiddenRole");
 	const idem = idempotencyKey(request);
 	if (idem instanceof Response) return idem;
 	const parsed = await parseUpload(request, idem.key);
@@ -288,7 +294,7 @@ export function handleAddVersion(
 				headers: replayed ? { "idempotent-replayed": "true" } : undefined,
 			},
 		);
-	});
+	}, (roles) => editableCategories(roles).length > 0);
 }
 
 export function handleSubmitReview(
@@ -299,7 +305,7 @@ export function handleSubmitReview(
 		if (!canEditCategory(ctx.roles, asset.category))
 			return errorResponse("forbiddenRole");
 		return Response.json({ asset: await submitForReview(ctx, id) });
-	});
+	}, (roles) => editableCategories(roles).length > 0);
 }
 
 export function handleReturnToDraft(
@@ -310,7 +316,7 @@ export function handleReturnToDraft(
 		if (!canEditCategory(ctx.roles, asset.category))
 			return errorResponse("forbiddenRole");
 		return Response.json({ asset: await returnToDraft(ctx, id) });
-	});
+	}, (roles) => editableCategories(roles).length > 0);
 }
 
 export function handleApprove(request: Request, id: string): Promise<Response> {
@@ -318,11 +324,8 @@ export function handleApprove(request: Request, id: string): Promise<Response> {
 		request,
 		id,
 		async (ctx, asset) => {
-			// §3: the treasurer council member approves FIN only; president and councillors approve per matrix.
-			const generalApprover = ctx.roles.some(
-				(r) => r === Role.CONSEJERO || r === Role.PRESIDENTE_CONSEJO,
-			);
-			if (!generalApprover && asset.category !== "FIN")
+			// §3: consejero and presidente_consejo approve any category; tesorero_consejo approves FIN only.
+			if (!canApproveCategory(ctx.roles, asset.category))
 				return errorResponse("forbiddenRole");
 			const body = await readJson(request);
 			const envelopeId = body?.envelope_id;
