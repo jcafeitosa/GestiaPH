@@ -155,6 +155,9 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
   test("a run that is ready cannot be changed again (409)", async () => {
     expect((await post(`/v1/platform/onboarding/runs/${runId}/ready`, operatorId, undefined)).status).toBe(409);
     expect((await post(`/v1/platform/onboarding/runs/${runId}/checklist/admin_accepted`, operatorId, undefined)).status).toBe(409);
+    // #408 (review): cancelling a ready run is refused, either outcome.
+    expect((await post(`/v1/platform/onboarding/runs/${runId}/cancel`, operatorId, { outcome: "cancelled" })).status).toBe(409);
+    expect((await post(`/v1/platform/onboarding/runs/${runId}/cancel`, operatorId, { outcome: "failed" })).status).toBe(409);
   });
 
   test("#409: Wompi/DIAN/users/M31 steps are honest - pending_configuration, never fake done", async () => {
@@ -187,6 +190,10 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     if (loadWompiConfigFromEnv()) expect(pay.status).toBe("done");
     else expect(pay).toMatchObject({ status: "failed", last_error_code: "pending_configuration" });
 
+    // #408 (review): a done step survives the cancel - no destructive rollback of completed work (D-9).
+    const linked = await post(`/v1/platform/onboarding/runs/${run2}/steps/account_linked/retry`, operatorId, undefined, `onb-${RUN}-link2`);
+    expect(((await linked.json()) as { step: { status: string } }).step.status).toBe("done");
+
     // #408: cancel as failed frees the account (still provisioning) and cancels unfinished steps.
     const closed = await post(`/v1/platform/onboarding/runs/${run2}/cancel`, operatorId, { outcome: "failed" });
     expect(closed.status).toBe(200);
@@ -198,7 +205,7 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     }));
     expect(after.run.status).toBe("failed");
     expect(after.steps.find((s) => s.step_code === "fiscal_configured")?.status).toBe("cancelled");
-    expect(after.steps.find((s) => s.step_code === "account_linked")?.status).toBe("cancelled");
+    expect(after.steps.find((s) => s.step_code === "account_linked")?.status).toBe("done");
     const replay = await post(`/v1/platform/onboarding/runs/${run2}/cancel`, operatorId, { outcome: "failed" });
     expect(await replay.json()).toMatchObject({ run: { status: "failed" }, replayed: true });
     expect((await post(`/v1/platform/onboarding/runs/${run2}/cancel`, operatorId, { outcome: "cancelled" })).status).toBe(409);
