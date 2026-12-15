@@ -27,9 +27,15 @@ export const LEY_2101_WEEKLY_CAP_SCHEDULE: readonly Ley2101WeeklyCapStep[] = [
 function isIsoCalendarDate(value: string): boolean {
   const parts = value.split("-");
   if (parts.length !== 3) return false;
-  if (parts[0].length !== 4 || parts[1].length !== 2 || parts[2].length !== 2) return false;
+  const yearStr = parts[0];
+  const monthStr = parts[1];
+  const dayStr = parts[2];
+  if (yearStr === undefined || monthStr === undefined || dayStr === undefined) return false;
+  if (yearStr.length !== 4 || monthStr.length !== 2 || dayStr.length !== 2) return false;
   if (!parts.every((part) => /^[0-9]+$/.test(part))) return false;
-  const [year, month, day] = parts.map(Number);
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
   const parsed = new Date(Date.UTC(year, month - 1, day));
   return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
 }
