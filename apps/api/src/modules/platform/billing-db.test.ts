@@ -212,6 +212,7 @@ describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
       body: { account_id: accountId, period: PERIOD_NEXT },
       key: `cn-${RUN}-000101`,
     });
+    if (issued.status !== 201) throw new Error(`M60 DIAG status=${issued.status} body=${await issued.clone().text()}`);
     expect(issued.status).toBe(201);
     const { invoice } = (await issued.json()) as { invoice: { id: string; total_minor: number } };
 
