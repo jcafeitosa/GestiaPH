@@ -125,15 +125,21 @@ function parseIpv6Groups(host: string): number[] | null {
 }
 
 function isNonPublicIpv6(g: number[]): boolean {
-  const [g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0] = g;
+  const [g0 = 0, g1 = 0, g2 = 0, g3 = 0] = g;
   if (g.every((x) => x === 0)) return true; // :: unspecified
-  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0) return true; // ::/96 compatible (incl. ::1) and ::ffff:0:0/96 mapped
+  // ::/64 reserved space: loopback ::1, IPv4-compatible ::a.b.c.d, IPv4-mapped
+  // ::ffff:a.b.c.d and IPv4-translated ::ffff:0:a.b.c.d all embed an IPv4 here.
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0) return true;
   if ((g0 & 0xfe00) === 0xfc00) return true; // unique-local fc00::/7
   if ((g0 & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+  if ((g0 & 0xffc0) === 0xfec0) return true; // site-local fec0::/10 (deprecated)
   if ((g0 & 0xff00) === 0xff00) return true; // multicast ff00::/8
   if (g0 === 0x2001 && g1 === 0x0db8) return true; // documentation 2001:db8::/32
   if (g0 === 0x2001 && g1 === 0x0000) return true; // Teredo 2001::/32 embeds IPv4
+  if (g0 === 0x2001 && g1 === 0x0002 && g2 === 0) return true; // benchmarking 2001:2::/48
+  if (g0 === 0x2001 && ((g1 & 0xfff0) === 0x0010 || (g1 & 0xfff0) === 0x0020)) return true; // ORCHID 2001:10::/28 and ORCHIDv2 2001:20::/28
   if (g0 === 0x2002) return true; // 6to4 2002::/16 embeds IPv4: family refused wholesale
+  if (g0 === 0x0064 && g1 === 0xff9b) return true; // NAT64 64:ff9b::/96 (well-known) and 64:ff9b:1::/48 (local-use) embed IPv4: family refused wholesale
   if (g0 === 0x0100 && g1 === 0 && g2 === 0 && g3 === 0) return true; // discard 100::/64
   return false;
 }

@@ -69,6 +69,15 @@ describe("MCP SSE ceiling (RF-177)", () => {
     await res!.body?.cancel().catch(() => {});
   });
 
+  test("an already-aborted signal releases the slot instead of holding it until the deadline", async () => {
+    const ac = new AbortController();
+    ac.abort();
+    const res = mcpGetEventStreamResponse(ac.signal, { userId: USER_A });
+    expect(res).not.toBeNull();
+    expect(activeMcpSseStreams(USER_A)).toBe(0);
+    expect(await readAll(res!)).toBe("");
+  });
+
   test("a stream closes itself when its maximum lifetime expires", async () => {
     const res = mcpGetEventStreamResponse(new AbortController().signal, {
       userId: USER_A,

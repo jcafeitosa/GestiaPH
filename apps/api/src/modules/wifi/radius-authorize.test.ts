@@ -107,6 +107,8 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
     const blocked = await authReq(DEV_COPROPERTY_A, nasA, wrong);
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).not.toBeNull();
+    // The 429 speaks the same flat rlm_rest wire shape as Accept/Reject (RF-180 corrigendum).
+    expect(await blocked.json()).toEqual({ "control:Auth-Type": { value: ["Reject"] } });
     // A caller without a valid key cannot burn the user's budget for someone else.
     radiusUserLimiter.reset();
     const bad = { nasIdentifier: nasA.nasIdentifier, apiKey: "x".repeat(43) };

@@ -12,7 +12,7 @@ const NAS_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const REJECT = () => Response.json({ "control:Auth-Type": { value: ["Reject"] } }, { status: 401 });
 
 const TOO_MANY = (retryAfter: number) =>
-  Response.json({ control: { "Auth-Type": "Reject" } }, { status: 429, headers: { "retry-after": String(retryAfter) } });
+  Response.json({ "control:Auth-Type": { value: ["Reject"] } }, { status: 429, headers: { "retry-after": String(retryAfter) } });
 
 /** Reads a string field in plain shape or in rlm_rest structured shape (`{value: [string]}`). */
 function restStringField(b: Record<string, unknown>, plain: string, restName: string): string {

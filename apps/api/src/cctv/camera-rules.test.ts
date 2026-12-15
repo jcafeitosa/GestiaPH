@@ -34,6 +34,7 @@ describe("RTSP URL", () => {
       "rtsp://2852039166/stream", // 169.254.169.254 as one integer
       "rtsp://[::ffff:127.0.0.1]/stream",
       "rtsp://[::ffff:7f00:1]/stream",
+      "rtsp://[64:ff9b::a9fe:a9fe]/stream", // NAT64 embeds 169.254.169.254
       "rtsp://[::1]/stream",
       "rtsp://[fd00::1]/stream",
       "rtsp://[fe80::1]/stream",

@@ -117,6 +117,21 @@ describe("isInternalHost: IPv6 literals", () => {
   test("6to4 embedding a public IPv4 is still refused (the embedding family is not trusted)", () => {
     expect(isInternalHost("2002:0808:0808::1")).toBe(true); // embeds 8.8.8.8
   });
+
+  test("NAT64, IPv4-translated, site-local, benchmarking and ORCHID embedding/non-routable families are refused", () => {
+    for (const host of [
+      "64:ff9b::a9fe:a9fe", // NAT64 well-known prefix embeds 169.254.169.254
+      "64:ff9b::7f00:1", // NAT64 embeds 127.0.0.1
+      "64:ff9b:1::a9fe:a9fe", // NAT64 local-use prefix embeds the metadata address
+      "::ffff:0:7f00:1", // IPv4-translated form embeds 127.0.0.1
+      "fec0::1", // deprecated site-local
+      "2001:2::1", // benchmarking 2001:2::/48
+      "2001:10::1", // deprecated ORCHID 2001:10::/28
+      "2001:20::1", // ORCHIDv2 2001:20::/28
+    ]) {
+      expect(isInternalHost(host), host).toBe(true);
+    }
+  });
 });
 
 describe("isInternalHost: names that point inside a network are refused", () => {

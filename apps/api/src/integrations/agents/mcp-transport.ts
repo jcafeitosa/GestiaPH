@@ -104,6 +104,11 @@ export function mcpGetEventStreamResponse(
           // Already closed by the consumer; the slot is released either way.
         }
       };
+      // A signal that already aborted never fires its listener: close now so the slot is freed.
+      if (signal.aborted) {
+        close();
+        return;
+      }
       controller.enqueue(encoder.encode(": gestiaph mcp stream ready\n\n"));
       interval = setInterval(() => {
         try {
