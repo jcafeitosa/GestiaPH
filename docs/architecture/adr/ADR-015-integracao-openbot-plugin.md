@@ -1,6 +1,7 @@
 ---
 title: ADR-015 — GestiaPH como plugin OpenBot (host externo)
 status: accepted
+amended_in_part_by: ADR-055
 ceo_accepted: 2026-12-08
 amends: ADR-014, ADR-013
 locale: pt-BR

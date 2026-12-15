@@ -40,6 +40,7 @@
 | [ADR-035](ADR-035-analytics-vision-360.md) | Analytics Visión 360: fatos agregados com RLS, projetores sobre M73 e predição determinística | proposed |
 | [ADR-036](ADR-036-modelo-confianca-guc-tenant.md) | Modelo de confiança dos GUC de tenant: opção A agora, B' como gate de go-live | accepted (B' pendente) |
 | [ADR-053](ADR-053-openbot-fork-vs-n8n-nod.md) | Fork OpenBot ou n8n-io/nod como base do runtime de agentes (M64) | accepted (CEO 2026-12-11, revogável) |
+| [ADR-055](ADR-055-openbot-nativo-e-app-externo.md) | OpenBot nativo na plataforma e app externo conectado por agentes (substitui em parte o ADR-015) | proposed |
 | [ADR-054](ADR-054-auditoria-cadeia-custodia-chave.md) | Custódia da chave da cadeia de auditoria (M34-1): condições do CISO antes da produção | proposed |
 | [ADR-051](ADR-051-paridade-dev-local-e-producao.md) | Paridade entre o ambiente local (OrbStack) e a infra de deploy: compose com perfis, Kustomize como espelho de produção | proposed |
 @@

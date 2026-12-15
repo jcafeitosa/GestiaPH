@@ -1,0 +1,96 @@
+---
+title: ADR-055 — OpenBot nativo na plataforma e app externo conectado por agentes
+status: proposed (aguarda aceite do CEO)
+amends: ADR-015 (§2 "o que não fazemos": fork/subtree no monorepo), ADR-016 (escopo de tenant e de sessão humana)
+locale: pt-BR
+---
+
+# ADR-055: OpenBot nativo na plataforma e app externo conectado por agentes
+
+## Contexto
+
+O ADR-015 decidiu que o GestiaPH é um plugin para o OpenBot, que é um host externo, e proibiu fork ou subtree do OpenBot no monorepo. O ADR-016 definiu a superfície MCP e A2A para clientes externos.
+
+Duas exigências novas mudam essa decisão:
+
+1. O app OpenBot continua existindo como produto próprio. Ele se conecta a todos os agentes da administradora ou do condomínio, por MCP e A2A, com OAuth em nome de uma pessoa.
+2. A própria plataforma também usa o OpenBot, integrado ao GestiaPH como módulo nativo.
+
+Hoje o repositório já contém `apps/agent-runtime/upstream`, uma cópia do fork do OpenBot (snapshot d97af05, cerca de 9.231 arquivos, sem histórico). Ela existe fora do desenho do ADR-015 e não tem fronteira de módulo. Este ADR fixa essa fronteira.
+
+## Decisão
+
+### 1. Dois usos, um só catálogo de agentes
+
+| Uso | Onde vive | Como fala com os agentes |
+| --- | --- | --- |
+| **Runtime nativo** da plataforma | Módulo no monorepo (`apps/openbot-runtime`, nome provisório) | Contrato interno tipado (`packages/contracts`) e a mesma API que o app externo usa |
+| **App OpenBot** (desktop, mobile, extensão) | Fora deste repositório, ou repositório próprio | Só API pública: MCP Streamable HTTP em `/v1/agents/mcp` (alias `/v1/integrations/openbot/mcp`) e A2A (`/.well-known/agent-card.json`) |
+
+O catálogo de agentes é um só. Os dois usos leem o mesmo registro, com as mesmas regras de tenant e de ferramenta. Nenhum uso acessa o banco diretamente.
+
+### 2. Substituição parcial do ADR-015
+
+- Fica **revogado** o item "fork/subtree OpenBot no monorepo" da lista "o que não fazemos" do ADR-015, apenas para o runtime nativo descrito aqui.
+- Continuam **valendo** do ADR-015: o plugin (`packages/openbot-plugin`), o app externo sem código de negócio dentro do monorepo, e a regra de que o banco de negócio é só o do GestiaPH.
+
+### 3. Adaptação obrigatória ao GestiaPH (sem perda funcional)
+
+O código do fork entra adaptado, não copiado:
+
+- **Identidade:** sessão e token por Better Auth. Nenhum login próprio do fork.
+- **Dados:** o armazenamento local do fork (`node:sqlite`, via `GestiaPHDatabase`) é substituído por persistência no PostgreSQL do GestiaPH, com RLS (ADR-001) e `coproperty_id` em toda linha de negócio.
+- **Eventos:** publicação e consumo pelo contrato de comunicações (ADR-020), não por canal próprio.
+- **Auditoria:** cada ação de agente grava auditoria no módulo de agentes (M42) e passa pela política de ferramenta.
+- **Dependências:** nenhuma referência a `apps/auth-api` (ADR-026 §5).
+
+"Nada se perde" é uma regra de inventário: cada área de nível superior do fork recebe uma disposição registrada, sem exceção:
+
+- **embutida**: vira parte do runtime nativo;
+- **app externo**: sai do monorepo e segue como cliente;
+- **removida**: com justificativa escrita e aprovação registrada.
+
+O inventário inicial é o entregável da fase 0.
+
+### 4. Escopo por tenant
+
+- Uma **administradora** vê os agentes dos condomínios que contratou direto, e os conjuntos que a própria administradora liberou (regra de vínculo do projeto de dashboards).
+- Um **condomínio** vê só os seus agentes.
+- O escopo é aplicado no servidor, a partir da sessão e de `X-Coproperty-Id`. Nada vem do corpo da requisição.
+
+### 5. Sessão humana nas rotas MCP
+
+- As rotas MCP aceitam sessão de pessoa. Esse é o fluxo OAuth do plugin (`packages/openbot-plugin/catalog/plugin.json`, `auth.kind: link`).
+- A restrição é aplicada **por ferramenta**, não por rota. Cada ferramenta declara se é leitura, rascunho ou ação sensível.
+- Ações sensíveis exigem confirmação na web (ADR-008).
+- Ações que a ADR-019 reserva a pessoas continuam bloqueadas para agentes, na ferramenta.
+- O gate `human_only_action` implementado e depois revertido no branch `fix/main-ci-consolidated` não faz parte deste desenho.
+
+## Consequências
+
+- O fork deixa de ser um subtree solto e passa a ter dono, fronteira e teste de contrato.
+- O inventário e a remoção dos arquivos de suporte (`apps/auth-api`, envs e segredos de `remote`) viram tarefas com registro.
+- Os 137 achados de gitleaks suprimidos no subtree (`TRIAGE.md`) precisam ser revisados depois da adaptação, porque parte deles deixa de existir.
+- O CI de `agent-runtime` hoje roda só typecheck, testes focais e gitleaks. A cobertura passa a incluir os testes do runtime adaptado.
+
+## Fases
+
+| Fase | Entrega | Critério de aceite |
+| --- | --- | --- |
+| 0 | Inventário de todas as áreas do fork com disposição (embutida, app externo, removida) | Toda área tem disposição; zero área sem registro |
+| 1 | Runtime nativo com identidade Better Auth e persistência em PostgreSQL/RLS | Teste cross-tenant e teste de sessão para cada rota |
+| 2 | Catálogo de agentes por tenant exposto por MCP e A2A | Administradora e condomínio veem só o escopo correto (testes A→B) |
+| 3 | Ferramentas com classificação (leitura, rascunho, sensível) e auditoria M42 | Ação sensível sem confirmação web é recusada |
+| 4 | App externo conectado por OAuth e marketplace | Fluxo ponta a ponta com uma conta de administradora e uma de condomínio |
+
+## Questões em aberto (para o CEO)
+
+1. A interface do OpenBot aparece **dentro** da web da plataforma, ou só o runtime fica embutido?
+2. O app externo fica em repositório próprio ou em uma pasta fora do monorepo?
+3. O nome `apps/openbot-runtime` é definitivo?
+4. Quem é dono do catálogo de agentes: a plataforma, a administradora ou cada condomínio?
+
+## Referências
+
+- ADR-001 (RLS e `coproperty_id`), ADR-008 (confirmação de escrita), ADR-015 (plugin), ADR-016 (MCP e A2A), ADR-019 (operação por agentes e ações humanas), ADR-020 (comunicações e eventos), ADR-026 (`auth-api`).
+- `apps/agent-runtime/upstream/UPSTREAM.md` e `apps/agent-runtime/TRIAGE.md`: estado atual do subtree.
