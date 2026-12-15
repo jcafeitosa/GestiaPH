@@ -9,7 +9,7 @@ Status (ver legenda): `real` · `parcial` · `fixture` · `spec-only`.
 - `fixture`: rotas e handlers existem, mas os dados são em memória (`apps/api/src/modules/domain/dev-fixtures.ts`, `tenant/dev-store.ts`) e não há tabela em `apps/api/src/db/schema.ts`.
 - `spec-only`: sem código.
 
-Estado no momento: **0 `real`**, **11 `parcial`**, **4 `fixture`**, **37 `spec-only`** (recontagem 2026-12-09: M3, M5, M7, M11, M21, M33, M36 e M44 passaram de `fixture` a `parcial` por persistirem em Postgres; M4 passou a `parcial` na sincronização de 2026-12-10 (tabela `parcel`, só leitura)) (52 módulos: M1–M53 sem M41, que não existe no catálogo). Preparo: **52 `bloqueado`**, 0 `documentado` ou `pronto`. Fonte: campo `Status`/`Estado` no topo de cada spec.
+Estado no momento (**snapshot de 2026-12-09 desta página**): **0 `real`**, **11 `parcial`**, **4 `fixture`**, **37 `spec-only`** (52 módulos: M1–M53 sem M41). Preparo então: **52 `bloqueado`**, 0 `documentado` ou `pronto`. **O estado vigente é o [índice único de módulos](../modulos/README.md) (M1–M79, 78 módulos sem M41; auditoria de 2026-12-12) — esta página não é o catálogo vigente** e a tabela abaixo é mantida como histórico datado. Fonte do snapshot: campo `Status`/`Estado` no topo de cada spec então.
 
 ## Aplicações e pacotes
 
@@ -23,9 +23,9 @@ Estado no momento: **0 `real`**, **11 `parcial`**, **4 `fixture`**, **37 `spec-o
 | [data-model.md](data-model.md) | `apps/api/src/db/schema.ts` e migrations; RLS por tabla y migrations en el journal | parcial |
 | [infra-ci-deploy.md](infra-ci-deploy.md) | CI, compose, nginx, Mosquitto, env | parcial |
 
-## Módulos (M1–M53, sem M41)
+## Módulos — snapshot 2026-12-09 (M1–M53, sem M41); vigente no índice único
 
-Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = IDs listados na seção 2 (Bloqueios) de cada spec; o estado de cada gate está na spec e em [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md). M49–M53 são provisórios (ID pendente CEO, ver [catálogo](../archive/2026-12/programa/catalogo-modulos.md)).
+Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = IDs listados na seção 2 (Bloqueios) de cada spec; o estado de cada gate está na spec e em [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md). M49–M51 têm ID provisório (pendente CEO, D-R1); M52/M53 já têm código mergeado e constam `parcial` no índice único (RF-125, reconciliação 2026-12-14). Catálogo histórico: [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md) (snapshot M1–M53 + anexos M59–M68).
 
 | Módulo | Nome | Evidência | Preparo | Gates bloqueantes (IDs) | Spec |
 | --- | --- | --- | --- | --- | --- |

@@ -301,7 +301,7 @@ Todas as rotas são planejadas, exceto a indicada. Escrita financeira exige `Ide
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/finance/month-close?period=YYYY-MM` | existente | query `period` | `monthCloseSchema` (`apps/api/src/app.ts:136-138`) | `forbiddenRole` |
+| GET | `/v1/finance/month-close?period=YYYY-MM` | M35 (dono da rota, RF-121); M13 só fornece `ledger_closed` | query `period` | `monthCloseSchema` (`apps/api/src/app.ts:606-607`) | `forbiddenRole` |
 | GET | `/v1/accounting/chart-of-accounts` | accountant, accountant_reviewer | — | lista de contas do pacote e do tenant | `forbiddenRole` |
 | POST | `/v1/accounting/journal-entries` | accountant | `period`, `lines[]` | `201` entry `draft` | `validation` (desbalanceado), `periodClosed`, `conflict` |
 | POST | `/v1/accounting/journal-entries/:id/post` | accountant, accountant_reviewer | — | `200` `posted` | `periodClosed`, `conflict` |

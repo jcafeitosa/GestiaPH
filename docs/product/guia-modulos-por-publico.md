@@ -8,7 +8,7 @@ owner: CEO
 
 # Guia de módulos por público
 
-Este guia explica o que cada módulo da GestiaPH (M1–M53, sem M41) faz para cada público. O status de cada módulo vem de `docs/specs/README.md`; o escopo, as regras e os bloqueios vêm da spec de cada módulo em `docs/specs/modulos/`. Os nomes vêm de `docs/programa/catalogo-modulos.md`.
+Este guia explica o núcleo M1–M53 (sem M41) para cada público. O catálogo vigente vai até M79 (78 módulos, sem M41) e o estado atual vem do [índice único de módulos](../modulos/README.md); os contadores da §1 são o snapshot de 2026-12-09 de `docs/specs/README.md`. O escopo, as regras e os bloqueios vêm da spec de cada módulo em `docs/specs/modulos/`; os nomes vêm do índice único (o catálogo antigo é o snapshot arquivado em `docs/archive/2026-12/programa/catalogo-modulos.md`).
 
 ## 1. Como ler este guia
 

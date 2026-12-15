@@ -52,7 +52,7 @@ Público: `accountant` (confirma), `admin_ph` (sobe factura e acompanha), `revis
 | G-FISC | `en progreso` em `critico-consolidado.md:31`; `abierto` em `:86` | Bloqueia M48-4 (RADIAN) e conferência de NIT contra factura eletrônica | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | G-TENANT | `en progreso` em `critico-consolidado.md:21` | Bloqueia M48-2 (`invoice_ingests`) até RLS testado | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Bloqueia M48-5 (trilha em M34) | [M34](M34-compliance.md) |
-| M24 | `docs/specs/modulos/M24-proveedores.md` (spec) | Destino da CxP (`invoices` de M24); sem código | [M24](M24-proveedores.md) |
+| M24 | `docs/specs/modulos/M24-proveedores.md` (spec) | Destino da CxP (`supplier_payables` de M24, §5/RN-11 — dono único RF-122); sem código | [M24](M24-proveedores.md) |
 | D-1, D-2, D-3 | `pendente CEO + CFO`, `pendente CEO + CTO + Legal`, `pendente asesor` (§11) | Limiar de revisão, provedor de OCR e base legal de dado de NIT de pessoa natural | §11 |
 
 Sem D-1 fechado, a revisão humana acima de limite não tem valor; a API responde `422 threshold_not_configured` (padrão de M53 §5).
@@ -139,7 +139,7 @@ Proposta de engenharia. Tabelas planejadas, não existentes. Todas com `coproper
 | | confirmed_at | timestamptz | sim | não | — | — | |
 | | idempotency_key | text | sim | não | — | — | unique (coproperty_id, idempotency_key) (RN-7) |
 
-Chave de idempotência: `Idempotency-Key` no upload e na confirmação. A confirmação cria CxP (escrita financeira) e exige a chave.
+Chave de idempotência: `Idempotency-Key` no upload e na confirmação. A confirmação cria CxP (escrita financeira) e exige a chave. A CxP resultante não mora no M48: é a linha `draft` de `supplier_payables` do M24 (criada pelo consumo de `invoice.ingest.confirmed.v1`; RN-11/D-6 do M24, RF-122).
 
 ## 6. API
 
@@ -229,7 +229,7 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Limiar de valor para revisão humana acima do qual confirmar exige segunda pessoa (`dual_approval_required`) | M53 §11.2 D-3 (limiares com CFO e Legal); M53 §5 | pendente CEO + CFO |
+| D-1 | Limiar de valor para revisão humana acima do qual confirmar exige segunda pessoa (`dual_approval_required`). É o limiar de **revisão OCR/confirmação do M48**, distinto dos limiares de aprovação de gasto do M24 (`approval_thresholds`, dono único RF-121): não reutiliza aquela tabela. | M53 §11.2 D-3 (limiares com CFO e Legal); M53 §5 | pendente CEO + CFO |
 | D-2 | Provedor de OCR e ADR de escolha (dado sai do tenant para terceiro) | G-IA; ADR-017 | pendente CEO + CTO + Legal |
 | D-3 | Base legal, retenção e acesso a arquivo e payload com NIT de pessoa natural | Ley 1581; M10 Q-9 (padrão) | pendente asesor |
 | D-4 | Limiar de confiança para marcar campo como `needs_review` | Este documento (RN-3) | pendente CFO + asesor |
