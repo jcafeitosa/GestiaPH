@@ -186,15 +186,21 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0103
       "analytics_coverage",
       "analytics_projector_dlq",
     ];
-    for (const table of tables) {
-      await db.execute(sql`delete from ${sql.identifier(table)} where metric_key = ${metric}`);
-    }
-    // Cleanup coproperties and management companies via ownerTx (FORCE RLS).
+    // Each coproperty on its own owner scope: the tables are FORCE RLS, so a DELETE outside the scope matches nothing.
+    // Every table here has coproperty_id. analytics_applied_event and analytics_projector_dlq have no metric_key, which
+    // is why the old metric_key filter failed on them. applied_event restricts coproperties (0103), so it goes first.
     for (const co of [coA, coB, coSuspended, coEnded, coC]) {
-      await ownerTx(co, (tx) => tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`));
+      await ownerTx(co, async (tx) => {
+        for (const table of tables) {
+          await tx.execute(sql`delete from ${sql.identifier(table)} where coproperty_id = ${co}`);
+        }
+        await tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`);
+        await tx.delete(coproperties).where(sql`id = ${co}`);
+      });
     }
-    await ownerTx(coA, (tx) => tx.delete(coproperties).where(sql`id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`));
-    await ownerTx(coA, (tx) => tx.delete(managementCompanies).where(sql`id in (${mcA}, ${mcB})`));
+    // mcA is shared by four coproperties, so the companies go after every coproperty that references them.
+    await ownerTx(coA, (tx) => tx.delete(managementCompanies).where(sql`id = ${mcA}`));
+    await ownerTx(coB, (tx) => tx.delete(managementCompanies).where(sql`id = ${mcB}`));
   });
 });
 
@@ -242,10 +248,13 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: applied_event idempotency and pa
   });
 
   afterAll(async () => {
-    // Second suite: clean its own co/mc and applied_event rows.
-    await db.execute(sql`delete from analytics_applied_event where coproperty_id = ${co}`);
-    await ownerTx(co, (tx) => tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`));
-    await ownerTx(co, (tx) => tx.delete(coproperties).where(sql`id = ${co}`));
+    // Second suite: its own co/mc and applied_event rows, all on the owner scope of co. The unscoped db DELETE that
+    // stood here matched 0 rows under FORCE RLS, so the coproperty delete then hit the applied_event restrict.
+    await ownerTx(co, async (tx) => {
+      await tx.execute(sql`delete from analytics_applied_event where coproperty_id = ${co}`);
+      await tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`);
+      await tx.delete(coproperties).where(sql`id = ${co}`);
+    });
     await ownerTx(co, (tx) => tx.delete(managementCompanies).where(sql`id = ${mc}`));
   });
 });

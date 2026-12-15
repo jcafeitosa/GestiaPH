@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { monthCloseSchema } from "@gestiaph/contracts/finance";
 import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -95,15 +96,14 @@ describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
     expect(body.error).toBe("bid_not_found");
   });
 
-  test("admin_ph month close answers 501 until persisted", async () => {
+  test("admin_ph month close answers the real checklist (200), not the old 501 placeholder (#402)", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/finance/month-close?period=2025-11", {
         headers: headers(DEV_USER_ALPHA),
       }),
     );
-    expect(res.status).toBe(501);
-    const body = (await res.json()) as any;
-    expect(body.error).toBe("not_implemented");
+    expect(res.status).toBe(200);
+    expect(monthCloseSchema.parse(await res.json()).period).toBe("2025-11");
   });
 });

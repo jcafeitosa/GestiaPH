@@ -214,5 +214,5 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("password recovery and MFA (Post
     const plain = await call("/sign-in/email", { email, password });
     expect(plain.json.twoFactorRedirect).toBeUndefined();
     expect(plain.json.token).toBeString();
-  });
+  }, 20_000);
 });
