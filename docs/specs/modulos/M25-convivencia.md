@@ -153,7 +153,7 @@ Eventos planejados. Publicação pelo outbox na mesma transação (ADR-020, `pro
 | `convivencia.case.opened.v1` | M25 | M6 (aviso ao residente, se aplicável) | `case_id`, `coproperty_id`, `country_code`, `origin`, `origin_ref`, `opened_at` | sem dados pessoais no payload |
 | `convivencia.case.transitioned.v1` | M25 | M6 | `case_id`, `from_status`, `to_status`, `occurred_at` | notificação ao afectado somente (RN-5) |
 | `convivencia.sanction.approved.v1` | M25 | M10 (métricas), M8 (somente se `kind = multa`) | `sanction_id`, `approval_acta_id`, `kind` | M8 não cria cobrança sem este evento |
-| `convivencia.charge.requested.v1` | M25 | M8 | `charge_request_id`, `sanction_id`, `amount_minor`, `currency` | exige `approval_acta_id`; Idempotency-Key |
+| `convivencia.charge.requested.v1` | M25 | M8 | `charge_request_id`, `sanction_id`, `approval_acta_id`, `amount_minor`, `currency` | exige `approval_acta_id`; Idempotency-Key |
 
 Fluxo de escalada a M22 (escalada judicial, product) não gera evento automático: é ação humana em M22 (RN-3, Crítico C-5).
 
