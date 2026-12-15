@@ -254,6 +254,7 @@ export function renderBrokerConfig(
     accountBlocks.push(
       [
         `  ${JSON.stringify(organizationAccountName(organization))} {`,
+        `    jetstream: enabled`,
         `    users: [`,
         `      {`,
         `        user: ${JSON.stringify(runtimeUser(organization))}`,
@@ -285,8 +286,8 @@ export function renderBrokerConfig(
     `  users: [`,
     `    { user: "noauth", permissions: { pub: { deny: [">"] }, sub: { deny: [">"] } } }`,
     `  ]`,
-    `  no_auth_user: "noauth"`,
     `}`,
+    `no_auth_user: "noauth"`,
   ].join("\n");
 
   return [
