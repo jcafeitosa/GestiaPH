@@ -16,12 +16,17 @@
 import { describe, expect, test } from "bun:test";
 import { jetstream, jetstreamManager } from "@nats-io/jetstream";
 import { connect } from "@nats-io/transport-node";
-import { PROVISIONER_USER, RUNTIME_USER, buildAgentSubject, organizationStreamName } from "./permissions.ts";
+import { buildAgentSubject, organizationStreamName, provisionerUser, runtimeUser } from "./permissions.ts";
 import { provisionOrganizationJetStream } from "./provision.ts";
 
 const ORG_A = "3f2b8c1e-9d4a-4b6e-8f10-2a7c5d9e1b30";
 const ORG_B = "7a1d0e42-6c3b-4f8a-9e21-5b4d8c2f7a91";
 const CONSUMER = "platform";
+// Per-organization usernames as rendered by renderBrokerConfig (unique across accounts).
+const provisionerAUser = provisionerUser(ORG_A);
+const provisionerBUser = provisionerUser(ORG_B);
+const runtimeAUser = runtimeUser(ORG_A);
+const runtimeBUser = runtimeUser(ORG_B);
 
 const enabled = process.env.NATS_PROVISION_TEST === "1";
 const url = process.env.NATS_TEST_URL ?? "nats://127.0.0.1:4222";
@@ -71,12 +76,12 @@ run("nats provisioning against a disposable broker", () => {
     const subjectA = buildAgentSubject(ORG_A, "session.started");
 
     const first = await provisionOrganizationJetStream(
-      { servers: url, user: PROVISIONER_USER, password: passwords.provisionerA },
+      { servers: url, user: provisionerAUser, password: passwords.provisionerA },
       ORG_A,
       { consumers: [CONSUMER] },
     );
     const second = await provisionOrganizationJetStream(
-      { servers: url, user: PROVISIONER_USER, password: passwords.provisionerA },
+      { servers: url, user: provisionerAUser, password: passwords.provisionerA },
       ORG_A,
       { consumers: [CONSUMER] },
     );
@@ -85,13 +90,13 @@ run("nats provisioning against a disposable broker", () => {
     expect(first.consumers).toEqual([CONSUMER]);
 
     await provisionOrganizationJetStream(
-      { servers: url, user: PROVISIONER_USER, password: passwords.provisionerB },
+      { servers: url, user: provisionerBUser, password: passwords.provisionerB },
       ORG_B,
       { consumers: [CONSUMER] },
     );
 
     // Runtime credential of org A publishes into its provisioned stream.
-    const ncA = await connectAs(RUNTIME_USER, passwords.runtimeA);
+    const ncA = await connectAs(runtimeAUser, passwords.runtimeA);
     try {
       const jsA = jetstream(ncA);
       const ack = await jsA.publish(subjectA, enc.encode("hello-org-a"), { msgID: "provision-test-1" });
@@ -101,11 +106,11 @@ run("nats provisioning against a disposable broker", () => {
     }
 
     // The provisioned durable consumer delivers the message; ack settles it.
-    const received = await fetchOne(RUNTIME_USER, passwords.runtimeA, streamA, 5000);
+    const received = await fetchOne(runtimeAUser, passwords.runtimeA, streamA, 5000);
     expect(received).toBe("hello-org-a");
 
     // Org B credential cannot even see org A's stream (separate account).
-    const ncBInfo = await connectAs(RUNTIME_USER, passwords.runtimeB);
+    const ncBInfo = await connectAs(runtimeBUser, passwords.runtimeB);
     try {
       const jsmB = await jetstreamManager(ncBInfo);
       let refused = false;
@@ -120,7 +125,7 @@ run("nats provisioning against a disposable broker", () => {
     }
 
     // Org B credential publishing to org A's subject is refused by the broker.
-    const ncB = await connectAs(RUNTIME_USER, passwords.runtimeB);
+    const ncB = await connectAs(runtimeBUser, passwords.runtimeB);
     try {
       const jsB = jetstream(ncB);
       let rejected = false;
@@ -135,7 +140,7 @@ run("nats provisioning against a disposable broker", () => {
     }
 
     // Nothing foreign landed in org A's stream.
-    const leaked = await fetchOne(RUNTIME_USER, passwords.runtimeA, streamA, 1500).catch(() => null);
+    const leaked = await fetchOne(runtimeAUser, passwords.runtimeA, streamA, 1500).catch(() => null);
     expect(leaked).toBeNull();
   }, 30000);
 });
