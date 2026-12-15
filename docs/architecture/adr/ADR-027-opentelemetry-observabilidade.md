@@ -36,8 +36,8 @@ Gates: G-OBS-DASHBOARD (PLAT-18 e PLAT-19). Decisão delegada ao CTO pelo coorde
 | --- | --- | --- |
 | Dados de uso e traces | 24 meses | Decisão do coordenador, 2026-12-10; provisória |
 | Métricas agregadas (RED) | 90 dias | Decisão do coordenador, 2026-12-10; provisória |
-| Logs de acesso e autenticação | 12 meses | PA-31 provisório, `apps/api/src/compliance/retention.ts` |
-| Auditoria de segurança | 5 anos | PA-31 provisório, `apps/api/src/compliance/retention.ts` |
+| Logs de acesso e autenticação | Sem prazo em código (política única) | `retention_policy` (#314); ver [política única de retenção](../../seguranca/retencao-politica-unica.md) |
+| Auditoria de segurança | Sem prazo em código (política única) | `retention_policy` (#314); ação `none` até M34-7 |
 
 Telemetria não substitui o registro de auditoria. Traces e métricas com `coproperty_id` ficam dentro do mesmo limite de tenant; o acesso ao backend de telemetria é restrito a operadores de plataforma (G-PLATFORM-ADMIN).
 

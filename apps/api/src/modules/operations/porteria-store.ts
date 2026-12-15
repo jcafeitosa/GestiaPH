@@ -94,8 +94,9 @@ async function tenantKeys(tx: DbTx, copropertyId: string): Promise<TenantKeys> {
 
 export type WalkInInput = {
   visitorName: string;
-  documentType: string;
-  documentNumber: string;
+  /** Document type/number are a sealed pair; both null is the minimised synthetic walk-in (#421). */
+  documentType: string | null;
+  documentNumber: string | null;
   clientEventId: string | null;
   /** Unit that receives the visitor. Optional; when set it must belong to the tenant (else UnknownUnitError). */
   unitId?: string | null;
@@ -146,10 +147,15 @@ export function registerWalkIn(ctx: TenantContext, input: WalkInInput): Promise<
       if (!unitRow) throw new UnknownUnitError();
     }
 
-    const keys = await tenantKeys(tx, ctx.copropertyId);
     const id = `vis-${randomUUID()}`;
+    // Minimised walk-in (synthetic intake, #421): no document, no tenant key material touched.
+    const rawDocument = input.documentNumber === null ? null : normalizeDocumentNumber(input.documentNumber);
+    const document =
+      rawDocument === null || rawDocument === "" || input.documentType === null
+        ? null
+        : { type: input.documentType, number: rawDocument };
+    const keys = document === null ? null : await tenantKeys(tx, ctx.copropertyId);
     const aad = documentAad({ copropertyId: ctx.copropertyId, rowId: id, column: DOCUMENT_COLUMN });
-    const documentNumber = normalizeDocumentNumber(input.documentNumber);
     const [inserted] = await tx
       .insert(visitorLog)
       .values({
@@ -158,11 +164,15 @@ export function registerWalkIn(ctx: TenantContext, input: WalkInInput): Promise<
         visitorName: input.visitorName.trim(),
         checkedInAt: input.now ?? new Date(),
         clientEventId: input.clientEventId,
-        documentType: input.documentType,
-        documentNumberEnc: sealDocument(keys.dek, keys.keyId, Buffer.from(documentNumber, "utf8"), aad),
-        documentNumberKeyVersion: keys.keyVersion,
-        documentNumberKeyId: keys.keyId,
-        documentBlindIndex: blindIndex(keys.blindKey, input.documentType, documentNumber),
+        documentType: document?.type ?? null,
+        documentNumberEnc:
+          document === null || keys === null
+            ? null
+            : sealDocument(keys.dek, keys.keyId, Buffer.from(document.number, "utf8"), aad),
+        documentNumberKeyVersion: keys?.keyVersion ?? null,
+        documentNumberKeyId: keys?.keyId ?? null,
+        documentBlindIndex:
+          document === null || keys === null ? null : blindIndex(keys.blindKey, document.type, document.number),
         unitId,
         destination: input.destination ?? null,
       })
@@ -285,7 +295,7 @@ export function openWalkInDocumentNumber(ctx: TenantContext, rowId: string): Pro
  * (visits) past retention. Runs the SQL function visitor_log_purge_expired, which checks the tenant GUC and keeps the
  * rows for statistics. Returns the number of rows anonymised in both tables.
  */
-export function purgeExpiredVisitorDocuments(ctx: TenantContext, retentionDays = 90): Promise<number> {
+export function purgeExpiredVisitorDocuments(ctx: TenantContext, retentionDays: number): Promise<number> {
   return withTenantContext(ctx, async (tx) => {
     const rows = await tx.execute<{ n: number }>(
       sql`select visitor_log_purge_expired(${ctx.copropertyId}::uuid, make_interval(days => ${retentionDays})) as n`,

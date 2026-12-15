@@ -156,11 +156,18 @@ export function checkDocumentNumberShape(normalized: string): VisitResult {
 /**
  * RN-1: a walk-in needs a visitor name and a document number. The document type list is country data (CO: pending
  * the legal advisor), so only presence is checked here.
+ *
+ * RF-149 (#421) minimisation: in synthetic development intake the document is optional (a synthetic
+ * walk-in may carry no document at all); a document that is sent still has to be well-formed. Photo is
+ * never collected on any path (it stays outside the allow-list in checkWalkInFields).
  */
-export function checkWalkInIdentity(input: { visitor_name?: unknown; document_number?: unknown }): VisitResult {
+export function checkWalkInIdentity(
+  input: { visitor_name?: unknown; document_number?: unknown },
+  opts: { documentOptional?: boolean } = {},
+): VisitResult {
   if (typeof input.visitor_name !== "string" || input.visitor_name.trim().length === 0) return fail("name_required");
   if (typeof input.document_number !== "string" || input.document_number.trim().length === 0) {
-    return fail("document_required");
+    return opts.documentOptional ? OK : fail("document_required");
   }
   return checkDocumentNumberShape(normalizeDocumentNumber(input.document_number));
 }

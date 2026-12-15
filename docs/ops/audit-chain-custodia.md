@@ -4,7 +4,8 @@ Variáveis da API para a cadeia de auditoria por copropiedad. Regras gerais de c
 
 | Variável | Valor | Onde fica |
 | --- | --- | --- |
-| `AUDIT_CHAIN_HMAC_KEY` | 32+ bytes aleatórios, base64 | `.env` local (dev) ou secret manager do ambiente (prod). Nunca no banco, nunca em log. |
+| `AUDIT_CHAIN_HMAC_KEY_FILE` | Caminho do ficheiro com a chave (base64, 32+ bytes) | Montagem do secret store do ambiente (produção). Nunca no banco, nunca em log, nunca em variável de ambiente. |
+| `AUDIT_CHAIN_HMAC_KEY` | 32+ bytes aleatórios, base64 | `.env` local (só dev/test). **Não usar em produção**. |
 | `AUDIT_CHECKPOINT_URL` | URL HTTPS do destino WORM | Vazia até o provedor ser escolhido. Sem valor, o agendador fica desligado. |
 | `AUDIT_CHECKPOINT_INTERVAL_MIN` | minutos entre checkpoints (padrão 15) | `.env` ou ambiente |
 
@@ -13,7 +14,11 @@ Variáveis da API para a cadeia de auditoria por copropiedad. Regras gerais de c
 Na máquina de quem opera, na raiz do repositório:
 
 ```sh
+# Para dev/test: grava a chave no .env (NÃO usar em produção)
 printf 'AUDIT_CHAIN_HMAC_KEY=%s\n' "$(openssl rand -base64 32)" >> ".env"
+# Ou para testar leitura de ficheiro (simula produção):
+openssl rand -base64 32 > /tmp/audit-chain-key.txt
+export AUDIT_CHAIN_HMAC_KEY_FILE=/tmp/audit-chain-key.txt
 ```
 
 O comando não imprime o valor na tela. O `.env` está no `.gitignore`. Confira que a chave não está em nenhum arquivo versionado com `git grep -n AUDIT_CHAIN_HMAC_KEY -- ':!.env.example'`, que deve voltar vazio.
@@ -21,7 +26,11 @@ O comando não imprime o valor na tela. O `.env` está no `.gitignore`. Confira 
 ## Produção
 
 - Cada ambiente tem a sua chave. Nunca copie a de produção para outro ambiente.
-- A chave vai para o secret manager do ambiente (External Secrets, ADR-033). Não passa por manifesto nem por Argo CD.
+- A chave **nunca** fica em variável de ambiente. O contêiner monta a chave de um ficheiro do secret store (CISO #633):
+  - Secret store (External Secrets, ADR-033) provisiona o ficheiro no caminho configurado em `AUDIT_CHAIN_HMAC_KEY_FILE`.
+  - O contêiner monta esse ficheiro (ex.: `/run/secrets/audit-chain-hmac-key`).
+  - A API lê `AUDIT_CHAIN_HMAC_KEY_FILE` no boot (síncrono, antes de `listen`).
+- Cada ambiente tem a sua chave. Nunca copie a de produção para outro ambiente.
 - Mantenha uma segunda cópia da chave em cofre separado do backup do banco. Se a chave e o backup forem juntos, a cadeia perde o valor de prova.
 - Rotação: a chave assina checkpoints. Trocá-la sem guardar a antiga quebra a verificação de checkpoints antigos. Trate como mudança de esquema, com a chave antiga mantida para leitura.
 
