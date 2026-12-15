@@ -1,4 +1,4 @@
--- Security/RLS batch RF-161..RF-167 (#433, #434, #435, #436, #437, #438, #439), queue slot 0143 after 0142.
+-- Security/RLS batch RF-161..RF-167 (#433, #434, #435, #436, #437, #438, #439), queue slot 0144 after 0143.
 -- Rule C (decision #634) checked in this PR: every new policy is TO gestiaph_app, never TO public. The only
 -- exceptions are the two owner-insert policies below (TO gestiaph_owner): their writers are the owner
 -- connection itself (seed/ops for platform_role_grant; the SECURITY DEFINER wompi_record_event for

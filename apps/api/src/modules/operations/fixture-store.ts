@@ -340,7 +340,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
 
 /**
  * Highest radicado_number among the PQRS fixtures (rows are numbered 1..N in order). The pqrs suite resets
- * fixtures before each test, so the next radicado in coproperty A is this base + 1. Migration 0143 (RF-167)
+ * fixtures before each test, so the next radicado in coproperty A is this base + 1. Migration 0144 (RF-167)
  * dropped the global id sequences this reset used to setval; radicado assignment never depended on them.
  */
 export function fixturePqrsRadicadoBase(): number {

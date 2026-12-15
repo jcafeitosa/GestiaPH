@@ -100,7 +100,7 @@ export async function ownerInsertCoproperties(rows: CopropertyRow | CopropertyRo
 
 /**
  * Seeds the dev-store users and memberships as real rows (idempotent). Suites used to rely on memberships
- * seeded by whichever suite ran first in the shared test database; since migration 0143 (RF-166) tenant
+ * seeded by whichever suite ran first in the shared test database; since migration 0144 (RF-166) tenant
  * rows name memberships through FKs, so a suite that inserts them must seed the bond itself. The management
  * company and both dev coproperties are ensured here (idempotent).
  * KAPPA is skipped: its dev-store role supervisor_seguridad is not in the memberships_roles_check list,

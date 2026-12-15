@@ -145,12 +145,12 @@ const TRUE_POLICY_ALLOW: { [key: string]: string } = {
   // the app role keeps its insert-only grants and never matches them.
   platform_outbox_event:
     "relay policies (0127): SELECT USING (true) and UPDATE USING (published_at is null) TO gestiaph_relay for the platform relay; no other role matches them.",
-  // Migration 0143 (RF-161): FORCE on the two tables that lacked it needs an owner writer policy. Both are
+  // Migration 0144 (RF-161): FORCE on the two tables that lacked it needs an owner writer policy. Both are
   // TO gestiaph_owner only; gestiaph_app has no INSERT grant on either (SELECT-self on grants, none on wompi).
   platform_role_grant:
-    "owner-insert policy (0143): WITH CHECK (true) TO gestiaph_owner for the seed/ops writer; the app role holds SELECT only and the self-select policy still scopes its reads.",
+    "owner-insert policy (0144): WITH CHECK (true) TO gestiaph_owner for the seed/ops writer; the app role holds SELECT only and the self-select policy still scopes its reads.",
   wompi_webhook_events:
-    "owner policies (0143): INSERT/SELECT TO gestiaph_owner so the SECURITY DEFINER wompi_record_event can persist under FORCE (the SELECT policy is what makes ON CONFLICT DO NOTHING see the arbiter row); gestiaph_app has no grant and no policy (deny-all preserved).",
+    "owner policies (0144): INSERT/SELECT TO gestiaph_owner so the SECURITY DEFINER wompi_record_event can persist under FORCE (the SELECT policy is what makes ON CONFLICT DO NOTHING see the arbiter row); gestiaph_app has no grant and no policy (deny-all preserved).",
 };
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does
@@ -549,7 +549,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1e: coproperty_id references coproperties",
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// RF-161..RF-167 (issues #433-#439, migration 0143): security/RLS batch. Each section pins one finding so a
+// RF-161..RF-167 (issues #433-#439, migration 0144): security/RLS batch. Each section pins one finding so a
 // regression fails here instead of in a review. Behavioral probes run in one transaction that always rolls
 // back (the platform-support-session-ab.test.ts pattern), because several tables are append-only.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -599,7 +599,7 @@ describe.skipIf(!DB_TESTS)("RF-161 (#433): every public table is FORCE RLS or a 
     }
     const stale = [...Object.keys(NO_FORCE_EXCEPTIONS), ...Object.keys(NO_RLS_EXCEPTIONS)].filter((t) => !names.has(t));
     expect({ offenders, stale }).toEqual({ offenders: [], stale: [] });
-    // The four tables named by RF-161: coproperties/management_companies since 0084, the other two since 0143.
+    // The four tables named by RF-161: coproperties/management_companies since 0084, the other two since 0144.
     const byName = new Map(rows.map((r) => [r.table_name, r]));
     for (const table of ["coproperties", "management_companies", "platform_role_grant", "wompi_webhook_events"]) {
       expect(byName.get(table)?.forced, `${table} must have FORCE ROW LEVEL SECURITY`).toBe(true);
@@ -704,13 +704,13 @@ describe.skipIf(!DB_TESTS)("RF-163 (#435): support-session read coverage for eve
       (prefix) => ![...names].some((t) => t.startsWith(prefix)),
     );
     // 21 pre-0025 coproperty tables (0025 also covered coproperties, which has no coproperty_id column and
-    // is outside this query) + 97 policies from migration 0143.
+    // is outside this query) + 97 policies from migration 0144.
     expect(covered).toBeGreaterThanOrEqual(118);
     expect({ offenders, staleNamed, stalePrefixes }).toEqual({ offenders: [], staleNamed: [], stalePrefixes: [] });
   });
 });
 
-// The RF-164 indexes (migration 0143): name -> leading columns, in order.
+// The RF-164 indexes (migration 0144): name -> leading columns, in order.
 const RF164_INDEXES: Record<string, string[]> = {
   push_subscription_coproperty_user_idx: ["coproperty_id", "user_id"],
   coefficient_value_coproperty_version_idx: ["coproperty_id", "version_id"],
@@ -747,7 +747,7 @@ describe.skipIf(!DB_TESTS)("RF-164 (#436): the enumerated FK/coproperty indexes 
   });
 });
 
-// The RF-166 membership FKs (migration 0143).
+// The RF-166 membership FKs (migration 0144).
 const RF166_CONSTRAINTS = [
   "work_task_assignee_member_fk",
   "pqrs_assignee_member_fk",
