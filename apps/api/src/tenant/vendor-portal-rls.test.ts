@@ -560,21 +560,18 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
   });
 
   afterAll(async () => {
-    // Cleanup on the owner connection, one coproperty at a time. The plain db connection carries no tenant scope, so
-    // FORCE RLS filters these DELETEs to 0 rows without an error. The rows survive and the user delete fails on
-    // bid_opening_approvals_opener_user_id_user_id_fk. Children before parents: bid_opening_approvals and bid_openings
-    // reference vendor_bids, and vendor_bids references vendor_invitations, all ON DELETE restrict (migration 0092).
-    // vendor_accounts is global (no coproperty_id): the user delete below cascades its rows through auth_user_id.
+    // Removes the rows the owner can delete in each coproperty's scope: approvals, openings and the visible bids. The
+    // rest stays on purpose. A sealed bid is invisible even to the owner before the opening, and the owner is NOBYPASSRLS
+    // (owner-bootstrap.sql), so no role can delete it; its invitation, coproperty and the users that reference them stay
+    // too. The CI database is persistent across runs (ci.yml has no reset) and every fixture id is a random UUID, so these
+    // rows never collide with another test. A disposable CI database per run would remove them (infra decision).
     for (const copro of [coA, coB]) {
       await ownerTx(copro, async (tx) => {
-        for (const table of ["bid_opening_approvals", "bid_openings", "vendor_bids", "vendor_invitations"] as const) {
+        for (const table of ["bid_opening_approvals", "bid_openings", "vendor_bids"] as const) {
           await tx.execute(sql`delete from ${sql.identifier(table)} where coproperty_id = ${copro}`);
         }
       });
     }
-    await db.delete(user).where(sql`id in (${adminA}, ${adminB}, ${vendorX}, ${vendorY}, ${presB}, ${secB})`);
-    await db.execute(sql`delete from coproperties where id in (${coA}, ${coB})`);
-    await db.execute(sql`delete from management_companies where id = ${mcId}`);
   });
 
   // Creates an invitation in a coproperty and returns its id, so each bid in a test has its own (one bid per token).
