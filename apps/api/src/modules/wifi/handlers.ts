@@ -82,6 +82,7 @@ export async function handleGuestPasswordWidget(request: Request): Promise<Respo
   if (!ctxOrErr.roles.some((r) => GUEST_READ_ROLES.includes(r))) return errorResponse("forbiddenRole");
   const view = currentGuestPassword({
     masterKey: env.WIFI.WIFI_GUEST_MASTER_KEY ?? null,
+    keyVersion: env.WIFI.WIFI_GUEST_MASTER_KEY_VERSION,
     copropertyId: ctxOrErr.copropertyId,
     now: new Date(),
     timeZone: DEFAULT_TIME_ZONE,

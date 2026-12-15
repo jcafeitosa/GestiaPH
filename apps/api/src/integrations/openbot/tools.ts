@@ -1,7 +1,7 @@
 import type { TenantContext } from "../../tenant/types.ts";
 import { listMembershipsForUser } from "./memberships.ts";
 import { env } from "../../env.ts";
-import { canReadPqrsCases } from "../../modules/operations/pqrs-read-roles.ts";
+import { canInvokeTool } from "./tool-scopes.ts";
 import { listPqrs } from "../../modules/operations/store.ts";
 
 export type ToolInvokeResult =
@@ -29,6 +29,10 @@ export async function invokeOpenBotTool(
 ): Promise<ToolInvokeResult> {
   switch (toolId) {
     case "gestiaph_list_coproperties": {
+      // Scope gate (RF-177): self-scoped to the caller's own memberships; any member may call.
+      if (!canInvokeTool(toolId, ctx.roles)) {
+        return { ok: false, error: "forbidden_role", message: "No tiene permiso para usar esta herramienta." };
+      }
       const data = await listMembershipsForUser(ctx.userId);
       return { ok: true, data };
     }
@@ -50,8 +54,9 @@ export async function invokeOpenBotTool(
         }
       }
 
-      // Role gate: shared by REST and OpenBot tools (same predicate, no duplication)
-      if (!canReadPqrsCases(ctx.roles)) {
+      // Scope gate (RF-177): the tool's declared roles are the PQRS handler roles, the same
+      // set the REST PQRS reads use (modules/operations/pqrs-read-roles.ts).
+      if (!canInvokeTool(toolId, ctx.roles)) {
         return { ok: false, error: "forbidden_role", message: "No tiene permiso para ver PQRS." };
       }
 
@@ -68,6 +73,11 @@ export async function invokeOpenBotTool(
       return { ok: true, data: { items: items.slice(0, limit) } };
     }
     case "gestiaph_portfolio_summary": {
+      // Scope gate (RF-177) before not_implemented: a financial tool must never answer other
+      // roles, not even with the unavailability notice.
+      if (!canInvokeTool(toolId, ctx.roles)) {
+        return { ok: false, error: "forbidden_role", message: "No tiene permiso para ver la cartera." };
+      }
       // Keep not_implemented: no cartera read model on main (7b60c92f)
       return { ok: false, error: "not_implemented", message: "Resumen de cartera aún no está disponible; use el portal." };
     }
@@ -88,8 +98,9 @@ export async function invokeOpenBotTool(
         return { ok: false, error: "invalid_input", message: `El campo intent debe ser uno de: ${validIntents.join(", ")}.` };
       }
 
-      // Check that the user can read PQRS (shared gate)
-      if (!canReadPqrsCases(ctx.roles)) {
+      // Scope gate (RF-177): same PQRS handler roles as the REST reads; the draft itself
+      // never sends (requires_human_confirmation in the result).
+      if (!canInvokeTool(toolId, ctx.roles)) {
         return { ok: false, error: "forbidden_role", message: "No tiene permiso para ver/respondir PQRS." };
       }
 
@@ -127,6 +138,10 @@ export async function invokeOpenBotTool(
       return { ok: true, data };
     }
     case "gestiaph_open_portal_pin": {
+      // Scope gate (RF-177): returns only a public portal URL; any member may call.
+      if (!canInvokeTool(toolId, ctx.roles)) {
+        return { ok: false, error: "forbidden_role", message: "No tiene permiso para usar esta herramienta." };
+      }
       const mod =
         typeof body === "object" && body !== null && "module" in body
           ? body.module

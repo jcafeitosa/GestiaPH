@@ -792,6 +792,13 @@
       "when": 1798008410000,
       "tag": "0145_rf175_relay_login",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1798008710000,
+      "tag": "0146_rf179_edge_cert_scope_media_retention",
+      "breakpoints": true
     }
   ]
 }

@@ -97,9 +97,9 @@ describe("tool invoke applies the same Origin gate as the MCP route", () => {
 			toolId,
 		);
 		expect(res.status).toBe(403);
-		expect(await res.json()).toMatchObject({
-			error: "invalid_origin",
-			origin: "https://evil.example",
-		});
+		// RF-177: the refused Origin is never reflected in the error body.
+		const body = await res.json();
+		expect(body).toMatchObject({ error: "invalid_origin" });
+		expect(JSON.stringify(body)).not.toContain("evil.example");
 	});
 });

@@ -9,6 +9,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { DbTx } from "../../tenant/rls.ts";
+import { isInternalHost } from "../../security/ssrf-host.ts";
 
 export const AUDIT_ACTOR_TYPES = ["user", "agent", "system"] as const;
 export type AuditActorType = (typeof AUDIT_ACTOR_TYPES)[number];
@@ -285,28 +286,8 @@ export function assertSafeCheckpointUrl(raw: string): URL {
   return url;
 }
 
-const INTERNAL_NAME = /(^|\.)(localhost|localdomain|internal|local|lan|home|corp|intranet|svc|cluster\.local|metadata\.google\.internal)$/;
-
-function isInternalHost(host: string): boolean {
-  if (!host || INTERNAL_NAME.test(host) || !host.includes(".") && !host.includes(":")) return true;
-  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return (
-      a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) ||
-      a >= 224
-    );
-  }
-  if (host.includes(":")) {
-    if (host === "::" || host === "::1") return true;
-    if (host.startsWith("::ffff:")) return true;
-    const first = parseInt(host.split(":")[0] || "0", 16);
-    return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 || (first & 0xff00) === 0xff00;
-  }
-  return false;
-}
+// Destination classification lives in security/ssrf-host.ts (RF-179): one SSRF host policy
+// shared with the RTSP camera validator, including inet_aton numeric forms.
 
 export function httpCheckpointSink(url: string, fetchImpl: typeof fetch = fetch): CheckpointSink {
   const safe = assertSafeCheckpointUrl(url).toString();
