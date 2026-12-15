@@ -64,6 +64,7 @@ Consultar doc del fabricante **antes** de codificar adaptadores; matriz de compa
 | Stack | Papel | Documentação oficial | Linha de versão no repo |
 | --- | --- | --- | --- |
 | **nginx** | Entrega Astro + SPA | https://nginx.org/en/docs/ | `nginx:alpine` |
+| **nginx (pacotes Alpine da imagem web)** | nginx e módulos de nginx.org/packages/alpine/v3.24/main (chave na base) | https://nginx.org/en/linux_packages.html#Alpine | `nginx 1.30.9-r1` (apk, fixo; ver `apps/web/Dockerfile`) |
 
 ## Frontend (público + SaaS)
 
