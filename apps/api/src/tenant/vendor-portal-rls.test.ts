@@ -560,8 +560,9 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
   });
 
   afterAll(async () => {
-    // Cleanup vendor portal test fixtures.
-    for (const table of MIGRATED_TABLES) {
+    // Cleanup vendor portal test fixtures. vendor_accounts is global (no coproperty_id): the user delete below cascades
+    // its rows through auth_user_id (ON DELETE cascade), so it is not deleted by coproperty.
+    for (const table of MIGRATED_TABLES.filter((t) => t !== "vendor_accounts")) {
       await db.execute(sql`delete from ${sql.identifier(table)} where coproperty_id in (${coA}, ${coB})`);
     }
     await db.delete(user).where(sql`id in (${adminA}, ${adminB}, ${vendorX}, ${vendorY}, ${presB}, ${secB})`);
