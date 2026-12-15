@@ -216,6 +216,39 @@ describe("unauthorized handler (401)", () => {
   });
 });
 
+describe("unauthorized handler (401) against a real loopback server (#374)", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(() => {});
+  });
+
+  // RF-102: the 401 coverage above stubs fetch; this one lets a real HTTP server answer.
+  test("runs the handler when the server really answers 401", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    await withLoopbackResponse(Response.json({ error: "unauthenticated" }, { status: 401 }), async (url) => {
+      const error = await apiGet(url).catch((value: unknown) => value);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(401);
+    });
+    expect(calls).toBe(1);
+  });
+
+  test("skipUnauthorizedHandler suppresses the handler on a real 401 too", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    await withLoopbackResponse(Response.json({ error: "unauthenticated" }, { status: 401 }), async (url) => {
+      const error = await apiGet(url, { skipUnauthorizedHandler: true }).catch((value: unknown) => value);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(401);
+    });
+    expect(calls).toBe(0);
+  });
+});
+
 describe("API error messages", () => {
   test("uses status fallbacks when there is no recognized error code", () => {
     expect(errorMessage(new ApiError(401, "unknown"))).toBe(esCO.errors.status[401]);

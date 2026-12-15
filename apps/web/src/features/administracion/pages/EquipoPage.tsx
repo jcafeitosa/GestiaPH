@@ -96,7 +96,7 @@ export default function EquipoPage() {
                       key={role}
                       className={cn(
                         "flex min-h-11 sm:min-h-9 cursor-pointer items-center gap-3 rounded-md border border-border px-3 text-sm",
-                        "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                        "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring",
                         checked && "border-primary bg-primary/5",
                       )}
                     >
