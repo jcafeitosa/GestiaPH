@@ -316,3 +316,9 @@ Objeções do Crítico (C-n):
 - M5-7: outbox `pqrs.case.created.v1` e `pqrs.case.status_changed.v1` (ADR-020). Épica E1. Depende de G-COMMS-RETENCION para `max_age`.
 - M5-8: visibilidade por dono no `GET /v1/pqrs` (T-5). Épica E1. Depende de D-4.
 - M5-9: `Idempotency-Key` em `POST /v1/pqrs` (T-9). Épica E1. Depende de D-9 (aceita).
+
+## Atualização 2026-12-14 — RF-115 (#387): ciclo do residente completo
+
+- Backend já era own-scope (D-4): residente/copropietário lista e lê só as próprias (`requester_user_id`), e a resposta final do admin_ph (`answer_text`) volta no detalhe e na lista.
+- O que faltava era o cliente: a página do residente só radicava. Agora "Mis PQRS" lista as próprias com estado e a resposta da administração; o detalhe admin mostra `answer_text` ("Respuesta enviada al residente"). O contrato `pqrsSchema` passou a expor `answer_text`.
+- Evidência: `modules/operations/pqrs-resident-cycle.test.ts` (radica → segue a própria → recebe a resposta; outro residente 403 e fora da lista), helpers web em `features/residente/api.ts`.

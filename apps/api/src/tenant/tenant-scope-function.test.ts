@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { session, user } from "../db/auth-schema.ts";
-import { memberships } from "../db/schema.ts";
+import { memberships, platformRoleGrants } from "../db/schema.ts";
 import { RLS_APP_ROLE, isTenantScopeDenied } from "./rls.ts";
+import { findDbMembership } from "./guard.ts";
 import {
   ownerInsertCoproperties,
   ownerInsertManagementCompanies,
@@ -18,11 +19,15 @@ const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
 describe.skipIf(!enabled)("app_enter_tenant_scope (B' slice)", () => {
   const mcId = crypto.randomUUID();
+  const mcBlocked = crypto.randomUUID();
   const coActive = crypto.randomUUID();
   const coSuspended = crypto.randomUUID();
   const coOther = crypto.randomUUID();
+  const coAccountSuspended = crypto.randomUUID();
+  const coMcClosing = crypto.randomUUID();
   const userId = `scope-a-${crypto.randomUUID()}`;
   const otherUserId = `scope-b-${crypto.randomUUID()}`;
+  const operatorUserId = `scope-op-${crypto.randomUUID()}`;
   const validToken = `token-${crypto.randomUUID()}`;
   const expiredToken = `token-${crypto.randomUUID()}`;
   const unknownToken = `token-${crypto.randomUUID()}`;
@@ -32,6 +37,7 @@ describe.skipIf(!enabled)("app_enter_tenant_scope (B' slice)", () => {
     await db.insert(user).values([
       { id: userId, name: "Scope A", email: `${userId}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
       { id: otherUserId, name: "Scope B", email: `${otherUserId}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
+      { id: operatorUserId, name: "Scope Op", email: `${operatorUserId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
     ]);
     await db.insert(session).values([
       {
@@ -70,6 +76,38 @@ describe.skipIf(!enabled)("app_enter_tenant_scope (B' slice)", () => {
       tx.execute(sql`update coproperty_management set status = 'SUSPENDED'
         where coproperty_id = ${coSuspended} and management_company_id = ${mcId}`),
     );
+
+    // RF-114 (#386): platform client accounts backing copropeties of this suite. The ACTIVE coproperty gets
+    // an active account (no effect); a second coproperty gets a suspended coproperty-kind account; a third
+    // sits under a second management company whose account is closing AND gets an active coproperty-kind
+    // account of its own: the blocked management-company account must still win in the scope refusal and
+    // in the status read the JS paths rely on.
+    // A SEPARATE operator user inserts the accounts: granting the tenant user would change what the
+    // copropeties RLS shows and would hide the production path (a plain tenant has no L0 grant).
+    await db.insert(platformRoleGrants).values({ userId: operatorUserId, role: "platform_operator" });
+    await ownerInsertManagementCompanies({ id: mcBlocked, legalName: "Scope blocked mc" });
+    await ownerInsertCoproperties([
+      { id: coAccountSuspended, managementCompanyId: mcId, displayName: "Scope account suspended", countryCode: "CO" },
+      { id: coMcClosing, managementCompanyId: mcBlocked, displayName: "Scope mc closing", countryCode: "CO" },
+    ]);
+    await ownerLinkActive(coAccountSuspended, mcId);
+    await ownerLinkActive(coMcClosing, mcBlocked);
+    await ownerTx(coAccountSuspended, (tx) =>
+      tx.insert(memberships).values({ userId, copropertyId: coAccountSuspended, managementCompanyId: mcId, roles: ["residente"] }),
+    );
+    await ownerTx(coMcClosing, (tx) =>
+      tx.insert(memberships).values({ userId, copropertyId: coMcClosing, managementCompanyId: mcBlocked, roles: ["residente"] }),
+    );
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorUserId}, true)`);
+      await tx.execute(sql`
+        insert into platform_client_account (id, kind, ref_id, status, plan_code, country_code)
+        values (${crypto.randomUUID()}, 'coproperty', ${coActive}, 'active', 'pro', 'CO'),
+               (${crypto.randomUUID()}, 'coproperty', ${coAccountSuspended}, 'suspended', 'pro', 'CO'),
+               (${crypto.randomUUID()}, 'coproperty', ${coMcClosing}, 'active', 'pro', 'CO'),
+               (${crypto.randomUUID()}, 'management_company', ${mcBlocked}, 'closing', 'pro', 'CO')
+      `);
+    });
   });
 
   /** The refusal is wrapped by Drizzle with the query text; the helper reads the cause chain. */
@@ -86,7 +124,8 @@ describe.skipIf(!enabled)("app_enter_tenant_scope (B' slice)", () => {
   afterAll(async () => {
     // The company delete cascades to its coproperties (links, memberships); the users go last (sessions cascade).
     await db.execute(sql`delete from management_companies where id = ${mcId}`);
-    await db.delete(user).where(sql`id in (${userId}, ${otherUserId})`);
+    await db.execute(sql`delete from management_companies where id = ${mcBlocked}`);
+    await db.delete(user).where(sql`id in (${userId}, ${otherUserId}, ${operatorUserId})`);
   });
 
   async function callAsApp(token: string, copropertyId: string) {
@@ -139,6 +178,37 @@ describe.skipIf(!enabled)("app_enter_tenant_scope (B' slice)", () => {
 
   test("a membership without an ACTIVE management link is refused (fail closed)", async () => {
     await expectRefused(callAsApp(validToken, coSuspended));
+  });
+
+  // RF-114 (#386): suspending/closing the client account blocks tenant use even with a live session,
+  // a membership and an ACTIVE link; an active account (or none) changes nothing.
+  test("a suspended coproperty-kind client account refuses the scope", async () => {
+    await expectRefused(callAsApp(validToken, coAccountSuspended));
+  });
+
+  test("a closing management-company client account refuses the scope of its copropeties", async () => {
+    await expectRefused(callAsApp(validToken, coMcClosing));
+  });
+
+  test("app_platform_account_status answers the backing account status and NULL when there is none", async () => {
+    // Called as the app role with the TENANT user's GUC, like the JS session paths (no L0 grant).
+    const statusOf = async (co: string, mc: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+        await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+        const rows = (await tx.execute(sql`select app_platform_account_status(${co}, ${mc}) as status`)) as unknown as Array<{ status: string | null }>;
+        return rows[0]?.status ?? null;
+      });
+    expect(await statusOf(coActive, mcId)).toBe("active");
+    expect(await statusOf(coAccountSuspended, mcId)).toBe("suspended");
+    expect(await statusOf(coMcClosing, mcBlocked)).toBe("closing");
+    expect(await statusOf(coOther, mcId)).toBeNull();
+  });
+
+  test("findDbMembership (the JS-set scope path) also refuses a blocked account", async () => {
+    expect(await findDbMembership(userId, coAccountSuspended)).toBeNull();
+    expect(await findDbMembership(userId, coMcClosing)).toBeNull();
+    expect(await findDbMembership(userId, coActive)).not.toBeNull();
   });
 
   test("a refused call leaves no identity behind in a rolled-back transaction", async () => {
