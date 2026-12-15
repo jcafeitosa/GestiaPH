@@ -513,6 +513,11 @@ export function createApp(
       }
     })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true, exposeHeaders: ["x-request-id"] }))
+    // The global CORS sets Allow-Credentials on every answer, including this route's POST. The public form never takes
+    // credentials, so strip the header from its answer too (the preflight above already does).
+    .onAfterHandle(({ request, set }) => {
+      if (new URL(request.url).pathname === PILOT_LEAD_PATH) delete set.headers["access-control-allow-credentials"];
+    })
     // Origin gate for state-changing /v1 calls (RF-172, #444). CORS alone does not stop a cross-site form
     // POST from reaching a handler; a present-but-untrusted Origin is refused here, in the canonical body.
     .onRequest(({ request }) => {
