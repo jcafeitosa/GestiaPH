@@ -76,6 +76,11 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
   } catch {
     return Response.json({ error: "invalid_body", message: INVALID_BODY_MESSAGE }, { status: 400 });
   }
+  // Role gate first: a role with no grant in any enabled kind gets 403 even when the room kind or
+  // resource id is invalid. The per-kind grant below still decides for roles granted in some kind.
+  if (!ENABLED_KINDS.some((k) => grantFor(k, ctxOrErr.roles) !== null)) {
+    return Response.json({ error: "forbidden_role", message: FORBIDDEN_ROLE_MESSAGE }, { status: 403 });
+  }
   const { kind, resourceId } = (body ?? {}) as { kind?: unknown; resourceId?: unknown };
   if (!isRoomKind(kind) || !ENABLED_KINDS.includes(kind)) {
     return Response.json(
