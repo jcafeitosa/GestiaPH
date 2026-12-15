@@ -28,7 +28,7 @@ afterEach(() => {
 const validGuest = {
   guest: {
     username: "gest",
-    password: "abcdefgh",
+    password: "abcdefgh1234",
     dateKey: "2026-12-10",
     validUntil: "2026-12-11T05:00:00.000Z",
     timeZone: "America/Bogota",

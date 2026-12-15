@@ -246,6 +246,27 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
     await res.body?.cancel();
   });
 
+  test("RF-177: the fourth simultaneous SSE stream for one user answers 429", async () => {
+    const headers = { ...as(DEV_USER_BETA, DEV_COPROPERTY_B), accept: "text/event-stream" };
+    const opened: Response[] = [];
+    try {
+      for (let i = 0; i < 3; i++) {
+        const res = await send(MCP, { headers });
+        expect(res.status, `stream ${i + 1}`).toBe(200);
+        opened.push(res);
+      }
+      const overflow = await send(MCP, { headers });
+      expect(overflow.status).toBe(429);
+      expect(await overflow.json()).toMatchObject({ error: { code: -32003 } });
+    } finally {
+      for (const res of opened) await res.body?.cancel();
+    }
+    // Slots are released on cancel: a fresh stream opens again.
+    const again = await send(MCP, { headers });
+    expect(again.status).toBe(200);
+    await again.body?.cancel();
+  });
+
   test("OAuth stubs answer 501 oauth_not_configured on the agent and the alias paths, and the AS metadata too", async () => {
     const stubs = [
       "/v1/agents/oauth/authorize",

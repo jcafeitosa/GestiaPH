@@ -5,6 +5,7 @@ import {
   MCP_SERVER_VERSION,
 } from "./constants.ts";
 import { OPENBOT_TOOL_IDS, invokeOpenBotTool } from "../openbot/tools.ts";
+import { toolScope } from "../openbot/tool-scopes.ts";
 import {
   parseJsonRpcBody,
   parseToolsCallParams,
@@ -86,6 +87,13 @@ export async function handleMcpJsonRpc(
         name,
         description: `GestiaPH tool ${name}`,
         inputSchema: { type: "object", additionalProperties: true },
+        // RF-177: advertise the declared scope so clients cannot mistake the draft tool
+        // for a send, nor a read for a write. Enforcement stays at call time.
+        annotations: {
+          readOnlyHint: !(toolScope(name)?.write ?? true),
+          destructiveHint: false,
+          openWorldHint: false,
+        },
       })),
     });
   }

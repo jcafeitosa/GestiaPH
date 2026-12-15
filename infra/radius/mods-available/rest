@@ -1,0 +1,35 @@
+# GestiaPH rlm_rest module (RF-180, #452) — own raddb.
+# Proven against freeradius/freeradius-server:3.2.11-alpine with radiusd -C and
+# live PAP Access-Request/Response exchanges (Accept and Reject) against a stub
+# implementing the platform authorize contract.
+#
+# Request: JSON body in rlm_rest structured encoding
+#   {"User-Name": {"type": "string", "value": ["..."]},
+#    "User-Password": {"type": "string", "value": ["..."]}, ...}
+# The platform endpoint (radius-handlers.ts) parses exactly this shape.
+# Response: flat `control:<attr>` keys with structured values, e.g.
+#   {"control:Auth-Type": {"value": ["Accept"]},
+#    "control:Simultaneous-Use": {"value": [2]}}
+# HTTP status also drives the decision (200 -> updated, 401 -> reject).
+rest {
+	# No pre-caching: the daemon must start (and healthcheck) even while the API
+	# is unreachable; requests fail closed with `fail` while it is down.
+	connect_uri = "http://api:8080"
+
+	authorize {
+		# %{NAS-Identifier} carries the coproperty UUID (see clients.conf).
+		uri = "${..connect_uri}/v1/internal/radius/%{NAS-Identifier}/authorize"
+		method = 'post'
+		body = 'json'
+		do_xlat = no
+		timeout = 4.0
+	}
+
+	pool {
+		start = 0
+		min = 0
+		max = 8
+		timeout = 4
+		ttl = 60
+	}
+}
