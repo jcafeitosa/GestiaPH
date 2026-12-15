@@ -5,6 +5,7 @@ import { OPENBOT_TOOL_IDS } from "../integrations/openbot/tools.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
+  DEV_USER_BETA,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_ETA,
@@ -41,9 +42,6 @@ type GapCheck = "401" | "403_role";
 /** Gaps that stay with a database: the check is not reachable through this generic suite. */
 const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/memberships/invitations/batch-by-unit": { checks: ["403_role"], reason: "returns 501 dev_auth_unsupported under dev auth after the tenant guard, before the role check; the role check is covered by tenant/invitations-batch-db on the Better Auth path" },
-  "POST /v1/calls/token": { checks: ["403_role"], reason: "validates the room kind (422) before the per-kind role grant; role rule lives in livekit/rooms.ts" },
-  "POST /v1/calls/recording/consent": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
-  "POST /v1/calls/recording/start": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
   // Documents: the handler loads the asset (404 for an unknown id) or parses the multipart body (422 for a JSON body)
   // before its capability check. This suite probes a random id with a JSON body, so the 403 is not reachable here.
   "POST /v1/documents/assets": { checks: ["403_role"], reason: "parses the multipart body (422) before the category role check; suite sends JSON" },
@@ -72,7 +70,7 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/calls/token": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/calls/walkie/channels": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/calls/recording/consent": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
-  "POST /v1/calls/recording/start": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/calls/recording/start": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "POST /v1/security/alerts": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "GET /v1/pqrs": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/pqrs": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
@@ -226,8 +224,21 @@ describe("route auth: wrong role in coproperty A -> 403 forbidden_role", () => {
     const user = disjointUser(roles);
     const gap = gapFor(key, "403_role");
     if (user === null) {
-      // No dev user of coproperty A is outside these roles: nothing to assert for this route.
-      test.skip(`${key} role denial: no disjoint dev user in coproperty A for roles [${roles.join(", ")}]`, () => {});
+      // No coproperty-A dev member lies outside these roles (every tenant role is allowed, or none is disjoint), so
+      // the role denial cannot be asserted with a member. Assert the membership denial instead: DEV_USER_BETA is a
+      // member only of coproperty B, and the tenant context answers 403 forbidden_coproperty before role or DB work.
+      const membershipName = `${key} denies a non-member of coproperty A (member only of coproperty B) -> 403 forbidden_coproperty`;
+      if (gap?.checks.includes("403_role")) {
+        test.todo(`${membershipName} [KNOWN GAP: ${gap.reason}]`);
+        continue;
+      }
+      test(membershipName, async () => {
+        const response = await app.handle(
+          buildRequest(key, { "x-dev-user-id": DEV_USER_BETA, "x-coproperty-id": DEV_COPROPERTY_A }),
+        );
+        expect(response.status).toBe(403);
+        expect((await expectErrorBody(response)).error).toBe("forbidden_coproperty");
+      });
       continue;
     }
     const name = `${key} denies ${user.roles.join("+")} (roles [${roles.join(", ")}])`;

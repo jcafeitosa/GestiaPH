@@ -146,6 +146,18 @@ describe("RN-1: walk-in identity", () => {
   test("name and document together are accepted", () => {
     expect(checkWalkInIdentity({ visitor_name: "Ana", document_number: "1020304050" })).toEqual({ ok: true });
   });
+  test("synthetic intake (#421 minimisation): the document is optional, a sent one must still be well-formed", () => {
+    expect(checkWalkInIdentity({ visitor_name: "Ana" }, { documentOptional: true })).toEqual({ ok: true });
+    expect(checkWalkInIdentity({ visitor_name: "Ana", document_number: "   " }, { documentOptional: true })).toEqual({ ok: true });
+    expect(checkWalkInIdentity({ visitor_name: "Ana", document_number: "12" }, { documentOptional: true })).toEqual({
+      ok: false,
+      code: "invalid_document_number",
+    });
+    expect(checkWalkInIdentity({ document_number: "1020304050" }, { documentOptional: true })).toEqual({
+      ok: false,
+      code: "name_required",
+    });
+  });
 });
 
 describe("blocked visitors", () => {
