@@ -40,7 +40,7 @@ describe("integrity worker host", () => {
     const stop = startIntegrityWorker(true, { keyring, timers });
     expect(stop).not.toBeNull();
     expect(scheduled.map((s) => s.ms)).toEqual([DAILY_INTERVAL_MS]);
-    stop!();
+    stop?.();
     expect(cleared).toEqual([1]);
   });
 });

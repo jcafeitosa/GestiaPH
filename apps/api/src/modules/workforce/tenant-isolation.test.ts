@@ -180,7 +180,7 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
     const created = await createMember(ctxA, member);
     expect(await createStaffAssignment(ctxB, created.id, assignment)).toBeNull();
     const made = await createStaffAssignment(ctxA, created.id, assignment);
-    expect(await updateStaffAssignment(ctxB, created.id, made!.id, { status: "revoked" })).toBeNull();
+    expect(await updateStaffAssignment(ctxB, created.id, made?.id, { status: "revoked" })).toBeNull();
     const [still] = (await listStaffMembers(ctxA))[0]?.assignments ?? [];
     expect(still?.status).toBe("active");
   });
@@ -221,8 +221,8 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
   test("every create and assignment change writes one change-log row in the same coproperty", async () => {
     const created = await createMember(ctxA, member);
     const made = await createStaffAssignment(ctxA, created.id, assignment);
-    await updateStaffAssignment(ctxA, created.id, made!.id, { status: "suspended" });
-    await updateStaffAssignment(ctxA, created.id, made!.id, { validTo: "2026-06-30" });
+    await updateStaffAssignment(ctxA, created.id, made?.id, { status: "suspended" });
+    await updateStaffAssignment(ctxA, created.id, made?.id, { validTo: "2026-06-30" });
 
     const actions = await withTenantContext(ctxA, (tx) =>
       tx.select({ action: staffChangeLog.action }).from(staffChangeLog),
@@ -234,7 +234,7 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
   test("each assignment write emits staff.assignment.changed.v1 in A's event store, in the same transaction", async () => {
     const created = await createMember(ctxA, member);
     const made = await createStaffAssignment(ctxA, created.id, assignment);
-    await updateStaffAssignment(ctxA, created.id, made!.id, { validTo: "2026-06-30" });
+    await updateStaffAssignment(ctxA, created.id, made?.id, { validTo: "2026-06-30" });
 
     const events = await withTenantContext(ctxA, (tx) =>
       tx
@@ -283,7 +283,7 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
     expect(stored?.documentCiphertext).toMatch(/^v1:k1:/);
     expect(stored?.id).toBe(created.id);
     // AAD = coproperty|staff|document: the stored ciphertext opens only with its own row's AAD.
-    expect(decryptField(stored!.documentCiphertext!, staffDocumentAad(DEV_COPROPERTY_A, stored!.id), staffPiiKeyring())).toBe(NUMBER);
+    expect(decryptField(stored?.documentCiphertext!, staffDocumentAad(DEV_COPROPERTY_A, stored?.id), staffPiiKeyring())).toBe(NUMBER);
     // The blind index is HMAC under STAFF_PII_INDEX_KEY over coproperty|type|number.
     expect(stored?.documentBlindIndex).toBe(
       blindIndex(staffDocumentIndexValue(DEV_COPROPERTY_A, "CC", NUMBER), staffPiiIndexKey()),

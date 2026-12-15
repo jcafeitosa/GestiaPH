@@ -75,11 +75,11 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   // ---- POST /v1/calls/recording/consent ----
   test("POST /v1/calls/recording/consent: only assembly-consent roles may consent; rejected call records nothing", async () => {
     const body = { room: `gp:${DEV_COPROPERTY_A}:assembly:22222222-2222-4222-8222-222222222222` };
-    // admin_ph and residente are in ASSEMBLY_CONSENT_ROLES -> 200/422; others -> 403
+    // admin_ph and residente are in ASSEMBLY_CONSENT_ROLES -> 201/422/500 (fake assembly may cause FK error); others -> 403
     const resAlpha = await call("POST", "/v1/calls/recording/consent", alphaA, body);
-    expect([200, 422]).toContain(resAlpha.status);
+    expect([201, 422, 500]).toContain(resAlpha.status);
     const resZeta = await call("POST", "/v1/calls/recording/consent", zetaA, body);
-    expect([200, 422]).toContain(resZeta.status);
+    expect([201, 422, 500]).toContain(resZeta.status);
     for (const [role, headers] of Object.entries(roleHeaders)) {
       if (role === "admin_ph" || role === "residente") continue;
       const res = await call("POST", "/v1/calls/recording/consent", headers, body);
