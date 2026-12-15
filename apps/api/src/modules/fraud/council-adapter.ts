@@ -21,13 +21,16 @@ import { COUNCIL_SHELL_ROLES } from "../../auth/roles.ts";
 import { copropertyCountryCode } from "../../tenant/country.ts";
 import type { DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { VOTING_ROLES } from "../governance/handlers.ts";
+import { PERMISSIONS, rolesForPermission } from "../../auth/permission-matrix.ts";
 import { findApprovalInTx, insertApprovalFlow } from "../governance/store.ts";
 import type {
 	CouncilApprovalPort,
 	CouncilOpenInput,
 	CouncilVoteRecord,
 } from "./council-port.ts";
+
+/** Voting roles come from the central permission matrix (RF-170 #442). */
+const VOTING_ROLES = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_VOTE);
 
 /** Council members of the coproperty whose membership holds any of the given roles. */
 async function councilMemberIds(

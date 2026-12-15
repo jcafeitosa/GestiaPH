@@ -105,8 +105,24 @@ async function appendGovernanceAudit(
   );
 }
 
-/** Approvals of the caller's coproperty. votes_cast is the count of approval_vote rows. */
-export function listApprovals(ctx: TenantContext): Promise<ApprovalRecord[]> {
+export type ListApprovalsFilter = {
+  subjectType?: string;
+  subjectId?: string;
+};
+
+/**
+ * Approvals of the caller's coproperty. votes_cast is the count of approval_vote rows.
+ * RF-174 (#446): `filter.subjectType`/`subjectId` anchor the read to one approved object — both
+ * or neither (a half filter is `invalid_subject`, never a silent unfiltered list), so consumers
+ * (M35, M45, M51, M53) fetch exactly the approvals bound to their act's subject.
+ */
+export async function listApprovals(ctx: TenantContext, filter: ListApprovalsFilter = {}): Promise<ApprovalRecord[]> {
+  if ((filter.subjectType === undefined) !== (filter.subjectId === undefined)) {
+    throw new DomainError("invalid_subject", "subject_type and subject_id are set together");
+  }
+  if (filter.subjectType !== undefined && filter.subjectId !== undefined) {
+    assertSubjectRef({ subjectType: filter.subjectType, subjectId: filter.subjectId });
+  }
   return withTenantContext(ctx, async (tx) => {
     const rows = await tx
       .select({ approval, votes: sql<number>`count(${approvalVote.id})::int` })
@@ -114,6 +130,17 @@ export function listApprovals(ctx: TenantContext): Promise<ApprovalRecord[]> {
       .leftJoin(
         approvalVote,
         and(eq(approvalVote.copropertyId, approval.copropertyId), eq(approvalVote.approvalId, approval.id)),
+      )
+      // Explicit tenant predicate (like getVerifiedApprovalRecord): the subject filter must never
+      // surface another coproperty's approval even under a broader role than gestiaph_app.
+      .where(
+        filter.subjectType !== undefined && filter.subjectId !== undefined
+          ? and(
+              eq(approval.copropertyId, ctx.copropertyId),
+              eq(approval.subjectType, filter.subjectType),
+              eq(approval.subjectId, filter.subjectId),
+            )
+          : eq(approval.copropertyId, ctx.copropertyId),
       )
       .groupBy(approval.copropertyId, approval.id)
       .orderBy(approval.id);
@@ -224,6 +251,7 @@ export async function findApprovalInTx(
 export type VerifiedApprovalLookup = {
   id: string;
   status: string;
+  moduleRef: string;
   subjectType: string | null;
   subjectId: string | null;
 };
@@ -237,6 +265,7 @@ export function getVerifiedApprovalRecord(
       .select({
         id: approval.id,
         status: approval.status,
+        moduleRef: approval.moduleRef,
         subjectType: approval.subjectType,
         subjectId: approval.subjectId,
       })
@@ -332,6 +361,16 @@ export async function castApprovalVote(
           subject_id: row.subjectId,
           votes_cast: votesCast,
         });
+        // RF-174 (#446): the decision event consumers await, anchored to the approved object.
+        await appendGovernanceEvent(tx, ctx, "governance.approval.decided.v1", {
+          approval_id: approvalId,
+          status: newStatus,
+          module_ref: row.moduleRef,
+          decision: newStatus,
+          subject_type: row.subjectType,
+          subject_id: row.subjectId,
+          votes_cast: votesCast,
+        });
         await appendGovernanceAudit(tx, ctx, "approval.completed", `approval:${approvalId}`);
       }
 
@@ -340,6 +379,9 @@ export async function castApprovalVote(
         voter: ctx.userId,
         vote,
         new_status: newStatus,
+        module_ref: row.moduleRef,
+        subject_type: row.subjectType,
+        subject_id: row.subjectId,
       });
       await appendGovernanceAudit(tx, ctx, "approval.voted", `approval:${approvalId}`);
 
