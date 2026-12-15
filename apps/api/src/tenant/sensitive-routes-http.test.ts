@@ -193,39 +193,32 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     }
   });
 
-  // ADR-016 decision table: MCP Streamable HTTP at POST|GET /v1/agents/mcp is for
-  // "Qualquer cliente MCP" (any MCP client); the OpenBot alias shares the same handler,
-  // so human tokens are not refused with 403 human_only_action on these endpoints.
   // ---- POST /v1/agents/mcp ----
-  test("POST /v1/agents/mcp: ADR-016 allows any MCP client; human tokens reach tools/list", async () => {
+  test("POST /v1/agents/mcp: only agent tokens may post; human tokens 403 human_only_action", async () => {
     const body = { jsonrpc: "2.0", method: "tools/list", id: 1 };
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+    for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/agents/mcp", headers, body);
-      expect(res.status, role).toBe(200);
-      const json = (await res.json()) as { result?: { tools?: { name: string }[] }; error?: unknown };
-      expect(json.error, role).toBeUndefined();
-      expect(json.result?.tools?.length ?? 0, role).toBeGreaterThan(0);
+      expect(res.status).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("human_only_action");
     }
   });
 
   // ---- GET /v1/agents/mcp ----
-  test("GET /v1/agents/mcp: ADR-016 allows any MCP client; human tokens get the discovery hint", async () => {
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+  test("GET /v1/agents/mcp: only agent tokens may get; human tokens 403 human_only_action", async () => {
+    for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("GET", "/v1/agents/mcp", headers);
-      expect(res.status, role).toBe(200);
-      expect((await res.json() as { transport?: string }).transport, role).toBe("streamable-http");
+      expect(res.status).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("human_only_action");
     }
   });
 
   // ---- POST /v1/integrations/openbot/mcp ----
-  test("POST /v1/integrations/openbot/mcp: ADR-016 alias allows any MCP client; human tokens reach tools/list", async () => {
+  test("POST /v1/integrations/openbot/mcp: only agent tokens may post; human tokens 403 human_only_action", async () => {
     const body = { jsonrpc: "2.0", method: "tools/list", id: 1 };
-    for (const [role, headers] of Object.entries(roleHeaders)) {
+    for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/integrations/openbot/mcp", headers, body);
-      expect(res.status, role).toBe(200);
-      const json = (await res.json()) as { result?: { tools?: { name: string }[] }; error?: unknown };
-      expect(json.error, role).toBeUndefined();
-      expect(json.result?.tools?.length ?? 0, role).toBeGreaterThan(0);
+      expect(res.status).toBe(403);
+      expect((await res.json() as { error: string }).error).toBe("human_only_action");
     }
   });
 });
