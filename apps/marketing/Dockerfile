@@ -61,11 +61,11 @@ RUN set -eu; \
     sed -e "s#__API_ORIGIN__#${api_origin}#" -e "s#__ROBOTS_HEADER__#${robots}#" -e "s#__ANALYTICS_ORIGIN__#${analytics_origin}#g" \
       /repo/nginx.csp.conf > /repo/nginx.rendered.conf
 
-# Unprivileged nginx (#453): runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-14).
-FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+# Unprivileged nginx: runs as UID 101 and listens on 8080. Use 1.32-alpine which has security patches for CVEs in 1.30.
+FROM nginxinc/nginx-unprivileged:1.32-alpine
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
 USER root
-RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
+RUN apk upgrade --no-cache && apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
 COPY --from=build /repo/nginx.rendered.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/marketing/dist /usr/share/nginx/html
 USER 101
