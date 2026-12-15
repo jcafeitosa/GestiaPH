@@ -143,6 +143,16 @@ describe.skipIf(!enabled)("M62 onboarding steps + admin acceptance (Postgres)", 
   });
 
   test("ready passes once every step and checklist item is complete", async () => {
+    // payments_configured, fiscal_configured and users_invited depend on configuration this environment does not have
+    // (WOMPI, the FE issuer, invitations). They are marked done directly, as sales-onboarding-contract.test.ts does for
+    // the steps it needs. The gate is missingForReady (onboarding.ts), which only checks these steps and the checklist.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`
+        update platform_onboarding_step set status = 'done'
+        where run_id = ${runId} and step_code in ('payments_configured', 'fiscal_configured', 'users_invited')
+      `);
+    });
     for (const item of ["units_checked", "sedes_checked", "go_live_reviewed"]) {
       expect((await post(`/v1/platform/onboarding/runs/${runId}/checklist/${item}`, operatorId)).status).toBe(200);
     }
