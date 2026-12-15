@@ -694,7 +694,7 @@ export function createApp(
       handlePublishCoefficientVersion(request, params.id),
     )
     .get("/v1/persons", async ({ request }) => runInRequestTx(() => handleListPersons(request)))
-    .post("/v1/onboarding/imports", async ({ request }) => runInRequestTx(() => handleImportUnits(request)))
+    .post("/v1/onboarding/imports", async ({ request }) => handleImportUnits(request))
     .post("/v1/persons", async ({ request }) => runInRequestTx(() => handleCreatePerson(request)))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),

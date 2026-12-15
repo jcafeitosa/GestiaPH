@@ -134,17 +134,69 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect((err as DuplicateRecordError).constraint).toBe("unit_coproperty_code_unique");
   });
 
-  test("import is all-or-nothing: one colliding code writes none of the batch", async () => {
-    // "201" was created in an earlier test for scopeA.
+  test("import upserts an existing code and inserts the new ones (#355)", async () => {
+    // "201" was created in an earlier test for scopeA: re-importing it updates in place.
     const batch = [
       { row: 2, unitCode: "710", unitType: "apartamento", floor: 7, areaM2: null },
       { row: 3, unitCode: "201", unitType: "apartamento", floor: 2, areaM2: null },
     ];
     const res = await importUnits(scopeA, batch);
-    expect(res).toMatchObject({ ok: false, existingCodes: [{ row: 3, unitCode: "201" }] });
+    expect(res).toMatchObject({ ok: true, dryRun: false, inserted: 1, updated: 1, failed: [] });
 
-    const all = await listUnits(scopeA, { limit: 100, offset: 0 });
-    expect(all.map((u) => u.unitCode)).not.toContain("710");
+    const codes = (await listUnits(scopeA, { limit: 100, offset: 0 })).map((u) => u.unitCode);
+    expect(codes).toContain("710");
+    expect(codes.filter((c) => c === "201")).toHaveLength(1);
+  });
+
+  test("re-importing the same file is idempotent: no duplicates, all updated (#355)", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const batch = [
+      { row: 2, unitCode: `re-${tag}-1`, unitType: "apartamento", floor: 1, areaM2: "40.00" },
+      { row: 3, unitCode: `re-${tag}-2`, unitType: "local", floor: null, areaM2: null },
+    ];
+    const first = await importUnits(scopeA, batch);
+    expect(first).toMatchObject({ ok: true, inserted: 2, updated: 0, failed: [] });
+
+    const second = await importUnits(scopeA, batch);
+    expect(second).toMatchObject({ ok: true, inserted: 0, updated: 2, failed: [] });
+
+    const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
+    expect(codes.filter((c) => c === `re-${tag}-1`)).toHaveLength(1);
+    expect(codes.filter((c) => c === `re-${tag}-2`)).toHaveLength(1);
+  });
+
+  test("an invalid line is reported in failed and does not abort the import (#355)", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const res = await importUnits(scopeA, [
+      { row: 2, unitCode: `bad-${tag}`, unitType: "apartamento", floor: 1, areaM2: "1000000000.00" },
+      { row: 3, unitCode: `ok-${tag}`, unitType: "local", floor: null, areaM2: null },
+    ]);
+    expect(res).toMatchObject({
+      ok: true,
+      inserted: 1,
+      updated: 0,
+      failed: [{ line: 2, reason: "area_m2 out of range" }],
+    });
+
+    const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
+    expect(codes).toContain(`ok-${tag}`);
+    expect(codes).not.toContain(`bad-${tag}`);
+  });
+
+  test("re-importing a coefficient file reuses the identical latest version (#355)", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const batch = [
+      { row: 2, unitCode: `cf-${tag}-1`, unitType: "apartamento", floor: 1, areaM2: null, coefficient: "70" },
+      { row: 3, unitCode: `cf-${tag}-2`, unitType: "local", floor: null, areaM2: null, coefficient: "30" },
+    ];
+    const first = await importUnits(scopeA, batch, { validFrom: "2027-02-01" });
+    if (!first.ok) throw new Error("first import failed");
+    expect(first.coefficientVersionId).not.toBeNull();
+
+    const second = await importUnits(scopeA, batch, { validFrom: "2027-02-01" });
+    if (!second.ok) throw new Error("second import failed");
+    expect(second).toMatchObject({ inserted: 0, updated: 2, failed: [] });
+    expect(second.coefficientVersionId).toBe(first.coefficientVersionId);
   });
 
   test("clean import writes every row in the tenant", async () => {
