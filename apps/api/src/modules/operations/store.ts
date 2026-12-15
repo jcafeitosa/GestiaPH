@@ -1407,7 +1407,7 @@ async function insertTaskFromPqrsRow(
   caseRow: typeof pqrs.$inferSelect,
   priority: WorkTaskPriority,
   window: PqrsTaskWindow,
-): Promise&lt;typeof workTask.$inferSelect | null&gt; {
+): Promise<typeof workTask.$inferSelect | null> {
   const source = pqrsTaskSource(toPqrs(caseRow));
   if (!source.ok) return null;
   const [row] = await tx
