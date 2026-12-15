@@ -28,12 +28,16 @@
 //   WIFI_GUEST_MASTER_KEY_VERSION (1), WIFI_GUEST_MASTER_KEY_PREVIOUS (unset; rotation overlap),
 //   WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION (1; 0 = legacy pre-versioning format) -> modules/wifi/guest-password.ts (M70 §5.2)
 // AI_DECISION_SUPPORT_ENABLED (off; "1" enables, read per call) -> modules/ai/service runDecisionSupport (M19 gate)
+// REAL_PERSONAL_DATA_ENABLED (unset/"0" blocks real personal-data intake in production; "1" plus the per-tenant
+//   coproperties.real_personal_data_enabled switch enables it; read per call) -> compliance/personal-data-gate (#421)
 // VENDOR_BID_OPENING_ENABLED (unset: on in development/test, off in production; "1"/"0" explicit) -> app (M43 opening gate)
 // VENDOR_BID_INTEGRITY_JOB_ENABLED (off; "1" starts the daily M43 integrity job) -> worker.ts (the gate host)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // AI_AGENT_TOKEN_SECRET (>= 32 chars; required in production; AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 for a dev key in dev/test) -> ai/agent-token
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
-// AUDIT_CHAIN_HMAC_KEY (base64, >= 32 bytes; unset = audit writes fail closed), AUDIT_CHECKPOINT_URL, AUDIT_CHECKPOINT_INTERVAL_MIN
+// AUDIT_CHAIN_HMAC_KEY (base64, >= 32 bytes; unset = audit writes fail closed; DEV ONLY),
+// AUDIT_CHAIN_HMAC_KEY_FILE (path to file with base64 key; production, secret store mount),
+// AUDIT_CHECKPOINT_URL, AUDIT_CHECKPOINT_INTERVAL_MIN
 //   -> modules/compliance/audit-log.ts, checkpoint-scheduler.ts (M34 audit chain)
 // STAFF_PII_KEY (production: required, 32 bytes in standard base64) -> security/field-crypto.ts (AES-GCM, keyId k1)
 // STAFF_PII_INDEX_KEY (production: required, 32 bytes in standard base64; separate from STAFF_PII_KEY) -> security/field-crypto.ts (blind index)
@@ -579,6 +583,11 @@ export const env = {
 	// Read per call, so tests can switch the gate. Off by default: while off, decision support answers gateClosed.
 	get AI_DECISION_SUPPORT_ENABLED(): boolean {
 		return process.env.AI_DECISION_SUPPORT_ENABLED?.trim() === "1";
+	},
+	// Raw value, read per call: the fail-closed classification (production needs "1" plus the tenant switch;
+	// "0" blocks even in development/test) lives in compliance/personal-data-gate.ts.
+	get REAL_PERSONAL_DATA_ENABLED(): string {
+		return process.env.REAL_PERSONAL_DATA_ENABLED?.trim() ?? "";
 	},
 	// M43 opening gate (spec §8/§9, condition B). Raw values: the defaults live in opening-gate.ts, which the boot
 	// cross-check and the route gate share.
