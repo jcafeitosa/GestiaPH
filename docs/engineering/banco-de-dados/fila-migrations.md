@@ -1,6 +1,6 @@
 ---
-journal_head: 0142
-proximo_slot: 0143
+journal_head: 0143
+proximo_slot: 0144
 atualizado_em: 2026-12-14
 status: accepted
 owner: Banco de dados C
@@ -58,6 +58,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0140 | este PR (#297) | M60 ledger FE da plataforma: `platform_fiscal_document` (factura/nota_credito do emissor plataforma, estados pendente→a_emitir→registrada, guard de transições) + `platform_client_account.tax_id_type/tax_id/legal_name` | **no turno** (renumerado de 0139 após #874 mergear; regra C: 3 policies TO `gestiaph_app` por grants de plataforma, ENABLE+FORCE, grants mínimos com UPDATE por coluna, uniques parciais factura/nota; tabelas de plataforma fora do `schema.ts`; snapshot 0140 = cópia do 0139 da main com prevId encadeado) | NIT/resolução/habilitação DIAN e documento fiscal do cliente no onboarding seguem externos (`pendente_configuracao`) |
 | 0141 | este PR (#867) | M11→M7: `work_task.area_id/starts_at/ends_at` (triplo atômico, FK composta a `common_area`) + `reservation_blackout.work_task_id` (vínculo 1:1 da OT, FK composta a `work_task`, índice único parcial, CHECK de vínculo por `source`) | **no turno** (renumerado de 0139 após #874/#876 mergearem; regra C: nenhuma policy nova — as de `work_task`/`reservation_blackout` já cobrem as colunas; só grants de coluna `UPDATE` mínimos; snapshot 0141 regenerado do `schema.ts` via drizzle-kit com `prevId` do 0140 da main, SQL só com as mudanças do turno) | a concessão `UPDATE` de coluna em `reservation_blackout` é só para o sync da OT mover a própria linha; rotas admin seguem sem UPDATE |
 | 0142 | este PR (#677, #678, #679, #680, #681, #682) | ONB-1: classe de recusa do nome legal completa (todo Cc exceto TAB..CR + todo Cf + fillers/tags, code points explícitos) em `platform_create_tenant_shell` + backfill de `won_lead_id` refeito sob o owner (policies temporárias TO `gestiaph_owner` pinadas em `current_user`, dropeadas na mesma migration) | **no turno** (renumerado de 0139 após #874/#876/#878 mergearem com a main em 0141; sem policy líquida nova — exceção regra C temporária justificada no header; snapshot 0142 = cópia do 0141 com ids novos, função fora do `schema.ts`) | contas legadas sem match ficam `won_lead_id` NULL por desenho (ADR-050): `tenant_created` falha `lead_not_found` |
+| 0143 | #868 | M7 retenção do motivo: `reservation.motivo_purged_at` + CHECK + índice parcial de purga; trigger `reservation_motivo_guard` e função `reservation_motivo_purge_expired` (SECURITY DEFINER, GUC do tenant) hand-written, mesmo formato da 0124 | **no turno** neste PR (renumerado de 0142 para 0143 após a main mergear a 0142 ONB-1 (#875); sem policy nova — regra C preservada, RLS da `reservation` intacta; grants mínimos: `EXECUTE` da função só a `gestiaph_app`, sem UPDATE em `motivo`; snapshot 0143 = conteúdo do snapshot do PR encadeado no 0142 da main, SQL só com as mudanças do turno + hand-written) | prazo provisório de 12 meses, revisão jurídica pendente |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Ordem dos próximos turnos (inventário 2026-12-12): #348 (slots 0117/0118 em revisão neste PR) →
