@@ -92,6 +92,20 @@ O dono definiu que o fork OpenBot integrado pode usar todos os recursos disponí
 - **Não é concedido por esta decisão:** acesso direto ao PostgreSQL fora da API, leitura de valores de segredos, credenciais de outros tenants, ou privilégio de role de banco (`gestiaph_owner`, `gestiaph_auth`). Qualquer um desses itens exige decisão separada, com ADR próprio.
 - **Pendente de confirmação do dono:** se "todos os recursos" inclui algum dos itens da lista acima.
 
+### 7. Integração no sentido plataforma → runtime (pedido do dono, 2026-12-15)
+
+A integração é nos dois sentidos. A seção 3 cobre o runtime usando a plataforma. Esta seção cobre a plataforma usando o runtime, sem atalhos.
+
+- **Módulo de controle na API** (`apps/api`): cria, inicia, pausa e encerra sessões do runtime para o tenant da sessão. Usa o mesmo escopo e as mesmas ferramentas da seção 4.
+- **Aprovações:** toda decisão que o runtime propõe entra no fluxo de aprovação da plataforma (M36 e governança). O runtime não aprova para si.
+- **Kill switch:** a plataforma interrompe qualquer sessão do runtime pelo mesmo controle de emergência do M42 (`KILL_SWITCH_ROLES`). O runtime precisa obedecer em até um ciclo de polling.
+- **Eventos:** o runtime publica o resultado das sessões no contrato de comunicações (ADR-020), por outbox. A plataforma não lê o estado interno do runtime.
+- **Interface:** a web da plataforma mostra sessões, aprovações e histórico do runtime por tenant. A forma exata da interface (embutida ou não) está na questão aberta 1.
+- **Contratos:** os tipos de sessão, ferramenta e evento ficam em `packages/contracts`, usados pela API, pela web e pelo runtime.
+- **Saúde:** a plataforma consulta o estado do runtime e marca como indisponível quando ele não responde, sem derrubar a API.
+
+Pré-requisito: a inventário de áreas (seção 3) precisa fechar antes de qualquer implementação.
+
 ## Questões em aberto (para o CEO)
 
 1. A interface do OpenBot aparece **dentro** da web da plataforma, ou só o runtime fica embutido?
