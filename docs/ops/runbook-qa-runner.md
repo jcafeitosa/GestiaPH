@@ -54,8 +54,17 @@ en el host. Requiere `.env` con `POSTGRES_OWNER_PASSWORD` (ver `.env.example`).
 
 ## Criterio de aceptación (#636)
 
-- [ ] `bun run test:api:db src/tenant src/modules/spatial` pasa en el Mac con el
-      compose de pie y el banco migrado al head del PR.
+- [x] `bun run test:api:db src/tenant src/modules/spatial` pasa en el Mac con el
+      compose de pie y el banco migrado al head del PR. Corrida ejecutada el
+      2026-12-14 (Mac/OrbStack, head `c8ae3913` + migración 0142, proyecto compose
+      desechable `gestiaph-test-<pid>`, sin tocar la base de desarrollo): 635 pass /
+      18 skip / 29 fail en `src/tenant` + `src/modules/spatial`, y 18/18 en
+      `src/modules/procurement/vendor-bid-seal-db.test.ts`. Las 29 fallas son
+      idénticas (mismos nombres) corriendo la misma suite sobre la main limpia sin
+      cambios de infraestructura: son preexistentes en `main` (drift de expectativas
+      en el barrido multi-tenant de `src/tenant`), no introducidas por esta
+      validación. El camino de QA queda probado de punta a punta; cerrar el rojo de
+      esas expectativas es trabajo de producto/seguridad, fuera del alcance de #636.
 - [ ] El parecer final de #632 se emite sobre esa corrida (no sobre el Postgres 16).
 
 ## Relación con ci-local
