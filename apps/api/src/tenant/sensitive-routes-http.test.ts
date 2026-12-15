@@ -2,11 +2,11 @@
 // Each route: 403 per role outside its grant, and assertion that refused calls write nothing.
 // Routes: calls/token, recording/consent, recording/start, security/alerts, wifi/credentials,
 // internal/radius, credit-notes/suspend, invitations/accept, agents/mcp.
-import { afterAll, describe, expect, test, beforeEach } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test, beforeEach } from "bun:test";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { securityAlerts } from "../db/schema.ts";
-import { ownerTx } from "./owner-write.ts";
+import { ensureDevMemberships, ownerTx } from "./owner-write.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -45,6 +45,11 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   };
 
   beforeEach(resetDevTenantStore);
+  // security_alert and wifi_credential have composite FKs to memberships(user_id, coproperty_id). Other suites
+  // delete those rows, so the insert failed with 23503 and answered 500. Recreate them before the suite (idempotent).
+  beforeAll(async () => {
+    await ensureDevMemberships();
+  });
   // Set by the alerts test. Its panic rows would make a later suite's panic answer 429 (the cooldown is per user).
   let alertsStartedAt: Date | null = null;
   afterAll(async () => {
