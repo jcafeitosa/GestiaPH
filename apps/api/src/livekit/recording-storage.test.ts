@@ -31,6 +31,14 @@ describe("loadRecordingS3Config", () => {
   test("rejects a non-HTTP endpoint", () => {
     expect(() => loadRecordingS3Config({ ...FULL, RECORDING_S3_ENDPOINT: "seaweedfs:8333" })).toThrow(/RECORDING_S3_ENDPOINT/);
   });
+
+  test("production requires an https endpoint (#453); plain http stays available for the local dev stack", () => {
+    expect(() => loadRecordingS3Config(FULL, "production")).toThrow(/must use https in production/);
+    expect(
+      loadRecordingS3Config({ ...FULL, RECORDING_S3_ENDPOINT: "https://s3.example.test" }, "production")?.endpoint,
+    ).toBe("https://s3.example.test");
+    expect(loadRecordingS3Config(FULL, "development")?.endpoint).toBe("http://seaweedfs:8333");
+  });
 });
 
 describe("buildRecordingS3Upload", () => {

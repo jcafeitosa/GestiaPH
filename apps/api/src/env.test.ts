@@ -178,6 +178,35 @@ describe("production boundaries", () => {
   });
 });
 
+describe("development boot refuses non-local origins (#454)", () => {
+  const boot = (vars: Record<string, string>) =>
+    runChild(
+      ["-e", `const { assertServerEnv } = await import(${JSON.stringify(envModule)}); assertServerEnv(); console.log("BOOTED");`],
+      { APP_ENV: "development", ...vars },
+    );
+
+  test("a public WEB_ORIGIN in development is refused and names the variable", async () => {
+    const { exitCode, stderr } = await boot({ WEB_ORIGIN: "https://app.example.test" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("WEB_ORIGIN must point to a local host in development");
+  });
+
+  test("a public API_PUBLIC_URL in development is refused and names the variable", async () => {
+    const { exitCode, stderr } = await boot({ API_PUBLIC_URL: "https://api.example.test" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("API_PUBLIC_URL must point to a local host in development");
+  });
+
+  test("localhost origins boot in development", async () => {
+    const { exitCode, stdout } = await boot({
+      WEB_ORIGIN: "http://localhost:8080",
+      API_PUBLIC_URL: "http://127.0.0.1:3000",
+    });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("BOOTED");
+  });
+});
+
 describe("M43 sealed bids: the master key is required outside development and test", () => {
   test("production boots only with VENDOR_BID_SEAL_KEY (fail closed at startup)", async () => {
     const { VENDOR_BID_SEAL_KEY: _omitted, ...withoutKey } = PRODUCTION_VARS;

@@ -41,6 +41,8 @@
 // - APP_ENV and NODE_ENV must agree. One exception: NODE_ENV=test with APP_ENV=development, because bun test sets
 //   NODE_ENV=test and must not fail under a development .env.
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
+// - In development (never test), assertServerEnv refuses non-local WEB_ORIGIN/API_PUBLIC_URL hosts: dev mode must
+//   never serve real hosts fail-open (#454).
 // - STAFF_PII_KEY and STAFF_PII_INDEX_KEY, when set, must be 32 bytes in standard base64 and differ (checked here, not at use).
 // - The fixed dev keys are used only under NODE_ENV=test or with STAFF_PII_ALLOW_DEV_KEY=1; never with NODE_ENV=production.
 // DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
@@ -190,6 +192,34 @@ const PUBLIC_ORIGIN_VARS = [
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
 /**
+ * Development boot guard (#454, CTO-seg 18): development disables the production requirements (secrets, https
+ * origins, real mail), so it must never serve real hosts. A staged deploy that copies production origins into a
+ * development .env would run fail-open; refuse to boot unless WEB_ORIGIN and API_PUBLIC_URL point at a local host.
+ * Test mode (bun test) is exempt: suites pin example.test origins without booting a public server.
+ */
+export function assertLocalOriginsForDevelopment(
+	source: Record<string, string | undefined> = process.env,
+): void {
+	for (const name of ["WEB_ORIGIN", "API_PUBLIC_URL"] as const) {
+		const raw = source[name]?.trim();
+		if (!raw) continue;
+		let url: URL;
+		try {
+			url = new URL(raw);
+		} catch {
+			throw new Error(
+				`${name} must be an absolute URL pointing at a local host in development (got ${name}=${raw})`,
+			);
+		}
+		if (!LOCAL_HOSTNAMES.has(url.hostname)) {
+			throw new Error(
+				`${name} must point to a local host in development (got ${name}=${raw}); development mode refuses non-local origins, use APP_ENV=production with https origins and real secrets for a public host`,
+			);
+		}
+	}
+}
+
+/**
  * Production public URLs must be absolute https origins on a real host. A localhost default left in a production
  * .env would bind cookies and trustedOrigins to the wrong host without any error at boot.
  */
@@ -292,6 +322,7 @@ export function assertDocMasterKeys(
 /** HTTP server boot (src/index.ts): outside development/test these have no defaults and must be set. */
 export function assertServerEnv(): void {
 	if (IS_DEV) {
+		if (NODE_ENV === "development") assertLocalOriginsForDevelopment(process.env);
 		assertDocMasterKeys(process.env, false);
 		return;
 	}

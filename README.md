@@ -36,6 +36,12 @@ cp .env.example .env
 
 Edite o `.env` — sem estes valores o Compose não sobe:
 
+0. `APP_ENV=development`: o exemplo vem `production` de propósito (falha
+   fechada, #454 — copiar o exemplo para um ambiente real nunca abre o
+   modo dev). Para o stack local, mude para `development` de forma
+   deliberada; nessa máquina local pode também ligar
+   `STAFF_PII_ALLOW_DEV_KEY=1` e `VENDOR_BID_SEAL_ALLOW_DEV_KEY=1` (chaves
+   fixas de desenvolvimento, nunca fora da máquina local).
 1. `BETTER_AUTH_SECRET`: gere com `openssl rand -base64 32` (o exemplo vem
    vazio e o `compose.yaml` exige valor não-vazio).
 2. As senhas de Postgres: `POSTGRES_PASSWORD`, `POSTGRES_OWNER_PASSWORD`,

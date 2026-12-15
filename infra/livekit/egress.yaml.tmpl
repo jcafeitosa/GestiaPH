@@ -1,0 +1,14 @@
+# Egress worker config (M65 slice 4). Keys come from the environment (compose), never from this file.
+# Storage: dev uses SeaweedFS (S3 API) with encryption at rest; production storage is an infra decision (ADR-028 addendum).
+# The compose entrypoint renders __RECORDING_S3_ENDPOINT__/__RECORDING_S3_BUCKET__ from the environment (the same
+# RECORDING_S3_* the API passes per request), so production sets an https endpoint and credentials never cross in
+# cleartext (#453). The dev fallback is http://seaweedfs:8333 on the internal compose network only.
+log_level: info
+health_port: 9090
+redis:
+  address: redis:6379
+s3:
+  endpoint: __RECORDING_S3_ENDPOINT__
+  region: us-east-1
+  bucket: __RECORDING_S3_BUCKET__
+  force_path_style: true

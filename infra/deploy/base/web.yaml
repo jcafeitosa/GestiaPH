@@ -3,9 +3,9 @@
 #
 # The web image has no runtime configuration: the SPA is built with its public values (ADR-009), so no ConfigMap.
 #
-# KNOWN RISK (not validated in this slice): apps/web/Dockerfile uses nginx:1.30-alpine, which listens on port 80.
-# Binding port 80 as a non-root user needs NET_BIND_SERVICE, and that capability is not guaranteed to reach the
-# nginx worker. The clean fix is to move the image to an unprivileged nginx on port 8080 in I1 (separate PR to apps/web).
+# apps/web/Dockerfile uses nginxinc/nginx-unprivileged (UID 101, listens on 8080, #453): no NET_BIND_SERVICE needed.
+# The Service still publishes port 80 and targets the named http port, so port-forwards to svc/web are unchanged.
+# HSTS is sent by the web nginx (#453); TLS itself terminates at the ingress.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,13 +41,12 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
-              containerPort: 80
+              containerPort: 8080
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-              add: ["NET_BIND_SERVICE"]
           readinessProbe:
             httpGet:
               path: /health
