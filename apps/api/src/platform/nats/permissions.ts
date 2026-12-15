@@ -5,13 +5,19 @@
  * literal subject grants each organization credential may use. This module is the other
  * half of that contract: it mirrors the descriptor on the platform side and renders the
  * `nats-server` configuration that enforces it — one account per organization, one
- * `runtime` user holding exactly the descriptor grants, plus a `provisioner` user per
+ * runtime user holding exactly the descriptor grants, plus a provisioner user per
  * account allowed to administer JetStream inside that account only.
  *
- * Deny by default: the global account `$G` is closed with a deny-all `no_auth_user`, so an
- * unauthenticated connection cannot publish or subscribe anywhere. Inside an organization
- * account, the runtime user's allow lists are the literal descriptor patterns; the
- * account-wide `$JS.API.>` wildcard is granted only to the provisioner, never to runtime.
+ * Deny by default: unauthenticated connections land on a deny-all `no_auth_user` declared
+ * in the top-level authorization (the global account, whose reserved name cannot be
+ * declared under `accounts`), so they cannot publish or subscribe anywhere. Inside an
+ * organization account, the runtime user's allow lists are the literal descriptor
+ * patterns; the account-wide `$JS.API.>` wildcard is granted only to the provisioner,
+ * never to runtime.
+ *
+ * Usernames are unique per organization (runtime and provisioner roles suffixed with the
+ * organization id): config-file authentication resolves a connecting user globally, and
+ * nats-server rejects a username repeated across accounts.
  *
  * This module is self-contained on purpose: the agent runtime is a standalone Bun project
  * outside the root workspaces, so the API cannot import its adapter. The literal pattern
@@ -81,11 +87,21 @@ export function organizationAccountName(organizationId: string): string {
   return `org-${assertSafeToken(organizationId, "organizationId")}`;
 }
 
-/** Username issued to the agent runtime inside its organization's account. */
+/** Role prefix for usernames issued to the agent runtime inside its organization's account. */
 export const RUNTIME_USER = "runtime";
 
-/** Username issued to the platform provisioner inside each organization's account. */
+/** Role prefix for usernames issued to the platform provisioner inside each organization's account. */
 export const PROVISIONER_USER = "provisioner";
+
+/** Username issued to the agent runtime for one organization; unique across accounts. */
+export function runtimeUser(organizationId: string): string {
+  return `${RUNTIME_USER}-${assertSafeToken(organizationId, "organizationId")}`;
+}
+
+/** Username issued to the platform provisioner for one organization; unique across accounts. */
+export function provisionerUser(organizationId: string): string {
+  return `${PROVISIONER_USER}-${assertSafeToken(organizationId, "organizationId")}`;
+}
 
 /**
  * Builds the descriptor for one organization. The id is validated first, so wildcards,
@@ -184,9 +200,9 @@ export interface BrokerOrganization {
   readonly organizationId: string;
   /** Durable consumers the runtime credential may read. */
   readonly consumers?: readonly string[];
-  /** Password issued to the `runtime` user. Supplied by the caller's secret store. */
+  /** Password issued to the organization's runtime user. Supplied by the caller's secret store. */
   readonly runtimePassword: string;
-  /** Password issued to the `provisioner` user. Supplied by the caller's secret store. */
+  /** Password issued to the organization's provisioner user. Supplied by the caller's secret store. */
   readonly provisionerPassword: string;
 }
 
@@ -212,11 +228,11 @@ function renderUserList(patterns: readonly string[]): string {
 
 /**
  * Renders a complete `nats-server` configuration enforcing the descriptor for every
- * listed organization: an `org-<organizationId>` account holding the `runtime` user
- * (descriptor grants only) and the `provisioner` user (JetStream administration inside
- * that account only). The global account is closed deny-all. JetStream storage lives at
- * `storeDir`. Duplicate organizations, unsafe ids and unsafe passwords throw before any
- * configuration text is produced.
+ * listed organization: one account per organization holding a uniquely named runtime
+ * user (descriptor grants only) and a uniquely named provisioner user (JetStream
+ * administration inside that account only). Unauthenticated connections are deny-all in
+ * the global account. JetStream storage lives at `storeDir`. Duplicate organizations,
+ * unsafe ids and unsafe passwords throw before any configuration text is produced.
  */
 export function renderBrokerConfig(
   organizations: readonly BrokerOrganization[],
@@ -240,7 +256,7 @@ export function renderBrokerConfig(
         `  ${JSON.stringify(organizationAccountName(organization))} {`,
         `    users: [`,
         `      {`,
-        `        user: ${JSON.stringify(RUNTIME_USER)}`,
+        `        user: ${JSON.stringify(runtimeUser(organization))}`,
         `        password: ${JSON.stringify(runtimePassword)}`,
         `        permissions: {`,
         `          pub: { allow: [${renderUserList(permissions.publish.allow)}] }`,
@@ -248,7 +264,7 @@ export function renderBrokerConfig(
         `        }`,
         `      }`,
         `      {`,
-        `        user: ${JSON.stringify(PROVISIONER_USER)}`,
+        `        user: ${JSON.stringify(provisionerUser(organization))}`,
         `        password: ${JSON.stringify(provisionerPassword)}`,
         `        permissions: {`,
         `          pub: { allow: ["$JS.API.>"] }`,
@@ -261,13 +277,16 @@ export function renderBrokerConfig(
     );
   }
 
-  const globalAccount = [
-    `  $G {`,
-    `    users: [`,
-    `      { user: "noauth", permissions: { pub: { deny: [">"] }, sub: { deny: [">"] } } }`,
-    `    ]`,
-    `    no_auth_user: "noauth"`,
-    `  }`,
+  const globalAuthorization = [
+    `# The global account name is reserved and cannot be declared under accounts, so`,
+    `# its deny-all no_auth_user is declared here instead. Usernames are unique per`,
+    `# organization; nats-server rejects a username repeated across accounts.`,
+    `authorization {`,
+    `  users: [`,
+    `    { user: "noauth", permissions: { pub: { deny: [">"] }, sub: { deny: [">"] } } }`,
+    `  ]`,
+    `  no_auth_user: "noauth"`,
+    `}`,
   ].join("\n");
 
   return [
@@ -280,8 +299,9 @@ export function renderBrokerConfig(
     `  store_dir: ${JSON.stringify(storeDir)}`,
     `}`,
     ``,
+    globalAuthorization,
+    ``,
     `accounts {`,
-    globalAccount,
     ...accountBlocks,
     `}`,
     ``,
