@@ -7,6 +7,7 @@
 - Varredura: o registro de origem cita `gitleaks dir` com 145 itens, triados como fixtures de teste. Não reexecutado nesta base; `gitleaks` não foi rodado no escopo deste ramo.
 - Licença do código herdado do upstream: PolyForm Noncommercial 1.0.0 (texto integral em `LICENSE` deste diretório; avisos em `NOTICE`). Risco registrado, revisão jurídica pendente. Escopo detalhado na seção abaixo.
 - Este diretório não é workspace do monorepo: `apps/agent-runtime/upstream` não casa com o glob `apps/*`.
+- `packages/whatsapp/vendor/` (baileys, 180 arquivos): copiado em commit próprio. Gitleaks sinalizou duas strings `AIza…` em `src/WABinary/constants.ts` (linha 601) e `types/WABinary/constants.d.ts` (linha 20). São entradas do dicionário de tokens do protocolo WhatsApp, constantes públicas do projeto baileys e não credenciais do GestiaPH. Trocar o valor quebraria a codificação do protocolo, então não foi alterado. Decisão pendente do coordenador: allowlist por fingerprint no gitleaks.
 
 ## Escopo da licença e procedência
 

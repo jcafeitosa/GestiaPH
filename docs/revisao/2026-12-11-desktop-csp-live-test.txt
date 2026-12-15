@@ -1,0 +1,25 @@
+Teste ao vivo da CSP do apps/desktop (PR 592)
+Data: 2026-12-11
+Escopo: Electron 45.7.0 real (binário baixado do repositório oficial), web app em build de produção (vite build + vite preview, http://localhost:4173). Dev server (http://localhost:5173) também testado. Sem credenciais.
+Método: DevTools protocol na própria janela do Electron, recarga da página, captura do header de resposta e das mensagens do console.
+
+Header CSP recebido pelo documento principal (produção):
+  default-src 'self'; script-src <origem>; style-src <origem>; connect-src <origem>; img-src <origem>; font-src <origem>; frame-src <origem>; form-action <origem>; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+  (<origem> = http://localhost:4173)
+
+Resultados
+(a) Página carrega: PASSOU. /entrar renderiza (#root com conteúdo, 314 caracteres de texto), script de módulo da própria origem executado, folha de estilo carregada.
+(b) Violações para scripts e estilos da plataforma: PASSOU, exceto um item.
+    - FALHOU (quebra funcional): script inline em apps/web/index.html (bootstrap do tema antes da primeira pintura) bloqueado por script-src sem 'unsafe-inline'. O tema não é aplicado antes da primeira pintura. A página continua funcional. Hash da violação: sha256-TQ2/qD2o2kfRptNFHKJlb2tFhMjrXhWXhvTjFnjXpo4=.
+    - Dev server (Vite): além do inline acima, o preâmbulo do React refresh é inline e bloqueado, e o HMR em ws://localhost:5173 é recusado por connect-src. Isso afeta só desenvolvimento, não o build de produção.
+    - Não observado em /entrar: img com data:, font com data:, style inline. Outras rotas autenticadas não foram exercitadas.
+(c) Script de origem estrangeira bloqueado: PASSOU. Mensagem: "Loading the script 'https://evil.example/x.js' violates ... script-src". O script não executou.
+(d) Subframe de origem estrangeira negado: PASSOU. Mensagem: "Framing 'https://example.org/' violates ... frame-src". Nenhuma requisição de rede chegou ao destino.
+(e) unsafe-eval bloqueado: NÃO VERIFICADO em runtime. O header não contém 'unsafe-eval'. O teste pelo DevTools não serve: a avaliação do DevTools ignora CSP (new Function retornou 1). Não há como injetar código da origem da plataforma para testar sem alterar a web app.
+
+Fallback por <meta>: confirmado. O Chrome avisou que frame-ancestors é ignorado em <meta>, o que mostra que o preload recebeu o argumento e inseriu a meta. Frame-ancestors só vale via header; o header continua sendo a proteção principal.
+
+Não feito
+- Alterar a política para liberar o bootstrap do tema. Decisão de CISO: a correção segura é mover o script para um arquivo da própria origem (apps/web), não liberar 'unsafe-inline'.
+- Teste de eval em runtime com código servido pela plataforma.
+- Teste de wss:// (não exercitado nesta página).

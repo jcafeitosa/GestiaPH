@@ -36,6 +36,7 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 | **Python** | Graphify venv | https://docs.python.org/3/ | ≥ 3.10; CI 3.12 |
 | **Docker** | Build e deploy | https://docs.docker.com/ | Engine local |
 | **Docker Compose** | Stack local | https://docs.docker.com/compose/ | [`compose.yaml`](../../compose.yaml) |
+| **Electron** | Casca desktop `apps/desktop` (ADR-014, ADR-026). Escolha Electron ou Tauri segue pendente (M40 D-1) | https://www.electronjs.org/docs/latest | `electron@45.7.0` exato em `apps/desktop` (`npm view electron version` = 45.7.0, verificado 2026-12-11). Binário não baixado em CI (`ELECTRON_SKIP_BINARY_DOWNLOAD=1`) |
 
 ## Dados, cache e IoT
 
@@ -116,6 +117,7 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 | **Better Auth Drizzle adapter** | Adapter Drizzle embutido em `better-auth` | https://www.better-auth.com/docs/adapters/drizzle | Mantido `better-auth/adapters/drizzle` (sem dependência extra). Não adotado `@better-auth/drizzle-adapter` |
 | **pino** | Logs JSON API | https://getpino.io/ | Não adotado: `console` nativo até E0 exigir log estruturado |
 | **@nats-io/jetstream** | Cliente NATS JetStream (eventos, ADR-020) | https://github.com/nats-io/nats.js · https://docs.nats.io/using-nats/developer/develop_jetstream | 3.5.0 (`npm view`, pesquisa desta sessão). Exige Node ≥ 22. Compatibilidade com Bun [NÃO VERIFICADO]. Antes do código: teste no runtime do worker |
+| **Playwright** (`playwright`) | Browser port do runtime de agentes (`apps/agent-runtime/adapters/browser`) | https://playwright.dev/docs/intro · https://playwright.dev/docs/release-notes | `1.66.0` pinado em `apps/agent-runtime/package.json` (verificado 2026-12-11 em npm e nas notas oficiais). Chromium pré-instalado só em ambiente controlado |
 | **nats-server** | Broker JetStream (ADR-020) | https://docs.nats.io/ · https://github.com/nats-io/nats-server | v2.15.3 (GitHub releases, pesquisa desta sessão). Licença Apache-2.0. Imagem Docker a fixar no compose; não usar `latest` |
 | **TypeScript** | Tipagem front/API | https://www.typescriptlang.org/docs/ | `typescript@^7.0.2` em `apps/api` (`npm view typescript version` = 7.0.2, verificado 2026-12-09). `apps/web` ainda em `^5.9.3`: alinhar em PR dedicado |
 | **Biome** | Lint da API (`bun run --cwd apps/api lint`) | https://biomejs.dev/linter/ | `@biomejs/biome@^2.6.10` em `apps/api` (`npm view @biomejs/biome version` = 2.6.10, verificado 2026-12-09). Sem `biome.json`: regras recommended padrão |
