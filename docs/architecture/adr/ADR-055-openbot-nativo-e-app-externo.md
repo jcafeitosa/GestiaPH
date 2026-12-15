@@ -106,6 +106,19 @@ A integração é nos dois sentidos. A seção 3 cobre o runtime usando a plataf
 
 Pré-requisito: a inventário de áreas (seção 3) precisa fechar antes de qualquer implementação.
 
+### 8. Licenciamento (decisão do dono, 2026-12-15)
+
+O dono declarou que possui todas as autorizações necessárias e que a base integrada será distribuída como código aberto. A restrição de PolyForm Noncommercial deixa de bloquear a integração.
+
+Pendências que este ADR não resolve e que o dono precisa decidir:
+
+- **Licença de destino** (por exemplo Apache-2.0 ou MIT). Não há escolha feita aqui.
+- **Compatibilidade com GPL-3.0.** Sunshine e moonlight são GPL-3.0. Código GPL incorporado a um produto distribuído exige que o conjunto seja distribuído sob licença compatível com GPL. Licenças permissivas como Apache-2.0 ou MIT não são compatíveis com GPL nessa combinação. É preciso isolar esses componentes ou escolher GPL-3.0 para o conjunto.
+- **Autorizações por escrito.** Para cada componente de terceiros, a autorização do titular dos direitos precisa ser registrada (arquivo, data e autor). Este ADR não verifica essas autorizações.
+- **Atribuição.** `NOTICE` e cabeçalhos de licença dos arquivos de origem precisam ser mantidos na base relicenciada.
+
+Até essas pendências serem resolvidas, nenhum arquivo `LICENSE` do repositório muda.
+
 ## Questões em aberto (para o CEO)
 
 1. A interface do OpenBot aparece **dentro** da web da plataforma, ou só o runtime fica embutido?
