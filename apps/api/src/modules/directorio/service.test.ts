@@ -199,6 +199,25 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(second.coefficientVersionId).toBe(first.coefficientVersionId);
   });
 
+  test("a coefficient file with a rejected line imports the rest and creates no draft (#355)", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const res = await importUnits(scopeA, [
+      { row: 2, unitCode: `cfx-${tag}-1`, unitType: "apartamento", floor: 1, areaM2: null, coefficient: "70" },
+      { row: 3, unitCode: `cfx-${tag}-2`, unitType: "local", floor: null, areaM2: "1000000000.00", coefficient: "30" },
+    ]);
+    if (!res.ok) throw new Error("import aborted on the rejected line");
+    expect(res).toMatchObject({
+      inserted: 1,
+      updated: 0,
+      failed: [{ line: 3, reason: "area_m2 out of range" }],
+    });
+    expect(res.coefficientVersionId).toBeNull();
+
+    const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
+    expect(codes).toContain(`cfx-${tag}-1`);
+    expect(codes).not.toContain(`cfx-${tag}-2`);
+  });
+
   test("clean import writes every row in the tenant", async () => {
     const batch = [
       { row: 2, unitCode: "801", unitType: "apartamento", floor: 8, areaM2: "61.00" },

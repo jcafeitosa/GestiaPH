@@ -431,13 +431,15 @@ export async function importUnits(
   }
 
   // Coefficients are validated as a whole candidate set before any write: a partial or non-100 % set is refused.
+  // But only on a clean file (#355): with rejected lines the set is incomplete by construction, so the
+  // units import in batches without a draft version instead of aborting the whole file.
   const anyCoefficient = candidates.some((r) => r.coefficient != null);
   let coefficientSum: string | null = null;
   if (anyCoefficient) {
     const sum = candidates.reduce((acc, r) => acc + Number(r.coefficient), 0);
     coefficientSum = sum.toFixed(6);
     const allHaveCoefficient = candidates.every((r) => r.coefficient != null);
-    if (!allHaveCoefficient || Math.abs(sum - 100) > 1e-9) {
+    if (failed.length === 0 && (!allHaveCoefficient || Math.abs(sum - 100) > 1e-9)) {
       return { ok: false as const, code: "coefficient_sum" as const, sum: coefficientSum };
     }
   }
