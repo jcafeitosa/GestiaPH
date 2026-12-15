@@ -55,65 +55,66 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
 
   // ---- POST /v1/calls/token ----
   test("POST /v1/calls/token: only roles with call-kind grant may mint; rejected call creates no token", async () => {
-    const body = { room: "w-1", kind: "walkie" };
-    // admin_ph has walkie grant -> 200 (or 422 for fake room, but role passes)
-    const resAlpha = await call("POST", "/v1/calls/token", alphaA, body);
-    expect([200, 422]).toContain(resAlpha.status);
-    // porteria, director, staff, accountant -> 403 forbidden_role
+    // walkie grants (GRANTS.walkie): admin_ph, porteria, staff. Every other role is refused before any token is minted.
+    const body = { kind: "walkie", resourceId: "11111111-1111-4111-8111-111111111111" };
+    const granted = ["admin_ph", "porteria", "staff"];
     for (const [role, headers] of Object.entries(roleHeaders)) {
-      if (role === "admin_ph") continue;
       const res = await call("POST", "/v1/calls/token", headers, body);
-      expect(res.status, `/calls/token`).toBe(403);
-      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
+      if (granted.includes(role)) {
+        expect(res.status, `/calls/token ${role}`).not.toBe(403);
+        continue;
+      }
+      expect(res.status, `/calls/token ${role}`).toBe(403);
+      expect(await res.json()).toMatchObject({ error: "forbidden_role" });
     }
   });
 
   // ---- POST /v1/calls/recording/consent ----
   test("POST /v1/calls/recording/consent: only assembly-consent roles may consent; rejected call records nothing", async () => {
-    const body = { room: "w-1" };
-    // porteria (assembly consent role) -> 200/422; others -> 403
-    const resDelta = await call("POST", "/v1/calls/recording/consent", deltaA, body);
-    expect([200, 422]).toContain(resDelta.status);
+    // ASSEMBLY_CONSENT_ROLES: secretario_consejo, copropietario, residente, admin_ph. Only residente and admin_ph appear in roleHeaders.
+    const room = `gp:${DEV_COPROPERTY_A}:assembly:11111111-1111-4111-8111-111111111111`;
+    const consentRoles = ["admin_ph", "residente"];
     for (const [role, headers] of Object.entries(roleHeaders)) {
-      if (role === "porteria") continue;
-      const res = await call("POST", "/v1/calls/recording/consent", headers, body);
-      expect(res.status, `/calls/recording/consent`).toBe(403);
-      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
+      const res = await call("POST", "/v1/calls/recording/consent", headers, { room });
+      if (consentRoles.includes(role)) {
+        expect(res.status, `/calls/recording/consent ${role}`).not.toBe(403);
+        continue;
+      }
+      expect(res.status, `/calls/recording/consent ${role}`).toBe(403);
+      expect(await res.json()).toMatchObject({ error: "forbidden_role" });
     }
   });
 
   // ---- POST /v1/calls/recording/start ----
-  test("POST /v1/calls/recording/start: only assembly-consent roles may start; rejected call records nothing", async () => {
-    const body = { room: "w-1" };
-    const resDelta = await call("POST", "/v1/calls/recording/start", deltaA, body);
-    expect([200, 422]).toContain(resDelta.status);
+  test("POST /v1/calls/recording/start: only the consejo secretary may start; rejected call records nothing", async () => {
+    // RECORDING_STARTERS: secretario_consejo only. No role in roleHeaders holds it, so every call is refused before LiveKit.
+    const room = `gp:${DEV_COPROPERTY_A}:assembly:11111111-1111-4111-8111-111111111111`;
     for (const [role, headers] of Object.entries(roleHeaders)) {
-      if (role === "porteria") continue;
-      const res = await call("POST", "/v1/calls/recording/start", headers, body);
-      expect(res.status, `/calls/recording/start`).toBe(403);
-      expect((await res.json() as { error: string }).error).toBe("forbidden_role");
+      const res = await call("POST", "/v1/calls/recording/start", headers, { room });
+      expect(res.status, `/calls/recording/start ${role}`).toBe(403);
+      expect(await res.json()).toMatchObject({ error: "role_not_allowed" });
     }
   });
 
   // ---- POST /v1/security/alerts ----
-  test("POST /v1/security/alerts: resident/porteria may raise panic; broadcast is admin_ph/director only", async () => {
-    // resident may press panic (type=panic)
-    const panicBody = { type: "panic", location: "lobby", description: "test" };
+  test("POST /v1/security/alerts: any role may raise panic; emergency broadcast is porteria, staff and admin_ph only", async () => {
+    // panic (canRaiseAlert): any role with a membership. kind is the field the validator reads.
+    const panicBody = { kind: "panic", location: "lobby" };
     const resZeta = await call("POST", "/v1/security/alerts", zetaA, panicBody);
     expect([201, 422]).toContain(resZeta.status);
-    // porteria may raise panic too
     const resDelta = await call("POST", "/v1/security/alerts", deltaA, panicBody);
     expect([201, 422]).toContain(resDelta.status);
-    // but broadcast (type=broadcast) is admin_ph/director only
-    const broadcastBody = { type: "broadcast", message: "test" };
+    // emergency_broadcast: BROADCAST_ROLES = porteria, staff, admin_ph.
+    const broadcastBody = { kind: "emergency_broadcast", message: "test" };
+    const broadcastRoles = ["porteria", "staff", "admin_ph"];
     for (const [role, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/security/alerts", headers, broadcastBody);
-      if (role === "admin_ph" || role === "director") {
+      if (broadcastRoles.includes(role)) {
         expect([201, 422]).toContain(res.status);
-      } else {
-        expect(res.status, `/security/alerts broadcast`).toBe(403);
-        expect((await res.json() as { error: string }).error).toBe("forbidden_role");
+        continue;
       }
+      expect(res.status, `/security/alerts broadcast ${role}`).toBe(403);
+      expect(await res.json()).toMatchObject({ error: "forbidden_role" });
     }
   });
 
