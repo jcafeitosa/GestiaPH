@@ -14,6 +14,12 @@ export const routes: FeatureRoute[] = [
     nav: { group: "administracion", label: esCO.shell.items.adminSummary, icon: LayoutDashboard, roles: ADMINISTRACION, end: true, order: 0 },
   },
   {
+    path: "/director",
+    load: () => import("./pages/AdminPage.tsx"),
+    access: "app",
+    nav: { group: "administracion", label: esCO.shell.roles.director, icon: LayoutDashboard, roles: ["director"], end: true, order: 8 },
+  },
+  {
     path: "/admin/reservas",
     load: () => import("./pages/AdminReservasPage.tsx"),
     access: "app",
