@@ -120,6 +120,15 @@ Pendências que este ADR não resolve e que o dono precisa decidir:
 
 Pendências de licença resolvidas pelo dono, 2026-12-15: a licença é assumida como resolvida (item 1). Os segredos do `remote/README.md` serão rotacionados depois (item 2). A troca de `LICENSE` da plataforma já está na branch `chore/license-apache-2.0`.
 
+### 9. Telas do OpenBot nos dashboards da plataforma (requisito do dono, 2026-12-15)
+
+Todas as telas do OpenBot devem aparecer integradas nos dashboards da plataforma, por papel. Nenhuma tela fica só no app externo sem entrada no dashboard correspondente.
+
+- O inventário inicial das telas está no renderer do fork (`src/renderer/src/features/*`, cerca de 67 arquivos de tela, painel e página, sem stories).
+- Cada tela recebe um destino: dashboard de administradora, de condomínio, de porteria, de conselho ou de residente, conforme o papel que a usa.
+- A integração segue o design system da plataforma (tokens, shadcn dashboard-01, textos em espanhol de Colombia), não a interface do fork.
+- Telas que só fazem sentido no desktop continuam no app externo, com link a partir do dashboard. Essa exceção precisa de registro por tela.
+
 ## Questões em aberto (para o CEO)
 
 1. A interface do OpenBot aparece **dentro** da web da plataforma, ou só o runtime fica embutido?
