@@ -249,6 +249,28 @@ describe("unauthorized handler (401) against a real loopback server (#374)", () 
   });
 });
 
+describe("dev auth headers by build mode (#458)", () => {
+  test("does not send the dev identity header outside a dev build", async () => {
+    // bun test is not a dev build (DEV_AUTH_BYPASS is false), the production-like mode for
+    // the build-time guard in client.ts: even with a dev user stored, no header goes out.
+    localStorage.setItem("gestiaph_dev_user_id", "dev-user-from-storage");
+    let sentHeaders: { [key: string]: string } | undefined;
+    globalThis.fetch = (async (_input: unknown, init?: { headers?: { [key: string]: string } }) => {
+      sentHeaders = init?.headers;
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    try {
+      await apiGet("/v1/pqrs");
+    } finally {
+      localStorage.removeItem("gestiaph_dev_user_id");
+    }
+    expect(sentHeaders).not.toHaveProperty("X-Dev-User-Id");
+  });
+});
+
 describe("API error messages", () => {
   test("uses status fallbacks when there is no recognized error code", () => {
     expect(errorMessage(new ApiError(401, "unknown"))).toBe(esCO.errors.status[401]);
