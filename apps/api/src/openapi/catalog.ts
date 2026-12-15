@@ -327,6 +327,8 @@ import {
   adminAcceptanceAcceptedSchema,
   adminAcceptanceBodySchema,
   onboardingChecklistItemSchema,
+  onboardingRunCancelBodySchema,
+  onboardingRunCancelledSchema,
   onboardingRunDetailSchema,
   onboardingRunReadySchema,
   onboardingRunStartBodySchema,
@@ -2871,6 +2873,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_OPERATOR],
     noBody: true,
     response: onboardingRunReadySchema,
+  },
+  "POST /v1/platform/onboarding/runs/:id/cancel": {
+    access: "platform",
+    tag: "platform-onboarding",
+    summary: "Cancel a stuck onboarding run (cancelled or failed terminal outcome)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: onboardingRunCancelBodySchema,
+    response: onboardingRunCancelledSchema,
   },
   "POST /v1/onboarding/admin-invitation/accept": {
     access: "session",

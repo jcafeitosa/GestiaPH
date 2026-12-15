@@ -813,6 +813,13 @@
       "when": 1798009010000,
       "tag": "0148_rf114_115_117_account_block_batch_invite",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1798009110000,
+      "tag": "0149_rf135_136_137_onboarding_terminal_steps",
+      "breakpoints": true
     }
   ]
 }

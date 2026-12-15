@@ -1,11 +1,18 @@
 // M62 onboarding rules without a database: idempotency key, step codes, and what blocks `ready` (RN-3).
 import { describe, expect, test } from "bun:test";
 import {
+  isCancelOutcome,
   isChecklistItem,
   isStepCode,
   missingForReady,
+  paymentsOutcome,
   readIdempotencyKey,
+  resolveCancel,
+  runFiscalConfigured,
+  runMigrationCompleted,
+  runUsersInvited,
   tenantShellErrorCode,
+  REQUIRED_STEP_CODES,
   STEP_CODES,
   CHECKLIST_ITEMS,
 } from "./onboarding.ts";
@@ -23,15 +30,28 @@ describe("M62 onboarding rules", () => {
 
   test("step and checklist codes are closed lists", () => {
     expect(isStepCode("tenant_created")).toBe(true);
+    expect(isStepCode("payments_configured")).toBe(true);
+    expect(isStepCode("fiscal_configured")).toBe(true);
+    expect(isStepCode("users_invited")).toBe(true);
+    expect(isStepCode("migration_completed")).toBe(true);
     expect(isStepCode("drop_table")).toBe(false);
     expect(isChecklistItem("go_live_reviewed")).toBe(true);
     expect(isChecklistItem("free_text")).toBe(false);
   });
 
-  test("T-3 / RN-3: nothing done means everything is missing", () => {
+  test("T-3 / RN-3: nothing done means every required step is missing (migration step excluded)", () => {
     const missing = missingForReady([], []);
-    expect(missing.steps).toEqual([...STEP_CODES]);
+    expect(missing.steps).toEqual([...REQUIRED_STEP_CODES]);
+    expect(missing.steps).not.toContain("migration_completed");
     expect(missing.checklist).toEqual([...CHECKLIST_ITEMS]);
+  });
+
+  test("migration_completed pending does not block ready; a failed required step still does", () => {
+    const steps = STEP_CODES.map((c) => ({ step_code: c, status: c === "migration_completed" ? "pending" : "done" }));
+    const checklist = CHECKLIST_ITEMS.map((c) => ({ item_code: c }));
+    expect(missingForReady(steps, checklist)).toEqual({ steps: [], checklist: [] });
+    const fiscalFailed = STEP_CODES.map((c) => ({ step_code: c, status: c === "fiscal_configured" ? "failed" : "done" }));
+    expect(missingForReady(fiscalFailed, checklist).steps).toEqual(["fiscal_configured"]);
   });
 
   test("a complete run has nothing missing", () => {
@@ -86,5 +106,78 @@ describe("tenantShellErrorCode (#681/#682)", () => {
   test("an unmapped SQLSTATE or a plain error returns undefined (rethrow as 500)", () => {
     expect(tenantShellErrorCode(fakeError("23505", "duplicate key value violates unique constraint"))).toBeUndefined();
     expect(tenantShellErrorCode(new Error("connection refused"))).toBeUndefined();
+  });
+});
+
+// #408: a stuck run can be closed terminally. Same outcome replays; a closed run refuses a different outcome.
+describe("resolveCancel / isCancelOutcome (#408)", () => {
+  test("a running run applies either outcome", () => {
+    expect(resolveCancel("running", "cancelled")).toEqual({ kind: "apply" });
+    expect(resolveCancel("running", "failed")).toEqual({ kind: "apply" });
+  });
+
+  test("repeating the same terminal outcome replays; the opposite outcome is refused", () => {
+    expect(resolveCancel("cancelled", "cancelled")).toEqual({ kind: "replay" });
+    expect(resolveCancel("failed", "failed")).toEqual({ kind: "replay" });
+    expect(resolveCancel("cancelled", "failed")).toEqual({ kind: "closed" });
+    expect(resolveCancel("failed", "cancelled")).toEqual({ kind: "closed" });
+  });
+
+  test("a ready run is closed for cancellation", () => {
+    expect(resolveCancel("ready", "cancelled")).toEqual({ kind: "closed" });
+    expect(resolveCancel("ready", "failed")).toEqual({ kind: "closed" });
+  });
+
+  test("only cancelled and failed are outcomes", () => {
+    expect(isCancelOutcome("cancelled")).toBe(true);
+    expect(isCancelOutcome("failed")).toBe(true);
+    expect(isCancelOutcome("ready")).toBe(false);
+    expect(isCancelOutcome(undefined)).toBe(false);
+    expect(isCancelOutcome(42)).toBe(false);
+  });
+});
+
+// #409: Wompi/DIAN/users steps report done only from real configuration; otherwise pending_configuration.
+describe("payments/fiscal/users/migration step outcomes (#409)", () => {
+  const fullWompi = {
+    WOMPI_ENV: "sandbox",
+    WOMPI_PUBLIC_KEY: "pub_test_x",
+    WOMPI_PRIVATE_KEY: "priv_test_x",
+    WOMPI_INTEGRITY_SECRET: "int_test_x",
+    WOMPI_EVENTS_SECRET: "evt_test_x",
+  };
+
+  test("payments is done only with a full Wompi config; missing or half-set config stays pending", () => {
+    expect(paymentsOutcome(fullWompi)).toEqual({ ok: true });
+    expect(paymentsOutcome({})).toEqual({ ok: false, code: "pending_configuration" });
+    expect(paymentsOutcome({ ...fullWompi, WOMPI_EVENTS_SECRET: undefined })).toEqual({ ok: false, code: "pending_configuration" });
+    expect(paymentsOutcome({ ...fullWompi, WOMPI_ENV: undefined })).toEqual({ ok: false, code: "pending_configuration" });
+    expect(paymentsOutcome({ ...fullWompi, WOMPI_ENV: "staging" })).toEqual({ ok: false, code: "pending_configuration" });
+  });
+
+  const txWithCounts = (counts: Record<string, number>) =>
+    ({ execute: async () => [counts] }) as unknown as Parameters<typeof runFiscalConfigured>[0];
+
+  test("fiscal is done with a numbering range and pending without one", async () => {
+    expect(await runFiscalConfigured(txWithCounts({ units: 3, sedes: 1, fiscal_ranges: 1, active_users: 0 }), "acc")).toEqual({ ok: true });
+    expect(await runFiscalConfigured(txWithCounts({ units: 3, sedes: 1, fiscal_ranges: 0, active_users: 0 }), "acc")).toEqual({
+      ok: false,
+      code: "pending_configuration",
+    });
+  });
+
+  test("users is done once a tenant user exists and users_not_invited before that", async () => {
+    expect(await runUsersInvited(txWithCounts({ units: 0, sedes: 1, fiscal_ranges: 1, active_users: 2 }), "acc")).toEqual({ ok: true });
+    expect(await runUsersInvited(txWithCounts({ units: 0, sedes: 1, fiscal_ranges: 1, active_users: 0 }), "acc")).toEqual({
+      ok: false,
+      code: "users_not_invited",
+    });
+  });
+
+  test("migration never reports done while the M31 tool does not exist", async () => {
+    expect(await runMigrationCompleted(txWithCounts({ units: 9, sedes: 9, fiscal_ranges: 9, active_users: 9 }), "acc")).toEqual({
+      ok: false,
+      code: "pending_configuration",
+    });
   });
 });

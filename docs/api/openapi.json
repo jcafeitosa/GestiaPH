@@ -51371,7 +51371,9 @@
                         "status": {
                           "enum": [
                             "running",
-                            "ready"
+                            "ready",
+                            "failed",
+                            "cancelled"
                           ],
                           "type": "string"
                         }
@@ -51602,7 +51604,9 @@
                         "status": {
                           "enum": [
                             "running",
-                            "ready"
+                            "ready",
+                            "failed",
+                            "cancelled"
                           ],
                           "type": "string"
                         }
@@ -51636,7 +51640,8 @@
                               "pending",
                               "running",
                               "done",
-                              "failed"
+                              "failed",
+                              "cancelled"
                             ],
                             "type": "string"
                           },
@@ -51646,7 +51651,11 @@
                               "tenant_created",
                               "admin_invited",
                               "units_imported",
-                              "sedes_configured"
+                              "sedes_configured",
+                              "payments_configured",
+                              "fiscal_configured",
+                              "users_invited",
+                              "migration_completed"
                             ],
                             "type": "string"
                           }
@@ -51741,6 +51750,194 @@
         "x-roles": [
           "platform_operator",
           "platform_support"
+        ]
+      }
+    },
+    "/v1/platform/onboarding/runs/{id}/cancel": {
+      "post": {
+        "operationId": "postV1PlatformOnboardingRunsByIdCancel",
+        "parameters": [
+          {
+            "description": "Identifier of the onboarding run.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "cancelled",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "run": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "account_id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "cancelled",
+                            "failed"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "account_id",
+                        "status"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "replayed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Cancel a stuck onboarding run (cancelled or failed terminal outcome)",
+        "tags": [
+          "platform-onboarding"
+        ],
+        "x-access": "platform",
+        "x-roles": [
+          "platform_operator"
         ]
       }
     },
@@ -52055,7 +52252,8 @@
                             "pending",
                             "running",
                             "done",
-                            "failed"
+                            "failed",
+                            "cancelled"
                           ],
                           "type": "string"
                         },
@@ -52065,7 +52263,11 @@
                             "tenant_created",
                             "admin_invited",
                             "units_imported",
-                            "sedes_configured"
+                            "sedes_configured",
+                            "payments_configured",
+                            "fiscal_configured",
+                            "users_invited",
+                            "migration_completed"
                           ],
                           "type": "string"
                         }

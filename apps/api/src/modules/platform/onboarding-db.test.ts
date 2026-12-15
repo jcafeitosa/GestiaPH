@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
+import { loadWompiConfigFromEnv } from "../../wompi/config.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -113,7 +114,7 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     const read = await call(`/v1/platform/onboarding/runs/${runId}`, supportId);
     expect(read.status).toBe(200);
     const body = (await read.json()) as { steps: unknown[]; checklist: unknown[] };
-    expect(body.steps.length).toBe(5);
+    expect(body.steps.length).toBe(9);
     expect((await call(`/v1/platform/onboarding/runs/${runId}`, clientId)).status).toBe(403);
   });
 
@@ -154,6 +155,62 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
   test("a run that is ready cannot be changed again (409)", async () => {
     expect((await post(`/v1/platform/onboarding/runs/${runId}/ready`, operatorId, undefined)).status).toBe(409);
     expect((await post(`/v1/platform/onboarding/runs/${runId}/checklist/admin_accepted`, operatorId, undefined)).status).toBe(409);
+  });
+
+  test("#409: Wompi/DIAN/users/M31 steps are honest - pending_configuration, never fake done", async () => {
+    const started = await post("/v1/platform/onboarding/runs", operatorId, { account_id: otherAccountId }, `onb-${RUN}-s2`);
+    expect(started.status).toBe(201);
+    const run2 = ((await started.json()) as { run: { id: string } }).run.id;
+    const read = await call(`/v1/platform/onboarding/runs/${run2}`, operatorId);
+    const codes = (((await read.json()) as { steps: { step_code: string }[] }).steps ?? []).map((s) => s.step_code);
+    for (const code of ["payments_configured", "fiscal_configured", "users_invited", "migration_completed"]) {
+      expect(codes).toContain(code);
+    }
+    const fiscal = await post(`/v1/platform/onboarding/runs/${run2}/steps/fiscal_configured/retry`, operatorId, undefined, `onb-${RUN}-fiscal`);
+    expect(((await fiscal.json()) as { step: { status: string; last_error_code: string } }).step).toMatchObject({
+      status: "failed",
+      last_error_code: "pending_configuration",
+    });
+    const users = await post(`/v1/platform/onboarding/runs/${run2}/steps/users_invited/retry`, operatorId, undefined, `onb-${RUN}-users`);
+    expect(((await users.json()) as { step: { status: string; last_error_code: string } }).step).toMatchObject({
+      status: "failed",
+      last_error_code: "users_not_invited",
+    });
+    const migration = await post(`/v1/platform/onboarding/runs/${run2}/steps/migration_completed/retry`, operatorId, undefined, `onb-${RUN}-mig`);
+    expect(((await migration.json()) as { step: { status: string; last_error_code: string } }).step).toMatchObject({
+      status: "failed",
+      last_error_code: "pending_configuration",
+    });
+    const payments = await post(`/v1/platform/onboarding/runs/${run2}/steps/payments_configured/retry`, operatorId, undefined, `onb-${RUN}-pay`);
+    const pay = ((await payments.json()) as { step: { status: string; last_error_code: string | null } }).step;
+    // Env-driven: configured Wompi means done; unset keys must stay pending_configuration (never fake success).
+    if (loadWompiConfigFromEnv()) expect(pay.status).toBe("done");
+    else expect(pay).toMatchObject({ status: "failed", last_error_code: "pending_configuration" });
+
+    // #408: cancel as failed frees the account (still provisioning) and cancels unfinished steps.
+    const closed = await post(`/v1/platform/onboarding/runs/${run2}/cancel`, operatorId, { outcome: "failed" });
+    expect(closed.status).toBe(200);
+    expect(await closed.json()).toMatchObject({ run: { status: "failed" }, replayed: false });
+    expect(await accountStatus(otherAccountId)).toBe("provisioning");
+    const after = (((await (await call(`/v1/platform/onboarding/runs/${run2}`, operatorId)).json()) as {
+      run: { status: string };
+      steps: { step_code: string; status: string }[];
+    }));
+    expect(after.run.status).toBe("failed");
+    expect(after.steps.find((s) => s.step_code === "fiscal_configured")?.status).toBe("cancelled");
+    expect(after.steps.find((s) => s.step_code === "account_linked")?.status).toBe("cancelled");
+    const replay = await post(`/v1/platform/onboarding/runs/${run2}/cancel`, operatorId, { outcome: "failed" });
+    expect(await replay.json()).toMatchObject({ run: { status: "failed" }, replayed: true });
+    expect((await post(`/v1/platform/onboarding/runs/${run2}/cancel`, operatorId, { outcome: "cancelled" })).status).toBe(409);
+    expect((await post(`/v1/platform/onboarding/runs/${run2}/steps/fiscal_configured/retry`, operatorId, undefined, `onb-${RUN}-late`)).status).toBe(409);
+
+    // The freed slot accepts a fresh run; cancelling with no body defaults to cancelled.
+    const fresh = await post("/v1/platform/onboarding/runs", operatorId, { account_id: otherAccountId }, `onb-${RUN}-s3`);
+    expect(fresh.status).toBe(201);
+    const run3 = ((await fresh.json()) as { run: { id: string } }).run.id;
+    expect((await post(`/v1/platform/onboarding/runs/${run3}/cancel`, operatorId, { outcome: "bogus" })).status).toBe(400);
+    const defaulted = await post(`/v1/platform/onboarding/runs/${run3}/cancel`, operatorId, undefined);
+    expect(await defaulted.json()).toMatchObject({ run: { status: "cancelled" }, replayed: false });
   });
 
   test("an account not in provisioning cannot start a run", async () => {
