@@ -2,12 +2,12 @@
 // persist, one event each. Before the fix, a request that lost the stream-version race raised StreamVersionConflictError
 // and its transaction rolled back the alert row too (a 500). Broadcasts have no cooldown, so the cooldown does not
 // interfere. Gated on TEST_DATABASE_URL.
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { eventStore } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_USER_ALPHA, DEV_USER_THETA } from "../tenant/dev-store.ts";
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerTx } from "../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const A = DEV_COPROPERTY_A;
@@ -16,6 +16,12 @@ describe.skipIf(!enabled)("POST /v1/security/alerts under concurrency (Postgres)
   const app = createApp();
   // Each run has its own message text, so the rows of this run are easy to find.
   const RUN = crypto.randomUUID().slice(0, 8);
+
+  // The alert insert needs the raising user's membership and the coproperty row. Seed them here instead of relying on
+  // whichever suite ran first in the shared database (the same reason alerts-http seeds in beforeAll).
+  beforeAll(async () => {
+    await ensureDevMemberships();
+  });
 
   function broadcast(userId: string, message: string): Promise<Response> {
     const headers = new Headers({ "x-dev-user-id": userId, "x-coproperty-id": A, "content-type": "application/json" });
