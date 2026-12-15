@@ -2,9 +2,9 @@
 // match our API secret. Verified events of our rooms are stored as the system actor below (CEO decision, 2026-12-10).
 import { WebhookReceiver, type WebhookEvent } from "livekit-server-sdk";
 import { eq, sql } from "drizzle-orm";
-import { coproperties } from "../db/schema.ts";
-import { appendEventsAtCurrentVersion } from "../events/event-store.ts";
-import { withTenantContext } from "../tenant/rls.ts";
+import { coproperties, eventStore } from "../db/schema.ts";
+import { appendEvents } from "../events/event-store.ts";
+import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import type { LiveKitConfig } from "./config.ts";
 import { parseRoomName } from "./rooms.ts";
 import { logError } from "../observability/logger.ts";
@@ -54,6 +54,14 @@ export function webhookEventType(event: string): string | null {
   return (STORED_EVENTS as readonly string[]).includes(event) ? `call.room.${event}.v1` : null;
 }
 
+async function currentVersion(tx: DbTx, streamId: string): Promise<number> {
+  const [row] = await tx
+    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
+    .from(eventStore)
+    .where(eq(eventStore.streamId, streamId));
+  return Number(row?.max ?? 0);
+}
+
 /**
  * Stores a verified webhook event in the event_store of the tenant named by the room we issued. The tenant is validated
  * against the database first: under the app role and the claimed coproperty scope, the coproperty row is only visible if
@@ -89,10 +97,11 @@ export async function persistWebhookEvent(
         );
         if ((dup as unknown as unknown[]).length > 0) return "duplicate" as const;
       }
-      await appendEventsAtCurrentVersion(tx, {
+      await appendEvents(tx, {
         copropertyId: verified.copropertyId,
         countryCode: cop.countryCode,
         streamId,
+        expectedVersion: await currentVersion(tx, streamId),
         events: [
           {
             type,
