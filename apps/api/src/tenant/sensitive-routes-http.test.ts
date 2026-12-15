@@ -160,12 +160,12 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   });
 
   // ---- POST /v1/internal/radius/:coproperty_id/authorize ----
-  test("POST /v1/internal/radius/:coproperty_id/authorize: cross-tenant is 403 forbidden_coproperty; no auth logged", async () => {
+  test("POST /v1/internal/radius/:coproperty_id/authorize: a user header is not a NAS key, so 401; no auth logged", async () => {
+    // The route authenticates a NAS, not a tenant header. A caller without a valid NAS key is 401, including a key of
+    // another copropiedad (portal-handlers.test.ts covers that case). A user's X-Coproperty-Id does not bind the route.
     const body = { username: "test", password: "test" };
-    // B's header for A's coproperty
     const res = await call("POST", `/v1/internal/radius/${DEV_COPROPERTY_A}/authorize`, betaB, body);
-    expect(res.status).toBe(403);
-    expect((await res.json() as { error: string }).error).toBe("forbidden_coproperty");
+    expect(res.status).toBe(401);
   });
 
   // ---- POST /v1/platform/finance/credit-notes (suspend) ----
