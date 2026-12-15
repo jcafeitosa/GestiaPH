@@ -217,32 +217,26 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     }
   });
 
-  // ---- POST /v1/agents/mcp ----
-  test("POST /v1/agents/mcp: only agent tokens may post; human tokens 403 human_only_action", async () => {
+  // ---- MCP endpoints: a person's session is allowed (OAuth link, plugin.json); no human-only refusal ----
+  // Tools decide what each caller may do (ADR-016); the route itself does not refuse human sessions.
+  test("POST /v1/agents/mcp and the OpenBot alias: a person's session gets the MCP tools/list answer", async () => {
     const body = { jsonrpc: "2.0", method: "tools/list", id: 1 };
-    for (const [, headers] of Object.entries(roleHeaders)) {
-      const res = await call("POST", "/v1/agents/mcp", headers, body);
-      expect(res.status).toBe(403);
-      expect((await res.json() as { error: string }).error).toBe("human_only_action");
+    for (const path of ["/v1/agents/mcp", "/v1/integrations/openbot/mcp"]) {
+      for (const [, headers] of Object.entries(roleHeaders)) {
+        const res = await call("POST", path, headers, body);
+        expect(res.status, path).toBe(200);
+        const json = (await res.json()) as { result?: { tools?: unknown[] } };
+        expect(Array.isArray(json.result?.tools), path).toBe(true);
+      }
     }
   });
 
-  // ---- GET /v1/agents/mcp ----
-  test("GET /v1/agents/mcp: only agent tokens may get; human tokens 403 human_only_action", async () => {
+  // ---- GET /v1/agents/mcp: discovery hint for a person's session ----
+  test("GET /v1/agents/mcp: a person's session gets the transport hint", async () => {
     for (const [, headers] of Object.entries(roleHeaders)) {
       const res = await call("GET", "/v1/agents/mcp", headers);
-      expect(res.status).toBe(403);
-      expect((await res.json() as { error: string }).error).toBe("human_only_action");
-    }
-  });
-
-  // ---- POST /v1/integrations/openbot/mcp ----
-  test("POST /v1/integrations/openbot/mcp: only agent tokens may post; human tokens 403 human_only_action", async () => {
-    const body = { jsonrpc: "2.0", method: "tools/list", id: 1 };
-    for (const [, headers] of Object.entries(roleHeaders)) {
-      const res = await call("POST", "/v1/integrations/openbot/mcp", headers, body);
-      expect(res.status).toBe(403);
-      expect((await res.json() as { error: string }).error).toBe("human_only_action");
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { transport?: string }).transport).toBe("streamable-http");
     }
   });
 });
