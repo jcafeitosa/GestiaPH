@@ -523,6 +523,9 @@ const accountStatementResponseSchema = z.object({
   })),
 });
 
+/** GET /v1/billing/my-account: handleMyAccount returns { units }, one statement per unit of the caller. */
+const myAccountResponseSchema = z.object({ units: z.array(accountStatementResponseSchema) });
+
 /** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
 const VENDOR_TOKEN_PARAM = {
   name: "X-Vendor-Token",
@@ -2687,7 +2690,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Read resident account statement per unit",
     // The handler only requires a tenant context (own units), so every tenant role can call it.
     roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, Role.DIRECTOR, Role.ACCOUNTANT, Role.REVISOR_FISCAL, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO, Role.PORTERIA, Role.SUPERVISOR_SEGURIDAD, Role.STAFF, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE],
-    response: accountStatementResponseSchema,
+    response: myAccountResponseSchema,
   },
   "GET /v1/billing/units/:unitId/statement": {
     access: "tenant",

@@ -5268,116 +5268,128 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "aging_status": {
-                      "type": "string"
-                    },
-                    "allocations": {
+                    "units": {
                       "items": {
                         "additionalProperties": false,
                         "properties": {
-                          "amount_minor": {
+                          "aging_status": {
                             "type": "string"
                           },
-                          "charge_id": {
+                          "allocations": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amount_minor": {
+                                  "type": "string"
+                                },
+                                "charge_id": {
+                                  "type": "string"
+                                },
+                                "created_at": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "charge_id",
+                                "amount_minor",
+                                "kind",
+                                "created_at"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "as_of": {
                             "type": "string"
                           },
-                          "created_at": {
+                          "balance_minor": {
                             "type": "string"
                           },
-                          "id": {
+                          "charges": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "accrued_interest_minor": {
+                                  "type": "string"
+                                },
+                                "amount_minor": {
+                                  "type": "string"
+                                },
+                                "concept": {
+                                  "type": "string"
+                                },
+                                "due_date": {
+                                  "type": "string"
+                                },
+                                "fund_kind": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "outstanding_minor": {
+                                  "type": "string"
+                                },
+                                "paid_minor": {
+                                  "type": "string"
+                                },
+                                "period": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "period",
+                                "concept",
+                                "fund_kind",
+                                "due_date",
+                                "status",
+                                "amount_minor",
+                                "paid_minor",
+                                "outstanding_minor",
+                                "accrued_interest_minor"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "interest_status": {
+                            "enum": [
+                              "applied",
+                              "sin_regla_certificada"
+                            ],
                             "type": "string"
                           },
-                          "kind": {
+                          "unit_id": {
                             "type": "string"
                           }
                         },
                         "required": [
-                          "id",
-                          "charge_id",
-                          "amount_minor",
-                          "kind",
-                          "created_at"
+                          "unit_id",
+                          "as_of",
+                          "balance_minor",
+                          "aging_status",
+                          "interest_status",
+                          "charges",
+                          "allocations"
                         ],
                         "type": "object"
                       },
                       "type": "array"
-                    },
-                    "as_of": {
-                      "type": "string"
-                    },
-                    "balance_minor": {
-                      "type": "string"
-                    },
-                    "charges": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "accrued_interest_minor": {
-                            "type": "string"
-                          },
-                          "amount_minor": {
-                            "type": "string"
-                          },
-                          "concept": {
-                            "type": "string"
-                          },
-                          "due_date": {
-                            "type": "string"
-                          },
-                          "fund_kind": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "outstanding_minor": {
-                            "type": "string"
-                          },
-                          "paid_minor": {
-                            "type": "string"
-                          },
-                          "period": {
-                            "type": "string"
-                          },
-                          "status": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "period",
-                          "concept",
-                          "fund_kind",
-                          "due_date",
-                          "status",
-                          "amount_minor",
-                          "paid_minor",
-                          "outstanding_minor",
-                          "accrued_interest_minor"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "interest_status": {
-                      "enum": [
-                        "applied",
-                        "sin_regla_certificada"
-                      ],
-                      "type": "string"
-                    },
-                    "unit_id": {
-                      "type": "string"
                     }
                   },
                   "required": [
-                    "unit_id",
-                    "as_of",
-                    "balance_minor",
-                    "aging_status",
-                    "interest_status",
-                    "charges",
-                    "allocations"
+                    "units"
                   ],
                   "type": "object"
                 }
@@ -7524,6 +7536,12 @@
                           },
                           "starts_at": {
                             "type": "string"
+                          },
+                          "work_task_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -7708,6 +7726,12 @@
                         },
                         "starts_at": {
                           "type": "string"
+                        },
+                        "work_task_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -58533,6 +58557,28 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "area_id": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ends_at": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "priority": {
                     "enum": [
                       "routine",
@@ -58540,6 +58586,17 @@
                       "emergency"
                     ],
                     "type": "string"
+                  },
+                  "starts_at": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -58564,6 +58621,12 @@
                     "task": {
                       "additionalProperties": false,
                       "properties": {
+                        "area_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "assignee_user_id": {
                           "type": [
                             "string",
@@ -58576,6 +58639,12 @@
                           "type": "string"
                         },
                         "due_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ends_at": {
                           "type": [
                             "string",
                             "null"
@@ -58607,6 +58676,12 @@
                             "preventive_plan"
                           ],
                           "type": "string"
+                        },
+                        "starts_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "status": {
                           "enum": [
@@ -70730,6 +70805,12 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "area_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "assignee_user_id": {
                             "type": [
                               "string",
@@ -70742,6 +70823,12 @@
                             "type": "string"
                           },
                           "due_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ends_at": {
                             "type": [
                               "string",
                               "null"
@@ -70773,6 +70860,12 @@
                               "preventive_plan"
                             ],
                             "type": "string"
+                          },
+                          "starts_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "status": {
                             "enum": [
@@ -70909,10 +71002,43 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "area_id": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "assignee_user_id": {
                     "type": [
                       "string",
                       "null"
+                    ]
+                  },
+                  "ends_at": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "starts_at": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -70945,6 +71071,12 @@
                     "task": {
                       "additionalProperties": false,
                       "properties": {
+                        "area_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "assignee_user_id": {
                           "type": [
                             "string",
@@ -70957,6 +71089,12 @@
                           "type": "string"
                         },
                         "due_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ends_at": {
                           "type": [
                             "string",
                             "null"
@@ -70988,6 +71126,12 @@
                             "preventive_plan"
                           ],
                           "type": "string"
+                        },
+                        "starts_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "status": {
                           "enum": [
