@@ -18,8 +18,8 @@ import {
   castApprovalVote,
   countPendingApprovals,
   listApprovals,
-  resetApprovalFixtures,
 } from "./store.ts";
+import { resetApprovalFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 

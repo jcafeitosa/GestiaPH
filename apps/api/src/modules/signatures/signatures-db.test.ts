@@ -20,7 +20,8 @@ import {
 import { db } from "../../db/client.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { expireSignEnvelope, resetSignFixtures, seedSignatureFixtures } from "./store.ts";
+import { expireSignEnvelope } from "./store.ts";
+import { resetSignFixtures, seedSignatureFixtures } from "./fixture-store.ts";
 import { hashSignOtp, SIGN_OTP_POLICY } from "./otp.ts";
 import {
   currentSignatureOtpDelivery,

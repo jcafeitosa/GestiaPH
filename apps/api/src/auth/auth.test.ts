@@ -63,6 +63,29 @@ test("NODE_ENV=production boots with the Gmail sender configured", async () => {
   expect(exitCode).toBe(0);
 });
 
+test("password policy (RF-172, #444): an 8-character password is refused before any database write", async () => {
+  const outboxFile = join(tmpdir(), `gestiaph-auth-pw-${crypto.randomUUID()}.jsonl`);
+  const auth = createAuth({ emailSender: createOutboxSender(outboxFile) });
+  const origin = new URL(env.BETTER_AUTH_URL).origin;
+  try {
+    const res = await auth.handler(
+      new Request(`${env.BETTER_AUTH_URL}/api/auth/sign-up/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: JSON.stringify({
+          email: `pw-policy-${crypto.randomUUID()}@test.local`,
+          password: "Clave123",
+          name: "Política",
+        }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code?: string }).code).toBe("PASSWORD_TOO_SHORT");
+  } finally {
+    await rm(outboxFile, { force: true });
+  }
+});
+
 type SentEmail = OutgoingEmail & { verificationUrl?: string; resetUrl?: string };
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and password reset (Postgres)", () => {

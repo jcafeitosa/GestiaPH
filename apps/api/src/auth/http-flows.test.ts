@@ -75,6 +75,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Better Auth HTTP flows (Postgre
     expect(raw).toBeDefined();
     expect(raw).toMatch(/HttpOnly/i);
     expect(raw).toMatch(/SameSite=Lax/i);
+    // Session lifetime (RF-172, #444): 24 hours, not the old fixed 7 days (Max-Age=604800).
+    expect(raw).toContain("Max-Age=86400");
     const session = (await (await get("/get-session", cookieHeader(res))).json()) as { user?: { email?: string } } | null;
     expect(session?.user?.email).toBe(email);
   });

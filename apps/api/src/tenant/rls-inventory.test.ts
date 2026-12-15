@@ -20,7 +20,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
-import { resetApprovalFixtures } from "../modules/governance/store.ts";
+import { resetApprovalFixtures } from "../modules/governance/fixture-store.ts";
 import { resetOperationsFixtures } from "../modules/operations/fixture-store.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA, DEV_USER_BETA } from "./dev-store.ts";
 import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
@@ -363,10 +363,10 @@ const ALLOWLIST: Record<string, string> = {
     "Invitation accept looks up the token through the SECURITY DEFINER function membership_invitation_by_token before any tenant context exists (M2 accept flow, documented in the handler). The tenant write runs in withTenantContext.",
   "modules/operations/fixture-store.ts":
     "Operations demo seed, test reset and assignee fixtures use the owner connection; resetOperationsFixtures is guarded by assertOwnerHelperAllowed and its TRUNCATE is global. Imported only by the seed registry and tests, never by request handlers.",
-  "modules/governance/store.ts":
-    "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
-  "modules/signatures/store.ts":
-    "resetSignFixtures: dev and test reset on the owner connection (sign_evidence is append-only for the app role: no DELETE grant). Every request path runs in withTenantContext; the reset is imported only by tests and the demo seed.",
+  "modules/governance/fixture-store.ts":
+    "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role), guarded by assertOwnerHelperAllowed. Moved out of store.ts (RF-169, #441): imported only by the seed registry and tests, never by a request handler.",
+  "modules/signatures/fixture-store.ts":
+    "resetSignFixtures: dev and test reset on the owner connection (sign_evidence is append-only for the app role: no DELETE grant), guarded by assertOwnerHelperAllowed. Moved out of store.ts (RF-169, #441); every request path runs in withTenantContext and the reset is imported only by tests and the demo seed.",
   "modules/workforce/catalog.ts":
     "M52 catalog provisioning/backfill. provisionWorkforceCatalog runs on the owner connection in a transaction that sets the coproperty scope (enterOwnerTenantScope), for the operator backfill CLI only; the request path uses provisionWorkforceCatalogTx inside withTenantContext. Inserts only the closed spec catalog rows for the scoped coproperty.",
   "edge/pairing-service.ts":

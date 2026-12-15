@@ -116,7 +116,13 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
           roles: ctxOrErr.roles,
           hasActiveUnitMembership: await hasAnyActiveUnitMembership(tx, ctxOrErr.userId),
         });
-        if (!admission.ok) return Response.json({ error: admission.error }, { status: admission.status });
+        if (!admission.ok) {
+          const message =
+            admission.error === "assembly_not_found"
+              ? "La asamblea no existe en esta copropiedad."
+              : "No tienes una unidad activa en este conjunto.";
+          return Response.json({ error: admission.error, message }, { status: admission.status });
+        }
         roomResourceId = resourceId.toLowerCase();
         countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
       } else if (kind === "broadcast") {
@@ -149,7 +155,7 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
               : "No eres miembro de este canal. Pide al administrador que te agregue.";
           return Response.json({ error: admission.error, message }, { status: admission.status });
         }
-        if (!channel) return Response.json({ error: "channel_not_found" }, { status: 404 });
+        if (!channel) return Response.json({ error: "channel_not_found", message: "El canal no existe en esta copropiedad." }, { status: 404 });
         roomResourceId = channel.id;
         countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
       } else {

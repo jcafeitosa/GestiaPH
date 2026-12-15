@@ -2,7 +2,6 @@
 import { errorResponse } from "../../tenant/errors.ts";
 import { findDbMembership, requireTenantContext } from "../../tenant/guard.ts";
 import { isDevAuthEnabled } from "../../tenant/auth-dev.ts";
-import { findMembership } from "../../tenant/dev-store.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
   canReadUnpublished,
@@ -84,8 +83,9 @@ async function readJson(request: Request): Promise<unknown | Response> {
  */
 async function checkCrisisApprover(ctx: TenantContext, approverId: string): Promise<Response | null> {
   if (approverId === ctx.userId) return fail("approver_is_publisher");
+  // Dev store is loaded lazily (RF-169, #441): production reads memberships from Postgres only.
   const membership = isDevAuthEnabled()
-    ? findMembership(approverId, ctx.copropertyId)
+    ? (await import("../../tenant/dev-store.ts")).findMembership(approverId, ctx.copropertyId)
     : await findDbMembership(approverId, ctx.copropertyId);
   if (!membership) return fail("approver_not_authorized");
   const roles = membership.roles as readonly string[];
