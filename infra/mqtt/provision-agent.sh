@@ -3,14 +3,14 @@
 # Uso: infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> [role]
 #
 # role (opcional, default "legacy"):
-#   legacy  readwrite em gestiaph/<coproperty_id>/#. Comportamento anterior, mantido para os chamadores atuais
-#           (job CI mqtt-tenant e runbook). Continua restrito ao prefixo do tenant, mas é mais amplo que os papéis
-#           (#257) sem readwrite amplo: mesmo escopo por device do papel device, usando 
-#   device  edge device (lector/Frigate). Assina somente command/ do proprio agent_name (id do device);
-#           publica somente events/ e health/ do proprio agent_name. Nunca readwrite amplo no prefixo.
-#           Não publica em command/ e não lê event/ nem health/.
-#   agent   agente de serviço / API. Publica command/#; lê event/# e health/# do próprio tenant.
-#           Não publica em event/ nem health/.
+#   legacy  (#257) Sem readwrite no prefixo do tenant: mesmo escopo por device do papel
+#           device (o agent_name e o id do device), mantido como nome para os chamadores
+#           atuais (job CI mqtt-tenant e runbook).
+#   device  edge device (lector/Frigate). Assina somente command/AGENT_NAME/# (leitura);
+#           publica somente events/AGENT_NAME/# e health/AGENT_NAME/# (escrita), onde
+#           AGENT_NAME e o id do device. Nao publica em command/ e nao le events/ nem health/.
+#   agent   agente de servico / API. Publica command/#; le event/#, events/# e health/#
+#           do proprio tenant. Nao publica em event/, events/ nem health/.
 #
 # Todas as roles: sem wildcard fora do prefixo, sem anônimo (mosquitto.conf: allow_anonymous false, password_file).
 # A senha é gerada aleatoriamente e impressa uma única vez no stdout; não é gravada em texto claro.
