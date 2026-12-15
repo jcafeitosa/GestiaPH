@@ -915,7 +915,7 @@ export async function listReservations(ctx: TenantContext, options: ListReservat
   return withTenantContext(ctx, async (tx) => {
     const conds = [eq(reservation.copropertyId, ctx.copropertyId)];
     if (cursor) {
-      conds.push(or(lt(reservation.startsAt, cursor.startsAt), and(eq(reservation.startsAt, cursor.startsAt), lt(reservation.id, cursor.id))));
+      conds.push(or(lt(reservation.startsAt, cursor.startsAt), and(eq(reservation.startsAt, cursor.startsAt), lt(reservation.id, cursor.id)))!);
     }
     const rows = await tx
       .select()
@@ -1206,17 +1206,32 @@ async function appendReservationEvent(
 }
 
 /** Reservations of the given units only (resident list). An empty unit list answers an empty list. */
-export function listReservationsForUnits(ctx: TenantContext, unitIds: string[]): Promise<Reservation[]> {
-  if (unitIds.length === 0) return Promise.resolve([]);
-  return withTenantContext(ctx, async (tx) =>
-    (
-      await tx
-        .select()
-        .from(reservation)
-        .where(and(eq(reservation.copropertyId, ctx.copropertyId), inArray(reservation.unitId, unitIds)))
-        .orderBy(reservation.startsAt)
-    ).map(toReservation),
-  );
+export async function listReservationsForUnits(
+  ctx: TenantContext,
+  unitIds: string[],
+  options: ListReservationsOptions = {},
+) {
+  const limit = options.limit === undefined ? RESERVATION_PAGE_DEFAULT_LIMIT : Math.min(RESERVATION_PAGE_MAX_LIMIT, Math.max(1, Math.floor(options.limit)));
+  const cursor = options.cursor ? decodeReservationCursor(options.cursor) : null;
+  if (unitIds.length === 0) return { items: [], next_cursor: null };
+  return withTenantContext(ctx, async (tx) => {
+    const conds = [eq(reservation.copropertyId, ctx.copropertyId), inArray(reservation.unitId, unitIds)];
+    if (cursor) {
+      conds.push(or(lt(reservation.startsAt, cursor.startsAt), and(eq(reservation.startsAt, cursor.startsAt), lt(reservation.id, cursor.id)))!);
+    }
+    const rows = await tx
+      .select()
+      .from(reservation)
+      .where(and(...conds))
+      .orderBy(desc(reservation.startsAt), desc(reservation.id))
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(toReservation),
+      next_cursor: rows.length > limit && last ? encodeReservationCursor(last.startsAt, last.id) : null,
+    };
+  });
 }
 
 /**

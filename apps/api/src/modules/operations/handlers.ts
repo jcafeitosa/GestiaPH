@@ -415,7 +415,16 @@ export async function handleListMyReservations(request: Request): Promise<Respon
     return errorResponse("forbiddenRole");
   }
   const units = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
-  return Response.json({ items: await listReservationsForUnits(ctxOrErr, units) });
+  const params = new URL(request.url).searchParams;
+  const limitRaw = params.get("limit");
+  const limit = limitRaw === null ? 50 : /^\d{1,3}$/.test(limitRaw) ? Number(limitRaw) : Number.NaN;
+  if (!Number.isInteger(limit) || limit === 0 || limit > 100) return errorResponse("validationFailed");
+  try {
+    return Response.json(await listReservationsForUnits(ctxOrErr, units, { limit, cursor: params.get("cursor") ?? undefined }));
+  } catch (err) {
+    if (err instanceof InvalidCursorError) return errorResponse("validationFailed");
+    throw err;
+  }
 }
 
 export async function handleListReservations(

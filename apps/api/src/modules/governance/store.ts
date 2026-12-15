@@ -157,12 +157,14 @@ export async function listApprovals(ctx: TenantContext, filter: ListApprovalsFil
   const limit = filter.limit === undefined ? APPROVAL_PAGE_DEFAULT_LIMIT : Math.min(APPROVAL_PAGE_MAX_LIMIT, Math.max(1, Math.floor(filter.limit)));
   const cursor = filter.cursor ? decodeApprovalCursor(filter.cursor) : null;
   return withTenantContext(ctx, async (tx) => {
+    // Explicit tenant predicate (like getVerifiedApprovalRecord): the subject filter must never
+    // surface another coproperty's approval even under a broader role than gestiaph_app.
     const conds = [eq(approval.copropertyId, ctx.copropertyId)];
     if (filter.subjectType !== undefined && filter.subjectId !== undefined) {
       conds.push(eq(approval.subjectType, filter.subjectType), eq(approval.subjectId, filter.subjectId));
     }
     if (cursor) {
-      conds.push(or(lt(approval.createdAt, cursor.createdAt), and(eq(approval.createdAt, cursor.createdAt), lt(approval.id, cursor.id))));
+      conds.push(or(lt(approval.createdAt, cursor.createdAt), and(eq(approval.createdAt, cursor.createdAt), lt(approval.id, cursor.id)))!);
     }
     const rows = await tx
       .select({ approval, votes: sql`count(${approvalVote.id})::int` })
