@@ -73,7 +73,7 @@ Compose (`compose.yaml`):
 - `mqtt` monta `./infra/mqtt/mosquitto.conf` (`infra/mqtt/mosquitto.conf` existe), más `secrets/passwd` y `secrets/acl`.
 
 Configuración:
-- `.env.example`: `APP_ENV=development`, `GESTIAPH_E0_DEV_AUTH=0`, `BETTER_AUTH_SECRET=` (vacío, obligatorio: generar con `openssl rand -base64 32`), `WOMPI_*` con valores `replace_me` / `pub_test_replace_me` / `prv_test_replace_me`.
+- `.env.example`: `APP_ENV=production` (falla cerrado, #454: copiar el ejemplo nunca abre modo desarrollo; el stack local exige cambiarlo a `development` de forma deliberada), `GESTIAPH_E0_DEV_AUTH=0`, `STAFF_PII_ALLOW_DEV_KEY=0`, `BETTER_AUTH_SECRET=` (vacío, obligatorio: generar con `openssl rand -base64 32`), `WOMPI_*` con valores `replace_me` / `pub_test_replace_me` / `prv_test_replace_me`.
 - `release-please-config.json`: `package-name: gestiaph`, `pull-request-title-pattern: chore: release ${version}`.
 - `.release-please-manifest.json`: versión `0.2.1`.
 - Versiones en código: `apps/api/package.json`, `apps/web/package.json` y `packages/contracts/package.json` 0.1.0; `apps/api/src/integrations/agents/constants.ts` `MCP_SERVER_VERSION` "0.2.0". `apps/api/src/health.ts` reporta `GESTIAPH_VERSION` ?? "0.1.0": bajo compose, `compose.yaml` (servicio `api`, `GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}`) hace que reporte 0.2.1; fuera de compose, 0.1.0. Ningún paquete ni `MCP_SERVER_VERSION` coincide con el manifest 0.2.1.

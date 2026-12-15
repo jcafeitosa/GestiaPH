@@ -46,5 +46,15 @@ describe("the invitation page is not logged", () => {
     expect(directives).toMatch(/^\s*add_header\s+Referrer-Policy\s+"no-referrer"\s+always\s*;/m);
     expect(directives).toMatch(/^\s*add_header\s+X-Robots-Tag\s+"noindex, nofollow"\s+always\s*;/m);
     expect(directives).toMatch(/^\s*add_header\s+Content-Security-Policy\s+"[^"\n]+"\s+always\s*;/m);
+    // #453: a location with add_header drops server-level headers, so HSTS must be repeated here.
+    expect(directives).toMatch(/^\s*add_header\s+Strict-Transport-Security\s+"max-age=31536000; includeSubDomains"\s+always\s*;/m);
+  });
+});
+
+describe("edge hardening (#453)", () => {
+  test("the server sends HSTS and listens on the unprivileged port 8080", () => {
+    expect(CONF).toMatch(/add_header\s+Strict-Transport-Security\s+"max-age=31536000; includeSubDomains"\s+always\s*;/);
+    expect(CONF).toMatch(/^\s*listen\s+8080\s*;/m);
+    expect(CONF).not.toMatch(/^\s*listen\s+80\s*;/m);
   });
 });

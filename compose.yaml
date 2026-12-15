@@ -68,7 +68,7 @@ services:
   # provisioner user from .env. The API reaches it at nats://nats:4222 inside the network.
   nats:
     profiles: ["agents"]
-    image: nats:2.15.3
+    image: nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961
     command: ["-c", "/etc/nats/nats.conf"]
     environment:
       NATS_PROVISIONER_USER: ${NATS_PROVISIONER_USER:-provisioner}
@@ -83,7 +83,7 @@ services:
   # Clientes NAS e a leitura de credenciais chegam na fatia 2; aqui só sobe o daemon com a configuração padrão.
   radius:
     profiles: ["access"]
-    image: freeradius/freeradius-server:3.2.11-alpine
+    image: freeradius/freeradius-server:3.2.11-alpine@sha256:3573f5701d8e47d88016f2e306444f4e0b2860a09720a4f17f4cc068fe85c316
     ports:
       - "127.0.0.1:1812:1812/udp"
       - "127.0.0.1:1813:1813/udp"
@@ -136,6 +136,7 @@ services:
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       LIVEKIT_URL: ${LIVEKIT_URL:-}
+      # The API service pair (#453): signs client tokens and calls RoomService/Egress. Egress/ingress/SIP use their own pairs.
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       # Server-side calls (RoomService, Egress) reach LiveKit inside the compose network; LIVEKIT_URL stays the browser URL.
@@ -188,7 +189,7 @@ services:
   redis:
     profiles: ["realtime"]
     # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
-    image: redis:8.12.2
+    image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
@@ -202,8 +203,10 @@ services:
   seaweedfs:
     profiles: ["realtime"]
     # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
+    # Dev only: plain http on the internal compose network, published on loopback. Production recording storage is an
+    # https S3 endpoint (the API refuses http in production, #453) — never expose this service as the prod store front.
     # Pin verified before merge: [VERIFICAR] tag (Docker Hub lists 4.57_large_disk as the newest seen on 2026-12-10).
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     command: ["server", "-filer", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.encryptVolumeData", "-dir=/data", "-volume.max=0"]
     environment:
       AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
@@ -218,7 +221,7 @@ services:
   egress:
     profiles: ["realtime"]
     # Recording and streaming worker (M65 slice 4). Pinned to the newest stable tag seen on Docker Hub (2026-09 snapshot, v1.14.1); [VERIFICAR] before merge.
-    image: livekit/egress:v1.14.1
+    image: livekit/egress:v1.14.1@sha256:bf2b648b947349c3e9ff7aa8c718f00378d5c06af7624652a3653318e00333ce
     depends_on:
       redis:
         condition: service_healthy
@@ -226,31 +229,48 @@ services:
         condition: service_started
       seaweedfs:
         condition: service_started
+    # The entrypoint renders the S3 endpoint/bucket from RECORDING_S3_* into /tmp/egress.yaml, then runs the image
+    # entrypoint (pulseaudio + egress as the egress user). $$ escapes compose interpolation: the container shell
+    # expands the variables itself. Production sets RECORDING_S3_ENDPOINT=https://... (#453); the fallback is the
+    # internal dev SeaweedFS endpoint.
+    entrypoint: ["bash", "-c", "set -eu; sed -e \"s|__RECORDING_S3_ENDPOINT__|$${RECORDING_S3_ENDPOINT:-http://seaweedfs:8333}|g\" -e \"s|__RECORDING_S3_BUCKET__|$${RECORDING_S3_BUCKET:-gestiaph-recordings}|g\" /etc/egress/egress.yaml.tmpl > /tmp/egress.yaml; export EGRESS_CONFIG_FILE=/tmp/egress.yaml; exec /entrypoint.sh"]
     environment:
-      EGRESS_CONFIG_FILE: /etc/egress/egress.yaml
-      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
-      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      EGRESS_CONFIG_FILE: /tmp/egress.yaml
+      # Per-service key pair (#453): the egress binary reads LIVEKIT_API_KEY/SECRET, but the values are its own pair,
+      # never the API pair.
+      LIVEKIT_API_KEY: ${LIVEKIT_EGRESS_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_EGRESS_API_SECRET:-}
       LIVEKIT_WS_URL: ws://livekit:7880
+      RECORDING_S3_ENDPOINT: ${RECORDING_S3_ENDPOINT:-}
+      RECORDING_S3_BUCKET: ${RECORDING_S3_BUCKET:-}
       AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
       AWS_SECRET_ACCESS_KEY: ${RECORDING_S3_SECRET_KEY:-}
       AWS_DEFAULT_REGION: us-east-1
     volumes:
-      - ./infra/livekit/egress.yaml:/etc/egress/egress.yaml:ro
+      - ./infra/livekit/egress.yaml.tmpl:/etc/egress/egress.yaml.tmpl:ro
     networks: [app]
 
   livekit:
     profiles: ["realtime"]
     # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
-    image: livekit/livekit-server:v1.14.0
+    image: livekit/livekit-server:v1.14.0@sha256:b0d5e14b41154c43a4b0128f58f82be2aa2ed1eaddbc4bb9aec2913b4fc23df2
     # livekit-server does not expand env vars in its config file (verified v1.14.0), and the webhook api_key must be the
     # key NAME of LIVEKIT_API_KEY, so the entrypoint renders the template from the environment and fails loudly if the
     # placeholder survives (#617). $$ escapes compose interpolation: the container shell expands the variable itself.
     # entrypoint (not command): the image ENTRYPOINT is /livekit-server itself, so command args would land after it.
-    entrypoint: ["sh", "-c", "set -eu; : \"$${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}\"; sed \"s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g\" /etc/livekit/livekit.yaml.tmpl > /tmp/livekit.yaml; if grep -q __LIVEKIT_API_KEY__ /tmp/livekit.yaml; then echo livekit-template-render-failed >&2; exit 1; fi; exec /livekit-server --config /tmp/livekit.yaml"]
+    # Per-service keys (#453): the entrypoint appends the API pair plus each service pair that is set
+    # (egress/ingress/sip) as the config file `keys:` map (the LIVEKIT_KEYS env parser accepts a single pair only,
+    # verified against v1.14.0), and refuses a half pair or a pair that reuses the API key name or secret.
+    entrypoint: ["sh", "-c", "set -eu; : \"$${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}\"; : \"$${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}\"; sed \"s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g\" /etc/livekit/livekit.yaml.tmpl > /tmp/livekit.yaml; if grep -q __LIVEKIT_API_KEY__ /tmp/livekit.yaml; then echo livekit-template-render-failed >&2; exit 1; fi; printf 'keys:\\n  %s: %s\\n' \"$${LIVEKIT_API_KEY}\" \"$${LIVEKIT_API_SECRET}\" >> /tmp/livekit.yaml; if [ -n \"$${LIVEKIT_EGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_EGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_EGRESS_API_KEY:?LIVEKIT_EGRESS_API_KEY and LIVEKIT_EGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_EGRESS_API_SECRET:?LIVEKIT_EGRESS_API_SECRET and LIVEKIT_EGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_EGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_EGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_EGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_EGRESS_API_KEY}\" \"$${LIVEKIT_EGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_INGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_INGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_INGRESS_API_KEY:?LIVEKIT_INGRESS_API_KEY and LIVEKIT_INGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_INGRESS_API_SECRET:?LIVEKIT_INGRESS_API_SECRET and LIVEKIT_INGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_INGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_INGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_INGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_INGRESS_API_KEY}\" \"$${LIVEKIT_INGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_SIP_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_SIP_API_SECRET:-}\" ]; then : \"$${LIVEKIT_SIP_API_KEY:?LIVEKIT_SIP_API_KEY and LIVEKIT_SIP_API_SECRET must be set together}\"; : \"$${LIVEKIT_SIP_API_SECRET:?LIVEKIT_SIP_API_SECRET and LIVEKIT_SIP_API_KEY must be set together}\"; if [ \"$${LIVEKIT_SIP_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_SIP_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_SIP_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_SIP_API_KEY}\" \"$${LIVEKIT_SIP_API_SECRET}\" >> /tmp/livekit.yaml; fi; exec /livekit-server --config /tmp/livekit.yaml"]
     environment:
-      # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
-      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_EGRESS_API_KEY: ${LIVEKIT_EGRESS_API_KEY:-}
+      LIVEKIT_EGRESS_API_SECRET: ${LIVEKIT_EGRESS_API_SECRET:-}
+      LIVEKIT_INGRESS_API_KEY: ${LIVEKIT_INGRESS_API_KEY:-}
+      LIVEKIT_INGRESS_API_SECRET: ${LIVEKIT_INGRESS_API_SECRET:-}
+      LIVEKIT_SIP_API_KEY: ${LIVEKIT_SIP_API_KEY:-}
+      LIVEKIT_SIP_API_SECRET: ${LIVEKIT_SIP_API_SECRET:-}
     volumes:
       - ./infra/livekit/livekit.yaml.tmpl:/etc/livekit/livekit.yaml.tmpl:ro
     ports:
@@ -270,7 +290,7 @@ services:
   edge-mediamtx:
     # Pinned to the latest release seen on GitHub (v1.21.3, 2026-10-27 snapshot). [VERIFICAR] before merge.
     profiles: ["edge"]
-    image: bluenviron/mediamtx:1.21.3
+    image: bluenviron/mediamtx:1.21.3@sha256:59e43552f3be43695b70c19424dc2a42fcec18075f88d91561a24ac5d70a586c
     volumes:
       - ./infra/edge/mediamtx.yml:/mediamtx.yml:ro
     ports:
@@ -281,7 +301,7 @@ services:
   edge-camera-sim:
     # Fake RTSP camera: test pattern with a sine tone, published to edge-mediamtx as path "fake". [VERIFICAR] tag.
     profiles: ["edge"]
-    image: jrottenberg/ffmpeg:6.1-ubuntu
+    image: jrottenberg/ffmpeg:6.1-ubuntu@sha256:1275eb6dbd392e5bf1711d8ce9af7f2a5d7e7b198cad632764682e450a9eeeb7
     entrypoint: ["ffmpeg"]
     command:
       - -re
@@ -313,7 +333,7 @@ services:
   edge-frigate:
     # Frigate NVR, pinned to the latest release seen on GitHub (v0.18.3, 2026-11-25 snapshot). [VERIFICAR] before merge.
     profiles: ["edge"]
-    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    image: ghcr.io/blakeblackshear/frigate:0.18.3@sha256:d1a3e0008557bb3f3314d442ecd4ba68e9b16ab7872d64612649f7a6e5156635
     shm_size: "256mb"
     volumes:
       - ./infra/edge/frigate.yml:/config/config.yml:ro
@@ -352,12 +372,12 @@ services:
 
   ingress:
     profiles: ["realtime"]
-    # RTMP/WHIP ingest for the LiveKit stack. Config comes from INGRESS_CONFIG_BODY (secrets interpolated from .env, never a file).
-    image: livekit/ingress:v1.6.0
+    # RTMP/WHIP ingest for the LiveKit stack. Config comes from INGRESS_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service ingress key pair (#453).
+    image: livekit/ingress:v1.6.0@sha256:8417446ede56ed378a83fc97bcdc335a328d62b5fb5b1061377f56741b3c276e
     environment:
       INGRESS_CONFIG_BODY: |
-        api_key: ${LIVEKIT_API_KEY:-}
-        api_secret: ${LIVEKIT_API_SECRET:-}
+        api_key: ${LIVEKIT_INGRESS_API_KEY:-}
+        api_secret: ${LIVEKIT_INGRESS_API_SECRET:-}
         ws_url: ws://livekit:7880
         redis:
           address: redis:6379
@@ -376,12 +396,12 @@ services:
 
   sip:
     profiles: ["realtime"]
-    # SIP trunking for the LiveKit stack. Config comes from SIP_CONFIG_BODY (secrets interpolated from .env, never a file).
-    image: livekit/sip:v1.28.0
+    # SIP trunking for the LiveKit stack. Config comes from SIP_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service SIP key pair (#453).
+    image: livekit/sip:v1.28.0@sha256:facaa93b14a344eaf5196a6fa09e2f78133c1081f83c2d368682d4fab3875ce8
     environment:
       SIP_CONFIG_BODY: |
-        api_key: ${LIVEKIT_API_KEY:-}
-        api_secret: ${LIVEKIT_API_SECRET:-}
+        api_key: ${LIVEKIT_SIP_API_KEY:-}
+        api_secret: ${LIVEKIT_SIP_API_SECRET:-}
         ws_url: ws://livekit:7880
         redis:
           address: redis:6379
@@ -412,9 +432,9 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${WEB_PORT:-8080}:80"
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null"]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -432,9 +452,9 @@ services:
         PUBLIC_ANALYTICS_URL: ${PUBLIC_ANALYTICS_URL:-}
         PUBLIC_ANALYTICS_WEBSITE_ID: ${PUBLIC_ANALYTICS_WEBSITE_ID:-}
     ports:
-      - "127.0.0.1:${SITE_PORT:-4321}:80"
+      - "127.0.0.1:${SITE_PORT:-4321}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null"]
       interval: 30s
       timeout: 3s
       retries: 3

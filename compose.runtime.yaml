@@ -41,7 +41,7 @@ services:
   # No host port is published: clients reach it on the agent-runtime network.
   nats:
     profiles: ["nats"]
-    image: nats:2.15.3
+    image: nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961
     command: ["-js", "--store_dir", "/data"]
     volumes:
       - nats-data:/data
