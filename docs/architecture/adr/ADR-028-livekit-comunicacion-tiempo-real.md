@@ -48,7 +48,7 @@ locale: pt-BR
 ## Addendum (2026-12-10): Redis, egress e armazenamento de gravações
 
 - **Redis** é o barramento compartilhado do stack: `livekit-server`, `egress`, `ingress` e SIP usam o mesmo `redis.address`. Imagem `redis:8` (`[VERIFICAR]` antes do merge).
-- **MinIO foi descartado.** O projeto upstream está descontinuado. Para dev local, a gravação usa **SeaweedFS** (Apache-2.0, ativo), com gateway S3 e criptografia em repouso (`-s3.encryptVolumeData`). Imagem `chrislusf/seaweedfs:4.57` (`[VERIFICAR]` a tag antes do merge).
+- **MinIO foi descartado.** O projeto upstream está descontinuado. Para dev local, a gravação usa **SeaweedFS** (Apache-2.0, ativo), com gateway S3 e criptografia em repouso (`-s3.encryptVolumeData`). Imagem `chrislusf/seaweedfs:4.58` (tag verificada em 2026-12-15: a última release e `latest` têm o mesmo digest).
 - **Egress** usa `livekit/egress:v1.14.1` (última estável vista no Docker Hub, snapshot de 2026-09; `[VERIFICAR]`). Exige Redis, ao menos 4 CPU e 4 GB de memória por instância.
 - Em produção, o provedor de armazenamento continua sendo decisão do ADR de infraestrutura (ver "No decidido").
 - Credenciais de S3 entram só pelo ambiente (`RECORDING_S3_ACCESS_KEY`, `RECORDING_S3_SECRET_KEY`), com placeholders no `.env.example`.

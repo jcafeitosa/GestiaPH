@@ -44,6 +44,7 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 | **PostgreSQL** | Dados transacionais | https://www.postgresql.org/docs/current/ | `postgres:alpine` |
 | **Redis** | Cache / filas | https://redis.io/docs/ | `redis:alpine` |
 | **Eclipse Mosquitto** | Broker MQTT (IoT) | https://mosquitto.org/documentation/ | `eclipse-mosquitto:latest` |
+| **SeaweedFS** | Armazenamento S3-compatível (documentos na CI, gravações LiveKit no perfil de desenvolvimento) | https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API · https://github.com/seaweedfs/seaweedfs/wiki | `chrislusf/seaweedfs:4.58` (pin por digest em `compose.yaml` e nas duas CIs de `ci.yml`). Verificado em 2026-12-15: última release `4.58` (`gh release view -R seaweedfs/seaweedfs`), tag `latest` com o mesmo digest, `weed version` na imagem = 4.58 |
 | **MQTT (protocolo)** | Contrato dispositivos | https://mqtt.org/mqtt-specification/ | OASIS MQTT 5 quando suportado |
 
 ## Hardware control de acceso (integración)
