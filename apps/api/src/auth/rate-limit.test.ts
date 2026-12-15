@@ -33,7 +33,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("auth rate limits (Postgres)", (
     return auth.handler(
       new Request(`${env.BETTER_AUTH_URL}/api/auth/sign-in/email`, {
         method: "POST",
-        headers: { "content-type": "application/json", origin, "x-forwarded-for": ip },
+        headers: { "content-type": "application/json", origin, "x-real-ip": ip },
         body: JSON.stringify({ email, password }),
       }),
     );
@@ -42,6 +42,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("auth rate limits (Postgres)", (
   test("the sign-in rule is stricter than the global rule", () => {
     expect(AUTH_RATE_LIMIT_RULES["/sign-in/email"].max).toBeLessThan(100);
     expect(AUTH_RATE_LIMIT_RULES["/request-password-reset"].max).toBeLessThanOrEqual(AUTH_RATE_LIMIT_RULES["/sign-in/email"].max);
+  });
+
+  test("the mail-sending and token-consuming surfaces have rules no looser than sign-in", () => {
+    expect(AUTH_RATE_LIMIT_RULES["/send-verification-email"].max).toBeLessThanOrEqual(AUTH_RATE_LIMIT_RULES["/sign-in/email"].max);
+    expect(AUTH_RATE_LIMIT_RULES["/reset-password"].max).toBeLessThanOrEqual(AUTH_RATE_LIMIT_RULES["/sign-in/email"].max);
   });
 
   test("repeated wrong passwords from one address are throttled with 429", async () => {
