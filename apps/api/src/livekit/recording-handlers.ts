@@ -9,7 +9,7 @@ import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
 import { buildRecordingS3Upload, loadRecordingS3Config } from "./recording-storage.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
-import { decideRecordingStart } from "./recording-policy.ts";
+import { RECORDING_STARTERS, decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
 import { copropertyCountryCode } from "../tenant/country.ts";
 import { env as runtimeEnv } from "../env.ts";
@@ -100,6 +100,10 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
   }
   const check = checkRecordingRoom((body as { room?: unknown } | null)?.room, ctxOrErr.copropertyId);
   if (!check.ok) return Response.json({ error: check.error, message: check.message }, { status: 422 });
+  // Starter role first: it needs no LiveKit or storage, so a non-starter never reaches their configuration checks.
+  if (!ctxOrErr.roles.some((r) => RECORDING_STARTERS.includes(r))) {
+    return Response.json({ error: "role_not_allowed", message: RECORDING_DENIED_MESSAGES.role_not_allowed }, { status: 403 });
+  }
   const room = (body as { room: string }).room;
 
   const config = loadLiveKitConfig();

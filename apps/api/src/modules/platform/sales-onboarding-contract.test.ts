@@ -175,7 +175,8 @@ describe.skipIf(!enabled)("platform sales and onboarding contracts (Postgres)", 
     const res = await call(`/v1/platform/onboarding/runs/${runId}`, supportId);
     expect(res.status).toBe(200);
     const parsed = onboardingRunDetailSchema.parse(await res.json());
-    expect(parsed.steps).toHaveLength(5);
+    // STEP_CODES (onboarding.ts:29) has nine steps. migration_completed is listed and never done.
+    expect(parsed.steps).toHaveLength(9);
   });
 
   test("POST /v1/platform/onboarding/runs/:id/ready: incomplete steps and checklist are a 422", async () => {
