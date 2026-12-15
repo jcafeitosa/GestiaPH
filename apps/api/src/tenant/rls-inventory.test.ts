@@ -134,6 +134,8 @@ const TRUE_POLICY_ALLOW: { [key: string]: string } = {
 
   jurisdiction_rule:
     "global reference data (jurisdiction rules), no coproperty_id and no tenant rows. gestiaph_app has SELECT only (grant in 0003), and the policy jurisdiction_rule_app_read (0015) is USING (true). No write grant.",
+  retention_policy:
+    "global reference data (0152, #314), no coproperty_id and no tenant rows: one retention policy row per (country_code, category) that every tenant reads. gestiaph_app has SELECT only (grant in 0152), and the policy retention_policy_app_read is USING (true) TO gestiaph_app. No write grant.",
   // Auth-domain tables (migration 0116): RLS policies TO gestiaph_auth only, USING (true) / WITH CHECK (true).
   // Isolation comes from the role (only gestiaph_auth holds grants here, column-level) plus the foreign keys,
   // not from a tenant predicate; gestiaph_api and gestiaph_app get 42501 (see identity-e2e.test.ts).
@@ -548,6 +550,8 @@ const NO_FORCE_EXCEPTIONS: Record<string, string> = {
   verification: "auth domain (0015/0116): policies TO gestiaph_auth only; DELETE kept for consumed tokens.",
   jurisdiction_rule:
     "global reference data (0015): owner writes seed rows directly; gestiaph_app has SELECT only and USING (true) is allow-listed above.",
+  retention_policy:
+    "global reference data (0152, #314): identical model to jurisdiction_rule — owner writes seed/ops policy rows directly (the API reads them inside tenant transactions, including the purge executor), gestiaph_app has SELECT only and USING (true) is allow-listed above.",
   jwks: "Better Auth JWKS cache (0122): RLS on with no policy and no grant to gestiaph_app, the 0015 auth model.",
 };
 
