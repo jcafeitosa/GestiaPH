@@ -1,7 +1,7 @@
 ---
-journal_head: 0149
-proximo_slot: 0150
-atualizado_em: 2026-12-14
+journal_head: 0154
+proximo_slot: 0155
+atualizado_em: 2026-12-15
 status: accepted
 owner: Banco de dados C
 ---
@@ -65,6 +65,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0147 | este PR (#401) | RF-129 ledger M8 append-only: guards `billing_charge_guard`/`payment_settlement_guard` (identidade econômica imutável, DELETE recusado, transições de status legítimas) + grants de UPDATE por coluna a `gestiaph_app`; `payment_allocation` já era append-only desde a 0135 | **no turno** (nenhuma policy nova — regra C preservada, RLS intacta; triggers/grants hand-written fora do drizzle-kit; snapshot 0147 = cópia do 0146 com `prevId` encadeado) | renumera no turno se outra migration mergear antes |
 | 0148 | este PR (#386, #387, #389) | RF-114/115/117: `app_enter_tenant_scope` recusa conta de cliente `suspended`/`closing`/`closed` (kind `coproperty` ou `management_company`); helpers SECURITY DEFINER `app_platform_account_status` (status para as leituras de sessão do ending) e `app_expire_pending_invitations` (offboarding do closing) | **no turno** (renumerado de 0147 após o #899 mergear com a main em 0147; regra C: 2 policies novas TO `gestiaph_app` — `platform_client_account_scope_status_read` e `membership_invitation_offboarding_update`, esta declarada em `schema.ts`; funções SECURITY DEFINER do owner com `search_path` fixado, `EXECUTE` só a `gestiaph_app`, precedente 0137; snapshot 0148 = cópia do 0147 da main com `prevId` encadeado e a policy nova, funções fora do `schema.ts`) | renumera no turno se outra migration mergear antes |
 | 0149 | este PR (#407, #408, #409) | RF-135/136/137 M62: run ganha estados terminais `failed`/`cancelled` e step `cancelled`; novos step codes `payments_configured`, `fiscal_configured`, `users_invited`, `migration_completed`; `platform_tenant_counts` vira superset counts-only (`fiscal_ranges`, `active_users`) | **no turno** (nenhuma policy nova — conferência regra C: só CHECKs alargados e função SECURITY DEFINER do owner com `search_path` fixado (`pg_catalog, public, pg_temp`, hardening 0144), `EXECUTE` só a `gestiaph_app` com `REVOKE` de PUBLIC; snapshot 0149 = cópia do 0148 com `prevId` encadeado, tabelas `platform_onboarding_*` fora do `schema.ts`) | sem bloqueio; Wompi/DIAN por credencial/configuração em runtime, M31 sem ferramenta (gate G-MIGRATION-ADMIN) |
+| 0154 | este PR (#398, #404) | M60 metering (RF-132/#404): `saas_plan`, `saas_subscription`, `saas_usage_counter` (planos, assinatura, contadores de uso com limite por período) + M13 motor de retenção (RF-126/#398): `saas_retention_rule` (tipo + rateBps + sourceRef, sem tarifa fixa) e `saas_retention_applied` (audit de cada retenção aplicada). Todas as 5 tabelas com `coproperty_id`, RLS ENABLE+FORCE e policy `TO gestiaph_app` (regra C #634). | **no turno** (regra C: 5 policies TO `gestiaph_app`, RLS ENABLE+FORCE, grants mínimos SELECT/INSERT/UPDATE, snapshot 0154 = 0149 com `prevId` encadeado + as 5 tabelas; renumerado de 0150 porque 0150–0153 pertencem a outros PRs) | renumera no turno se outra migration mergear antes |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Higiene de journal (RF-165, #437): as lacunas de `idx` 0023, 0024, 0036, 0045, 0046, 0048 e

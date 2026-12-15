@@ -820,6 +820,13 @@
       "when": 1798009110000,
       "tag": "0149_rf135_136_137_onboarding_terminal_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1798009210000,
+      "tag": "0154_saas_metering_retencao",
+      "breakpoints": true
     }
   ]
 }
