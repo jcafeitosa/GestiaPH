@@ -57,8 +57,8 @@ Tipos: **D** dado, **E** evento, **A** API, **G** gate. Cada linha = uma depend�
 | 25 | M51 → M45 | D | Destino de fundo (RN-8); sem destino, lançamento rejeitado | M51:92; M45:38–39 |
 | 26 | M51 → M32 | E | `lease_revenue.posted.v1` alimenta prestação de contas | M51:250; M32:216–221 |
 | 27 | M51 → M20 | D | Fachadas e medios indoor pertencem a M20 | M51:16; M51:355 (D-9) |
-| 28 | M52 → M11 | E/A | `staff.assignment_changed.v1` para reatribuição; tarefas reais em `GET/PATCH /v1/workforce/tasks` | M52:305; `apps/api/src/app.ts:162–165`; M11:158–163 |
-| 29 | M52 → M3 | E | `staff.assignment_changed.v1` para portería | M52:305; M3:175 |
+| 28 | M52 → M11 | E/A | `staff.assignment.changed.v1` para reatribuição; tarefas reais em `GET/PATCH /v1/workforce/tasks` | M52:305; `apps/api/src/app.ts:162–165`; M11:158–163 |
+| 29 | M52 → M3 | E | `staff.assignment.changed.v1` para portería | M52:305; M3:175 |
 | 30 | M52 → M14 | E | `coverage.gap_detected.v1`, `performance_review.closed.v1` | M52:307,309 |
 | 31 | M52 → M6 | E | `staff.competency_expiring.v1` e `coverage.gap_detected.v1` para avisos | M52:306–307; M6:128 |
 | 32 | M52 → M39 | E | `shift_plan.published.v1` alimenta M39; agente com `coverage_mode = continuous` não é marcado | M52:308; M52:278 (RN-17); M39 sem tabela de eventos `[INFERÊNCIA]` |
@@ -150,7 +150,7 @@ Iniciador: **Hu** (administrador) aprova o contrato; **Ag** gera as cobranças m
 Iniciador: **sistema** (M52 detecta a lacuna); **Ag** cobre; **Hu** decide o que é físico.
 
 1. Detecção: `coverage_requirements` (M52:278) versus `shift_plans` publicados (M52:279). Lacuna gera `coverage.gap_detected.v1` (M52:307) → M6, M14.
-2. **Ag** `agente-personal` busca cobertura interna com competência (`staff_competencies`, M52:286) dentro da mesma equipe. Reatribuição com `staff.assignment_changed.v1` (M52:305). Reatribuição cross-team exige `ApprovalRequest` (M52 T-15).
+2. **Ag** `agente-personal` busca cobertura interna com competência (`staff_competencies`, M52:286) dentro da mesma equipe. Reatribuição com `staff.assignment.changed.v1` (M52:305). Reatribuição cross-team exige `ApprovalRequest` (M52 T-15).
 3. **Ag** cobre as funções **digitais** do posto dentro do mandato: registro de visitas e acesso (M3, M12 `access.unlock.requested` em M12:178–181), monitoramento de alarmes (M21, M21:223), planilha de rondas. Ag escala ao humano por handoff com contexto quando a função exige presença física.
 4. **HO:** qualquer ação física (intervenção, ronda física, revisão de alarme no local) e contratação de vigilante de terceiro (D-A12; CFO em ADR-019 §3; M52 §11.1).
 5. **Ag** não altera `role_code` nem `valid_to` (M52 T-14, M52:426). Ativação de vínculo e assinatura de contrato de trabalho seguem o pré-cadastro (M52:202); a assinatura é HUMAN_ONLY (ADR-019 §3).
@@ -181,7 +181,7 @@ Formato: `<contexto>.<agregado>.<fato>.v<n>` (ADR-020:20). Subject = `type` (ADR
 | `lease_agreement.terminated.v1` | M51 | M8, M6, M34 | M51:248 |
 | `lease_period.charge_requested.v1` | M51 | M8, M9 | M51:249 |
 | `lease_revenue.posted.v1` | M51 | M13, M35, M32, M14 | M51:250 |
-| `staff.assignment_changed.v1` | M52 | M3, M11, M14 | M52:305 |
+| `staff.assignment.changed.v1` | M52 | M3, M11, M14 | M52:305 |
 | `staff.competency_expiring.v1` | M52 | M6 | M52:306 |
 | `coverage.gap_detected.v1` | M52 | M6, M14 | M52:307 |
 | `shift_plan.published.v1` | M52 | M39 | M52:308 |

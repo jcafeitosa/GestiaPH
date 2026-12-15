@@ -87,10 +87,12 @@ if ! nc -w 2 -z 127.0.0.1 "$MQTT_PORT" >/dev/null 2>&1; then
 fi
 rm -rf "$MQTT_CONFIG"
 
-(cd apps/api && DATABASE_URL="$DATABASE_URL" bun run db:migrate \
+(cd apps/api && MIGRATE_DATABASE_URL="$DATABASE_URL" bun run db:migrate \
   && DATABASE_URL="$DATABASE_URL" TEST_DATABASE_URL="$DATABASE_URL" MQTT_TEST_HOST=127.0.0.1 MQTT_TEST_PORT="$MQTT_PORT" bun test)
 
 step "Docker build"
-POSTGRES_PASSWORD="$PG_PASSWORD" BETTER_AUTH_SECRET=ci-build-only-not-a-secret WOMPI_ENV=sandbox docker compose build
+# Build-only interpolation values (#669): generated per run, never a literal in the script and never used at runtime.
+build_secret="$(openssl rand -hex 32)"
+POSTGRES_PASSWORD="$PG_PASSWORD" BETTER_AUTH_SECRET="$build_secret" WOMPI_ENV=sandbox docker compose build
 
 printf '\nci:local OK\n'

@@ -6,7 +6,6 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import {
   clientResponseSchema,
   clientsListResponseSchema,
@@ -32,6 +31,7 @@ import {
   startSupportSessionBodySchema,
   startSupportSessionResponseSchema,
 } from "@gestiaph/contracts/platform-ops";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);

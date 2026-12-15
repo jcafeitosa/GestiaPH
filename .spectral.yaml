@@ -23,11 +23,11 @@ rules:
       function: truthy
   operation-x-access-values:
     description: x-access must be one of the RouteAccess values (apps/api/src/openapi/types.ts).
-    message: "{{path}}: x-access must be one of tenant, platform, session, public, secret, delegated"
+    message: "{{path}}: x-access must be one of tenant, platform, session, public, secret, delegated, agent"
     severity: error
     given: "$.paths[*][get,put,post,delete,options,head,patch,trace]"
     then:
       field: x-access
       function: enumeration
       functionOptions:
-        values: [tenant, platform, session, public, secret, delegated]
+        values: [tenant, platform, session, public, secret, delegated, agent]

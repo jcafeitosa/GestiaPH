@@ -1,7 +1,17 @@
+---
+modulo: M38
+estado: planejado
+completude: 5
+dono: SEG
+prioridade: P2
+---
+
 # M38 Google Workspace L1/L2: especificação técnica
 
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Spec + stub de erro 'não conectado'; zero OAuth/Gmail/Drive. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
 Status de evidência: `spec-only`. Sem código de OAuth, Gmail, Calendar ou Drive.
-Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-1, D-2, D-4 (L1), D-5, D-6, D-8 e D-9 a D-14 pendentes).
+Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-1, D-2, D-4 (L1), D-5, D-6, D-8 e D-9 a D-12 e D-14 pendentes; D-13 resolvida na reconciliação RF-124).
 Jurisdição aplicável: `CO`. Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
@@ -40,7 +50,7 @@ Receitas M49–M51: não aplica, exceto o caso de contrato indicado acima.
 
 Liberação: nenhuma linha de código de Google antes de G-GOOGLE-WORKSPACE e G-LEGAL-MSA. Desenvolvimento com fixture de Google (sem conta real) pode começar após D-1 e D-2.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | P-ADM (L1) | Admin conjunto (L2) | Consejo (`consejo`) | Residente | Agente (M52 `employment = agent`) |
 | --- | --- | --- | --- | --- | --- |
@@ -54,6 +64,18 @@ Liberação: nenhuma linha de código de Google antes de G-GOOGLE-WORKSPACE e G-
 
 RBAC real: nenhum role de Google em `apps/api/src/auth/roles.ts:6-19`. A matriz acima é planejada. A aplicação é no servidor, pelos scopes OAuth e pelas regras da API, nunca só no front (ADR-006, decisão 5).
 
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Administradora (L1) | Gmail/Calendar/Drive da carteira | conectar OAuth L1, matriz CRUD do âmbito | token L1 nunca misturado com L2 | âmbito L1 | conectar/desconectar L1 | assinatura Google própria; GestiaPH via M60 | via SAC/contrato |
+| Admin do conjunto (L2) | documentos oficiais do conjunto | conectar OAuth L2, salvar documento oficial | sem domain-wide delegation p/ L2 | âmbito L2 | conectar/desconectar L2 | cota (D20) | via consejo |
+| Consejo | ler documento oficial | leitura de documentos oficiais | — | leitura | — | — | apontar documento divergente |
+| Residente | documento publicado acessível | ver o publicado no app (M16), não o Drive | — | publicado | — | cota (D20) | SAC/PQRS |
+| Contador (P-CON) | documento oficial p/ fechar contas | leitura | sigilo | leitura autorizada | — | honorário fora do app (D20) | via consejo |
+| Google (terceiro) | operar Workspace | termos próprios | DPA e habeas data | dado do âmbito conectado | — | — | via titular da conta |
+| Plataforma (GestiaPH) | integração sem custodiar correio | deep link, sem operar correio | binário canônico não é o Drive por padrão; plantilla por tenant | metadado de conexão | — | custo da operação | — |
+
 ## 4. Histórias e regras de negócio
 
 US-1: Como administradora (P-ADM), quero conectar a conta L1 e operar a matriz de comunicação em modo C, para responder em nome da administradora com trilha.
@@ -66,7 +88,7 @@ RN-2: A titularidade da conta principal é do conjunto. GestiaPH não é titular
 RN-3: Escopo padrão de Drive é `drive.file` (arquivos criados ou abertos pelo app). Escopo amplo só com aprovação T3 (RN-9). Fonte: ADR-018; `critico-consolidado.md:262`.
 RN-4: A matriz CRUD é intenção; o efeito real é o scope OAuth concedido. Escrita sem CRUD correspondente é recusada no servidor com 403 `google_scope_denied`. Fonte: ADR-006 decisão 5.
 RN-5: Modo padrão por tenant: C para administradora com vários conjuntos; A para autogestionado; B para administradora sem conjunto próprio; D para uso só documental. Fonte: `docs/product/modulo-google-workspace-conjunto.md`.
-RN-6: Documento oficial só é salvo com `drive_file_id` válido; o binário fica no Drive, os metadados em PostgreSQL. Fonte: ADR-006 decisão 6.
+RN-6: **Fonte canônica do arquivo oficial (RF-124, reconciliação 2026-12-14):** o binário canônico de documento nascido ou assinado na plataforma é o `storage_ref` do M16 (storage da GestiaPH, sha256, RN-5 do M16) — o Drive do conjunto é espelho/vínculo (`drive_file_id`), nunca fonte primária por padrão (D-13). Documento que só existe no Drive do conjunto (ponte M38/ADR-018) tem a fonte primária no Drive, e o M16 guarda só metadados + `drive_file_id` (RN-6 do M16). A titularidade do conteúdo é sempre do conjunto (ADR-018); a custódia operacional é da GestiaPH como encarregada, exportável na troca de administradora (M31). O texto anterior desta regra (binário no Drive, ADR-006 decisão 6) está **superado** por esta reconciliação.
 RN-7: Desconectar um âmbito remove tokens desse âmbito e revoga o refresh token no Google. Não afeta o outro âmbito. [INFERÊNCIA] revogação remota a validar com CTO.
 RN-8: Indexação de Gmail só com base legal, DPA Google e aviso ao residente aprovados. Enquanto isso, nenhuma indexação. [PENDENTE-ASESOR] (Ley 1581/2012). Fonte: R38 (`critico-consolidado.md:176`); G-GOOGLE-WORKSPACE.
 RN-9: Provisionamento T3, add-on pago e revisão OAuth são HUMAN_ONLY (ADR-019 §3; G-GOOGLE-WORKSPACE, G-LEGAL-MSA). Agente não conecta nem altera conexão. Fonte: `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md` §3.
@@ -93,7 +115,7 @@ Sem tabela no repo (`apps/api/src/db/schema.ts`). Modelo planejado, não impleme
 | | `scope_granted` | text[] | não | não | scope efetivo do Google |
 | | `country_code` | char(2) | não | não | |
 | `official_documents` | `id` | uuid | não | não | PK |
-| | `drive_file_id` | text | não | não | obrigatório (RN-6) |
+| | `drive_file_id` | text | não | não | obrigatório **nesta tabela-ponte** (RN-6): espelho/vínculo; a fonte canônica de documento da plataforma é o `storage_ref` do M16 |
 | | `coproperty_id` ou `management_company_id` | uuid | sim | não | chave de tenant (uma das duas) |
 | | `document_type` | text | não | não | ex.: acta, circular, contrato (M46, M51) |
 | | `country_code` | char(2) | não | não | |
@@ -193,7 +215,7 @@ D-n:
 | D-10 | iframe do Gmail fora do sistema | seção 1 e 14 | `pendente CEO` + CPO |
 | D-11 | Export de correio e IMAP massivo fora do sistema | seção 1 e 14 | `pendente CEO` + Legal |
 | D-12 | Google Vault fora do sistema | seção 1 e 14 | `pendente CEO` + Legal |
-| D-13 | Binário canônico no Drive por padrão fora do sistema | seção 1 e 14 | `pendente CTO` + CEO |
+| D-13 | Binário canônico **não** é o Drive por padrão: fonte canônica é o `storage_ref` do M16 para documento da plataforma; o Drive do conjunto é espelho/vínculo (`drive_file_id`) — ver RN-6. **Decisão registrada neste doc perdedor:** o texto anterior da RN-6 (ADR-006 decisão 6: binário no Drive) perde para o M16 D-1, alinhado à titularidade do ADR-018. | seção 1 e 14; [M16](M16-documentos-contratos.md) D-1/RN-6; ADR-018 | `aceita` (reconciliação RF-124, 2026-12-14) |
 | D-14 | Operação de correio, dentro do GestiaPH ou de terceiros: só deep link | seção 1 e 14 | `pendente CEO` + CPO |
 | D-15 | Agente conectando ou alterando conexão Google | RN-9; ADR-019 §3 | `aceita` |
 
@@ -225,7 +247,7 @@ Objeções do Crítico:
 - Export de correio e IMAP massivo (D-11; `pendente CEO`).
 - Operação de correio, de terceiros ou dentro do GestiaPH (D-14; `pendente CEO`).
 - Google Vault (D-12; `pendente CEO`).
-- Binário canônico no Drive por padrão (D-13; `pendente CEO`).
+- Binário canônico no Drive por padrão (D-13; `aceita` na reconciliação RF-124 — fonte canônica é o `storage_ref` do M16, ver RN-6).
 - Indexação de Gmail sem RN-8 (D-6; `pendente asesor`).
 - Agente conectando conta (D-15; `aceita`, ADR-019 §3).
 

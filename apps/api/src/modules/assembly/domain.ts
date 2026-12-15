@@ -180,6 +180,16 @@ export function assertNoPriorVote(votedPersonIds: ReadonlySet<string>, personId:
   }
 }
 
+/**
+ * RF-123 / M10 D-3: voto por unidade. Dois copropietarios da mesma unidade não votam duas vezes
+ * no mesmo item; a unidade já votada recusa o segundo voto (qualquer pessoa).
+ */
+export function assertNoPriorVoteByUnit(votedUnitIds: ReadonlySet<string>, unitId: string): void {
+  if (votedUnitIds.has(unitId)) {
+    throw new DomainError("vote_already_recorded", "Esta unidade já votou neste item");
+  }
+}
+
 export type Tally = { favor: bigint; against: bigint; abstain: bigint; blank: bigint };
 
 /** Soma os votos ponderados por coeficiente (micro-unidades). */

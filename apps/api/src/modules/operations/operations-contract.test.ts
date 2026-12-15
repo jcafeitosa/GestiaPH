@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_MANAGEMENT_COMPANY_ID,
@@ -17,10 +16,17 @@ import {
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 import { buildRoomName } from "../../livekit/rooms.ts";
-import { resetApprovalFixtures } from "../governance/store.ts";
-import { resetOperationsFixtures } from "./store.ts";
+import { resetApprovalFixtures } from "../governance/fixture-store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 import { pqrsCreateBodySchema, pqrsDetailSchema, pqrsStatusBodySchema, sacTicketsListSchema, visitorsListSchema, parcelsPendingListSchema } from "@gestiaph/contracts/operations";
-import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
+import {
+  reservationBlackoutCreateBodySchema,
+  reservationBlackoutCreateResponseSchema,
+  reservationBlackoutRemoveResponseSchema,
+  reservationBlackoutsListSchema,
+  reservationCreateBodySchema,
+  reservationCreateResponseSchema,
+} from "@gestiaph/contracts/reservations";
 import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
 import {
   securityAlertBodySchema,
@@ -29,7 +35,7 @@ import {
   securityIncidentCreateResponseSchema,
 } from "@gestiaph/contracts/security";
 import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
-import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
+import { monthCloseSchema } from "@gestiaph/contracts/finance";
 import {
   callTokenBodySchema,
   callTokenSchema,
@@ -38,13 +44,23 @@ import {
   recordingStartSchema,
   walkieChannelsSchema,
 } from "@gestiaph/contracts/calls";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
 const A = DEV_COPROPERTY_A;
 const LK_KEY = "APIlkcontract";
 const LK_SECRET = "lk-contract-test-secret-0123456789abcdef";
-const ENV_KEYS = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"] as const;
+// Recording storage is required by the start route (503 without it). The fake server never receives an S3 request.
+const ENV_KEYS = [
+  "LIVEKIT_URL",
+  "LIVEKIT_API_KEY",
+  "LIVEKIT_API_SECRET",
+  "RECORDING_S3_ENDPOINT",
+  "RECORDING_S3_BUCKET",
+  "RECORDING_S3_ACCESS_KEY",
+  "RECORDING_S3_SECRET_KEY",
+] as const;
 
 describe.skipIf(!enabled)("operations, calls and security routes: response and body contracts", () => {
   const app = createApp();
@@ -91,6 +107,10 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     process.env.LIVEKIT_URL = `ws://127.0.0.1:${fake.port}`;
     process.env.LIVEKIT_API_KEY = LK_KEY;
     process.env.LIVEKIT_API_SECRET = LK_SECRET;
+    process.env.RECORDING_S3_ENDPOINT = "http://127.0.0.1:9";
+    process.env.RECORDING_S3_BUCKET = "gestiaph-recordings-test";
+    process.env.RECORDING_S3_ACCESS_KEY = "test-access";
+    process.env.RECORDING_S3_SECRET_KEY = "test-secret";
 
     const now = new Date();
     await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
@@ -160,12 +180,17 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
   });
 
   test("POST /v1/reservations: a booking matches the contract (201); guest_count 0 is 400", async () => {
+    // Relative to load time, inside the RN-9 window (24 h to 90 days ahead), on a seeded unit.
+    const start = new Date(Date.now() + 10 * 86_400_000);
+    start.setUTCHours(10, 0, 0, 0);
     const body = {
       area_id: "area-bbq",
-      unit_id: "1204",
-      starts_at: "2027-03-10T10:00:00.000Z",
-      ends_at: "2027-03-10T12:00:00.000Z",
+      unit_id: SEED_UNITS["2001"],
+      starts_at: start.toISOString(),
+      ends_at: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
       guest_count: 2,
+      // Admin ALPHA holds no unit, so this is an on-behalf booking and RN-6 requires the motivo.
+      motivo: "Reserva de prueba del contrato",
     };
     expect(reservationCreateBodySchema.parse(body)).toBeDefined();
     const res = await call("POST", "/v1/reservations", { ...asAdmin, body });
@@ -175,12 +200,46 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     expect(bad.status).toBe(400);
   });
 
+  test("POST/GET/DELETE /v1/common-areas/:id/blackouts match their contracts; an overlap is 409", async () => {
+    const start = new Date(Date.now() + 30 * 86_400_000);
+    start.setUTCHours(9, 0, 0, 0);
+    const body = {
+      starts_at: start.toISOString(),
+      ends_at: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
+      reason: "Mantenimiento de contrato",
+    };
+    expect(reservationBlackoutCreateBodySchema.parse(body)).toBeDefined();
+
+    const created = await call("POST", "/v1/common-areas/area-bbq/blackouts", { ...asAdmin, body });
+    expect(created.status).toBe(201);
+    const blackout = reservationBlackoutCreateResponseSchema.parse(await created.json()).blackout;
+
+    const listed = await call("GET", "/v1/common-areas/area-bbq/blackouts", asAdmin);
+    expect(listed.status).toBe(200);
+    expect(reservationBlackoutsListSchema.parse(await listed.json()).items.map((b) => b.id)).toContain(blackout.id);
+
+    const overlap = await call("POST", "/v1/common-areas/area-bbq/blackouts", {
+      ...asAdmin,
+      body: {
+        ...body,
+        starts_at: new Date(start.getTime() + 3_600_000).toISOString(),
+        ends_at: new Date(start.getTime() + 3 * 3_600_000).toISOString(),
+      },
+    });
+    expect(overlap.status).toBe(409);
+
+    const removed = await call("DELETE", `/v1/common-areas/area-bbq/blackouts/${blackout.id}`, asAdmin);
+    expect(removed.status).toBe(200);
+    expect(reservationBlackoutRemoveResponseSchema.parse(await removed.json()).removed).toBe(true);
+  });
+
   test("PATCH /v1/workforce/tasks/:id: an update matches the contract (200); an unknown status is 400", async () => {
-    const body = { status: "done" } as const;
+    // task-002 is seeded as todo; todo -> done is not a legal transition (RN-3), so the 200 path moves it to in_progress.
+    const body = { status: "in_progress" } as const;
     expect(workTaskPatchBodySchema.parse(body)).toBeDefined();
     const res = await call("PATCH", "/v1/workforce/tasks/task-002", { ...asAdmin, body });
     expect(res.status).toBe(200);
-    expect(workTaskResponseSchema.parse(await res.json()).task.status).toBe("done");
+    expect(workTaskResponseSchema.parse(await res.json()).task.status).toBe("in_progress");
     const bad = await call("PATCH", "/v1/workforce/tasks/task-002", { ...asAdmin, body: { status: "archived" } });
     expect(bad.status).toBe(400);
   });
@@ -214,10 +273,13 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     expect(denied.status).toBe(403);
   });
 
-  test("GET /v1/finance/month-close: the documented 501 not_implemented body matches the contract", async () => {
+  test("GET /v1/finance/month-close: the real checklist matches the contract (200, #402)", async () => {
     const res = await call("GET", "/v1/finance/month-close?period=2026-11", asAdmin);
-    expect(res.status).toBe(501);
-    expect(monthCloseNotImplementedSchema.parse(await res.json()).error).toBe("not_implemented");
+    expect(res.status).toBe(200);
+    const body = monthCloseSchema.parse(await res.json());
+    expect(body.period).toBe("2026-11");
+    expect(body.bank_reconciled).toBe(false);
+    expect(body.ledger_closed).toBe(false);
   });
 
   test("GET /v1/calls/walkie/channels: the default channels match the contract (200)", async () => {
@@ -231,6 +293,9 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
   test("POST /v1/calls/token: a walkie token matches the contract (200); an unknown kind is 422", async () => {
     const body = { kind: "walkie", resourceId: channelId };
     expect(callTokenBodySchema.parse(body)).toBeDefined();
+    // Walkie tokens need a membership row for staff (slice 10): the admin adds Delta to the channel first.
+    const member = await call("POST", `/v1/calls/walkie/channels/${channelId}/members`, { ...asAdmin, body: { userId: DEV_USER_DELTA } });
+    expect([200, 201]).toContain(member.status);
     const res = await call("POST", "/v1/calls/token", { ...asDelta, body });
     expect(res.status).toBe(200);
     const token = callTokenSchema.parse(await res.json());

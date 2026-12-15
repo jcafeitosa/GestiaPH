@@ -1,4 +1,14 @@
+---
+modulo: M58
+estado: planejado
+completude: 3
+dono: DB
+prioridade: P3
+---
+
 # M58 Score de morosidad explicable: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 3% · P3 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; exige histórico de cartera e parecer habeas data. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only`.
@@ -157,3 +167,27 @@ Decisões:
 | M58-4 | Estado sin_historial e API (T-1) | E5 | G-TENANT |
 | M58-5 | Teste de viés e contrato de não-restrição (T-2) | E5 | G-OBS-DASHBOARD |
 | M58-6 | Revisão pelo residente (T-6) | E5 | asesor |
+
+## Matriz de partes, aceite e testes (frente C, 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente avaliado | não ser punido por algoritmo | revisão do score (habeas data), `sin_historial` sem histórico mínimo, nenhum bloqueio só pelo score | pagar/acordar | próprio estado via revisão | solicitar revisão | cuota (D20) | SAC (D21)/habeas data |
+| Admin PH | priorizar tempo de cobro | score explicável por unidade | usar só como priorização; nunca restrição automática | score e fatores | ordem de contato (dentro de M54) | custo da operação | apontar fator errado |
+| Administradora | visão da carteira sob mandato | agregado da própria cartera | não levar score fora do mandato nem a outro tenant | própria cartera | — | — | apontar divergência |
+| Asesor | defender o score ante reclamo | ver fatores/pesos/versão; alterar pesos com registro | parecer habeas data antes de GA | fatores e versões | pesos | — (honorário via condomínio) | — |
+| Consejo | cartera saudável sem estigma | agregado sem ranking público | não expor unidades | agregado | política com asesor | — | assembleia |
+| Plataforma (GestiaPH) | priorização auditável | — | versão/fatores/pesos imutáveis por cálculo; teste de viés; sem score único do residente | métricas anonimizadas | modelo | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M58-1 admin vê que unidades atender primeiro, com explicação. **Aceite:** score é só priorização (nenhum cobro/bloqueio/restrição automático depende dele); recálculo preserva o anterior; residente pode pedir revisão registrada.
+
+- T-M58-1 menos de 6 meses retorna `sin_historial`, não 0 (= T-1 da §10).
+- T-M58-2 bloqueio de acesso não lê o score, teste de contrato (= T-2).
+- T-M58-3 recálculo cria linha nova e preserva a anterior (= T-3).
+- T-M58-4 cross-tenant: administradora de A não vê unidade de B (= T-4).
+- T-M58-5 soma dos pesos reconstrói o score (= T-5).
+- T-M58-6 revisão pelo residente gera registro (= T-6); seed es-CO: score demo com fatores fictícios, sem dado real.

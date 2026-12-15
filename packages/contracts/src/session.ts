@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { INVITABLE_ROLES } from "./tenant.ts";
+import { ACCOUNT_STATUSES } from "./platform-ops.ts";
 
 // Session, memberships and invitations. Shapes mirror apps/api/src/tenant/{routes,invitations}.ts and app.ts (GET /v1/me).
 
@@ -10,6 +11,7 @@ export const COPROPERTY_ROLE_IDS = [
   "platform_finance",
   "platform_compliance",
   "platform_sales",
+  "support_break_glass",
   "director",
   "admin_ph",
   "accountant",
@@ -31,6 +33,7 @@ export const PLATFORM_ROLE_IDS = [
   "platform_finance",
   "platform_compliance",
   "platform_sales",
+  "support_break_glass",
 ] as const;
 
 /** GET /v1/me: the Better Auth user (app.ts). */
@@ -43,6 +46,19 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>;
 
 /**
+ * Status of the coproperty_management link between the membership's management company and coproperty.
+ * UNLINKED: the membership exists but no open link does (the link ended or was never written).
+ */
+export const MEMBERSHIP_STATUS_IDS = [
+  "ACTIVE",
+  "PENDING_ONBOARDING",
+  "SUSPENDED",
+  "TRANSFERRING",
+  "TERMINATED",
+  "UNLINKED",
+] as const;
+
+/**
  * One membership of the caller. coproperty_name is present in production only: the dev store has no
  * coproperty rows, so dev-mode responses omit it.
  */
@@ -50,6 +66,9 @@ export const membershipSchema = z.object({
   management_company_id: z.uuid(),
   coproperty_id: z.uuid(),
   coproperty_name: z.string().optional(),
+  status: z.enum(MEMBERSHIP_STATUS_IDS),
+  /** Platform client-account status (RF-114): suspended/closing/closed block tenant use. Absent when none exists. */
+  account_status: z.enum(ACCOUNT_STATUSES).optional(),
   roles: z.array(z.enum(COPROPERTY_ROLE_IDS)),
 });
 

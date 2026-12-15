@@ -1,7 +1,18 @@
+---
+modulo: M71
+estado: parcial
+completude: 35
+dono: ARQ
+prioridade: P2
+---
+
 # M71 Seguridad por vídeo y control de acceso en el edge (proposta)
 
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Pairing/ingest edge + tabelas (0051/0087); sem UI de câmeras, clipes, LPR ou runbook de instalação. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate. Alertas dependem do M74.
+
 Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes e pareceres jurídicos marcados.
-Estado de evidência: `spec-only`. Já existe em `main`: regras de câmera para LiveKit Ingress (`apps/api/src/cctv/camera-rules.ts`, PR #174) e tabela de incidentes M21 (`security_incident`, RLS por `coproperty_id`).
+Estado de evidência: `spec-only`. Já existe em `main`: regras de câmera para LiveKit Ingress (`apps/api/src/cctv/camera-rules.ts`, PR #174), tabela de incidentes M21 (`security_incident`, RLS por `coproperty_id`) e o pareamento de borda em `apps/api/src/edge/`: `edge_announce` (0087) agora com RLS FORCE e policy `TO gestiaph_app` (migration 0129, QA F-10: acesso por tenant vinculado ou por hash de código/token de poll, sem listagem).
 Decisão de origem: Julio Cezar (2026-12-10), via coordenador como CEO delegado. **Todas as decisões são revogáveis por Julio.**
 ADR de base: [ADR-031](../../architecture/adr/ADR-031-video-seguridad-frigate-mediamtx.md).
 Estende: M21 (seguridad del conjunto: incidentes), M12 (IoT MQTT), M65 (intercom e LiveKit), M3 (portería), M7 e M52 (áreas comunes), M2 (roles).
@@ -159,7 +170,7 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 ## 7. Privacidade e retenção
 
 - Placas e imagens de pessoas são dados pessoais (Ley 1581 de 2012, regulada pelo Decreto 1377 de 2013). Finalidade declarada: controle de acesso da copropiedad. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Fontes: Decreto 1377 de 2013 e Concepto SIC 23-281341 sobre videovigilância em propiedades horizontales; a SIC também publicou concepto em 2026 (N0584456). Estas fontes foram lidas em resumo de pesquisa e devem ser lidas em texto integral na revisão jurídica.
-- Retenção default proposta: eventos e snapshots 30 dias; clipes de incidente 90 dias ou até o fechamento do incidente, o que for menor; logs de abertura de cancela pelo prazo de auditoria do produto. Prazos e base na SIC e no Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+- Retenção default proposta: eventos e snapshots 30 dias; clipes de incidente 90 dias ou até o fechamento do incidente, o que for menor; logs de abertura de cancela pelo prazo de auditoria do produto. Prazos e base na SIC e no Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. *(RF-179 #451, migration 0146: a purga de mídia de `edge_event` está implementada — `edge_event_media_purge_expired` limpa `snapshot_ref` e `plate_hash` após a retenção (default 30 dias, faixa 7–365), com trigger guard contra escrita fora da purga. A linha do evento permanece como telemetria operacional. O `plate_hash` chega como HMAC calculado no appliance (a senha em claro nunca entra na API); chave por tenant e rotação são provisionamento do appliance, fora do servidor. A unicidade do fingerprint de certificado do dispositivo passou a ser por copropiedad, nunca global.)*
 - Câmeras de áreas comuns (piscina, gimnasio) podem ser vistas por moradores somente com base em reglamento ou decisão de asamblea registrada (P9). Sem essa base, a visualização fica restrita à administração e à segurança. Base em Ley 675 de 2001 (propiedad horizontal) e Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - Aviso visível de videovigilância nas áreas monitoradas (texto a validar com legal).
 - Sem reconhecimento facial. Sem biometria (G-DPA-BIO).
@@ -194,3 +205,27 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 - ADR-031 (esta fase).
 - Esta spec.
 - Pendente de implementação: sequência P1–P12 (seção 1.1), depois do merge desta proposta e de G-TENANT verde para MQTT.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | segurança sem vigilância excessiva | vídeo de área comum só se reglamento/assembleia liberar; habeas data de placa/vídeo | — | câmeras liberadas | assembleia libera câmera | cota (D20) | PQRS/SAC |
+| Portería/vigilancia | ver entrada e incidente com snapshot | live sob demanda com token curto, incidente M21 | sem streaming/VOD próprio fora da regra; retenção definida | câmeras do turno | ver/escalar | — | via supervisor |
+| Admin_ph/consejo | edge enrolado e cancela fail-safe | enrolamento zero-touch, regra LPR por unidade/visitante, auditoria de abertura | fail-safe fechado; G-DPA-VIDEO/G-LPR-LEGAL antes de GA | tudo do conjunto | configurar regra | orçamento do conjunto | apontar abertura indevida |
+| Visitante com placa | entrar sem fricção indevida | regra temporária de placa | placa só p/ abertura autorizada | próprio acesso | — | — | via portería/SAC |
+| Instalador/hardware terceiro | instalar appliance de borda | acesso ao equipamento contratado | certificado de cliente e rotação; runbook G-OPS | só o equipamento | — | recebe fora da retenção de cota (D20) | via contrato |
+| Plataforma (GestiaPH) | evento de borda isolado por tenant | — | MQTT ACL por tenant; alerta depende M74; break-glass leitura (D16) | métricas de edge | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M71-1 portería recebe incidente com snapshot e vê a entrada ao vivo. **Aceite:** abertura LPR só com regra vigente e auditoria; sem rede, cancela fica fechada (fail-safe); vídeo de residente só com liberação registrada.
+
+- T-M71-1 cross-tenant: evento/câmera de um conjunto invisível a outro (MQTT ACL+RLS).
+- T-M71-2 LPR sem regra vigente não abre; abertura gera auditoria.
+- T-M71-3 fail-safe: queda de rede/relé mantém cancela fechada.
+- T-M71-4 token de live expira e não serve p/ outra câmera.
+- T-M71-5 retenção de clipe/placa expira no prazo (Ley 1581).
+- T-M71-6 seed es-CO: câmera demo de entrada sem vídeo real.

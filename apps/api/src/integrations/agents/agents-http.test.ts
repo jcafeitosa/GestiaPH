@@ -130,7 +130,7 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
   });
 
   test("tools/call: a not-implemented tool returns a result with isError and the not_implemented code", async () => {
-    const res = await rpc(MCP, rpcCall("gestiaph_list_pqrs_open"), as(DEV_USER_BETA, DEV_COPROPERTY_B));
+    const res = await rpc(MCP, rpcCall("gestiaph_portfolio_summary"), as(DEV_USER_BETA, DEV_COPROPERTY_B));
     const json = (await res.json()) as { result: { isError: boolean; content: { text: string }[] } };
     expect(json.result.isError).toBe(true);
     expect(JSON.parse(firstText(json))).toMatchObject({ error: "not_implemented" });
@@ -140,11 +140,19 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
     const ok = await rpc(MCP, rpcCall("gestiaph_open_portal_pin", { module: "pqrs" }), as(DEV_USER_BETA, DEV_COPROPERTY_B));
     const okJson = (await ok.json()) as { result: { content: { text: string }[]; isError?: boolean } };
     expect(okJson.result.isError).toBeUndefined();
-    expect(JSON.parse(firstText(okJson))).toEqual({ url: `${env.PUBLIC_APP_URL}/pqrs`, module: "pqrs" });
+    expect(JSON.parse(firstText(okJson))).toEqual({ url: `${env.PUBLIC_APP_URL}/admin`, module: "pqrs" });
     const bad = await rpc(MCP, rpcCall("gestiaph_open_portal_pin", { module: "admin" }), as(DEV_USER_BETA, DEV_COPROPERTY_B));
     const badJson = (await bad.json()) as { result: { isError: boolean; content: { text: string }[] } };
     expect(badJson.result.isError).toBe(true);
     expect(JSON.parse(firstText(badJson))).toMatchObject({ error: "invalid_module" });
+  });
+
+  test("portal pin: cartera answers 501 not_implemented on the REST and alias paths", async () => {
+    for (const path of [TOOL("gestiaph_open_portal_pin"), ALIAS_TOOL("gestiaph_open_portal_pin")]) {
+      const res = await send(path, { method: "POST", body: JSON.stringify({ module: "cartera" }), headers: as(DEV_USER_ZETA, DEV_COPROPERTY_A) });
+      expect(res.status, path).toBe(501);
+      expect(await res.json(), path).toMatchObject({ error: "not_implemented", message: "Cartera aún no está disponible en GestiaPH." });
+    }
   });
 
   test("REST tool route: an unknown tool is 404 unknown_tool, even without credentials, on both paths", async () => {
@@ -185,7 +193,7 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
 
     const malformed = await send(TOOL("gestiaph_open_portal_pin"), { method: "POST", body: "{nope", headers: as(DEV_USER_BETA, DEV_COPROPERTY_B) });
     expect(malformed.status).toBe(200);
-    expect(await malformed.json()).toEqual({ url: `${env.PUBLIC_APP_URL}/dashboard`, module: "dashboard" });
+    expect(await malformed.json()).toEqual({ url: `${env.PUBLIC_APP_URL}/`, module: "dashboard" });
   });
 
   test("the REST tool route and the alias agree on every scenario (status and body)", async () => {
@@ -236,6 +244,27 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/event-stream");
     await res.body?.cancel();
+  });
+
+  test("RF-177: the fourth simultaneous SSE stream for one user answers 429", async () => {
+    const headers = { ...as(DEV_USER_BETA, DEV_COPROPERTY_B), accept: "text/event-stream" };
+    const opened: Response[] = [];
+    try {
+      for (let i = 0; i < 3; i++) {
+        const res = await send(MCP, { headers });
+        expect(res.status, `stream ${i + 1}`).toBe(200);
+        opened.push(res);
+      }
+      const overflow = await send(MCP, { headers });
+      expect(overflow.status).toBe(429);
+      expect(await overflow.json()).toMatchObject({ error: { code: -32003 } });
+    } finally {
+      for (const res of opened) await res.body?.cancel();
+    }
+    // Slots are released on cancel: a fresh stream opens again.
+    const again = await send(MCP, { headers });
+    expect(again.status).toBe(200);
+    await again.body?.cancel();
   });
 
   test("OAuth stubs answer 501 oauth_not_configured on the agent and the alias paths, and the AS metadata too", async () => {

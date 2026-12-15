@@ -1,4 +1,16 @@
+---
+modulo: M64
+estado: planejado
+completude: 15
+dono: ARQ
+prioridade: P2
+---
+
 # M64 Barramento e registro de agentes (agentes da plataforma e do app no mesmo ambiente): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 15% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Spec bloqueada; adjacente MCP/A2A real, sem identidade/registro de agente; UI mock. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** spec bloqueada D-1…D-8; código adjacente (MCP/A2A) não é o barramento. Só depois de M42 decidir runtime.
+> **Referência #590:** o PR #590 (subjects NATS, bridge e cliente da API GestiaPH) está em draft e aberto, não mesclado, e não está na main (verificado em 7b60c92f). A revisão CISO arquivada em `docs/archive/2026-12/revisao/2026-12-11-openbot-fila-ciso.md` aprova o #590 com condições: ACL por organização no servidor NATS antes de qualquer conexão real; até lá o transporte fica desligado. Nada disso está implementado na main.
 
 Status de evidência: `spec-only`. Nenhum registro, barramento, identidade de agente ou tabela de M64 existe no código. Esta spec não cria código.
 Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-026 (emenda ADR-021) aceito; decisões D-1 a D-8 abaixo pendentes).
@@ -26,13 +38,13 @@ Entra:
 2. Barramento de mensagens entre agentes, com descoberta por registro e entrega assíncrona.
 3. Delegação: um agente age em nome de um usuário, com limites explícitos e não herdados por padrão.
 4. Dois ambientes de execução no mesmo plano lógico: agentes da plataforma (L0, P-PLT) e agentes do app (P-ADM, P-COP). Compartilham registro e barramento, não compartilham dado.
-5. Cliente local fino (app ou desktop) que só fala com o servidor. Não guarda dado de tenant e não executa código de agente.
+5. Cliente local (app ou desktop) integrado ao runtime e à plataforma por API, SSO e eventos. Mantém o próprio armazenamento isolado (ADR-026 §6), sem dado de negócio da organização.
 6. Auditoria de cada salto entre agentes.
 
 Não entra:
 - Comunicação entre organizações. A organização é a fronteira de comunicação.
 - Agente que controla a tela do usuário fora de Computer Use (M42 §2 G-CU-SEC).
-- Runtime de terceiros como base de negócio (ADR-014). O runtime de agente de app é o fork do OpenBot em contêiner por usuário (ADR-021), com os controles de M64 substituindo os originais (§11). Licença PolyForm Noncommercial registrada como risco (§15).
+- Runtime de terceiros como base de negócio (ADR-014). O runtime de agente de app é o fork do OpenBot, vendorizado em `apps/agent-runtime/upstream/` e integrado por uma camada de adaptação própria (ADR-026 §1 e §2), em contêiner por usuário (ADR-021). Nenhuma função do fork é removida (ADR-026 §8). Licença PolyForm Noncommercial registrada como risco (§15).
 - Execução de código arbitrário enviado por outro agente.
 - Mensagens entre tenants. Não existe canal entre tenants, nem por exceção (ver §4).
 
@@ -45,10 +57,10 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | G-AGENT-OS (M42) | `abierto` | Bloqueia qualquer `AiRun` em produção, portanto qualquer agente. |
 | G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e a regra de não cruzar tenant no barramento. |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia o acesso de agente L0 a dado de cliente (§10). |
-| ADR-026 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10) | O fork do OpenBot roda como runtime por usuário em contêiner. O ciclo de vida do contêiner e a substituição dos controles originais (§11) são pré-requisitos. |
+| ADR-026 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10; emenda do mesmo dia) | O fork roda como runtime por usuário em contêiner, com armazenamento próprio e integração só por API, SSO e eventos. O ciclo de vida do contêiner, a camada de adaptação (§11) e a suíte de contrato contra a versão fixada do fork são pré-requisitos. |
 | D-1 a D-8 | pendentes (§14) | Nenhuma tabela ou endpoint de M64 é criado antes delas. |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | Agente de app (dentro do mandato) | Agente de plataforma (L0) | Humano responsável | Admin de conjunto |
 | --- | --- | --- | --- | --- |
@@ -58,6 +70,18 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | Enviar mensagem a agente de outro tenant | ✖ (403) | ✖ (403) | ✖ | ✖ |
 | Enviar mensagem de agente L0 a agente de app | ✖ por padrão; só via sessão de suporte (§10) | ✖ por padrão | ✔ | ✔ |
 | Suspender ou revogar agente | ✖ | ✔ (kill switch de plataforma) | ✔ | ✔ (do próprio conjunto) |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | agente útil sem vazar dado | escalamento humano, registro no SAC (D21) | — | resultado | pedir humano | cota (D20) | SAC/PQRS |
+| Agente de app/conjunto | delegação com limite explícito | identidade/cargo/supervisor em M52, descoberta por registro | permissão = interseção, nunca amplia; injeção recusada e registrada | escopo do mandato | dentro do limite (2 saltos/15 min padrão) | orçamento LLM do tenant | supervisor revisa |
+| Agente L0 de plataforma | suportar sem entrar no tenant | falar com agente de app só em sessão de suporte | break-glass somente leitura (D16) | sessão de suporte auditada | — | custo da plataforma | — |
+| Supervisor humano | kill switch efetivo em até 60 s | parar agente, ver cadeia correlation_id | aprovar ato HUMAN_ONLY | trilha completa | kill/aprovar | — | via consejo/administradora |
+| Admin_ph/administradora | barramento por tenant isolado | configurar escopo | nenhuma mensagem atravessa tenant (RLS FORCE) | agregado do âmbito | escopo | assinatura (M60) | via SAC/contrato |
+| Runtime/fork terceiro | contrato de runtime estável | suíte contra pin na CI | sem credencial nem rede p/ Postgres da plataforma | mensagens do barramento | — | — | via contrato; licença #124 fora |
+| Plataforma (GestiaPH) | registro único de agentes | — | só depois de M42 decidir runtime; G-AGENT-OS/G-TENANT | métricas do barramento | — | custo da operação | — |
 
 ## 4. Regras de negócio
 
@@ -137,17 +161,29 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 11. Runtime e cliente local integrado
 
-- `apps/agent-runtime` (serviço separado, fork do OpenBot absorvido ao monorepo, ADR-026) executa os agentes em contêiner por usuário. Fala com `apps/api` por HTTP com o token do usuário e com o barramento NATS da organização.
-- `apps/web` oferece as mesmas capacidades online: chat de agente, workspaces e ferramentas.
+- `apps/agent-runtime` é um contêiner separado, com release e versão fixada. Contém `upstream/` (código do fork, sem modificação própria, ressincronizado por `subtree`) e `adapters/` (integração com o GestiaPH). A plataforma fala com ele só por API e eventos (ADR-026 §1, §9).
+- Camada de adaptação (`adapters/`), fora do upstream:
+  - Ponte de SSO: login único por Better Auth. A identidade do agente segue §6.
+  - Cliente da API GestiaPH: chama `apps/api` com token do usuário e escopo do agente; dado de negócio só por essa via.
+  - Ponte NATS: publica e assina `org.<organization_id>.agents.*`, com permissões emitidas pelo servidor (§7).
+  - Embutimento de UI (transição): a interface do fork aparece nos painéis web enquanto a página nativa equivalente não existe; não conta como paridade (ADR-026 §1) e sai quando a página nativa entra.
+  - Usa os pontos de extensão e plugins do fork quando existem. Sem ponto de extensão, a necessidade vira pedido ao upstream e o adaptador envolve a função, sem editar o arquivo do fork.
+- Armazenamento: o runtime mantém o próprio armazenamento, o mesmo que o fork usa hoje, isolado em contêiner próprio. Não se conecta ao Postgres da plataforma. Estado do agente é separado por `organization_id` e por usuário.
+- Paridade: todas as funções do fork são mantidas (ADR-026 §8). Modos de maior risco (`danger-full-access`, terminal livre, OAuth MCP de terceiros) ficam sob política da organização, com padrão desligado, e a ativação é auditada.
+- `apps/web` oferece as mesmas capacidades online em páginas nativas: chat de agente, workspaces e ferramentas. A UI embutida do fork é transição e não conta como paridade (§16).
 - `apps/desktop` é cliente integrado local: renderiza a interface local, recebe notificações e envia pedidos ao runtime. Acesso a pasta local só com concessão explícita do usuário.
-- Não guarda dado de tenant persistente. Cache, se existir, é cifrado, limitado por sessão e apagado ao sair.
-- Substituições obrigatórias no fork (ADR-021, emendado por ADR-026):
-  - Autenticação: Better Auth no lugar do login local com senha (`src/main/team-store.ts`) e da conta central OpenBot. Identidade do agente segue §6.
-  - Dados: SQLite local do upstream não guarda dado de tenant. Estado do agente vive no servidor, por `coproperty_id`. Cache local, se houver, é cifrado e apagado ao sair.
-  - Acesso ao host: `danger-full-access` é desligado. O agente acessa o GestiaPH só por ferramentas tipadas (§7), com token do usuário e tenant fixado pelo servidor (RN-4).
-  - Rede e terminal: saída restrita ao GestiaPH e aos provedores de modelo contratados. Terminal e OAuth MCP livres ficam desligados.
-  - Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
-- Local-first aceito só para o estado da interface. Dado de negócio fica no servidor (ADR-001).
+- Armazenamento local do desktop (ADR-026, Emenda de 2026-12-13): o SQLite original do fork guarda o estado dos agentes, segregado por `organization_id` e por usuário. Dado de tenant da plataforma entra só por API autenticada e não é copiado para o SQLite. Não há sincronização entre os dois. Cifragem em repouso e retenção ao sair seguem pendentes (mesma emenda).
+- Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
+
+### 11.1 Atualização do fork sem afetar a plataforma
+
+- Pin: a versão do upstream é um commit fixado em arquivo de versão do runtime. Trocar a versão é mudança de pin.
+- Runbook de atualização, em três etapas:
+  1. `sync`: atualizar `upstream/` para o novo commit do fork, com um único comando.
+  2. Suíte de contrato da CI, rodando contra a versão fixada do fork. Se falhar, a atualização não entra.
+  3. Subir o pin, com canário e plano de reversão. Só depois de (1) e (2) passarem.
+- A suíte de contrato cobre: mensagens e ferramentas de `@gestiaph/agent-contracts`, ponte de SSO, cliente da API, ponte NATS e embutimento de UI.
+- Reversão: o runtime volta para o pin anterior sem mudança na plataforma, porque só a API e os eventos são o contrato.
 
 ## 12. Métricas e observabilidade
 
@@ -157,12 +193,16 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 13. Testes e critérios de aceite
 
-- Teste cross-tenant: nenhuma mensagem atravessa tenant, com RLS FORCE ativo (G-TENANT).
-- Teste de delegação: permissão efetiva é a interseção de §4 (RN-3), e delegação não amplia (RN-7).
-- Teste de injeção (§8): conjunto de mensagens maliciosas recusadas e registradas.
-- Teste de kill switch: efeito em até 60 s (RN-12).
-- Teste de auditoria: cadeia de `correlation_id` completa para um fluxo com três saltos.
-- Nenhum teste de M64 entra em produção sem G-AGENT-OS e G-TENANT fechados.
+- T-M64-1 Teste cross-tenant: nenhuma mensagem atravessa tenant, com RLS FORCE ativo (G-TENANT).
+- T-M64-2 Teste de delegação: permissão efetiva é a interseção de §4 (RN-3), e delegação não amplia (RN-7).
+- T-M64-3 Teste de injeção (§8): conjunto de mensagens maliciosas recusadas e registradas.
+- T-M64-4 Teste de kill switch: efeito em até 60 s (RN-12).
+- T-M64-5 Teste de auditoria: cadeia de `correlation_id` completa para um fluxo com três saltos.
+- T-M64-6 Teste de contrato do runtime: suíte contra a versão fixada do fork, na CI, a cada mudança de pin ou de `@gestiaph/agent-contracts` (ADR-026 §9).
+- T-M64-7 Teste de isolamento de dados: o runtime não tem credencial nem rede para o Postgres da plataforma.
+- T-M64-8 Teste de paridade: lista de funções do fork no pin atual, cada uma com teste verde.
+- T-M64-9 Matriz de partes: agente L0 sem sessão de suporte não alcança agente de app; residente pede humano e o fluxo para.
+- Aceite: nenhum teste de M64 entra em produção sem G-AGENT-OS e G-TENANT fechados; seed es-CO com dois agentes e um supervisor demo.
 
 ## 14. Decisões pendentes
 
@@ -186,6 +226,57 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Risco de produto: sem casos de uso de agente entre tenants, o barramento só adiciona superfície. Por isso o escopo começa só no tenant.
 - Risco de interpretação: "mesma empresa" foi lido como vínculo de atribuição para agente L0 (§10). Confirmar com Julio antes de implementar.
 - Risco de licença (registrado, não bloqueante por decisão do coordenador): o código herdado do upstream é PolyForm Noncommercial 1.0.0. Uso comercial exige licença do titular original. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Gate de comercialização da M64 depende disso.
-- Risco de manutenção do fork: o upstream muda quase diariamente. Atualizações passam por revisão de diff nos pontos de §11.
+- Risco de manutenção do fork: o upstream muda quase diariamente. Mitigado por vendorização isolada, adaptador fora do upstream, pin de versão e suíte de contrato (§11.1). Atualização só sobe depois da CI.
+- Risco de paridade com política: manter todas as funções exige controlar os modos de maior risco por política. Erro de configuração pode ativar um modo perigoso. Mitigado por padrão desligado, ativação auditada e teste de política.
+
+## 16. Matriz de paridade: funcionalidade do app → rota da plataforma
+
+Decisão do coordenador (CEO, 2026-12-10), por instrução de Julio Cezar: a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, dentro dos painéis (layout dashboard-01 do shadcn). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos locais, terminal local, navegador local, janela e Computer Use local) e usa as mesmas contas e o mesmo estado. Dado de tenant chega via API e eventos; o SQLite local guarda só o estado dos agentes, segregado por organização e usuário (ADR-026, Emenda de 2026-12-13).
+
+Esta matriz é o checklist de aceite. Cada linha só vai para `pronto` com página nativa na plataforma, teste de paridade e, quando houver capacidade local, teste do desktop. Expor a UI embutida do fork não marca linha como pronta: é transição até a página nativa existir.
+
+Rotas propostas (prefixo `/agentes` dentro do painel da organização; ajuste fino na spec de UI):
+
+| # | Funcionalidade do fork (`src/renderer/src/features/`) | Rota proposta na plataforma | Capacidade local (desktop) | Estado |
+| --- | --- | --- | --- | --- |
+| 1 | `conversation` (chat de agente) | `/agentes/conversas` | não | pendente |
+| 2 | `agent-threads` (threads de agente) | `/agentes/conversas/:threadId` | não | pendente |
+| 3 | `agents` (agentes) | `/agentes` | não | pendente |
+| 4 | `custom-agents` (agentes personalizados) | `/agentes/personalizados` | não | pendente |
+| 5 | `agent-templates` (modelos de agente) | `/agentes/modelos` | não | pendente |
+| 6 | `agent-tasks` (tarefas de agente) | `/agentes/tarefas` | não | pendente |
+| 7 | `tasks` (tarefas) | `/tarefas` | não | pendente |
+| 8 | `workflows` (fluxos de trabalho) | `/agentes/fluxos` | não | pendente |
+| 9 | `schedule` (agenda de execuções) | `/agentes/agenda` | não | pendente |
+| 10 | `agent-dock` (painel lateral de agente) | `/agentes` (painel lateral do layout) | não | pendente |
+| 11 | `dashboard` (painel inicial) | `/inicio` (visão de agentes) | não | pendente |
+| 12 | `files` (arquivos) | `/agentes/arquivos` (armazenamento isolado do runtime) | sim: pasta local, com concessão | pendente |
+| 13 | `vault` (cofre) | `/agentes/cofre` | não | pendente |
+| 14 | `email` (e-mail) | `/agentes/email` | não | pendente |
+| 15 | `channels` (canais) | `/agentes/canais` | não | pendente |
+| 16 | `connectors` (conectores) | `/agentes/conectores` | não | pendente |
+| 17 | `team` (equipe) | `/equipo` (com M52) | não | pendente |
+| 18 | `servers` e `server-setup` (servidores) | `/agentes/servidores` | não | pendente |
+| 19 | `custom-providers` e `provider-updates` (provedores de modelo) | `/agentes/provedores` | não | pendente |
+| 20 | `usage` e `credits` (uso e créditos) | `/agentes/uso` (custo por agente e por conjunto, M42 RN-15) | não | pendente |
+| 21 | `wrapped` (resumo de uso) | `/agentes/resumo` | não | pendente |
+| 22 | `settings` (ajustes) | `/agentes/ajustes` | não | pendente |
+| 23 | `account` (conta) | `/cuenta` (Better Auth) | não | pendente |
+| 24 | `onboarding` | `/agentes/bienvenida` | não | pendente |
+| 25 | `crm` | `/agentes/crm` | não | pendente |
+| 26 | `speech` (voz) | `/agentes/voz` | sim: microfone local | pendente |
+| 27 | `updates` (atualizações do app) | `/agentes/atualizaciones` (versão do runtime, pin de ADR-026 §9) | sim: atualização do desktop | pendente |
+| 28 | `browser` (navegador) | `/agentes/navegador` (navegador no runtime) | sim: navegador local, com concessão | pendente |
+| 29 | `computer-use` (uso do computador) | `/agentes/computador` (no contêiner do runtime, ADR-023) | sim: controle da tela local | pendente |
+| 30 | `terminal` (terminal) | `/agentes/terminal` (política por organização, padrão desligado) | sim: terminal local | pendente |
+| 31 | `remote-desktop` (área de trabalho remota) | `/agentes/escritorio-remoto` (política por organização, padrão desligado) | sim | pendente |
+| 32 | `web-client` (cliente web) | substituído pela própria plataforma | não | pendente (validar paridade) |
+| 33 | `window`, `dynamic-island`, `sidebar` (componentes de janela e shell do desktop) | shell do desktop; a navegação equivalente fica no layout da plataforma | sim | pendente |
+
+Regras da matriz:
+- Nenhuma linha é removida sem decisão registrada do coordenador (ADR-026 §8).
+- Linhas 12, 26, 28, 29, 30, 31 e 33 têm capacidade local e dependem de concessão do usuário (ADR-026 §7).
+- Linhas 30 e 31 e as capacidades de `danger-full-access` ficam sob política da organização, com padrão desligado e ativação auditada.
+- Linha 32 (`web-client`) precisa de validação: a plataforma já é um cliente web, então a paridade é verificada função a função, não por rota.
 
 Limite desta spec: rascunho sem código e sem validação com o time. Fica em `bloqueado` até D-1 a D-8 e os gates de M42.

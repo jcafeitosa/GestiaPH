@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -42,10 +43,11 @@ const HOST_VERSION = "0.0.0-e2e";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const STEP_DEADLINE_MS = 30_000;
 const STRIPE_VERSION = "2025-03-31.basil";
-const GOOD_KEY = "rk_test_E2eSyncKey9xQ2w7Ld";
-const NO_PERMISSION_KEY = "rk_test_E2eNoSubscriptions4k";
-const UNKNOWN_KEY = "rk_test_E2eUnknownKey00000";
-const SECRET_KEY = "sk_test_E2eFullAccessKey000";
+const testStripeKey = (prefix: "rk_test_" | "sk_test_") => `${prefix}${randomUUID().replaceAll("-", "")}`;
+const GOOD_KEY = testStripeKey("rk_test_");
+const NO_PERMISSION_KEY = testStripeKey("rk_test_");
+const UNKNOWN_KEY = testStripeKey("rk_test_");
+const SECRET_KEY = testStripeKey("sk_test_");
 const KEYS = [GOOD_KEY, NO_PERMISSION_KEY, UNKNOWN_KEY, SECRET_KEY];
 
 plugin({

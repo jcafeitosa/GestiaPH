@@ -175,7 +175,7 @@ parent: runbook-demos-competencia-p0-p1.md
 | **T** | **L** | Licit + informes |
 | **M** | **?** | Marketplace keyword — profundidade |
 
-### 3.4 Preguntas demo (ligar [wireframes M32 Parte B](../programa/wireframes-texto-m32-m34-governanca.md))
+### 3.4 Preguntas demo (ligar [wireframes M32 Parte B](../archive/2026-12/programa/wireframes-texto-m32-m34-governanca.md))
 
 1. ¿Licitación = estados W-M32-3 o carpeta PDF?
 2. ¿Conciliación bancaria por unidad o solo cartera?
@@ -305,7 +305,7 @@ Ver **[auditoria-sipho-sitio-completo-vs-gestiaph.md](auditoria-sipho-sitio-comp
 
 ## 10. Referencias internas
 
-- [runbook P0](../programa/runbook-demos-competencia-p0-p1.md)
+- [runbook P0](../archive/2026-12/programa/runbook-demos-competencia-p0-p1.md)
 - [inventario oportunidades](inventario-concorrentes-y-oportunidades.md)
 - [competencia-ph-colombia.md](competencia-ph-colombia.md)
-- [debate legal R5](../programa/debates/debate-legal.md) antes de usar en pitch externo
+- [debate legal R5](../archive/2026-12/programa/debates/debate-legal.md) antes de usar en pitch externo

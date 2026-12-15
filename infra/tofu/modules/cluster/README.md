@@ -1,9 +1,9 @@
-# Módulo `cluster` (placeholder, I0)
+# Módulo `cluster`
 
-**Estado:** vacío. Nenhum recurso definido.
+**Estado:** modelado para DigitalOcean (DOKS). Validado con OpenTofu 1.13.2. No invocado desde la raíz.
 
-**Responsabilidad prevista (ADR-033 sección 1):** cluster Kubernetes gestionado con tres pools de nodos: `platform` (api, web, site, workers), `realtime` (LiveKit y MQTT) y `agents` (sandbox fuerte, puede escalar a cero).
+**Recursos:** `digitalocean_kubernetes_cluster` (pool `platform`, autoescalado), `digitalocean_kubernetes_node_pool` (pool `realtime`, con IP pública para LiveKit UDP).
 
-**Requisitos ya fijados por el ADR:** sandbox fuerte en el pool `agents` (gVisor o Kata), plano de control gestionado, sin socket de Docker.
+**Fuera de este módulo:** pool `agents`. Su sandbox (microVM o runtime sandboxed) es decisión abierta en ADR-033, sección 2.
 
-**Bloqueado por:** proveedor y región (ADR-033 provisorio).
+**Pendiente antes de aplicar:** tamaño de nodos y presupuesto (Julio), región.

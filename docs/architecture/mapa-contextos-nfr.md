@@ -9,7 +9,7 @@ debate: docs/programa/debates/debate-sd.md
 
 # Contextos delimitados (GestiaPH)
 
-> **Não é implementação** — guia SD alinhado a [blueprint-desenvolvimento.md](blueprint-desenvolvimento.md) e [catalogo-modulos.md](../programa/catalogo-modulos.md).
+> **Não é implementação** — guia SD alinhado a [blueprint-desenvolvimento.md](blueprint-desenvolvimento.md) e [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md).
 
 ## 1. Mapa contexto ↔ módulos (resumo)
 

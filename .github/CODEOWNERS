@@ -1,6 +1,26 @@
 # Owners review changes in their areas. Single maintainer for now.
+# Limitation (RF-183/#455, documented in docs/ops/estado-sre-p2.md): the repo
+# has exactly one collaborator (@jcafeitosa, verified via the GitHub API on
+# 2026-12-14), so no second approver exists yet. A PR by the maintainer cannot
+# be self-approved under branch protection; adding a second collaborator is a
+# human/CEO action, recorded here instead of inventing an owner handle.
 * @jcafeitosa
 /docs/architecture/ @jcafeitosa
 /docs/engineering/ @jcafeitosa
+/docs/ops/ @jcafeitosa
+/docs/seguranca/ @jcafeitosa
 /compose.yaml @jcafeitosa
+/compose.runtime.yaml @jcafeitosa
 /.github/ @jcafeitosa
+/.dockerignore @jcafeitosa
+/SECURITY.md @jcafeitosa
+/.gitleaks.toml @jcafeitosa
+/.gitignore @jcafeitosa
+# New RLS exemptions (no RLS on a tenant table) need owner review.
+**/no-rls-tables.ts @jcafeitosa
+# Security-sensitive paths: explicit owner review (single maintainer for now).
+/apps/api/db/migrations/ @jcafeitosa
+/apps/api/src/modules/operations/sac-policy.ts @jcafeitosa
+/infra/ @jcafeitosa
+/infra/mqtt/ @jcafeitosa
+/infra/postgres/ @jcafeitosa

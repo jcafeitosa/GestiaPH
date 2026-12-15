@@ -1,9 +1,19 @@
+---
+modulo: M45
+estado: dominio
+completude: 18
+dono: SEG
+prioridade: P2
+---
+
 # M45 Tesorería del consejo y fondos especiales
 
+> **Estado auditado (2026-12-12):** `dominio` · 18% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio puro rico, nada ligado a tabela/rota/tela. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
 Status de evidência: `spec-only`
-Preparação: `bloqueado` (D-1 a D-6, D-R1, D-R2 e D-R5 pendentes; G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).
-Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
-Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md)
+Preparação: `bloqueado` (D-1 a D-6, D-R1 e D-R5 pendentes; D-R2 decidida (D24, 2026-12-13); G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).
+Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
+Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md)
 
 ## 1. Escopo
 
@@ -17,7 +27,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 
 | Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
 | --- | --- | --- | --- |
-| D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) (D-R1) |
+| D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md) (D-R1) |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Conciliação de M45 com M35 exige GA de M35 após piloto de banco | `critico-consolidado.md:45` |
 | G-FISC | `en progreso` (`:31`) | Movimento de fundo com efeito fiscal depende de habilitação | `critico-consolidado.md:31` |
 | G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
@@ -26,7 +36,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 
 M45 não tem gate próprio no catálogo (`catalogo-modulos.md:81`); D-6 pede decisão sobre criar um.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis distintos (M53 RN-11).
 
@@ -40,6 +50,19 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 | Reverter movimento | ✖ | ✔ com dupla (motivo obrigatório) | ✖ | ✖ | ✖ | ✖ | M53 RN-6 |
 | Registrar extraordinária aprovada | ✖ | ✖ | ✔ (com acta M10) | ✖ | ✖ | ✖ | planejado |
 | Alterar conta de destino de pagamento | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-2/RN-3 |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Tesorero_consejo | fundo especial sob controle | registrar movimento, ver sub-ledger | não aprovar a própria saída nem conciliar (C-8) | sub-ledger do fundo | registro | — | — |
+| Presidente/secretario/consejero | saída legítima do fundo | aprovar/reverter com dupla e motivo | dupla assinatura, motivo obrigatório | sub-ledger | aprovação de saída | — | — |
+| Admin_ph | extraordinária registrada | registrar extraordinária com acta M10 | não ver sub-ledger nem mover fundo | month-close | registro da extraordinária | — | — |
+| Revisor_fiscal/contador | conciliação independente | leitura e conciliação com M35 | papel distinto de quem registra | sub-ledger e M35 | conciliação | honorários fora do app (D20) | apontar diferença |
+| Asamblea | fundo de imprevistos ≥1% (Ley 675) e extraordinárias | aprovar fundo e uso | acta registrada | saldo por fundo via consejo | criação/uso do fundo | — | — |
+| Residente/copropietario | fundo aplicado no aprovado | transparência via consejo | pagar extraordinária aprovada | resumo do fundo | — | cota extraordinária do condomínio (D20) | PQRS/SAC/asamblea |
+| Agente (M52/M53) | propor retenção | propor | `HUMAN_ONLY`: não aprova nem move | dados asignados | propõe | — | — |
+| Plataforma (GestiaPH) | destino de pago imutável sem dupla | — | alterar conta de destino ✖ para todos (RN-2/RN-3) | métricas de fundo | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -59,7 +82,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 - **RN-6** Movimento em espécie ou cheque ao portador é bloqueado (M53 RN-7; S-18 `fund_movements`).
 - **RN-7** Pagamento de saída a fornecedor ou pessoa: conta de destino consta no cadastro (M53 RN-2); a conta bancária do conjunto não é da administradora (C-4; D-4).
 - **RN-8** Tesorero de uma copropiedade não vê o sub-ledger de outra (isolamento por tenant; G-TENANT).
-- **RN-9** Destino de rendimentos e de receita de bem comum ou multas `[PENDENTE-ASESOR]` (D-R2, D-R5 da análise de receitas; Q-1).
+- **RN-9** Destino da receita extra de bem comum (D24, 2026-12-13; fecha D-R2): 100% do líquido ao Fondo de inversión y mejoras (`inversion`/FINV), separado do fundo legal de imprevistos; divisão (split) só com ata de assembleia; nunca para imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado). Multas/juros não são receita extra orçada. Rendimentos de fundos de reserva seguem D-R5/Q-1 `[PENDENTE-ASESOR]`.
 - **RN-10** Agente pode propor retenção de movimento suspeito (M53 RN-13), mas não aprova, reverte nem concilia (M53 RN-12).
 
 ## 5. Modelo de dados
@@ -70,14 +93,14 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `funds` | `id` | uuid | não | não | | | |
 | | `coproperty_id` | uuid | não | não | sim | | |
-| | `kind` | enum `imprevistos`, `extraordinario` | não | não | | | fundos de reserva fora (D-1) |
+| | `kind` | enum `imprevistos`, `extraordinario`, `inversion` | não | não | | | Valores do vocabulário único `FUND_KIND` (`packages/contracts/src/funds.ts`, #299). `inversion` = Fondo de inversión y mejoras (FINV), destino padrão da receita extra (D24, 2026-12-13), separado de `imprevistos`; `operativo` é do M8 e fundos de reserva ficam fora (D-1) |
 | | `currency` | char(3) | não | não | | | `COP` em CO; variável por país |
 | | `status` | enum `abierto`, `cerrado` | não | não | | | |
 | | `country_code` | char(2) | não | não | | sim | `CO` |
 | `fund_movements` | `id` | uuid | não | não | | | |
 | | `coproperty_id` | uuid | não | não | sim | | |
 | | `fund_id` | uuid | não | não | | | FK `funds` |
-| | `amount_cop` | numeric(18,2) | não | não | | | assinado; entrada positiva, saída negativa |
+| | `amount_minor` | bigint | não | não | | | assinado; entrada positiva, saída negativa; unidade menor da moeda (`amount_minor`) |
 | | `source_ref` | text | sim | não | | | ID da acta M10 ou da ApprovalRecord M36 (RN-1) |
 | | `reverses_id` | uuid | sim | não | | | FK `fund_movements` (RN-3) |
 | | `reason` | text | sim | não | | | obrigatório em reversão |
@@ -89,7 +112,7 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 **Índices:** `fund_movements (coproperty_id, fund_id, posted_at)`; `fund_movements (coproperty_id, source_ref)`.
 **Unicidade:** `fund_movements (coproperty_id, source_ref)` quando `source_ref` não é nulo (uma acta gera um movimento); `fund_movements (reverses_id)` (reversão única).
 **Idempotência:** registro e saída com `Idempotency-Key` (seção 6).
-**Restrição:** `amount_cop` nunca editado; correção é reversão (RN-2, RN-3).
+**Restrição:** `amount_minor` nunca editado; correção é reversão (RN-2, RN-3). Convenção monetária única (`amount_minor`, `bigint`, unidade menor; `packages/contracts/src/money.ts`) e vocabulário de fundos único (`FUND_KIND`; `packages/contracts/src/funds.ts`) compartilhados com M8 e M13 (#294, #299).
 
 **Evidência de existência:** nenhuma tabela. Schema real tem apenas `managementCompanies`, `coproperties`, `memberships` (`apps/api/src/db/schema.ts`). `ApprovalRecord` existe em fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `module_ref` M36|M32|M10).
 
@@ -97,10 +120,10 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Observação |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/finance/month-close` (real, `apps/api/src/app.ts:136`) | COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES | — | 200 | 403 `forbidden_role` | real (somente month-close; `finance/handlers.ts:17-19`) |
+| GET | `/v1/finance/month-close` (real, `apps/api/src/app.ts:606`) | COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES | — | 200 | 403 `forbidden_role` | real; dono da rota é o M35 (RF-121) — M45 só lê (`finance/handlers.ts:25-32`) |
 | GET | `/v1/funds` | tesorero, presidente, secretario, consejero, revisor_fiscal, accountant | — | 200 `{items: fund[]}` com saldo | 403 `forbiddenRole` | planejado |
 | GET | `/v1/funds/:id/movements` | mesmos | `from`, `to` | 200 `{items: fund_movement[]}` | 403; 404 | planejado |
-| POST | `/v1/funds/:id/movements` | tesorero | `amount_cop`, `kind`, `source_ref?` | 201 `fund_movement` | 403 `forbidden_role`; 409 `source_required` (RN-1); 422 `insufficient_balance` (RN-5); 409 `human_only_action` | `Idempotency-Key` obrigatório (financeiro) |
+| POST | `/v1/funds/:id/movements` | tesorero | `amount_minor`, `kind`, `source_ref?` | 201 `fund_movement` | 403 `forbidden_role`; 409 `source_required` (RN-1); 422 `insufficient_balance` (RN-5); 409 `human_only_action` | `Idempotency-Key` obrigatório (financeiro) |
 | POST | `/v1/funds/movements/:id/reverse` | presidente ou secretario, em dupla | `reason` | 201 `fund_movement` (reversão) | 422 `reason_required`; 409 `dual_approval_required` (RN-3) | `Idempotency-Key` obrigatório |
 | POST | `/v1/funds/movements/:id/reconcile` | revisor_fiscal, accountant | `reconciliation_ref` | 200 | 409 `same_role_as_registrant` (RN-4) | `Idempotency-Key` obrigatório |
 
@@ -110,7 +133,7 @@ Erros do M53 (`403 human_only_action`, `409 dual_approval_required`, `409 kill_s
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
-| `fund.movement.posted.v1` | M45 | M34, M35 | `event_id`, `movement_id`, `fund_id`, `coproperty_id`, `amount_cop`, `posted_at` | outbox |
+| `fund.movement.posted.v1` | M45 | M34, M35 | `event_id`, `movement_id`, `fund_id`, `coproperty_id`, `amount_minor`, `posted_at` | outbox |
 | `fund.movement.reversed.v1` | M45 | M34 | `event_id`, `movement_id`, `reverses_id`, `coproperty_id` | outbox |
 | `fund.movement.reconciled.v1` | M35 | M45, M34 | `event_id`, `movement_id`, `coproperty_id`, `reconciled_by_role` | outbox |
 
@@ -176,7 +199,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | CCO | Sem impacto na cobrança de cotas ordinárias | Motivo: cobrança é M8/M9 |
 | CCS | Tesorero precisa de explicação do saldo | Condição: histórico por movimento |
 | CSO | Movimento em espécie e reversão sem rastro são risco | Condição: RN-6 e RN-3 |
-| Legal | Destino de fundos e rendimentos sem parecer | Condição: Q-1, D-R2, D-R5 `[PENDENTE-ASESOR]` |
+| Legal | Destino de fundos e rendimentos sem parecer (destino da receita extra decidido D24, 2026-12-13) | Condição: Q-1, D-R5 `[PENDENTE-ASESOR]` |
 | Crítico | Módulo sem gate próprio e com lacuna de receitas (R8) | C-1: fundos de reserva e rendimentos sem módulo (lacuna R8 da análise de receitas); C-2: titular da conta do conjunto (mapa C-4); C-3: tesorero registra e concilia (mapa C-8) |
 
 **Decisões**
@@ -190,7 +213,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-5 | Conciliação por papel distinto de quem registra | `mapa-superficies-fraude.md` C-8 | pendente CFO |
 | D-6 | Criar gate próprio para M45 no catálogo ou tratar como parte de G-FIN-RECON | `catalogo-modulos.md:81` (gate "—") | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M45 tratado como parte de G-FIN-RECON, sem gate próprio: evita gate duplicado |
 | D-R1 | Escopo de receitas e fundos (análise de receitas) | `analise-receitas-condominio.md` | pendente CEO + CTO |
-| D-R2 | Destino de receita de bem comum e multas | `analise-receitas-condominio.md` | pendente asesor + CFO |
+| D-R2 | Destino de receita de bem comum e multas | `analise-receitas-condominio.md` | `decidida` (D24, Julio, 2026-12-13): receita extra 100% líquida ao Fondo de inversión y mejoras (FINV), separado de imprevistos; split só com ata de assembleia; não reduz cuota direto; multas/juros fora do orçamento de receita extra (RN-9) |
 | D-R5 | Destino de rendimentos de fundos de reserva | `analise-receitas-condominio.md` | pendente asesor + CFO |
 | D-7 | Brasil fora do sistema (D-O1); demais países por pacote de país (ADR-017) | Jurisdição desta spec; D-O1 | `aceita` |
 
@@ -202,7 +225,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | Q-2 | Qual é o prazo de retenção de movimentos e actas de fundos? | asesor | antes de M45-2 |
 | Q-3 | Existe limite de valor para pagamento em espécie na Colômbia que bloqueie saída, e qual? | asesor | antes de M45-3 |
 | Q-4 | A conta do fundo é titular do NIT da copropiedade? | CFO + CEO | antes de M45-2 |
-| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1; registrado em [decisoes-cpo](../../programa/decisoes-cpo-2026-12-09.md) (O-10) |
+| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1; registrado em [decisoes-cpo](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) (O-10) |
 
 ## 13. Riscos e dependências
 
@@ -226,3 +249,17 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | M45-3 | E4 ext. | Entrada por acta M10 e aprovação por `ApprovalRecord` em PostgreSQL | M36 em PostgreSQL, D-3 |
 | M45-4 | E4 ext. | Vista do sub-ledger para tesorero e consejo | M45-2 |
 | M45-5 | E4 ext. | Conciliação por papel distinto (M35) | G-FIN-RECON, D-5 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-2/RN-1 (T-1):** cotização extraordinária sem acta aprovada (M10 ou `ApprovalRecord` M36 com `module_ref` M10) é rejeitada com 409 `source_required`; com acta, entra uma única vez no sub-ledger do fundo indicado.
+- [ ] **US-1/US-5, RN-2/RN-5 (T-2/T-4):** o saldo exibido é sempre a soma assinada dos movimentos (sem campo editável); entrada, saída aprovada e reversão reconciliam ao centavo e retiro acima do saldo retorna 422 `insufficient_balance`.
+- [ ] **US-4/RN-3 (T-3):** correção só por reversão com motivo obrigatório e dupla aprovação de papel distinto do emissor; reversão sem motivo (422) ou pelo mesmo papel (409 `dual_approval_required`) não altera o movimento original.
+- [ ] **US-3/RN-4/RN-10 (T-5/T-8):** quem registra não concilia — `tesorero_consejo` registra, `revisor_fiscal`/`accountant` concilia com M35, `presidente_consejo`/`secretario_consejo`/`consejero` aprovam saída em dupla; agente só propõe retenção e recebe 403 `human_only_action` ao aprovar, reverter ou conciliar.
+- [ ] **RN-6/RN-7 (T-7):** movimento em espécie ou cheque ao portador é bloqueado; saída só para conta de destino cadastrada, da copropiedade (não da administradora), e nenhum papel altera o destino sem o fluxo antifraude de M53.
+- [ ] **Cross-role:** `admin_ph` registra a extraordinária com acta mas não vê o sub-ledger nem move o fundo; `residente`/`copropietario`, `staff` e `porteria` veem no máximo o resumo publicado do fundo e recebem 403 no sub-ledger e nos movimentos.
+- [ ] **RLS regra C (RN-8/T-6):** toda tabela nova nasce com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`), isolada pelo GUC do tenant; `tesorero_consejo` da copropiedade A recebe 404 para fundo/movimento da copropiedade B, inclusive via API e job.
+- [ ] **Seed demo es-CO:** conjunto fictício colombiano com fundo `Fondo de imprevistos` e `Cuota extraordinaria`, acta de assembleia, usuários distintos `tesorero_consejo`, `presidente_consejo` e `revisor_fiscal`, e movimentos de entrada, saída aprovada e reversão com textos em es-CO e valores em COP, sem dado real.
+- [ ] **Verificação D20:** a cota extraordinária é cargo do condomínio e pode ser cobrada no app (M8/M9); honorários de `revisor_fiscal`/`accountant` ficam fora do app, sem retenção sobre pagamento de terceiro nem desvio do fundo para conta de terceiro.
+
+> **Nota D21/D6:** contestação do residente sobre o fundo entra pelo SAC, canal único residente↔condomínio e condomínio↔administradora (D21) — todo contato de saída do condomínio gera registro no SAC e voz é transcrita com áudio vinculado. Se houver aviso por WhatsApp (ex.: extraordinária aprovada), é só via Baileys pela abstração de canal do M74, com número da administradora, opt-in e fallback (D6), nunca pela API oficial e sem expor saldo detalhado do fundo.

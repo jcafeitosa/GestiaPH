@@ -114,7 +114,7 @@ mac:
   entitlementsInherit: build/entitlements.mac.inherit.plist
   darkModeSupport: true
   extendInfo:
-    CFBundleIconName: Icon
+    CFBundleIconName: AppIcon
     ElectronTeamID: ZTRDTUL87R
     NSMicrophoneUsageDescription: GestiaPH uses the microphone to transcribe voice prompts locally on this Mac.
     NSLocationUsageDescription: GestiaPH shares the location of this Mac with a page in the GestiaPH browser only when you allow it.
@@ -173,7 +173,8 @@ linux:
         - arm64
 dmg:
   title: ${productName} ${version}
-  background: build/dmg-background.png
+  icon: build/icon-production.icns
+  backgroundColor: "#ffffff"
   iconSize: 128
   iconTextSize: 14
   window:

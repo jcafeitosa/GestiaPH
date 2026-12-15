@@ -13,20 +13,30 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs on PR branches only; main runs always finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   repo-sanity:
     name: Repo + Graphify
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
 
-      - uses: actions/setup-python@v5
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -42,48 +52,63 @@ jobs:
       - name: Install toolchain
         run: bun install --frozen-lockfile
 
+      # Report-only for now: at adoption, bun audit exits 1 on 5 moderate advisories in
+      # build-time transitive deps (css-what via astro/svgo, esbuild via vite/drizzle-kit,
+      # glob via @stoplight/spectral). Flip to a blocking gate once those are fixed or an
+      # allowlist with expiry exists; until then the findings stay visible in the job log.
+      - name: Audit dependencies (bun audit, report-only)
+        continue-on-error: true
+        run: bun audit
+
       - name: Graphify (doctor + AST index)
         run: bun run graphify:check
 
       - name: Migration journal is monotonic (drizzle skips out-of-order entries)
         run: bun run db:check-journal
 
+      # Router suite on this Linux runner: exercises the real GNU `timeout` path
+      # (#642) that a macOS host without coreutils can only skip. The suite is
+      # self-contained (fake omp/codex/NIM on 127.0.0.1, no model calls).
+      - name: Router tests (scripts/ai/route-test.sh)
+        run: bash scripts/ai/route-test.sh
+
   api:
     name: API tests
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres. It runs as the
     # non-superuser owner, so FORCE RLS is exercised on every route, not only in the Tenant RLS job.
     env:
       NODE_ENV: test
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
       # The connection string is built in the step, not stored in workflow env, and exported for later steps.
       - name: Export database URLs
-        env:
-          PGPASSWORD_CI: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           url="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
@@ -106,18 +131,35 @@ jobs:
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -132,12 +174,21 @@ jobs:
   contracts:
     name: Contracts tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -145,34 +196,82 @@ jobs:
       - name: Test contracts
         run: bun run test:contracts
 
-  agent-runtime-contract-tests:
-    name: Agent runtime contract tests
+  agent-runtime:
+    name: Agent runtime
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
 
-      # apps/agent-runtime is a standalone Bun project, outside the root workspaces, so it has its own lockfile.
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
       - name: Install agent runtime dependencies
         working-directory: apps/agent-runtime
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
 
-      # Run from the repo root so the path filter matches the test directory.
-      - name: Test agent runtime contracts
-        run: bun test apps/agent-runtime/contract-tests
+      - name: Install desktop fork dependencies
+        working-directory: apps/agent-runtime/upstream
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck node
+        working-directory: apps/agent-runtime/upstream
+        run: bun run typecheck:node
+
+      - name: Test focused suites
+        working-directory: apps/agent-runtime
+        run: bun test src/runtime-database.test.ts contract-tests adapters/nats adapters/catalog adapters/gates
+
+      # apps/agent-runtime is the bun workspace root and excludes upstream/apps/*, so the installs
+      # above never install apps/mobile deps. Without them, mobile codegen (expo customize via the
+      # with-rocketsim plugin) and the typecheck fail on missing modules. Non-frozen because
+      # upstream/bun.lock is stale (e.g. @types/bun added since it was saved).
+      - name: Install mobile dependencies
+        working-directory: apps/agent-runtime/upstream/apps/mobile
+        run: bun install --ignore-scripts --minimum-release-age=0
+
+      - name: Typecheck mobile
+        working-directory: apps/agent-runtime/upstream
+        run: bun run typecheck:mobile
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+
+      - name: Scan agent runtime for secrets
+        working-directory: apps/agent-runtime
+        run: gitleaks dir . --config ../../.gitleaks.toml --redact
 
   web-typecheck:
     name: Web typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -186,12 +285,21 @@ jobs:
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -206,38 +314,88 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
 
+  marketing:
+    name: Marketing build + E2E (Playwright + axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build marketing
+        env:
+          PUBLIC_SITE_URL: http://127.0.0.1:4175
+          PUBLIC_APP_URL: http://127.0.0.1:8080
+          PUBLIC_API_URL: http://127.0.0.1:8081
+        run: bun run build:marketing
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Test public marketing pages
+        env:
+          CI: "true"
+        run: bun run test:e2e:marketing
+
+      - name: Upload marketing Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: marketing-playwright-report
+          path: |
+            playwright-marketing-report/
+            test-results/marketing/
+          retention-days: 7
+
   tenant-rls:
     name: Tenant RLS (Postgres)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    timeout-minutes: 45
     env:
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -246,18 +404,35 @@ jobs:
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -267,54 +442,156 @@ jobs:
         working-directory: apps/api
         env:
           REQUIRE_DB: "1"
-        run: bun test
+          REQUIRE_SUPERUSER_DB: "1"
+        run: |
+          # The superuser URL is set for this step only, so the escalation suites can check that SET ROLE to the owner fails.
+          TEST_SUPERUSER_DATABASE_URL="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph" bun test
+
+  demo-seed:
+    name: Demo seed (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Runs the demo seed twice on a clean database as the non-superuser owner: it must succeed and be idempotent.
+    # Users are only created here; the demo password is random per run, masked, and never stored.
+    env:
+      NODE_ENV: development
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Bootstrap the non-superuser owner
+        run: |
+          set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
+          owner_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
+          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: bun run db:migrate
+
+      - name: Seed demo data twice (idempotent)
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          seed_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$seed_pass"
+          export SEED_DEV_PASSWORD="$seed_pass"
+          export WEB_ORIGIN=http://localhost:5173 BETTER_AUTH_URL=http://localhost:3000
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 32)" PUBLIC_SITE_URL=http://localhost:4321 PUBLIC_APP_URL=http://localhost:5173
+          # No literal credential in this file (#669): the Gmail app password is generated per run and masked.
+          # The seed runs with APP_ENV=development, so mail goes to the local outbox file and is never sent.
+          gmail_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$gmail_pass"
+          export GMAIL_USER=bot@gmail.test GMAIL_APP_PASSWORD="$gmail_pass" EMAIL_FROM="GestiaPH <bot@gmail.test>"
+          bun run seed
+          bun run seed
 
   backup-restore-drill:
     name: Backup and restore drill (Postgres)
     runs-on: ubuntu-latest
     # The drill starts an ephemeral Postgres container and waits for it; 30 minutes bounds a stuck run.
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
       # Same owner bootstrap as the tenant-rls job: the migrations run as the non-superuser owner.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -324,7 +601,6 @@ jobs:
       # The client runs in a postgres:19 container, because pg_dump refuses a server newer than its own major.
       - name: Back up the database
         env:
-          PGPASSWORD_CI: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
           BACKUP_DIR: ${{ runner.temp }}/gestiaph-backups
         run: |
           set -euo pipefail
@@ -340,16 +616,25 @@ jobs:
   mqtt-tenant:
     name: MQTT cross-tenant (Mosquitto TLS)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       NODE_ENV: test
       COPROPERTY_A: 11111111-1111-4111-8111-111111111111
       COPROPERTY_B: 22222222-2222-4222-8222-222222222222
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -368,12 +653,16 @@ jobs:
           echo "::add-mask::$pb"
           echo "MQTT_TEST_PASS_A=$pa" >> "$GITHUB_ENV"
           echo "MQTT_TEST_PASS_B=$pb" >> "$GITHUB_ENV"
+          # RF-176: entrypoint copia a chave do broker (600 no host) para /mosquitto/data como mosquitto:600
+          # antes do broker perder privilégios (keyfile no mosquitto.conf aponta para a cópia).
           docker run -d --name mqtt-ci -p 127.0.0.1:8883:8883 \
             -v "$PWD/infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
             -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
-            eclipse-mosquitto:2
+            --entrypoint sh \
+            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
           # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
@@ -412,31 +701,64 @@ jobs:
   containers:
     name: Docker build
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
     env:
-      # Build-time placeholders for compose interpolation only; no container from this build is run here.
-      POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-      POSTGRES_OWNER_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-      BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
+      COMPOSE_PROJECT_NAME: gestiaph
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
+      - name: Generate build-only interpolation values
+        run: |
+          set -euo pipefail
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD POSTGRES_AUTH_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$var=$value" >> "$GITHUB_ENV"
+          done
 
       - name: Build images
         run: docker compose build
+
+      # Reuses the web image this job builds with `docker compose build`; compose.yaml web matches container-publish.yml
+      # (context ., apps/web/Dockerfile, no image: key), so the tag is gestiaph-web:latest. No push, login or signing.
+      - name: Assert x86_64 runner and linux/amd64 web image
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+          test "$(docker image inspect --format '{{.Architecture}}' gestiaph-web:latest)" = "amd64"
+
+      # Image secret scanning is intentionally outside this gate, as in container-publish.yml.
+      - name: Scan web image with Trivy (fails on CRITICAL/HIGH with a fix)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: gestiaph-web:latest
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
 
   migration-queue:
     name: migration-queue
     # Only PRs and merge queue entries have a base to compare against; a push to main has none.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       # Full history so the base ref (origin/<base> or the merge group base sha) is available.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
 
@@ -451,3 +773,60 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: bun run --cwd apps/api db:check-queue "$BASE_SHA"
+
+  # Single aggregator check for branch protection / merge-queue rulesets: passes only when every
+  # job above passed. migration-queue is skipped on push to main (no base to compare against) and
+  # only there. Requiring ci-ok in the ruleset is an admin action (see docs/ops/merge-queue.md);
+  # until then the individual checks above remain required as well.
+  ci-ok:
+    name: ci-ok
+    needs: [repo-sanity, api, contracts, agent-runtime, web-typecheck, e2e, marketing, tenant-rls, demo-seed, backup-restore-drill, mqtt-tenant, containers, migration-queue]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Assert all required jobs passed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPO_SANITY: ${{ needs.repo-sanity.result }}
+          API: ${{ needs.api.result }}
+          CONTRACTS: ${{ needs.contracts.result }}
+          AGENT_RUNTIME: ${{ needs.agent-runtime.result }}
+          WEB_TYPECHECK: ${{ needs.web-typecheck.result }}
+          E2E: ${{ needs.e2e.result }}
+          MARKETING: ${{ needs.marketing.result }}
+          TENANT_RLS: ${{ needs.tenant-rls.result }}
+          DEMO_SEED: ${{ needs.demo-seed.result }}
+          BACKUP_RESTORE_DRILL: ${{ needs.backup-restore-drill.result }}
+          MQTT_TENANT: ${{ needs.mqtt-tenant.result }}
+          CONTAINERS: ${{ needs.containers.result }}
+          MIGRATION_QUEUE: ${{ needs.migration-queue.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          check() {
+            name="$1"; result="$2"; allow_skipped="${3:-}"
+            if [ "$result" = "success" ]; then return 0; fi
+            if [ "$allow_skipped" = "allow-skipped" ] && [ "$result" = "skipped" ]; then return 0; fi
+            echo "::error::$name finished with result '$result' (expected success)"
+            fail=1
+          }
+          check repo-sanity "$REPO_SANITY"
+          check api "$API"
+          check contracts "$CONTRACTS"
+          check agent-runtime "$AGENT_RUNTIME"
+          check web-typecheck "$WEB_TYPECHECK"
+          check e2e "$E2E"
+          check marketing "$MARKETING"
+          check tenant-rls "$TENANT_RLS"
+          check demo-seed "$DEMO_SEED"
+          check backup-restore-drill "$BACKUP_RESTORE_DRILL"
+          check mqtt-tenant "$MQTT_TENANT"
+          check containers "$CONTAINERS"
+          # Pushes to main have no base branch/SHA, so migration-queue does not run there.
+          if [ "$EVENT_NAME" = "push" ]; then
+            check migration-queue "$MIGRATION_QUEUE" allow-skipped
+          else
+            check migration-queue "$MIGRATION_QUEUE"
+          fi
+          exit "$fail"

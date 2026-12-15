@@ -1,13 +1,22 @@
 import { z } from "zod";
 import { ROUTE_CATALOG } from "./catalog.ts";
-import type { RouteAccess, RouteMeta } from "./types.ts";
+import { PATH_PARAMETER_DESCRIPTIONS, QUERY_PARAMETER_DESCRIPTIONS, TAG_DESCRIPTIONS } from "./descriptions.ts";
+import type { RouteAccess, RouteHeader, RouteMeta } from "./types.ts";
 
 // Builds the committed OpenAPI 3.1 document. The output depends only on the route catalog and the routes the app
 // registers, never on the environment: callers run it under the test preload (see cli.ts).
 
 export const OPENAPI_VERSION = "3.1.0";
 // Fixed on purpose: a release bump must not change the committed spec.
-export const SPEC_INFO = { title: "GestiaPH API", version: "1.0.0" } as const;
+export const SPEC_INFO = {
+  title: "GestiaPH API",
+  version: "1.0.0",
+  description: "HTTP API for GestiaPH coproperty management, platform operations, and integrations.",
+  license: {
+    name: "MIT",
+    url: "https://github.com/gestiaph/gestiaph/blob/main/LICENSE",
+  },
+} as const;
 
 /** Anything with Elysia's handle(): the app under test or the generator's app. */
 export interface SpecSource {
@@ -25,6 +34,7 @@ const SECURITY_BY_ACCESS: Record<RouteAccess, JsonObject[]> = {
   public: [],
   delegated: [],
   secret: [{ sharedSecret: [] }],
+  agent: [{ agentToken: [] }],
 };
 
 const SECURITY_SCHEMES: JsonObject = {
@@ -39,6 +49,12 @@ const SECURITY_SCHEMES: JsonObject = {
     in: "header",
     name: "X-Coproperty-Id",
     description: "Active coproperty. Tenant routes are always scoped to it.",
+  },
+  agentToken: {
+    type: "apiKey",
+    in: "header",
+    name: "X-Agent-Token",
+    description: "Signed agent token (M42): carries agent_id, mandate_id and coproperty_id. Short-lived; minted internally.",
   },
   sharedSecret: {
     type: "http",
@@ -58,7 +74,16 @@ const ERROR_SCHEMA: JsonObject = {
       description: "Stable snake_case machine code, e.g. forbidden_role.",
     },
     message: { type: "string", description: "Human-readable message (Spanish, Colombia)." },
+    request_id: {
+      type: "string",
+      description: "Present on 500 responses: the same id as the X-Request-Id header and the server log line, to quote to support.",
+    },
   },
+};
+
+const REQUEST_ID_HEADER: JsonObject = {
+  description: "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+  schema: { type: "string" },
 };
 
 const ERROR_REF: JsonObject = { $ref: "#/components/schemas/Error" };
@@ -138,18 +163,35 @@ function toSchema(schema: z.ZodType, io: "input" | "output"): JsonObject {
   return json;
 }
 
-function queryParameters(schema: z.ZodType): JsonObject[] {
+function queryParameters(schema: z.ZodType, routeKey: string): JsonObject[] {
   const json = toSchema(schema, "input");
   const properties = (json.properties ?? {}) as Record<string, JsonObject>;
   const required = new Set((json.required ?? []) as string[]);
   return Object.keys(properties)
     .sort()
-    .map((name) => ({
-      name,
-      in: "query",
-      required: required.has(name),
-      schema: properties[name] ?? {},
-    }));
+    .map((name) => {
+      const { description: schemaDescription, ...schema } = properties[name] ?? {};
+      const description = typeof schemaDescription === "string"
+        ? schemaDescription
+        : QUERY_PARAMETER_DESCRIPTIONS[routeKey]?.[name];
+      return {
+        name,
+        in: "query",
+        required: required.has(name),
+        ...(typeof description === "string" ? { description } : {}),
+        schema,
+      };
+    });
+}
+
+function headerParameters(headers: readonly RouteHeader[]): JsonObject[] {
+  return headers.map((header) => ({
+    name: header.name,
+    in: "header",
+    required: header.required,
+    description: header.description,
+    schema: { type: "string" },
+  }));
 }
 
 function pathParamsFromPath(path: string): JsonObject[] {
@@ -157,6 +199,17 @@ function pathParamsFromPath(path: string): JsonObject[] {
     .split("/")
     .filter((segment) => segment.startsWith(":"))
     .map((segment) => ({ name: segment.slice(1), in: "path", required: true, schema: { type: "string" } }));
+}
+
+function describePathParameters(path: string, parameters: JsonObject[]): JsonObject[] {
+  if (parameters.length === 0) return parameters;
+  const segments = path.split("/");
+  return parameters.map((parameter) => {
+    if (typeof parameter.description === "string") return parameter;
+    const index = segments.indexOf(`:${parameter.name}`);
+    const description = index === -1 ? undefined : PATH_PARAMETER_DESCRIPTIONS[segments.slice(0, index + 1).join("/")];
+    return description === undefined ? parameter : { ...parameter, description };
+  });
 }
 
 /** Used only for catalog routes the Elysia plugin does not list (it skips every path that contains a dot). */
@@ -167,29 +220,48 @@ function fallbackOperationId(method: string, path: string): string {
 
 function errorResponse(status: string): JsonObject {
   const description = ERROR_DESCRIPTIONS[status] ?? "Error";
-  return { description, content: { "application/json": { schema: ERROR_REF } } };
+  return {
+    description,
+    headers: { "X-Request-Id": REQUEST_ID_HEADER },
+    content: { "application/json": { schema: ERROR_REF } },
+  };
 }
 
-function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonObject[]): JsonObject {
+function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonObject[], routeKey: string): JsonObject {
   const isOpen = meta.access === "public" || meta.access === "delegated";
   const successStatus = String(meta.successStatus ?? 200);
 
-  const responses: JsonObject = {
-    [successStatus]: meta.response
-      ? { description: "Success", content: { "application/json": { schema: toSchema(meta.response, "output") } } }
-      : { description: "Success" },
-  };
+  const isNoContent = meta.successStatus === 204;
+  const successResponse: JsonObject = isNoContent
+    ? { description: "Success" }
+    : meta.response
+      ? { description: "Success", content: { [meta.responseContentType ?? "application/json"]: { schema: toSchema(meta.response, "output") } } }
+      : meta.responseContentType
+        ? { description: "Success", content: { [meta.responseContentType]: { schema: { type: "string", format: "binary" } } } }
+        : { description: "Success" };
+  const responses: JsonObject = { [successStatus]: successResponse };
   if (!isOpen) {
     responses["401"] = errorResponse("401");
     responses["403"] = errorResponse("403");
   }
   if (meta.body || meta.query) {
-    responses["400"] = errorResponse("400");
-    responses["422"] = errorResponse("422");
+    for (const status of meta.validationErrors ?? ["400", "422"]) {
+      responses[status] = errorResponse(status);
+    }
   }
   responses["500"] = errorResponse("500");
+  // Every response carries X-Request-Id at runtime (set in onRequest), so route-specific 4xx and 5xx responses document it too.
+  for (const [status, response] of Object.entries(responses)) {
+    if (Number(status) < 400 || typeof response !== "object" || response === null) continue;
+    const documented = response as JsonObject;
+    documented.headers = { "X-Request-Id": REQUEST_ID_HEADER, ...((documented.headers as JsonObject | undefined) ?? {}) };
+  }
 
-  const parameters = [...pathParams, ...(meta.query ? queryParameters(meta.query) : [])];
+  const parameters = [
+    ...pathParams,
+    ...(meta.query ? queryParameters(meta.query, routeKey) : []),
+    ...headerParameters(meta.headers ?? []),
+  ];
   const operation: JsonObject = {
     operationId,
     summary: meta.summary,
@@ -203,7 +275,7 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   if (meta.body) {
     operation.requestBody = {
       required: true,
-      content: { "application/json": { schema: toSchema(meta.body, "input") } },
+      content: { [meta.bodyContentType ?? "application/json"]: { schema: toSchema(meta.body, "input") } },
     };
   }
   if (meta.access === "tenant") operation["x-tenant-scoped"] = true;
@@ -269,7 +341,7 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
           : (baseOperation?.operationId ?? fallbackOperationId(httpMethod, path));
 
       paths[openApiPath] ??= {};
-      paths[openApiPath][httpMethod] = buildOperation(meta, operationId, pathParams);
+      paths[openApiPath][httpMethod] = buildOperation(meta, operationId, describePathParameters(path, pathParams), key);
     }
     tags.add(meta.tag);
   }
@@ -278,7 +350,10 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
     openapi: OPENAPI_VERSION,
     info: { ...SPEC_INFO },
     servers: [],
-    tags: [...tags].sort().map((name) => ({ name })),
+    tags: [...tags].sort().map((name) => {
+      const description = TAG_DESCRIPTIONS[name];
+      return typeof description === "string" ? { name, description } : { name };
+    }),
     paths,
     components: {
       securitySchemes: SECURITY_SCHEMES,

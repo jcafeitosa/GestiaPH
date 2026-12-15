@@ -1,4 +1,4 @@
-// G-TENANT criterion 5, group g3: A→B probes for visitor_log, walkie_channel, wifi_credential, work_task,
+// G-TENANT criterion 5, group g3: A→B probes for visitor_log, walkie_channel, walkie_channel_member, wifi_credential, work_task,
 // wifi_nas_device and parcel. The harness (defineProbeSuite) seeds one row per coproperty through the owner, then runs
 // the four A→B tests per table. Register these tables in PROBED_TABLES (cross-tenant-probe-tables.ts) and remove them
 // from GENERIC_COVERAGE_ALLOW (cross-tenant-rls.test.ts) before this file counts as coverage.
@@ -12,7 +12,18 @@
 import { describe } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { user, visitorLog, walkieChannels, wifiCredential, wifiNasDevice, workTask } from "../db/schema.ts";
+import {
+  copropertyManagements,
+  memberships,
+  user,
+  visitorLog,
+  walkieChannelMembers,
+  walkieChannels,
+  wifiCredential,
+  wifiNasDevice,
+  workTask,
+  workTaskEvent,
+} from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID } from "./dev-store.ts";
 import { DB_TESTS, defineProbeSuite, findParent, parentOf, setParent, type Probe } from "./cross-tenant-probe.ts";
 
@@ -30,7 +41,14 @@ export const PROBES: Probe[] = [
     },
     mutate: sql`visitor_name = 'pwned'`,
     cleanup: async (tx) => {
-      await tx.execute(sql`delete from visitor_log where id like 'cross-v-%'`);
+      // visitor_log_guard refuses every DELETE (0124); disable it around the probe cleanup, the same
+      // pattern resetOperationsFixtures uses for its scoped deletes.
+      await tx.execute(sql`ALTER TABLE "visitor_log" DISABLE TRIGGER "visitor_log_guard"`);
+      try {
+        await tx.execute(sql`delete from visitor_log where id like 'cross-v-%'`);
+      } finally {
+        await tx.execute(sql`ALTER TABLE "visitor_log" ENABLE TRIGGER "visitor_log_guard"`);
+      }
     },
   },
   {
@@ -56,6 +74,38 @@ export const PROBES: Probe[] = [
     },
   },
   {
+    // Append-only history (migration 0105, provisional). The row needs a task of the same coproperty (composite FK).
+    // gestiaph_app holds SELECT and INSERT on this table and no UPDATE or DELETE, so the A->B UPDATE is refused with 42501
+    // and nothing is changed. The cleanup truncates the table: the append-only trigger refuses row DELETE for every role.
+    table: "work_task_event",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const taskId = `cross-evt-${randomUUID().slice(0, 8)}`;
+      await tx.insert(workTask).values({
+        id: taskId,
+        copropertyId: co,
+        title: "cross-evt",
+        status: "todo",
+        priority: "routine",
+        sourceType: "manual",
+      });
+      await tx.insert(workTaskEvent).values({
+        copropertyId: co,
+        workTaskId: taskId,
+        eventType: "created",
+        toStatus: "todo",
+        actorUserId: "cross-probe",
+      });
+      return sql`work_task_id = ${taskId}`;
+    },
+    mutate: sql`to_status = 'done'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`truncate "work_task_event"`);
+      await tx.execute(sql`delete from work_task where id like 'cross-evt-%'`);
+    },
+  },
+  {
     table: "walkie_channel",
     parents: async () => {},
     seedManagementCompany: () => DEV_MC,
@@ -75,8 +125,38 @@ export const PROBES: Probe[] = [
     },
   },
   {
+    table: "walkie_channel_member",
+    // The member row references a channel of the same coproperty, so each coproperty gets its own channel first.
+    parents: async (tx, co, scope) => {
+      const [channel] = await tx
+        .insert(walkieChannels)
+        .values({ copropertyId: co, slug: `cross-parent-${randomUUID().slice(0, 8)}`, displayName: "cross" })
+        .returning({ id: walkieChannels.id });
+      setParent(scope, "walkie_channel", co, channel!.id);
+    },
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co, ctx) => {
+      const id = randomUUID();
+      await tx.insert(walkieChannelMembers).values({
+        id,
+        copropertyId: co,
+        channelId: parentOf(ctx.scope, "walkie_channel", co),
+        userId: `cross-member-${randomUUID()}`,
+        addedBy: "cross-admin",
+      });
+      return sql`id = ${id}::uuid`;
+    },
+    mutate: sql`added_by = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from walkie_channel_member where user_id like 'cross-member-%'`);
+      await tx.execute(sql`delete from walkie_channel where slug like 'cross-parent-%'`);
+    },
+  },
+  {
     table: "wifi_credential",
     // wifi_credential.user_id references "user" (ON DELETE RESTRICT), so each coproperty gets its own user row first.
+    // RF-166: it also FKs to memberships, so the probe user gets an ACTIVE link and a membership row,
+    // removed again by the cleanup below.
     parents: async (tx, co, scope) => {
       const userId = `cross-wifi-${randomUUID()}`;
       setParent(scope, "user", co, userId);
@@ -87,6 +167,16 @@ export const PROBES: Probe[] = [
         emailVerified: false,
         createdAt: new Date(),
         updatedAt: new Date(),
+      });
+      await tx
+        .insert(copropertyManagements)
+        .values({ managementCompanyId: DEV_MC, copropertyId: co, status: "ACTIVE" })
+        .onConflictDoNothing();
+      await tx.insert(memberships).values({
+        userId,
+        copropertyId: co,
+        managementCompanyId: DEV_MC,
+        roles: ["residente"],
       });
     },
     seedManagementCompany: () => DEV_MC,
@@ -105,7 +195,19 @@ export const PROBES: Probe[] = [
     cleanup: async (tx, co, scope) => {
       await tx.execute(sql`delete from wifi_credential where username like 'cross-%'`);
       const userId = findParent(scope, "user", co);
-      if (userId) await tx.execute(sql`delete from "user" where id = ${userId}`);
+      if (userId) {
+        await tx.execute(sql`delete from memberships where user_id = ${userId}`);
+        // No DELETE policy exists on coproperty_management; delete the probe link with RLS disabled (owner only).
+        await tx.execute(sql`ALTER TABLE "coproperty_management" DISABLE ROW LEVEL SECURITY`);
+        try {
+          await tx.execute(
+            sql`delete from coproperty_management where management_company_id = ${DEV_MC}::uuid and coproperty_id = ${co}::uuid`,
+          );
+        } finally {
+          await tx.execute(sql`ALTER TABLE "coproperty_management" ENABLE ROW LEVEL SECURITY`);
+        }
+        await tx.execute(sql`delete from "user" where id = ${userId}`);
+      }
     },
   },
   {
@@ -133,6 +235,6 @@ export const PROBES: Probe[] = [
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5 (g3): tenant A never reads, writes or moves tenant B", () => {
   defineProbeSuite(PROBES, {
-    tables: ["visitor_log", "work_task", "walkie_channel", "wifi_credential", "wifi_nas_device"],
+    tables: ["visitor_log", "work_task", "work_task_event", "walkie_channel", "walkie_channel_member", "wifi_credential", "wifi_nas_device"],
   });
 });

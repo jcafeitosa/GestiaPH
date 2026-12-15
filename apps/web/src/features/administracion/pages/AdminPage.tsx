@@ -17,7 +17,7 @@ import { FormField } from "@/components/app/FormField.tsx";
 import { ChartCard } from "@/components/app/dashboard/ChartCard.tsx";
 import { bogotaDayKey, bogotaWeekKey, countBy } from "@/components/app/dashboard/aggregate.ts";
 import { ChartAreaInteractive, type DailyPoint } from "@/components/app/dashboard/shadcn/ChartAreaInteractive.tsx";
-import { SectionCard as KpiCard } from "@/components/app/dashboard/shadcn/SectionCards.tsx";
+import { SectionCard as StatCard } from "@/components/app/dashboard/shadcn/SectionCards.tsx";
 import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
@@ -51,7 +51,14 @@ const SAC_READ_ROLES: readonly Role[] = ["admin_ph", "director", "staff"];
 const PQRS_CREATE_ROLES: readonly Role[] = ["admin_ph", "residente", "copropietario"];
 
 const PQRS_STATUSES: readonly PqrsStatus[] = ["open", "in_progress", "closed"];
-const SAC_STATUSES: readonly SacTicket["status"][] = ["open", "escalated"];
+const SAC_STATUSES: readonly SacTicket["status"][] = [
+  "nuevo",
+  "en_proceso",
+  "pendiente_cliente",
+  "escalado",
+  "resuelto",
+  "cerrado",
+];
 const DEFAULT_PQRS_TYPE = "PQRS-PET";
 const MIN_SUBJECT_LENGTH = 3;
 
@@ -168,7 +175,7 @@ function barWithTopHighlight(
 ): ChartOption {
   const top = values.indexOf(Math.max(...values));
   return {
-    ...barOptions(theme, { categories: labels, values, name, horizontal: true }),
+    ...barOptions(theme, { categories: labels, values, name, horizontal: true, integer: true }),
     series: [
       {
         type: "bar",
@@ -192,7 +199,7 @@ function PqrsSectionCards() {
   return (
     <>
       {PQRS_STATUSES.map((status) => (
-        <KpiCard
+        <StatCard
           key={status}
           label={PQRS_STAT_LABELS[status]}
           value={statValue(count(status))}
@@ -205,10 +212,10 @@ function PqrsSectionCards() {
 
 function SacSectionCard() {
   const query = useSacTickets();
-  const escalated = query.data?.items.filter((item) => item.status === "escalated").length;
+  const escalated = query.data?.items.filter((item) => item.status === "escalado").length;
 
   return (
-    <KpiCard label={kpi.sacEscalated} value={statValue(escalated)} loading={query.isPending} />
+    <StatCard label={kpi.sacEscalated} value={statValue(escalated)} loading={query.isPending} />
   );
 }
 
@@ -226,6 +233,7 @@ function PqrsCharts() {
         categories: charts.weekly.labels,
         series: [{ name: dash.charts.weekly.series, values: charts.weekly.values }],
         area: true,
+        integer: true,
       }),
     [charts],
   );
@@ -252,6 +260,7 @@ function PqrsCharts() {
             description={dash.charts.trend.description}
             points={dailyPoints}
             labels={dash.charts.trend}
+            countSeries
           />
         ) : (
         <ChartCard
@@ -602,7 +611,7 @@ function CreatePqrsCard() {
           )}
         </FormField>
 
-        {createError && <StateMessage variant="error" message={createError} />}
+        {createError && <StateMessage variant="error" message={createError} error={create.error} />}
         {create.data && (
           <p className="text-sm text-status-success">
             {form.created(create.data.pqrs.radicado_number)}

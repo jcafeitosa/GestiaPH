@@ -1,6 +1,16 @@
+---
+modulo: M14
+estado: parcial
+completude: 40
+dono: SD
+prioridade: P0
+---
+
 # M14 Dashboards: especificação técnica
 
-Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, alimentada por dados em memória (`apps/api/src/modules/council/handlers.ts:19-50`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Shells web reais agregando APIs; sem registro de widgets/grants/layout; DB-D com widgets `null`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
+Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, com M36 vindo do Postgres e widgets M32 `null` até a persistência de rendición (`apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
 Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-20 abaixo, com dono em §11).
 Jurisdição aplicável: `CO`. Expansão a outros países por pacote de país (ver §8; D-J1 pendente). Brasil fora do sistema (D-O1).
 
@@ -37,7 +47,7 @@ Público: L0 operador GestiaPH (`/platform`, DB-0); L1 administradora (`/directo
 
 Liberação: nenhum widget com dado real antes de G-TENANT. Desenvolvimento com dados de fixture rotulados pode continuar em `apps/api` sem gate de produto.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis existentes em código: `apps/api/src/auth/roles.ts:7-19`. Papéis planejados (sem código): `platform_support`, `platform_finance`, `platform_compliance` (ver D-4).
 
@@ -55,7 +65,22 @@ Legenda: ✔ permitido · ✖ negado · ✔ própria unidade · ✔ agregado = s
 | Editar layout de escopo | ✖ | ✔ portfolio | ✔ copropiedad | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Ver registro de uso de widgets (M37) | ✔ sem conteúdo PII | ✔ portfolio | ✔ copropiedad | ✖ | ✖ | ✖ | ✖ | ✖ |
 
-Fontes: `docs/programa/modelo-clientes-dashboards-integrados.md:150-156`; `docs/product/personas-consejo-roles-rbac.md:14-37`; `apps/api/src/modules/council/handlers.ts:23-30` (admin_ph lê o resumo do DB-D). Linhas de layout e registro de uso são proposta deste spec.
+Fontes: `docs/programa/modelo-clientes-dashboards-integrados.md:150-156`; `docs/product/personas-consejo-roles-rbac.md:14-37`; `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (admin_ph lê o resumo do DB-D). Linhas de layout e registro de uso são proposta deste spec.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Platform_operator (L0) | saúde da plataforma | shell DB-0, uso de widgets sem PII | suporte a tenant só em sessão auditada (RN-4), break-glass leitura (D16) | agregados L0 | operação L0 | — | — |
+| Director/administradora (L1) | carteira em um olhar | DB-A portfolio, layout portfolio, cobrança agregada | não ver lista nominal de outro cliente | carteira própria | layout L1 | assinatura (M60) | via SAC/contrato |
+| Admin_ph (L2) | operar o conjunto | DB-B, DB-C leitura, DB-D leitura sem voto, layout copropiedad | widget só do próprio escopo | conjunto | layout L2 | — | — |
+| Accountant | fechamento visível | DB-C contabilidade | não editar layout | contabilidade do conjunto | — | — | apontar widget divergente |
+| Consejo | governança transparente | DB-D leitura, cobrança agregada | não votar pelo dashboard | consejo e agregado | — | — | apontar divergência |
+| Revisor_fiscal | fiscalização | DB-D leitura | parecer independente | consejo | parecer | honorários fora do app (D20) | apontar irregularidade |
+| Portería | operação do turno | DB-F portería | só escopo do turno | operação | — | — | via admin_ph |
+| Residente/copropietario | própria unidade clara | widget própria unidade (W-E1) | — | própria unidade | — | cota (M8/M9) | PQRS/SAC |
+| Profissional (advogado/contador do conjunto ou do residente) | carteira de clientes separada | shell da sua classe, identidade única e perfis separados | sigilo entre classes | clientes vinculados | — | honorários fora do app (D20) | via SAC |
+| Plataforma (GestiaPH) | permissão por widget/papel/escopo | — | nenhum widget atravessa tenant | uso sem conteúdo PII (M37) | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -167,7 +192,7 @@ Todos os caminhos são planejados. A única rota existente está em `apps/api/sr
 Idempotência: `Idempotency-Key` não se aplica. Não há escrita financeira. O `PUT` é idempotente pelo `expected_version`.
 Limite de taxa: não há API pública.
 Mensagens de erro: `apps/api/src/tenant/errors.ts` (es-CO).
-Rota existente a substituir (D-8): `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts:124`), contrato do shell `DB-D` com widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` (`apps/api/src/modules/council/handlers.ts:35-47`).
+Rota existente a substituir (D-8): `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts`, rota `GET /v1/council/dashboard-summary`), contrato do shell `DB-D` com widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` (`apps/api/src/modules/council/handlers.ts` — payload de `handleCouncilDashboardSummary`).
 
 ## 7. Eventos
 
@@ -217,8 +242,8 @@ Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por pa�
 | Item | Evidência | Estado |
 | --- | --- | --- |
 | Rota `GET /v1/council/dashboard-summary` | `apps/api/src/app.ts:124-126`; listagem em `app.ts:73` | `fixture` |
-| Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts:19-50` (403 `forbidden_role` em `:30`) | `fixture` |
-| Widgets em memória | `apps/api/src/modules/governance/store.ts:57` (`countPendingApprovals`), `apps/api/src/modules/domain/dev-fixtures.ts:49` (`getRendicionOpenPeriod`), `apps/api/src/modules/domain/dev-fixtures.ts:59` (`prestacionAdministradoraPending`), `:510` (`portalTransparenciaNivel`) | `fixture` |
+| Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (403 `forbidden_role` em `errorResponse("forbiddenRole")`) | `parcial` (M36 real; M32 `null`) |
+| Widgets | `apps/api/src/modules/governance/store.ts:57` (`countPendingApprovals`, Postgres); `rendicion_period_open_m32`, `prestacion_administradora_pending` e `portal_transparencia_nivel` são `null` em `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` (fixture `domain/dev-fixtures.ts` não existe mais; nenhum dado de fixture é servido) | `parcial` |
 | Papéis de consejo e fiscalização | `apps/api/src/auth/roles.ts:7` (`platform_operator`), `:25` (`COUNCIL_SHELL_ROLES`), `:32` (`FISCAL_OVERSIGHT_ROLES`) | `real` |
 | Testes do resumo | `apps/api/src/modules/council/council-routes.test.ts:25,41,54,67`; `apps/api/src/modules/p0-p1-routes.test.ts:35` | `real` (testes sobre fixture) |
 | Rota web do consejo | `apps/web/src/App.tsx:58` (`/consejo`), `:60-67` (`/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, sem documentação em `wireframes-texto-db-d-consejo.md`), `apps/web/src/features/consejo/pages/ConsejoPage.tsx`, `apps/web/src/api/council.ts:5` | `fixture` |
@@ -277,10 +302,10 @@ Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
 | D-2 | Identidade de M29 e M30. Canônico (catálogo l.66-67): M29 Publicidad, M30 Parceiros. "M29 Dashboard integrado Director" e "M30 Dashboard integrado Admin" (catálogo l.301-302) perdem o ID (D-O3 §5); novo ID livre por LotFontes. | `catalogo-modulos.md:66-67` vs `:301-302` | resolvido |
 | D-3 | Papel de operador L0: `superadmin` ou `platform_operator`. | `dashboard-plataforma-saas.md:42`; `dashboards-personas.md:26` vs `apps/api/src/auth/roles.ts:7`; `modelo-clientes-dashboards-integrados.md:150` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): operador L0 usa platform_operator, que já existe em roles.ts: evita criar papel novo; superadmin fica como nome legado |
 | D-4 | Papéis L0 secundários: `platform_support`, `platform_finance`, `platform_compliance` (`dashboard-plataforma-saas.md:44-45`) ou `platform_ops`, `director_l1`, `board_member` (`modulo-auditoria-observabilidad-dashboards.md:96-100`). Código usa `director`, `admin_ph` e papéis de consejo. | `dashboard-plataforma-saas.md`; `modulo-auditoria-observabilidad-dashboards.md`; `roles.ts` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): papéis L0 secundários conforme dashboard-plataforma-saas (platform_support, platform_finance, platform_compliance): é a spec de produto do dashboard de plataforma |
-| D-5 | Moeda e formato dos valores agregados. MRR e Wompi sem moeda explícita (`dashboard-plataforma-saas.md:104,108,160`). `dashboards-personas.md:153` fixa COP. Regra de jurisdição não assume COP. | `dashboard-plataforma-saas.md`; `dashboards-personas.md:153`; README Jurisdição | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): moeda por país via configuração; CO usa COP: regra de jurisdição: nenhuma constante de moeda no código |
+| D-5 | Moeda e formato dos valores agregados. MRR e Wompi sem moeda explícita (`dashboard-plataforma-saas.md:104,108,160`). `dashboards-personas.md:153` fixa COP. Regra de jurisdição não assume COP. | `dashboard-plataforma-saas.md`; `dashboards-personas.md:153`; README Jurisdição | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): moeda por país via configuração; CO usa COP: regra de jurisdição: nenhuma constante de moeda no código. Unidade do dinheiro: menor inteira `bigint` (`amount_minor`), decisão do CEO de 2026-12-10 que reverte a leitura anterior (#294) |
 | D-6 | Retenção de registros de uso de widgets: 24 meses por padrão, sem base legal citada. | `modulo-auditoria-observabilidad-dashboards.md:54` | `pendente asesor` |
 | D-7 | Backend de métricas (OpenTelemetry "pendente no ADR"). | `modulo-auditoria-observabilidad-dashboards.md:62` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): OpenTelemetry como padrão de instrumentação; o backend é decidido no M37: separa instrumentação de backend |
-| D-8 | Substituir `GET /v1/council/dashboard-summary` (fixture) pelo registro de widgets, e definir se as rotas `/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas` (`apps/web/src/App.tsx:60-67`) entram no catálogo. | `apps/api/src/app.ts:124`; `apps/web/src/App.tsx` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): widgets vêm do registro de widgets; as rotas /consejo/aprobaciones, /consejo/calendario e /consejo/finanzas entram no catálogo: elimina a fixture e fecha o catálogo de rotas |
+| D-8 | Substituir `GET /v1/council/dashboard-summary` (fixture) pelo registro de widgets, e definir se as rotas `/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas` (`apps/web/src/features/consejo/routes.ts:24,30,42`) entram no catálogo. | `apps/api/src/app.ts:572`; `apps/web/src/features/consejo/routes.ts:24,30,42` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): widgets vêm do registro de widgets; as rotas /consejo/aprobaciones, /consejo/calendario e /consejo/finanzas entram no catálogo: elimina a fixture e fecha o catálogo de rotas |
 | D-9 | Dono do widget de saúde operativa do conjunto (semáforo): M14 ou M37. | `wireframes-texto-m37-observabilidad-dashboards.md:39-49` vs `modulo-auditoria-observabilidad-dashboards.md` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): semáforo operativo do conjunto é do M14; telemetria vem do M37: saúde operativa é dado de gestão, não técnico |
 | D-10 | Dono de `/platform/observability`: M37 ou M14 (shell DB-0). | `wireframes-texto-m37-observabilidad-dashboards.md:10-23`; `dashboard-plataforma-saas.md` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): /platform/observability é do M37: telemetria técnica pertence ao M37 |
 | D-11 | NFR de desempenho e disponibilidade (p95 < 800 ms, 99,5 %), proposta do SD. | `debate-sd.md:40` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): adotar a proposta de SD (p95 < 800 ms, 99,5 %), a validar em teste de carga: meta mensurável sem custo de decisão |
@@ -290,7 +315,7 @@ Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
 | D-15 | Emissão de factura electrónica e relatório fiscal: M13 e adaptador fiscal. | `M13-fiscal-contabilidad.md` §14; §1 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): emissão de fatura eletrônica e relatório fiscal ficam fora do M14 (M13 e adaptador fiscal): fronteira fiscal já definida |
 | D-16 | Painel de contabilidade DB-C e consolidado NIIF: M13. | `M13-fiscal-contabilidad.md` §14; §1 | `pendente CEO + CFO` |
 | D-17 | Exportação para BI externo e construtor livre de dashboards. | [INFERÊNCIA] (§14 de origem) | `pendente CEO + CPO` |
-| D-18 | Personalização por arrastar e soltar além do layout por escopo. | [INFERÊNCIA] (§14 de origem) | decidido (CPO): fora da v1 ([DC-3](../../programa/decisoes-cpo-2026-12-09.md)) |
+| D-18 | Personalização por arrastar e soltar além do layout por escopo. | [INFERÊNCIA] (§14 de origem) | decidido (CPO): fora da v1 ([DC-3](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) |
 | D-19 | Detalhe de telas DB-E (app Residente) e DB-F (app Campo): só home e widgets listados em §3. | §3; `modelo-clientes-dashboards-integrados.md:146-156` | `pendente CEO + CPO` |
 | D-20 | Marca branca (white-label) do L1 no app L3. | [INFERÊNCIA] (§14 de origem) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): marca branca do L1 fora da v1: sem fonte de demanda registrada |
 
@@ -355,3 +380,11 @@ Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`):
 | M14-8 | Eventos `DashboardWidgetViewed`, `DashboardAccessDenied` (RN-8, T-8) | G-OBS-DASHBOARD, D-6, Q-4 |
 | M14-9 | Shell DB-0 `/platform` com sessão de suporte (RN-4, T-4) | G-PLATFORM-ADMIN, D-3, D-7 |
 | M14-10 | Guarda de jurisdição: `country_code` obrigatório em layout e rejeição de `BR` (T-10) | Brasil fora do sistema (D-O1); pacote `CO` em `multi-pais-nucleo-y-adaptadores.md`; D-J3 |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-consolidado-financiero-grupo-administradora.md`: GAP-11: KPI agregados grupo, fluxo contador multi-sede, modelo borrador → M14 §1/§15 (spec não cita)
+- `modulo-dashboard-asesoria-juridica-cobranza.md`: 9,6 KB: modos A/B/C administradora-proveedora, contrato L1→L2, tabs jurídica/cobrança → M14 §1/§3 + M22 §1
+- `modulo-empresa-administradora.md`: 10,4 KB visão end-to-end da administradora; candidatos M59–M63/índice — não fundir num M só
+- `modulo-operacion-multi-sede.md`: portfolio administradora multi-sede; candidatos M14/M59–M63; corrigir alias M17 ao arquivar/fundir

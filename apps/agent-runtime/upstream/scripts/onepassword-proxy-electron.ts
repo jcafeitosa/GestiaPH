@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -35,6 +36,7 @@ void main().catch(async (error) => {
 });
 
 async function main(): Promise<void> {
+  const secretKey = requiredEnv("ONEPASSWORD_E2E_SECRET_KEY");
   app.setPath("userData", join(fixtureRoot, "profile"));
   await app.whenReady();
   await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
@@ -46,7 +48,7 @@ async function main(): Promise<void> {
   const sdk = createRequire(join(process.cwd(), "package.json"))("@1password/sdk");
   const signIn = (signInAddress: string) =>
     sdk.createClient({
-      auth: unusableServiceAccountToken(signInAddress),
+      auth: unusableServiceAccountToken(signInAddress, secretKey),
       integrationName: "GestiaPH",
       integrationVersion: "0.0.0",
     });
@@ -90,16 +92,23 @@ async function main(): Promise<void> {
   app.exit(0);
 }
 
-function unusableServiceAccountToken(signInAddress: string): string {
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}.`);
+  return value;
+}
+
+function unusableServiceAccountToken(signInAddress: string, secretKey: string): string {
   const hex = "ab".repeat(32);
-  const key = "q2LHqGfuGxx4BbCqaRWeKq2LHqGfuGxx4BbCqaRWeKg";
+  const key = randomBytes(32).toString("base64url");
+  const salt = randomBytes(16).toString("base64url");
   const credentials = {
     signInAddress,
-    userAuth: { method: "SRPg-4096", alg: "PBES2g-HS256", iterations: 650000, salt: "q2LHqGfuGxx4BbCqaRWeKg" },
+    userAuth: { method: "SRPg-4096", alg: "PBES2g-HS256", iterations: 650000, salt },
     email: "gestiaph-e2e@1passwordserviceaccounts.com",
     srpX: hex,
     muk: { alg: "A256GCM", ext: false, k: key, key_ops: ["decrypt", "encrypt"], kty: "oct", kid: "mp" },
-    secretKey: "A3-ABCDEF-GHJKLM-NPQRS-TVWXY-Z2345-6789A",
+    secretKey,
     throttleSecret: { seed: hex, uuid: "abcdefghijklmnopqrstuvwxyz" },
     deviceUuid: "abcdefghijklmnopqrstuvwxyz",
   };

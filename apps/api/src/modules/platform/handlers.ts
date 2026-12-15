@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { asc, count, eq, sql } from "drizzle-orm";
-import { coproperties, eventStore } from "../../db/schema.ts";
-import { appendEvents, StreamVersionConflictError } from "../../events/event-store.ts";
+import { and, asc, count, eq, sql } from "drizzle-orm";
+import { coproperties, platformRoleGrants } from "../../db/schema.ts";
+import { appendEvents, currentStreamVersion, StreamVersionConflictError } from "../../events/event-store.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
-import { setTenantScope, type DbTx } from "../../tenant/rls.ts";
+import { setTenantScope } from "../../tenant/rls.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import { Role } from "../../auth/roles.ts";
 import { maskEmail, maskName } from "./mask.ts";
@@ -74,7 +74,7 @@ export function handleListPlatformCoproperties(request: Request): Promise<Respon
   );
 }
 
-type SupportSessionInput = { coproperty_id: string; reason: string };
+type SupportSessionInput = { coproperty_id: string; reason: string; breakGlass: boolean };
 
 async function parseSupportSessionBody(request: Request): Promise<SupportSessionInput | Response> {
   let raw: unknown;
@@ -96,16 +96,10 @@ async function parseSupportSessionBody(request: Request): Promise<SupportSession
       400,
     );
   }
-  return { coproperty_id: body.coproperty_id, reason };
-}
-
-/** Current version of a stream in the active tenant context (RLS limits max() to that coproperty). */
-async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
+  if (body.break_glass !== undefined && typeof body.break_glass !== "boolean") {
+    return platformError("invalid_break_glass", "break_glass debe ser booleano.", 400);
+  }
+  return { coproperty_id: body.coproperty_id, reason, breakGlass: body.break_glass === true };
 }
 
 /**
@@ -119,6 +113,22 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
     return await runAsPlatformRole(request, [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT], async (tx, operator) => {
       const input = await parseSupportSessionBody(request);
       if (input instanceof Response) return input;
+
+      // #304: break-glass is a property of this same audited session, never a second mechanism.
+      if (input.breakGlass) {
+        const [grant] = await tx
+          .select({ role: platformRoleGrants.role })
+          .from(platformRoleGrants)
+          .where(and(eq(platformRoleGrants.userId, operator.userId), eq(platformRoleGrants.role, Role.SUPPORT_BREAK_GLASS)))
+          .limit(1);
+        if (!grant) {
+          return platformError(
+            "break_glass_forbidden",
+            "La sesión break-glass exige el rol support_break_glass.",
+            403,
+          );
+        }
+      }
 
       const [target] = await tx
         .select({
@@ -143,18 +153,18 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
       const streamId = `access:${operator.userId}`;
       // DB-side record (migration 0022): the window is enforced by CHECK and read by platform_support_session_active().
       await tx.execute(sql`
-        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
-        values (${operator.userId}, ${target.id}, ${input.reason}, ${startedAt.toISOString()}, ${expiresAt.toISOString()})
+        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at, break_glass)
+        values (${operator.userId}, ${target.id}, ${input.reason}, ${startedAt.toISOString()}, ${expiresAt.toISOString()}, ${input.breakGlass})
       `);
       await appendEvents(tx, {
         copropertyId: target.id,
         countryCode: target.countryCode,
         streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, target.id, streamId),
         events: [
           {
             type: SUPPORT_SESSION_STARTED,
-            payload: { reason: input.reason, expires_at: expiresAt.toISOString() },
+            payload: { reason: input.reason, expires_at: expiresAt.toISOString(), break_glass: input.breakGlass },
             actorUserId: operator.userId,
             correlationId: randomUUID(),
           },
@@ -168,6 +178,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
             country_code: target.countryCode,
             reason: input.reason,
             expires_at: expiresAt.toISOString(),
+            break_glass: input.breakGlass,
             // Operator identity is masked; the raw e-mail and name never leave the server.
             operator: {
               id: operator.userId,
@@ -185,6 +196,43 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
     }
     throw err;
   }
+}
+
+/**
+ * GET /v1/platform/support-sessions/active?limit=50 (B1.2)
+ * The caller's own unexpired sessions, soonest expiry first. RLS already limits SELECT to
+ * operator_user_id = app.user_id (0022); the explicit filter keeps the intent if a future
+ * policy widens reads (compliance reads the full log through its own route, never this one).
+ * Sessions are append-only: there is no end/revoke until a migration adds it, so expiry is
+ * the only close. No tenant data is read, so no event is written.
+ */
+export function handleListActiveSupportSessions(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT], async (tx, operator) => {
+    const rawLimit = new URL(request.url).searchParams.get("limit");
+    const limit = rawLimit === null ? DEFAULT_LIST_LIMIT : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
+    if (!(limit >= 1 && limit <= MAX_LIST_LIMIT)) {
+      return platformError("invalid_limit", `limit debe estar entre 1 y ${MAX_LIST_LIMIT}.`, 400);
+    }
+    const rows = await tx.execute(sql`
+      select id, operator_user_id, coproperty_id, reason, started_at, expires_at, break_glass
+      from platform_support_session
+      where operator_user_id = ${operator.userId}
+        and expires_at > now()
+      order by expires_at asc, id asc
+      limit ${limit}
+    `);
+    return Response.json({
+      support_sessions: (rows as unknown as Record<string, unknown>[]).map((row) => ({
+        id: String(row.id),
+        operator_user_id: String(row.operator_user_id),
+        coproperty_id: String(row.coproperty_id),
+        reason: String(row.reason),
+        started_at: row.started_at instanceof Date ? row.started_at.toISOString() : String(row.started_at),
+        expires_at: row.expires_at instanceof Date ? row.expires_at.toISOString() : String(row.expires_at),
+        break_glass: row.break_glass === true,
+      })),
+    });
+  });
 }
 
 /**

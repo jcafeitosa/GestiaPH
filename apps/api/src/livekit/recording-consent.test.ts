@@ -8,7 +8,7 @@ import { user } from "../db/auth-schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../tenant/dev-store.ts";
 import { enterTenantContext, enterUserContext, type DbTx } from "../tenant/rls.ts";
 import { buildRoomName } from "./rooms.ts";
-import { ownerInsertManagementCompanies, ownerInsertCoproperties } from "../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertManagementCompanies, ownerInsertCoproperties } from "../tenant/owner-write.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const scopeA = { userId: DEV_USER_ALPHA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID };
@@ -49,6 +49,8 @@ describe.skipIf(!DB_TESTS)("G-LK-REC: recording consent isolation", () => {
         { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "A", countryCode: "CO" },
         { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "B", countryCode: "CO" },
       ]);
+    // RF-166: recording_consent.user_id now FKs to memberships.
+    await ensureDevMemberships();
   });
 
   test("a consent written under tenant A is visible to A", async () => {

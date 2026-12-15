@@ -6,6 +6,7 @@ import { appendEvents } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { ALERT_RAISED, canRaiseAlert, isPanicInCooldown, validateAlertInput } from "./alert-rules.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
 
 async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
   const [row] = await tx
@@ -69,7 +70,7 @@ export async function handleRaiseSecurityAlert(request: Request): Promise<Respon
       const streamId = `security_alert:${ctxOrErr.copropertyId}`;
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
         expectedVersion: await currentStreamVersion(tx, streamId),
         events: [

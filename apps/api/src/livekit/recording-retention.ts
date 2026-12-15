@@ -1,5 +1,5 @@
 // Recording defaults and retention per room kind (M65 §5, G-LK-REC).
-// Source: docs/programa/resolucoes-juridicas-livekit-2026-12-10 (RESOLVIDO-PROVISÓRIO, revisão jurídica pendente).
+// Source: docs/archive/2026-12/programa/resolucoes-juridicas-livekit-2026-12-10 (RESOLVIDO-PROVISÓRIO, revisão jurídica pendente).
 // Every value here is a provisional default, not legal advice. Each one can be changed by env override.
 import type { RoomKind } from "./rooms.ts";
 

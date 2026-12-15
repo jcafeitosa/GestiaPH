@@ -1,0 +1,65 @@
+# GestiaPH — runtime headless do agente (opt-in). Não entra no `docker compose up` padrão.
+# Uso: docker compose -f compose.yaml -f compose.runtime.yaml up agent-runtime
+# Exige a pasta do closure verificado (GESTIAPH_RUNTIME_CLOSURE_DIR) e o escopo do chamador.
+# GESTIAPH_API_URL é opcional: quando presente, o /health do runtime sonda o GET /health público
+# da API e reporta api.status em ok/unconfigured/unreachable sem derrubar o próprio /health.
+# Sem ela o serviço sobe igual (unconfigured); para alcançar a API o valor precisa ser um endereço
+# acessível a partir da rede agent-runtime (o runtime não depende do serviço da API).
+services:
+  agent-runtime:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
+    build:
+      context: .
+      dockerfile: apps/agent-runtime/Dockerfile
+      additional_contexts:
+        runtime-closure: ${GESTIAPH_RUNTIME_CLOSURE_DIR:?set to the verified runtime closure directory}
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3100"
+      GESTIAPH_DATA_DIR: /app/data
+      GESTIAPH_ORGANIZATION_ID: ${GESTIAPH_ORGANIZATION_ID:?set the caller organization scope}
+      GESTIAPH_USER_ID: ${GESTIAPH_USER_ID:?set the caller user scope}
+      GESTIAPH_API_URL: ${GESTIAPH_API_URL:-}
+    volumes:
+      - agent-runtime-data:/app/data
+    expose:
+      - "3100"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3100/health').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks: [agent-runtime]
+
+  # NATS with JetStream (ADR-020 section 14). Opt-in only:
+  #   docker compose -f compose.yaml -f compose.runtime.yaml --profile nats up nats
+  # Image pinned to the latest stable verified on 2026-12-14: nats-server
+  # v2.15.3, the official latest release (published 2026-11-11,
+  # https://github.com/nats-io/nats-server/releases/tag/v2.15.3, mirrored as
+  # Docker Hub library/nats:2.15.3). Never track the mutable latest tag.
+  # No host port is published: clients reach it on the agent-runtime network.
+  nats:
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    profiles: ["nats"]
+    image: nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961
+    command: ["-js", "--store_dir", "/data"]
+    volumes:
+      - nats-data:/data
+    expose:
+      - "4222"
+    restart: unless-stopped
+    networks: [agent-runtime]
+
+volumes:
+  agent-runtime-data:
+  nats-data:
+
+networks:
+  agent-runtime:
+    driver: bridge

@@ -15,8 +15,8 @@ Gates:
 - Fuente de estado: `docs/programa/critico-consolidado.md` (tabla "actualizada 2026-12-09"). Las demás tablas del mismo archivo tienen estados distintos; no se usan como prueba.
 
 Fuentes:
-- [catálogo de módulos](../programa/catalogo-modulos.md) (Tabla maestra M1–M39; extensiones M40+)
-- [gates](../programa/critico-consolidado.md)
+- [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md) (Tabla maestra M1–M39; extensiones M40+)
+- [gates](../archive/2026-12/programa/critico-consolidado.md)
 - [ADR-001 multi-tenant RLS](../architecture/adr/ADR-001-multi-tenant-rls.md) (referencia)
 - [personas y RBAC del consejo](../product/personas-consejo-roles-rbac.md) (referencia para `roles.ts`)
 

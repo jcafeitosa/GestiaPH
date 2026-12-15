@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine AS build
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS build
 WORKDIR /repo
 # The public site origin and app origin are required at build time for production (canonical URLs,
 # sitemap, portal links). No localhost defaults here: a production build without them fails below.
@@ -41,6 +41,12 @@ RUN set -eu; \
     fi; \
     bun run --cwd apps/marketing build
 
+# Hash the exact inline script and style text emitted by Astro before generating the response header.
+RUN bun apps/marketing/scripts/generate-csp-hashes.mjs \
+    /repo/apps/marketing/dist \
+    /repo/apps/marketing/nginx.conf \
+    /repo/nginx.csp.conf
+
 # Render the nginx config: the CSP allows exactly the API origin (if any) and, in production only, the analytics origin; and
 # non-production builds send X-Robots-Tag: noindex. Values are validated before substitution.
 RUN set -eu; \
@@ -53,11 +59,16 @@ RUN set -eu; \
     fi; \
     robots=""; [ "$PUBLIC_ENVIRONMENT" = "production" ] || robots='add_header X-Robots-Tag "noindex, nofollow" always;'; \
     sed -e "s#__API_ORIGIN__#${api_origin}#" -e "s#__ROBOTS_HEADER__#${robots}#" -e "s#__ANALYTICS_ORIGIN__#${analytics_origin}#g" \
-      apps/marketing/nginx.conf > /repo/nginx.rendered.conf
+      /repo/nginx.csp.conf > /repo/nginx.rendered.conf
 
-FROM nginx:1.30-alpine
+# Unprivileged nginx (#453): runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-14).
+FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+# The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
+USER root
+RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
 COPY --from=build /repo/nginx.rendered.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/marketing/dist /usr/share/nginx/html
-EXPOSE 80
+USER 101
+EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
-  CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
+  CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

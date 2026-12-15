@@ -35,6 +35,15 @@ Alternativa por API (`gh api -X POST repos/jcafeitosa/GestiaPH/rulesets`) con re
 
 Alternativa por API para un admin: `gh api -X POST repos/jcafeitosa/GestiaPH/rulesets --input ruleset.json` con una regla `merge_queue` (`merge_method` SQUASH, `max_entries_to_build` 1, `min_entries_to_merge` 1, `max_entries_to_merge` 1, `grouping_strategy` ALLGREEN, `check_response_timeout_minutes` 60) y una regla `required_status_checks` con los 5 checks.
 
+### `ci-ok` (job agregador, #364)
+
+`ci.yml` define el job `ci-ok` (`needs` sobre los 13 jobs, `if: ${{ !cancelled() }}`):
+pasa solo si todos terminaron `success`; `migration-queue` solo puede ser `skipped`
+en push a `main` (sin base contra la que comparar), nunca en PR/`merge_group`. Un
+admin puede reemplazar los 5 checks de arriba por el único `ci-ok` en el ruleset
+(mismo `integration_id` 15368). Hasta que el ruleset lo exija, los checks
+individuales siguen siendo obligatorios: `ci-ok` no relaja ninguno.
+
 ## Uso
 
 En el PR, "Merge when ready" (o `gh api` con auto merge) pone el PR en la cola; no se usa más el merge directo. Si un PR sale de la cola por check rojo, corregir y volver a encolar.

@@ -125,6 +125,7 @@ export const administracionEs = {
       createdAt: "Creada",
     },
     changeStatus: "Cambiar estado",
+    answerLabel: "Respuesta enviada al residente",
     closedNotice: "Esta PQRS está cerrada y no admite más cambios.",
     noTransitions: "No hay cambios de estado disponibles para tu rol.",
     statusUpdated: (status: string) => `Estado actualizado a ${status}.`,
@@ -162,6 +163,28 @@ export const administracionEs = {
       done: "Invitación enviada",
       sent: (email: string) => `Invitación enviada a ${email}.`,
     },
+    batch: {
+      title: "Invitar por unidad",
+      description:
+        "Selecciona las unidades: cada persona vinculada recibirá su invitación con el rol de su unidad (residente o copropietario).",
+      units: "Unidades",
+      unitsHint: "Selecciona al menos una unidad.",
+      unitsRequired: "Selecciona al menos una unidad.",
+      noUnits: "Aún no hay unidades registradas.",
+      loadError: "No pudimos cargar las unidades.",
+      submit: "Enviar invitaciones",
+      pending: "Enviando invitaciones…",
+      done: "Invitaciones enviadas",
+      summary: (invited: number, skipped: number, failed: number) =>
+        `${invited} invitadas, ${skipped} omitidas, ${failed} con error de envío.`,
+      reasons: {
+        no_email: "sin correo registrado",
+        already_member: "ya es miembro",
+        invitation_pending: "ya tenía una invitación pendiente",
+        duplicate_in_batch: "repetida en el lote",
+        email_failed: "falló el envío del correo",
+      },
+    },
     errors: {
       forbidden: "No tienes permiso para invitar personas.",
       invitationPending: "Ya hay una invitación pendiente para este correo.",
@@ -196,8 +219,12 @@ export const administracionEs = {
     "PQRS-DAT": "Datos personales",
   },
   sacStatus: {
-    open: "Abierto",
-    escalated: "Escalado",
+    nuevo: "Nuevo",
+    en_proceso: "En proceso",
+    pendiente_cliente: "Pendiente del cliente",
+    escalado: "Escalado",
+    resuelto: "Resuelto",
+    cerrado: "Cerrado",
   },
   common: {
     notFoundPage: "Esta sección no está disponible.",

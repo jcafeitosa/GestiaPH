@@ -1,9 +1,20 @@
+---
+modulo: M25
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 Status de evidência: `spec-only`. Nenhum código de convivência (manual, expediente, comparendo, sanção, comité) existe em `apps/` ou `packages/` (ver seção 9). O único vínculo real é o roteamento `PQRS-DEN` → `M25`.
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Só roteamento PQRS-DEN→M25 na main; due-process no draft #232. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
 Status de preparação: `bloqueado` (G-LEGAL-OPS, G-TENANT e G-LEGAL-PQRS `abierto` por D-O3(2); decisões D-1 a D-14 abertas; ver seção 2).
 Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`; `country_code` em toda entidade com regra ou valor de jurisdição. A plataforma deve funcionar em qualquer país da América Latina por pacote de país; Brasil fora do sistema (D-O1).
-Identificador: M25 = Convivencia y sanciones, conforme a [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (aceita pelo CEO em 2026-12-08). O catálogo ainda usa M25 para Edge de acceso no plano de integrações (ver D-1).
+Identificador: M25 = Convivencia y sanciones, conforme a [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) (aceita pelo CEO em 2026-12-08). O catálogo ainda usa M25 para Edge de acceso no plano de integrações (ver D-1).
 
-Fontes: [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) (accepted), [modulo-comite-convivencia-workflow](../../product/modulo-comite-convivencia-workflow.md) (ext. M25, accepted), [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`draft_pending_counsel`), [wireframes W-CV25-1 a W-CV25-6](../../programa/wireframes-texto-m21-m26-operacion.md), [catálogo de módulos](../../programa/catalogo-modulos.md), [critico-consolidado](../../programa/critico-consolidado.md), [cluster jurídico e privacidade](../../programa/gates/cluster-juridico-privacidade.md), [debate-legal](../../programa/debates/debate-legal.md), [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+Fontes: [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) (accepted), [modulo-comite-convivencia-workflow](../../product/modulo-comite-convivencia-workflow.md) (ext. M25, accepted), [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`draft_pending_counsel`), [wireframes W-CV25-1 a W-CV25-6](../../archive/2026-12/programa/wireframes-texto-m21-m26-operacion.md), [catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [cluster jurídico e privacidade](../../archive/2026-12/programa/gates/cluster-juridico-privacidade.md), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md), [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 1. Escopo
 
@@ -21,13 +32,13 @@ Exclusões do sistema (detalhe na seção 14):
 - Calificação de vigilantes ou de personal por residentes (ver [modulo-personal-colaboradores](../../product/modulo-personal-colaboradores.md)).
 - Cobranza judicial e escalada a proceso (M22); decisões de asamblea (M10); cobrança de cartera (M8).
 
-Rótulo de fonte de produto: P2. Épica no catálogo: `E6 ext.` ([catálogo](../../programa/catalogo-modulos.md), linha 62). Superfícies: Web DB-B (gestão) e App Residente (notificação e descargos).
+Rótulo de fonte de produto: P2. Épica no catálogo: `E6 ext.` ([catálogo](../../archive/2026-12/programa/catalogo-modulos.md), linha 62). Superfícies: Web DB-B (gestão) e App Residente (notificação e descargos).
 
 ## 2. Bloqueios
 
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-LEGAL-OPS | `abierto` (L43) | expedientes, comparendos, multa a cartera, plantillas sem sobrepromesa; GA de M22 e M25 | [critico-consolidado](../../programa/critico-consolidado.md) L43; [cluster](../../programa/gates/cluster-juridico-privacidade.md) L26 e L257–266 |
+| G-LEGAL-OPS | `abierto` (L43) | expedientes, comparendos, multa a cartera, plantillas sem sobrepromesa; GA de M22 e M25 | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L43; [cluster](../../archive/2026-12/programa/gates/cluster-juridico-privacidade.md) L26 e L257–266 |
 | G-TENANT | `abierto` por D-O3(2) (`en progreso` em L25 sem dossiê datado); toda tabela de tenant; RLS por `coproperty_id` | critico L25, L327 |
 | G-LEGAL-PQRS | `abierto` por D-O3(2) (`en progreso` em L30, L131 sem dossiê datado; `abierto` em L85, L112) | entrada `PQRS-DEN` → M25 | critico L30, L85, L112, L131 |
 | G-AGENT-OPS | `en progreso` (L74) | operação por agente em M25 (R57, L195) | critico L74, L195 |
@@ -40,7 +51,7 @@ Rótulo de fonte de produto: P2. Épica no catálogo: `E6 ext.` ([catálogo](../
 
 Regra de gate: nenhum código de M25 entra antes de G-LEGAL-OPS passar de `abierto`. Testes de bloqueio de multa (T-1, T-2) são merge blockers.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais (`apps/api/src/auth/roles.ts:6-20`): `admin_ph`, `presidente_consejo`, `consejero`, `secretario_consejo`, `tesorero_consejo`, `porteria`, `staff`, `residente`, `copropietario`. Não existem papéis de comité no código.
 
@@ -60,6 +71,19 @@ Papéis planejados (fonte: workflow ext. M25): `miembro_comite_convivencia` (ver
 | Registrar multa aprovada | não | não | sim (após acta) | não | não | não |
 
 Matriz de atores e de decisão depende de Q-2 (quem aprova sanción económica).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario reportante | convivência respeitada | reportar via PQRS, ver manual | reporte verdadeiro, canal SAC (D21) | manual e próprio caso | reportar | — | reabrir no SAC |
+| Residente denunciado | devido processo | notificação, descargos, ver só o próprio caso (RN-9) | cumprir decisão | próprio comparendo | descargos | multa só como cargo aprovado do condomínio (M8/D20) | contestar decisão conforme manual/lei |
+| Portería | registrar fato sem julgar | reportar incidente inicial | não ver comparendo | manual | reportar | — | via admin_ph |
+| Admin_ph | triagem e secretaria técnica | triar PQRS-DEN, editar manual rascunho, convocar sessão | triagem humana antes de expediente | expedientes | triagem | — | — |
+| Comité de convivencia (planejado) | recomendar com acta | ver expedientes, recomendar sanción | não decidir sanción final | expedientes | recomendação | — | — |
+| Consejo | decidir/ratificar sanción (D-2) | ver expedientes e manual | decisão fundamentada, nunca automática | expedientes | sanción | — | — |
+| Legal externo | manual conforme lei | — sem acesso a caso | texto jurídico `[PENDENTE-ASESOR]` | manual público interno | — | honorários fora do app (D20) | — |
+| Plataforma (GestiaPH) | manual versionado com acta M10 | — | nenhuma sanción automática por agente | métricas de caso | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -129,7 +153,7 @@ Eventos planejados. Publicação pelo outbox na mesma transação (ADR-020, `pro
 | `convivencia.case.opened.v1` | M25 | M6 (aviso ao residente, se aplicável) | `case_id`, `coproperty_id`, `country_code`, `origin`, `origin_ref`, `opened_at` | sem dados pessoais no payload |
 | `convivencia.case.transitioned.v1` | M25 | M6 | `case_id`, `from_status`, `to_status`, `occurred_at` | notificação ao afectado somente (RN-5) |
 | `convivencia.sanction.approved.v1` | M25 | M10 (métricas), M8 (somente se `kind = multa`) | `sanction_id`, `approval_acta_id`, `kind` | M8 não cria cobrança sem este evento |
-| `convivencia.charge.requested.v1` | M25 | M8 | `charge_request_id`, `sanction_id`, `amount_minor`, `currency` | exige `approval_acta_id`; Idempotency-Key |
+| `convivencia.charge.requested.v1` | M25 | M8 | `charge_request_id`, `sanction_id`, `approval_acta_id`, `amount_minor`, `currency` | exige `approval_acta_id`; Idempotency-Key |
 
 Fluxo de escalada a M22 (escalada judicial, product) não gera evento automático: é ação humana em M22 (RN-3, Crítico C-5).
 
@@ -184,21 +208,21 @@ Debate de simulação (não é decisão do CEO). Posições derivadas das fontes
 
 | Papel | Posição | Objeção / condição | Fonte |
 | --- | --- | --- | --- |
-| CEO | Confirmar ID canônico M25 (acta G0-1) e decidir D-1, D-3, D-4 e D-5. | Sem decisão, catálogo e código divergem. | [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md); [catálogo](../../programa/catalogo-modulos.md) L255 |
+| CEO | Confirmar ID canônico M25 (acta G0-1) e decidir D-1, D-3, D-4 e D-5. | Sem decisão, catálogo e código divergem. | [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md); [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) L255 |
 | CTO | RLS por `coproperty_id`; outbox por ADR-020; papéis de comité exigem alteração em `roles.ts` com teste de tenant. | G-TENANT `en progreso`: nenhuma tabela de convivência sem RLS e teste de fuga. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico L25 |
 | SD | Contexto `convivencia` separado de `operations`; M5 publica o caso e M25 consome por evento; não gravar nas tabelas de M5. | Não duplicar caso entre M5, M21 e M25 sem `linked_id` (RN-13). | [M5](M5-pqrs.md) (debate SD) |
 | SA | Integrações por evento: M5 (origem), M6 (aviso), M10 (acta e métricas), M8 (cobrança só com acta), M21 (incidente vinculado), M22 (escalada humana). | M8 e M22 nunca recebem ação automática (C-1, C-5). | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) (Integraciones) |
 | DP | Máquina de estados por dado (`jurisdiction_rule`), `country_code` em entidades com regra; estratégia de regra por país sem ramo condicional por código de país. | Ramo condicional por país no núcleo torna expansão um fork (C-4). | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | CPO | Fase P2; manual, comparendo e comité como fluxos separados; expediente com timeline. | Conflito de quem aprova sanción (D-2): o produto não pode ser fechado sem asesor. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md); [workflow](../../product/modulo-comite-convivencia-workflow.md) |
-| CFO | Multa só com acta e gate contable; cobrança em M8 com conciliação; valor em unidade menor. | Sem multa automática (RN-1); sem cobrança sem `approval_acta_id`. | [debate-cfo](../../programa/debates/debate-cfo.md); product (Sanciones) |
-| COO | Triagem e agenda de comité são operação do administrador; SLA interno de triagem configurável por copropiedad, sem valor padrão no código. | Carga do administrador e origem PQRS sem radicado perdem rastreio. | [debate-coo-detalle-es-co](../../programa/debates/debate-coo-detalle-es-co.md) L30 (áreas conjunto M21–M26) |
-| CMO | Sem impacto direto em aquisição: M25 é uso interno do conjunto e não tem copy pública. | Copy comercial que cite comparendo ou sanción exige G-LEGAL-OPS. | [debate-cmo](../../programa/debates/debate-cmo.md) |
-| CHRO | Sem impacto direto: contratação e RH não entram em convivência. Reabrir se portería investigada for objeto de caso. | Calificação de vigilantes por residentes é proibida (RN-11). | [debate-chro](../../programa/debates/debate-chro.md) L62, L74 |
-| CCO | Denúncia e PQRS não têm patrocínio nem banner comercial. | Toggle comercial desligado nas telas de convivência. | [debate-cco](../../programa/debates/debate-cco.md) L52, L131 |
-| CCS | Notificação ao residente por M6 com texto sem promessa de sanción; franjas `[PENDENTE-ASESOR]`. | Aviso fora da franja aprovada não é enviado (T-9). | [debate-ccs](../../programa/debates/debate-ccs.md); critico L77 |
-| CSO | Log de acesso, URL assinada de curta duração e minimização de identidade do denunciante. | Descargos com PII exigem avaliação de residência de dados (Q-6). | [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
-| Legal | Dono de G-LEGAL-OPS com CPO. Nenhum parecer; todo prazo, quórum e base legal é `[PENDENTE-ASESOR]`. | Sem dictamen, nenhum copy de sanción e nenhum fluxo de multa. | [debate-legal](../../programa/debates/debate-legal.md) L209–L210 |
-| Crítico | Bloqueia multa automática, comunicado massivo com dados e expediente cross-tenant. | C-1 a C-5 abaixo. | [debate-critic](../../programa/debates/debate-critic.md) |
+| CFO | Multa só com acta e gate contable; cobrança em M8 com conciliação; valor em unidade menor. | Sem multa automática (RN-1); sem cobrança sem `approval_acta_id`. | [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md); product (Sanciones) |
+| COO | Triagem e agenda de comité são operação do administrador; SLA interno de triagem configurável por copropiedad, sem valor padrão no código. | Carga do administrador e origem PQRS sem radicado perdem rastreio. | [debate-coo-detalle-es-co](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) L30 (áreas conjunto M21–M26) |
+| CMO | Sem impacto direto em aquisição: M25 é uso interno do conjunto e não tem copy pública. | Copy comercial que cite comparendo ou sanción exige G-LEGAL-OPS. | [debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md) |
+| CHRO | Sem impacto direto: contratação e RH não entram em convivência. Reabrir se portería investigada for objeto de caso. | Calificação de vigilantes por residentes é proibida (RN-11). | [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md) L62, L74 |
+| CCO | Denúncia e PQRS não têm patrocínio nem banner comercial. | Toggle comercial desligado nas telas de convivência. | [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) L52, L131 |
+| CCS | Notificação ao residente por M6 com texto sem promessa de sanción; franjas `[PENDENTE-ASESOR]`. | Aviso fora da franja aprovada não é enviado (T-9). | [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md); critico L77 |
+| CSO | Log de acesso, URL assinada de curta duração e minimização de identidade do denunciante. | Descargos com PII exigem avaliação de residência de dados (Q-6). | [cluster-juridico-privacidade](../../archive/2026-12/programa/gates/cluster-juridico-privacidade.md) |
+| Legal | Dono de G-LEGAL-OPS com CPO. Nenhum parecer; todo prazo, quórum e base legal é `[PENDENTE-ASESOR]`. | Sem dictamen, nenhum copy de sanción e nenhum fluxo de multa. | [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) L209–L210 |
+| Crítico | Bloqueia multa automática, comunicado massivo com dados e expediente cross-tenant. | C-1 a C-5 abaixo. | [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) |
 
 Objeções do Crítico:
 - C-1: multa gerada sem acta aprovada, mesmo como rascunho que chega à cobrança. Proibido (RN-1).
@@ -211,19 +235,19 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | ID de M25: "Convivencia y sanciones" (acta G0-1) vs "Edge acceso en conjunto" (catálogo `:274`, citado como L255). Resolvido por D-O3(4): o Edge perde o ID M25 e vira INT-* (acta G0-1 §1). | [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md); [catálogo](../../programa/catalogo-modulos.md) `:274` | resolvido (D-O3(4)); correção do catálogo fora do lote |
+| D-1 | ID de M25: "Convivencia y sanciones" (acta G0-1) vs "Edge acceso en conjunto" (catálogo `:274`, citado como L255). Resolvido por D-O3(4): o Edge perde o ID M25 e vira INT-* (acta G0-1 §1). | [acta G0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md); [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) `:274` | resolvido (D-O3(4)); correção do catálogo fora do lote |
 | D-2 | Quem aprova sanción económica: produto "Consejo aprueba sanciones" (§Capacidades 3) × workflow "consejo ratifica após recomendação de comité e acta de asamblea para multa". Conflito jurídico: vale o mais restritivo (D-O3(5)): ratificação do consejo e acta de asamblea para multa. Órgão e quórum `[PENDENTE-ASESOR]` Q-2. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) §Capacidades 3; [workflow](../../product/modulo-comite-convivencia-workflow.md) | resolvido no estado (mais restritivo); `pendente asesor` (Q-2) + CEO |
-| D-3 | Estado de G-LEGAL-PQRS: `abierto` por D-O3(2) (sem dossiê datado; `en progreso` em critico L30, L131 cede ao mais restritivo). Afeta a entrada PQRS-DEN. | [critico-consolidado](../../programa/critico-consolidado.md) | estado resolvido; dono do gate `pendente CEO` |
+| D-3 | Estado de G-LEGAL-PQRS: `abierto` por D-O3(2) (sem dossiê datado; `en progreso` em critico L30, L131 cede ao mais restritivo). Afeta a entrada PQRS-DEN. | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) | estado resolvido; dono do gate `pendente CEO` |
 | D-4 | Criar papéis `miembro_comite_convivencia` e `presidente_comite_convivencia` em `roles.ts` (ausentes hoje). | [workflow](../../product/modulo-comite-convivencia-workflow.md); `roles.ts:6-20`; critico R47 (L195 e L184–185) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar os papéis miembro_comite_convivencia e presidente_comite_convivencia em roles.ts: papéis exigidos pelo módulo |
-| D-5 | Cobrança de multa: M8 com acta (product, "cargo a cartera M8 si acta lo autoriza") vs aprovação via M36 (workflow). Escolher o caminho de aprovação. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md); [M36](M36-firma-aprobaciones.md) | pendente CEO |
-| D-6 | Incidente M21 e caso M25: vínculo por `linked_id` ou cópia. | [M5](M5-pqrs.md) (SD) | decidido (CPO): `linked_id` ([DC-4](../../programa/decisoes-cpo-2026-12-09.md)); SD confirma |
+| D-5 | Cobrança de multa: **M8 com acta** (product, "cargo a cartera M8 si acta lo autoriza"); a aprovação via M36 é a firma do acta autorizante, não um caminho paralelo de cobrança. Consumidor registrado: M8 (§7 desta spec; D-12 do M8). | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md); [M36](M36-firma-aprobaciones.md) | `aceita` (reconciliação RF-122, 2026-12-14) |
+| D-6 | Incidente M21 e caso M25: vínculo por `linked_id` ou cópia. | [M5](M5-pqrs.md) (SD) | decidido (CPO): `linked_id` ([DC-4](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)); SD confirma |
 | D-7 | Multa: nenhum evento de cobrança sem `approval_acta_id`. | G-LEGAL-OPS (critério a) | pendente CEO |
 | D-8 | Países além de `CO`: pacote de país (D-J1, multi-país) antes de qualquer regra de outro país. | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): outros países só com pacote de jurisdição; nenhuma regra de outro país agora: regra multi-país |
-| D-9 | Notificação com dados pessoais em comunicado massivo fora do sistema (C-2). | [debate-critic](../../programa/debates/debate-critic.md) | pendente CEO + DP |
+| D-9 | Notificação com dados pessoais em comunicado massivo fora do sistema (C-2). | [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) | pendente CEO + DP |
 | D-10 | Multa automática e cobrança sem acta fora do sistema (RN-1). | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) | pendente CEO + CFO |
-| D-11 | Calificação de residentes sobre vigilantes ou portería fora do sistema (RN-11). | [debate-chro](../../programa/debates/debate-chro.md) L62, L74 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): qualificação de vigilantes ou portaria fica fora do sistema: fora de escopo |
+| D-11 | Calificação de residentes sobre vigilantes ou portería fora do sistema (RN-11). | [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md) L62, L74 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): qualificação de vigilantes ou portaria fica fora do sistema: fora de escopo |
 | D-12 | "Tribunal interno" e substituição de autoridade fora do sistema. | [workflow](../../product/modulo-comite-convivencia-workflow.md) | pendente asesor + CEO |
-| D-13 | Escalada judicial automática fora do sistema (M22; C-5). | [debate-critic](../../programa/debates/debate-critic.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): escalada judicial automática fica fora do sistema (M22): fronteira já definida |
+| D-13 | Escalada judicial automática fora do sistema (M22; C-5). | [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): escalada judicial automática fica fora do sistema (M22): fronteira já definida |
 | D-14 | Decisões de asamblea (M10) e cobrança de cartera (M8) fora de M25. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) | pendente CEO |
 
 ## 12. Perguntas abertas
@@ -273,3 +297,13 @@ Decisões:
 - [Índice do padrão de módulos](README.md)
 - [M5 PQRS](M5-pqrs.md) · [M8 cartera](M8-cartera.md) · [M10 asambleas](M10-asambleas.md) · [M21 seguridad](M21-seguridad-conjunto.md) · [M22 gestión jurídica](M22-gestion-juridica.md) · [M36 firma](M36-firma-aprobaciones.md) · [M6 comunicaciones](M6-comunicaciones.md) · [M18 mudanzas](M18-mudanzas-censos.md)
 - [Glosario es-CO](../../product/glossario-es-co.md)
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite só com evidência automatizada dos itens abaixo e gates jurídicos aplicáveis; nenhuma sanção, multa ou cobrança automática é aceita em hipótese alguma.
+
+- **US/RN/T sob medida:** US-1+RN-3/T-3 (`PQRS-DEN` roteado cria só item de triagem; expediente nasce de triagem humana preservando o radicado M5); US-2+RN-12/T-10 (manual vigente com acta M10; publicar sem `approval_acta_id` → 422 e versão fica `draft`); US-3 (descargos com adjuntos dentro do prazo configurado, com snapshot RN-4 na abertura); US-4 (comité vê expedientes atribuídos, deixa acta e recomenda, sem decidir); US-5+RN-8 (consejo decide/ratifica conforme o órgão do reglamento/lei, sem escolher silenciosamente a fonte conflitante D-2). RN-1/T-1/T-2/T-8: multa sem acta aprovada é recusada no banco e na API (422 `approval_acta_required`), nenhum `convivencia_charge_request` nem evento a M8, e replay com a mesma `Idempotency-Key` não duplica cobrança aprovada. RN-2/T-6: toda transição de decisão tem ator humano registrado, transição inválida → 409 e `convivencia_case_event` append-only. RN-5: notificação só ao afectado, sem comunicado masivo com nome/unidade/sanción. RN-6/T-9: fora da franja configurada, notificação enfileira sem enviar. RN-7/T-7: copy sem «tribunal interno», «sanción automática», «plazo legal» nem «garantizado». RN-10: métricas/export à assembleia agregados, sem unidade nem nome. RN-11: portería reporta fato sem qualificar residente. RN-13: vínculo M21 por `linked_id`, sem duplicar caso entre M5/M21/M25.
+- **Cross-tenant / RLS regra C:** manual, `convivencia_case`, comparendo, sesión/acta de comité e sanción com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-4 estendido: caso, manual em rascunho, descargos e métricas da copropiedade A invisíveis a partir de B por lista, ID e export; `linked_id` não resolve caso de outra copropiedade.
+- **Cross-role (§3):** residente/copropietario vê manual e só o próprio caso (T-5/RN-9, sem identidade do denunciante quando a política protege), reporta via PQRS/SAC e apresenta descargos; portería reporta e não vê comparendo; `admin_ph` tria, edita rascunho, convoca como secretaría técnica e registra multa só após acta; comité (miembro/presidente, planejados) recomenda sem decidir sanción; consejo decide/ratifica; legal externo sem acesso a caso. Agente não decide, não sanciona e não cobra (transição de decisão é humana, RN-2).
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com manual publicado com acta e versão `draft`, `PQRS-DEN` em triagem, expediente por ruido e por mascotas, comparendo em descargos, sesión de comité com recomendação, sanción de amonestación e proposta de multa sem acta (para provar a recusa RN-1); usuários es-CO de residente reportante, residente denunciado, portería, `admin_ph`, comité e consejo nas duas, com unidades de mesmo número nas duas copropiedades.
+- **Matriz de partes testada (§3):** reportante reporta e reabre via SAC (D21: contato de saída do conjunto sobre o caso gera registro SAC, voz transcrita com áudio vinculado); denunciado recebe notificação, apresenta descargos e só paga multa como cargo aprovado do condomínio via M8 (D20), contestando conforme manual/lei; portería só reporta; `admin_ph` faz triagem humana; comité recomenda com acta; consejo decide fundamentado, nunca automático; legal externo recebe honorários fora do app (D20) sem ver caso; plataforma não sanciona por agente.

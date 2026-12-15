@@ -14,7 +14,7 @@ import {
   type ServerSummary,
 } from "@gestiaph/contracts/ipc";
 import { createFormat, resolveLocale, translateFor, withHourCycle } from "@gestiaph/i18n";
-import { localizeSourceText } from "@gestiaph/i18n/source";
+import { localizeSourceText, sourceText } from "@gestiaph/i18n/source";
 import { createGestiaPHLogger, toLogValue } from "@gestiaph/logging";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@gestiaph/team-client/account-live";
 import { createRemoteDirectoryRefresh, REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@gestiaph/team-client/remote-directory";
@@ -1418,7 +1418,15 @@ function forwardCentralAuth(state: CentralAuthState): void {
 function acceptDeepLink(link: DeepLink): void {
   if (link.kind === "auth-callback") {
     completeDesktopLogin(link).catch((error: unknown) => {
-      logger.warn("desktop login failed", { error: toLogValue(error) });
+      logger.warn("desktop login disabled", { error: toLogValue(error) });
+      const message = error instanceof Error ? error.message : sourceText("error.auth.login_method_disabled");
+      const state: CentralAuthState = {
+        status: "error",
+        issue: { code: "login_method_disabled", message },
+      };
+      for (const secondary of windows.getSecondaryWindows()) sendToRenderer(secondary, IPC_ENDPOINTS.auth.event, state);
+      const window = windowHolder.current;
+      if (window && !window.isDestroyed()) sendToRenderer(window, IPC_ENDPOINTS.auth.event, state);
     });
     return;
   }

@@ -1,4 +1,14 @@
+---
+modulo: M48
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
+---
+
 # M48 OCR de facturas de proveedor: especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Provedor OCR não escolhido (decisão pendente, ver plano). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico nem contábil: regra de NIT, IVA, retenção e factura fica `[PENDENTE-ASESOR]` ou `[PENDENTE-CONTADOR]` até fonte verificada.
 
@@ -42,12 +52,12 @@ Público: `accountant` (confirma), `admin_ph` (sobe factura e acompanha), `revis
 | G-FISC | `en progreso` em `critico-consolidado.md:31`; `abierto` em `:86` | Bloqueia M48-4 (RADIAN) e conferência de NIT contra factura eletrônica | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | G-TENANT | `en progreso` em `critico-consolidado.md:21` | Bloqueia M48-2 (`invoice_ingests`) até RLS testado | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Bloqueia M48-5 (trilha em M34) | [M34](M34-compliance.md) |
-| M24 | `docs/specs/modulos/M24-proveedores.md` (spec) | Destino da CxP (`invoices` de M24); sem código | [M24](M24-proveedores.md) |
+| M24 | `docs/specs/modulos/M24-proveedores.md` (spec) | Destino da CxP (`supplier_payables` de M24, §5/RN-11 — dono único RF-122); sem código | [M24](M24-proveedores.md) |
 | D-1, D-2, D-3 | `pendente CEO + CFO`, `pendente CEO + CTO + Legal`, `pendente asesor` (§11) | Limiar de revisão, provedor de OCR e base legal de dado de NIT de pessoa natural | §11 |
 
 Sem D-1 fechado, a revisão humana acima de limite não tem valor; a API responde `422 threshold_not_configured` (padrão de M53 §5).
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ leitura` somente leitura; `AP` vira `ApprovalRequest` (ADR-019 §2).
 
@@ -66,6 +76,20 @@ Regras de papel:
 - Quem sobe e quem confirma podem ser a mesma pessoa, mas não aprovam o pagamento da CxP que criaram (M53 RN-1 e RN-11: cruzamento sem mesma pessoa em duas etapas).
 - Agente de extração lê, extrai e propõe. Não confirma CxP e não cria fornecedor (RN-8).
 - Cargos e mandato de agente: M52 (§3.1 e §4.4).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Contador | CxP rascunho sem digitar | subir, corrigir, confirmar CxP draft, anular com motivo | confirmação humana sempre; acima do limite, segunda pessoa (D-1) | extração e confiança | confirmação da CxP | — | — |
+| Admin_ph | factura do fornecedor registrada | subir e ver extração (leitura) | não corrigir nem confirmar | extração | upload | — | — |
+| Presidente/tesorero_consejo | pago autorizado | aprovar AP acima do limite e pago da CxP (M24/M9) | não aprovar CxP que criou (M53 RN-1) | AP e CxP | aprovação de pago | — | rejeitar AP |
+| Revisor_fiscal | trilha da ingestão | leitura de extração e trilha (M34) | — | trilha | — | honorários fora do app (D20) | apontar factura indevida |
+| Proveedor/fornecedor | factura reconhecida e paga | emitir factura válida (NIT, número, IVA) | dados fiscais verdadeiros | estado via administradora | — | recebe fora do fluxo de cota; pago a fornecedor é do condomínio (M24) | via SAC/administradora |
+| Agente de extração | extrair com confiança | ler e propor campos | não confirma CxP nem cria fornecedor (RN-8) | documento asignado | propõe | — | — |
+| DIAN | factura eletrônica válida | validar documento do emitente | — | FE do fornecedor | aceitação | — | — |
+| Residente | custo do conjunto transparente | — | — | resumo de gastos via consejo | — | cota que financia a CxP (D20) | PQRS/SAC |
+| Plataforma (GestiaPH) | `needs_review` quando incerto (RN-4) | — | nunca CxP automática sem humano | métricas de confiança | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -115,7 +139,7 @@ Proposta de engenharia. Tabelas planejadas, não existentes. Todas com `coproper
 | | confirmed_at | timestamptz | sim | não | — | — | |
 | | idempotency_key | text | sim | não | — | — | unique (coproperty_id, idempotency_key) (RN-7) |
 
-Chave de idempotência: `Idempotency-Key` no upload e na confirmação. A confirmação cria CxP (escrita financeira) e exige a chave.
+Chave de idempotência: `Idempotency-Key` no upload e na confirmação. A confirmação cria CxP (escrita financeira) e exige a chave. A CxP resultante não mora no M48: é a linha `draft` de `supplier_payables` do M24 (criada pelo consumo de `invoice.ingest.confirmed.v1`; RN-11/D-6 do M24, RF-122).
 
 ## 6. API
 
@@ -205,7 +229,7 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Limiar de valor para revisão humana acima do qual confirmar exige segunda pessoa (`dual_approval_required`) | M53 §11.2 D-3 (limiares com CFO e Legal); M53 §5 | pendente CEO + CFO |
+| D-1 | Limiar de valor para revisão humana acima do qual confirmar exige segunda pessoa (`dual_approval_required`). É o limiar de **revisão OCR/confirmação do M48**, distinto dos limiares de aprovação de gasto do M24 (`approval_thresholds`, dono único RF-121): não reutiliza aquela tabela. | M53 §11.2 D-3 (limiares com CFO e Legal); M53 §5 | pendente CEO + CFO |
 | D-2 | Provedor de OCR e ADR de escolha (dado sai do tenant para terceiro) | G-IA; ADR-017 | pendente CEO + CTO + Legal |
 | D-3 | Base legal, retenção e acesso a arquivo e payload com NIT de pessoa natural | Ley 1581; M10 Q-9 (padrão) | pendente asesor |
 | D-4 | Limiar de confiança para marcar campo como `needs_review` | Este documento (RN-3) | pendente CFO + asesor |
@@ -262,3 +286,15 @@ Objeções do Crítico (C-n):
 | M48-3 | E4 ext. | Extração e rascunho de CxP em M24 com confirmação humana | M24; M48-2; D-1; D-4; Q-1; Q-4 |
 | M48-4 | E4 ext. | Conferência com recepção de factura eletrônica e RADIAN | G-FISC; `docs/engineering/dian-radian-recepcion-fe.md`; D-6 |
 | M48-5 | E4 ext. | Trilha de cada etapa em M34 | G-COMPLIANCE-AUDIT; M34 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/RN-1/RN-2 (T-1/T-2):** upload aceita só PDF/JPG/PNG (outro tipo → 422 `unsupported_mime`) e mesmo `file_hash` no conjunto retorna 409 `duplicate_file` sem criar registro; a extração é assíncrona (`extracting`) e notificada, nunca síncrona no upload.
+- [ ] **US-2/RN-3–RN-5 (T-3/T-4):** cada campo extraído (NIT, número, data, total, IVA, itens) carrega confiança; campo obrigatório ausente, confiança baixa, NIT inválido (422 `nit_invalid` com `reason`) ou total acima do limite levam a `needs_review`, e sem limiar configurado a confirmação retorna 422 `threshold_not_configured` em vez de assumir valor.
+- [ ] **RN-6/RN-7 (T-5/T-7):** mesmo NIT do emitente + número já confirmado retorna 409 `duplicate_invoice`; a confirmação humana registra `confirmed_by`/`confirmed_at` e exige o `confirmed_fields_hash` do que foi visto (hash antigo → 409 `fields_changed`), criando uma única CxP draft em M24 com `invoice_ingest_id` de origem (RN-9).
+- [ ] **RN-8 (T-6):** agente de extração lê e propõe campos, mas nunca confirma CxP nem cria fornecedor; tentativa direta retorna 403 `human_only_action` e gera `ApprovalRequest` para humano.
+- [ ] **RN-10 (T-10):** a CxP criada nasce sem aprovação de pagamento e quem confirmou não aprova o pagamento; aprovação segue M24/M9 por `presidente_consejo`/`tesorero_consejo`, com a segregação de M53 RN-1.
+- [ ] **Cross-role:** `admin_ph` sobe a factura e vê a extração em leitura, mas não corrige nem confirma; `accountant` corrige, confirma e anula com motivo (acima do limite, com segunda pessoa/`presidente_consejo` aprovando o `AP`); `revisor_fiscal` só lê extração e trilha M34; `proveedor` e `residente` não acessam extração, arquivo nem payload.
+- [ ] **RLS regra C (RN-9/RN-11/RN-13, T-8/T-9):** `invoice_ingests` nasce com `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy `TO gestiaph_app` (nunca `TO public`), `country_code` obrigatório e isolamento por `coproperty_id`; tenant A não lê factura do tenant B (404), arquivo original só para `accountant` e nenhum evento carrega NIT, nome ou valor.
+- [ ] **Seed demo es-CO:** facturas fictícias de proveedor colombiano (PDF e JPG) marcadas `fixture`, com NIT fictício válido, IVA do pacote CO, uma ingestão `needs_review` por confiança baixa e uma `confirmed` com CxP draft, usuários `accountant`/`admin_ph`/`revisor_fiscal` e textos em es-CO, sem factura nem NIT real.
+- [ ] **Verificação D20:** honorários de `revisor_fiscal` ficam fora do app; a cota do residente que financia a CxP é cargo do condomínio (M8/M9) e o pagamento ao fornecedor é do condomínio via M24/M9 — M48 não cobra serviço de terceiro do residente no app nem retém valor dele.

@@ -1,20 +1,17 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
-import { db } from "../db/client.ts";
+import { copropertyManagements, coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
+import { authDb } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
-import { findDbMembership, requireTenantContext } from "./guard.ts";
+import { findDbMembership, platformAccountStatus, requireTenantContext, resolveSessionCaller } from "./guard.ts";
+import { getSessionForRequest } from "../auth/session.ts";
 import { withTenantRequest } from "./request-tx.ts";
-import {
-  getActiveCoproperty,
-  listMembershipsForUser,
-  setActiveCoproperty,
-} from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import type { ActiveCopropertySession, CopropertyRole, TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
+import { MEMBERSHIP_STATUS_IDS } from "@gestiaph/contracts/session";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -33,17 +30,17 @@ const betterAuthVersion: string = (() => {
   }
 })();
 
+type MembershipStatus = (typeof MEMBERSHIP_STATUS_IDS)[number];
+
 /**
  * Platform roles and the second factor for the web shell (CEO decision 2026-12-10). The web reads
  * `platform_roles` instead of probing /v1/platform, so non-operators never hit a 403 on it. The API
  * still enforces the grant and MFA on every /v1/platform route (modules/platform/guard.ts).
  */
-async function readPlatformSession(userId: string): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
-  const [account] = await db
-    .select({ twoFactorEnabled: user.twoFactorEnabled })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
+async function readPlatformSession(
+  userId: string,
+  twoFactorEnabled: boolean,
+): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
   const grants = await withUserContext(userId, (tx) =>
     tx
       .select({ role: platformRoleGrants.role })
@@ -52,34 +49,51 @@ async function readPlatformSession(userId: string): Promise<{ platform_roles: st
   );
   return {
     platform_roles: grants.map((g) => g.role),
-    two_factor_enabled: account?.twoFactorEnabled === true,
+    two_factor_enabled: twoFactorEnabled,
   };
+}
+
+/** Dev auth only: the header id has no session, so the flag is read from the `user` row on `authDb` (gestiaph_auth). */
+async function devTwoFactorEnabled(userId: string): Promise<boolean> {
+  const [account] = await authDb
+    .select({ twoFactorEnabled: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return account?.twoFactorEnabled === true;
 }
 
 /**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
  * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
- * Each coproperty name is read inside its own tenant context, because coproperties_tenant_isolation hides the rest.
+ * Each coproperty name + management-link status is read inside ONE per-membership withTenantContext (not two),
+ * using the memoized session from auth/session.ts.
  */
 export async function handleListMemberships(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) {
     const userOrErr = resolveUserIdFromRequest(req);
     if (userOrErr instanceof Response) return userOrErr;
+    const { listMembershipsForUser } = await import("./dev-store.ts");
     const rows = listMembershipsForUser(userOrErr);
     return Response.json({
+      // The dev store has no coproperty_management rows, so every dev membership reports ACTIVE.
       memberships: rows.map((m) => ({
         management_company_id: m.managementCompanyId,
         coproperty_id: m.copropertyId,
+        status: "ACTIVE",
         roles: m.roles,
       })),
-      ...(await readPlatformSession(userOrErr)),
+      ...(await readPlatformSession(userOrErr, await devTwoFactorEnabled(userOrErr))),
     });
   }
 
-  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
+  // Use per-request memoized session lookup (#288/#353) — no X-Coproperty-Id required for this endpoint.
+  const session = await getSessionForRequest(req);
   if (!session?.user) return errorResponse("unauthenticated");
   const userId = session.user.id;
+  const twoFactorEnabled = session.user.twoFactorEnabled === true;
 
+  // Read all memberships for this user under user context (RLS self-select).
   const rows = await withUserContext(userId, (tx) =>
     tx
       .select({
@@ -95,28 +109,61 @@ export async function handleListMemberships(req: Request): Promise<Response> {
     management_company_id: string;
     coproperty_id: string;
     coproperty_name: string;
+    status: MembershipStatus;
+    account_status?: string;
     roles: CopropertyRole[];
   }[] = [];
+
+  // Per membership: ONE withTenantContext that reads BOTH coproperty name and management link status.
+  // This avoids N transactions and respects RLS — each call sets app.coproperty_id for that membership's coproperty.
   for (const m of rows) {
-    const [co] = await withTenantContext(
-      { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId },
-      (tx) =>
-        tx
-          .select({ displayName: coproperties.displayName })
-          .from(coproperties)
-          .where(eq(coproperties.id, m.copropertyId))
-          .limit(1),
-    );
-    // Deleted after the membership read: the FK cascade removes its membership too.
-    if (!co) continue;
+    const tenant = { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId };
+    const [copropertyAndLink] = await withTenantContext(tenant, async (tx) => {
+      const found = await tx
+        .select({
+          displayName: coproperties.displayName,
+          linkStatus: copropertyManagements.status,
+        })
+        .from(coproperties)
+        .leftJoin(
+          copropertyManagements,
+          and(
+            eq(copropertyManagements.copropertyId, coproperties.id),
+            eq(copropertyManagements.managementCompanyId, m.managementCompanyId),
+            isNull(copropertyManagements.endedAt),
+          ),
+        )
+        .where(eq(coproperties.id, m.copropertyId))
+        .limit(1);
+      // RF-114 (#386): the platform account status rides along so the picker can show a suspended/closing/
+      // closed coproperty as blocked instead of offering a choice the tenant guard will refuse.
+      const accountStatus = await platformAccountStatus(tx, m.copropertyId, m.managementCompanyId);
+      return found.map((row) => ({ ...row, accountStatus }));
+    });
+
+    const copropertyName = copropertyAndLink?.displayName ?? "Unknown";
+    const linkStatus = copropertyAndLink?.linkStatus ?? null;
+    // Deleted coproperty after the membership read: the FK cascade removes its membership too.
+    if (!copropertyAndLink) continue;
+
+    // The open link between this management company and the coproperty decides the status.
+    // No open link means the membership is still listed but reported as UNLINKED.
+    const status: MembershipStatus = (linkStatus as MembershipStatus | undefined) ?? "UNLINKED";
+
     result.push({
       management_company_id: m.managementCompanyId,
       coproperty_id: m.copropertyId,
-      coproperty_name: co.displayName,
+      coproperty_name: copropertyName,
+      status,
+      ...(copropertyAndLink.accountStatus ? { account_status: copropertyAndLink.accountStatus } : {}),
       roles: m.roles as CopropertyRole[],
     });
   }
-  return Response.json({ memberships: result, ...(await readPlatformSession(userId)) });
+
+  return Response.json({
+    memberships: result,
+    ...(await readPlatformSession(userId, twoFactorEnabled)),
+  });
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {
@@ -131,6 +178,7 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
   if (!parsed.success) return errorResponse("invalidCopropertyId");
   const copropertyId = parsed.data.coproperty_id;
 
+  const { setActiveCoproperty } = await import("./dev-store.ts");
   const session = setActiveCoproperty(userOrErr, copropertyId);
   if (!session) return errorResponse("forbiddenCoproperty");
 
@@ -147,9 +195,9 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
  * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request.
  */
 async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
-  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
-  if (!session?.user) return errorResponse("unauthenticated");
-  const userId = session.user.id;
+  const caller = await resolveSessionCaller(req);
+  if (caller instanceof Response) return caller;
+  const userId = caller.userId;
 
   const json: unknown = await req.json().catch(() => undefined);
   const parsed = activeCopropertyBodySchema.safeParse(json);
@@ -195,7 +243,7 @@ export async function handleTenantPing(req: Request): Promise<Response> {
     const ctxOrErr = await requireTenantContext(req);
     if (ctxOrErr instanceof Response) return ctxOrErr;
     return Response.json({
-      ...tenantBase(ctxOrErr, getActiveCoproperty(ctxOrErr.userId)),
+      ...tenantBase(ctxOrErr, (await import("./dev-store.ts")).getActiveCoproperty(ctxOrErr.userId)),
       rls_session: { app_coproperty_id: null, app_management_company_id: null, visible_coproperties: null },
     });
   }
@@ -209,7 +257,8 @@ export async function handleTenantPing(req: Request): Promise<Response> {
     );
     const visible = await tx.select({ id: coproperties.id }).from(coproperties);
     return Response.json({
-      ...tenantBase(ctx, getActiveCoproperty(ctx.userId)),
+      // Production never reads the dev store (RF-169, #441): no dev active session exists here.
+      ...tenantBase(ctx, null),
       rls_session: {
         app_coproperty_id: vars?.coproperty_id ?? null,
         app_management_company_id: vars?.management_company_id ?? null,

@@ -1,4 +1,14 @@
+---
+modulo: M68
+estado: planejado
+completude: 5
+dono: ARQ
+prioridade: P3
+---
+
 # M68 Catálogo de sensores fixos e integração com os módulos: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Zero código/driver; depende M67/M12/M73/M74. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only` (sem código). Não existe `apps/` de telemetria nem driver de sensor no repo.
@@ -396,3 +406,25 @@ Faixas em COP, sem cotação. Não incluem instalação, mão de obra, cabos lon
 - **P9 (jurídica/normativa):** homologação de rádio, normas de gás, de piscina e de qualidade de água para consumo. `[PENDENTE-ASESOR]`.
 
 Estado: `documentado`. Não entra em desenvolvimento por agentes até o debate de 15 papéis e os pareceres.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | segurança e medição justa | aviso de sensor, leitura própria quando for cobrança | — | próprio consumo/avisos | — | cota/consumo (D20) | PQRS/SAC |
+| Admin_ph/mantenimiento | sensor provisionado e mantido | catálogo por local, provisionamento, alertas M11/M21 | alarme de vida nunca depende da nuvem (G-SAFETY-LOCAL) | sensores do conjunto | provisionar | — | via administradora |
+| Consejo | compra homologada e privacidade | aprovar catálogo e retenção | fabricante/homologação G-HW-OEM | agregado | aprovar compra | orçamento do conjunto | apontar sensor invasivo |
+| Fabricante/instalador terceiro | instalar e manter | acesso ao sensor contratado | ACL MQTT por tenant, TLS | só o sensor contratado | — | recebe fora da retenção de cota (D20) | via contrato/SAC |
+| Plataforma (GestiaPH) | telemetria isolada por tenant | — | G-TENANT antes de tópico MQTT em produção; minimização G-DPA-SENSORES/MEDIDORES | métricas de sensor | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M68-1 admin provisiona sensor do catálogo num local. **Aceite:** sensor de gás/fumaça dispara alarme local sem nuvem; leitura individual só com base contratual e aviso.
+
+- T-M68-1 cross-tenant MQTT/RLS: telemetria não cruza conjunto.
+- T-M68-2 alarme local de gás/fumaça sem rede (G-SAFETY-LOCAL).
+- T-M68-3 provisionamento sem homologação G-HW-OEM bloqueado p/ escala.
+- T-M68-4 retenção/minimização de leitura individual.
+- T-M68-5 seed es-CO: sensor demo de bomba/ascensor sem dado real.

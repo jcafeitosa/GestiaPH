@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { platformRoleGrants, user } from "../../db/schema.ts";
-import { ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import { membershipInvitations, platformRoleGrants, user } from "../../db/schema.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -14,6 +14,7 @@ describe.skipIf(!enabled)("M59 client accounts (Postgres)", () => {
   const complianceId = crypto.randomUUID();
   const operatorId = crypto.randomUUID();
   const mcRef = crypto.randomUUID();
+  const coRef = crypto.randomUUID();
   const accountId = crypto.randomUUID();
   const app = createApp();
 
@@ -37,6 +38,19 @@ describe.skipIf(!enabled)("M59 client accounts (Postgres)", () => {
       { userId: operatorId, role: "platform_operator" },
     ]);
     await ownerInsertManagementCompanies({ id: mcRef, legalName: "M59 clients test" });
+    await ownerInsertCoproperties([{ id: coRef, managementCompanyId: mcRef, displayName: "M59 closing test", countryCode: "CO" }]);
+    // A pending invitation of this management company: closing must expire it (offboarding, RF-114).
+    await ownerTx(coRef, (tx) =>
+      tx.insert(membershipInvitations).values({
+        copropertyId: coRef,
+        managementCompanyId: mcRef,
+        email: `closing-${accountId}@test.local`,
+        roles: ["residente"],
+        tokenHash: `hash-${accountId}`,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        createdBy: operatorId,
+      }),
+    );
     // Platform table: seed as the operator, so the insert policy (operator grant) applies.
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
@@ -109,5 +123,37 @@ describe.skipIf(!enabled)("M59 client accounts (Postgres)", () => {
         await tx.execute(sql`delete from platform_account_status_history`);
       }),
     ).rejects.toThrow();
+  });
+
+  // RF-114 (#386): closing is the offboarding step; closed is terminal.
+  test("begin-closing expires pending invitations and blocks reactivation; finish-closing is terminal", async () => {
+    const closing = await post(`/v1/platform/clients/${accountId}/begin-closing`, operatorId, {
+      reason: "la administradora termina el contrato con GestiaPH",
+    });
+    expect(closing.status).toBe(200);
+    expect(await closing.json()).toMatchObject({ client: { status: "closing" } });
+
+    const invitations = await ownerTx(coRef, (tx) =>
+      tx.execute(sql`select status from membership_invitation where management_company_id = ${mcRef}`),
+    );
+    expect((invitations as unknown as { status: string }[]).map((r) => r.status)).toEqual(["expired"]);
+
+    // From closing there is no way back to active.
+    expect((await post(`/v1/platform/clients/${accountId}/reactivate`, operatorId, { reason: "intento de reactivar un cliente en cierre" })).status).toBe(409);
+    expect((await post(`/v1/platform/clients/${accountId}/suspend`, operatorId, { reason: "intento de suspender un cliente en cierre" })).status).toBe(409);
+    // Non-operator and short reason stay refused on the new routes too.
+    expect((await post(`/v1/platform/clients/${accountId}/begin-closing`, financeId, { reason: "intento sin permiso de cierre" })).status).toBe(403);
+    expect((await post(`/v1/platform/clients/${accountId}/finish-closing`, operatorId, { reason: "corta" })).status).toBe(422);
+
+    const closed = await post(`/v1/platform/clients/${accountId}/finish-closing`, operatorId, {
+      reason: "cierre terminado, datos conservados según retención",
+    });
+    expect(closed.status).toBe(200);
+    expect(await closed.json()).toMatchObject({ client: { status: "closed" } });
+
+    // Closed is terminal: every further transition answers 409 and writes nothing.
+    for (const action of ["suspend", "reactivate", "begin-closing", "finish-closing"]) {
+      expect((await post(`/v1/platform/clients/${accountId}/${action}`, operatorId, { reason: "intento de mover una cuenta cerrada" })).status).toBe(409);
+    }
   });
 });

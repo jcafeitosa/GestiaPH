@@ -1,10 +1,20 @@
+---
+modulo: M19
+estado: planejado
+completude: 5
+dono: INT
+prioridade: P2
+---
+
 # M19 IA y canales: spec técnica
 
-Status de evidência: `spec-only`. Nenhum código de inbox, IA ou canal existe em `apps/` ou `packages/` (ver seção 9).
+> **Estado (2026-12-12, recorte do #244, slot 0115):** `parcial` · P2 · dono INT — seam LlmProvider, ledger `ai_run`, orçamento `ai_budget`, minimizador de PII, `POST /v1/ai/ask`, `GET /v1/ai/usage` na main. Fronteira com M42: M19 = porta LLM/orçamento (RN-17), M42 = runtime de agentes (D-17). Inbox, RAG, canais e Portero IA não existem (ver seção 9).
+
+Status de evidência: `parcial`. PR 1 (seam de provedor, ledger `ai_run`, orçamento `ai_budget`, minimizador de PII, `POST /v1/ai/ask`, `GET /v1/ai/usage`) existe em `apps/api`. Inbox, RAG, canais e Portero IA não existem (ver seção 9).
 Status de preparação: `bloqueado` (gates G-IA, G-LEGAL-WHATSAPP, G-TENANT, G-LEGAL-MKT abertos). Dono: CEO (D-1, D-2, D-5, D-6, D-9, D-10, D-14); asesor (D-3, D-4, D-11, D-13); ver seção 2.
 Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Expansão LATAM; Brasil fora do sistema (D-O1).
 
-Fontes: [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) (draft), [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) (proposed), [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) (accepted), [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) (accepted), [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (accepted), [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (proposed), [integracion-comunicaciones-whatsapp](../../engineering/integracion-comunicaciones-whatsapp.md) (accepted), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../programa/catalogo-modulos.md).
+Fontes: [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) (draft), [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) (proposed), [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) (accepted), [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) (accepted), [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (accepted), [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (proposed), [integracion-comunicaciones-whatsapp](../../engineering/integracion-comunicaciones-whatsapp.md) (accepted), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md).
 
 ## 1. Escopo
 
@@ -24,19 +34,19 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-IA | `abierto` (D-O3 §3; estados divergentes em [critico-consolidado](../../programa/critico-consolidado.md) L35, L90, L116, L138) | qualquer envio de resposta gerada; Portero IA; RAG em produção | [critico-consolidado](../../programa/critico-consolidado.md) L35, L90, L116, L138 |
-| G-LEGAL-WHATSAPP | `abierto` (Legal + CTO) | envio por Baileys; opt-in; ToS | [critico-consolidado](../../programa/critico-consolidado.md) L51; [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) |
-| G-TENANT | `en progreso` (D-O3 §3; estados divergentes em [critico-consolidado](../../programa/critico-consolidado.md) L25, L80, L109, L127 e L327) | toda tabela de tenant; RLS no RAG e no inbox | [critico-consolidado](../../programa/critico-consolidado.md) L25, L80, L109, L127; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-LEGAL-MKT | `abierto` (D-O3 §3; estados divergentes em [critico-consolidado](../../programa/critico-consolidado.md) L27, L82, L110, L129) | qualquer copy de canal ou de IA que mencione direito, prazo ou validez | [critico-consolidado](../../programa/critico-consolidado.md) L27, L82, L110, L129 |
-| G-AGENT-OS | `abierto` (CTO + CSO) | runtime, orquestrador, quotas e ferramentas | [critico-consolidado](../../programa/critico-consolidado.md) L36; [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) |
-| G-AGENT-OPS | `en progreso` (CTO + Legal) | kill switch, ApprovalRequest, horário de agentes | [critico-consolidado](../../programa/critico-consolidado.md) L74; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) |
+| G-IA | `abierto` (D-O3 §3; estados divergentes em [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L35, L90, L116, L138) | qualquer envio de resposta gerada; Portero IA; RAG em produção | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L35, L90, L116, L138 |
+| G-LEGAL-WHATSAPP | `abierto` (Legal + CTO) | envio por Baileys; opt-in; ToS | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L51; [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) |
+| G-TENANT | `en progreso` (D-O3 §3; estados divergentes em [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L25, L80, L109, L127 e L327) | toda tabela de tenant; RLS no RAG e no inbox | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L25, L80, L109, L127; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-LEGAL-MKT | `abierto` (D-O3 §3; estados divergentes em [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L27, L82, L110, L129) | qualquer copy de canal ou de IA que mencione direito, prazo ou validez | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L27, L82, L110, L129 |
+| G-AGENT-OS | `abierto` (CTO + CSO) | runtime, orquestrador, quotas e ferramentas | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L36; [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) |
+| G-AGENT-OPS | `en progreso` (CTO + Legal) | kill switch, ApprovalRequest, horário de agentes | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L74; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) |
 | G-COMMS-PLATFORM | ADR-020 `proposed` | outbox, envelope de evento, `delivery_attempt` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
 | G-COMMS-EMAIL-SMS | sem provedor escolhido | adaptador de e-mail | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 5 |
 | G-LEGAL-COMMS-HORARIO | `abierto` | horário de envio fora de cobrança e lembrete | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7 |
 | G-COMMS-RETENCION | sem fonte verificada | retenção de `inbox_message`, `ai_run`, `delivery_attempt` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) Consequências |
 | Pacote de país (D-J1, D-J5) | proposta; residência de dados `[PENDENTE-ASESOR]` | `jurisdiction_rule` de IA e adaptadores de provedor | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais (`apps/api/src/auth/roles.ts:6-19`, mesma referência de [M16](M16-documentos-contratos.md) seção 3): `platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`.
 
@@ -56,6 +66,20 @@ Matriz planejada (A = ação; V = ver; C = configurar; vazio = sem acesso):
 
 Regras: `platform_operator` configura provedor e não lê conteúdo de conversa L2 sem break-glass (fonte de produto). `porteria` não autoriza entrada (RN-8). Papel `staff` sem ação de aprovação de PQRS (M5).
 
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | resposta rápida e humana quando importa | ver só a própria thread; conversa no SAC (D21) | opt-in por canal | própria thread | aceitar encaminhamento | — | PQRS/SAC; pedir humano |
+| Visitante (Portero IA) | ser anunciado | resposta e encaminhamento à portería (M3) | identificar-se | estado do anúncio | — | — | via portería |
+| Admin_ph/staff | inbox sem perder caso | sugestão só com aceitação humana | nunca enviar sugestão sem aceitar; registrar no SAC | inbox do conjunto/canal asignado | aceitar/rejeitar sugestão | — | — |
+| Director/administradora | quotas e kill switch | configurar quotas, ver `ai_run` | WhatsApp só Baileys, número da administradora (D6) | metadados e quotas | kill switch | assinatura (M60); custo IA conforme plano | via SAC/contrato |
+| Consejo | PQRS escalada sob controle | ver escaladas, aceitar sugestão PQRS | não ler conversa alheia | PQRS escaladas | — | — | apontar resposta indevida |
+| Revisor_fiscal | trilha de IA auditável | metadados de `ai_run`/`ai_tool_call` | parecer independente | metadados | parecer | honorários fora do app (D20) | apontar uso indevido |
+| Platform_operator | provedor/região/DPA corretos | configurar provedor | não ler conteúdo; break-glass auditado, somente leitura no piloto (D16) | metadados | provedor | — | — |
+| Provedor LLM/canal | processar inferência/transporte | — | DPA, sem treinar com dado do tenant `[PENDENTE-ASESOR]` | prompt asignado | — | — | via plataforma |
+| Plataforma (GestiaPH) | RAG só de documento publicado (M16) | — | fonte citada, sem inventar regra | métricas de sugestão | — | custo da operação | — |
+
 ## 4. Histórias e regras
 
 US-1: Como `admin_ph`, quero ver todas as conversas do conjunto em um inbox, para responder sem alternar canais.
@@ -65,9 +89,9 @@ US-4: Como `admin_ph`, quero aceitar ou rejeitar uma resposta sugerida antes do 
 US-5: Como `director`, quero ver cada execução de IA e as fontes citadas, para auditoria (M34).
 US-6: Como `residente`, quero registrar ou revogar consentimento por canal, para controlar as mensagens que recebo.
 
-RN-1 (grounding): a IA só responde com base em documentos publicados (M16) e FAQ publicada do mesmo `coproperty_id`. Sem fonte recuperada, a resposta é "escalado a humano" e não há texto afirmativo. Fonte: [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md); [debate-critic](../../programa/debates/debate-critic.md) Rodada 6, R6-H1 (L210-231).
-RN-2 (citas): toda resposta gerada traz ao menos uma `ai_source_ref`. Sugestão sem citação é rejeitada antes de ser mostrada. Fonte: [debate-critic](../../programa/debates/debate-critic.md) (G-IA: citas obrigatórias).
-RN-3 (temas sensíveis): temas legais, fiscais, de cobrança e de PQRS só geram rascunho a partir de plantilla aprovada por humano; a IA não redige fundamento jurídico. Fonte: [debate-critic](../../programa/debates/debate-critic.md) R6-H2; [debate-cto-agent-os-plataforma](../../programa/debates/debate-cto-agent-os-plataforma.md) L101, L142 ("PQRS, DIAN, cobro ejecutable: siempre humano").
+RN-1 (grounding): a IA só responde com base em documentos publicados (M16) e FAQ publicada do mesmo `coproperty_id`. Sem fonte recuperada, a resposta é "escalado a humano" e não há texto afirmativo. Fonte: [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md); [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) Rodada 6, R6-H1 (L210-231).
+RN-2 (citas): toda resposta gerada traz ao menos uma `ai_source_ref`. Sugestão sem citação é rejeitada antes de ser mostrada. Fonte: [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) (G-IA: citas obrigatórias).
+RN-3 (temas sensíveis): temas legais, fiscais, de cobrança e de PQRS só geram rascunho a partir de plantilla aprovada por humano; a IA não redige fundamento jurídico. Fonte: [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) R6-H2; [debate-cto-agent-os-plataforma](../../archive/2026-12/programa/debates/debate-cto-agent-os-plataforma.md) L101, L142 ("PQRS, DIAN, cobro ejecutable: siempre humano").
 RN-4 (aceite humano): nenhum efeito colateral (envio a residente, mudança de estado de M5, cobrança) ocorre sem `accepted_by_user_id` gravado em `ai_suggestion`. Fonte: [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md). Conflito com ADR-019 (agente executa por default): D-2, `pendente CEO`. Até a decisão, vale a regra mais restritiva.
 RN-5 (dado pessoal ao provedor): nenhum dado pessoal é enviado ao provedor de IA sem base legal registrada para o `country_code` do tenant em `jurisdiction_rule` (`ai.personal_data_basis`). Sem a regra, a execução é recusada com 422 `JURISDICTION_RULE_MISSING`. Base legal: `[PENDENTE-ASESOR]` (Q-1, D-3). Nenhum padrão de país existe no código.
 RN-6 (minimização): antes da chamada ao provedor, nome, telefone e identificadores diretos são removidos ou substituídos por referência opaca. Fonte: [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) (minimizar PII).
@@ -77,7 +101,7 @@ RN-9 (envio por canal): envio via WhatsApp passa pela outbox de `integrations/wh
 RN-10 (horário): envio de cobrança e de lembrete de expensas respeita a janela da Ley 2300 (arts. 3 e 4) por regra em `jurisdiction_rule` (`comms.quiet_hours`), no fuso `America/Bogota`. Aplicação a outras categorias: `[PENDENTE-ASESOR]` (Q-3, G-LEGAL-COMMS-HORARIO). Fonte: [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7.
 RN-11 (logs sem conteúdo): logs e métricas guardam `ai_run_id`, canal, status e contagens; nunca corpo de mensagem, telefone em claro ou prompt completo. Fonte: [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 11.
 RN-12 (isolamento): a recuperação do RAG filtra por `coproperty_id` na consulta e pela RLS do Postgres. Nenhum resultado de outro tenant entra no contexto do modelo. Fonte: [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico G-TENANT.
-RN-13 (sem claim jurídico): copy de canal, FAQ e resposta da IA não afirmam validez jurídica, prazo legal ou efeito de documento sem dictamen. Fonte: [critico-consolidado](../../programa/critico-consolidado.md) G-LEGAL-MKT (L27); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md).
+RN-13 (sem claim jurídico): copy de canal, FAQ e resposta da IA não afirmam validez jurídica, prazo legal ou efeito de documento sem dictamen. Fonte: [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) G-LEGAL-MKT (L27); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md).
 RN-14 (sem voz): nenhuma interação por voz em GA. Fonte: [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md).
 RN-15 (break-glass): leitura de conteúdo L2 por `platform_operator` exige break-glass com motivo, expiração e registro em M34. Fonte: [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md).
 RN-16 (kill switch): ativação pelo `director` ou `platform_operator` interrompe novas `ai_run` e envios automáticos do tenant; as pendências vão a `dead` ou a revisão humana. Fonte: [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md).
@@ -85,7 +109,7 @@ RN-17 (LlmProvider): `LlmProvider` é a porta única de chamada a provedor de LL
 
 ## 5. Modelo de dados
 
-Todas as tabelas são planejadas (não existem em `apps/api/db/migrations/`). Tabelas com `coproperty_id` recebem RLS com `current_setting('app.coproperty_id')`, padrão de `apps/api/src/db/schema.ts`. `country_code` é `char(2)` ISO 3166-1 alpha-2 em toda entidade com regra ou valor de jurisdição.
+Tabelas da PR 1 implementadas na migração `0115_m19_ai`: `ai_budget`, `ai_run`, `ai_tool_call` (desvios em relação às colunas abaixo: seção 9). Decision support (M53): `ai_budget.fraud_risk_daily_token_limit` (integer, nulo, >= 0) é o orçamento diário próprio da finalidade `fraud_risk_assessment`; nulo significa sem chamadas (fail closed). O orçamento geral (`daily_token_limit`) não conta linhas dessa finalidade, e o orçamento de fraude conta só essas linhas. `ai_run.purpose` aceita `fraud_risk_assessment`. As demais tabelas são planejadas e não existem em `apps/api/db/migrations/`. Tabelas com `coproperty_id` recebem RLS com `current_setting('app.coproperty_id')`, padrão de `apps/api/src/db/schema.ts`. `country_code` é `char(2)` ISO 3166-1 alpha-2 em toda entidade com regra ou valor de jurisdição.
 
 `inbox_thread`
 | Campo | Tipo | Nulo | PII | Notas |
@@ -231,7 +255,7 @@ Configuração de quota (`max_tokens_day`, `max_parallel_runs`) é parâmetro do
 
 ## 6. API
 
-Todas as rotas são planejadas. Nenhuma rota `/v1/ai*` ou `/v1/inbox*` existe em `apps/api/src/app.ts` (seção 9). O prefixo `/v1/ai/*` segue ADR-013; respostas de geração usam SSE (ADR-013).
+Rotas da PR 1 existentes em `apps/api/src/app.ts`: `POST /v1/ai/ask` e `GET /v1/ai/usage`. As demais são planejadas; nenhuma rota `/v1/inbox*` existe (seção 9). O prefixo `/v1/ai/*` segue ADR-013; respostas de geração usam SSE (ADR-013).
 
 Escritas com `Idempotency-Key` obrigatório: envio de mensagem, aceite e rejeição de sugestão, criação de `ai_run`. Mesma chave com corpo igual retorna a resposta original; corpo diferente retorna 409 `IDEMPOTENCY_CONFLICT`. Aceite também exige `expected_version`.
 
@@ -250,6 +274,8 @@ Escritas com `Idempotency-Key` obrigatório: envio de mensagem, aceite e rejeiç
 | POST | `/v1/inbox/channel-consents` | `residente`, `copropietario` (próprio), `admin_ph` (registro com prova) | `channel`, `category`, `source` | 201 `channel_consent` | 409 `CONSENT_ALREADY_GRANTED`; 403 `FORBIDDEN_ROLE` |
 | POST | `/v1/inbox/channel-consents/:id/revoke` | titular ou `admin_ph` | — | 200 | 409 `INVALID_STATE_TRANSITION` |
 | POST | `/v1/ai/kill-switch` | `director`, `platform_operator` | `active`, `reason` | 200 | 403 `FORBIDDEN_ROLE` |
+
+Modo `decision_support` (M53, sem rota HTTP): `runDecisionSupport(ctx, request)` em `modules/ai/service.ts`. Nunca lança nem bloqueia o fluxo do chamador. Devolve `{ status: 'ok', output }`, com `score` (0 a 1), `severity` (`low`, `medium`, `high`) e até 5 `reasons` com `code` (`^[a-z0-9_]{3,40}$`) e `summary` (até 160 caracteres, sem PII); qualquer falha de parse ou validação é `invalidOutput`. Caso contrário devolve `{ status: 'ai_unavailable', reason }`, com `reason` em `gateClosed` (flag `AI_DECISION_SUPPORT_ENABLED`, padrão desligada; sem chamada ao provedor), `noProvider`, `aiDisabled`, `budgetExhausted`, `timeout` (`timeoutMs`, padrão 8000, máximo 30000), `invalidOutput`, `providerUnavailable`, `serviceError`, ou erro de entrada (`invalidBody`, `invalidSubjectId`, `invalidFeatures`, `featuresNotMinimized`, `invalidTimeout`). A entrada tem `subjectId` (UUID opaco) e `features` (números e strings curtas de até 40 caracteres, sem PII); não há ferramentas, rascunho de texto nem conteúdo de mensagem de saída. Execuções que chegam ao provedor geram `ai_run` (`completed` ou `failed`, com hash da entrada mínima).
 
 Papel `staff` com ação de aprovação de PQRS não existe; PQRS segue M5 (ver seção 14).
 
@@ -287,22 +313,27 @@ Outros requisitos:
 
 ## 9. Estado real no repo
 
-Evidência (pré-verificada com grep em `apps/` e `packages/`):
-- Fixture: `apps/api/src/integrations/openbot/tools.ts:35` retorna `delinquent_units: 0` (stub). Não é grounding real; deve ser rotulado como fixture.
-- Stub: `apps/api/src/integrations/openbot/tools.ts:26` (`gestiaph_list_pqrs_open`); `:43-45` (`gestiaph_draft_pqrs_reply` retorna `not_implemented`, "Borrador PQRS disponible en fase E5"); `:73-79` lista `OPENBOT_TOOL_IDS`.
-- Rotas reais relacionadas: `apps/api/src/app.ts:208` (`/v1/integrations/openbot/mcp`), `:211` e `:221` (`/tool/:toolId`). Nenhuma rota `/v1/ai*` ou `/v1/inbox*`.
-- Menções a provedores de IA só em texto: `apps/api/src/integrations/agents/constants.ts` (MCP "OpenAI, Claude, OpenBot"); `apps/api/src/integrations/agents/well-known.ts:25` (`client_name`).
-- Nenhum publicador de evento de domínio em `apps/api/src/integrations/agents/` (ADR-020 Contexto).
-- Esquema de banco: `apps/api/src/db/schema.ts` sem tabela de inbox, IA, consentimento ou canal. Migrações: só `apps/api/db/migrations/0001_tenant_rls.sql`.
-- Contratos: nenhum schema de inbox ou IA em `packages/contracts/src/`.
-- Web: nenhuma tela de inbox ou de IA em `apps/web/src/`.
-- Integração WhatsApp (Baileys): nenhum código em `apps/api/src/integrations/whatsapp/` (ADR-010 e engenharia descrevem o desenho).
+Evidência (verificada em `apps/api`, branch `claude/m19-ia-pr1`, PR 1):
+- Implementado: `apps/api/src/integrations/ai/`. `provider.ts` define a interface `LlmProvider` (`complete(request)` devolve texto, uso de tokens e motivo de parada). `models.ts` registra os ids como string (`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`). `fake-provider.ts` é o provedor roteirizado dos testes. `registry.ts` não configura provedor real: em produção devolve `null`.
+- Implementado: `apps/api/src/modules/ai/`. `ai-rules.ts` tem a guarda de orçamento (sem limite ou com limite NULL, recusa com `aiDisabled`; usado no dia igual ou acima do limite, recusa com `budgetExhausted`), o dia do orçamento em `America/Bogota`, o minimizador de PII (e-mail, celular, CC, NIT, cédula, passaporte, números de 7 a 10 dígitos), a regra de rascunho (respostas e Portero saem como `draft_pending_approval`) e a validação. `service.ts` tem `runAi`: lock `FOR UPDATE` em `ai_budget`, minimização, chamada ao provedor e gravação de `ai_run` na mesma transação.
+- Implementado (decision support, M53): `runDecisionSupport` com gate `AI_DECISION_SUPPORT_ENABLED` (desligado por padrão), orçamento próprio por `fraud_risk_daily_token_limit`, timeout com `Promise.race` (padrão 8000 ms, máximo 30000 ms), parser de saída estrito e ledger `ai_run` para cada execução que chega ao provedor, inclusive falhas. Não há rota HTTP para esse modo.
+- Implementado: `POST /v1/ai/ask` (papéis `admin_ph` e `presidente_consejo`; sem provedor configurado responde 503 `aiNotConfigured`) e `GET /v1/ai/usage` (`admin_ph`). Registro em `apps/api/src/app.ts`.
+- Implementado: tabelas `ai_budget`, `ai_run` e `ai_tool_call`, com RLS `FORCE` e migração `apps/api/db/migrations/0115_m19_ai.sql`. Gatilho append-only (T-13) em `ai_run` e `ai_tool_call`. O app role não tem `UPDATE` nem `DELETE` nessas tabelas.
+- Desvios da seção 5 na PR 1: `ai_run` tem `prompt_tokens` e `completion_tokens` (sem `country_code`, `provider_key`, `thread_id`, `cost_minor`); `status` aceita só `completed` ou `failed`, e uma recusa por orçamento não gera linha. Não existem `ai_run_event`, `ai_source_ref`, `ai_suggestion`, `ai_provider`, `jurisdiction_rule` nem `channel_consent`. Motivo: escopo da PR 1 (provedor, ledger e orçamento).
+- Não implementado (bloqueia gates abertos): RAG e grounding (RN-1, RN-2). A resposta de `POST /v1/ai/ask` não tem fontes citadas; por isso ela sai só como rascunho pendente de aprovação humana, nunca como texto enviado. Também faltam `ai_suggestion` e aceite (RN-4), `jurisdiction_rule` e a guarda `ai.personal_data_basis` (RN-5; a minimização roda sempre, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`), kill switch (RN-16), cota de execuções simultâneas (`max_parallel_runs`), inbox, consentimento de canal, canais WhatsApp, e-mail e Telegram, e Portero IA.
+- Fixture real, não grounding: `apps/api/src/integrations/openbot/tools.ts`. `gestiaph_list_coproperties` (linha 22) é real, via membresías. `gestiaph_list_pqrs_open` (linha 26), `gestiaph_portfolio_summary` (linha 34) e `gestiaph_draft_pqrs_reply` (linha 42) respondem `not_implemented`. A referência antiga a `delinquent_units: 0` em `tools.ts:35` não existe mais no código: o stub foi removido, e não há mais saldo de cartera fixo.
+- Provedores de IA aparecem só em texto: `apps/api/src/integrations/agents/constants.ts` e `apps/api/src/integrations/agents/well-known.ts:25`. Nenhum SDK de provedor está em `package.json`.
+- Nenhum publicador de evento de domínio de M19 (ADR-020 segue `proposed`).
+- Contratos e web: nenhuma tela de inbox ou de IA em `apps/web/src/`; nenhum schema de IA em `packages/contracts/src/`.
+- Integração WhatsApp (Baileys): nenhum código em `apps/api/src/integrations/whatsapp/`.
 
-Estado de evidência: `spec-only`. Tudo nesta spec é ausente ou `fixture` até que M19-1 entre.
+Decision support (M53, mesmo branch): `apps/api/src/modules/ai/decision-support.ts` (parser e validação puros, `parseDecisionSupportOutput`) e `service.ts` (`runDecisionSupport`). `ai-rules.ts` acrescenta a finalidade `fraud_risk_assessment` (fora de `POST /v1/ai/ask`). Testes: `decision-support.test.ts` (27 testes puros) e `decision-support-rls.test.ts` (18 testes; 4 sem banco: gate, provedor ausente e validação).
+
+Estado de evidência: `parcial` (PR 1). Testes da PR 1: `apps/api/src/modules/ai/ai-rules.test.ts` (regras puras, 19 testes), `ai-rls.test.ts` (Postgres: orçamento ausente e esgotado, tokens gravados, PII fora do payload, isolamento entre copropiedades, append-only e corrida de orçamento; 9 testes) e `ai-http.test.ts` (matriz de papéis e códigos HTTP; 19 testes).
 
 ## 10. Testes
 
-Testes planejados (serão escritos com a implementação; não são executados nesta spec, estado `spec-only`). Cada um falha se o defeito indicado existir.
+Testes planejados. Estado na PR 1 (`parcial`), por teste: T-1 parcial (isolamento de `ai_run` e `ai_budget`; o RAG não existe); T-6 parcial (e-mail, celular e documento por padrão; nomes não são detectados); T-12 implementado (quota por `coproperty_id`; o orçamento de outro tenant não é consumido); T-13 implementado. T-5 não implementado (sem `jurisdiction_rule`). T-2, T-3, T-4, T-7 a T-11, T-14 e T-15 não implementados nesta PR. Cada teste abaixo falha se o defeito indicado existir.
 
 - T-1 (RN-12, US-3): residente de copropiedade A pergunta e recebe trecho de FAQ ou documento de B. Falha se o filtro `coproperty_id` ou a RLS faltar no RAG.
 - T-2 (RN-1, RN-2): pergunta sem fonte recuperada não gera texto afirmativo; sugestão sem `ai_source_ref` é rejeitada. Falha se o gerador responder sem grounding.
@@ -326,27 +357,27 @@ Debate de simulação (não é decisão do CEO). Uma linha por papel da equipe c
 
 | Papel | Posição | Objeção / condição | Fonte |
 | --- | --- | --- | --- |
-| CEO | Decide D-1 (provedor), D-2 (HITL), D-9 (prioridade) e D-10 (nome/ID). | Sem decisão, M19-1 não começa; debate não substitui decisão. | [catalogo-modulos](../../programa/catalogo-modulos.md) L56, L227 |
-| CTO | Orquestrador, fila e registro de ferramentas por ADR-013; RAG só sobre M16 e FAQ; outbox por ADR-020; RLS por tenant. | G-TENANT e G-AGENT-OS abertos; nenhum endpoint sem RLS e teste de fuga. | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md); [debate-cto-agent-os-plataforma](../../programa/debates/debate-cto-agent-os-plataforma.md) |
-| SD | Contextos separados: `inbox`/`ai` (M19) e `communications` (M6). M19 não escreve direto em canal externo. | Envio sempre por outbox (ADR-020 item 1). | [debate-sd](../../programa/debates/debate-sd.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
-| SA | Interfaces `LLMProvider` e `MessageChannelProvider` resolvidas por `country_code`; WhatsApp por ADR-010; e-mail e Telegram sem provedor escolhido. | Sem adaptador de e-mail antes de G-COMMS-EMAIL-SMS. | [debate-sa](../../programa/debates/debate-sa.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) |
-| DP | Dado pessoal ao provedor só com base legal por país em `jurisdiction_rule`; minimização; sem constante de país. | Base legal e residência são `[PENDENTE-ASESOR]` (D-3, D-J5). | [debate-dp](../../programa/debates/debate-dp.md); [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| CPO | Sequência A, B e C (fonte de produto); Portero IA como piloto; plantillas humanas em es-CO antes de IA redigir avisos. | IA que redige aviso soa não colombiano; plantilla humana primeiro (debate-cpo L307). G-IA aberto. | [debate-cpo](../../programa/debates/debate-cpo.md) L307; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) |
-| CFO | Quota por tenant (`max_tokens_day`, `max_parallel_runs`) é parâmetro do CFO; custo por `ai_run` em `cost_minor`. | Valores de quota sem fonte: Q-8. | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md); [debate-cfo](../../programa/debates/debate-cfo.md) |
-| COO | Operação com humano responsável por fila e por PQRS; Portero IA só registra e encaminha. | Agente opera por default (ADR-019) só com kill switch e ApprovalRequest; conflito em D-2. | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [debate-coo](../../programa/debates/debate-coo.md) |
-| CMO | Nenhum claim de "asesor jurídico", "respuesta legal" ou "atención 24/7 con validez"; copy sem promessa de resposta automática. | G-LEGAL-MKT aberto; RN-13. | [critico-consolidado](../../programa/critico-consolidado.md) L27; [debate-cmo](../../programa/debates/debate-cmo.md) |
-| CHRO | Sem impacto direto no escopo de M19. Motivo: a IA não avalia pessoal. Condição: se `staff` for medido por IA (tempo, qualidade de atendimento), reabrir com CHRO e DP. | Sem métrica de atendente nesta spec. | [debate-chro](../../programa/debates/debate-chro.md) |
-| CCO | Contratos de provedor de IA e de canal (DPA, subencargado) antes de qualquer piloto. | Sem DPA assinado, sem ativação (`ai_provider.dpa_ref`). | [debate-cco](../../programa/debates/debate-cco.md); [critico-consolidado](../../programa/critico-consolidado.md) L28 |
-| CCS | Residente sabe que está falando com IA e pode pedir humano a qualquer momento; avisos via M6. | Escalação para humano sempre disponível; sem fingir ser atendente. | [debate-ccs](../../programa/debates/debate-ccs.md) |
-| CSO | Prompt injection tratado como ameaça; ferramentas com escopo mínimo; log sem conteúdo; break-glass; kill switch. | Dado de residente no RAG exige avaliação de residência (D-J5). | [debate-cso](../../programa/debates/debate-cso.md) L117, L134; [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) |
-| Legal | Base legal de envio ao provedor (Ley 1581), janela da Ley 2300 fora de cobrança e ToS do WhatsApp exigem dictamen. | Sem dictamen, nenhum envio automático e nenhum dado pessoal ao provedor. | [debate-legal](../../programa/debates/debate-legal.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7 |
-| Crítico | Bloqueia uso de IA sem grounding, sem HITL em PQRS/legal e sem fonte; bloqueia envio sem consentimento. | C-1 a C-6 abaixo. | [debate-critic](../../programa/debates/debate-critic.md) L210-231 |
+| CEO | Decide D-1 (provedor), D-2 (HITL), D-9 (prioridade) e D-10 (nome/ID). | Sem decisão, M19-1 não começa; debate não substitui decisão. | [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) L56, L227 |
+| CTO | Orquestrador, fila e registro de ferramentas por ADR-013; RAG só sobre M16 e FAQ; outbox por ADR-020; RLS por tenant. | G-TENANT e G-AGENT-OS abertos; nenhum endpoint sem RLS e teste de fuga. | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md); [debate-cto-agent-os-plataforma](../../archive/2026-12/programa/debates/debate-cto-agent-os-plataforma.md) |
+| SD | Contextos separados: `inbox`/`ai` (M19) e `communications` (M6). M19 não escreve direto em canal externo. | Envio sempre por outbox (ADR-020 item 1). | [debate-sd](../../archive/2026-12/programa/debates/debate-sd.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
+| SA | Interfaces `LLMProvider` e `MessageChannelProvider` resolvidas por `country_code`; WhatsApp por ADR-010; e-mail e Telegram sem provedor escolhido. | Sem adaptador de e-mail antes de G-COMMS-EMAIL-SMS. | [debate-sa](../../archive/2026-12/programa/debates/debate-sa.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) |
+| DP | Dado pessoal ao provedor só com base legal por país em `jurisdiction_rule`; minimização; sem constante de país. | Base legal e residência são `[PENDENTE-ASESOR]` (D-3, D-J5). | [debate-dp](../../archive/2026-12/programa/debates/debate-dp.md); [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| CPO | Sequência A, B e C (fonte de produto); Portero IA como piloto; plantillas humanas em es-CO antes de IA redigir avisos. | IA que redige aviso soa não colombiano; plantilla humana primeiro (debate-cpo L307). G-IA aberto. | [debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md) L307; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) |
+| CFO | Quota por tenant (`max_tokens_day`, `max_parallel_runs`) é parâmetro do CFO; custo por `ai_run` em `cost_minor`. | Valores de quota sem fonte: Q-8. | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md); [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md) |
+| COO | Operação com humano responsável por fila e por PQRS; Portero IA só registra e encaminha. | Agente opera por default (ADR-019) só com kill switch e ApprovalRequest; conflito em D-2. | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [debate-coo](../../archive/2026-12/programa/debates/debate-coo.md) |
+| CMO | Nenhum claim de "asesor jurídico", "respuesta legal" ou "atención 24/7 con validez"; copy sem promessa de resposta automática. | G-LEGAL-MKT aberto; RN-13. | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L27; [debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md) |
+| CHRO | Sem impacto direto no escopo de M19. Motivo: a IA não avalia pessoal. Condição: se `staff` for medido por IA (tempo, qualidade de atendimento), reabrir com CHRO e DP. | Sem métrica de atendente nesta spec. | [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md) |
+| CCO | Contratos de provedor de IA e de canal (DPA, subencargado) antes de qualquer piloto. | Sem DPA assinado, sem ativação (`ai_provider.dpa_ref`). | [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md); [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L28 |
+| CCS | Residente sabe que está falando com IA e pode pedir humano a qualquer momento; avisos via M6. | Escalação para humano sempre disponível; sem fingir ser atendente. | [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md) |
+| CSO | Prompt injection tratado como ameaça; ferramentas com escopo mínimo; log sem conteúdo; break-glass; kill switch. | Dado de residente no RAG exige avaliação de residência (D-J5). | [debate-cso](../../archive/2026-12/programa/debates/debate-cso.md) L117, L134; [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) |
+| Legal | Base legal de envio ao provedor (Ley 1581), janela da Ley 2300 fora de cobrança e ToS do WhatsApp exigem dictamen. | Sem dictamen, nenhum envio automático e nenhum dado pessoal ao provedor. | [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7 |
+| Crítico | Bloqueia uso de IA sem grounding, sem HITL em PQRS/legal e sem fonte; bloqueia envio sem consentimento. | C-1 a C-6 abaixo. | [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) L210-231 |
 
 Objeções do Crítico:
 - C-1 (R6-H1, Alta): IA sem grounding responde com informação inventada sobre o conjunto. Bloqueia RN-1 e T-2.
 - C-2 (R6-H2, Alta): IA em PQRS ou tema legal sem HITL. Bloqueia RN-3 e RN-4.
 - C-3: dado pessoal enviado ao provedor sem base legal por país. Bloqueia RN-5 e T-5.
-- C-4: conteúdo de mensagem ou telefone em log (M37). Bloqueia RN-11 e T-11 ([critico-consolidado](../../programa/critico-consolidado.md) L79, G-COMPLIANCE-AUDIT).
+- C-4: conteúdo de mensagem ou telefone em log (M37). Bloqueia RN-11 e T-11 ([critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L79, G-COMPLIANCE-AUDIT).
 - C-5: resultado de outro tenant no RAG. Bloqueia RN-12 e T-1 (G-TENANT).
 - C-6: copy com claim jurídico em canal ou FAQ. Bloqueia RN-13 (G-LEGAL-MKT).
 
@@ -356,23 +387,23 @@ Decisões:
 | --- | --- | --- | --- |
 | D-1 | Provedor de LLM não escolhido. | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) (proposed) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): provedor de LLM atrás de adaptador por capacidade; nenhum provedor fixado nesta spec: a escolha de provedor precisa de ADR própria quando o módulo entrar em código |
 | D-2 | HITL (`accepted_by_user_id` antes de efeito) versus ADR-019 (agente executa por default com ApprovalRequest). D-O3 §2 aponta ADR-019 (accepted) sobre ADR-008 (proposed) para ações não sensíveis; ações sensíveis (RN-3) seguem humanas. Baseline até decisão: HITL (RN-4). | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); critico R6 | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): ações sensíveis seguem com aprovação humana (RN-3); ações não sensíveis seguem ADR-019 |
-| D-3 | Base legal para envio de dado pessoal ao provedor de IA, por país (CO: Ley 1581). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md); [debate-legal](../../programa/debates/debate-legal.md) | `pendente asesor` |
+| D-3 | Base legal para envio de dado pessoal ao provedor de IA, por país (CO: Ley 1581). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md); [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) | `pendente asesor` |
 | D-4 | Retenção de `inbox_message`, `ai_run`, `delivery_attempt` e `ai_suggestion`. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (G-COMMS-RETENCION) | `pendente asesor` |
-| D-5 | Chat aberto a residente adiado até decisão (RAG só em resumo e busca na etapa B). | [debate-critic](../../programa/debates/debate-critic.md) R6; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): chat aberto a residente adiado; RAG só em resumo e busca na etapa B: reduz risco antes de decisão de G-IA |
-| D-6 | E-mail e Telegram: provedor não escolhido; Telegram sem fonte de decisão de canal. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 5; [catalogo-modulos](../../programa/catalogo-modulos.md) L56 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): e-mail usa o adaptador de e-mail do M6; Telegram fica fora da v1: reaproveita um adaptador; Telegram sem fonte de decisão |
+| D-5 | Chat aberto a residente adiado até decisão (RAG só em resumo e busca na etapa B). | [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) R6; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): chat aberto a residente adiado; RAG só em resumo e busca na etapa B: reduz risco antes de decisão de G-IA |
+| D-6 | E-mail e Telegram: provedor não escolhido; Telegram sem fonte de decisão de canal. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 5; [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) L56 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): e-mail usa o adaptador de e-mail do M6; Telegram fica fora da v1: reaproveita um adaptador; Telegram sem fonte de decisão |
 | D-7 | WhatsApp via Baileys (ADR-010 accepted); uso do canal sob ToS é G-LEGAL-WHATSAPP. Substitui a proposta anterior de BSP. | [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md); [integracion-comunicaciones-whatsapp](../../engineering/integracion-comunicaciones-whatsapp.md) | `aceita (ADR-010)`; gate aberto |
 | D-8 | Sem treinamento com dados do conjunto sem opt-in explícito no L0. | [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita (produto, draft)` |
-| D-9 | Prioridade do módulo: catálogo `P2` stub Capa A versus etapas A/B/C de produto e GAOS M42 `P1 E5`. | [catalogo-modulos](../../programa/catalogo-modulos.md) L56, L78; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): prioridade P2 no catálogo; as etapas A, B e C seguem o produto; GAOS fica no M42: mantém o catálogo como fonte de prioridade |
-| D-10 | Nome e ID de M19; "Email M38" (produto) conflita com M38 Google Workspace (catálogo L75). Resolvido por D-O3 §5: M38 = Google Workspace; e-mail/SMS não tem ID próprio (G-COMMS-EMAIL-SMS). Texto da spec que cita "Email M38" deve ser corrigido. | [catalogo-modulos](../../programa/catalogo-modulos.md) L75; [M38](M38-google-workspace.md) | `resolvido` |
+| D-9 | Prioridade do módulo: catálogo `P2` stub Capa A versus etapas A/B/C de produto e GAOS M42 `P1 E5`. | [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) L56, L78; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): prioridade P2 no catálogo; as etapas A, B e C seguem o produto; GAOS fica no M42: mantém o catálogo como fonte de prioridade |
+| D-10 | Nome e ID de M19; "Email M38" (produto) conflita com M38 Google Workspace (catálogo L75). Resolvido por D-O3 §5: M38 = Google Workspace; e-mail/SMS não tem ID próprio (G-COMMS-EMAIL-SMS). Texto da spec que cita "Email M38" deve ser corrigido. | [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) L75; [M38](M38-google-workspace.md) | `resolvido` |
 | D-11 | Janela da Ley 2300 aplicada a cobrança e lembrete (default CO) e extensão a outras categorias. | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7 | `pendente asesor` [PENDENTE-ASESOR] Q-3 (D-O3 §6: mais restritivo; default de ADR-019 aplicado só a cobrança e lembrete) |
 | D-12 | Portero IA não autoriza acesso; decisão humana em M3. | [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita (produto, draft)` |
 | D-13 | Residência de dados do provedor e do armazenamento por país. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J5) | `pendente asesor` |
 | D-14 | Guarda de país sem pacote `jurisdiction_rule` (D-J3): recusa na aplicação. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): sem pacote jurisdiction_rule, recusa na aplicação: regra multi-país |
 | D-15 | Voz em GA fora deste módulo (ADR-008). | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): voz em GA fica fora do M19 (ADR-008): fronteira já definida |
-| D-16 | Marketing e comunicação comercial fora deste módulo (M29; G-LEGAL-MKT). | [catalogo-modulos](../../programa/catalogo-modulos.md) | `pendente CEO` |
+| D-16 | Marketing e comunicação comercial fora deste módulo (M29; G-LEGAL-MKT). | [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) | `pendente CEO` |
 | D-17 | Runtime de agentes e orquestração fora deste módulo (M42, ADR-013, ADR-014). | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): runtime de agentes fica no M42: fronteira já definida |
 | D-18 | Emissão de documento fiscal fora deste módulo (M13, DIAN). | [M13](./M13-fiscal-contabilidad.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): emissão de documento fiscal fica fora do M19 (M13): fronteira fiscal |
-| D-19 | Brasil fora do sistema (D-O1). | [decisoes-do-dono-2026-12-09](../../programa/decisoes-do-dono-2026-12-09.md) D-O1 | `aceita (D-O1: fora do sistema)` |
+| D-19 | Brasil fora do sistema (D-O1). | [decisoes-do-dono-2026-12-09](../../archive/2026-12/programa/decisoes-do-dono-2026-12-09.md) D-O1 | `aceita (D-O1: fora do sistema)` |
 | D-20 | `LlmProvider` do M19 atende o agente de avaliação preventiva de M53 (`AiRun` do M42), só retém, fail-closed (RN-17; M53 RN-29, D-20) | decisão Julio 2026-12-10 | `[DECIDIDO-CEO 2026-12-10, revogável]` |
 
 Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`): D-2 (`pendente CEO`), D-9 (`pendente CEO`), D-10 (`resolvido`), D-11 (`pendente asesor`).

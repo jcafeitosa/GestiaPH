@@ -1,4 +1,15 @@
+---
+modulo: M75
+estado: parcial
+completude: 30
+dono: ARQ
+prioridade: P1
+---
+
 # M75 Visión 360: analytics, benchmarks y predicción (spec técnica, rascunho)
+
+> **Estado auditado (2026-12-12):** `parcial` · 30% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Core FORCE RLS mergeado (0103); sem projectors/telas/benchmark/predição; alertas dependem M74. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** núcleo mergeado (0103) sem debate/`pronto`; continua proposta até o debate. Fronteira M14×M75 pendente de decisão. Projectors dependem da adesão ao M73; alertas, do M74.
 
 Estado de preparação: `documentado` (rascunho para debate). Estado de evidência: `spec-only`.
 Origem: pedido do Julio em 2026-12-10: "tanto a administradora quanto o condomínio devem contar com o máximo de métricas e informações possíveis, para entender como o condomínio funciona, prever situações, antecipar problemas e gerenciar melhor; o sistema deve ter um olhar 360". Módulo proposto pelo CEO delegado (revogável por Julio).
@@ -196,3 +207,25 @@ PR-A (CTO/F4): índice e particionamento do `event_store`, contrato do relay (co
 **Dependências**: #241 (0074, RLS de `coproperty_management`), #229 (sondas A→B), #197 (relay), #244 (LlmProvider), M73/M74/ADR-034 (CTO). PR1 só mergeia com #241 e #229 na `main`.
 
 **Decididos pelo CEO em 2026-12-10 [DECIDIDO-CEO, revogável]: D-1 a D-5 como propostos; D-4 está em [docs/sop/dod-modulos-eventos-analiticos.md](../../sop/dod-modulos-eventos-analiticos.md).** Decisões (propostas aqui): D-1 benchmark opt-in e 40 % de participação máxima; D-2 retenção 5 anos; D-3 saliente perde leitura no cutover; D-4 DoD de módulo passa a exigir emissão dos eventos do catálogo; D-5 rotação de equipe atrás de flag até parecer jurídico.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | conjunto bem gerido sem exposição individual | habeas data; predição só agregada | — | publicado/agregado | assembleia | cota (D20) | SAC/PQRS |
+| Admin_ph | visão 360 e alerta precoce acionável | tendências, índice de salud explicável, alerta via M74 | narrativa IA só sobre agregados (AiRun M42) | conjunto | agir no alerta | — | apontar predição errada |
+| Administradora | carteira comparável e risco de contrato | comparação entre copropiedades da carteira, benchmark anônimo opt-in | benchmark nunca identifica conjunto sem opt-in | carteira agregada | política com consejo | assinatura (M60) | via SAC/contrato |
+| Consejo | fiscalização com tendência | leitura e índice explicável | sem score individual de residente | leitura | — | — | impugnar índice |
+| Plataforma (GestiaPH) | analytics sobre eventos M73 | — | FORCE RLS analytics_*; projector idempotente; alerta depende M74 | métricas da plataforma | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M75-1 administradora vê saúde da carteira e alerta precoce. **Aceite:** índice explicável (fatores visíveis); predição de mora só agregada, nunca score/bloqueio individual automático; benchmark só opt-in anônimo.
+
+- T-M75-1 cross-tenant: projector não projeta evento em outro conjunto.
+- T-M75-2 benchmark sem opt-in não inclui o conjunto nem o identifica.
+- T-M75-3 alerta precoce entrega via M74 com dedupe e opt-out respeitado.
+- T-M75-4 narrativa IA recusa pergunta sobre residente nominal.
+- T-M75-5 seed es-CO: série demo 90 dias sem dado real.

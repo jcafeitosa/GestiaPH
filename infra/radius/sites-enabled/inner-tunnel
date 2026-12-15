@@ -1,0 +1,2 @@
+# Disabled in the GestiaPH raddb: no EAP inner tunnel in this deployment
+# (the image default site is replaced by ./default; see ../../../../docs/specs/propostas/M70-wifi-areas-comunes.md §17).

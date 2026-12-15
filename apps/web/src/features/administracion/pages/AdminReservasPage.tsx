@@ -10,7 +10,7 @@ import type { ChartTheme } from "@/components/app/charts/theme";
 import { ChartCard } from "@/components/app/dashboard/ChartCard";
 import { bogotaDayKey, groupByDay } from "@/components/app/dashboard/aggregate";
 import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
-import { StatCard } from "@/components/app/dashboard/StatCard";
+import { SectionCard as StatCard } from "@/components/app/dashboard/shadcn/SectionCards";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable";
 import { FormField } from "@/components/app/FormField";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -92,6 +92,7 @@ function ReservationForm({ areas, units, onCreated }: ReservationFormProps) {
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [guests, setGuests] = useState("1");
+  const [motivo, setMotivo] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   const mutation = useMutation({
@@ -127,6 +128,7 @@ function ReservationForm({ areas, units, onCreated }: ReservationFormProps) {
       starts_at: toBogotaIso(startsAt),
       ends_at: toBogotaIso(endsAt),
       guest_count: guestCount,
+      motivo: motivo.trim() || undefined,
     });
   }
 
@@ -212,6 +214,19 @@ function ReservationForm({ areas, units, onCreated }: ReservationFormProps) {
             value={guests}
             onChange={(event) => setGuests(event.target.value)}
             required
+          />
+        )}
+      </FormField>
+
+      <FormField id="reserva-motivo" label={t.fields.motivo} hint={t.fields.motivoHint}>
+        {(control) => (
+          <Input
+            {...control}
+            type="text"
+            value={motivo}
+            onChange={(event) => setMotivo(event.target.value)}
+            maxLength={500}
+            autoComplete="off"
           />
         )}
       </FormField>

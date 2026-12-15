@@ -1,9 +1,16 @@
+const sessionExpired = "Tu sesión venció. Vuelve a entrar.";
+const serverError = "El servicio tuvo un problema. Intenta de nuevo en unos minutos.";
+
 export const esCO = {
   brand: "GestiaPH",
   common: {
     loading: "Cargando…",
     loadError: "No pudimos cargar la información. Intenta de nuevo.",
     saveError: "No pudimos guardar. Intenta de nuevo.",
+    errorReference: "Código de referencia:",
+    copyErrorReference: "Copiar código",
+    errorReferenceCopied: "Código copiado.",
+    copyErrorReferenceFailed: "No pudimos copiar el código. Puedes seleccionarlo y copiarlo manualmente.",
     genericError: "No pudimos completar la operación. Intenta de nuevo.",
     dateUnavailable: "Fecha no disponible",
     retry: "Reintentar",
@@ -30,7 +37,7 @@ export const esCO = {
     signUpSubmit: "Crear cuenta",
     signUpError: "No pudimos crear tu cuenta. Revisa los datos e intenta de nuevo.",
     signUpDone: "Te enviamos un correo para confirmar tu cuenta. Confírmala antes de entrar.",
-    passwordHint: "Usa al menos 8 caracteres.",
+    passwordHint: "Usa al menos 12 caracteres.",
     signInUnverified: "Tu correo aún no está confirmado. Revisa tu bandeja y confirma tu cuenta antes de entrar.",
   },
   errorBoundary: {
@@ -104,6 +111,7 @@ export const esCO = {
     visitorsCaption: "Visitantes del día",
     incidentsCaption: "Novedades de seguridad",
     parcelsCaption: "Paquetes pendientes por unidad",
+    entryNav: "Entrada de visitantes",
   },
   labels: {
     approvalStatus: {
@@ -131,8 +139,12 @@ export const esCO = {
       closed: "Cerrada",
     },
     sacStatus: {
-      open: "Abierto",
-      escalated: "Escalado",
+      nuevo: "Nuevo",
+      en_proceso: "En proceso",
+      pendiente_cliente: "Pendiente del cliente",
+      escalado: "Escalado",
+      resuelto: "Resuelto",
+      cerrado: "Cerrado",
     },
     reservationStatus: {
       pending: "Pendiente",
@@ -187,6 +199,7 @@ export const esCO = {
       platform_finance: "Finanzas de plataforma",
       platform_compliance: "Cumplimiento de plataforma",
       platform_sales: "Ventas de plataforma",
+      support_break_glass: "Soporte break-glass",
       director: "Director",
       admin_ph: "Administrador PH",
       accountant: "Contador",
@@ -203,7 +216,18 @@ export const esCO = {
     },
     workspaceSwitch: "Cambiar de copropiedad",
     noMemberships: "Tu cuenta no pertenece a ninguna copropiedad. Pide a tu administrador que te invite.",
+    noMembershipsHint:
+      "Si ya recibiste una invitación, inicia sesión con el correo invitado y acéptala desde el enlace del correo. También puedes abrir la invitación directamente aquí.",
+    haveInvitation: "Tengo una invitación",
+    accountBlocked: {
+      suspended: "Cuenta suspendida: contacta a tu administrador.",
+      closing: "Cuenta en cierre: contacta a tu administrador.",
+      closed: "Cuenta cerrada: contacta a tu administrador.",
+    },
     noDashboard: "Tu rol no tiene un panel disponible. Pide a tu administrador que revise tus permisos.",
+    noAccessTitle: "Sin acceso",
+    noAccessMessage: "Tu rol actual no incluye esta sección. Si crees que es un error, pide a tu administrador que revise tus permisos.",
+    goToMyHome: "Ir a mi inicio",
     copropertyNotMember: "La copropiedad activa ya no está disponible para tu cuenta. Elige otra.",
     copropertyFallback: "Copropiedad",
     membershipsError: "No pudimos cargar tus copropiedades. Recarga la página para intentarlo de nuevo.",
@@ -225,6 +249,11 @@ export const esCO = {
       tareas: "Tareas",
       equipo: "Equipo",
       novedades: "Novedades",
+      documentos: "Documentos",
+      documentosResidente: "Documentos",
+      patrimonio: "Patrimonio",
+      seguros: "Seguros y riesgos",
+      riesgos: "Matriz de riesgos",
     },
   },
   theme: {
@@ -254,7 +283,7 @@ export const esCO = {
   errors: {
     /** Messages keyed by the `error` code the API returns in its JSON body. */
     codes: {
-      unauthenticated: "Tu sesión venció. Vuelve a entrar.",
+      unauthenticated: sessionExpired,
       email_not_verified: "Verifica tu correo para continuar.",
       forbidden_role: "No tienes permiso para esta acción.",
       forbidden_coproperty: "No tienes permiso para esta copropiedad.",
@@ -285,13 +314,37 @@ export const esCO = {
       membership_exists: "Esta persona ya hace parte de la copropiedad.",
       wompi_not_configured: "El servicio de pagos no está disponible. Intenta más tarde.",
       wompi_merchant_error: "El servicio de pagos no está disponible. Intenta más tarde.",
+      validation_failed: "Revisa los datos e intenta de nuevo.",
+      invalid_state_transition: "Esa acción no es válida para el estado actual del documento.",
+      hash_mismatch: "La huella del archivo no coincide. Vuelve a seleccionar el archivo e intenta de nuevo.",
+      file_too_large: "El archivo supera 25 MB.",
+      unsupported_media_type: "Tipo de archivo no permitido. Usa PDF, PNG, JPEG, DOCX o XLSX.",
+      jurisdiction_rule_missing: "Esta copropiedad no tiene reglas de documentos configuradas. Pide soporte para activarlas.",
+      asset_code_duplicated: "Ya existe un activo con ese código en la copropiedad.",
+      asset_decommissioned: "Este activo ya fue dado de baja y no admite cambios.",
+      council_approval_invalid: "La aprobación del consejo no es válida para esta baja. Revisa el identificador.",
+      responsible_staff_invalid: "El responsable debe ser un colaborador activo de esta copropiedad.",
+      council_approval_already_used: "Esta aprobación del consejo ya se usó para dar de baja otro activo.",
+      work_task_not_found: "La orden de trabajo ya no está disponible.",
+      work_task_already_linked: "Esta orden ya está vinculada a este activo.",
+      document_not_found: "El documento ya no está disponible.",
+      document_already_linked: "Este documento ya está vinculado a este activo.",
+      link_not_found: "El vínculo ya no está disponible.",
+      idempotency_conflict: "Este envío ya se usó con otro contenido. Vuelve a subir el documento.",
+      quorum_not_met: "La aprobación del consejo no alcanzó el quórum o no corresponde a este documento.",
+      signature_gate_closed: "La firma electrónica aún no está habilitada para tu copropiedad.",
+      google_not_connected: "La copropiedad no tiene Google Workspace conectado.",
       not_implemented: "Esta función aún no está disponible.",
       not_implemented_persistence: "Esta función aún no está disponible.",
       persist_failed: "No pudimos guardar. Intenta de nuevo.",
-      internal: "No pudimos completar la operación. Intenta de nuevo.",
+      internal: serverError,
     },
+    server: serverError,
+    network: "No pudimos conectarnos al servicio. Revisa tu conexión e intenta de nuevo.",
+    offline: "Estás sin conexión a internet. Conéctate e intenta de nuevo.",
     /** Fallback when the response has no known `error` code. */
     status: {
+      401: sessionExpired,
       403: "No tienes permiso para esta acción.",
       404: "No encontramos lo que buscas.",
       409: "Esta acción choca con un cambio reciente. Recarga e intenta de nuevo.",

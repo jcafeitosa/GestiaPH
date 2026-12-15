@@ -1,15 +1,18 @@
 // Recording routes (M65 §5 slice 4, G-LK-REC): consent per participant, then the egress start only through
 // decideRecordingStart. Every write runs in a tenant transaction and is appended to the event store.
 import { EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient } from "livekit-server-sdk";
-import { and, eq, sql } from "drizzle-orm";
-import { eventStore, recordingConsents } from "../db/schema.ts";
-import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
+import { and, eq } from "drizzle-orm";
+import { recordingConsents } from "../db/schema.ts";
+import { appendEvents, currentStreamVersion, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
+import { buildRecordingS3Upload, loadRecordingS3Config } from "./recording-storage.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
 import { decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
+import { env as runtimeEnv } from "../env.ts";
 
 const INVALID_BODY = { error: "invalid_body", message: "El cuerpo de la solicitud no es válido." } as const;
 const FORBIDDEN_ROLE = { error: "forbidden_role", message: "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto." } as const;
@@ -34,14 +37,6 @@ export const RECORDING_CONSENTED = "call.recording.consented.v1";
 export const RECORDING_STARTED = "call.recording.started.v1";
 for (const t of [RECORDING_CONSENTED, RECORDING_STARTED]) {
   if (!EVENT_TYPE_PATTERN.test(t)) throw new Error(`invalid event type ${t}`);
-}
-
-async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
 }
 
 /** POST /v1/calls/recording/consent. The caller records that they saw the notice for this assembly room. */
@@ -77,9 +72,9 @@ export async function handleRecordingConsent(request: Request): Promise<Response
         .onConflictDoNothing();
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: RECORDING_CONSENTED,
@@ -115,11 +110,18 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
       { status: 503 },
     );
   }
+  const storage = loadRecordingS3Config(runtimeEnv.RECORDING_S3);
+  if (!storage) {
+    return Response.json(
+      { error: "recording_storage_not_configured", message: "El almacenamiento de grabaciones no está configurado." },
+      { status: 503 },
+    );
+  }
 
   // Participants come from the LiveKit server. Identities are the user ids minted in the join token.
   let participantUserIds: string[];
   try {
-    const roomService = new RoomServiceClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
+    const roomService = new RoomServiceClient(toHttpHost(config.serverUrl), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
     const participants = await roomService.listParticipants(room);
     participantUserIds = participants.map((p) => p.identity);
   } catch {
@@ -147,12 +149,13 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
         return Response.json({ error: decision.reason, message: RECORDING_DENIED_MESSAGES[decision.reason] }, { status: 403 });
       }
 
-      const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
+      const egress = new EgressClient(toHttpHost(config.serverUrl), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
       let egressId: string;
       try {
         const output = new EncodedFileOutput({
           fileType: EncodedFileType.MP4,
           filepath: `${ctxOrErr.copropertyId}/${check.resourceId}/${Date.now()}.mp4`,
+          output: { case: "s3", value: buildRecordingS3Upload(storage) },
         });
         const info = await egress.startRoomCompositeEgress(room, output);
         egressId = info.egressId;
@@ -165,9 +168,9 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
 
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, ctxOrErr.copropertyId, streamId),
         events: [
           {
             type: RECORDING_STARTED,

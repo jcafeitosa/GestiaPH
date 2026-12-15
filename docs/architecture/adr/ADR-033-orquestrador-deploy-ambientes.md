@@ -36,8 +36,13 @@ Restrições que guiam a escolha:
 - **Dados fora do cluster:** Postgres gerenciado com PITR (não dentro do cluster). Redis gerenciado ou StatefulSet com senha e rede privada, conforme custo. NATS em StatefulSet de 3 nós (modo operator/JWT, JetStream com snapshots) no pool `platform` ou em pool próprio.
 - **Instância por organização:** um controlador (em `apps/api`, módulo de agentes) cria `StatefulSet` de 1 réplica com PVC por organização, escala a 0 na ociosidade (volume persiste) e a 1 sob demanda; quotas de CPU, memória e PVC por instância; teto de custo de LLM medido pela plataforma. Nunca apagar um PVC sem aprovação explícita de Julio; exclusão por Ley 1581 segue runbook próprio.
 
-### 2. Provedor e região (recomendação provisória)
-Recomendo **GKE** como ponto de partida: GKE Sandbox (gVisor) nativo para o pool `agents`, Cloud SQL para PostgreSQL com PITR, Secret Manager/KMS e região sul-americana próxima da Colômbia. Antes de contratar, conferir preço, região disponível e a transferência internacional de dados pessoais (Ley 1581): **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]**. O ADR é neutro de fornecedor nos requisitos acima: o mesmo desenho vale em outro Kubernetes gerenciado com runtime sandboxed e Postgres com PITR. A escolha final da conta, cobrança e orçamento exige Julio.
+### 2. Provedor e região (decisão provisória de Julio, 2026-12-11)
+- **Provedor principal: DigitalOcean.** Kubernetes gerenciado (DOKS) para `platform` e `realtime`; Managed PostgreSQL para o banco da plataforma; VPC por ambiente; Spaces (S3 compatível) para estado de IaC e backups fora do cluster. Julio decidiu rodar tudo local no OrbStack por enquanto e levar para DigitalOcean (DOKS ou Droplets) quando a produção começar.
+- **Cloudflare para borda, DNS e túnel:** DNS das zonas, proxy e WAF para HTTP/WS, e Cloudflare Tunnel para serviços que não devem ter IP público. LiveKit (UDP de mídia) fica no pool `realtime` com IP público do DigitalOcean, porque o proxy da Cloudflare não transporta RTP.
+- **Pool `agents` (sandbox forte):** pendência aberta. DOKS não oferece gVisor gerenciado como o GKE Sandbox. As opções são Droplets dedicados com runtime de microVM (Kata ou Firecracker) fora do DOKS, ou um pool com runtime sandboxed autogerenciado. A escolha depende da validação de isolamento do ADR-032 e fica para um ADR curto antes da primeira instância de agente.
+- **Ainda a verificar antes de contratar (não bloqueia o IaC):** região mais próxima da Colômbia disponível no DigitalOcean e transferência internacional de dados pessoais (Ley 1581): **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]**; recurso de PITR do Managed PostgreSQL com a retenção que o RPO/RTO do plano de backup exige; preço real no calculador.
+- **Versões de IaC:** provider `digitalocean/digitalocean` 2.111.0 e `cloudflare/cloudflare` 5.30.0, as últimas estáveis no registro do OpenTofu em 2026-12-11. Verificar de novo no adoption.
+- A conta, a cobrança e o orçamento continuam com Julio. Nenhum recurso é criado antes disso.
 
 ### 3. Ambientes
 | Ambiente | Onde | Dados | Observação |
@@ -62,7 +67,7 @@ Recomendo **GKE** como ponto de partida: GKE Sandbox (gVisor) nativo para o pool
 - Borda: WAF e proteção de DDoS do provedor ou Cloudflare, `limit_req` e IP real do cliente confiável apenas vindo do balanceador (corrige a falsificação de `X-Forwarded-For` apontada na revisão).
 
 ### 5. Backup, DR e observabilidade
-- Postgres: PITR gerenciado (meta RPO ≤ 5 min, a rever contra o NFR de 24 h), cópia entre regiões, **restore testado em staging a cada trimestre**, registrado em `docs/operacao/`. RTO de 4 h mantido como meta até medir.
+- Postgres: PITR gerenciado (meta RPO ≤ 5 min, a rever contra o NFR de 24 h), cópia entre regiões, **restore testado em staging a cada trimestre**, registrado em `docs/ops/`. RTO de 4 h mantido como meta até medir.
 - Volumes por organização: snapshot diário com retenção definida, chave por organização; JetStream com snapshots e plano de restore.
 - Observabilidade: coletor OpenTelemetry (ADR-027) para logs, métricas e traces, com labels `org_id` apenas onde a cardinalidade permitir; SLOs de disponibilidade e latência com alertas de burn rate e plantão técnico definido.
 
@@ -74,7 +79,7 @@ Recomendo **GKE** como ponto de partida: GKE Sandbox (gVisor) nativo para o pool
 ## Fatias de implementação
 - **I0** OpenTofu base, projeto/conta e rede, cofre de segredos (S1b do ADR-032).
 - **I1** staging com api, web, site, Postgres PITR e Argo CD; deploy por digest.
-- **I2** backup, restore testado e runbooks em `docs/operacao/`.
+- **I2** backup, restore testado e runbooks em `docs/ops/`.
 - **I3** observabilidade (OTel, SLOs, alertas) e status externo.
 - **I4** produção (go-live depende de G-STAGING, G-DOM-PROD e PR #63).
 - **I5** pool `realtime` (LiveKit, MQTT) e pool `agents` com NATS (ADR-032, S4 em diante).
@@ -113,6 +118,8 @@ Premissas: preços de tabela do Autopilot acima; sem tráfego pesado; Cloud SQL,
 EKS e AKS ficam na mesma faixa para compute equivalente; a diferença relevante está no plano de controle (EKS cobra US$ 74/mês por cluster, AKS Free não cobra, GKE tem o primeiro cluster coberto pelo crédito), no sandbox e nas regiões, não no preço de compute.
 
 ### Recomendação
+**Atualizado 2026-12-11:** a decisão provisória de Julio é DigitalOcean (DOKS, Managed PostgreSQL) com Cloudflare para borda, DNS e túnel. O texto abaixo, com GKE, fica como registro da comparação feita em 2026-12-10 e não é mais a recomendação vigente.
+
 **GKE em São Paulo ou Santiago** continua a opção provisória: sandbox nativo para o pool de agentes, Autopilot para o pool `platform` (menos operação), Cloud SQL com PITR e primeiro plano de controle grátis. Condição: validar a transferência internacional e o preço real da região escolhida no calculador. Se a residência na Colômbia for obrigatória, a alternativa é OCI Bogotá, com custo de operação e de ecossistema maior.
 
 ### Pedidos a Julio (para a lista consolidada pelo CFO)

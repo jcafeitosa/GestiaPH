@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -21,7 +22,7 @@ const API_MODELS = [
   "chatgpt-4o-latest",
   "gpt-5-chat-latest",
 ];
-const WRONG_KEY = "sk-gestiaph-e2e-wrong-key-9876543210";
+const WRONG_KEY = `sk-wrong-${randomUUID().replace(/-/g, "")}`;
 const root = await mkdtemp(join(tmpdir(), "gestiaph-codex-api-key-models-"));
 const home = join(root, "home");
 const codexHome = join(home, ".codex");

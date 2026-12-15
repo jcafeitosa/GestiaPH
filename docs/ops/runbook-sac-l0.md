@@ -88,12 +88,13 @@ flowchart TD
 
 - [x] Roster P0 explícito (roles, rotación, ack, vacío cobertura) en este runbook.
 - [ ] Acta Ops vigente con **nombres, móviles y pager** por rol (sustituye placeholders `@gestiaph.co`).
-- [ ] Roles `platform_operator` y `support_break_glass` documentados en ADR-001 anexo (futuro código).
+- [x] Roles `platform_operator`, `platform_support` y `support_break_glass` en código (roles.ts, #304 2026-12-14); anexo del ADR-001 pendiente.
 - [ ] Plantillas completas en herramienta SAC (cuando exista).
 - [ ] Crítico re-review **G-SAC-TIER** tras acta Ops + checklists Legal (sin waiver GA).
 
 ## Referencias
 
 - [modulo-atencion-sac-multinivel.md](../product/modulo-atencion-sac-multinivel.md)
-- [dashboard-plataforma-saas.md](../programa/dashboard-plataforma-saas.md)
-- [critico-revisao-m32-m34.md](../programa/critico-revisao-m32-m34.md) R33
+- [Runbook de incidente de privacidad](runbook-incidente-privacidad.md) (P0 fuga de datos)
+- [dashboard-plataforma-saas.md](../archive/2026-12/programa/dashboard-plataforma-saas.md)
+- [critico-revisao-m32-m34.md](../archive/2026-12/programa/critico-revisao-m32-m34.md) R33

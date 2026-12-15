@@ -16,4 +16,4 @@ locale_producto: es-CO
 | Benchmark opt-in GAP-24 | M14 ext. | DB-A |
 | Marketplace revenue oversight | M29 | DB-A |
 
-Debate: debate-cpo, debate-cmo. Specs: [dashboards-personas.md](../programa/dashboards-personas.md), [modulo-empresa-administradora.md](modulo-empresa-administradora.md).
+Debate: debate-cpo, debate-cmo. Specs: [dashboards-personas.md](../archive/2026-12/programa/dashboards-personas.md), [modulo-empresa-administradora.md](modulo-empresa-administradora.md).

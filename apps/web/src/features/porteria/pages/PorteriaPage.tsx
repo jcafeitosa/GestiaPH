@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createSecurityIncident, fetchParcels, fetchSecurityIncidents, fetchVisitors, type ParcelPending, type VisitorLog } from "@/api/operations.ts";
-import { ApiError, errorMessage } from "@/api/client.ts";
+import { ApiError } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { EChart } from "@/components/app/charts/EChart";
@@ -224,7 +224,15 @@ export default function PorteriaPage() {
                 emptyMessage={porteriaEs.chartEmpty}
                 onRetry={() => void visitors.refetch()}
               >
-                <EChart option={hourlyOption} aria-label={porteriaEs.chartHourlyAria} />
+                <EChart
+                  option={hourlyOption}
+                  aria-label={porteriaEs.chartHourlyAria}
+                  table={{
+                    caption: porteriaEs.chartHourly,
+                    headers: [porteriaEs.chartHourlyTableHour, porteriaEs.chartHourlyTableCount],
+                    rows: HOUR_LABELS.map((hour, index) => [`${hour}:00`, hourCounts[index] ?? 0]),
+                  }}
+                />
               </ChartCard>
             </div>
             <div className="min-w-0 lg:col-span-2">
@@ -278,7 +286,18 @@ export default function PorteriaPage() {
                       emptyMessage={porteriaEs.chartEmpty}
                       onRetry={() => void incidents.refetch()}
                     >
-                      <EChart option={severityOption} aria-label={porteriaEs.chartSeverityAria} />
+                      <EChart
+                        option={severityOption}
+                        aria-label={porteriaEs.chartSeverityAria}
+                        table={{
+                          caption: porteriaEs.chartSeverity,
+                          headers: [porteriaEs.chartTableCategory, porteriaEs.chartTableCount],
+                          rows: incidentSeverities.map((severity) => [
+                            esCO.labels.incidentSeverity[severity],
+                            severityCounts.get(severity) ?? 0,
+                          ]),
+                        }}
+                      />
                     </ChartCard>
                     <ChartCard
                       title={porteriaEs.chartKind}
@@ -286,7 +305,15 @@ export default function PorteriaPage() {
                       emptyMessage={porteriaEs.chartEmpty}
                       onRetry={() => void incidents.refetch()}
                     >
-                      <EChart option={kindOption} aria-label={porteriaEs.chartKindAria} />
+                      <EChart
+                        option={kindOption}
+                        aria-label={porteriaEs.chartKindAria}
+                        table={{
+                          caption: porteriaEs.chartKind,
+                          headers: [porteriaEs.chartTableCategory, porteriaEs.chartTableCount],
+                          rows: incidentKinds.map((kind) => [esCO.labels.incidentKind[kind], kindCounts.get(kind) ?? 0]),
+                        }}
+                      />
                     </ChartCard>
                   </div>
                   <DataTable<SecurityIncident>
@@ -320,7 +347,15 @@ export default function PorteriaPage() {
                 emptyMessage={porteriaEs.chartEmpty}
                 onRetry={() => void parcels.refetch()}
               >
-                <EChart option={parcelsOption} aria-label={porteriaEs.chartParcelsAria} />
+                <EChart
+                  option={parcelsOption}
+                  aria-label={porteriaEs.chartParcelsAria}
+                  table={{
+                    caption: porteriaEs.chartParcels,
+                    headers: [porteriaEs.chartParcelsTableUnit, porteriaEs.chartParcelsTableCount],
+                    rows: parcelsByUnit.map((row) => [row.unit, row.count]),
+                  }}
+                />
               </ChartCard>
             </div>
             <div className="min-w-0 lg:col-span-2">
@@ -400,7 +435,6 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
   });
 
   const summaryError = submitted && summary.trim().length < SUMMARY_MIN ? porteriaEs.summaryTooShort : undefined;
-  const serverError = mutation.isError ? errorMessage(mutation.error) : undefined;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -467,7 +501,7 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
             id={summaryId}
             label={esCO.porteria.newIncident}
             hint={esCO.porteria.incidentHint}
-            error={summaryError ?? serverError}
+            error={summaryError}
           >
             {(control) => (
               <Textarea
@@ -479,6 +513,7 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
               />
             )}
           </FormField>
+          {mutation.isError && <StateMessage variant="error" error={mutation.error} />}
 
           <SubmitButton
             pending={mutation.isPending}
@@ -517,7 +552,7 @@ function Guarded({
           <CardTitle id={id}>{title}</CardTitle>
         </CardHeader>
         <CardContent>
-          <StateMessage variant="error" message={errorMessage(error)} />
+          <StateMessage variant="error" error={error} />
         </CardContent>
       </Card>
     );

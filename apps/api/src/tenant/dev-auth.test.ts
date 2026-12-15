@@ -10,10 +10,16 @@ const devStoreModule = resolve(import.meta.dir, "./dev-store.ts");
 const runtimeModule = resolve(import.meta.dir, "../db/runtime.ts");
 
 async function runChild(script: string, overrides: Record<string, string | undefined>) {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries({ ...process.env, ...overrides })) {
-    if (value !== undefined) env[key] = value;
+  // Deterministic child env: no inherited NODE_ENV/APP_ENV. NODE_ENV=test with APP_ENV unset makes
+  // env.NODE_ENV derive "test" (see env.ts), so the child boots in test mode and never writes
+  // access-log lines to stderr. TEST_DATABASE_URL is inherited or missing
+  // (real error instead of silent wrong-DATABASE target).
+  const env: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && key !== "NODE_ENV" && key !== "APP_ENV") env[key] = value;
   }
+  env.NODE_ENV = "test";
+  Object.assign(env, overrides);
   const proc = Bun.spawn([process.execPath, "-e", script], {
     cwd: apiRoot,
     env,

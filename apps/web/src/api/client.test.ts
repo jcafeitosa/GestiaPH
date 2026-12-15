@@ -1,7 +1,9 @@
 // Contrato en el borde: una respuesta 2xx que no coincide con el schema se registra y falla con estado de error, sin datos parciales.
 import { afterEach, describe, expect, test } from "bun:test";
+import { createServer } from "node:net";
+import { esCO } from "../locales/es-CO.ts";
 import { guestPasswordSchema } from "@gestiaph/contracts/directorio";
-import { apiGetParsed, InvalidResponseError, shouldRetryQuery } from "./client.ts";
+import { apiGet, apiGetParsed, apiGetRaw, apiPostRaw, ApiError, errorMessage, errorReference, InvalidResponseError, setUnauthorizedHandler, shouldRetryQuery } from "./client.ts";
 
 // Bun has no localStorage; the active-coproperty helper reads it on every request.
 const store = new Map<string, string>();
@@ -13,9 +15,9 @@ Object.defineProperty(globalThis, "localStorage", {
 const originalFetch = globalThis.fetch;
 const originalError = console.error;
 
-function mockJson(body: unknown, status = 200) {
+function mockJson(body: unknown, status = 200, headers?: Record<string, string>) {
   globalThis.fetch = (async () =>
-    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } })) as typeof fetch;
 }
 
 afterEach(() => {
@@ -26,7 +28,7 @@ afterEach(() => {
 const validGuest = {
   guest: {
     username: "gest",
-    password: "abcdefgh",
+    password: "abcdefgh1234",
     dateKey: "2026-12-10",
     validUntil: "2026-12-11T05:00:00.000Z",
     timeZone: "America/Bogota",
@@ -56,5 +58,222 @@ describe("apiGetParsed", () => {
     expect(JSON.stringify(logged)).not.toContain("secret-value");
     expect(JSON.stringify(logged)).not.toContain("admin");
     expect(shouldRetryQuery(0, error)).toBe(false);
+  });
+});
+
+describe("API error reference", () => {
+  test("prefers the response header and preserves the error body", async () => {
+    const details = { error: "internal", request_id: "body-request-id" };
+    mockJson(details, 500, { "x-request-id": "header-request-id" });
+
+    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 500, code: "internal", details, requestId: "header-request-id" });
+    expect(errorReference(error)).toBe("header-request-id");
+  });
+
+  test("falls back to the body if the header is unavailable or invalid", async () => {
+    for (const headers of [undefined, { "x-request-id": "ana@example.com" }]) {
+      mockJson({ request_id: "body-request-id" }, 500, headers);
+      const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+      expect(errorReference(error)).toBe("body-request-id");
+    }
+  });
+
+  test("captures a header from non-JSON errors", async () => {
+    globalThis.fetch = (async () =>
+      new Response("Bad Gateway", { status: 502, headers: { "x-request-id": "gateway-request-id" } })) as typeof fetch;
+    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+    expect(errorReference(error)).toBe("gateway-request-id");
+  });
+
+  test("omits invalid IDs and keeps specific errors focused on their message", async () => {
+    mockJson({ request_id: "ana@example.com" }, 500);
+    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+    expect(errorReference(error)).toBeUndefined();
+
+    const forbidden = new ApiError(403, undefined, undefined, "header-request-id");
+    expect(forbidden.requestId).toBe("header-request-id");
+    expect(errorReference(forbidden)).toBeUndefined();
+  });
+});
+
+async function withLoopbackResponse<T>(response: Response, run: (url: string) => Promise<T>): Promise<T> {
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => response,
+  });
+  try {
+    return await run(new URL("/v1/pqrs", server.url).href);
+  } finally {
+    await server.stop(true);
+  }
+}
+
+describe("apiPostRaw loopback response boundary", () => {
+  test("returns a real successful loopback Response without consuming its body", async () => {
+    const payload = { pqrs: { id: "pqrs-synthetic-1", radicado_number: 47 } };
+
+    await withLoopbackResponse(Response.json(payload, { status: 201 }), async (url) => {
+      const response = await apiPostRaw(url, { subject: "Synthetic request" });
+
+      expect(response).toBeInstanceOf(Response);
+      expect(response.status).toBe(201);
+      expect(await response.json()).toEqual(payload);
+    });
+  });
+
+  test("preserves ApiError for a non-2xx loopback response", async () => {
+    await withLoopbackResponse(Response.json({ error: "internal" }, { status: 500 }), async (url) => {
+      const error = await apiPostRaw(url, { subject: "Synthetic request" }).catch((value: unknown) => value);
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status: 500, code: "internal" });
+    });
+  });
+
+  test("reports a real pre-response loopback transport failure", async () => {
+    const server = createServer((socket) => socket.destroy());
+
+    try {
+      const listening = Promise.withResolvers<void>();
+      server.once("error", listening.reject);
+      server.listen(0, "127.0.0.1", listening.resolve);
+      await listening.promise;
+
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Loopback listener has no TCP address");
+      const url = `http://127.0.0.1:${address.port}/v1/pqrs`;
+      const error = await apiPostRaw(url, { subject: "Synthetic request" }).catch((value: unknown) => value);
+
+      expect(error).toBeInstanceOf(TypeError);
+      expect(error).toMatchObject({ name: "NetworkError", message: "network_error" });
+    } finally {
+      if (server.listening) {
+        const closed = Promise.withResolvers<void>();
+        server.close((error) => (error ? closed.reject(error) : closed.resolve()));
+        await closed.promise;
+      }
+    }
+  });
+});
+
+describe("unauthorized handler (401)", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(() => {});
+  });
+
+  test("runs the registered handler on 401 and still throws ApiError", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    mockJson({ error: "unauthenticated" }, 401);
+    let caught: unknown;
+    try {
+      await apiGet("/v1/session/memberships");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).status).toBe(401);
+    expect(calls).toBe(1);
+  });
+
+  test("skipUnauthorizedHandler suppresses the handler but still throws", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    mockJson({ error: "unauthenticated" }, 401);
+    let caught: unknown;
+    try {
+      await apiGet("/v1/session/memberships", { skipUnauthorizedHandler: true });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).status).toBe(401);
+    expect(calls).toBe(0);
+  });
+
+  test("apiGetRaw runs the handler on 401 too", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    mockJson({ error: "unauthenticated" }, 401);
+    let caught: unknown;
+    try {
+      await apiGetRaw("/v1/session/memberships");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).status).toBe(401);
+    expect(calls).toBe(1);
+  });
+});
+
+describe("unauthorized handler (401) against a real loopback server (#374)", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(() => {});
+  });
+
+  // RF-102: the 401 coverage above stubs fetch; this one lets a real HTTP server answer.
+  test("runs the handler when the server really answers 401", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    await withLoopbackResponse(Response.json({ error: "unauthenticated" }, { status: 401 }), async (url) => {
+      const error = await apiGet(url).catch((value: unknown) => value);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(401);
+    });
+    expect(calls).toBe(1);
+  });
+
+  test("skipUnauthorizedHandler suppresses the handler on a real 401 too", async () => {
+    let calls = 0;
+    setUnauthorizedHandler(() => {
+      calls += 1;
+    });
+    await withLoopbackResponse(Response.json({ error: "unauthenticated" }, { status: 401 }), async (url) => {
+      const error = await apiGet(url, { skipUnauthorizedHandler: true }).catch((value: unknown) => value);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(401);
+    });
+    expect(calls).toBe(0);
+  });
+});
+
+describe("API error messages", () => {
+  test("uses status fallbacks when there is no recognized error code", () => {
+    expect(errorMessage(new ApiError(401, "unknown"))).toBe(esCO.errors.status[401]);
+    expect(errorMessage(new ApiError(500))).toBe(esCO.errors.server);
+    expect(errorMessage(new ApiError(599, "unknown"))).toBe(esCO.errors.server);
+    expect(errorMessage(new ApiError(501))).toBe(esCO.errors.status[501]);
+    expect(errorMessage(new ApiError(503, "wompi_not_configured"))).toBe(esCO.errors.codes.wompi_not_configured);
+  });
+
+  test("distinguishes offline and failed connections without labeling unrelated errors as network failures", async () => {
+    const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
+    try {
+      globalThis.fetch = (async () => {
+        throw new TypeError("Failed to fetch");
+      }) as typeof fetch;
+      for (const isOnline of [false, true]) {
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: isOnline });
+        const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+        expect(errorMessage(error)).toBe(isOnline ? esCO.errors.network : esCO.errors.offline);
+        expect(errorReference(error)).toBeUndefined();
+      }
+      expect(errorMessage(new TypeError("A programming error"))).toBe(esCO.common.genericError);
+    } finally {
+      if (online) Object.defineProperty(navigator, "onLine", online);
+      else Reflect.deleteProperty(navigator, "onLine");
+    }
   });
 });

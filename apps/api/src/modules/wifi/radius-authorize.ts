@@ -7,6 +7,8 @@ import { withTenantContext } from "../../tenant/rls.ts";
 import { verifyResidentPassword } from "./credential-password.ts";
 
 import { RADIUS_SERVICE_USER_ID } from "./nas-service.ts";
+import { env } from "../../env.ts";
+import { DEFAULT_TIME_ZONE, GUEST_USERNAME, verifyGuestPassword } from "./guest-password.ts";
 
 const PASSWORD_MAX = 128;
 let dummyHash: Promise<string> | null = null;
@@ -58,6 +60,24 @@ export async function authorizeWifiLogin(input: {
   if (input.password.length === 0 || input.password.length > PASSWORD_MAX) return { accept: false };
   const username = input.username.trim().toLowerCase();
   const now = input.now ?? new Date();
+  // RF-180: the daily guest login `gest` has a RADIUS path. The derived password (current key or the
+  // configured previous key, yesterday only inside the midnight grace) is verified without touching
+  // the database; a miss falls through to resident/event credentials, so legacy rows literally named
+  // `gest` (created before the username was reserved) keep working until they expire.
+  if (username === GUEST_USERNAME) {
+    const wifi = env.WIFI;
+    const guestOk = verifyGuestPassword({
+      masterKey: wifi.WIFI_GUEST_MASTER_KEY ?? "",
+      keyVersion: wifi.WIFI_GUEST_MASTER_KEY_VERSION,
+      previousMasterKey: wifi.WIFI_GUEST_MASTER_KEY_PREVIOUS,
+      previousKeyVersion: wifi.WIFI_GUEST_MASTER_KEY_PREVIOUS_VERSION,
+      copropertyId: input.copropertyId,
+      now,
+      timeZone: DEFAULT_TIME_ZONE,
+      password: input.password,
+    });
+    if (guestOk) return { accept: true };
+  }
   const found = await withTenantContext(
     { userId: RADIUS_SERVICE_USER_ID, copropertyId: input.copropertyId, managementCompanyId: input.managementCompanyId },
     async (tx) => {

@@ -1,13 +1,24 @@
+---
+modulo: M21
+estado: parcial
+completude: 35
+dono: INT
+prioridade: P1
+---
+
 # M21 — Seguridad del conjunto (seguridad física y operativa)
+
+> **Estado auditado (2026-12-12):** `parcial` · 35% · P1 · dono INT — [índice único de módulos](../../modulos/README.md). Incidentes (0013), alertas (0042), regras CCTV; rondas/check-points sem prova digital (ver D19 no índice). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **D19 (Julio, 2026-12-12) check-points de ronda:** QR é o padrão, NFC também vale; leitura só pelo app da plataforma (fora do app não conta como prova), offline, PIN sem email.
 
 Status de preparação: `bloqueado` (D-1 a D-11, D-16 a D-18 pendentes com CEO, CSO ou asesor; gates G-TENANT e G-HW-OEM `abierto` por D-O3(2); G-OPS e G-DPA-BIO abertos ou em progresso).
 Status de evidência: `parcial`. Incidentes persistidos em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `security_incident` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Jurisdição aplicável: **CO** (`country_code = 'CO'`). Fuso `America/Bogota`; locale `es-CO`. Brasil fora do sistema (D-O1): nenhum requisito, termo ou integração brasileira.
-Fonte principal: [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) (produto) e [debate-cso.md](../../programa/debates/debate-cso.md) (decisões CSO, wave C).
+Fonte principal: [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) (produto) e [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) (decisões CSO, wave C).
 
 ## 1. Escopo
 
-Gestão de **seguridad física y operativa** do conjunto: bitácora de seguridad, incidentes e seguimento, botón de pánico, rondas e checkpoints, referência a CCTV (sem streaming próprio) e planes de emergencia. Integra com portería (M3), personal (M11) e IoT de acceso (M12, edge INT-M25, broker INT-M26).
+Gestão de **seguridad física y operativa** do conjunto: bitácora de seguridad, incidentes e seguimento, botón de pánico, rondas e checkpoints, referência a CCTV (sem streaming próprio) e planes de emergencia. Integra com portería (M3), personal (M11) e IoT de acceso (M12, edge INT-EDGE, broker INT-MQTT).
 
 Fora de escopo deste módulo: despacho automático a Policía, bomberos ou CAI; central de alarmas certificada; gravação e VOD de CCTV em nuvem GestiaPH; biometría activa sem G-DPA-BIO. Detalhe na seção 14.
 
@@ -18,10 +29,10 @@ Objetivos (produto, seção "Objetivos M21"):
 4. Escalar a autoridades con minuta, sin despacho automático.
 5. Exponer KPIs en la web de seguridad y en M14.
 
-Nota de colisão de ID: o catálogo de integrações usa "M21" para Wompi. Neste documento M21 = seguridad (ver D-1). Para edge e MQTT usar INT-M25 e INT-M26.
+Nota de colisão de ID: o catálogo de integrações usa "M21" para Wompi. Neste documento M21 = seguridad (ver D-1). Para edge e MQTT usar INT-EDGE e INT-MQTT.
 
 Jurisdição (multi-país):
-- **Específico CO**: régimen de habeas data (Ley 1581, citada em [debate-legal.md](../../programa/debates/debate-legal.md)); horario de contacto (Ley 2300, G-LEGAL-COMMS-HORARIO); régimen de propiedad horizontal (Ley 675, citada em [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §2 A-11); números de emergencia (123, bomberos, CAI); fuso `America/Bogota`; locale `es-CO`. Todos os valores de regra ficam em `jurisdiction_rule` e no `country_pack` CO, nunca no código. Qualquer prazo, porcentagem ou franja horária sem fonte: `[PENDENTE-ASESOR]` (Q-1, Q-2).
+- **Específico CO**: régimen de habeas data (Ley 1581, citada em [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md)); horario de contacto (Ley 2300, G-LEGAL-COMMS-HORARIO); régimen de propiedad horizontal (Ley 675, citada em [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §2 A-11); números de emergencia (123, bomberos, CAI); fuso `America/Bogota`; locale `es-CO`. Todos os valores de regra ficam em `jurisdiction_rule` e no `country_pack` CO, nunca no código. Qualquer prazo, porcentagem ou franja horária sem fonte: `[PENDENTE-ASESOR]` (Q-1, Q-2).
 - **Reaproveitável** (núcleo neutro): máquina de estados de incidente, RBAC por copropiedad, trilha de auditoria, pânico como evento, rondas, bookmark de CCTV, KPIs. Nenhum destes depende de país.
 - **Integração**: M21 não tem pagamento nem fiscal. Eventos e notificações seguem [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md). Dispositivos (M12) seguem [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5 (adaptadores por capacidade).
 
@@ -29,10 +40,10 @@ Jurisdição (multi-país):
 
 | ID | Gate ou ADR | Estado (fonte) | Dono | Efeito em M21 |
 | --- | --- | --- | --- | --- |
-| G-TENANT | Gate | `abierto` (D-O3(2): `en progreso` em [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 sem dossiê datado) | CTO | RLS Postgres integrado e prefixo Redis/MQTT pendentes. Bloqueia GA E1–E6. `security_incident` e `visitor_log` já têm RLS (`schema.ts:634`, `:677`; prova em `operations/tenant-isolation.test.ts`); falta o prefixo Redis/MQTT. |
-| G-OPS | Gate | `en progreso` (L33, L114) | CMO / Ops | Runbook P1 de portería e MQTT. Sem runbook, o pânico em E1 é "GO documental frágil" ([debate-cso.md](../../programa/debates/debate-cso.md) Rodada 6). |
+| G-TENANT | Gate | `abierto` (D-O3(2): `en progreso` em [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L25, L80 sem dossiê datado) | CTO | RLS Postgres integrado e prefixo Redis/MQTT pendentes. Bloqueia GA E1–E6. `security_incident` e `visitor_log` já têm RLS (`schema.ts:634`, `:677`; prova em `operations/tenant-isolation.test.ts`); falta o prefixo Redis/MQTT. |
+| G-OPS | Gate | `en progreso` (L33, L114) | CMO / Ops | Runbook P1 de portería e MQTT. Sem runbook, o pânico em E1 é "GO documental frágil" ([debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 6). |
 | G-LEGAL-MKT | Gate | `abierto` (L82, L110; `en progreso` em L27 sem dossiê datado: D-O3(2)) | CMO + Legal externo | Copy de escalamento e de pânico. Proibido "conectamos con la Policía". |
-| G-HW-OEM | Gate | `abierto` (L89; `en progreso` em L34 sem dossiê datado; `judge-avaliacao-decisoes.md:133` mantém aberto até acta lab H1: D-O3(2)) | Integrações + CTO | NO-GO para GA de escrita M12 (aperura remota). Leitura certificada somente após acta lab H1 ([acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md)). |
+| G-HW-OEM | Gate | `abierto` (L89; `en progreso` em L34 sem dossiê datado; `judge-avaliacao-decisoes.md:133` mantém aberto até acta lab H1: D-O3(2)) | Integrações + CTO | NO-GO para GA de escrita M12 (aperura remota). Leitura certificada somente após acta lab H1 ([acta-lab-h1-hardware.md](../../archive/2026-12/programa/acta-lab-h1-hardware.md)). |
 | G-DPA-BIO | Gate | `abierto` (L71, L92, L123); `en progreso` (L133) | Legal + CPO | Biometría off por padrão. CCTV facial exige G-DPA-BIO. |
 | G-OBS-DASHBOARD | Gate | `abierto` (L54) | CTO + Crítico | PII em log de dashboard bloqueia shells de M14. |
 | G-LEGAL-COMMS-HORARIO | Gate | `abierto` (L77) | Legal | Horario de contacto (Ley 2300) para avisos de crise. |
@@ -41,10 +52,10 @@ Jurisdição (multi-país):
 | G-COMPLIANCE-AUDIT | Gate | `en progreso` (L79) | Legal + CTO | Auditoria append-only; retenção 1581. |
 | G-COMMS-PLATFORM | Gate | `propuesto` (L75) | CTO | Notificação push de pânico depende do ADR-020. |
 | ADR-001 | ADR | Referência; não alterada por M21 | CTO | RLS multi-tenant e MQTT ACL. |
-| ADR-004 | ADR | Referência; estado `proposed` segundo [debate-cso.md](../../programa/debates/debate-cso.md) R2 | CTO + Integrações | Adaptadores OEM. |
+| ADR-004 | ADR | Referência; estado `proposed` segundo [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) R2 | CTO + Integrações | Adaptadores OEM. |
 | ADR-020 | ADR | `propuesto` (G-COMMS-PLATFORM) | CTO | Envelope de evento, outbox, `processed_event`. |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis do produto (P-CAM, [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) L27–36) e papéis reais no código (`Role` em [roles.ts](../../../apps/api/src/auth/roles.ts)). Papéis do produto sem equivalente no código estão marcados `*` (D-3).
 
@@ -60,8 +71,22 @@ Papéis do produto (P-CAM, [modulo-seguridad-conjunto.md](../../product/modulo-s
 | `platform_operator` | L0 | Sem acesso a dado de copropiedad | Não | Não | Não | Não | Não | Não | Não | Não |
 
 Regras de trabalho:
-- PIN obligatorio ao trocar de shell. RBAC composto permitido em conjuntos pequenos ([debate-cso.md](../../programa/debates/debate-cso.md) Rodada 2).
-- COO não cierra incidentes M21 (frontera, [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 5).
+- PIN obligatorio ao trocar de shell. RBAC composto permitido em conjuntos pequenos ([debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 2).
+- COO não cierra incidentes M21 (frontera, [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 5).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | segurança e pânico acessível | reportar, pânico opcional (D-10), ver próprio reporte | reporte verdadeiro | próprio reporte | acionar pânico | cota que financia vigilância (D20) | PQRS/SAC |
+| Portería/staff | turno seguro | criar incidente, pânico, escalar com registro | bitácora do turno, check-point QR/NFC pelo app (D19) | incidentes do turno | escalar | — | via supervisor |
+| Vigilancia/supervisor (planejado) | rondas e fechamento crítico | rondas, cerrar `critical`, logs CCTV, KPIs | sem streaming/VOD próprio; retenção configurada | conjunto | fechamento crítico | — | via admin_ph |
+| Admin_ph | plano de emergência vivo | configurar rondas/CCTV/retenção, cerrar crítico | sem despacho automático a Policía/bomberos/CAI | tudo do conjunto | configuração | — | — |
+| Consejo | fiscalização resumida | leitura e resumo KPI | não ver log CCTV nominal | resumo | — | — | apontar falha de ronda |
+| Administradora | padrão de segurança da carteira | agregado | capacitar vigilância | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Polícia/bomberos/CAI | emergência real | ser acionados por humano | — | chamado humano | despacho próprio | — | — |
+| Platform_operator | — | sem acesso a dado de copropiedad | break-glass somente leitura (D16) | nada de tenant | — | — | — |
+| Plataforma (GestiaPH) | incidente rastreável | — | biometria off sem G-DPA-BIO | métricas de incidente | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -70,13 +95,13 @@ Regras de trabalho:
 | ID | História (es-CO nos termos de produto) | Fonte |
 | --- | --- | --- |
 | US-1 | Como `porteria` o `vigilancia`, registro un incidente o novedad con hora, lugar, personas y severidad. | Produto, Capacidades §1 |
-| US-2 | Como personal en turno, disparo el botón de pánico y el sistema abre incidente `critical` y notifica al supervisor. | Produto L144–148; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 |
+| US-2 | Como personal en turno, disparo el botón de pánico y el sistema abre incidente `critical` y notifica al supervisor. | Produto L144–148; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 |
 | US-3 | Como `supervisor_seguridad`, sigo el incidente hasta cerrarlo con acciones, responsable y hora. | Produto L137–141, L49 |
 | US-4 | Como `vigilancia`, ejecuto rondas con checklist por punto y recibo alerta cuando una ronda no se cumple. | Produto L151–154 |
-| US-5 | Como `supervisor_seguridad`, registro manualmente el contacto con 123, CAI o bomberos en una minuta. | Produto L51, L104; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 |
+| US-5 | Como `supervisor_seguridad`, registro manualmente el contacto con 123, CAI o bomberos en una minuta. | Produto L51, L104; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 |
 | US-6 | Como `admin_ph`, registro una referencia de cámara (bookmark) con URL on-prem y tiempo limitado. | Produto L157–161, L78–79 |
-| US-7 | Como `admin_ph` y `presidente_consejo`, veo KPIs y resumen de incidentes sin datos personales en bruto. | Produto L92; [debate-cso.md](../../programa/debates/debate-cso.md) R6 (D-8) |
-| US-8 | Como `porteria`, escalo a seguridad desde mi bitácora M3 y la cola M21 llega prellenada. | Produto L53–59; [debate-coo.md](../../programa/debates/debate-coo.md) L15 |
+| US-7 | Como `admin_ph` y `presidente_consejo`, veo KPIs y resumen de incidentes sin datos personales en bruto. | Produto L92; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) R6 (D-8) |
+| US-8 | Como `porteria`, escalo a seguridad desde mi bitácora M3 y la cola M21 llega prellenada. | Produto L53–59; [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L15 |
 | US-9 | Como `supervisor_seguridad`, recibo un incidente sugerido cuando M12 reporta puerta forzada o heartbeat perdido. | Produto L68–72 |
 
 ### Regras de negócio
@@ -84,20 +109,21 @@ Regras de trabalho:
 | ID | Regra | Fonte | Estado |
 | --- | --- | --- | --- |
 | RN-01 | Toda ação segue a matriz da seção 3. Negação com `forbiddenRole`. | [handlers.ts](../../../apps/api/src/modules/operations/handlers.ts) (`handleListSecurityIncidents`, `handleCreateSecurityIncident`) | Código parcial |
-| RN-02 | Todo dado M21 está escopado por `coproperty_id`. Nenhuma leitura cruza copropiedades. | Produto L179; [critico-consolidado.md](../../programa/critico-consolidado.md) G-TENANT | Planejado (RLS) |
+| RN-02 | Todo dado M21 está escopado por `coproperty_id`. Nenhuma leitura cruza copropiedades. | Produto L179; [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) G-TENANT | Planejado (RLS) |
 | RN-03 | Incidente nasce em `radicado`. | [store.ts](../../../apps/api/src/modules/operations/store.ts) (`createSecurityIncident`) | Persistido (`parcial`) |
-| RN-04 | GestiaPH não despacha autoridades. Só registra o contacto manual e exporta minuta. | Produto L51, L104; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Planejado |
-| RN-05 | Pânico cria incidente `critical`, envia push ao supervisor e grava `staff_id`. O relé MQTT é opcional (M12). | Produto L146–147; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Planejado |
-| RN-06 | Pânico exige confirmação na UI antes de enviar. Disparo repetido com a mesma `Idempotency-Key` não cria novo incidente. | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1; Rodada 2 (cola idempotente) | Planejado |
+| RN-04 | GestiaPH não despacha autoridades. Só registra o contacto manual e exporta minuta. | Produto L51, L104; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 | Planejado |
+| RN-05 | Pânico cria incidente `critical`, envia push ao supervisor e grava `staff_id`. O relé MQTT é opcional (M12). | Produto L146–147; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 | Planejado |
+| RN-06 | Pânico exige confirmação na UI antes de enviar. Disparo repetido com a mesma `Idempotency-Key` não cria novo incidente. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1; Rodada 2 (cola idempotente) | Planejado |
 | RN-07 | Cerrar `critical` exige: acciones, autoridades contactadas (sí o no), responsable, hora. Sem esses campos a transição é rejeitada. | Produto L49; KPI-S3 | Planejado |
 | RN-08 | Ronda não cumprida na janela gera alerta ao supervisor. A janela é calculada em `America/Bogota`. | Produto L154 | Planejado |
-| RN-09 | Consejo vê resumo sem texto livre de pessoas e sem dado de menores ou saúde. | Crítico [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 item 3 (C-3); D-8 | Pendente CSO |
-| RN-10 | Cada reprodução ou geração de link de CCTV gera registro em `cctv_view_logs`. | Produto L79; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 4 | Planejado |
-| RN-11 | Retenção de incidentes, fotos e clips de CCTV é dado por jurisdição. A proposta de 60 dias para metadados de incidente é do debate CSO, sem fonte jurídica. | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 4; `[PENDENTE-ASESOR]` (Q-2) | Pendente asesor |
+| RN-09 | Consejo vê resumo sem texto livre de pessoas e sem dado de menores ou saúde. | Crítico [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 item 3 (C-3); D-8 | Pendente CSO |
+| RN-10 | Cada reprodução ou geração de link de CCTV gera registro em `cctv_view_logs`. | Produto L79; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 4 | Planejado |
+| RN-11 | Retenção de incidentes, fotos e clips de CCTV é dado por jurisdição. A proposta de 60 dias para metadados de incidente é do debate CSO, sem fonte jurídica. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 4; `[PENDENTE-ASESOR]` (Q-2) | Pendente asesor |
 | RN-12 | Biometría de visitante ou de funcionário fica desligada por padrão. | Produto L105; G-DPA-BIO | Bloqueado |
-| RN-13 | Abertura remota de porta exige motivo registrado e rate limit. Taxa de 100 % com motivo é KPI-S6. | [debate-cso.md](../../programa/debates/debate-cso.md) L216; Produto KPI-S6 | Planejado (M12, GA) |
+| RN-13 | Abertura remota de porta exige motivo registrado e rate limit. Taxa de 100 % com motivo é KPI-S6. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) L216; Produto KPI-S6 | Planejado (M12, GA) |
 | RN-14 | Copropiedad com `country_code = 'BR'` é rejeitada na criação (guarda; Brasil fora do sistema, D-O1). | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §7; D-J3 resolvido por D-O1 | Resolvido (D-O1) |
-| RN-15 | Copy de escalamento e de pânico não promete despacho policial. Texto aprovado: "Registro de gestión del despacho externo (123). GestiaPH no realiza la llamada." | Produto L51, L148; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Pendente G-LEGAL-MKT |
+| RN-15 | Copy de escalamento e de pânico não promete despacho policial. Texto aprovado: "Registro de gestión del despacho externo (123). GestiaPH no realiza la llamada." | Produto L51, L148; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 | Pendente G-LEGAL-MKT |
+| RN-16 | Check-point de ronda (D19): QR é o padrão e NFC também vale; a leitura só conta como prova quando feita **pelo app da plataforma** (sessão do colaborador, PIN sem email) — leitura fora do app, foto do código ou código digitado não geram prova. Offline: leitura enfileirada no app com `scanned_at` do dispositivo e sincronizada com idempotência (`(coproperty_id, idempotency_key)` único); atraso de sincronização é registrado, nunca reescrito. O QR do ativo é o mesmo da manutenção preventiva (M11): uma placa, checklists por equipe. | D19 (Julio, 2026-12-12); índice de módulos | Planejado (M21-6) |
 
 ## 5. Modelo de dados
 
@@ -231,8 +257,8 @@ Envelope e outbox conforme [ADR-020](../../architecture/adr/ADR-020-plataforma-c
 | `security.patrol.missed` | M21 | Supervisor (push) | `patrol_run_id` |
 | `security.escalation.recorded` | M21 | Trilha de auditoria | `escalation_id` |
 | `security.cctv.view_logged` | M21 | Auditoria | `view_log_id` |
-| `security.device.heartbeat_lost` | M12 (INT-M26) | M21 (ticket `equipment_failure`) | `device_id`, `ts` |
-| `security.device.door_forced` | M12 (INT-M26) | M21 (sugestão `intrusion`, US-9) | `device_id`, `ts` |
+| `security.device.heartbeat_lost` | M12 (INT-MQTT) | M21 (ticket `equipment_failure`) | `device_id`, `ts` |
+| `security.device.door_forced` | M12 (INT-MQTT) | M21 (sugestão `intrusion`, US-9) | `device_id`, `ts` |
 
 Os eventos de M12 entram via adaptador ([ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md)). Nenhum evento leva dado de pessoa além de IDs (minimização).
 
@@ -240,7 +266,7 @@ Os eventos de M12 entram via adaptador ([ADR-004](../../architecture/adr/ADR-004
 
 Específico CO (em `jurisdiction_rule` e `country_pack`, não no código). `[PENDENTE] (motivo: country_pack não existe no código)`:
 - Retenção de incidentes, fotos de visitante, clips e logs de CCTV: `[PENDENTE-ASESOR]` (Q-2, D-7). A proposta de 60 dias do debate CSO não é fonte jurídica.
-- Habeas data (Ley 1581): texto de autorização, finalidade e derechos ARCO para dados de visitante e de CCTV: `[PENDENTE-ASESOR]` (Q-4; [debate-legal.md](../../programa/debates/debate-legal.md) L86).
+- Habeas data (Ley 1581): texto de autorização, finalidade e derechos ARCO para dados de visitante e de CCTV: `[PENDENTE-ASESOR]` (Q-4; [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) L86).
 - Horário de contato para avisos de crise (Ley 2300): G-LEGAL-COMMS-HORARIO (Q-3).
 - Fuso `America/Bogota` em janelas de ronda, MTTA e relatórios. Armazenamento em UTC (`timestamptz`).
 - Locale `es-CO` em textos, datas e formatos. Moeda: não aplicável ao M21 (sem valores monetários).
@@ -297,6 +323,7 @@ Planejados. Cada teste falha com um defeito plausível.
 | T-8 | RN-14 | Criar copropiedad com `country_code = 'BR'` é rejeitada | Guarda de país (D-O1; antes D-J3) |
 | T-9 | US-5, RN-04 | Escalamento grava minuta e não faz chamada externa | Integração de despacho acidental |
 | T-10 | Contrato (seção 5) | `kind` enviado com valor do produto (ex.: `panic_button`) validado contra o schema escolhido | Drift entre schema e produto (D-4) |
+| T-11 | US-4, RN-16 | Leitura de QR/NFC fora do app (sem sessão da plataforma) é rejeitada e não gera check-point; leitura offline no app sincroniza uma vez (idempotência) com `scanned_at` original | Prova de ronda forjada ou duplicada |
 
 ## 11. Debate e decisões
 
@@ -304,20 +331,20 @@ Simulação de equipe, não decisão do CEO. Uma linha por papel.
 
 | Papel | Posição | Condição / fonte |
 | --- | --- | --- |
-| CEO | Decide escopo doc M21 e colisão de ID; roteira renumeração do catálogo | D-1, D-5; [acta-g0-1-renumeracion-catalogo.md](../../programa/acta-g0-1-renumeracion-catalogo.md) |
-| CTO | RLS obrigatório antes de GA; hash de tenant em log; ADR-001 não muda | G-TENANT; [debate-cto.md](../../programa/debates/debate-cto.md) L194 |
-| SD | Impacto no modelo (entidades, transições, `country_code`); sem rodada SD específica sobre M21 em [debate-sd.md](../../programa/debates/debate-sd.md) | Posição a confirmar em revisão SD |
-| SA | Impacto em RBAC e papéis não existentes no código (D-3); sem rodada SA específica sobre M21 em [debate-sa.md](../../programa/debates/debate-sa.md) | Posição a confirmar em revisão SA |
-| DP | Impacto em biometría, CCTV e visitante (G-DPA-BIO); sem rodada DP específica sobre M21 em [debate-dp.md](../../programa/debates/debate-dp.md) | Posição a confirmar em revisão DP |
-| CPO | Pânico como demo de portería; copy não promete despacho; ajuste de expectativa | [debate-cpo.md](../../programa/debates/debate-cpo.md) L231 |
+| CEO | Decide escopo doc M21 e colisão de ID; roteira renumeração do catálogo | D-1, D-5; [acta-g0-1-renumeracion-catalogo.md](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md) |
+| CTO | RLS obrigatório antes de GA; hash de tenant em log; ADR-001 não muda | G-TENANT; [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) L194 |
+| SD | Impacto no modelo (entidades, transições, `country_code`); sem rodada SD específica sobre M21 em [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) | Posição a confirmar em revisão SD |
+| SA | Impacto em RBAC e papéis não existentes no código (D-3); sem rodada SA específica sobre M21 em [debate-sa.md](../../archive/2026-12/programa/debates/debate-sa.md) | Posição a confirmar em revisão SA |
+| DP | Impacto em biometría, CCTV e visitante (G-DPA-BIO); sem rodada DP específica sobre M21 em [debate-dp.md](../../archive/2026-12/programa/debates/debate-dp.md) | Posição a confirmar em revisão DP |
+| CPO | Pânico como demo de portería; copy não promete despacho; ajuste de expectativa | [debate-cpo.md](../../archive/2026-12/programa/debates/debate-cpo.md) L231 |
 | CFO | Sem impacto direto: M21 não tem valor monetário. Export para seguro (M26) não calcula valor | Produto L141 |
-| COO | Handoff desde bitácora M3 ou wireframe ops. COO não cierra incidentes M21 | [debate-coo.md](../../programa/debates/debate-coo.md) L15, L244; Rodada 5 CSO |
-| CMO | Copy de escalamento e de pânico com aprovação local; G-LEGAL-MKT | Gate G-LEGAL-MKT; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 |
-| CHRO | Rondas sem geovalla sem política CHRO; sem métricas de vigilante em 360. Vigilância terceirizada requer parecer trabalhista | [debate-chro.md](../../programa/debates/debate-chro.md) L111, L204; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 2 item 2 |
-| CCO | Dashboards M21–M26 como extensões de M14; contratos de vigilância são dado de terceiro por tenant | [debate-cco.md](../../programa/debates/debate-cco.md) L259; [debate-cfo.md](../../programa/debates/debate-cfo.md) L156 |
+| COO | Handoff desde bitácora M3 ou wireframe ops. COO não cierra incidentes M21 | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L15, L244; Rodada 5 CSO |
+| CMO | Copy de escalamento e de pânico com aprovação local; G-LEGAL-MKT | Gate G-LEGAL-MKT; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 |
+| CHRO | Rondas sem geovalla sem política CHRO; sem métricas de vigilante em 360. Vigilância terceirizada requer parecer trabalhista | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) L111, L204; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 2 item 2 |
+| CCO | Dashboards M21–M26 como extensões de M14; contratos de vigilância são dado de terceiro por tenant | [debate-cco.md](../../archive/2026-12/programa/debates/debate-cco.md) L259; [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) L156 |
 | CCS | Triagem de PQRS de segurança vai para M21, não para portería por padrão | Produto L150; G-SAC-TIER |
-| CSO | Dono do módulo: incidentes, pânico, rondas, CCTV ref., OEM | [debate-cso.md](../../programa/debates/debate-cso.md); [debate-cso-detalle-es-co.md](../../programa/debates/debate-cso-detalle-es-co.md) |
-| Legal | Habeas data, retenção e consulta de CCTV com asesor local. Nenhuma regra sem fonte | [debate-legal.md](../../programa/debates/debate-legal.md) L69, L79, L86 |
+| CSO | Dono do módulo: incidentes, pânico, rondas, CCTV ref., OEM | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md); [debate-cso-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-cso-detalle-es-co.md) |
+| Legal | Habeas data, retenção e consulta de CCTV com asesor local. Nenhuma regra sem fonte | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) L69, L79, L86 |
 | Crítico | Pânico falso, copy policial, dado sensível em tipos `domestic`/`medical`, bookmark sem auditoria, RLS do vigilante | Ver C-1 a C-7 |
 
 Decisões pendentes (D-n):
@@ -332,9 +359,9 @@ Decisões pendentes (D-n):
 | D-6 | Metas KPI-S1 a KPI-S6 são piloto e não validadas (produto L83–90) | CSO + COO | `pendente CSO` |
 | D-7 | Retenção de metadados de incidente (proposta 60 dias), fotos de visitante, clips CCTV | Asesor CO + CSO | `pendente asesor` (`[PENDENTE-ASESOR]`) |
 | D-8 | Consejo (`presidente_consejo`, `consejero`) lê incidentes hoje (`handleListSecurityIncidents`, array `allowed`); produto L179 diz "vigilante solo su turno". Definir visão do consejo e redação de PII | CSO + Legal | `pendente CSO` |
-| D-9 | Estado de G-LEGAL-MKT e G-HW-OEM diverge entre `en progreso` e `abierto` em [critico-consolidado.md](../../programa/critico-consolidado.md) | CEO (registro de gates) | `pendente CEO` |
+| D-9 | Estado de G-LEGAL-MKT e G-HW-OEM diverge entre `en progreso` e `abierto` em [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) | CEO (registro de gates) | `pendente CEO` |
 | D-10 | Pânico: residente pode disparar? Rate limit por usuário e copropiedad; confirmação obrigatória (produto L146 "opcional residente") | CSO + CTO | `pendente CSO` |
-| D-11 | Status de [debate-cso.md](../../programa/debates/debate-cso.md): índice diz `accepted (CEO)`, front matter diz `status: draft` | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): debate-cso.md fica como `draft` até o registro de aceite do CEO: o front matter é o estado oficial, não o índice |
+| D-11 | Status de [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md): índice diz `accepted (CEO)`, front matter diz `status: draft` | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): debate-cso.md fica como `draft` até o registro de aceite do CEO: o front matter é o estado oficial, não o índice |
 | D-12 | Despacho automático a Policía, bomberos ou CAI fora do sistema (RN-04). | CSO + Legal | `aceita` |
 | D-13 | Central de alarmas certificada e monitoramento de vídeo em tempo real fora do sistema. | CSO | `aceita` |
 | D-14 | Gravação e VOD de CCTV em nuvem GestiaPH fora do sistema (RN-10). | CSO + Legal | `aceita` |
@@ -349,13 +376,13 @@ Objeções (C-n):
 
 | ID | Objeção | Fonte | Resposta no documento |
 | --- | --- | --- | --- |
-| C-1 | Pânico sem treinamento gera fadiga e falsos positivos; filtra dados no push | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Confirmação UI (RN-06); push sem texto livre; D-10 |
+| C-1 | Pânico sem treinamento gera fadiga e falsos positivos; filtra dados no push | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 1 | Confirmação UI (RN-06); push sem texto livre; D-10 |
 | C-2 | "Conectamos con la Policía" transfere responsabilidade ao SaaS | Idem | RN-04, RN-15 |
 | C-3 | `domestic` e `medical` sem minimização conflitam com Ley 1581 | Idem | Campos de texto minimizados; RN-09; D-8 |
-| C-4 | Bookmark de CCTV sem log de quem viu permite abuso interno | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 4 | RN-10; T-6 |
+| C-4 | Bookmark de CCTV sem log de quem viu permite abuso interno | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 4 | RN-10; T-6 |
 | C-5 | Biometría facial sem DPIA expõe o administrador e o SaaS | Idem | RN-12; G-DPA-BIO |
 | C-6 | RLS do vigilante só no turno; consejo lê tudo | [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) L179; `handleListSecurityIncidents` | D-8; T-5 |
-| C-7 | Colisão M21–M26 persiste até o CEO renumerar; risco de implementação prematura | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 6 | D-1; bloqueio de status |
+| C-7 | Colisão M21–M26 persiste até o CEO renumerar; risco de implementação prematura | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) Rodada 6 | D-1; bloqueio de status |
 
 ## 12. Perguntas abertas
 
@@ -385,7 +412,7 @@ Objeções (C-n):
 - Despacho automático a Policía, bomberos ou CAI (produto L104; RN-04; D-12).
 - Central de alarmas certificada e monitoramento de vídeo em tempo real obrigatório (produto L7; D-13).
 - Gravação e VOD de CCTV em nuvem GestiaPH (produto L78; RN-10; D-14).
-- Streaming próprio de CCTV (deep-link OEM apenas; [debate-cso.md](../../programa/debates/debate-cso.md) R5; D-15).
+- Streaming próprio de CCTV (deep-link OEM apenas; [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) R5; D-15).
 - Biometría ativa sem G-DPA-BIO (produto L105; RN-12; D-16).
 - Paridade comercial de 5 OEM sem matriz certificada (produto L106; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md); D-17).
 - SIEM e planos de emergência com corpos externos integrados (D-18).

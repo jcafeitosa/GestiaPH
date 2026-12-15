@@ -69,6 +69,8 @@ type DataTableProps<T extends RowData> = {
   filter?: DataFilter<T>;
   isLoading?: boolean;
   isError?: boolean;
+  /** Message for the error state; defaults to the shared load error. */
+  errorMessage?: string;
   onRetry?: () => void;
   emptyMessage: string;
   /** Rows per page; pagination controls appear only when there is more than one page. */
@@ -117,6 +119,7 @@ export function DataTable<T extends RowData>({
   filter,
   isLoading = false,
   isError = false,
+  errorMessage,
   onRetry,
   emptyMessage,
   pageSize = 10,
@@ -283,7 +286,7 @@ export function DataTable<T extends RowData>({
         )}
         {!isLoading && isError && (
           <div className="p-4">
-            <StateMessage variant="error" message={esCO.common.loadError} retryLabel={esCO.table.retry} onRetry={onRetry} />
+            <StateMessage variant="error" message={errorMessage ?? esCO.common.loadError} retryLabel={esCO.table.retry} onRetry={onRetry} />
           </div>
         )}
         {!isLoading && !isError && rows && rows.length === 0 && (

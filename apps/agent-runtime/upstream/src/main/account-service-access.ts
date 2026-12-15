@@ -3,6 +3,7 @@ import { sourceText } from "@gestiaph/i18n/source";
 import { app, net } from "electron";
 import { CentralAuthManager, readCentralAuthApiUrl, readMobileConnectApiUrl } from "./central-auth-manager";
 import type { CompanySignInBrowser } from "./company-sign-in-browser";
+import type { GestiaphSessionTransport } from "./gestiaph-account-session";
 import {
   createSecretStorage,
   SECRET_STORAGE_KEY_FILE,
@@ -52,13 +53,15 @@ export function centralAuthApiUrl(): string {
 export function createCentralAuthManager(options: {
   companySignInBrowser?: CompanySignInBrowser;
   confirmSessionAtStart: boolean;
+  partitionTransport?: GestiaphSessionTransport;
 }): CentralAuthManager {
   const apiUrl = centralAuthApiUrl();
+  const fetch = options.partitionTransport ? options.partitionTransport.fetch : accountServiceFetch;
   return new CentralAuthManager({
     apiUrl,
     mobileConnectApiUrl: readMobileConnectApiUrl(process.env.GESTIAPH_MOBILE_AUTH_API_URL, apiUrl),
     storagePath: join(app.getPath("userData"), CENTRAL_AUTH_FILE),
-    fetch: accountServiceFetch,
+    fetch,
     ...safeStorageCipher("error.app.macSecureStorageUnavailable"),
     keyringChanged: () => secretStorage().madeKeyFile(),
     ...(options.companySignInBrowser ? { companySignInBrowser: options.companySignInBrowser } : {}),

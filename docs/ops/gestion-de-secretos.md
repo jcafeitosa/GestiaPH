@@ -1,8 +1,10 @@
 # Gestión de secretos
 
+Índice de seguridad: [docs/seguranca/README.md](../seguranca/README.md).
+
 Reglas para generar, guardar, rotar y recuperar los secretos de GestiaPH. Ningún valor real vive en el repositorio:
 `.env.example` solo trae nombres y valores vacíos o de ejemplo. Relacionado: ADR-033
-(External Secrets en Kubernetes), [runbook de backup](../operacao/runbook-backup-restore.md).
+(External Secrets en Kubernetes), [runbook de backup](runbook-backup-restore.md).
 
 ## Claves maestras de cifrado de documentos (F2)
 
@@ -38,8 +40,10 @@ cifrado no lleve identificador de versión de clave, la rotación está **bloque
 2. Introducir la clave nueva como clave de escritura; mantener la anterior solo para leer.
 3. Re-cifrar en segundo plano; cuando no queden filas con la clave anterior, retirarla.
 
+Para `BETTER_AUTH_SECRET` (sesiones y 2FA), el procedimiento concreto y lo que ya está verificado están en [rotación de BETTER_AUTH_SECRET](rotacion-better-auth-secret.md).
+
 Pendiente para el equipo de F2: incluir `key_id` desde la primera migración de estas tablas, para no heredar el problema
-que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../revisao/2026-12-10-ciso.md)).
+que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../archive/2026-12/revisao/2026-12-10-ciso.md)).
 
 ### Compromiso o pérdida
 
@@ -53,7 +57,8 @@ que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../revisao/
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | API | Obligatoria; rotarla invalida sesiones |
 | `POSTGRES_OWNER_PASSWORD`, credenciales de `gestiaph_app` | DB | Ver [runbook del rol dueño](runbook-db-owner-role.md) |
+| `POSTGRES_RELAY_PASSWORD`, login de `gestiaph_relay` (opcional) | DB | Ver [runbook del rol dueño](runbook-db-owner-role.md#rol-de-login-del-relay-gestiaph_relay) |
 | `WOMPI_*` | API | Sandbox en desarrollo; producción solo en el gestor |
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | API, LiveKit | Mínimo 32 caracteres |
-| `WIFI_GUEST_MASTER_KEY`, `RADIUS_NAS_SECRET_KEY` | API (M70) | Misma regla de custodia y rotación que arriba |
+| `WIFI_GUEST_MASTER_KEY`, `RADIUS_NAS_SECRET_KEY` | API (M70) | Misma regla de custodia y rotación que arriba. `RADIUS_NAS_SECRET_KEY`: 32 bytes en base64 (`openssl rand -base64 32`); vacía = el registro del secreto de un NAS falla cerrado |
 | `RELEASE_PLEASE_TOKEN` | GitHub Actions | Token de privilegio mínimo, caducidad corta |

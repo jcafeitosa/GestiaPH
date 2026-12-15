@@ -111,7 +111,7 @@ export const consejoEs = {
     description: "Conciliación y cierre contable por período.",
     loading: "Consultando el cierre…",
     period: "Período (AAAA-MM)",
-    periodHint: "Usa el formato AAAA-MM, por ejemplo 2026-11.",
+    periodHint: "Usa el formato AAAA-MM.",
     periodError: "Escribe un período válido en formato AAAA-MM.",
     load: "Consultar",
     bank: "Banco conciliado",

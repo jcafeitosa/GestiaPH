@@ -3,7 +3,7 @@ title: Matriz PQRS — tipos y plazos configurables
 status: draft_pending_counsel
 locale: es-CO
 gate: G-LEGAL-PQRS
-disclaimer: Borrador operativo GestiaPH. Plazos son **orientativos configurables por el consejo/administración** hasta dictamen del asesor legal CO (paquete [paquete-revision-legal-externa.md](../programa/paquete-revision-legal-externa.md)).
+disclaimer: Borrador operativo GestiaPH. Plazos son **orientativos configurables por el consejo/administración** hasta dictamen del asesor legal CO (paquete [paquete-revision-legal-externa.md](../archive/2026-12/programa/paquete-revision-legal-externa.md)).
 ---
 
 # Matriz PQRS (M5)
@@ -48,7 +48,7 @@ disclaimer: Borrador operativo GestiaPH. Plazos son **orientativos configurables
 | --- | --- | --- |
 | L1 | Matriz versionada en producto | ✅ Este documento |
 | L2 | Dictamen asesor CO firma tipos/plazos | ⬜ Humano |
-| L3 | Registro en [critico-consolidado.md](../programa/critico-consolidado.md) | Tras L2 |
+| L3 | Registro en [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md) | Tras L2 |
 
 ## Operación por agente (ADR-019)
 
@@ -58,6 +58,6 @@ disclaimer: Borrador operativo GestiaPH. Plazos son **orientativos configurables
 
 ## Referencias
 
-- [debate-legal.md](../programa/debates/debate-legal.md) R1
+- [debate-legal.md](../archive/2026-12/programa/debates/debate-legal.md) R1
 - [mercado-inicial-colombia.md](mercado-inicial-colombia.md)
 - [glossario-es-co.md](glossario-es-co.md)

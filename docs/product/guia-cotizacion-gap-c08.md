@@ -65,4 +65,4 @@ Al cerrar fila → actualizar [competencia-precios-publicos.md](competencia-prec
 ## Referencias
 
 - [auditoria-recompetencia-2026-12-08.md](auditoria-recompetencia-2026-12-08.md) GAP-C08
-- [plano-acao-gaps-competencia.md](../programa/plano-acao-gaps-competencia.md) Fase 1.3
+- [plano-acao-gaps-competencia.md](../archive/2026-12/programa/plano-acao-gaps-competencia.md) Fase 1.3

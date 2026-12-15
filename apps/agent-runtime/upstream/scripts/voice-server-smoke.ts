@@ -20,9 +20,25 @@ declare global {
   }
 }
 
+// Playwright sends every fill() argument, including the key, to the `debug` package under
+// the `pw:` namespaces. Any DEBUG setting can enable them (`*`, `pw*`, `pw:api`, ...), and
+// PWDEBUG turns on Playwright's own debug modes. This smoke refuses to run with either set
+// instead of reimplementing the matcher.
+const debugSettings = [process.env.DEBUG, process.env.PWDEBUG].map((value) => value?.trim() ?? "");
+if (debugSettings.some((value) => value !== "")) {
+  console.error("voice server smoke refused: unset DEBUG and PWDEBUG before running it.");
+  process.exit(1);
+}
+
 const OUT = resolve(import.meta.dirname, "../.gestiaph-build/voice-server-smoke");
 const t = translateFor("en");
-const KEY = "smoke-voice-key-7f3a";
+const requiredEnv = (name: string): string => {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}.`);
+  return value;
+};
+
+const KEY = requiredEnv("VOICE_SMOKE_KEY");
 const TRANSCRIPTION_MODEL = "Systran/faster-whisper-small";
 const SPEECH_MODEL = "speaches-ai/Kokoro-82M-v1.0-ONNX";
 const VOICES = ["af_heart", "am_adam"];
@@ -139,8 +155,21 @@ const host = `127.0.0.1:${fake.port}`;
 
 const checks: Check[] = [];
 const skipped: string[] = [];
+// The key is also redacted in its JSON-escaped form, since quotes and backslashes change serialized text.
+const ESCAPED_KEY = JSON.stringify(KEY).slice(1, -1);
+// Only scalars reach the report or the log; the key value is never stored, and objects (which may hold raw server bodies) are dropped.
+const safeDetail = (detail: unknown): boolean | number | string | null => {
+  if (typeof detail === "string") return detail.replaceAll(ESCAPED_KEY, "[redacted]").replaceAll(KEY, "[redacted]");
+  if (typeof detail === "boolean" || typeof detail === "number" || detail === null) return detail;
+  return null;
+};
+// Checks the raw key and its JSON-escaped form, since quotes and backslashes change the serialized text.
+const holdsKey = (value: unknown): boolean => {
+  const json = JSON.stringify(value) ?? "";
+  return json.includes(KEY) || json.includes(JSON.stringify(KEY).slice(1, -1));
+};
 const check = (name: string, passed: boolean, detail: unknown = null) => {
-  checks.push({ name, passed, detail });
+  checks.push({ name, passed, detail: safeDetail(detail) });
   logger.info(`${passed ? "Passed" : "Failed"}: ${name}.`);
 };
 const lastRequest = (path: string) => requests.findLast((entry) => entry.path === path);
@@ -185,6 +214,14 @@ function dialog(page: Page) {
   return page.getByRole("dialog", { name: t("settings.voice.server.dialog.setUpTitle") });
 }
 
+async function typeKey(field: { fill(value: string): Promise<void> }) {
+  try {
+    await field.fill(KEY);
+  } catch {
+    throw new Error("Could not type the voice server key.");
+  }
+}
+
 async function setUpServer(page: Page) {
   await serverSection(page)
     .getByRole("button", { name: t("settings.voice.server.setUp"), exact: true })
@@ -200,7 +237,7 @@ async function setUpServer(page: Page) {
   check("a wrong key shows its error under the key field", await keyError.isVisible(), refused);
   await form.screenshot({ path: resolve(OUT, "dialog-wrong-key.png") });
 
-  await form.getByLabel(t("settings.voice.server.apiKey")).fill(KEY);
+  await typeKey(form.getByLabel(t("settings.voice.server.apiKey")));
   await form.getByRole("button", { name: t("settings.voice.server.connect"), exact: true }).click();
   const routes = form.getByRole("region", { name: t("settings.voice.server.useFor") });
   await routes.waitFor();
@@ -249,7 +286,7 @@ try {
       saved.routes.voice === VOICES[0],
     saved,
   );
-  check("the saved settings do not hold the key", !JSON.stringify(saved).includes(KEY));
+  check("the saved settings do not hold the key", !holdsKey(saved));
   const summary = (await serverSection(page).innerText()).replace(/\s+/gu, " ");
   check(
     "the Voice tab shows the server, its models and its voice",
@@ -275,13 +312,13 @@ try {
   await page.getByRole("tabpanel").screenshot({ path: resolve(OUT, "voice-tab.png") });
 
   const prepared = await page.evaluate(() => window.gestiaph.voice.prepareModel());
-  check("the dictation model is ready at once", prepared.phase === "ready", prepared);
+  check("the dictation model is ready at once", prepared.phase === "ready", prepared.phase);
   const probe = await page.evaluate((target) => window.gestiaph.voice.probeServer(target), {
     address,
     apiKey: null,
   });
-  check("a test with no key uses the saved key", probe.ok, probe);
-  check("a test result does not hold the key", !JSON.stringify(probe).includes(KEY));
+  check("a test with no key uses the saved key", probe.ok);
+  check("a test result does not hold the key", !holdsKey(probe));
   const recording = Array.from(wav(tone(8_000, 16_000), 16_000));
   const transcript = await page.evaluate(
     (audio) => window.gestiaph.voice.transcribe({ audio: new Uint8Array(audio) }),
@@ -455,6 +492,9 @@ try {
   saved = removed;
   await page.getByRole("tabpanel").screenshot({ path: resolve(OUT, "voice-tab-removed.png") });
   await closeSettings(page);
+} catch {
+  logger.error("the voice server smoke aborted; error detail withheld");
+  process.exitCode = 1;
 } finally {
   const open = page.getByRole("dialog").getByRole("button", { name: t("common.close"), exact: true });
   if (await open.isVisible().catch(() => false)) await open.click().catch(() => undefined);
@@ -465,10 +505,14 @@ try {
 }
 
 const failures = checks.filter((entry) => !entry.passed);
-writeFileSync(
-  resolve(OUT, "report.json"),
-  `${JSON.stringify({ address, checks, failures, skipped, requests: requests.map(({ body: _body, ...entry }) => entry) }, null, 2)}\n`,
-);
+const report = {
+  address: safeDetail(address),
+  checks,
+  failures,
+  skipped: skipped.map((item) => safeDetail(item)),
+  requests: requests.map(({ body: _body, path, ...entry }) => ({ ...entry, path: safeDetail(path) })),
+};
+writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 logger.info(`${checks.length - failures.length}/${checks.length} checks passed, ${skipped.length} skipped`);
 if (failures.length > 0) {
   logger.error("the voice server smoke failed", failures);

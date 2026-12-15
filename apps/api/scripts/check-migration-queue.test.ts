@@ -101,3 +101,70 @@ describe("checkMigrationQueue", () => {
     expect(problems.length).toBeGreaterThanOrEqual(4);
   });
 });
+
+import { checkOrphanSql, checkPublicPolicies, checkQueueDoc, checkSchemaPolicies } from "./check-migration-queue.ts";
+
+describe("checkOrphanSql", () => {
+  test("fails for a historical orphan at or below the journal head", () => {
+    const problems = checkOrphanSql(base, new Set([...sql, "0002_tenant_rls_empty_guc.sql"]));
+    expect(problems.join("\n")).toContain("0002_tenant_rls_empty_guc.sql: .sql file is not in the journal");
+  });
+  test("allows a future-prefix file waiting for its queue turn", () => {
+    expect(checkOrphanSql(base, sql)).toEqual([]);
+  });
+});
+
+describe("checkQueueDoc", () => {
+  const doc = (head: number, next: number) => `---\njournal_head: ${head}\nproximo_slot: ${next}\n---\n`;
+  test("passes when the queue matches the base head", () => {
+    expect(checkQueueDoc(base, base, doc(2, 3))).toEqual([]);
+  });
+  test("passes when a turn PR updates the queue to its own head", () => {
+    const head = withAdded(entry(3, 1798001200000, "0003_m17_polls"));
+    expect(checkQueueDoc(base, head, doc(3, 4))).toEqual([]);
+  });
+  test("fails on stale queue and on proximo_slot != journal_head + 1", () => {
+    expect(checkQueueDoc(base, base, doc(1, 2)).join("\n")).toContain("matches neither");
+    expect(checkQueueDoc(base, base, doc(2, 9)).join("\n")).toContain("must be journal_head + 1");
+    expect(checkQueueDoc(base, base, null).join("\n")).toContain("not found");
+  });
+});
+
+describe("checkPublicPolicies (rule C)", () => {
+  test("fails for TO public and for a missing TO clause in a new migration", () => {
+    const problems = checkPublicPolicies(
+      new Map([
+        ["0106_x.sql", "CREATE POLICY p1 ON t TO public USING (true); CREATE POLICY p2 ON t USING (true);"],
+      ]),
+    );
+    expect(problems.length).toBe(2);
+    expect(problems.join("\n")).toContain("violates rule C");
+  });
+  test("passes for TO gestiaph_app / gestiaph_owner and for a justified allowlist", () => {
+    expect(
+      checkPublicPolicies(
+        new Map([
+          ["0106_x.sql", "CREATE POLICY p1 ON t TO gestiaph_app USING (true);"],
+          ["0107_y.sql", "-- allow-public-policy: global catalog, no tenant column\nCREATE POLICY p2 ON c TO public USING (true);"],
+        ]),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("checkPublicPolicies ALTER + checkSchemaPolicies (B0.3 gate)", () => {
+  test("fails for ALTER POLICY ... TO public, passes for ALTER to gestiaph_app", () => {
+    expect(
+      checkPublicPolicies(new Map([["0109_x.sql", "ALTER POLICY p1 ON t TO public;"]])).length,
+    ).toBe(1);
+    expect(
+      checkPublicPolicies(new Map([["0109_x.sql", "ALTER POLICY p1 ON t TO gestiaph_app;"]])),
+    ).toEqual([]);
+  });
+  test("fails for pgPolicy without to: or with to public, passes app/owner", () => {
+    const bad = 'pgPolicy("a", { as: "permissive", for: "all", using: sql`true` });\npgPolicy("b", { to: "public" });';
+    expect(checkSchemaPolicies(bad).length).toBe(2);
+    const ok = 'pgPolicy(name, { to: "gestiaph_app" });\npgPolicy("c", { to: "gestiaph_owner" });';
+    expect(checkSchemaPolicies(ok)).toEqual([]);
+  });
+});

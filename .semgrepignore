@@ -1,4 +1,5 @@
-# Semgrep ignore rules for GestiaPH.
-# apps/agent-runtime/upstream/ is vendored OpenBot fork code, updated by sync (see UPSTREAM.md).
-# Its findings are not fixed in place. The CISO reviews fork updates. Adapter code is still scanned.
-apps/agent-runtime/upstream/
+# Ignore TRIAGE.md which documents semgrep findings
+apps/agent-runtime/TRIAGE.md
+
+# Ignore vendor code (not our code)
+apps/agent-runtime/upstream/packages/whatsapp/vendor/

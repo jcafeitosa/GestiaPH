@@ -1,11 +1,20 @@
 import type { ReactNode } from "react";
+import { errorMessage, errorReference } from "@/api/client.ts";
+import { ErrorReference } from "./ErrorReference.tsx";
 import { Alert, AlertDescription } from "@/ui/alert";
 import { Button } from "@/ui/button";
 
 type StateMessageProps =
   | { variant: "empty"; message: string; action?: ReactNode }
   | { variant: "info"; message: string; action?: ReactNode }
-  | { variant: "error"; message: string; retryLabel?: string; onRetry?: () => void; action?: ReactNode };
+  | {
+      variant: "error";
+      message?: string;
+      error?: unknown;
+      retryLabel?: string;
+      onRetry?: () => void;
+      action?: ReactNode;
+    };
 
 /** Empty, informational and error states. Loading is shown with Skeleton by the caller. */
 export function StateMessage(props: StateMessageProps) {
@@ -25,9 +34,12 @@ export function StateMessage(props: StateMessageProps) {
       </Alert>
     );
   }
+  const message = props.message ?? errorMessage(props.error);
+  const requestId = errorReference(props.error, message);
   return (
     <Alert variant="destructive" className="flex flex-col gap-3">
-      <AlertDescription>{props.message}</AlertDescription>
+      <AlertDescription>{message}</AlertDescription>
+      {requestId && <ErrorReference key={requestId} requestId={requestId} />}
       {(props.onRetry && props.retryLabel) || props.action ? (
         <div className="flex flex-wrap gap-2">
           {props.onRetry && props.retryLabel && (

@@ -22,6 +22,11 @@ secrets/
 credentials.json
 *.pem
 *.p12
+*.key
+*.pfx
+*.keystore
+id_rsa*
+.envrc
 
 .DS_Store
 Thumbs.db
@@ -47,9 +52,11 @@ Thumbs.db
 
 # MQTT credentials (infra/mqtt/provision-agent.sh)
 infra/mqtt/secrets/
+infra/seaweedfs/secrets/
 
 # Playwright (E2E): reports and run artifacts
 playwright-report/
+playwright-marketing-report/
 test-results/
 
 # Local Postgres backups (scripts/backup/pg-backup.sh). Dumps contain personal data.

@@ -9,7 +9,7 @@ const KINDS: readonly CredentialKind[] = ["residente", "convidado", "evento"];
 const AREA_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
 export async function handlePortalBanner(request: Request, copropertyId: string): Promise<Response> {
-  const unauthorized = () => Response.json({ error: "unauthorized" }, { status: 401 });
+  const unauthorized = () => Response.json({ error: "unauthorized", message: "Credenciales no válidas." }, { status: 401 });
   if (!radiusCopropertyLimiter.allow(`portal|${copropertyId}`)) {
     return Response.json({ banner: null }, { status: 429, headers: { "retry-after": "60" } });
   }

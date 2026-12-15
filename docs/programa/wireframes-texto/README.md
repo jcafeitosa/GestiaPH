@@ -1,17 +1,4 @@
----
-title: Wireframes texto — índice canónico
-status: accepted
-source_of_truth: main
-closed: 2026-12-08
----
+<!-- redirect: docs/archive/2026-12/programa/wireframes-texto/README.md -->
+# README (arquivado)
 
-# Wireframes texto
-
-**Canónico en main:** `docs/programa/wireframes-texto/` — **no** la carpeta `wireframes/`.
-
-| Bloque | IDs | Estado |
-| --- | --- | --- |
-| Demo jornadas | **j1**–**j6** | Cerrado — no reabrir sin CEO |
-| Marketplace / dashboards | **m27**–**m30** | Documentado en main; blueprint en próximo dispatch |
-
-Narrativa guion: [jornadas-usuario.md](../jornadas-usuario.md). Implementación UI: **bloqueada** (gate 4).
+Documento histórico arquivado em 2026-12: [docs/archive/2026-12/programa/wireframes-texto/README.md](../../archive/2026-12/programa/wireframes-texto/README.md).

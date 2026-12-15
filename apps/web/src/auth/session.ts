@@ -13,6 +13,8 @@ export type Membership = {
   management_company_id: string;
   roles: Role[];
   coproperty_name?: string;
+  /** Platform client-account status (RF-114): suspended/closing/closed block use of this coproperty. */
+  account_status?: "provisioning" | "active" | "suspended" | "closing" | "closed";
 };
 
 /** Display name: the coproperty's name, or "Copropiedad " plus the first 8 id characters. */
@@ -42,6 +44,8 @@ const selectMemberships = (envelope: SessionEnvelope): Membership[] => envelope.
 const selectPlatformOperator = (envelope: SessionEnvelope): boolean =>
   envelope.platform_roles?.includes("platform_operator") === true;
 const selectTwoFactorEnabled = (envelope: SessionEnvelope): boolean => envelope.two_factor_enabled === true;
+const NO_PLATFORM_ROLES: string[] = [];
+const selectPlatformRoles = (envelope: SessionEnvelope): string[] => envelope.platform_roles ?? NO_PLATFORM_ROLES;
 
 /** One cached session read; the selectors below pick a field, so every consumer shares one request. */
 function useSessionEnvelope<T>(select: (envelope: SessionEnvelope) => T) {
@@ -74,6 +78,11 @@ export function useActiveMembership() {
  */
 export function usePlatformOperator() {
   return useSessionEnvelope(selectPlatformOperator);
+}
+
+/** Every L0 platform role the signed-in user holds, read from the same session payload (no extra request). */
+export function usePlatformRoles() {
+  return useSessionEnvelope(selectPlatformRoles);
 }
 
 /** Whether the signed-in user has two-factor auth enabled. Platform routes require it (M2 D-2). */

@@ -1,4 +1,14 @@
+---
+modulo: M40
+estado: planejado
+completude: 3
+dono: SEG
+prioridade: P3
+---
+
 # M40 Cliente de escritorio (GestiaPH Escritorio): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 3% · P3 · dono SEG — [índice único de módulos](../../modulos/README.md). `apps/desktop/` não existe; spec-only. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. `apps/desktop/` não existe (`find apps -iname "*desktop*"` vazio). `apps/` contém `api`, `marketing` e `web`. Sem tela de login desktop: `DesktopLoginPage` não existe em `apps/web/src/pages/`.
 Status de preparação: `bloqueado` (G-DESKTOP-CLIENT, G-DESKTOP-NIGHTLY-SYNC e G-AGENT-OS abertos; G-IA em progresso ou aberto; D-1 a D-7 e D-9 a D-12 pendentes; D-8 aceita).
@@ -49,7 +59,7 @@ Receitas M49–M51: não aplica.
 
 Liberação: GA depende de G-DESKTOP-CLIENT e G-DESKTOP-NIGHTLY-SYNC (via B). Spike e desenvolvimento com build de teste podem começar após D-1.
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | P-ADM / director | P-COP (consejo) | Admin de conjunto | Agente (M52) |
 | --- | --- | --- | --- | --- |
@@ -60,6 +70,17 @@ Liberação: GA depende de G-DESKTOP-CLIENT e G-DESKTOP-NIGHTLY-SYNC (via B). Sp
 | Usar Asistente (M19) | ✔ quando liberado | ✖ | ✔ quando liberado | ✖ (fica no M42) |
 
 RBAC real: herda de M2. Sem role específico de desktop em `apps/api/src/auth/roles.ts:6-19`. Sessão desktop não definida: hoje só existe sessão web por cookie (`auth.ts:28`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Director/administradora (DB-A) | trabalhar no desktop com a mesma conta | login, copropiedad ativa, notificações | cache local por tenant limpo ao trocar de conjunto | carteira autorizada | trocar de conjunto | assinatura (M60) | via SAC/contrato |
+| Admin_ph/consejo (DB-B) | aprovações e PQRS sem abrir o navegador | notificações de M36/PQRS/visitas, vista web embebida | regra de negócio fica na API, nunca no cliente | conjunto autorizado | aprovar (M36, humano) | — | via consejo |
+| Residente | — | sem cliente desktop nesta spec | — | app/web | — | cota (D20) | SAC |
+| Portería/tablet de campo | não ser substituída | app Campo segue canônico | — | turno | — | — | via supervisor |
+| Agente/assistente (M19/M42) | ajudar no painel lateral quando liberado | só após G-AGENT-OS/G-IA, regras M42 | Computer Use só no contêiner do servidor, nunca no cliente | contexto autorizado | — | — | humano decide |
+| Plataforma (GestiaPH) | cliente sem regra duplicada | — | sem remote desktop; licença do fork é risco jurídico (#124 fora) | métricas de cliente | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -242,3 +263,14 @@ Remote desktop (D-8); cloud OpenBot e billing upstream (D-9); agentes CLI de ter
 - Reaproveitável em outro país: shell desktop, login por sessão, troca de copropiedad, notificações. Trocar só textos por `country_pack` e idioma.
 - Sem ramo de país no núcleo (ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
 - Residência de dados em dispositivo por país: `[PENDENTE-ASESOR]` antes de expansão.
+
+## Critérios de aceite (verificação 2026-12-12)
+
+Aceite do GA desktop só com evidência automatizada dos itens abaixo; Asistente M19 continua fora do GA até G-AGENT-OS/G-IA e nenhuma regra de negócio migra para o cliente.
+
+- **US/RN/T sob medida:** US-1+RN-1/T-1/DSK-01 (login com a mesma conta/sessão `/api/auth/*` da web, sem segunda fonte de credencial); US-2+RN-2/RN-11/T-2/T-3/DSK-02 (lista só memberships via `GET /v1/session/memberships`; copropiedad sem membership não aparece; trocar de copropiedad ativa limpa o cache local do tenant anterior antes de mostrar dado do novo); US-3+RN-3/T-4/DSK-03 (notificação de PQRS/visita/aprovação M36 só do tenant ativo e sem conteúdo — ex. «Tiene una PQRS nueva» —, sem texto na tela de bloqueio). RN-4/T-8: Asistente desligado enquanto os gates estiverem abertos. RN-5/RN-10/T-5: build/atualização sem assinatura válida e canal declarado não publica nem instala, com rollback documentado. RN-6/T-6: artefato do cliente sem binário de Computer Use nem captura de tela; Computer Use só no contêiner do servidor. RN-7/T-7: nenhum segredo Wompi/DIAN em disco, só token de sessão. RN-8/DSK-05: vista web embebida só para allowlist `*.gestiaph`. RN-9/T-9: agente sem sessão de desktop (403) e ação `HUMAN_ONLY` nunca executada pelo cliente. UI es-CO, identificadores de API em inglês, fuso `America/Bogota`.
+- **Cross-tenant / RLS regra C:** sem tabela de negócio nova; `desktop_devices` (planejada) nasce com dono/escopo, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`), e toda leitura de negócio continua filtrada por `coproperty_id` na API sob as policies dos módulos donos. Dispositivo, sessão, notificações e cache da copropiedade A não aparecem ao ativar B; revogar dispositivo de um usuário não revoga nem lista o de outro; membership removida some da lista e invalida o cache daquele tenant no próximo uso.
+- **Cross-role (§3):** director (DB-A) e `admin_ph`/consejo (DB-B) logam, listam memberships e recebem notificações conforme o papel herdado de M2; aprovação M36 pelo desktop só para quem M36 autoriza e como humano (consejo sem alçada → 403 da API, não do cliente); residente e portería/tablet de campo sem cliente desktop nesta spec (app Campo segue canônico); agente sem login, sem notificação e sem Asistente fora das regras M42.
+- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín) na mesma conta de director e contas separadas de `admin_ph`/consejo por conjunto, com PQRS nova, visita e aprovação M36 pendente em cada um, dispositivo desktop registrado e revogado, e uma copropiedad sem membership para o mesmo usuário; textos es-CO e notificações sem conteúdo para provar troca de tenant sem vazamento de cache.
+- **Matriz de partes testada (§3):** director trabalha na carteira autorizada e troca de conjunto pagando assinatura M60, contestando via SAC (D21); `admin_ph`/consejo decide aprovação humana M36 com regra na API; residente segue no app/web e contesta via SAC, sem desktop; portería não é substituída; agente/assistente só após gates e regras M42, com humano decidindo; plataforma entrega cliente sem regra duplicada, sem segredo local e com build assinada.
+- **D21 onde relevante:** notificação desktop é transporte/alerta, não canal paralelo de contato — responder PQRS/visita/aprovação pelo desktop gera o mesmo registro SAC/PQRS do módulo dono (D21), sem conversa residente↔condomínio fora do SAC; o push em si não carrega conteúdo nem substitui o registro.

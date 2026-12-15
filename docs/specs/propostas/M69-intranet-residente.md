@@ -1,4 +1,15 @@
+---
+modulo: M69
+estado: parcial
+completude: 40
+dono: ARQ
+prioridade: P2
+---
+
 # M69 Intranet del residente por copropiedad: especificação técnica (proposta)
+
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Posts+auditoria (0083), agenda/RSVP/ICS (0102), 4 telas; clasificados/cursos/IA só spec; código sem debate/`pronto`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate. Fronteira M6×M69 (aviso oficial × intranet) pendente de decisão, recomendação SD na auditoria.
 
 Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes e pareceres jurídicos marcados.
 Estado de evidência: `spec-only` para os itens novos. O shell de residente já existe em `apps/web` (ex.: `apps/web/src/locales/es-CO/residente.ts`), mas sem as features aqui descritas.
@@ -119,6 +130,8 @@ Leitura: as duas plataformas usam a Impact como rede. Rakuten não aparece nas p
 
 ## 3. Prestadores cadastrados: consumo do M27
 
+> **Nota de consistência (2026-12-10).** Esta seção contradiz o M27 em três pontos, e vale o M27: (a) a D-14 do M27 está decidida [DECIDIDO-CEO 2026-12-10, revogável] (sem avaliação pública aberta), não `pendente CEO` como nas dependências abaixo e no D-4; (b) o pedido de contato não comprova serviço para reseña, que exige serviço documentado em M11 ou M24 (M27 RN-9); (c) as rotas de leitura de reseñas e o evento `vitrine.contact_request.created.v1` estão definidos no M27 (seções 6, 6.1 e 7.1). Em `main`, a intranet ainda não chama essas rotas.
+
 **Decisão do CEO (2026-12-10):** a **fonte única de prestadores e de reseñas é o M27** (vitrina de profesionales). O M69 **não cria** modelo próprio de prestadores, de verificação nem de reseñas, para não duplicar o M27 e não contradizer a D-14 do M27 (sem reputação externa aberta, estado `pendente CEO`). A intranet é uma superfície de leitura e de entrada de pedidos sobre o M27.
 
 Base: M27 (vitrina e reseñas), M24 (proveedores, `vendors`), M43 (portal do prestador) e M30 (catálogo aprovado no app residente, modelo Capa B, sem revenue share nesta fase).
@@ -181,7 +194,7 @@ Princípio: a copropiedad decide as regras, a plataforma aplica como dado. Nenhu
 
 Modelo:
 - Tabela `reglamento_rule` (por `coproperty_id`): `rule_key`, `scope` (`classifieds`, `marketplace`, `news`, `events`, `reviews`), `value` (booleano, lista ou limite), `source_clause` (referência ao artigo do reglamento), `approved_by_acta_id` (ancorada em acta aprovada por M36/M10), `vigente_desde`, `vigente_hasta`.
-- Regras aplicadas em três camadas: (1) **pré-publicação** (lista de palavras e categorias proibidas, dados pessoais detectados, limites de frequência); (2) **fila de revisão humana** para categorias sensíveis, reseñas com nota baixa e denúncias; (3) **revisão pós-publicação** por denúncia de residente, com prazo interno de resposta (SLA a definir, sem prazo legal, PA-26).
+- Regras aplicadas em três camadas: (1) **pré-publicação** (lista de palavras e categorias proibidas, dados pessoais detectados, limites de frequência); (2) **fila de revisão humana** para categorias sensíveis, reseñas com nota baixa e denúncias; (3) **revisão pós-publicação** por denúncia de residente, com prazo interno de resposta (SLA pendente em PA-26, sem prazo legal).
 - **Denúncia** por qualquer residente, com motivo em lista fechada. Denúncia gera registro em M5 (PA-28) e pode gerar caso em M25.
 - **Sanção** só pelo processo de convivência (M25), com descargos e decisão humana. A intranet nunca oculta conteúdo de forma definitiva sem revisão humana (PA-138). Ocultação preventiva é temporária, com registro e direito de resposta.
 - **Multas** só se o reglamento previr e nos limites da Ley 675 (PA-100: até 2 expensas por multa e 10 no total, art. 59 `[texto lido]`).
@@ -193,7 +206,7 @@ Papéis de moderação: admin da copropiedad (primário), consejo (apelação), 
 
 ## 7. Privacidade e Ley 1581
 
-Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas, ver [resoluções provisórias](../../programa/resolucoes-juridicas-provisorias-2026-12-10.md).
+Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas, ver [resoluções provisórias](../../archive/2026-12/programa/resolucoes-juridicas-provisorias-2026-12-10.md).
 
 - **Finalidade e autorização prévia** para cada tipo de dado (PA-32, art. 4 b/c e art. 9). Uso de nome e unidade para publicar nas áreas da intranet tem finalidade declarada no aviso de privacidade.
 - **Minimização:** telefone, e-mail e número de documento não aparecem em listagens. O contato é mediado.
@@ -323,3 +336,24 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 - M69-13: trilhas por copropiedad mistas (cursos próprios e externos) com curadoria e divulgação.
 - M69-14: relatório de cliques e conversões agregados por copropiedad, sob RLS.
 - M69-9: testes cross-tenant e de vazamento para cada superfície nova.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | home do conjunto útil e moderada | posts, agenda/RSVP, documentos publicados, clasificados | regras do reglamento; venda entre residentes paga fora do app (D20) | intranet do próprio conjunto | publicar/anunciar | paga terceiro/vizinho por fora; curso/afiliado fora do app | denúncia/moderação SAC |
+| Admin_ph/consejo | comunicação oficial separada da intranet | publicar comunicado, moderar, transparência com estado de publicação | fronteira M6×M69: aviso oficial é M6/SAC (D21), intranet não substitui | tudo do conjunto | moderar/publicar | — | apontar conteúdo indevido |
+| Prestador/afiliado terceiro (M27, Coursera/Udemy) | alcance com divulgação | catálogo com comissão divulgada | G-AFILIADOS/G-CURSOS; sem comissão oculta | próprio anúncio | anunciar | comissão declarada fora da cota (D20) | via SAC/contrato |
+| Plataforma (GestiaPH) | engajamento sem cruzar tenant | — | RLS por copropiedad; IA só sobre dado do conjunto | métricas agregadas | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M69-1 residente vê novidades, agenda e transparência do conjunto. **Aceite:** nada cruza copropiedad; transparência só com estado publicado/aprovado e sem dado pessoal alheio; clasificado nunca é pago pelo app.
+
+- T-M69-1 cross-tenant: post/agenda de um conjunto invisível a outro.
+- T-M69-2 moderação: conteúdo denunciado sai da vista até decisão registrada.
+- T-M69-3 transparência em borrador não aparece ao residente.
+- T-M69-4 afiliado sem divulgação de comissão não publica.
+- T-M69-5 seed es-CO: post, evento e clasificado demo.

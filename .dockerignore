@@ -9,5 +9,11 @@ node_modules
 *.md
 docs
 .ok
+# SRE P2 (#455): never ship host secrets, agent tooling or design assets in an
+# image. Builds only COPY apps/, packages/ and infra configs (see Dockerfiles).
+infra/mqtt/secrets
+.claude
+.cursor
+design-system
 # Vendored fork (127 MB): never part of platform images
 apps/agent-runtime

@@ -7,6 +7,10 @@ em curso, inclusive webhooks do Wompi, e o pool do banco nunca era fechado. Agor
 
 Na primeira ocorrência de `SIGTERM` ou `SIGINT` (`apps/api/src/shutdown.ts`):
 
+0. `GET /health` passa a responder não-pronto (`503 degraded`) antes mesmo de o
+listener fechar (`createApp({ isDraining })` em `apps/api/src/app.ts`, ligado em
+`apps/api/src/index.ts`): balanceadores param de rotear para esta instância
+enquanto as requisições em voo drenam.
 1. Para de aceitar conexões novas (`app.stop()` do Elysia).
 2. Aguarda as requisições em curso terminarem, até `SHUTDOWN_TIMEOUT_MS` (default `25000`).
 3. Fecha o pool do banco.

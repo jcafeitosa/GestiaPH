@@ -12,6 +12,7 @@ import {
   accessAuditLog,
   memberships,
   membershipInvitations,
+  session,
   user,
 } from "../db/schema.ts";
 import { env } from "../env.ts";
@@ -63,18 +64,25 @@ auth.api.getSession = async ({ headers }) => {
   if (!id) return null;
   return {
     user: { id, email: headers.get("x-test-email"), emailVerified: headers.get("x-test-verified") === "1" },
-    session: { id: "s-" + id },
+    // ADR-036 B': the tenant scope is derived in the database from the opaque session token, so the stub session
+    // carries one, and the parent inserts the matching "session" row (see beforeAll).
+    session: { id: "s-" + id, token: "s-" + id },
   };
 };
 const app = createApp();
 `;
 
 async function runChild(script: string): Promise<string> {
+  // Deterministic test-mode child: NODE_ENV=test with APP_ENV unset makes env.NODE_ENV derive "test"
+  // (see env.ts), so the app never writes access-log lines to stderr.
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH") env[key] = value;
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
+      env[key] = value;
   }
-  // The child runs the production runtime, which reads DATABASE_URL; use the test DB when set, else an inert placeholder.
+  env.NODE_ENV = "test";
+  // The child runs in the bun test runtime via NODE_ENV=test, which reads TEST_DATABASE_URL;
+  // DATABASE_URL mirrors it so both connection paths hit the same migrated database.
   env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
   const proc = Bun.spawn([process.execPath, "-e", childPreamble + script], {
     cwd: apiRoot,
@@ -123,8 +131,8 @@ const steps: Step[] = [
   { name: "accept ok", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
   { name: "accept again", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
   { name: "accept without session", path: "/v1/memberships/invitations/accept", body: { token: "{{tok}}" } },
-  { name: "switch by non-member", path: "/v1/session/active-coproperty", headers: as(otherUser, otherEmail), body: { coproperty_id: coB } },
-  { name: "switch by member", path: "/v1/session/active-coproperty", headers: as(invitee, inviteeEmail), body: { coproperty_id: coA } },
+  { name: "switch by non-member", path: "/v1/session/active-coproperty", headers: { ...as(otherUser, otherEmail), "x-coproperty-id": coB }, body: { coproperty_id: coB } },
+  { name: "switch by member", path: "/v1/session/active-coproperty", headers: { ...as(invitee, inviteeEmail), "x-coproperty-id": coA }, body: { coproperty_id: coA } },
   { name: "switch without session", path: "/v1/session/active-coproperty", body: { coproperty_id: coA } },
 ];
 
@@ -171,10 +179,15 @@ console.log(JSON.stringify(out));
 describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (production)", () => {
   let results: Record<string, Result>;
   let race: Result[];
+  let stepsStartedAtMs = 0;
+  let stepsFinishedAtMs = 0;
 
   beforeAll(async () => {
     const now = new Date();
-    const future = new Date(now.getTime() + 60_000);
+    // Seeded-token and session windows (RF-099, #371): wide relative margins, so a slow beforeAll or a
+    // loaded machine cannot expire the member/race tokens or the stub sessions mid-suite. The old
+    // 60 s token window could lapse before the child steps even ran.
+    const future = new Date(now.getTime() + 30 * 60_000);
     const past = new Date(now.getTime() - 60_000);
     await ownerTx(coA, (tx) => tx.insert(user).values([
       { id: adminA, email: adminEmail },
@@ -183,6 +196,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       { id: otherUser, email: otherEmail },
       { id: racer, email: raceEmail },
     ].map(({ id, email }) => ({ id, name: `Usuario ${id}`, email, emailVerified: true, createdAt: now, updatedAt: now }))));
+    // The stub session token of the child ("s-" + user id) must exist in the database for app_enter_tenant_scope.
+    await ownerTx(coA, (tx) =>
+      tx.insert(session).values(
+        [adminA, memberA, invitee, otherUser, racer].map((id) => ({
+          id: `s-${id}`,
+          token: `s-${id}`,
+          userId: id,
+          expiresAt: new Date(now.getTime() + 2 * 60 * 60 * 1000),
+          createdAt: now,
+          updatedAt: now,
+        })),
+      ),
+    );
     await ownerInsertManagementCompanies({ id: mcId, legalName: "Invitation test" });
     await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "Conjunto Invitaciones A", countryCode: "EC" },
@@ -215,8 +241,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     ]) {
       await ownerTx(row.copropertyId, (tx) => tx.insert(membershipInvitations).values(row));
     }
+    stepsStartedAtMs = Date.now();
     results = await runSteps();
     race = await runRace();
+    stepsFinishedAtMs = Date.now();
   });
 
   afterAll(async () => {
@@ -228,7 +256,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     const token = results["create"]?.body.invitation_token as string;
     expect(token.length).toBeGreaterThanOrEqual(40);
     const expiresAt = new Date(results["create"]?.body.expires_at as string).getTime();
-    expect(Math.abs(expiresAt - (Date.now() + 7 * 24 * 60 * 60 * 1000))).toBeLessThan(60_000);
+    // Deterministic bracket (RF-099, #371): the server stamped expiry = create-time + 7 days, and the
+    // create step ran between stepsStartedAtMs and stepsFinishedAtMs, so the expiry must lie in that
+    // shifted window (1 s slack for serialization rounding). No tolerance to tune: a slow suite widens
+    // the bracket itself instead of drifting out of a fixed one.
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    expect(expiresAt).toBeGreaterThanOrEqual(stepsStartedAtMs + weekMs - 1_000);
+    expect(expiresAt).toBeLessThanOrEqual(stepsFinishedAtMs + weekMs + 1_000);
     const [row] = await ownerTx(coA, (tx) => tx
       .select({ tokenHash: membershipInvitations.tokenHash })
       .from(membershipInvitations)

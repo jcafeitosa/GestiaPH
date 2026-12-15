@@ -29,7 +29,7 @@ describe("redactText", () => {
     expect(redactText("key xai-abcdefgh1234 leaked")).toBe("key [redacted] leaked");
     expect(redactText("key sk_0123456789abcdef0123 leaked")).toBe("key [redacted] leaked");
     expect(redactText("token xoxb-1234-5678-abcdefgh leaked")).toBe("token [redacted] leaked");
-    expect(redactText("token xapp-1-A0123-4567-abcdef leaked")).toBe("token [redacted] leaked");
+    expect(redactText("token xapp-SYNTHETIC-TEST-FIXTURE-0001 leaked")).toBe("token [redacted] leaked");
   });
 
   it("redacts more vendor key shapes", () => {
@@ -65,7 +65,7 @@ describe("redactText", () => {
   });
 
   it("redacts a PEM private key with its body", () => {
-    const body = `${"MIIEvQ".repeat(10)}\n${"QUFBQQ".repeat(10)}`;
+    const body = "SYNTHETIC0FIXTURE0BODY0ONE/ABCD\nSYNTHETIC0FIXTURE0BODY0TWO/WXYZ";
     const pem = `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
     expect(redactText(`loaded ${pem} from disk`)).toBe("loaded [redacted] from disk");
     expect(redactText(`args ${JSON.stringify(pem).slice(1, -1)} end`)).toBe("args [redacted] end");

@@ -1,4 +1,14 @@
+---
+modulo: M47
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
+---
+
 # M47 Integração ERP contábil (Siigo e Helisa): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Só fundação fiscal M13; sem amostra oficial nem sync. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico nem contábil: regra de PUC, NIIF, DIAN e formato de arquivo fica `[PENDENTE-ASESOR]` ou `[PENDENTE-CONTADOR]` até fonte verificada.
 
@@ -45,7 +55,7 @@ Público: `accountant` (contador; cargo em M13), `admin_ph` (leitura de export),
 
 Sem formato de arquivo validado com o ERP, M47 não passa de `spec-only`. Amostra oficial do Siigo e da Helisa não está no repositório (ver Q-1).
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ leitura` somente leitura; `AP` vira `ApprovalRequest`.
 
@@ -63,6 +73,19 @@ Regras de papel:
 - Quem configura o adaptador não aprova a importação que ele mesmo preparou (M52 RN-15, `403 segregation_of_duties`).
 - Agente de contabilidade prepara dry-run, relatório de divergência e rascunho de mapeamento. Não aplica import e não exporta para terceiros (ADR-019 §2; RN-7).
 - Cargos e mandato de agente são cadastrados em M52 (§3.1 e §4.4); aqui só se referencia.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Contador | export/import sem retrabalho | configurar adaptador, exportar período fechado, importar com AP | credencial no vault, dry-run antes de aplicar | trilha import/export | configuração e aplicação com AP | — | — |
+| Presidente_consejo | importação autorizada | aprovar AP de import/mapeamento | não aprovar o que preparou (segregação) | AP pendente | aprovação AP | — | rejeitar AP |
+| Admin_ph | arquivo do período | leitura do arquivo exportado | não configurar adaptador | arquivo exportado | — | — | — |
+| Revisor_fiscal/tesorero | trilha auditável | leitura de export/trilha (M34) | — | trilha e arquivo | — | honorários fora do app (D20) | apontar divergência |
+| Siigo/Helisa (ERP) | receber período fechado | — | formato e hash reproduzível | arquivo do tenant | — | licença do ERP fora da cota | via contador |
+| Agente de contabilidade | preparar dry-run | preparar export/divergência/mapeamento | não aplica import nem envia a terceiro (RN-7) | dados asignados | propõe | — | — |
+| Residente/copropietario | — | nenhum acesso ao ERP | — | nada | — | cota (M8/M9) | PQRS/SAC |
+| Plataforma (GestiaPH) | adaptador por provedor/país/tenant | — | mapeamento versionado, sem `if country` no núcleo | métricas de export | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -267,3 +290,14 @@ Objeções do Crítico (C-n):
 | M47-3 | E4 ext. | Import com dry-run, validação e aprovação humana | M47-2; D-2; Q-3 |
 | M47-4 | E4 ext. | Export de lançamentos de período fechado, com hash reproduzível | M13-2; G-COMPLIANCE-AUDIT |
 | M47-5 | E4 ext. | Piloto com ERP em conjunto real | M13 sandbox DIAN; G-FISC; D-1 |
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] **US-1/RN-1/RN-2 (T-3/T-4):** export só de período `closed` em M13 (aberto → 409 `period_not_closed`); repetir o export do mesmo período, mapeamento e pacote de país gera o mesmo `file_hash`, sem arquivo duplicado (idempotência).
+- [ ] **US-2/RN-3/RN-4 (T-1/T-2):** import de plano de contas é em dois passos — dry-run sem escrita e aplicação só com `ApprovalRequest` aprovada; conta fora da PUC do pacote retorna 422 `invalid_puc_account` e lote com mesmo `file_hash` no tenant retorna 409 `duplicate_batch`, ambos sem escrever nenhuma linha.
+- [ ] **US-3/RN-5 (T-5):** lote com lançamento desbalanceado (débito ≠ crédito) retorna 422 `unbalanced_entry` e é rejeitado em bloco; nenhum lançamento do lote é aplicado parcialmente ao livro de M13.
+- [ ] **US-4/RN-6/RN-7 (T-9):** credencial do ERP vive só no vault por tenant (nunca em repo, log, evento ou spec); agente de contabilidade prepara dry-run/divergência/mapeamento, mas aplicar import ou enviar ao ERP é humano com `AP` — tentativa direta retorna 403 `human_only_action`.
+- [ ] **Cross-role — US-5/RN-8 (T-8):** `accountant` configura adaptador e exporta; `presidente_consejo` aprova o `AP` sem aprovar o que ele mesmo preparou (T-6, 403 `segregation_of_duties`); `admin_ph` vê só metadados (período, hash, status), sem linha de lançamento nem NIT de pessoa natural; `tesorero_consejo`/`revisor_fiscal` só leitura de arquivo/trilha (M34); `residente`/`copropietario` recebem 403 em todo o módulo.
+- [ ] **RLS regra C (RN-9–RN-12/T-7):** `ledger_export_run`, `ledger_import_batch` e `chart_account_map` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy `TO gestiaph_app` (nunca `TO public`) e `country_code` obrigatório; tenant A não lê export, import nem mapeamento do tenant B (404), e nenhum agregado por `tax_id` sai do tenant.
+- [ ] **Seed demo es-CO:** período fechado fictício em COP com plano de contas CO marcado `fixture`, amostras Siigo e Helisa marcadas como fixture (sem credencial real), NIT fictício com dígito de verificação válido no adaptador CO e usuários `accountant`, `presidente_consejo`, `admin_ph` e `revisor_fiscal` com textos de UI em es-CO.
+- [ ] **Verificação D20:** o export/import não movimenta dinheiro — cota do residente segue em M8/M9, honorários de `revisor_fiscal`/`accountant` e a licença do ERP ficam fora do app e fora da cota, sem retenção sobre valor de terceiro.

@@ -8,7 +8,8 @@
     "start": "bun src/headless.ts"
   },
   "dependencies": {
-    "playwright": "1.66.0"
+    "@nats-io/jetstream": "3.5.0",
+    "@nats-io/transport-node": "3.5.0"
   },
   "workspaces": {
     "packages": [

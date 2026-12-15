@@ -77,6 +77,48 @@ export async function currentStreamVersion(tx: DbTx, copropertyId: string, strea
   return Number(row?.max ?? 0);
 }
 
+export type AppendAtCurrentVersionInput = {
+  copropertyId: string;
+  countryCode: string;
+  streamId: string;
+  events: NewEvent[];
+  /** Extra payload keys to reject, on top of the default PII list (pii-guard.ts). */
+  extraForbiddenPayloadKeys?: readonly string[];
+};
+
+/**
+ * Appends at the stream's current version, re-reading that version on each attempt (RF-173 P2-4). For callers
+ * inside a transaction they cannot restart (appendEventsWithRetry needs a fresh transaction per attempt and
+ * the target's country code upfront). Each attempt runs in a savepoint: a lost race against a concurrent
+ * committer surfaces from appendEvents either as a zero-row version check (nothing written) or as a unique
+ * violation (which conversion to StreamVersionConflictError would otherwise mask, while PostgreSQL has
+ * already aborted the transaction). Rolling back to the savepoint undoes the aborted attempt and leaves
+ * the caller's transaction usable, so re-reading and retrying in place is safe in both cases. Returns the
+ * new stream version.
+ */
+export async function appendEventsAtCurrentVersion(
+  tx: DbTx,
+  input: AppendAtCurrentVersionInput,
+  retries = 3,
+): Promise<number> {
+  if (!Number.isInteger(retries) || retries < 0) {
+    throw new Error("appendEventsAtCurrentVersion: retries must be an integer >= 0");
+  }
+  let lastConflict: StreamVersionConflictError | null = null;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await tx.transaction(async (sub) => {
+        const expectedVersion = await currentStreamVersion(sub, input.copropertyId, input.streamId);
+        return appendEvents(sub, { ...input, expectedVersion });
+      });
+    } catch (err) {
+      if (!(err instanceof StreamVersionConflictError)) throw err;
+      lastConflict = err;
+    }
+  }
+  throw lastConflict ?? new Error("appendEventsAtCurrentVersion: unreachable");
+}
+
 /**
  * Runs `attempt` in a fresh transaction, appends the events it returns, and retries on
  * StreamVersionConflictError (up to `retries` extra attempts, default 3).

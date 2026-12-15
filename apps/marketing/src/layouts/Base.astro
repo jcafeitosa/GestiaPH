@@ -1,0 +1,205 @@
+---
+import "@/styles/global.css";
+import Footer from "@/components/landing/Footer.astro";
+import Header from "@/components/landing/Header.astro";
+import { footerNav, headerNav } from "@/lib/site-nav";
+
+interface Props {
+  title: string;
+  description: string;
+  // Canonical path of this page, e.g. "/" or "/pqrs-con-radicado-propiedad-horizontal".
+  path: string;
+  entrar: string;
+  pilot: string;
+  // Prefix for in-page section anchors in the footer. Empty on the home page; "/" elsewhere.
+  home?: string;
+  solid?: boolean;
+  mainClass?: string;
+  ogType?: "website" | "article";
+  ogImage?: string;
+  jsonLd?: Record<string, unknown>[];
+  // Explicit opt-out for a page that must never be indexed, even in production.
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description,
+  path,
+  entrar,
+  pilot,
+  home = "",
+  solid = false,
+  mainClass = "",
+  ogType = "website",
+  ogImage = "/og/og-default.png",
+  jsonLd = [],
+  noindex = false,
+} = Astro.props;
+
+const site = Astro.site ?? new URL("http://localhost");
+const abs = (value: string): string => new URL(value, site).href;
+const canonical = abs(path);
+const production = import.meta.env.PUBLIC_ENVIRONMENT === "production";
+const indexable = production && !noindex;
+const ogImageUrl = abs(ogImage);
+
+// Self-hosted, cookieless analytics (Umami): only in production builds and only when both values are set.
+const analyticsUrl = (import.meta.env.PUBLIC_ANALYTICS_URL ?? "").trim().replace(/\/$/, "");
+const analyticsId = (import.meta.env.PUBLIC_ANALYTICS_WEBSITE_ID ?? "").trim();
+const analyticsOn = production && analyticsUrl !== "" && analyticsId !== "";
+
+const organization = {
+  "@type": "Organization",
+  "@id": `${abs("/")}#organization`,
+  name: "GestiaPH",
+  url: abs("/"),
+  logo: abs("/icons/icon-512.png"),
+};
+const website = {
+  "@type": "WebSite",
+  "@id": `${abs("/")}#website`,
+  name: "GestiaPH",
+  url: abs("/"),
+  inLanguage: "es-CO",
+  publisher: { "@id": `${abs("/")}#organization` },
+};
+const software = {
+  "@type": "SoftwareApplication",
+  "@id": `${abs("/")}#software`,
+  name: "GestiaPH",
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  inLanguage: "es-CO",
+  description,
+  areaServed: { "@type": "Country", name: "Colombia" },
+  publisher: { "@id": `${abs("/")}#organization` },
+};
+const page = {
+  "@type": ogType === "article" ? "Article" : "WebPage",
+  "@id": `${canonical}#page`,
+  url: canonical,
+  name: title,
+  description,
+  inLanguage: "es-CO",
+  isPartOf: { "@id": `${abs("/")}#website` },
+};
+const graph = {
+  "@context": "https://schema.org",
+  "@graph": [organization, website, software, page, ...jsonLd],
+};
+const jsonLdText = JSON.stringify(graph).replace(/</g, "\\u003c");
+
+const headerLinks = headerNav(home);
+const footerLinks = footerNav(home);
+---
+
+<!doctype html>
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={indexable ? "index, follow, max-image-preview:large" : "noindex, nofollow"} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="es-CO" href={canonical} />
+    <link rel="alternate" hreflang="x-default" href={canonical} />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:site_name" content="GestiaPH" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="GestiaPH: gestión inteligente para su copropiedad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content="GestiaPH: gestión inteligente para su copropiedad" />
+
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <script type="application/ld+json" is:inline set:html={jsonLdText} />
+
+    {
+      analyticsOn && (
+        <script
+          defer
+          src={`${analyticsUrl}/script.js`}
+          data-website-id={analyticsId}
+          data-domains={site.hostname}
+          data-do-not-track="true"
+          data-exclude-search="true"
+        />
+      )
+    }
+
+    <script is:inline>
+      // Apply the saved theme before first paint. Absent key = follow the OS setting.
+      try {
+        const t = localStorage.getItem("gestiaph-theme");
+        const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+      } catch {}
+    </script>
+    <style is:global>
+      /* Scroll reveals: only where the browser supports scroll-driven animations and the user allows motion.
+         Without support the content stays fully visible. An anchor target is never left mid-reveal:
+         jumping to #section must show that section, not a half-transparent frame. */
+      @media (prefers-reduced-motion: no-preference) {
+        @supports (animation-timeline: view()) {
+          .reveal {
+            animation: landing-reveal linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 35%;
+          }
+        }
+      }
+      :target .reveal,
+      .reveal:target {
+        animation: none !important;
+        opacity: 1 !important;
+        translate: none !important;
+      }
+      @keyframes landing-reveal {
+        from {
+          opacity: 0;
+          translate: 0 2rem;
+        }
+        to {
+          opacity: 1;
+          translate: 0 0;
+        }
+      }
+      /* The skip link focuses main; the page itself is the visible focus target. */
+      main:focus {
+        outline: none;
+      }
+    </style>
+  </head>
+  <body class="bg-background font-sans text-foreground antialiased">
+    <a
+      href="#contenido"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
+    >Ir al contenido</a>
+
+    <Header nav={headerLinks} entrar={entrar} pilot={pilot} solid={solid} />
+
+    <main id="contenido" tabindex="-1" class={mainClass}>
+      <slot />
+    </main>
+
+    <Footer nav={footerLinks} entrar={entrar} pilot={pilot} />
+  </body>
+</html>

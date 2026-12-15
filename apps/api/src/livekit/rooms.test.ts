@@ -6,9 +6,7 @@ const UNIT = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 
 describe("room names", () => {
   test("namespace the room by coproperty and kind", () => {
-    expect(buildRoomName({ copropertyId: COP, kind: "intercom", resourceId: UNIT })).toBe(
-      `gp:${COP}:intercom:${UNIT}`,
-    );
+    expect(buildRoomName({ copropertyId: COP, kind: "intercom", resourceId: UNIT })).toBe(`gp:${COP}:intercom:${UNIT}`);
   });
 
   test("two coproperties never produce the same room for the same resource id", () => {
@@ -73,11 +71,40 @@ describe("assembly media grants (M65 slice 7, provisional)", () => {
   });
 
   test("admin_ph and revisor_fiscal only listen", () => {
-    expect(grantFor("assembly", ["admin_ph"])).toEqual({ canPublish: false, canSubscribe: true, canPublishData: false, roomAdmin: false });
+    expect(grantFor("assembly", ["admin_ph"])).toEqual({
+      canPublish: false,
+      canSubscribe: true,
+      canPublishData: false,
+      roomAdmin: false,
+    });
     expect(grantFor("assembly", ["revisor_fiscal"])?.canPublish).toBe(false);
   });
 
   test("roles outside the assembly get no grant", () => {
     expect(grantFor("assembly", ["porteria", "staff", "platform_operator"])).toBeNull();
+  });
+});
+
+describe("broadcast room (M65 slice 10)", () => {
+  test("only portería and seguridad publish; staff and admin listen", () => {
+    expect(grantFor("broadcast", ["porteria"])?.canPublish).toBe(true);
+    expect(grantFor("broadcast", ["supervisor_seguridad"])?.canPublish).toBe(true);
+    expect(grantFor("broadcast", ["staff"])).toEqual({
+      canPublish: false,
+      canSubscribe: true,
+      canPublishData: false,
+      roomAdmin: false,
+    });
+    expect(grantFor("broadcast", ["admin_ph"])?.canPublish).toBe(false);
+  });
+
+  test("residents and council members get no broadcast grant", () => {
+    expect(
+      grantFor("broadcast", ["residente", "copropietario", "presidente_consejo", "secretario_consejo"]),
+    ).toBeNull();
+  });
+
+  test("the broadcast kind is accepted", () => {
+    expect(isRoomKind("broadcast")).toBe(true);
   });
 });

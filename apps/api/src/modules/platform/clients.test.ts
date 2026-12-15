@@ -13,6 +13,11 @@ describe("M59 list filters", () => {
     expect(f).toEqual({ status: "suspended", kind: "coproperty", limit: 10 });
   });
 
+  test("accepts status=provisioning, the state a won lead opens (M59 RN-2)", () => {
+    const f = parseListFilters(new URL("http://x/v1/platform/clients?status=provisioning"));
+    expect(f).toEqual({ status: "provisioning", kind: undefined, limit: 50 });
+  });
+
   test("rejects unknown status, unknown kind and out-of-range limit", () => {
     for (const q of ["status=gone", "kind=person", "limit=0", "limit=101", "limit=abc"]) {
       const r = parseListFilters(new URL(`http://x/v1/platform/clients?${q}`));

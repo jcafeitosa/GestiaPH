@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { coefficientValues, coefficientVersions, coproperties, persons, units } from "../../db/schema.ts";
-import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
+import { coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
+import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
 import { MAX_AREA_M2 } from "./onboarding.ts";
 
 export type UnitRow = typeof units.$inferSelect;
@@ -184,20 +184,58 @@ export async function updateUnit(
   });
 }
 
+export type ImportPersonInput = {
+  documentType: string;
+  documentNumber: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+};
+
+export type ImportUnitRow = CreateUnitInput & {
+  row: number;
+  owner?: ImportPersonInput | null;
+  resident?: ImportPersonInput | null;
+  coefficient?: string | null;
+};
+
+export type ImportUnitsOptions = {
+  /** Validates and plans without writing (the dry-run of #302). */
+  dryRun?: boolean;
+  /** Effective date of the draft coefficient version (defaults to today). */
+  validFrom?: string;
+};
+
+/** What an import would write (dry run) or wrote (real run). */
+export type ImportUnitsPlan = {
+  units: number;
+  persons: number;
+  memberships: number;
+  coefficientSum: string | null;
+  coefficientVersion: number | null;
+};
+
 export type ImportUnitsResult =
-  | { ok: true; inserted: number }
-  | { ok: false; existingCodes: { row: number; unitCode: string }[] };
+  | { ok: true; dryRun: boolean; plan: ImportUnitsPlan; coefficientVersionId: string | null }
+  | { ok: false; code: "existing_codes"; existingCodes: { row: number; unitCode: string }[] }
+  | { ok: false; code: "coefficient_sum"; sum: string };
 
 /**
  * All-or-nothing import (RN-5). Existing codes are checked inside the same transaction as the
  * insert, so a row that collides with the inventory rejects the whole file without writing.
+ * #302: owners and residents become person rows plus unit_membership rows, and a complete
+ * coefficient column becomes one draft coefficient version (publishing stays a separate act).
+ * A dry run performs the same reads and validations and returns the plan without writing.
  */
 export async function importUnits(
   scope: TenantScope,
-  rows: (CreateUnitInput & { row: number })[],
+  rows: ImportUnitRow[],
+  options: ImportUnitsOptions = {},
 ): Promise<ImportUnitsResult> {
   for (const r of rows) assertAreaM2(r.areaM2);
-  return withTenantContext(scope, async (tx) => {
+  const dryRun = options.dryRun === true;
+  const validFrom = options.validFrom ?? new Date().toISOString().slice(0, 10);
+  return withTenantContext(scope, async (tx): Promise<ImportUnitsResult> => {
     const [co] = await tx
       .select({ countryCode: coproperties.countryCode })
       .from(coproperties)
@@ -213,26 +251,159 @@ export async function importUnits(
       const taken = new Set(existing.map((e) => e.unitCode));
       return {
         ok: false as const,
+        code: "existing_codes" as const,
         existingCodes: rows
           .filter((r) => taken.has(r.unitCode))
           .map((r) => ({ row: r.row, unitCode: r.unitCode })),
       };
     }
 
-    await writeOrDuplicate(() =>
-      tx.insert(units).values(
-        rows.map((r) => ({
-          copropertyId: scope.copropertyId,
-          countryCode: co.countryCode,
-          unitCode: r.unitCode,
-          unitType: r.unitType,
-          kindCode: r.unitType,
-          floor: r.floor,
-          areaM2: r.areaM2,
-        })),
-      ),
-    );
-    return { ok: true as const, inserted: rows.length };
+    // Coefficients are validated as a whole file before any write: a partial or non-100 % set is refused.
+    const anyCoefficient = rows.some((r) => r.coefficient != null);
+    let coefficientSum: string | null = null;
+    if (anyCoefficient) {
+      const sum = rows.reduce((acc, r) => acc + Number(r.coefficient), 0);
+      coefficientSum = sum.toFixed(6);
+      if (Math.abs(sum - 100) > 1e-9) return { ok: false as const, code: "coefficient_sum" as const, sum: coefficientSum };
+    }
+
+    const unitIdByCode = new Map<string, string>();
+    if (!dryRun) {
+      const inserted = await writeOrDuplicate(() =>
+        tx
+          .insert(units)
+          .values(
+            rows.map((r) => ({
+              copropertyId: scope.copropertyId,
+              countryCode: co.countryCode,
+              unitCode: r.unitCode,
+              unitType: r.unitType,
+              kindCode: r.unitType,
+              floor: r.floor,
+              areaM2: r.areaM2,
+            })),
+          )
+          .returning({ id: units.id, unitCode: units.unitCode }),
+      );
+      for (const u of inserted) unitIdByCode.set(u.unitCode, u.id);
+    }
+
+    // One person per (document type, document) in the file; the first occurrence wins on repeated data.
+    const personsByKey = new Map<string, ImportPersonInput>();
+    for (const r of rows) {
+      for (const p of [r.owner, r.resident]) {
+        if (!p) continue;
+        const key = `${p.documentType}:${p.documentNumber}`;
+        if (!personsByKey.has(key)) personsByKey.set(key, p);
+      }
+    }
+    const personIdByKey = new Map<string, string>();
+    let newPersons = 0;
+    for (const [key, person] of personsByKey) {
+      const [found] = await tx
+        .select({ id: persons.id })
+        .from(persons)
+        .where(
+          and(
+            eq(persons.copropertyId, scope.copropertyId),
+            eq(persons.documentType, person.documentType),
+            eq(persons.documentNumber, person.documentNumber),
+          ),
+        )
+        .limit(1);
+      if (found) {
+        personIdByKey.set(key, found.id);
+        continue;
+      }
+      newPersons++;
+      if (dryRun) continue;
+      const [created] = await writeOrDuplicate(() =>
+        tx
+          .insert(persons)
+          .values({
+            copropertyId: scope.copropertyId,
+            countryCode: co.countryCode,
+            documentType: person.documentType,
+            documentNumber: person.documentNumber,
+            fullName: person.fullName,
+            email: person.email,
+            phone: person.phone,
+          })
+          .returning({ id: persons.id }),
+      );
+      if (!created) throw new Error("insert returned no row");
+      personIdByKey.set(key, created.id);
+    }
+
+    let membershipsToWrite = 0;
+    for (const r of rows) {
+      membershipsToWrite += (r.owner ? 1 : 0) + (r.resident ? 1 : 0);
+    }
+    if (!dryRun && membershipsToWrite > 0) {
+      await tx.insert(unitMemberships).values(
+        rows.flatMap((r) => {
+          const unitId = unitIdByCode.get(r.unitCode);
+          if (!unitId) throw new Error("unit id missing after insert");
+          return (["copropietario", "residente"] as const)
+            .filter((role) => (role === "copropietario" ? r.owner : r.resident))
+            .map((role) => {
+              const person = role === "copropietario" ? r.owner : r.resident;
+              return {
+                unitId,
+                personId: personIdByKey.get(`${person?.documentType}:${person?.documentNumber}`) ?? "",
+                copropertyId: scope.copropertyId,
+                role,
+                validFrom,
+              };
+            });
+        }),
+      );
+    }
+
+    let coefficientVersionId: string | null = null;
+    let coefficientVersion: number | null = null;
+    if (anyCoefficient) {
+      const [max] = await tx
+        .select({ v: sql<number>`coalesce(max(${coefficientVersions.version}), 0)` })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.copropertyId, scope.copropertyId));
+      coefficientVersion = Number(max?.v ?? 0) + 1;
+      if (!dryRun) {
+        const [version] = await tx
+          .insert(coefficientVersions)
+          .values({
+            copropertyId: scope.copropertyId,
+            countryCode: co.countryCode,
+            version: coefficientVersion,
+            validFrom,
+            status: "draft",
+          })
+          .returning();
+        if (!version) throw new Error("insert returned no row");
+        coefficientVersionId = version.id;
+        await tx.insert(coefficientValues).values(
+          rows.map((r) => ({
+            versionId: version.id,
+            unitId: unitIdByCode.get(r.unitCode) ?? "",
+            copropertyId: scope.copropertyId,
+            value: r.coefficient ?? "0",
+          })),
+        );
+      }
+    }
+
+    return {
+      ok: true as const,
+      dryRun,
+      plan: {
+        units: rows.length,
+        persons: newPersons,
+        memberships: membershipsToWrite,
+        coefficientSum,
+        coefficientVersion,
+      },
+      coefficientVersionId,
+    };
   });
 }
 
@@ -266,15 +437,19 @@ export function getCurrentCoefficients(
       .orderBy(desc(coefficientVersions.version))
       .limit(1);
     if (!version) return null;
-    const values = await tx
-      .select({ unitId: coefficientValues.unitId, value: coefficientValues.value })
+    // RF-173 P2-2: one scan of coefficient_value carries both the rows and their sum (window aggregate),
+    // instead of a second query that re-reads the same rows just to sum them. The SQL sum keeps the exact
+    // numeric text (for example "100.000000") that summing the strings in JS would lose.
+    const rows = await tx
+      .select({
+        unitId: coefficientValues.unitId,
+        value: coefficientValues.value,
+        sum: sql<string>`coalesce(sum(${coefficientValues.value}) over (), 0)::text`,
+      })
       .from(coefficientValues)
       .where(eq(coefficientValues.versionId, version.id));
-    const [agg] = await tx
-      .select({ sum: sql<string>`coalesce(sum(${coefficientValues.value}), 0)::text` })
-      .from(coefficientValues)
-      .where(eq(coefficientValues.versionId, version.id));
-    return { version, values, sum: agg?.sum ?? "0" };
+    const values = rows.map((r) => ({ unitId: r.unitId, value: r.value }));
+    return { version, values, sum: rows[0]?.sum ?? "0" };
   });
 }
 
@@ -392,5 +567,50 @@ export function publishCoefficientVersion(
       .where(eq(coefficientVersions.id, target.id))
       .returning();
     return row ?? null;
+  });
+}
+
+/**
+ * Units the user holds in a coproperty through an active unit_membership (copropietario or residente) of a person linked to
+ * the user (M1 user link, person.user_id). Runs inside the caller's tenant transaction.
+ */
+export async function unitIdsOfUserIn(tx: DbTx, userId: string, copropertyId: string): Promise<string[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = await tx
+    .select({ unitId: unitMemberships.unitId })
+    .from(unitMemberships)
+    .innerJoin(
+      persons,
+      and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)),
+    )
+    .where(
+      and(
+        eq(unitMemberships.copropertyId, copropertyId),
+        eq(persons.userId, userId),
+        inArray(unitMemberships.role, ["copropietario", "residente"]),
+        sql`${unitMemberships.validFrom} <= ${today}::date`,
+        sql`(${unitMemberships.validTo} is null or ${unitMemberships.validTo} >= ${today}::date)`,
+      ),
+    );
+  return [...new Set(rows.map((r) => r.unitId))];
+}
+
+/** Unit ids of a user in a coproperty (own transaction). Used by the reservation handlers. */
+export function unitsOfUser(userId: string, copropertyId: string): Promise<string[]> {
+  return withTenantContext({ userId, copropertyId, managementCompanyId: "" }, (tx) =>
+    unitIdsOfUserIn(tx, userId, copropertyId),
+  );
+}
+
+/** Unit rows the user holds in a coproperty (M1 link, own transaction). Used by the resident booking screen (GET /v1/units/mine). */
+export function listUnitsOfUser(userId: string, copropertyId: string): Promise<UnitRow[]> {
+  return withTenantContext({ userId, copropertyId, managementCompanyId: "" }, async (tx) => {
+    const ids = await unitIdsOfUserIn(tx, userId, copropertyId);
+    if (ids.length === 0) return [];
+    return tx
+      .select()
+      .from(units)
+      .where(and(eq(units.copropertyId, copropertyId), inArray(units.id, ids)))
+      .orderBy(asc(units.unitCode));
   });
 }

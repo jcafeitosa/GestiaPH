@@ -9,25 +9,32 @@
  * tokens). No deny entries are used, because NATS applies deny before allow.
  *
  * Allowed for organization <org>, all scoped to that organization:
- * - events:      org.<org>.agents.>
- * - inbox:       _INBOX.<org>.>                       (request-reply)
- * - JetStream:   only the API subjects for the org's own stream agents-<org>:
+ * - publish events:   org.<org>.agents.<event>, one literal per AGENT_EVENTS entry
+ * - publish inbox:    _INBOX.<org>.>            (request-reply, declared)
+ * - subscribe inbox:  _INBOX.<org>.>            (JetStream pull replies, declared)
+ * - JetStream, for stream agents-<org> and each listed durable consumer only:
  *     $JS.API.STREAM.INFO.agents-<org>
- *     $JS.API.CONSUMER.CREATE.agents-<org>[.*]
- *     $JS.API.CONSUMER.MSG.NEXT.agents-<org>.*
- *     $JS.ACK.agents-<org>.>
- * The account-wide `$JS.API.>` wildcard is never granted.
+ *     $JS.API.CONSUMER.INFO.agents-<org>.<consumer>
+ *     $JS.API.CONSUMER.MSG.NEXT.agents-<org>.<consumer>
+ *     $JS.ACK.agents-<org>.<consumer>.>
  *
- * JetStream subject shapes (NATS docs, reference "Get next message", "Consumer create",
- * "Stream info"; https://docs.nats.io/reference/jetstream/api/consumer/get-next,
- * https://docs.nats.io/reference/jetstream/api/consumer/create,
- * https://docs.nats.io/reference/jetstream/api/stream/info).
- * The $JS.ACK.<stream>.<consumer>... shape is NOT confirmed on the pages read so far and
- * must be verified against the NATS JetStream reference before this ACL is enforced.
- * Stream create/delete/purge is not granted: the platform provisions streams.
+ * No consumer is created by the agent credential: the provisioner creates consumers with a
+ * separate credential. No subscribe on core event subjects: the bridge publishes and the
+ * consumer reads through JetStream. The account-wide `$JS.API.>` wildcard is never granted.
+ *
+ * JetStream shapes:
+ * - NEXT: `$JS.API.CONSUMER.MSG.NEXT.<stream>.<consumer>` (NATS reference, "Get next message").
+ * - ACK: observed on nats:2.15.3 for a pull consumer "platform" on stream "agents-org_alpha"
+ *   as `$JS.ACK.agents-org_alpha.platform.1.1.1.1797136329665581465.0`, i.e.
+ *   `$JS.ACK.<stream>.<consumer>.<delivered>.<streamSeq>.<consumerSeq>.<timestamp>.<pending>`.
+ *   The consumer segment is literal in the grant, so one credential cannot ack another
+ *   consumer's messages. The trailing `>` covers only the variable tokens after the consumer
+ *   (delivered, seqs, timestamp, pending). Accepted in writing by Main; no literal form exists.
+ * - INFO: `$JS.API.CONSUMER.INFO.<stream>.<consumer>` (NATS reference, "Consumer info").
+ * Stream create, delete and purge are not granted: the platform provisions streams.
  */
 
-import { assertSafeToken } from "./subjects.ts";
+import { AGENT_EVENTS, assertSafeToken } from "./subjects.ts";
 
 export type PermissionAction = "publish" | "subscribe";
 
@@ -47,21 +54,32 @@ export function organizationStreamName(organizationId: string): string {
 /**
  * Builds the descriptor for one organization. The id is validated first, so wildcards,
  * dots and spaces never reach an allow pattern.
+ *
+ * `consumers` lists the durable consumers this credential may read. Each one becomes three
+ * literal grants (INFO, NEXT, ACK). No wildcard over consumers is produced.
  */
-export function buildOrganizationPermissions(organizationId: string): OrganizationPermissions {
+export function buildOrganizationPermissions(
+  organizationId: string,
+  consumers: readonly string[] = [],
+): OrganizationPermissions {
   const organization = assertSafeToken(organizationId, "organizationId");
   const stream = organizationStreamName(organization);
+  const consumerGrants = consumers.flatMap((raw) => {
+    const consumer = assertSafeToken(raw, "consumer");
+    return [
+      `$JS.API.CONSUMER.INFO.${stream}.${consumer}`,
+      `$JS.API.CONSUMER.MSG.NEXT.${stream}.${consumer}`,
+      `$JS.ACK.${stream}.${consumer}.>`,
+    ];
+  });
 
   const publish = Object.freeze([
-    `org.${organization}.agents.>`,
+    ...AGENT_EVENTS.map((event) => `org.${organization}.agents.${event}`),
     `_INBOX.${organization}.>`,
     `$JS.API.STREAM.INFO.${stream}`,
-    `$JS.API.CONSUMER.CREATE.${stream}`,
-    `$JS.API.CONSUMER.CREATE.${stream}.*`,
-    `$JS.API.CONSUMER.MSG.NEXT.${stream}.*`,
-    `$JS.ACK.${stream}.>`,
+    ...consumerGrants,
   ]);
-  const subscribe = Object.freeze([`org.${organization}.agents.>`, `_INBOX.${organization}.>`]);
+  const subscribe = Object.freeze([`_INBOX.${organization}.>`]);
 
   return Object.freeze({
     organizationId: organization,

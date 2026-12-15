@@ -41,10 +41,23 @@ type GapCheck = "401" | "403_role";
 /** Gaps that stay with a database: the check is not reachable through this generic suite. */
 const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/memberships/invitations": { checks: ["401", "403_role"], reason: "returns 501 dev_auth_unsupported under dev auth; covered by tenant/invitations tests on the Better Auth path" },
+  "POST /v1/memberships/invitations/batch-by-unit": { checks: ["401", "403_role"], reason: "returns 501 dev_auth_unsupported under dev auth; covered by tenant/invitations-batch-db tests on the Better Auth path" },
   "POST /v1/memberships/invitations/accept": { checks: ["401"], reason: "returns 501 dev_auth_unsupported under dev auth; needs the Better Auth path" },
   "POST /v1/calls/token": { checks: ["403_role"], reason: "validates the room kind (422) before the per-kind role grant; role rule lives in livekit/rooms.ts" },
   "POST /v1/calls/recording/consent": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
   "POST /v1/calls/recording/start": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
+  // Documents: the handler loads the asset (404 for an unknown id) or parses the multipart body (422 for a JSON body)
+  // before its capability check. This suite probes a random id with a JSON body, so the 403 is not reachable here.
+  "POST /v1/documents/assets": { checks: ["403_role"], reason: "parses the multipart body (422) before the category role check; suite sends JSON" },
+  "DELETE /v1/documents/assets/:id": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the archive role check" },
+  "POST /v1/documents/assets/:id/versions": { checks: ["403_role"], reason: "loads the asset (404) and parses the body (422) before the edit role check" },
+  "POST /v1/documents/assets/:id/submit-review": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the edit role check" },
+  "POST /v1/documents/assets/:id/return-draft": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the edit role check" },
+  "POST /v1/documents/assets/:id/approve": { checks: ["403_role"], reason: "loads the asset (404) before the approve role check" },
+  "POST /v1/documents/assets/:id/publish": { checks: ["403_role"], reason: "loads the asset (404) before the publish role check" },
+  "POST /v1/documents/assets/:id/archive": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the archive role check" },
+  "GET /v1/documents/assets/:id/access-log": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the log role check" },
+  "POST /v1/documents/assets/:id/signature-requests": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the admin_ph check" },
 };
 
 function gapFor(key: RouteKey, check: GapCheck): { checks: GapCheck[]; reason: string } | undefined {
@@ -55,6 +68,7 @@ function gapFor(key: RouteKey, check: GapCheck): { checks: GapCheck[]; reason: s
 
 const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/memberships/invitations": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/memberships/invitations/batch-by-unit": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/memberships/invitations/accept": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "GET /v1/tenant/ping": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "POST /v1/calls/token": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
@@ -86,17 +100,33 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "GET /v1/intranet/posts/manage": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/intranet/posts": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "PATCH /v1/intranet/posts/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/intranet/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "PATCH /v1/intranet/events/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "PUT /v1/intranet/events/:id/rsvp": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/events/:id/ics": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/agents/mcp": { checks: ["401"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/convivencia/cases/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/convivencia/cases/:id/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/convivencia/cases/:id/fine-proposal": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases/:id/notify": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases/:id/descargos": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases/:id/committee": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases/:id/decision": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases/:id/appeal": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases/:id/appeal/resolve": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/convivencia/cases/:id/close": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
 };
 
 /** Dev users of coproperty A, in the order tried for role-denial cases. */
 const ROLE_CANDIDATES = [
+  DEV_USER_ETA,
   DEV_USER_ALPHA,
   DEV_USER_GAMMA,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_ZETA,
-  DEV_USER_ETA,
   DEV_USER_THETA,
   DEV_USER_IOTA,
 ] as const;

@@ -1,6 +1,6 @@
 ---
 title: Plano — fork OpenBot → GestiaPH Escritorio
-status: accepted
+status: superseded
 locale: pt-BR
 adr: ADR-011
 upstream: https://github.com/CopilotKit/OpenBot
@@ -10,7 +10,9 @@ last_updated: 2026-12-08
 
 # Fork OpenBot (CopilotKit) — **arquivado**
 
-> **Supersedido por** [desktop-nightly-openbot-viabilidad.md](desktop-nightly-openbot-viabilidad.md) y [ADR-012](../architecture/adr/ADR-012-desktop-nightly-openbot.md). No implementar fork CopilotKit.
+> **Histórico.** Este plano não é a decisão vigente. Desde 2026-12-13 o desktop é o fork OpenBot rebrandado como GestiaPH, com SQLite original local segregado por organização e usuário para o estado dos agentes; ver [ADR-026, Emenda de 2026-12-13](../architecture/adr/ADR-026-openbot-modulo-monorepo-runtime-online.md#emenda-de-2026-12-13-armazenamento-local-do-desktop).
+
+> **Desktop vigente:** [ADR-026](../architecture/adr/ADR-026-openbot-modulo-monorepo-runtime-online.md) e sua Emenda de 2026-12-13 (fork OpenBot rebrandado como GestiaPH). Este plano e a linha nightly de [ADR-012](../architecture/adr/ADR-012-desktop-nightly-openbot.md) ([viabilidade](desktop-nightly-openbot-viabilidad.md)) não definem mais o desktop. O fork CopilotKit descrito aqui não é implementado.
 
 # Fork OpenBot: análise técnica e plano de adaptação (histórico ADR-011)
 
@@ -143,7 +145,7 @@ flowchart LR
 
 ## Referencias
 
-- [debate-cto-m40-desktop-openbot.md](../programa/debates/debate-cto-m40-desktop-openbot.md)
+- [debate-cto-m40-desktop-openbot.md](../archive/2026-12/programa/debates/debate-cto-m40-desktop-openbot.md)
 - [ADR-011](../architecture/adr/ADR-011-desktop-openbot-fork.md)
 - [modulo-cliente-escritorio.md](../product/modulo-cliente-escritorio.md)
 - OpenBot docs: [architecture.md](https://github.com/CopilotKit/OpenBot/blob/main/docs/architecture.md) (upstream)

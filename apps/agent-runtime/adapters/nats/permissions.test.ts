@@ -17,15 +17,11 @@ describe("buildOrganizationPermissions", () => {
     const p = buildOrganizationPermissions(ORG_A);
     expect(p.defaultAction).toBe("deny");
     expect(p.streamName).toBe(STREAM_A);
-    expect(p.subscribe.allow).toEqual([`org.${ORG_A}.agents.>`, `_INBOX.${ORG_A}.>`]);
+    expect(p.subscribe.allow).toEqual([`_INBOX.${ORG_A}.>`]);
     expect(p.publish.allow).toEqual([
-      `org.${ORG_A}.agents.>`,
+      ...AGENT_EVENTS.map((event) => `org.${ORG_A}.agents.${event}`),
       `_INBOX.${ORG_A}.>`,
       `$JS.API.STREAM.INFO.${STREAM_A}`,
-      `$JS.API.CONSUMER.CREATE.${STREAM_A}`,
-      `$JS.API.CONSUMER.CREATE.${STREAM_A}.*`,
-      `$JS.API.CONSUMER.MSG.NEXT.${STREAM_A}.*`,
-      `$JS.ACK.${STREAM_A}.>`,
     ]);
   });
 
@@ -53,6 +49,35 @@ describe("buildOrganizationPermissions", () => {
   });
 });
 
+describe("consumer INFO grant", () => {
+  test("default descriptor grants no consumer INFO subject", () => {
+    const p = buildOrganizationPermissions(ORG_A);
+    expect(isSubjectAllowed(p, "publish", `$JS.API.CONSUMER.INFO.${STREAM_A}.platform`)).toBe(false);
+  });
+
+  test("grants exactly the listed consumer as a literal subject", () => {
+    const p = buildOrganizationPermissions(ORG_A, ["platform"]);
+    expect(isSubjectAllowed(p, "publish", `$JS.API.CONSUMER.INFO.${STREAM_A}.platform`)).toBe(true);
+    expect(isSubjectAllowed(p, "publish", `$JS.API.CONSUMER.INFO.${STREAM_A}.desktop`)).toBe(false);
+    expect(isSubjectAllowed(p, "publish", `$JS.API.CONSUMER.INFO.${STREAM_A}.*`)).toBe(false);
+    expect(isSubjectAllowed(p, "publish", `$JS.API.CONSUMER.INFO.${STREAM_A}.platform.x`)).toBe(false);
+    expect(p.publish.allow).toContain(`$JS.API.CONSUMER.INFO.${STREAM_A}.platform`);
+    expect(p.publish.allow).not.toContain("$JS.API.CONSUMER.INFO.>");
+  });
+
+  test("another account's descriptor does not grant this account's consumer INFO", () => {
+    const b = buildOrganizationPermissions(ORG_B, ["platform"]);
+    expect(isSubjectAllowed(b, "publish", `$JS.API.CONSUMER.INFO.${STREAM_A}.platform`)).toBe(false);
+    expect(isSubjectAllowed(b, "publish", `$JS.API.CONSUMER.INFO.${STREAM_B}.platform`)).toBe(true);
+  });
+
+  test("unsafe consumer names are rejected before any grant is built", () => {
+    for (const consumer of ["*", ">", "a.b", "a b", "", "a\nb"]) {
+      expect(() => buildOrganizationPermissions(ORG_A, [consumer])).toThrow(UnsafeSubjectTokenError);
+    }
+  });
+});
+
 describe("cross-organization isolation", () => {
   const a: OrganizationPermissions = buildOrganizationPermissions(ORG_A);
 
@@ -64,17 +89,18 @@ describe("cross-organization isolation", () => {
     }
   });
 
-  test("an org's descriptor grants its own event subjects", () => {
+  test("an org may publish its own event subjects but not subscribe to them", () => {
     for (const event of AGENT_EVENTS) {
       const subjectA = buildAgentSubject(ORG_A, event);
       expect(isSubjectAllowed(a, "publish", subjectA)).toBe(true);
-      expect(isSubjectAllowed(a, "subscribe", subjectA)).toBe(true);
+      expect(isSubjectAllowed(a, "subscribe", subjectA)).toBe(false);
     }
   });
 
-  test("subscribe wildcards inside the org's own prefix are allowed", () => {
-    expect(isSubjectAllowed(a, "subscribe", `org.${ORG_A}.agents.>`)).toBe(true);
-    expect(isSubjectAllowed(a, "subscribe", `org.${ORG_A}.agents.*`)).toBe(true);
+  test("event subjects are granted literally, never as a wildcard", () => {
+    expect(isSubjectAllowed(a, "publish", `org.${ORG_A}.agents.>`)).toBe(false);
+    expect(isSubjectAllowed(a, "publish", `org.${ORG_A}.agents.*`)).toBe(false);
+    expect(isSubjectAllowed(a, "subscribe", `org.${ORG_A}.agents.>`)).toBe(false);
   });
 
   test("subscribe wildcards that span organizations are denied", () => {
@@ -122,12 +148,20 @@ describe("JetStream: no account-wide API, org-scoped subjects allowed", () => {
     expect(isSubjectAllowed(a, "publish", `$JS.API.STREAM.PURGE.${STREAM_A}`)).toBe(false);
   });
 
-  test("org-scoped JetStream subjects are allowed", () => {
+  test("org-scoped stream info is allowed; consumer create is not", () => {
     expect(isSubjectAllowed(a, "publish", `$JS.API.STREAM.INFO.${STREAM_A}`)).toBe(true);
-    expect(isSubjectAllowed(a, "publish", `$JS.API.CONSUMER.CREATE.${STREAM_A}`)).toBe(true);
-    expect(isSubjectAllowed(a, "publish", `$JS.API.CONSUMER.CREATE.${STREAM_A}.c1`)).toBe(true);
-    expect(isSubjectAllowed(a, "publish", `$JS.API.CONSUMER.MSG.NEXT.${STREAM_A}.c1`)).toBe(true);
-    expect(isSubjectAllowed(a, "publish", `$JS.ACK.${STREAM_A}.c1.1.2.3.4.5`)).toBe(true);
+    expect(isSubjectAllowed(a, "publish", `$JS.API.CONSUMER.CREATE.${STREAM_A}`)).toBe(false);
+    expect(isSubjectAllowed(a, "publish", `$JS.API.CONSUMER.CREATE.${STREAM_A}.c1`)).toBe(false);
+  });
+
+  test("NEXT and ACK are granted only for a declared consumer, literally", () => {
+    const withC1 = buildOrganizationPermissions(ORG_A, ["c1"]);
+    expect(isSubjectAllowed(withC1, "publish", `$JS.API.CONSUMER.INFO.${STREAM_A}.c1`)).toBe(true);
+    expect(isSubjectAllowed(withC1, "publish", `$JS.API.CONSUMER.MSG.NEXT.${STREAM_A}.c1`)).toBe(true);
+    expect(isSubjectAllowed(withC1, "publish", `$JS.ACK.${STREAM_A}.c1.1.2.3.4.5`)).toBe(true);
+    expect(isSubjectAllowed(withC1, "publish", `$JS.API.CONSUMER.MSG.NEXT.${STREAM_A}.c2`)).toBe(false);
+    expect(isSubjectAllowed(withC1, "publish", `$JS.ACK.${STREAM_A}.c2.1.2.3.4.5`)).toBe(false);
+    expect(isSubjectAllowed(a, "publish", `$JS.API.CONSUMER.MSG.NEXT.${STREAM_A}.c1`)).toBe(false);
   });
 
   test("JetStream subjects are publish-only: a subscription to them is denied", () => {

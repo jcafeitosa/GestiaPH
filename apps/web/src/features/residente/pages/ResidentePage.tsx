@@ -1,37 +1,94 @@
+import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { MapPin } from "lucide-react";
-import { errorMessage } from "@/api/client.ts";
+import { CalendarDays, MapPin } from "lucide-react";
 import { FormField } from "@/components/app/FormField.tsx";
+import { PqrsSuccessStatus } from "../components/PqrsSuccessStatus.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
+import { StatusBadge } from "@/components/app/StatusBadge.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
+import { esCO } from "@/locales/es-CO.ts";
+import { statusTone } from "@/lib/status-tones.ts";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { Skeleton } from "@/ui/skeleton";
 import { residenteEs } from "@/locales/es-CO/residente.ts";
-import { createResidentePqrs, PQRS_TYPE_CODES, type PqrsTypeCode } from "../api.ts";
+import { createResidentePqrs, fetchMyPqrs, PQRS_TYPE_CODES, visiblePqrsAnswer, type MyPqrs, type PqrsTypeCode } from "../api.ts";
 
 const t = residenteEs.home;
 
+/** RF-115 (#387): the resident's own radicados with the administration's answer when it exists. */
+function MyPqrsList() {
+  const mine = residenteEs.home.mine;
+  const query = useQuery({ queryKey: ["residente", "pqrs"], queryFn: fetchMyPqrs });
+  const items: MyPqrs[] = query.data ?? [];
+
+  return (
+    <Card className="rounded-xl">
+      <CardHeader>
+        <CardTitle>{mine.title}</CardTitle>
+        <CardDescription>{mine.description}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {query.isPending ? (
+          <Skeleton className="h-24 w-full" />
+        ) : query.isError ? (
+          <StateMessage variant="error" message={mine.error} error={query.error} retryLabel={mine.retry} onRetry={() => void query.refetch()} />
+        ) : items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{mine.empty}</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {items.map((pqrs) => {
+              const answer = visiblePqrsAnswer(pqrs);
+              return (
+                <li key={pqrs.id} className="flex flex-col gap-2 rounded-lg border p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{pqrs.subject}</span>
+                    <StatusBadge tone={statusTone(pqrs.status)}>{esCO.labels.pqrsStatus[pqrs.status]}</StatusBadge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {mine.radicado} {pqrs.radicado_number}
+                  </p>
+                  {answer ? (
+                    <div className="flex flex-col gap-1">
+                      <h3 className="text-sm font-medium">{mine.answerLabel}</h3>
+                      <p className="text-sm whitespace-pre-wrap">{answer}</p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{mine.pendingAnswer}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function ResidentePage() {
+  const queryClient = useQueryClient();
   const [typeCode, setTypeCode] = useState<PqrsTypeCode>("PQRS-PET");
   const [subject, setSubject] = useState("");
   const [subjectError, setSubjectError] = useState<string | undefined>();
-  const [success, setSuccess] = useState(false);
+  const [successRadicado, setSuccessRadicado] = useState<{ radicadoNumber: number | null } | null>(null);
 
   const mutation = useMutation({
     mutationFn: createResidentePqrs,
-    onSuccess: () => {
+    onSuccess: (radicadoNumber) => {
       setSubject("");
-      setSuccess(true);
+      setSuccessRadicado({ radicadoNumber });
+      void queryClient.invalidateQueries({ queryKey: ["residente", "pqrs"] });
     },
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSuccess(false);
+    setSuccessRadicado(null);
     if (subject.trim().length < 3) {
       setSubjectError(residenteEs.home.pqrs.subjectHint);
       return;
@@ -39,8 +96,6 @@ export default function ResidentePage() {
     setSubjectError(undefined);
     mutation.mutate({ subject: subject.trim(), typeCode });
   }
-
-  const submitError = mutation.isError ? errorMessage(mutation.error) : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -83,16 +138,8 @@ export default function ResidentePage() {
                 )}
               </FormField>
 
-              {success ? (
-                <p role="status" className="text-sm text-success">
-                  {t.pqrs.success}
-                </p>
-              ) : null}
-              {submitError ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {submitError}
-                </p>
-              ) : null}
+              {successRadicado !== null ? <PqrsSuccessStatus radicadoNumber={successRadicado.radicadoNumber} /> : null}
+              {mutation.isError && <StateMessage variant="error" error={mutation.error} />}
 
               <div>
                 <SubmitButton
@@ -120,9 +167,17 @@ export default function ResidentePage() {
                 {t.shortcuts.zonas}
               </Link>
             </Button>
+            <Button asChild variant="outline" className="min-h-11 w-full justify-start md:min-h-9">
+              <Link to="/residente/reservas">
+                <CalendarDays aria-hidden="true" />
+                {t.shortcuts.reservas}
+              </Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
+
+      <MyPqrsList />
     </div>
   );
 }

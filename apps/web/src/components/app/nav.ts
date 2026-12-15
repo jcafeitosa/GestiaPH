@@ -89,6 +89,9 @@ const HOME_GROUP: Partial<Record<Role, NavGroupId>> = {
   porteria: "porteria",
   residente: "residente",
   copropietario: "residente",
+  // CEO decision 2026-12-11 (#612): the accountant enters the consejo area until the finance panel exists; then it
+  // moves to its own panel. Without this entry, the administracion group (which now holds /documentos) won the landing.
+  accountant: "consejo",
 };
 
 /**
@@ -103,16 +106,17 @@ export function breadcrumbFor(pathname: string): Crumb[] {
   if (!route) return [];
   const group = navGroups.find((candidate) => candidate.id === route.nav.group);
   const crumbs: Crumb[] = [];
-  // A single-item group would read "X › X", so its title is left out of the breadcrumb.
-  if (group && group.items.length >= 2) crumbs.push({ label: group.label });
+  // A single-item group, or one whose title repeats the page label, would read "X › X", so its title is left out.
+  if (group && group.items.length >= 2 && group.label !== route.nav.label) crumbs.push({ label: group.label });
   crumbs.push({ label: route.nav.label, to: route.path });
   return crumbs;
 }
 
 /**
- * Whether the signed-in user may open `pathname`. The governing route is the page's own nav entry,
- * or else its nearest nav parent (the same rule as breadcrumbs). A path with no registered route,
- * or whose governing route declares no roles, stays open. `group` lets the shell pick its denial copy.
+ * Whether the signed-in user may open `pathname`. The governing roles come from the page's own nav
+ * entry, else its route-level `roles` (deep-link pages with no nav entry), else its nearest nav
+ * parent (the same rule as breadcrumbs). A path with no registered route, or whose governing route
+ * declares no roles, stays open. `group` lets the shell pick its denial copy.
  */
 export function routeAccess(
   pathname: string,
@@ -121,13 +125,19 @@ export function routeAccess(
 ): { allowed: true } | { allowed: false; group: NavGroupId } {
   const current = featureRoutes.find((candidate) => matchPath(candidate.path, pathname) !== null);
   if (!current) return { allowed: true };
-  const route = isNavRoute(current) ? current : nestingParent(current.path);
-  if (!route?.nav.roles) return { allowed: true };
+  const parent = isNavRoute(current) ? current : nestingParent(current.path);
+  const governing = isNavRoute(current) ? current.nav.roles : (current.roles ?? parent?.nav.roles);
+  if (!governing) return { allowed: true };
   const granted = new Set<Role>(roles);
   if (operator) granted.add("platform_operator");
-  return route.nav.roles.some((role) => granted.has(role))
-    ? { allowed: true }
-    : { allowed: false, group: route.nav.group };
+  if (governing.some((role) => granted.has(role))) return { allowed: true };
+  return { allowed: false, group: parent?.nav.group ?? "general" };
+}
+
+/** Page label for `pathname` (last breadcrumb crumb), or null when the route has none. */
+export function pageTitleFor(pathname: string): string | null {
+  const crumbs = breadcrumbFor(pathname);
+  return crumbs[crumbs.length - 1]?.label ?? null;
 }
 
 /** Longest nav route whose pattern is a path prefix of `path` (segment-aware). */

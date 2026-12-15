@@ -42,6 +42,8 @@ export class WebPushProvider implements PushProvider {
           vapidDetails: { subject: this.config.subject, publicKey: this.config.publicKey, privateKey: this.config.privateKey },
           TTL: 60,
           timeout: PUSH_SEND_TIMEOUT_MS,
+          // US-5: high-priority pushes (urgente layer) ask the push service for priority delivery.
+          urgency: message.priority === "high" ? "high" : "normal",
         },
       );
       return { delivered: true, gone: false };

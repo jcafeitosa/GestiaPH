@@ -1,6 +1,5 @@
 // M67 / ADR-030 S3: spatial tree service against a real Postgres. Runs only when TEST_DATABASE_URL is set.
 import { describe, expect, test, beforeAll } from "bun:test";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import {
   applySpaceTemplate,
   createSpaceNode,
@@ -9,6 +8,7 @@ import {
   SpaceNodeRuleError,
   SpaceNodeTemplateError,
 } from "./service.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 

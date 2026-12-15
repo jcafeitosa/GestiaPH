@@ -1,4 +1,14 @@
+---
+modulo: M13
+estado: dominio
+completude: 25
+dono: SD
+prioridade: P2
+---
+
 # M13 Fiscal completo: contabilidade, DIAN, NIIF: spec técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 25% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio contábil + providers DIAN (manual/fila); sem tabela/rota/tela `/contador`, sem PT assinado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > **Módulo:** M13 · **Épica:** E4 · **Gate:** G-FISC · **Superfícies:** Web `/contador`, `/admin/fiscal`, `/director/fiscal` · **Jurisdição:** pacote `CO`, núcleo neutro.
 > **Evidência:** `spec-only` (sem tabela de diário, fatura ou PUC no repo; ver §9).
@@ -30,9 +40,9 @@ M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
 
 | ID | Bloqueio | Estado | Dono | Fonte |
 | --- | --- | --- | --- | --- |
-| B-1 | G-FISC: falta RFP enviado a PT-A/PT-B, nomes legais e habilitação NIT no sandbox | `abierto` (D-O3 §3; ver D-6) | CFO + CTO | [critico-consolidado.md](../../programa/critico-consolidado.md) l.31, l.113 |
-| B-2 | Shortlist de 2 PT CO com SLA ≥ 99,5 % já decidida; PT ainda não contratado | Decidido (D2 opção A) | CFO | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) §D2 |
-| B-3 | Emissor FE default = NIT copropiedad; NIT administradora só com MSA + contador | Default registrado (acta H3 ✅); validação pendente do asesor | CEO + asesor | [acta-milestone-g-fisc-ejecucion-ceo.md](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) §2 H3 |
+| B-1 | G-FISC: falta RFP enviado a PT-A/PT-B, nomes legais e habilitação NIT no sandbox | `abierto` (D-O3 §3; ver D-6) | CFO + CTO | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) l.31, l.113 |
+| B-2 | Shortlist de 2 PT CO com SLA ≥ 99,5 % já decidida; PT ainda não contratado | Decidido (D2 opção A) | CFO | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) §D2 |
+| B-3 | Emissor FE default = NIT copropiedad; NIT administradora só com MSA + contador | Decisão vigente RN-23 (cuota em cuenta de cobro, sem FE; FE da renda do condomínio e dos honorários da administradora); PA-124 atualizado em 2026-12-14, parecer do asesor pendente (Q-1/D-8) | CEO + asesor | [acta-milestone-g-fisc-ejecucion-ceo.md](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) §2 H3 |
 | B-4 | ADR-003 com estado conflitante (`accepted` no arquivo; `proposed` no registro do debate CFO) | Resolvido (D-5): `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | B-5 | Pacote de país e adaptador: modelo ainda não decidido | Pendente (D-1) | CEO | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 D-J1 |
 | B-6 | Ledger com RLS por coproperty (tabelas `journal_*` inexistentes) | Não iniciado; depende de G-TENANT | CTO | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
@@ -41,7 +51,7 @@ M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
 
 ---
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis existentes: `accountant`, `revisor_fiscal` (`apps/api/src/auth/roles.ts:15`; `FISCAL_OVERSIGHT_ROLES` em :32-35). Papel proposto: `accountant_reviewer` (papel citado no debate CFO; ainda não existe em `roles.ts`).
 
@@ -61,6 +71,19 @@ Papéis existentes: `accountant`, `revisor_fiscal` (`apps/api/src/auth/roles.ts:
 Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant e papel no servidor. O papel `admin_ph` não emite FE sem `accountant`.
 
 ---
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Contador (accountant) | livro e FE corretos | criar/contabilizar/anular com motivo, emitir FE, fechar período | partida dobrada, período fechado imutável | contabilidade do conjunto | lançamento, FE, fechamento | — | — |
+| Accountant_reviewer (proposto) | revisão independente | revisar contabilização e rascunhos | não emitir FE | livros e rascunhos | revisão | — | devolver lançamento |
+| Revisor_fiscal | fiscalização legal | leitura de evidência, exógena, NIIF | parecer independente | livros e fechamento | parecer | honorários fora do app (D20) | apontar irregularidade à asamblea |
+| Admin_ph/director | operação com FE em dia | consultar estado FE, aprovar nota de crédito | não emitir FE sem contador | estado FE e month-close | aprovação de anulação | — | — |
+| Consejo (tesorero/secretario) | transparência | month-close | não lançar nem fechar | month-close | — | — | pedir explicação ao contador |
+| Residente/copropietario | cota com documento válido | receber documento da cota | dados fiscais verdadeiros | próprio documento | — | cota (M8/M9) | PQRS/SAC sobre FE |
+| DIAN | arrecadação e FE válida | fiscalizar, validar FE | — | FE e exógena transmitidas | aceitação/sanção | — | recebe correção/nota de crédito |
+| Plataforma (GestiaPH) | sugestão de lançamento M8/M9 rastreável | — | humano contabiliza; agente não fecha período | métricas fiscais | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -85,20 +108,31 @@ Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant
 | --- | --- | --- |
 | RN-1 | Todo lançamento: soma de débitos = soma de créditos; lançamento desbalanceado é rejeitado. | M13 anterior (critério de aceite); [modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md) |
 | RN-2 | Período fechado não recebe novos lançamentos; correção vai em período aberto com referência. | [modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md) |
-| RN-3 | Numeração FE por `coproperty_id` + NIT emissor + resolução; é proibido pool compartilhado entre tenants. | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../programa/debates/debate-critic.md) Rodada 2 (R2-H2) |
+| RN-3 | Numeração FE por `coproperty_id` + NIT emissor + resolução; é proibido pool compartilhado entre tenants. | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) Rodada 2 (R2-H2) |
 | RN-4 | XML e PDF de FE são imutáveis; guarda-se SHA-256; alterar exige novo documento. | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md) |
 | RN-5 | Rejeição DIAN não marca carteira como faturada. | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md) |
-| RN-6 | Produção de FE bloqueada por flag até G-FISC `cumplido`; com flag desligada a emissão é rejeitada. | [cluster-financeiro-fiscal-pagos.md](../../programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-9 |
-| RN-7 | Reversão de FE somente com nota de crédito; não há exclusão. | [cluster-financeiro-fiscal-pagos.md](../../programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-10 |
-| RN-8 | O PUC é mapeamento configurável; o sistema sugere lançamentos, não certifica contabilidade. | [debate-cfo.md](../../programa/debates/debate-cfo.md) Rodadas 1–6 |
-| RN-9 | A competência (causación) é independente do recebimento. | [debate-cfo.md](../../programa/debates/debate-cfo.md) |
-| RN-10 | Recibo Wompi não é fatura eletrônica; pagamentos M9 não geram segunda FE. | [debate-cfo.md](../../programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
-| RN-11 | Fechamento NIIF é rascunho e é marcado "BORRADOR — NO CERTIFICADO" com papel `accountant_reviewer`. | [debate-cfo.md](../../programa/debates/debate-cfo.md) |
-| RN-12 | A exógena é exportada pré-validada; o sistema não apresenta à DIAN. | [debate-cfo.md](../../programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4 |
+| RN-6 | Produção de FE bloqueada por flag até G-FISC `cumplido`; com flag desligada a emissão é rejeitada. | [cluster-financeiro-fiscal-pagos.md](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-9 |
+| RN-7 | Reversão de FE somente com nota de crédito; não há exclusão. | [cluster-financeiro-fiscal-pagos.md](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-10 |
+| RN-8 | O PUC é mapeamento configurável; o sistema sugere lançamentos, não certifica contabilidade. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) Rodadas 1–6 |
+| RN-9 | A competência (causación) é independente do recebimento. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
+| RN-10 | Recibo Wompi não é fatura eletrônica; pagamentos M9 não geram segunda FE. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
+| RN-11 | Fechamento NIIF é rascunho e é marcado "BORRADOR — NO CERTIFICADO" com papel `accountant_reviewer`. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
+| RN-12 | A exógena é exportada pré-validada; o sistema não apresenta à DIAN. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4 |
 | RN-13 | Retenção de XML/PDF/CUFE: 10 anos (fonte técnica); prazo legal `[PENDENTE-ASESOR]` (Q-3). | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md); [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | RN-14 | Livro, documentos e resoluções isolados por `coproperty_id`; leitura cruzada proibida. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | RN-15 | Escrita financeira exige `Idempotency-Key`; chave de despacho FE = `coproperty_id` + resolução + número. | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) pipeline |
 | RN-16 | Regras legais, prazos, percentuais e calendários tributários vivem em `jurisdiction_rule` com `source`, `valid_from` e `asesor_legal`; nunca no código. | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §4 |
+| RN-17 | FE é emitida por emissor (plataforma, administradora ou condomínio), cada um com provedor, faixa de numeração e fila próprios; nunca global. Isolamento por tenant com RLS. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §3; CEO 2026-12-11 (revogável) |
+| RN-18 | Provedor `manual-dian`: o sistema gera a pré-fatura com os campos do portal e a põe em `a_emitir`; o operador registra prefixo, consecutivo, CUFE e hashes de XML e PDF. | CEO 2026-12-11 (revogável); F1 pp. 13, 16 |
+| RN-19 | Cobrança só vira `faturada` a partir de `registrada` (registro válido, dentro da faixa do emissor) e com flag de produção ligada. Rejeição volta a `a_emitir` com motivo. | RN-5, RN-6; F3 art. 1 n.º 8 |
+| RN-20 | Número registrado deve estar na faixa autorizada do emissor: prefixo de até 4 alfanuméricos, consecutivo em [from, to] e data até `validUntil`. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F3 art. 11 n.º 4; F1 p. 11 |
+| RN-21 | Contingência tem estado próprio com motivo obrigatório; prazo de transmissão é configuração (48 h pela F3 arts. 3 e 10; art. 37 não lido). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F1 p. 16; F3 art. 21 |
+| RN-22 | Limite de documentos e prazos são configuração por emissor; nenhum valor fixo no código. O "ilimitado" do micrositio (F2) é `[não verificado]`. | F1 (sem limite); F2 |
+| RN-23 | Cuota de administración segue em cuenta de cobro, sem FE. As faturas eletrônicas cobrem renda do condomínio e honorários da administradora. | CFO; CEO 2026-12-11 |
+| RN-24 | Habilitação por emissor: a produção fica travada até o portal mostrar `Aceptado` ou `Habilitado`, com RUT, Solução Gratuita e conjunto de testes (2 facturas, 1 nota débito, 1 nota crédito) registrados. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §2.1; F1 pp. 2, 3, 5, 6, 34 |
+| RN-25 | Notas crédito e débito seguem o mesmo fluxo manual e exigem a factura de origem (prefixo, número, CUFE). O código fiscal da nota é CUDE `[não verificado: Anexo 1.9 §11.4 não lido]`. | F5 §5.2.2; F3 art. 22 n.º 3 |
+| RN-26 | Contingência: a factura é tipo 03 e referencia a factura de talonário (prefixo, número, data). O prazo de transmissão é 48 h, citado a partir do ET art. 616-1 nos considerandos da Res. 165. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F5 FAI01, FAI02, FAI05; F3 considerandos |
+| RN-27 | Contabilização por fundo de destino (D24, 2026-12-13): receita extra do conjunto é lançada 100% líquida no Fondo de inversión y mejoras (FINV/`inversion`), em conta/centro separado do fundo legal de imprevistos — nunca misturada nem compensada com imprevistos/operativo por padrão; split só com ata de assembleia vinculada ao lançamento; não reduz a cuota direto (só via presupuesto aprovado); multas/juros fora do orçamento de receita extra. Lançamento de receita extra sem fundo de destino é rejeitado. O destino usa o vocabulário único `FUND_KIND` (`packages/contracts/src/funds.ts`, #299) e o mapeamento PUC por fundo é configurável (`jurisdiction_rule`/`chart_of_accounts`), nunca constante no código. | D24 (2026-12-13); M45 RN-9 |
 
 ---
 
@@ -267,7 +301,7 @@ Todas as rotas são planejadas, exceto a indicada. Escrita financeira exige `Ide
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/finance/month-close?period=YYYY-MM` | existente | query `period` | `monthCloseSchema` (`apps/api/src/app.ts:136-138`) | `forbiddenRole` |
+| GET | `/v1/finance/month-close?period=YYYY-MM` | M35 (dono da rota, RF-121); M13 só fornece `ledger_closed` | query `period` | `monthCloseSchema` (`apps/api/src/app.ts:606-607`) | `forbiddenRole` |
 | GET | `/v1/accounting/chart-of-accounts` | accountant, accountant_reviewer | — | lista de contas do pacote e do tenant | `forbiddenRole` |
 | POST | `/v1/accounting/journal-entries` | accountant | `period`, `lines[]` | `201` entry `draft` | `validation` (desbalanceado), `periodClosed`, `conflict` |
 | POST | `/v1/accounting/journal-entries/:id/post` | accountant, accountant_reviewer | — | `200` `posted` | `periodClosed`, `conflict` |
@@ -275,6 +309,11 @@ Todas as rotas são planejadas, exceto a indicada. Escrita financeira exige `Ide
 | POST | `/v1/accounting/periods/:period/close` | accountant, accountant_reviewer | — | `200` `closed` | `validation` (lançamentos abertos), `conflict` |
 | POST | `/v1/fiscal/documents` | accountant | `source_type`, `source_id`, `document_type` | `202` `pending` | `fiscalFlagOff`, `providerRejected`, `conflict` |
 | POST | `/v1/fiscal/documents/:id/void` | accountant | `reason` | `202` nota de crédito pendente | `providerRejected`, `conflict` |
+| GET | `/v1/fiscal/emisores/:emisorId/fila` | accountant, admin_ph, director | query: `state` (opcional) | 200 `{items}` da fila persistida, com pré-fatura e checklist | `forbiddenRole` |
+| POST | `/v1/fiscal/emisores/:emisorId/fila` | accountant, admin_ph, director | pré-fatura | 201 item `a_emitir` persistido | `validation`, `forbiddenRole` |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/registro` | accountant, admin_ph, director | `prefix`, `consecutive`, `cufe`, `xml_sha256`, `pdf_sha256`, `issued_on`, `contingency` | 200 `registrada` | `validation`, `conflict`, `providerRejected` (fora da faixa) |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar` | accountant, admin_ph, director | `fiscalFlagOn`, `habilitated` | 200 `faturada` (só com flag e habilitação, RN-6) | `fiscalFlagOff`, `providerRejected`, `conflict` |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/event` | accountant, admin_ph, director | `type`: contingency, reject ou cancel | 200 item atualizado; reject marca o consecutivo rejeitado `anulada` (nunca reutilizado, #534) | `validation`, `conflict`, `providerRejected` |
 | GET | `/v1/fiscal/documents/:id` | accountant, admin_ph, director, revisor_fiscal | — | estado, CUFE, hashes | `forbiddenRole` |
 | GET | `/v1/fiscal/exogena-exports?year=YYYY` | accountant, accountant_reviewer, revisor_fiscal | `year` | `200` arquivo pré-validado | `validation`, `forbiddenRole` |
 | POST | `/v1/accounting/financial-statements/runs` | accountant, accountant_reviewer | `period` | `202` run `draft` (`certified=false`) | `periodClosed` |
@@ -352,7 +391,13 @@ Evidência de código existente (verificada por grep e leitura):
 | Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
 | Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts` | **Não existe**: sem `getMonthClose` nem `MonthCloseSnapshot`; o endpoint responde 501 |
 | Obrigação "Informe exógena DIAN" | `apps/api/src/modules/operations/store.ts:436` | Seed em memória; área `DIAN` |
-| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` | Tablas de tenant, auth y directorio (`0003`); sin tabla fiscal |
+| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql`, `0113_fiscal_numbering.sql`, `0128_fiscal_queue_item.sql` | Tabelas de tenant, auth e diretoria (`0003`); numeração DIAN (`fiscal_numbering_range`, `fiscal_emission_number`) e fila fiscal (`fiscal_queue_item`) |
+
+Atualização 2026-12-11: o núcleo puro `apps/api/src/modules/fiscal/providers` (port, `manual-dian`, configuração por emissor e fila `a_emitir`) existe nesta branch, sem rotas e sem persistência. Fonte: `docs/fiscal/dian-facturador-gratuito.md`.
+
+Atualização 2026-12-14 (#531/#534): a fila é persistida em `fiscal_queue_item` (migration 0128, FORCE RLS e policy TO `gestiaph_app`) e as rotas HTTP de fila/registro/faturar/evento usam a máquina de estados (`applyQueueEvent`) e as travas de produção (`canMarkBilled`). A rejeição DIAN marca o consecutivo rejeitado como `anulada` em `fiscal_emission_number` com o motivo, então a fatura corrigida toma o próximo número e o antigo nunca é reutilizado (#534).
+
+Atualização 2026-12-14 (#297): o emissor plataforma agora tem um adaptador de FE para a fatura SaaS (`apps/api/src/modules/platform/billing-fiscal.ts`, usa o mesmo port e exige `issuerScope: "platform"`), e o split da receita própria (SaaS, marketplace, ads) é planejado em `apps/api/src/modules/pagos/domain/platform-split.ts`, só em sandbox. A conta Wompi própria da GestiaPH, o NIT, a resolução DIAN e as retenções seguem externos e pendentes (ver `docs/engineering/integracion-wompi.md`).
 
 **Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
 
@@ -389,39 +434,39 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 
 | Papel | Posição | Impacto | Fonte |
 | --- | --- | --- | --- |
-| CEO | Decide modelo de país (D-1), estado de G-FISC (D-6) e emissor default (B-3). | Alto | [multi-país §9](../../architecture/multi-pais-nucleo-y-adaptadores.md); [acta CEO](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) |
-| CTO | `FiscalDocumentProvider` como interface única; ledger com RLS; sandbox por coproperty; flag de produção. | Alto | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../programa/debates/debate-critic.md) R2 |
+| CEO | Decide modelo de país (D-1), estado de G-FISC (D-6) e emissor default (B-3). | Alto | [multi-país §9](../../architecture/multi-pais-nucleo-y-adaptadores.md); [acta CEO](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) |
+| CTO | `FiscalDocumentProvider` como interface única; ledger com RLS; sandbox por coproperty; flag de produção. | Alto | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) R2 |
 | SD | Sem impacto direto de desenho além das superfícies `/contador` e `/admin/fiscal`, já definidas no produto. | Baixo | [modulo-fiscal-completo-dian.md](../../product/modulo-fiscal-completo-dian.md) |
 | SA | Adaptadores isolados por país; ADR-017 para integrações externas; PT como adapter de domínio. | Alto | [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md) §1–§2 |
-| DP | PII em `fiscal_profile.tax_id` e no XML; retenção e subprocessador PT como critério (10 % no RFP). | Médio | [template-rfp-pt-dian.md](../../programa/template-rfp-pt-dian.md) §4 |
+| DP | PII em `fiscal_profile.tax_id` e no XML; retenção e subprocessador PT como critério (10 % no RFP). | Médio | [template-rfp-pt-dian.md](../../archive/2026-12/programa/template-rfp-pt-dian.md) §4 |
 | CPO | Superfícies `/contador`, `/admin/fiscal`, `/director/fiscal`; não prometer "contabilidade completa" no dia um. | Médio | [modulo-fiscal-completo-dian.md](../../product/modulo-fiscal-completo-dian.md) |
-| CFO | PUC configurável; competência independente do recebimento; fechamento NIIF não certificado; limiar de saída do piloto. | Alto | [debate-cfo.md](../../programa/debates/debate-cfo.md) |
-| COO | Depreciação NIIF invade M13; limite com operações (M11, M23). | Médio | [debate-coo.md](../../programa/debates/debate-coo.md) |
-| CMO | "Não brigar com o módulo contábil no dia um"; export Siigo como roadmap. | Médio | [debate-cmo.md](../../programa/debates/debate-cmo.md) |
-| CHRO | Horas de fornecedor de folha entram em M13 só via export (M39); sem folha eletrônica. | Baixo | [debate-chro.md](../../programa/debates/debate-chro.md) |
-| CCO | Copy proibido: sem "substitui o contador", sem "somos PT", sem FE incluída sem habilitação NIT. | Médio | [debate-cfo.md](../../programa/debates/debate-cfo.md); [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md) |
-| CCS | Corte fiscal T0 de M31 exige ata de saldos assinada por CFO/Legal em 48 h. | Médio | [debate-ccs.md](../../programa/debates/debate-ccs.md) |
+| CFO | PUC configurável; competência independente do recebimento; fechamento NIIF não certificado; limiar de saída do piloto. | Alto | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
+| COO | Depreciação NIIF invade M13; limite com operações (M11, M23). | Médio | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) |
+| CMO | "Não brigar com o módulo contábil no dia um"; export Siigo como roadmap. | Médio | [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) |
+| CHRO | Horas de fornecedor de folha entram em M13 só via export (M39); sem folha eletrônica. | Baixo | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) |
+| CCO | Copy proibido: sem "substitui o contador", sem "somos PT", sem FE incluída sem habilitação NIT. | Médio | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [decisoes-pendentes-integracoes.md](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md) |
+| CCS | Corte fiscal T0 de M31 exige ata de saldos assinada por CFO/Legal em 48 h. | Médio | [debate-ccs.md](../../archive/2026-12/programa/debates/debate-ccs.md) |
 | CSO | Certificados de assinatura no vault, não no banco; isolamento por tenant. | Alto | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) ON-4 |
-| Legal | Asesor externo valida emissor, numeração por NIT e regras de retenção; sem parecer no spec. | Alto | [debate-legal.md](../../programa/debates/debate-legal.md) |
-| Crítico | G-FISC não avança a GA sem PT nomeada; M13 duplicado no catálogo é risco de divergência. | Alto | [cluster-financeiro-fiscal-pagos.md](../../programa/gates/cluster-financeiro-fiscal-pagos.md) |
+| Legal | Asesor externo valida emissor, numeração por NIT e regras de retenção; sem parecer no spec. | Alto | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
+| Crítico | G-FISC não avança a GA sem PT nomeada; M13 duplicado no catálogo é risco de divergência. | Alto | [cluster-financeiro-fiscal-pagos.md](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) |
 
 ### Decisões pendentes (D-n)
 
 | ID | Decisão | Estado | Dono | Fonte |
 | --- | --- | --- | --- | --- |
 | D-1 | Modelo de país: pacote + adaptador (D-J1, pendente; referência a ADR-022 removida: ADR-022 não existe no repo) | pendente CEO | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | pendente CTO | CTO + CEO | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
+| D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | pendente CTO | CTO + CEO | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
 | D-3 | Guarda de país no suite de contrato para pacote de outro país sem pacote completo | pendente CEO | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-4 | Moeda, arredondamento e formatos fiscais | pendente asesor + CFO | CFO | [multi-país §9 D-J4](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-5 | Estado do ADR-003: `accepted` (ADR, 2026-12-08) vs `proposed` (registro do debate CFO, 2026-12-07) | resolvido: `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../programa/debates/debate-cfo.md) |
-| D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | resolvido: `abierto` (D-O3 §3, sem dossiê datado) | CEO + CFO | [critico-consolidado.md](../../programa/critico-consolidado.md) |
-| D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.92 "Contabilidad, DIAN, NIIF"; nota do catálogo cita l.87) | resolvido: l.50 é canônica (D-O3 §5); l.92 é defeito de catálogo (LotFontes) | CEO | [catalogo-modulos.md](../../programa/catalogo-modulos.md) |
-| D-8 | Emissor FE: NIT copropiedad default vs NIT administradora | pendente asesor (validação) | asesor + CEO | [acta CEO](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) H3 |
-| D-9 | Folha eletrônica DIAN fora do sistema (apenas export de M39). | pendente CEO | CEO + CHRO | [debate-chro.md](../../programa/debates/debate-chro.md) |
+| D-4 | Moeda, arredondamento e formatos fiscais | resolvido em parte: dinheiro em unidade menor inteira (`bigint`, `amount_minor`) por decisão do CEO de 2026-12-10 (#294); arredondamento do IVA em unidade menor é half-up provisório (P27, 2026-12-11: manter 19% half-up até validação tributária/do contador), aplicado em `taxMinorOf` (manual-dian) e no billing SaaS (#297); formatos e demais regras fiscais seguem pendentes do asesor + CFO | CFO | [multi-país §9 D-J4](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-5 | Estado do ADR-003: `accepted` (ADR, 2026-12-08) vs `proposed` (registro do debate CFO, 2026-12-07) | resolvido: `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
+| D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | resolvido: `abierto` (D-O3 §3, sem dossiê datado) | CEO + CFO | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) |
+| D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.92 "Contabilidad, DIAN, NIIF"; nota do catálogo cita l.87) | resolvido: l.50 é canônica (D-O3 §5); l.92 é defeito de catálogo (LotFontes) | CEO | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) |
+| D-8 | Emissor FE: NIT copropiedad default vs NIT administradora | pendente asesor (validação) | asesor + CEO | [acta CEO](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) H3 |
+| D-9 | Folha eletrônica DIAN fora do sistema (apenas export de M39). | pendente CEO | CEO + CHRO | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) |
 | D-10 | PT certificado próprio fora do sistema até reavaliação em C4+. | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | D-11 | Apresentação automática à DIAN (exógena e impostos) fora do sistema. | pendente CEO | CEO + asesor | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4; RN-12 |
-| D-12 | Assessoria tributária automática fora do sistema. | pendente asesor | asesor + CEO | [debate-legal.md](../../programa/debates/debate-legal.md) |
-| D-13 | Integração Siigo como fonte de dados (M47, spec separada). | pendente CEO | CEO + CMO | [debate-cmo.md](../../programa/debates/debate-cmo.md) |
+| D-12 | Assessoria tributária automática fora do sistema. | pendente asesor | asesor + CEO | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
+| D-13 | Integração Siigo como fonte de dados (M47, spec separada). | pendente CEO | CEO + CMO | [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) |
 | D-14 | OCR de faturas de fornecedor (M48, spec separada). | pendente CEO | CEO | Sección 14 de esta spec |
 | D-15 | POS (OUT-6) fora do sistema. | pendente CEO | CEO | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
 
@@ -440,9 +485,12 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 
 | ID | Pergunta | Dono | Prazo |
 | --- | --- | --- | --- |
-| Q-1 | Emissor FE: NIT copropiedad (default) ou NIT administradora (MSA + contador) — validar com asesor. | CEO + asesor | antes de C2 |
+| Q-1 | Emissor FE por caso: decisão vigente em RN-23 (cuota em cuenta de cobro; renda do condomínio e honorários da administradora em FE). PA-124 atualizado em 2026-12-14; parecer do asesor ainda pendente. | CEO + asesor | antes de C2 |
 | Q-2 | Regime de documento soporte e tipos DIAN P0/P1. | asesor + contador | antes de C2b |
 | Q-3 | Prazo legal de retenção de XML/PDF/CUFE (10 anos é fonte técnica). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-8 | CUFE: fórmula (SHA-384 ou outra), ordem dos campos e tamanho. Anexo 1.9 lido até a p. 34: a seção 11.2 não está no texto acessível. SHA-384 aparece só na definição do CUDE para ApplicationResponse (§5.2.2). Campos obrigatórios completos também pendentes. | asesor `[PENDENTE-ASESOR]` / CTO | antes de C2 |
+| Q-9 | Contingência: a Res. 165 não reproduz o art. 37; o prazo de 48 h vem do ET art. 616-1 (citado nos considerandos). Anexo 1.9 §12 não está no texto acessível. | asesor `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-10 | CUDE da nota crédito e débito: fórmula e campos (Anexo 1.9 §11.4 não lido). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
 | Q-4 | Calendário tributário e datas de exógena por tenant. | contador + asesor `[PENDENTE-ASESOR]` | antes de C5 |
 | Q-5 | Limiar de saída do piloto ("<5 % movimentos fora do sistema", p. ex.). | CFO | antes de GA E4 |
 | Q-6 | Revisor fiscal obrigatório por tenant. | CEO + asesor | antes de C5c |

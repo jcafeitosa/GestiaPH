@@ -3,7 +3,7 @@
 // are real Postgres rows, so the suite is gated on TEST_DATABASE_URL like the other DB suites.
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { resolve } from "node:path";
 import { db } from "../db/client.ts";
 import { managementCompanies, memberships, user } from "../db/schema.ts";
@@ -19,12 +19,17 @@ const coOther = crypto.randomUUID();
 const userTwo = crypto.randomUUID();
 const userNone = crypto.randomUUID();
 const userOther = crypto.randomUUID();
-const userIds = [userTwo, userNone, userOther];
+const userStatus = crypto.randomUUID();
+const coSuspended = crypto.randomUUID();
+const coEnded = crypto.randomUUID();
+const userResidente = crypto.randomUUID();
+const userIds = [userTwo, userNone, userOther, userStatus, userResidente];
 
 type Membership = {
   management_company_id: string;
   coproperty_id: string;
   coproperty_name: string;
+  status: string;
   roles: string[];
 };
 type CaseResult = {
@@ -33,7 +38,7 @@ type CaseResult = {
 };
 
 async function runProductionCases(): Promise<Record<string, CaseResult>> {
-  const cases = { twoMemberships: userTwo, noMemberships: userNone, noSession: null };
+  const cases = { twoMemberships: userTwo, noMemberships: userNone, statusCases: userStatus, residente: userResidente, noSession: null };
   const script = `
 const { auth } = await import(${JSON.stringify(authModule)});
 const { createApp } = await import(${JSON.stringify(appModule)});
@@ -52,11 +57,16 @@ for (const [name, id] of Object.entries(cases)) {
 }
 console.log(JSON.stringify(out));
 `;
+  // Deterministic test-mode child: NODE_ENV=test with APP_ENV unset makes env.NODE_ENV derive "test"
+  // (see env.ts), so the app never writes access-log lines to stderr.
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH") env[key] = value;
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
+      env[key] = value;
   }
-  // The child runs the production runtime, which reads DATABASE_URL; use the test DB when set, else an inert placeholder.
+  env.NODE_ENV = "test";
+  // The child runs in the bun test runtime via NODE_ENV=test, which reads TEST_DATABASE_URL;
+  // DATABASE_URL mirrors it so both connection paths hit the same migrated database.
   env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
   const proc = Bun.spawn([process.execPath, "-e", script], {
     cwd: apiRoot,
@@ -101,9 +111,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
       { userId: userTwo, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userTwo, copropertyId: coB, managementCompanyId: mcId, roles: ["admin_ph"] },
       { userId: userOther, copropertyId: coOther, managementCompanyId: mcId, roles: ["copropietario"] },
+      { userId: userResidente, copropertyId: coB, managementCompanyId: mcId, roles: ["residente"] },
     ]) {
       await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
     }
+    // One membership whose link is SUSPENDED, and one whose link has ended (no open link: UNLINKED).
+    await ownerInsertCoproperties([
+      { id: coSuspended, managementCompanyId: mcId, displayName: "Conjunto Suspendido", countryCode: "EC" },
+      { id: coEnded, managementCompanyId: mcId, displayName: "Conjunto Finalizado", countryCode: "EC" },
+    ]);
+    for (const co of [coSuspended, coEnded]) await ownerLinkActive(co, mcId);
+    for (const co of [coSuspended, coEnded]) {
+      await ownerTx(co, (tx) =>
+        tx.insert(memberships).values({ userId: userStatus, copropertyId: co, managementCompanyId: mcId, roles: ["copropietario"] }),
+      );
+    }
+    await ownerTx(coSuspended, (tx) =>
+      tx.execute(sql`update coproperty_management set status = 'SUSPENDED' where coproperty_id = ${coSuspended}::uuid`),
+    );
+    await ownerTx(coEnded, (tx) =>
+      tx.execute(sql`update coproperty_management set ended_at = now() where coproperty_id = ${coEnded}::uuid`),
+    );
     results = await runProductionCases();
   });
 
@@ -119,12 +147,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
     expect(list.map((m) => m.coproperty_id).sort()).toEqual([coA, coB].sort());
     expect(list.find((m) => m.coproperty_id === coA)).toMatchObject({
       coproperty_name: "Conjunto Alfa",
+      status: "ACTIVE",
       roles: ["copropietario"],
     });
     expect(list.find((m) => m.coproperty_id === coB)).toMatchObject({
       coproperty_name: "Conjunto Beta",
+      status: "ACTIVE",
       roles: ["admin_ph"],
     });
+  });
+
+  test("each membership reports the status of its management link: SUSPENDED, or UNLINKED once the link ended", () => {
+    const list = results.statusCases?.body.memberships ?? [];
+    expect(list.find((m) => m.coproperty_id === coSuspended)).toMatchObject({ status: "SUSPENDED" });
+    expect(list.find((m) => m.coproperty_id === coEnded)).toMatchObject({ status: "UNLINKED" });
+  });
+
+  test("a resident sees only their own residente membership, reported ACTIVE on an active link", () => {
+    expect(results.residente?.status).toBe(200);
+    const list = results.residente?.body.memberships ?? [];
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ coproperty_id: coB, status: "ACTIVE", roles: ["residente"] });
   });
 
   test("a user without memberships gets an empty list", () => {

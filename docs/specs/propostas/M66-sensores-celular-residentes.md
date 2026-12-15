@@ -1,4 +1,14 @@
+---
+modulo: M66
+estado: planejado
+completude: 5
+dono: ARQ
+prioridade: P3
+---
+
 # M66 Señales del entorno desde la app de residentes: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Zero código; depende de app nativa inexistente. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` de asesor pendentes.
 Estado de evidência: `spec-only` (sem código; a app de residentes ainda não existe no repo).
@@ -147,7 +157,7 @@ Princípio: **a tabela de amostras crus não existe no servidor**. O servidor re
 
 Índices e particionamento: `telemetry_buckets` por intervalo de dia; `telemetry_rollups` mensal para histórico.
 
-Armazenamento: decisão de série temporal (P3). Recomendação inicial: **Postgres com particionamento nativo por dia** e rollups, sem novo serviço. Reavaliar TimescaleDB quando o volume passar do limite da seção 10 (a definir na fase 2).
+Armazenamento: decisão de série temporal (P3). Recomendação inicial: **Postgres com particionamento nativo por dia** e rollups, sem novo serviço. Reavaliar TimescaleDB quando o volume passar do limite da seção 10 (limite pendente, dono ARQ).
 
 RLS: todas as tabelas com `coproperty_id` com `FORCE ROW LEVEL SECURITY` (padrão do G-TENANT). Teste cross-tenant obrigatório (ver seção 10).
 
@@ -328,3 +338,24 @@ Base legal verificada em fontes oficiais (Función Pública e Cancillería, 2026
 Recomendação: começar a fase 3 em paralelo à fase 1. Sensor fixo é o que entrega dados confiáveis; o celular entrega evidência e cobertura.
 
 Estado: `documentado`. Não entra em desenvolvimento por agentes até o debate de 15 papéis e o parecer do asesor.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente sensor | conjunto mais seguro sem vigilância | opt-in por sensor, revogar, mapa de calor anonimizado por zona | consentimento informado; sem sensor sem G-DPA-SENSORES | próprio consentimento e agregado | ligar/desligar sensor | cota (D20) | SAC/habeas data |
+| Residente vizinho (não sensor) | não ser identificado por sinal alheio | anonimização por zona, minimização | — | agregado | — | cota (D20) | PQRS/SAC |
+| Admin_ph/consejo | evidência de ruído/vibração/inundação | agregado e evento sentinela | uso em PQRS só com base legal (G-LEGAL-PQRS) | agregado por zona | política com consejo | — | apontar uso indevido |
+| Plataforma (GestiaPH) | sinal útil sem dado bruto | — | retenção curta, precisão/frequência mínimas, loja de app (G-MOBILE-STORE) | métricas anonimizadas | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M66-1 residente ativa sentinela de ruído opt-in. **Aceite:** sem consentimento por sensor nenhum dado sai do celular; agregado nunca identifica unidade; revogar para a coleta na hora.
+
+- T-M66-1 sem opt-in, zero ingestão (defeito: coleta por padrão).
+- T-M66-2 cross-tenant: sinal de um conjunto não aparece em outro (RLS).
+- T-M66-3 anonimização: zona com poucos sensores suprime o agregado.
+- T-M66-4 retenção: dado bruto expira no prazo da política.
+- T-M66-5 seed es-CO: evento sentinela demo anonimizado, sem geolocalização real.

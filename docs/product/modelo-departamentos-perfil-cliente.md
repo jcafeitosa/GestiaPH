@@ -6,7 +6,7 @@ GestiaPH organiza el producto en **departamentos funcionales** (es-CO), cada uno
 
 **Principio:** un solo tenant y una API; los **paquetes departamentales** se activan por `management_company` / `coproperty` vía **M2** (feature flags U44).
 
-**Dashboards por relación cliente:** operador plataforma (L0 **DB-0**) · administradora (L1) · conjunto (L2) · residente (L3) — [modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md), [mapa-dashboards-completo.md](../programa/mapa-dashboards-completo.md). **M14** compone los shells **DB-0–F**; cada DPT expone menús dentro del shell que corresponda al perfil (**P-PLT** solo L0; DPT de conjunto no en DB-0 salvo monitoreo).
+**Dashboards por relación cliente:** operador plataforma (L0 **DB-0**) · administradora (L1) · conjunto (L2) · residente (L3) — [modelo-clientes-dashboards-integrados.md](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md), [mapa-dashboards-completo.md](../archive/2026-12/programa/mapa-dashboards-completo.md). **M14** compone los shells **DB-0–F**; cada DPT expone menús dentro del shell que corresponda al perfil (**P-PLT** solo L0; DPT de conjunto no en DB-0 salvo monitoreo).
 
 Mapa **departamento (DPT)** ↔ módulos ↔ roles RBAC. Complementa [modulo-empresa-administradora.md](modulo-empresa-administradora.md).
 
@@ -45,7 +45,7 @@ Mapa **departamento (DPT)** ↔ módulos ↔ roles RBAC. Complementa [modulo-emp
 **Misión:** misma calidad operativa en N conjuntos sin duplicar WhatsApp.
 
 - Plantillas: checklists portería, reglas reserva, comunicados tipo.
-- SLA comparativo entre sedes ([modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md)).
+- SLA comparativo entre sedes ([modelo-clientes-dashboards-integrados.md](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)).
 - Módulo **M17** — metadatos de operación empresa (plantillas, SLA portfolio).
 
 ## DPT-09 — Patrimonio y mantenimiento
@@ -167,7 +167,7 @@ Moat **D14** — departamentos integrados por perfil sin segundo ERP (RH, juríd
 
 ## Referencias
 
-- [Catálogo M1–M34](../programa/catalogo-modulos.md)
+- [Catálogo M1–M34](../archive/2026-12/programa/catalogo-modulos.md)
 - [Índice áreas conjunto](indice-modulos-gestion-conjunto.md)
 - [Empresa administradora](modulo-empresa-administradora.md)
 

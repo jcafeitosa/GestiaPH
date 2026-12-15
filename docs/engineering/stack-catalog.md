@@ -67,7 +67,7 @@ Consultar doc del fabricante **antes** de codificar adaptadores; matriz de compa
 
 ## Frontend (público + SaaS)
 
-Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
+Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../archive/2026-12/programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
 
 | Stack | Papel | Documentação oficial | App |
 | --- | --- | --- | --- |
@@ -79,12 +79,14 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **TanStack Table** 9.3.1 | Tablas headless: orden, paginación y visibilidad de columnas en `DataTable`. Verificado 2026-12-10 | https://tanstack.com/table/latest | `apps/web` |
 | **Inter Variable** (fontsource, UI text) | Fonte de interface do painel, alinhada ao marketing. `@fontsource-variable/inter` 5.3.1 (latest publicada, verificada 2026-12-10). Self-hosted, sem CDN | https://fontsource.org/fonts/inter | `apps/web` |
 | **Space Grotesk Variable** (fontsource, títulos) | Fonte de títulos, alinhada ao marketing. `@fontsource-variable/space-grotesk` 5.3.1 (latest publicada, verificada 2026-12-10). Self-hosted | https://fontsource.org/fonts/space-grotesk | `apps/web` |
+| **tesseract.js** 7.0.0 (Apache-2.0) | OCR no dispositivo para a MRZ da cédula digital (M3 portería), offline; worker e core copiados para `dist/ocr` no build (sem CDN). `npm view tesseract.js version` = 7.0.0 (verificado 2026-12-10) | https://tesseract.js.projectnaptha.com/ | `apps/web` |
+| **@tesseract.js-data/eng** 1.0.0 (pacote MIT; dados `eng.traineddata` Apache-2.0) | Idioma inglês `4.0.0_best_int` para o OCR da MRZ, copiado no build. Verificado 2026-12-10 | https://www.npmjs.com/package/@tesseract.js-data/eng | `apps/web` |
 | **Recharts** (gráficos do shadcn `chart`) | Gráficos dos dashboards no padrão shadcn dashboard-01. `recharts` 3.11.3 (latest publicada, verificada 2026-12-10). Substitui echarts gradualmente, conforme os dashboards migram | https://recharts.github.io/en-US/api/ | `apps/web` |
 | **@dnd-kit/core, sortable, modifiers, utilities** | Arrastar e soltar da tabela do dashboard-01. `core` 6.3.1, `sortable` 10.0.0, `modifiers` 9.0.0, `utilities` 3.2.2 (latest publicadas, verificadas 2026-12-10) | https://docs.dndkit.com | `apps/web` |
 | **@tabler/icons-react** | Ícones do bloco dashboard-01. 3.56.0 (latest publicada, verificada 2026-12-10) | https://tabler.io/icons | `apps/web` |
 | **Tailwind CSS + @tailwindcss/vite** | Estilos marketing + app. `tailwindcss` 4.3.5 e `@tailwindcss/vite` 4.3.5 (dev), verificados 2026-12-10. `apps/web/src/styles.css` e `apps/marketing/src/styles/global.css` importam `tailwindcss` (preflight completo) e `tw-animate-css` 1.4.0 (dev) | https://tailwindcss.com/docs/installation/using-vite | `apps/marketing`, `apps/web` |
 | **React Router DOM** | Routing SPA por persona. `apps/web` declara `^7.9.5`; latest publicada **7.18.7** (`npm view react-router-dom version`, verificado 2026-12-10). Subir a faixa em PR dedicado | https://reactrouter.com/ | `apps/web` |
-| **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; usar `bunx shadcn@latest` ao adicionar componentes). Os imports usam `@/lib/utils` (`cn()` local em cada app). A CLI sugere o pacote npm `cn`: não adotado | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
+| **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; fixada também no MCP em `.mcp.json` como `shadcn@4.24.1` — nunca `@latest` (#454); ao adicionar componentes, usar a versão fixada e subir o pin junto). Os imports usam `@/lib/utils` (`cn()` local em cada app). A CLI sugere o pacote npm `cn`: não adotado | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
 | **motion** (animação React, substitui framer-motion) | Animações dos componentes do SaaS (`apps/web`). Versão **15.0.2**, latest verificada no npm em 2026-12-10. Import oficial: `motion/react`. Requisito: React 18.2 ou superior | https://motion.dev/docs/react-installation | `apps/web` |
 | **Space Grotesk Variable** (fontsource, títulos) | Títulos do site público e do painel, alinhados ao `apps/web`. `@fontsource-variable/space-grotesk` 5.3.1 (latest publicada, verificada 2026-12-10). Self-hosted, sem CDN. Licença SIL OFL 1.1 | https://fontsource.org/fonts/space-grotesk | `apps/marketing` |
 | **Inter Variable** (fontsource, UI e corpo) | Corpo e UI do site público, alinhados ao `apps/web`. `@fontsource-variable/inter` 5.3.1 (latest publicada, verificada 2026-12-10). Self-hosted, sem CDN. Licença SIL OFL 1.1 | https://fontsource.org/fonts/inter | `apps/marketing` |
@@ -94,6 +96,8 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **class-variance-authority** | Variantes de componentes (`cva`). Versão **0.7.1**, verificada 2026-12-10 | https://cva.style/docs | `apps/web`, `apps/marketing` |
 | **clsx** e **tailwind-merge** | Composição de classes via `cn()` em `src/lib/utils.ts` de cada app (função local, não o pacote npm `cn`). Versões **clsx 2.1.1** e **tailwind-merge 3.7.3**, verificadas 2026-12-10 | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge | `apps/web`, `apps/marketing` |
 | **Apache ECharts** (`echarts`, tree-shaken por `echarts/core`) | Gráficos del dashboard SaaS. Versión **6.1.0** (`npm view echarts version`), verificada 2026-12-10. Sin wrappers de terceros (`echarts-for-react` no adoptado). Carga diferida en chunk propio | https://echarts.apache.org/en/index.html · https://echarts.apache.org/handbook/en/basics/import | `apps/web` |
+| **Playwright Test** | E2E do site público e do SaaS | https://playwright.dev/docs/ci · https://playwright.dev/docs/test-webserver | `@playwright/test` **1.66.0** (latest estável, verificada em 2026-12-11 via `npm view`) |
+| **axe-core Playwright** | Verificações automatizadas WCAG nos testes E2E | https://playwright.dev/docs/accessibility-testing · https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright | `@axe-core/playwright` **4.14.1** (latest estável, verificada em 2026-12-11 via `npm view`) |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 
@@ -103,7 +107,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **LiveKit** | Servidor SFU WebRTC (ADR-028, licença Apache-2.0 verificada no repo oficial); SDK server `livekit-server-sdk` 2.20.2 (npm, verificado 2026-12-10); imagem `livekit/livekit-server:v1.13.11` (Docker Hub, snapshot 2026-10-26) | https://docs.livekit.io/ · https://github.com/livekit/livekit · https://docs.livekit.io/reference/server-sdk-js/ |
 | **Web Push (VAPID)** | Notificações push web/PWA, self-hosted, atrás de `PushProvider` (FCM e APNs depois); biblioteca `web-push` 4.0.0 (npm, verificado 2026-12-10) | https://github.com/web-push-libs/web-push · https://developer.mozilla.org/en-US/docs/Web/API/Push_API · RFC 8292 (VAPID): https://www.rfc-editor.org/rfc/rfc8292 |
 | **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
-| **WhatsApp Business Platform** | Mensajería conjunto | https://developers.facebook.com/documentation/business-messaging/whatsapp/ |
+| **WhatsApp vía Baileys** (no oficial) | Mensajería conjunto — decisión D6 (Julio, 2026-12-12): nunca API oficial/BSP; detalle y versión fijada en la fila Baileys de «Bibliotecas previstas» | https://github.com/WhiskeySockets/Baileys · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
 | **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
 
 Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comunicaciones-whatsapp.md](integracion-comunicaciones-whatsapp.md).
@@ -139,7 +143,7 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 | **CopilotKit** (`@copilotkit/*`) | UI web M19 **opcional** → GAOS | https://docs.copilotkit.ai/ · **Proibido** fork CopilotKit/OpenBot |
 | **Wompi** | Pasarela CO (PSE, tarjeta, Nequi, …); cuota administración | https://docs.wompi.co/docs/colombia/inicio-rapido/ · [integracion-wompi.md](../engineering/integracion-wompi.md) |
 | **GestiaPH Sign (M36)** | Firma electrónica **nativa** (PDF, OTP, sellado, plantillas) | [ADR-005](../architecture/adr/ADR-005-firma-electronica-esign.md) · [modulo-firma-electronica-nativa.md](modulo-firma-electronica-nativa.md) |
-| **Baileys** (`@whiskeysockets/baileys`) | Cliente WhatsApp Web (worker `integrations/whatsapp/`). Versión fijada **7.1.1** (`npm view` latest; Node ≥ 20; ESM-only). 7.2.0 aparece en docs pero devolvió 404 en el registry: no adoptar sin verificar. | https://github.com/WhiskeySockets/Baileys · https://baileys.wiki/migration/v7 · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
+| **Baileys** (`@whiskeysockets/baileys`) | Cliente WhatsApp Web **não oficial** — decisão D6 (Julio, 2026-12-12): canal WhatsApp do M74 sem API oficial/BSP, número da administradora/condomínio (nunca pessoal), opt-in Ley 2300/1581, ritmo anti-ban, sessão persistida/monitorada, fallback email/push, abstração de canal; risco de ban assumido (worker `integrations/whatsapp/`). Versión fijada **7.1.1** (`npm view` latest; Node ≥ 20; ESM-only). 7.2.0 aparece en docs pero devolvió 404 en el registry: no adoptar sin verificar. | https://github.com/WhiskeySockets/Baileys · https://baileys.wiki/migration/v7 · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
 | **Google Workspace APIs** | Gmail, Calendar, Drive M38 | https://developers.google.com/workspace · [integracion-google-workspace.md](integracion-google-workspace.md) · [ADR-006](../architecture/adr/ADR-006-google-workspace-delegation.md) |
 | **Swift / SwiftUI** | Apps iOS Residente + Campo | https://developer.apple.com/documentation/swiftui/ · [apps-mobile-ios-android.md](apps-mobile-ios-android.md) |
 | **Kotlin / Jetpack Compose** | Apps Android Residente + Campo | https://developer.android.com/develop/ui/compose · [apps-mobile-ios-android.md](apps-mobile-ios-android.md) |
@@ -161,7 +165,9 @@ ADR-033 está provisório. Nenhuma linha abaixo cria recurso em nuvem: são ferr
 | **Kubernetes (`kubectl`)** | Aplicar manifiestos no clúster local e, depois, no gestionado (I1). `kubectl` v1.37.4, verificado 2026-12-10 em `dl.k8s.io/release/stable.txt`; checksum SHA-256 conferido | https://kubernetes.io/docs/ · https://kubernetes.io/docs/reference/kubectl/ | `scripts/staging-local/`, `infra/deploy/` |
 | **Kustomize** | Overlays de `infra/deploy/`. Usado via `kubectl kustomize` / `kubectl apply -k`, que embute Kustomize v5.8.1 no `kubectl` v1.37.4. Versão CLI standalone não fijada | https://kubectl.docs.kubernetes.io/references/kustomize/ · https://kustomize.io/ | `infra/deploy/` |
 | **Argo CD** | GitOps: sincroniza `infra/deploy/` e hook PreSync de migração. v3.5.6, verificado 2026-12-10 (release estable en GitHub). Instalación aún no hecha (I1) | https://argo-cd.readthedocs.io/ | `infra/deploy/argocd/` |
-| **OpenTofu** | IaC esqueleto sin providers. v1.13.2, verificado 2026-12-10 (release estable en GitHub); `tofu validate` sin backend pasa | https://opentofu.org/docs/ | `infra/tofu/` |
+| **OpenTofu** | IaC modelado para DigitalOcean (provisorio), validado sin aplicar. v1.13.2, verificado 2026-12-10 (release estable en GitHub); `tofu validate` sin backend pasa | https://opentofu.org/docs/ | `infra/tofu/` |
+| **Provider DigitalOcean** (`digitalocean/digitalocean`) | Provider principal de nube (DOKS, Managed PostgreSQL, VPC). 2.111.0, última estable en el registro de OpenTofu, verificado 2026-12-11 | https://registry.terraform.io/providers/digitalocean/digitalocean/latest/docs | `infra/tofu/` |
+| **Provider Cloudflare** (`cloudflare/cloudflare`) | Borde, DNS y túnel. 5.30.0, última estable en el registro de OpenTofu, verificado 2026-12-11 | https://developers.cloudflare.com/terraform/ | `infra/tofu/modules/dns` |
 | **PostgreSQL (staging local)** | Imagen del StatefulSet local `db`. `postgres:19` con digest verificado 2026-12-10 (`sha256:4ea94de5…cc00e`, Docker Hub, mismo tag que `compose.yaml`) | https://www.postgresql.org/docs/current/ | `infra/deploy/overlays/local-staging/db.yaml` |
 | **External Secrets Operator** | Previsto para I1 (ADR-033 §4). No instalado ni fijado en I0: versión no verificada en esta sesión | https://external-secrets.io/ | — |
 
@@ -181,7 +187,7 @@ Notas: o `bun add` mostra um postinstall bloqueado (`bun pm untrusted`), que nã
 
 | Ferramenta | Documentação oficial |
 | --- | --- |
-| **OpenKnowledge** | https://docs.inkeep.com/open-knowledge (schema projeto: `.ok/config.yml`) |
+| **OpenKnowledge** | Pacote MCP fixado em `.mcp.json` como `@inkeep/open-knowledge@0.89.23` (latest estável verificada no npm, 2026-12-14; nunca `@latest`, #454). https://docs.inkeep.com/open-knowledge (schema projeto: `.ok/config.yml`) |
 | **Graphify** | https://github.com/Graphify-Labs/graphify + [`docs/graphify/README.md`](../graphify/README.md) |
 | **Spectral** (`@stoplight/spectral-cli` 6.17.1, devDependency na raiz; latest verificada 2026-12-10 via `npm view`) | Lint do OpenAPI (`bun run openapi:lint`, regras em [`.spectral.yaml`](../../.spectral.yaml)). Doc: https://docs.stoplight.io/docs/spectral/ |
 | **Renovate** | https://docs.renovatebot.com/ |

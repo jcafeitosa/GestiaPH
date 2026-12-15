@@ -33,14 +33,13 @@ import {
   protectedResourceMetadataSchema,
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
-  vendorBidResponseSchema,
   wompiCheckoutSignatureBodySchema,
-  wompiCheckoutSignatureNotReadySchema,
   wompiMerchantConfigSchema,
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
 } from "@gestiaph/contracts/agents";
 import { handleWompiCheckoutSignature, handleWompiMerchantConfig, handleWompiWebhook } from "../payments/wompi-routes.ts";
+import { resetOperationsFixtures } from "../modules/operations/fixture-store.ts";
 import type { WompiConfig } from "../wompi/config.ts";
 import { wompiEventChecksum } from "../wompi/webhook.ts";
 import type { WompiEventStore } from "../payments/wompi-events.ts";
@@ -304,10 +303,25 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
         expect(toolInvokeBodySchema.safeParse({ module: "bogus" }).success).toBe(false);
       });
 
-      test(`${prefix}/gestiaph_list_pqrs_open answers 501 not_implemented`, async () => {
+      test(`${prefix}/gestiaph_list_pqrs_open lists the seeded open cases for an authorized role`, async () => {
+        await resetOperationsFixtures();
         const res = await call(`${prefix}/gestiaph_list_pqrs_open`, { user: DEV_USER_ALPHA, copro: A, body: {} });
-        expect(res.status).toBe(501);
-        expect(await res.json()).toMatchObject({ error: "not_implemented" });
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as { items?: unknown };
+        expect(Array.isArray(body.items)).toBe(true);
+        const items = body.items as Array<Record<string, unknown>>;
+        expect(items.length).toBeGreaterThan(0);
+        for (const item of items) {
+          expect(Object.keys(item).sort()).toEqual(["created_at", "id", "radicado_number", "status", "type_code"]);
+          expect(typeof item.radicado_number).toBe("string");
+          expect(item.status === "open" || item.status === "in_progress").toBe(true);
+        }
+      });
+
+      test(`${prefix}/gestiaph_list_pqrs_open answers 403 forbidden_role for a resident`, async () => {
+        const res = await call(`${prefix}/gestiaph_list_pqrs_open`, { user: DEV_USER_ZETA, copro: A, body: {} });
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ error: "forbidden_role" });
       });
 
       test(`${prefix}/<unknown> answers 404`, async () => {
@@ -361,17 +375,17 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
     });
   });
 
-  describe("public vendor bid", () => {
-    test("the dev fixture bid is closed: 410 bid_closed (the only reachable answer for that token)", async () => {
-      const res = await call("/v1/public/vendor-bids/demo-vendor-bid-token-a");
-      expect(res.status).toBe(410);
-      expect(vendorBidResponseSchema.parse(await res.json()).error).toBe("bid_closed");
+  describe("public vendor bid (M43: the token travels in X-Vendor-Token, never in the path)", () => {
+    test("an unknown token at the lookup answers 404 bid_not_found", async () => {
+      const res = await call("/v1/public/vendor-bids/lookup", { headers: { "x-vendor-token": "unknown-token", "x-real-ip": "203.0.113.7" } });
+      expect(res.status).toBe(404);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toBe("bid_not_found");
     });
 
-    test("an unknown token answers 404 bid_not_found", async () => {
-      const res = await call("/v1/public/vendor-bids/unknown-token");
+    test("the old token-in-path shape is not a route", async () => {
+      const res = await call("/v1/public/vendor-bids/demo-vendor-bid-token-a");
       expect(res.status).toBe(404);
-      expect(vendorBidResponseSchema.parse(await res.json()).error).toBe("bid_not_found");
     });
   });
 
@@ -408,7 +422,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       }
     });
 
-    const checkoutFixture = { reference: "contract-ref-1", amountInCents: 150000, currency: "COP" };
+    const checkoutFixture = { reference: "contract-ref-1", amountMinor: 150000, currency: "COP" };
     const config: WompiConfig = {
       environment: "sandbox",
       apiBaseUrl: "https://sandbox.wompi.co/v1",
@@ -418,7 +432,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       eventsSecret: "events-contract",
     };
 
-    test("checkout-signature: fixture parses; valid input answers 501 payment_intents_required", async () => {
+    test("checkout-signature: fixture parses; without a session it answers 401 and reads no intent", async () => {
       expect(wompiCheckoutSignatureBodySchema.parse(checkoutFixture).currency).toBe("COP");
       const res = await handleWompiCheckoutSignature(
         new Request("http://localhost/v1/payments/wompi/checkout-signature", {
@@ -428,8 +442,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
         }),
         config,
       );
-      expect(res.status).toBe(501);
-      expect(wompiCheckoutSignatureNotReadySchema.parse(await res.json()).error).toBe("payment_intents_required");
+      expect(res.status).toBe(401);
     });
 
     test("checkout-signature: a non-COP currency answers 400 and fails the schema", async () => {
@@ -442,13 +455,23 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
           body: JSON.stringify(bad),
         }),
         config,
+        {
+          resolveTenant: async () => ({
+            userId: "user-1",
+            copropertyId: "11111111-1111-4111-8111-111111111111",
+            managementCompanyId: "mc-1",
+            roles: [],
+            principalKind: "human",
+          }),
+          findIntent: async () => null,
+        },
       );
       expect(res.status).toBe(400);
     });
 
-    test("checkout-signature app route answers 503 when Wompi is not configured", async () => {
+    test("checkout-signature app route answers 401 without a session, before the gateway state is read", async () => {
       const res = await call("/v1/payments/wompi/checkout-signature", { body: checkoutFixture });
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(401);
     });
 
     const memoryStore = (): WompiEventStore & { rows: string[] } => {
@@ -457,8 +480,8 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       return {
         rows,
         insertIfAbsent: async (record) => {
-          if (seen.has(record.checksum)) return false;
-          seen.add(record.checksum);
+          if (seen.has(record.dedupeKey)) return false;
+          seen.add(record.dedupeKey);
           rows.push(record.event);
           return true;
         },
@@ -468,9 +491,9 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
     function signedEnvelope(): Record<string, unknown> {
       const data = { transaction: { id: "txn-contract-1", status: "APPROVED" } };
       const signature = { properties: ["transaction.id", "transaction.status"], checksum: "" };
-      const timestamp = 1530291411;
+      const timestamp = Math.floor(Date.now() / 1000);
       const checksum = wompiEventChecksum({ data, signature, timestamp, eventsSecret: config.eventsSecret });
-      return { event: "transaction.updated", data, timestamp, signature: { ...signature, checksum } };
+      return { event: "transaction.updated", environment: "test", data, timestamp, signature: { ...signature, checksum } };
     }
 
     test("webhook: a signed event answers 200 and a redelivery is marked duplicate", async () => {

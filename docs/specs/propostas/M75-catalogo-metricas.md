@@ -1,3 +1,12 @@
+---
+modulo: M75
+anexo: catalogo-metricas
+estado: parcial
+completude: 30
+dono: ARQ
+prioridade: P1
+---
+
 # M75 Catálogo de métricas e matriz de gaps de emissão (rascunho)
 
 Complementa [M75](M75-vision-360-analytics-prediccion.md). Estado: `documentado`, para debate. Fórmulas são a definição de referência; versão `v1`, mudança cria `v2` sem reescrever histórico.
@@ -222,7 +231,7 @@ Estado em 2026-12-10 (main `d3586a4`): `appendEvents` só tem emissores em plata
 | M8/M9/M13/M35/M45 finanzas | nenhuma (cores puros em #195, migração 0058+) | não | cobrança, pagamento, mora, gasto, orçamento (a maior lacuna) | P0 |
 | M10/M46 asambleas | nenhuma (0059) | não | quórum, participação | P2 |
 | M52/M39/M72 pessoal | nenhuma (0056 e M72) | não | contratos, escala, ausência (agregado) | P2 |
-| M43/M16/M24 fornecedores e docs | nenhuma (0054, 0057) | não | contrato, entrega, nota | P2 |
+| M43/M16/M24 fornecedores e docs | nenhuma (0085, 0057) | não | contrato, entrega, nota | P2 |
 | M70 Wi-Fi | `wifi_credential`, `wifi_nas_device` | não | contabilidade RADIUS agregada | P3 |
 | M6/M17/M19 comunicações | nenhuma (em PR) | não | enviado, lido, falhou, resposta | P2 |
 | M23 patrimonio | nenhuma | não | ativo, falha | P2 |
@@ -230,3 +239,29 @@ Estado em 2026-12-10 (main `d3586a4`): `appendEvents` só tem emissores em plata
 | M58 score | nenhuma (spec) | não | só o agregado por copropiedad | P3 |
 
 Ação: o CEO inclui na DoD de cada módulo "emite os eventos da linha deste catálogo e traz teste de contrato do payload sem PII". Onde o módulo ainda não tem tabela, a métrica nasce como `sin_datos`, e o painel mostra a cobertura em vez de zero.
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-benchmarking-anonimo-portfolio.md`: GAP-24: métricas comparativas L1 opt-in, regras de anonimização → proposta M75 §1/§4 (spec não cita o arquivo)
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Admin_ph (A) | métrica definida e corrigível pelo dono | ver métricas do conjunto, sensível gera DashboardWidgetViewed | fórmula versionada v1, mudança cria v2 sem reescrever histórico | conjunto | — | cota (D20) | apontar métrica errada ao dono |
+| Director/administradora (D) | carteira agregada comparável | agregado da carteira | razão recalculada, nunca média de razões | carteira agregada | — | assinatura (M60) | via SAC/contrato |
+| Consejo (C) | leitura p/ fiscalizar | métricas publicadas ao consejo | sem lista nominal em razão de mora | leitura | — | — | apontar divergência |
+| Plataforma (P) | catálogo e gaps de emissão fechados | só tabelas platform_* | dono emite evento (E1) ou foto diária (SN) | plataforma | — | custo da operação | — |
+| Residente | não ser exposto por métrica | habeas data; só razão/agregado | — | publicado | — | cota (D20) | SAC/PQRS |
+
+### Aceite e testes numerados
+
+US-M75C-1 dono de módulo emite a métrica do catálogo. **Aceite:** chave `dominio.nombre` com fórmula, unidade, fonte/emissão, dono e público; gap E1 vira backlog do módulo dono, não do M75.
+
+- T-M75C-1 fórmula v2 não reescreve histórico v1.
+- T-M75C-2 razão de período recalculada da soma, não média de razões.
+- T-M75C-3 métrica sensível gera DashboardWidgetViewed; público P não vê dado de tenant.
+- T-M75C-4 seed es-CO: métricas demo de cartera/acceso sem dado real.

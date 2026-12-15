@@ -5,6 +5,7 @@
  * snake_case keys, the trimming each handler applies, and the strict/lenient body rules.
  */
 import { z } from "zod";
+import { emissionRecordSchema, preInvoiceSchema } from "./fiscal.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -107,7 +108,9 @@ export const retryJobResponseSchema = z.object({
 // ---------------------------------------------------------------------------------------------------------------------
 
 export const ACCOUNT_KINDS = ["management_company", "coproperty"] as const;
-export const ACCOUNT_STATUSES = ["active", "suspended", "closing", "closed"] as const;
+/** Ordered by lifecycle. `provisioning` is set by a won sales lead (M59 RN-2) and cleared by the M62 onboarding run. */
+export const ACCOUNT_STATUSES = ["provisioning", "active", "suspended", "closing", "closed"] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
 /** GET /v1/platform/clients query: status and kind filters, limit 1 to 100 (default 50). */
 export const clientsListQuerySchema = z.object({
@@ -125,6 +128,8 @@ export const clientSchema = z.object({
   country_code: z.string(),
   created_at: z.string(),
 });
+
+export type ClientAccount = z.infer<typeof clientSchema>;
 
 export const clientsListResponseSchema = z.object({
   clients: z.array(clientSchema),
@@ -179,6 +184,9 @@ export const financeCopropertiesResponseSchema = z.object({
   coproperties: z.number().int().nonnegative(),
 });
 
+/** Minor units cross JSON as a number when safe, or a decimal string for a bigint above 2^53. */
+const minorUnitsJson = z.union([z.number().int(), z.string().regex(/^\d+$/)]);
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Finance (M60)
 // ---------------------------------------------------------------------------------------------------------------------
@@ -188,9 +196,9 @@ export const invoiceSchema = z.object({
   number: z.string(),
   account_id: uuid,
   period: z.string().regex(PERIOD_RE),
-  subtotal_cents: z.number().int().nonnegative(),
-  tax_cents: z.number().int().nonnegative(),
-  total_cents: z.number().int().nonnegative(),
+  subtotal_minor: minorUnitsJson,
+  tax_minor: minorUnitsJson,
+  total_minor: minorUnitsJson,
   currency: z.string(),
   country_code: z.string(),
   plan_code: z.string(),
@@ -224,16 +232,21 @@ export const issueInvoiceResponseSchema = z.object({
 export const creditNoteBodySchema = z.strictObject({
   invoice_id: uuid,
   reason: reasonField,
+  /**
+   * Partial credit in minor units. Omitted = the whole remaining balance of the invoice.
+   * Several notes may exist for one invoice; their sum never exceeds its total (#400).
+   */
+  amount_minor: z.number().int().positive().optional(),
 });
 
 /**
- * 201 with amount_cents for a new credit note. A replay (200, replayed: true) returns only invoice_id,
- * so amount_cents is optional here.
+ * 201 with amount_minor for a new credit note. A replay (200, replayed: true) returns only invoice_id,
+ * so amount_minor is optional here.
  */
 export const creditNoteResponseSchema = z.object({
   credit_note: z.object({
     invoice_id: uuid,
-    amount_cents: z.number().int().nonnegative().optional(),
+    amount_minor: minorUnitsJson.optional(),
   }),
   replayed: z.boolean(),
 });
@@ -246,17 +259,58 @@ export const mrrQuerySchema = z.object({
 export const mrrResponseSchema = z.object({
   period: z.string(),
   currency: z.string(),
-  net_cents: z.number().int(),
+  net_minor: minorUnitsJson,
   breakdown: z.array(
     z.object({
       country_code: z.string(),
       plan_code: z.string(),
       invoices: z.number().int().nonnegative(),
-      total_cents: z.number().int().nonnegative(),
-      credited_cents: z.number().int().nonnegative(),
-      net_cents: z.number().int(),
+      total_minor: minorUnitsJson,
+      credited_minor: minorUnitsJson,
+      net_minor: minorUnitsJson,
     }),
   ),
+});
+
+/**
+ * FE ledger of the platform issuer (M60, #297): one factura document per invoice and one
+ * nota_credito per credit note. Money inside pre_invoice crosses JSON as decimal strings
+ * (the fiscal wire codec); emission_record is the portal record once registrada.
+ */
+export const platformFiscalDocumentSchema = z.object({
+  id: uuid,
+  invoice_id: uuid,
+  credit_note_id: uuid.nullable(),
+  document_type: z.enum(["factura", "nota_credito"]),
+  state: z.enum(["pendente_configuracao", "a_emitir", "registrada", "faturada", "anulada"]),
+  reason: z.string().nullable(),
+  pre_invoice: preInvoiceSchema.nullable(),
+  emission_record: emissionRecordSchema.nullable(),
+  created_at: z.string(),
+});
+
+/** GET /v1/platform/finance/fe-documents query: the invoice is required. */
+export const feDocumentsQuerySchema = z.object({
+  invoice_id: uuid,
+});
+
+export const feDocumentsResponseSchema = z.object({
+  documents: z.array(platformFiscalDocumentSchema),
+});
+
+/** POST /v1/platform/finance/fe-documents/:id/register body. Strict: the operator and the
+ * non-contingency flags come from the session, never from the body. */
+export const registerFiscalDocumentBodySchema = z.strictObject({
+  prefix: z.string().regex(/^[A-Z0-9]{1,4}$/),
+  consecutive: z.string().regex(/^\d{1,12}$/),
+  cufe: z.string().regex(/^[0-9a-f]{96}$/),
+  xmlSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  pdfSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  issuedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const registerFiscalDocumentResponseSchema = z.object({
+  document: platformFiscalDocumentSchema,
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -285,6 +339,22 @@ export const complianceSupportSessionsResponseSchema = z.object({
 export const startSupportSessionBodySchema = z.object({
   coproperty_id: z.string().regex(UUID_V4_RE),
   reason: reasonField,
+  /** #304: open the audited session as break-glass (requires support_break_glass). */
+  break_glass: z.boolean().optional(),
+});
+
+/** GET /v1/platform/support-sessions/active query. Own unexpired sessions only (B1.2). */
+export const activeSupportSessionsQuerySchema = z.object({
+  limit: limitQuery.optional(),
+});
+
+export const activeSupportSessionsResponseSchema = z.object({
+  support_sessions: z.array(
+    supportSessionRowSchema.extend({
+      /** #304: break-glass session (full PII), allowed only with the support_break_glass grant. */
+      break_glass: z.boolean(),
+    }),
+  ),
 });
 
 export const startSupportSessionResponseSchema = z.object({
@@ -293,6 +363,7 @@ export const startSupportSessionResponseSchema = z.object({
     country_code: z.string().regex(COUNTRY_RE),
     reason: z.string(),
     expires_at: z.string(),
+    break_glass: z.boolean(),
     operator: z.object({
       id: z.string(),
       name: z.string(),

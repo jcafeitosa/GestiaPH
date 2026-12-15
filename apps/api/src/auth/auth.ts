@@ -2,10 +2,11 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { db } from "../db/client.ts";
+import { authDb } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { env } from "../env.ts";
 import { type EmailSender, resolveEmailSender } from "./email-sender.ts";
+import { logError } from "../observability/logger.ts";
 
 /** TOTP issuer shown in authenticator apps (M2 D-2). */
 export const TWO_FACTOR_ISSUER = "GestiaPH";
@@ -41,13 +42,16 @@ export function createAuth({
 }) {
   return betterAuth({
     appName: TWO_FACTOR_ISSUER,
-    database: drizzleAdapter(db, {
+    database: drizzleAdapter(authDb, {
       provider: "pg",
       schema,
     }),
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      // Password policy (RF-172, #444): minimum 12 characters for every account, matching the seed and
+      // resident-credential policies. The library default was 8. Maximum stays the library default (128).
+      minPasswordLength: 12,
       // Token lifetime: library default (resetPasswordTokenExpiresIn, 3600 s in 1.7.30). Recovery policy is pending (M2).
       // Copy below is provisional es-CO; final text waits for the recovery policy.
       sendResetPassword: async ({ user, url }) => {
@@ -61,9 +65,7 @@ export function createAuth({
             resetUrl: url,
           })
           .catch((error: unknown) => {
-            console.error(
-              JSON.stringify({ event: "auth.password_reset_email_failed", error: error instanceof Error ? error.name : "unknown" }),
-            );
+            logError("auth_password_reset_email_failed", {}, error);
           });
       },
       revokeSessionsOnPasswordReset: true,
@@ -82,8 +84,11 @@ export function createAuth({
       },
     },
     session: {
-      expiresIn: 60 * 60 * 24 * 7, // 7 days
-      updateAge: 60 * 60 * 24, // 1 day
+      // Session lifetime (RF-172, #444): 24 hours idle, refreshed on activity after 12 hours. The review
+      // finding was a fixed 7-day session; an idle stolen session now dies within a day, while an active
+      // user is refreshed transparently and is not logged out mid-work.
+      expiresIn: 60 * 60 * 24, // 1 day
+      updateAge: 60 * 60 * 12, // 12 hours
       cookieCache: {
         enabled: true,
         maxAge: 60 * 5, // 5 minutes

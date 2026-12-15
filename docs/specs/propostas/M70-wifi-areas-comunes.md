@@ -1,4 +1,15 @@
+---
+modulo: M70
+estado: parcial
+completude: 60
+dono: ARQ
+prioridade: P2
+---
+
 # M70 Gestión de Wi-Fi en áreas comunes (MikroTik y UniFi): especificação técnica (proposta)
+
+> **Estado auditado (2026-12-12):** `parcial` · 60% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Credencial hash, guest diário, NAS cifrado, RADIUS authorize, FreeRADIUS no compose; sem admin UI nem equipamento real evidenciado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate.
 
 Estado de preparação: `documentado` (proposta). Não é `pronto` até o debate de 15 papéis (seção 11) e as decisões `D-n` marcadas abaixo.
 Estado de evidência: `spec-only`. A fatia 1 (seção 13) implementa só o núcleo de credenciais RADIUS, o serviço de senha diária de convidado e o endpoint de widget da portaria.
@@ -108,8 +119,8 @@ Decisões técnicas:
 
 ### 5.2 Senha diária determinística
 
-- A senha é derivada, não sorteada: `HMAC-SHA256(key_copropiedad, "gest|" + data_local)`, codificada em base32 sem caracteres ambíguos, com 8 caracteres. `data_local` é a data do fuso horário da copropiedad (`coproperty.time_zone`, padrão `America/Bogota`).
-- `key_copropiedad` é um segredo por copropiedad, derivado de uma chave mestra do servidor (`WIFI_GUEST_MASTER_KEY`) e do `coproperty_id`. Nunca sai do servidor.
+- A senha é derivada, não sorteada: `HMAC-SHA256(key_copropiedad, "gest|" + data_local)`, codificada em base32 sem caracteres ambíguos, com 12 caracteres (~59 bits; RF-180 #452, antes 8). `data_local` é a data do fuso horário da copropiedad (`coproperty.time_zone`, padrão `America/Bogota`).
+- `key_copropiedad` é um segredo por copropiedad, derivado de uma chave mestra do servidor (`WIFI_GUEST_MASTER_KEY`, mínimo de 32 caracteres, validada no boot quando presente) e do `coproperty_id`. Nunca sai do servidor. A derivação é **versionada** (`WIFI_GUEST_MASTER_KEY_VERSION`, domínio `copropiedad|<id>|v<N>`; versão 0 reproduz o formato legado pré-versionamento): na rotação, a chave anterior fica em `WIFI_GUEST_MASTER_KEY_PREVIOUS` (+ `_VERSION`) e continua verificando no RADIUS até ser removida, sem derrubar a senha vigente no meio do dia.
 - **Rotação à meia-noite local.** A data muda no fuso da copropiedad, não em UTC. A transição é calculada com `Intl.DateTimeFormat` com o fuso da copropiedad, e a senha anterior expira às 00:00 local. Uma janela de tolerância de 5 minutos aceita a senha anterior para quem já a digitou.
 - Determinística: a mesma data produz a mesma senha, então a portaria e o RADIUS chegam ao mesmo valor sem estado compartilhado. Isso dá resiliência se a portaria cair.
 - Ao trocar a chave mestra, a senha muda para todas as copropiedades no próximo dia. Troca de chave segue procedimento de rotação de segredo (ADR a criar).
@@ -345,17 +356,41 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 
 ---
 
-## 17. Fatia 2 implementada: autorização por rlm_rest, chave por NAS
+## 17. Contrato da API: autorização por chave por NAS
 
 - **Endpoint interno**: `POST /v1/internal/radius/:coproperty_id/authorize`. O `coproperty_id` vem da URL gerada a partir da configuração do NAS. O cuerpo não define o tenant.
-- **Chave por NAS**: cada NAS tem a sua API key, enviada como `Authorization: Bearer` junto com `x-radius-nas`. A chave é gerada com 32 bytes aleatórios e guardada só como SHA-256 (`api_key_hash`). A busca do NAS roda no contexto da copropiedad da URL, então uma chave de A nunca autentica em B.
+- **Chave por NAS**: cada NAS tem a sua API key, enviada como `Authorization: Bearer` junto com `x-radius-nas`. A chave é gerada com 32 bytes aleatórios e guardada só como hash scrypt em `api_key_hash` (formato `scrypt$<sal>$<hash>`, sal aleatória por NAS, 32 bytes de saída, N=16384, r=8, p=1), sem persistir a chave em claro e com comparação em tempo constante. *Correção documental: alinha o texto à implementação vigente em `apps/api/src/modules/wifi/nas-crypto.ts`.* A busca do NAS roda no contexto da copropiedad da URL, então uma chave de A nunca autentica em B.
 - **Secreto RADIUS por NAS**: o segredo compartilhado entre o NAS e o FreeRADIUS é guardado cifrado com AES-256-GCM (`radius_secret_enc`), com a chave de `RADIUS_NAS_SECRET_KEY`. Não pode ser só hash: o protocolo RADIUS precisa do segredo em claro no servidor para validar os pacotes do NAS. Por isso o item "hashed" do pedido vale para a API key, e o segredo RADIUS é cifrado e rotável.
 - **Rotação**: `POST /v1/wifi/nas-devices/:id/rotate-api-key` e `rotate-radius-secret` (só `admin_ph`). A chave anterior deixa de servir na hora. As credenciais em claro saem uma única vez, na resposta.
 - **Identidade de serviço**: as consultas usam a identidade `radius-service`, com a copropiedad da URL e a management company real, lida dentro do próprio contexto. Não há management company vazia.
 - **Senha do residente**: verificada contra o hash bcrypt da credencial ativa daquela copropiedad. Usuário inexistente gasta o mesmo tempo e recebe a mesma recusa.
-- **Resposta**: `200` com `control.Auth-Type = Accept`, ou `401` com `Reject`. Nenhuma senha, chave ou segredo entra em log.
+- **Resposta**: `200` com `control.Auth-Type = Accept`, ou `401` com `Reject`. Nenhuma senha, chave ou segredo entra em log. *(RF-180: o formato de fio com o `rlm_rest` 3.2.11 é o JSON estruturado — requisição `{"User-Name": {"value": ["..."]}, "User-Password": {"value": ["..."]}}` e resposta flat `{"control:Auth-Type": {"value": ["Accept"]}}`; a forma aninhada `{control: {...}}` é ignorada pelo daemon. Handler aceita as duas formas de requisição.)*
 
 Pendências antes de produção:
 - **Rede interna**: a rota só deve ser alcançável pela rede do compose ou por um proxy. A regra de borda ainda não está no repositório. Até lá, o acesso depende da chave por NAS, não de isolamento de rede.
 - **mTLS**: não implementado. Fica como alternativa à rede interna se a borda não puder ser restrita.
-- **FreeRADIUS**: ainda não lê o endpoint. A configuração `rlm_rest` por NAS e a validação ponta a ponta vêm com o perfil `wifi-lab`.
+- **FreeRADIUS** *(RF-180 #452)*: raddb próprio em `infra/radius/` montado pelo compose (sem segredo padrão da imagem, sem clientes ativos, `rlm_rest` para o endpoint interno; site default sem header de autorização = nega tudo até o provisionamento). O padrão `rlm_rest` foi provado com `radiusd -C` e `Access-Request` PAP reais (Accept e Reject) contra um stub do contrato. Falta o provisionamento por NAS (clientes + virtual servers com a API key de cada NAS) — é a tarefa M70-RADIUS-E2E abaixo. O login `gest` tem caminho no RADIUS (senha derivada verificada em `authorizeWifiLogin`, chave vigente ou anterior na rotação) e o username `gest` é reservado para não colidir com credenciais de residente.
+- **Tarefa M70-RADIUS-E2E — integração FreeRADIUS por NAS**. Dono: frente de Wi-Fi (integrações), com apoio do responsável pela API. Critério de aceite: no perfil `wifi-lab`, iniciar o FreeRADIUS configurado com `rlm_rest` e enviar `Access-Request` reais de dois NAS registrados em copropiedades distintas; comprovar que as credenciais válidas de cada NAS resultam em `Access-Accept`, e que chave inválida e chave de NAS A usada no endpoint de B resultam em `Access-Reject`. Anexar como evidência a saída do teste automatizado, incluindo os casos positivos e negativos, sem expor senha, API key ou segredo RADIUS. Esta tarefa e seu critério ainda não foram executados por esta PR.
+
+## Matriz de partes, aceite e testes (temático 11, auditoria 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | Wi-Fi das áreas comuns simples | credencial própria, perfis de banda justos | uso conforme reglamento (M25) | própria credencial | conectar | cota que financia a rede (D20) | SAC/PQRS |
+| Visitante/convidado | acesso temporário | voucher/senha diária limitada | limites do convidado; senha compartilhada é fraqueza registrada | portal cativo | conectar | — | via portería |
+| Admin_ph/portería | rede controlada sem vazar credencial | configuração administrativa, widget de portería, métricas/alertas | credencial só hash; NAS cifrado; logs MAC/IP com retenção (G-WIFI-LOGS) | rede do conjunto | configurar/revogar | — | via administradora |
+| Consejo | custo e publicidade aprovados | aprovar portal/splash (M29 só com G-ADS) | anúncio rotulado | relatório agregado | aprovar publicidade | orçamento do conjunto | apontar uso indevido |
+| Equipamento terceiro (MikroTik/UniFi) | operar hotspot/RADIUS | API do fabricante | RADIUS authorize sem expor segredo | sessões da rede | — | recebe fora da retenção de cota (D20) | via contrato |
+| Plataforma (GestiaPH) | Wi-Fi por tenant isolado | — | nenhum dado cruza copropiedad (RLS) | métricas agregadas | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M70-1 residente conecta nas áreas comuns com credencial própria. **Aceite:** credencial nunca em claro; convidado expira; revogar residente corta a sessão.
+
+- T-M70-1 cross-tenant: credencial de um conjunto não autentica em outro.
+- T-M70-2 senha de convidado expira e rotaciona; voucher individual revogável.
+- T-M70-3 RADIUS authorize nega credencial revogada/expirada.
+- T-M70-4 log MAC/IP respeita retenção e não vaza segredo NAS.
+- T-M70-5 seed es-CO: rede demo piscina/salão sem equipamento real.

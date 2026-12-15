@@ -1,10 +1,20 @@
+---
+modulo: M32
+estado: parcial
+completude: 15
+dono: SEG
+prioridade: P1
+---
+
 # M32 Rendición de cuentas y licitaciones: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 15% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). 501 honesto + página; licitação vive no M43; sem tabela própria. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `fixture`. Rendição, aprovações e widget de transparência existem só como dados em memória (seção 9). Licitação e cotização não têm handler; o único handler de procurement é o stub de M43.
 Status de preparação: `bloqueado` (decisões D-1 a D-7 pendentes; gates G-ACCOUNTABILITY, G-LEGAL-ASM, G-LEGAL-ESIGN, G-FISC, G-COMPLIANCE-AUDIT e G-TENANT em aberto).
 Jurisdição: `CO`. O núcleo é neutro: nenhum código de país, moeda ou fuso fixo; umbrales, regras de aprovação e disclaimers entram como dado (`country_code`, `jurisdiction_rule`, parâmetros versionados).
 
-Fontes: [modulo-rendicion-cuentas-licitaciones](../../product/modulo-rendicion-cuentas-licitaciones.md), [plantillas-rendicion-m32](../../product/plantillas-rendicion-m32.md), [matriz-portal-transparencia-m32](../../product/matriz-portal-transparencia-m32.md), [matriz-portal-transparencia-administradora-l2](../../product/matriz-portal-transparencia-administradora-l2.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [modulo-licitacion-avanzada-e-procurement](../../product/modulo-licitacion-avanzada-e-procurement.md), [modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), [analise-receitas-condominio](../../programa/analise-receitas-condominio.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M32, linha 69; E4 ext., linha 110), [critico-consolidado](../../programa/critico-consolidado.md), [acta-cierre-doc-g-accountability-ceo](../../programa/acta-cierre-doc-g-accountability-ceo.md), [critico-revisao-m32-m34](../../programa/critico-revisao-m32-m34.md), [wireframes M32-M34](../../programa/wireframes-texto-m32-m34-governanca.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [CPO M32-M34](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), [CFO M35-M36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [CFO](../../programa/debates/debate-cfo.md), [Legal](../../programa/debates/debate-legal.md), [Crítico](../../programa/debates/debate-critic.md).
+Fontes: [modulo-rendicion-cuentas-licitaciones](../../product/modulo-rendicion-cuentas-licitaciones.md), [plantillas-rendicion-m32](../../product/plantillas-rendicion-m32.md), [matriz-portal-transparencia-m32](../../product/matriz-portal-transparencia-m32.md), [matriz-portal-transparencia-administradora-l2](../../product/matriz-portal-transparencia-administradora-l2.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [modulo-licitacion-avanzada-e-procurement](../../product/modulo-licitacion-avanzada-e-procurement.md), [modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), [analise-receitas-condominio](../../archive/2026-12/programa/analise-receitas-condominio.md), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (M32, linha 69; E4 ext., linha 110), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [acta-cierre-doc-g-accountability-ceo](../../archive/2026-12/programa/acta-cierre-doc-g-accountability-ceo.md), [critico-revisao-m32-m34](../../archive/2026-12/programa/critico-revisao-m32-m34.md), [wireframes M32-M34](../../archive/2026-12/programa/wireframes-texto-m32-m34-governanca.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [CPO M32-M34](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), [CFO M35-M36](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [CFO](../../archive/2026-12/programa/debates/debate-cfo.md), [Legal](../../archive/2026-12/programa/debates/debate-legal.md), [Crítico](../../archive/2026-12/programa/debates/debate-critic.md).
 
 ## 1. Escopo
 
@@ -17,7 +27,7 @@ Entra (planejado):
 - Receitas de locais e espaços comuns no paquete de rendición (anexo da seção 4).
 
 Não entra:
-- Subasta inversa e e-procurement (GAP-17; fora deste módulo, D-9; fonte: [debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20).
+- Subasta inversa e e-procurement (GAP-17; fora deste módulo, D-9; fonte: [debate CPO](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20).
 - Portal de proveedor e envio de propuesta por token (M43). `GET /v1/public/vendor-bids/:token` é stub de M43.
 - Contabilidade NIIF, conciliação e exógena (M13, M35; G-FISC).
 - Contratos de locação e cobrança de aluguel (M22, M16, M7, M8).
@@ -31,8 +41,8 @@ Premissa de tenant: `coproperty_id` é o limite de dados. A Parte C pertence ao 
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-ACCOUNTABILITY | Conflito: `doc cumplido` (l.72, snapshot 2026-12-08) vs `en progreso` (l.124, R32 borrador com dictamen pendente). Ver D-1 | GA de M32 (rendición, licitación, portal) | [critico-consolidado](../../programa/critico-consolidado.md); [acta de cierre](../../programa/acta-cierre-doc-g-accountability-ceo.md) |
-| G-LEGAL-ASM | `abierto` (regra D-O3 3; `en progreso` l.29 sem dossiê datado) | aprovação de cuentas em asamblea (M10); estado `pendiente_asamblea` | [critico-consolidado](../../programa/critico-consolidado.md); [integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md) |
+| G-ACCOUNTABILITY | Conflito: `doc cumplido` (l.72, snapshot 2026-12-08) vs `en progreso` (l.124, R32 borrador com dictamen pendente). Ver D-1 | GA de M32 (rendición, licitación, portal) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md); [acta de cierre](../../archive/2026-12/programa/acta-cierre-doc-g-accountability-ceo.md) |
+| G-LEGAL-ASM | `abierto` (regra D-O3 3; `en progreso` l.29 sem dossiê datado) | aprovação de cuentas em asamblea (M10); estado `pendiente_asamblea` | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md); [integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md) |
 | G-LEGAL-ESIGN | `abierto` (l.50) | publicação de rendición e adjudicação com firma M36 (GA) | [M36](M36-firma-aprobaciones.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | G-COMPLIANCE-AUDIT | `en progreso` (l.79) | log append-only de publicação e de abertura de sobre | [M34](M34-compliance.md) |
 | G-FISC | `abierto` (regra D-O3 3; `en progreso` l.31, l.134 sem dossiê datado) | paquete com estados NIIF de M13 | [M13](M13-fiscal-contabilidad.md) |
@@ -40,7 +50,7 @@ Premissa de tenant: `coproperty_id` é o limite de dados. A Parte C pertence ao 
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_code`, `jurisdiction_rule`, parâmetros de umbral | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
 | Dependências de dado | M13, M35, M36, M10, M8, M24 com estado `spec-only` ou `fixture` | paquete de rendición e checklist de publicação | seção 9 |
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 Papéis reais: `apps/api/src/auth/roles.ts:6-19`. `COUNCIL_SHELL_ROLES` em `apps/api/src/auth/roles.ts:25-30` (`presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`). `FISCAL_OVERSIGHT_ROLES` inclui `revisor_fiscal` e `accountant`.
 
@@ -65,6 +75,18 @@ Matriz planejada (C = criar; E = editar; V = ver; P = publicar após M36 `comple
 | `porteria`, `staff` | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso |
 
 Regras: publicação e adjudicação exigem M36 `completado` (seção 4). `admin_ph` não aprova nem assina a própria rendición. Residente nunca vê borrador, pendiente ou observada.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietário | saber onde a cota foi parar | portal de transparência no nível aprovado | — | rendición publicada | assembleia: aprovar contas | cota por coeficiente (D20) | PQRS/SAC e assembleia |
+| Admin_ph | prestar contas sem retrabalho | gerar paquetes T-A/T-C, abrir cotização/licitação | sobre cerrado, matriz ponderada, conflito de interesse declarado | tudo do conjunto | abrir processo | — | — |
+| Consejo | fiscalização e adjudicação justa | aprovar nível de transparência e adjudicação | parâmetros UM por acta, não constante de código | paquetes e propostas | adjudicação | — | apontar conflito de interesse |
+| Administradora | provar gestão (Parte C) | rendición T-C ao conjunto | só com `management_company_id` ativo; sem expor outra copropiedad | Parte C própria | — | assinatura (M60) | via SAC/contrato |
+| Proveedor licitante | processo justo | enviar propuesta (M43), ver resultado | sobre cerrado até abertura | próprio processo | propor | recebe fora da retenção de cota (D20) | impugnar adjudicação |
+| Contador/revisor fiscal | números reconciliados | leitura dos paquetes | contabilidade em M13/M35, não aqui | leitura | — | honorário fora do app (D20) | via consejo |
+| Plataforma (GestiaPH) | transparência rastreável | — | sem subasta inversa/e-procurement nesta spec | métricas de rendición | — | custo da operação | — |
 
 ## 4. Histórias e regras
 
@@ -99,18 +121,18 @@ Regras jurídicas (sem fonte validada; não são parecer):
 - `[PENDENTE-ASESOR]` Exigência de asamblea para aprovar cuentas e forma de registro, Ley 675 de 2001 (Q-1).
 - `[PENDENTE-ASESOR]` Valores de `UM_MENOR` e `UM_LICITACION` por tipo de copropiedad (Q-2).
 - `[PENDENTE-ASESOR]` Copy e disclaimer do portal (Q-5). Disclaimer obrigatório da matriz: «Información de gestión aprobada por el órgano de gobierno del conjunto. No sustituye acta ni dictamen legal o contable.»
-- `[PENDENTE-ASESOR]` Disclaimer de firma eletrônica (Ley 527), herdado de M36 ([debate CFO](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), rodada 3).
+- `[PENDENTE-ASESOR]` Disclaimer de firma eletrônica (Ley 527), herdado de M36 ([debate CFO](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), rodada 3).
 
 ### Anexo: receitas de locais e espaços comuns (R1 e R3)
 
-Fonte: [analise-receitas-condominio](../../programa/analise-receitas-condominio.md), itens R1 e R3. Este anexo não cria módulo: define o que M32 mostra na prestação de contas.
+Fonte: [analise-receitas-condominio](../../archive/2026-12/programa/analise-receitas-condominio.md), itens R1 e R3. Este anexo não cria módulo: define o que M32 mostra na prestação de contas.
 
 - R1 (aluguel de espaços comuns a residentes: salão, BBQ, piscina, quadra) pertence a M7 (reservas) e à cobrança de M8/M9. M32 só lê o agregado de receita por rubro. Tarifa e depósito seguem sem definição (M7 RN-12 e RN-13); estado `bloqueado` por M7 D-1, G-PAY e G-FISC.
 - R3 (locação de bens comuns a terceiros: locais, antenas, terraço, depósitos) é só menção hoje: M32 deve «anexar ingresos arriendo locales comunes» ([modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 40). O contrato é de M22/M16; GestiaPH não substitui o contrato ([mesma fonte](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 49).
 - RN-R1: receita de locação de terceiro entra no paquete (T-A-MEN e T-A-TRI, bloco «ingresos por locación de bienes comunes») só com `contract_id` de contrato vigente. Lançamento sem contrato vigente responde 422.
 - RN-R2: valor, reajuste e cobrança do aluguel ficam fora de M32 (ledger de M8 e M13). M32 não duplica o lançamento.
-- RN-R3: destino da receita (fundo ordinário, caixa geral ou rateio) e limites de multas e juros são D-10 e Q-6 a Q-8. Até D-10 aceita, o destino não aparece como regra fixa; é `jurisdiction_rule` com `source_ref` pendente.
-- RN-R4: comissão de marketplace e de mídia (D-11) não aparece na prestação de contas nem no portal até D-11 aceita. Quando aparecer, tem bloco próprio com origem (condomínio ou GestiaPH).
+- RN-R3: destino da receita extra (D24, 2026-12-13; fecha a parte de destino de D-10): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos; split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado); o paquete mostra esse destino por `destination_rule_key`. Limites de multas e juros seguem Q-7/Q-8 `[PENDENTE-ASESOR]`; multas/juros não são receita extra orçada.
+- RN-R4: comissão de marketplace e de mídia (D-11) não aparece na prestação de contas nem no portal até D-11 aceita. Quando aparecer, tem bloco próprio com origem (condomínio ou GestiaPH) e, por D22/D23 (2026-12-13), só como fatura declarada plataforma→fornecedor (B2B): nunca retenção oculta sobre pagamento/CxP do condomínio nem sobre serviço ao residente; rebate de fornecedor, se houver, é declarado no mesmo bloco, nunca retenção oculta.
 - Contrato de locação de bem comum (forma, registro, prazos): Q-9.
 - Fora deste anexo: R2 (vagas, sem módulo), R5 (rendimentos de fundos, D-R5), R6 e R7 (multas e juros, cobertos por D-10 e Q-7), R8 (fundos).
 
@@ -183,29 +205,29 @@ Estado real: nenhuma tabela de rendición, licitação, oferta ou avaliação (s
 | `contract_id` | uuid (M22/M16) | sim (obrigatório para `locacion_tercero`) | não | — |
 | `amount_minor` | bigint | não | não | — |
 | `currency_code` | char(3) | não | não | — |
-| `destination_rule_key` | text (`jurisdiction_rule`, D-10) | sim | não | — |
+| `destination_rule_key` | text (`jurisdiction_rule`, D-10) | sim | não | padrão FINV/`inversion` (D24, 2026-12-13); outro destino/split só com ata de assembleia (RN-R3) |
 | `period_id` | uuid fk `accountability_period` | sim | não | — |
 
 Consumidos, não criados aqui: `country_pack` e `jurisdiction_rule` ([multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3–4); `approval_thresholds` de M24 (D-6).
 
 ## 6. API
 
-Planejada. Nenhuma rota de M32 existe (seção 9). Prefixo: `/v1/coproperties/:coproperty_id/accountability/...` e `/v1/coproperties/:coproperty_id/procurement/...`. Papel = matriz da seção 3. Escritas que alteram estado financeiro ou de aprovação (publicar, adjudicar) exigem `Idempotency-Key`.
+Planejada. Nenhuma rota de M32 existe (seção 9). Prefixo: `/v1/coproperties/:coproperty_id/accountability/...`, `/v1/coproperties/:coproperty_id/procurement/...` e `/v1/coproperties/:coproperty_id/portal/...` (rotas `portal/*` da tabela; RF-125: toda rota desta seção sob `/v1`). Papel = matriz da seção 3. Escritas que alteram estado financeiro ou de aprovação (publicar, adjudicar) exigem `Idempotency-Key`.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/accountability/periods` | `admin_ph` | `kind`, `period_start`, `period_end`, `management_company_id?` | 201 `borrador` | 400 sem `coproperty_id`; 409 período sobreposto |
-| POST | `/accountability/periods/:id/versions` | `admin_ph`, `accountant` (blocos financeiros) | `template_code` | 201 versão | 422 template fora do `country_pack`; 409 período `aprobada` |
-| POST | `/accountability/periods/:id/submit` | `admin_ph` | — | 200 `pendiente_consejo` | 422 checklist incompleto (RN-3) |
-| POST | `/accountability/periods/:id/publish` | `admin_ph` | `Idempotency-Key` | 200 `aprobada` publicada | 409 `signature_not_completed` (M36); 422 checklist incompleto |
-| GET | `/accountability/periods/:id` | matriz §3 | — | 200 | 404 (inclui outro tenant, via RLS) |
-| PUT | `/portal/policy` | consejo (D-4) | `level`, `valid_from`, `decision_ref` | 201 nova versão | 403 fora do consejo; 422 nível inválido |
-| GET | `/portal/accountability` | `residente`, `copropietario` | — | 200 só `aprobada` no nível | 404 (nunca devolve borrador) |
-| POST | `/procurement/processes` | `admin_ph` | `amount_minor`, `category`, `fecha_cierre` | 201 `borrador` com `threshold_code` | 422 `formal_process_required` (RN-5) |
-| POST | `/procurement/processes/:id/publish` | `admin_ph` | `Idempotency-Key`, `weights` (soma 100) | 200 `publicada` | 422 pesos ≠ 100; 409 estado inválido |
-| GET | `/procurement/processes/:id/bids` | membro de comissão após `fecha_cierre` | — | 200 | 403 antes de `fecha_cierre` ou fora da comissão (CA2) |
-| POST | `/procurement/processes/:id/evaluations` | membro de comissão | `bid_id`, `criterion`, `score` ou `conflict_declared` | 201 | 422 `conflict_declared` com score (CA3); 409 duplicado |
-| POST | `/procurement/processes/:id/award` | consejo (M36 `BOARD_MAJORITY`, D-5) | `Idempotency-Key`, `bid_id` | 200 `adjudicada` | 409 `signature_not_completed`; 422 `bid_id` sem avaliação completa |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods` | `admin_ph` | `kind`, `period_start`, `period_end`, `management_company_id?` | 201 `borrador` | 400 sem `coproperty_id`; 409 período sobreposto |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/versions` | `admin_ph`, `accountant` (blocos financeiros) | `template_code` | 201 versão | 422 template fora do `country_pack`; 409 período `aprobada` |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/submit` | `admin_ph` | — | 200 `pendiente_consejo` | 422 checklist incompleto (RN-3) |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/publish` | `admin_ph` | `Idempotency-Key` | 200 `aprobada` publicada | 409 `signature_not_completed` (M36); 422 checklist incompleto |
+| GET | `/v1/coproperties/:coproperty_id/accountability/periods/:id` | matriz §3 | — | 200 | 404 (inclui outro tenant, via RLS) |
+| PUT | `/v1/coproperties/:coproperty_id/portal/policy` | consejo (D-4) | `level`, `valid_from`, `decision_ref` | 201 nova versão | 403 fora do consejo; 422 nível inválido |
+| GET | `/v1/coproperties/:coproperty_id/portal/accountability` | `residente`, `copropietario` | — | 200 só `aprobada` no nível | 404 (nunca devolve borrador) |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes` | `admin_ph` | `amount_minor`, `category`, `fecha_cierre` | 201 `borrador` com `threshold_code` | 422 `formal_process_required` (RN-5) |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes/:id/publish` | `admin_ph` | `Idempotency-Key`, `weights` (soma 100) | 200 `publicada` | 422 pesos ≠ 100; 409 estado inválido |
+| GET | `/v1/coproperties/:coproperty_id/procurement/processes/:id/bids` | membro de comissão após `fecha_cierre` | — | 200 | 403 antes de `fecha_cierre` ou fora da comissão (CA2) |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes/:id/evaluations` | membro de comissão | `bid_id`, `criterion`, `score` ou `conflict_declared` | 201 | 422 `conflict_declared` com score (CA3); 409 duplicado |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes/:id/award` | consejo (M36 `BOARD_MAJORITY`, D-5) | `Idempotency-Key`, `bid_id` | 200 `adjudicada` | 409 `signature_not_completed`; 422 `bid_id` sem avaliação completa |
 
 ## 7. Eventos
 
@@ -251,11 +273,9 @@ Desempenho: listas paginadas por cursor; hash do paquete calculado na publicaç�
 
 Verificado com grep e leitura em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
 
-- Fixtures (rotuladas, não produto):
-  - `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `RendicionPeriod` (l.19) e rendição `2025-Q3` com `prestacion_administradora_required: true` (l.33-38). `approvals` com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:116` (`appr-002`).
-  - `apps/api/src/modules/domain/dev-fixtures.ts`: `getRendicionOpenPeriod` (l.49) e `portalTransparenciaNivel` (l.73, retorna `"estandar"` só para a copropiedade de fixture).
+- Fixture antiga removida: `apps/api/src/modules/domain/dev-fixtures.ts` não existe mais; nenhum dado de fixture de rendición é servido. Seed de aprovações com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:111` (`seedApprovalFixtures`).
 - Rota real: `apps/api/src/app.ts:133-134` (`GET /v1/governance/rendicion-status`); handler em `apps/api/src/modules/governance/handlers.ts:54-73` (RBAC council, `admin_ph`, `revisor_fiscal`; resposta `{open_period, status, prestacion_administradora_required}`).
-- Widgets: `apps/api/src/modules/council/handlers.ts:28-50` (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`).
+- Widgets: `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` — os três (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`) retornam `null` até a persistência de rendición; a fixture `domain/dev-fixtures.ts` não existe mais e nenhum dado de fixture é servido.
 - Contratos: `packages/contracts/src/governance.ts:19-23` (`rendicionStatusSchema`); `packages/contracts/src/council.ts:9-11`.
 - Web: `apps/web/src/features/consejo/pages/ConsejoRendicionPage.tsx`; `apps/web/src/api/governance.ts` (`fetchApprovals`, `voteApproval`).
 - Stub de M43 (não é M32): `apps/api/src/modules/procurement/handlers.ts:1-21` (`GET /v1/public/vendor-bids/:token`, rota em `apps/api/src/app.ts:174`). O stub responde `coproperty_id` sem sessão e carrega `_note: "Stub E1"`.
@@ -288,7 +308,7 @@ Planejados (nenhum existe). Mapeados aos critérios de aceite originais (CA1–C
 
 ## 11. Debate e decisões
 
-Debate é simulação, não decisão do CEO. Papéis sem fonte específica para M32 marcam [INFERÊNCIA]. Fontes principais: [debate CPO M32-M34](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), [debate CFO M35-M36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [crítico M32-M34](../../programa/critico-revisao-m32-m34.md), [debate Legal](../../programa/debates/debate-legal.md).
+Debate é simulação, não decisão do CEO. Papéis sem fonte específica para M32 marcam [INFERÊNCIA]. Fontes principais: [debate CPO M32-M34](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), [debate CFO M35-M36](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [crítico M32-M34](../../archive/2026-12/programa/critico-revisao-m32-m34.md), [debate Legal](../../archive/2026-12/programa/debates/debate-legal.md).
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
@@ -310,15 +330,15 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte específica para 
 
 Decisões (D-n):
 - D-1: Estado de G-ACCOUNTABILITY. `doc cumplido` (critico-consolidado.md:72, acta de 2026-12-08) × `en progreso` (critico-consolidado.md:124, R32 borrador com dictamen pendente). Estado: `pendente CEO`. Não escolher em silêncio.
-- D-2: Escopo do bloqueio de GA. A acta exige dictamen Legal para umbrales e copy do portal (acta §3); a matriz diz que o dictamen «no bloquea doc ni E4 diseño» ([matriz](../../product/matriz-portal-transparencia-m32.md), linha 60); o Crítico diz «GA NO-GO até R32–R35» ([debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 72). Estado: `pendente CEO` + Legal.
+- D-2: Escopo do bloqueio de GA. A acta exige dictamen Legal para umbrales e copy do portal (acta §3); a matriz diz que o dictamen «no bloquea doc ni E4 diseño» ([matriz](../../product/matriz-portal-transparencia-m32.md), linha 60); o Crítico diz «GA NO-GO até R32–R35» ([debate CPO](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 72). Estado: `pendente CEO` + Legal.
 - D-3: Valores de `UM_MENOR` (3.000.000 COP) e `UM_LICITACION` (15.000.000 COP). São default CEO sem dictamen ([plantillas](../../product/plantillas-rendicion-m32.md), linhas 34–42). Estado: `pendente asesor` + CFO.
 - D-4: Instância que aprova a rendición: consejo, asamblea ou ambos. Os estados `pendiente_consejo` e `pendiente_asamblea` coexistem; o copy da matriz diz «aprobada en asamblea»; o original dizia «consejo aprueba Parte A e C». Estado: `pendente CEO` + asesor (G-LEGAL-ASM).
 - D-5: Mecanismo de aprovação da rendición. A integração mapeia rendición a `DUAL` (admin + presidente) e a sequência do mesmo documento usa `BOARD_MAJORITY` ([integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md)). Estado: `pendente CEO` + CTO.
-- D-6: Dono dos umbrales. `approval_thresholds` é de M24 (OC, [M24](M24-proveedores.md) RN-1 e tabela `approval_thresholds`) e `UM_*` seriam de M32 (processo). Uma tabela ou duas? Estado: `pendente CEO` + CTO.
+- D-6: Dono dos umbrales: **uma tabela só** — `approval_thresholds` do M24 ([M24](M24-proveedores.md) RN-1, §5 desta spec), com `level1` = `UM_MENOR` e `level2` = `UM_LICITACION`; o processo M32 grava `threshold_version_id` vigente e `threshold_code` derivado, sem tabela paralela nem valores próprios. A calibração dos valores segue pendente (D-3 deste módulo + D-4 do M24; CEO + asesor/CFO). Estado: `aceita` (reconciliação RF-121, 2026-12-14: dono único M24).
 - D-7: Papel de membro de comissão de licitação. Não existe em `roles.ts`. Estado: `pendente CEO` + CTO.
 - D-8: Subdomínios `accountability` e `procurement` no mesmo módulo M32. Estado: `aceita` (debate CPO, linha 20; acta de cierre, Parte C).
 - D-9: Subasta inversa e e-procurement (GAP-17) fora de M32; fase P2+ conforme debate CPO. Estado: `aceita` (debate CPO, linha 20).
-- D-10: Destino da receita de locação de bem comum e de multas: fundo ordinário, caixa geral ou rateio; limites legais (D-R2). Estado: `pendente asesor` (Ley 675) + CFO.
+- D-10: Destino da receita de locação de bem comum e de multas; limites legais (D-R2). Estado: destino `decidido` (D24, Julio, 2026-12-13): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado de imprevistos, split só com ata, sem redução direta da cuota (RN-R3); limites de multas/juros seguem `pendente asesor` (Q-7/Q-8).
 - D-11: Comissão de marketplace e de mídia: parte do condomínio ou só GestiaPH; como aparece na prestação de contas (D-R3). Estado: `pendente CEO` + CFO + CCO.
 - D-12: Nome de adjudicatário pessoa natural no portal `ampliado`. Estado: `pendente asesor` + DP (Ley 1581, Q-10).
 - D-13: vagas de garagem (R2) e rendimentos de fundos (R5 e R8) sem módulo no sistema. Dono: CEO + CFO. Estado: `pendente CEO`.
@@ -342,7 +362,7 @@ Conflitos de fonte (sem escolha silenciosa): D-1, D-2, D-4, D-5 e D-6.
 | Q-3 | Obra estructural: quando exige asamblea, conforme reglamento (plantillas, linha 40). | Asesor legal CO | antes de GA |
 | Q-4 | Prazo de retenção de rendición, licitación e avaliações. | Asesor legal CO | antes de E4 |
 | Q-5 | Copy e disclaimer do portal: o dictamen é «válido para piloto» ou vinculante? ([matriz](../../product/matriz-portal-transparencia-m32.md), linhas 60–62). | Legal externo | antes do piloto |
-| Q-6 | Fundo ordinário e cota: receitas de bens e zonas comuns entram no fundo e podem reduzir a cota? (análise, pergunta 1). | Asesor legal CO | antes de D-10 |
+| Q-6 | Fundo ordinário e cota: receitas de bens e zonas comuns entram no fundo e podem reduzir a cota? (análise, pergunta 1). — respondida no desenho por D24 (2026-12-13): padrão 100% FINV, sem redução direta da cuota (só via presupuesto aprovado), split só com ata. | Asesor legal CO p/ validade Ley 675 | D-10 (destino) decidida D24 |
 | Q-7 | Limites de juros de mora e multas por reglamento, e forma de cálculo (análise, pergunta 2). | Asesor legal CO | antes de D-10 |
 | Q-8 | Aplicação de excedentes e rendimentos de fundos de reserva (análise, pergunta 3). | Asesor legal CO + CFO | antes de D-10 |
 | Q-9 | Contrato de locação de bem comum: forma, registro e prazos (análise, pergunta 4). | Asesor legal CO | antes de R3 |
@@ -355,7 +375,7 @@ Conflitos de fonte (sem escolha silenciosa): D-1, D-2, D-4, D-5 e D-6.
 - R-2: Publicação de rendición sem M36 completo ou com campos de borrador. Mitigação: RN-2 no servidor; T-1 e T-8.
 - R-3: Dependências M13, M35, M36, M10, M8 e M24 não implementadas; a rendición não tem dado real para compor o paquete. Mitigação: M32-1 entrega modelo e versão; M32-2 espera M13 e G-FISC.
 - R-4: Umbrales e copy sem dictamen. Mitigação: D-2, D-3 e Q-2; nenhum claim de conformidade (C-3).
-- R-5: Fixture de cotización (`getVendorBidByToken` en `domain/dev-fixtures.ts`, activa solo con `DEV_FIXTURES_ENABLED`) contiene `copropertyId`. El handler público `handlePublicVendorBid` (`procurement/handlers.ts`) hoy responde 404, 410 o 501 y no devuelve datos de la cotización; el riesgo es que lo haga sin revisar la fixture. Mitigación: sustituir fixture (T-14); M43 remove `coproperty_id` de la respuesta pública.
+- R-5: La fixture de cotización (`getVendorBidByToken` en `domain/dev-fixtures.ts`) ya no existe: el archivo fue removido y `DEV_FIXTURES_ENABLED` no aparece en el código. El handler público actual `handlePublicVendorBidLookup` (`procurement/handlers.ts:231`) usa repositorio inyectado y responde 404 (`bid_not_found`) para token desconocido, expirado o usado y 410 (`bid_closed`) con ventana cerrada, sin devolver `coproperty_id` en la respuesta (M43 ya lo removió). El riesgo residual es que una futura exposición al vendor vuelva a incluir datos internos sin revisar el contrato público. Mitigación: T-14 (sustituir tests que pinan fixture).
 
 ## 14. Fora de escopo
 

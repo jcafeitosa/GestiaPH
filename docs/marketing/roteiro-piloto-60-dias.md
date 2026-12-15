@@ -7,11 +7,11 @@ updated: 2026-12-10
 
 # Roteiro do piloto de 60 dias para administradoras
 
-Documento interno. Não é material público. O texto voltado ao cliente está em es-CO e segue o gate [G-LEGAL-MKT](../programa/acta-engagement-asesor-legal-co.md): nenhum material público sai antes da revisão legal.
+Documento interno. Não é material público. O texto voltado ao cliente está em es-CO e segue o gate [G-LEGAL-MKT](../archive/2026-12/programa/acta-engagement-asesor-legal-co.md): nenhum material público sai antes da revisão legal.
 
 Fontes usadas nesta proposta:
 - `apps/api/src/app.ts` (rotas com handler na main, verificadas em 2026-12-10).
-- [matriz-spec-codigo-2026-12-10.md](../programa/matriz-spec-codigo-2026-12-10.md) (leitura estática feita por agentes, **não revisada por pessoa**; conferir a linha antes de citar).
+- [matriz-spec-codigo-2026-12-10.md](../archive/2026-12/programa/matriz-spec-codigo-2026-12-10.md) (leitura estática feita por agentes, **não revisada por pessoa**; conferir a linha antes de citar).
 - `apps/marketing/src/pages/index.astro` e `apps/marketing/src/components/landing/Piloto.astro` (copy da landing).
 - [copy-marketing-interino-es-co.md](../product/copy-marketing-interino-es-co.md) (copy permitido e lista PROIBIDO P1 a P6).
 - [estrategia-marketing-2026-12.md](estrategia-marketing-2026-12.md) (trilha A, semanas de execução).
@@ -26,7 +26,7 @@ Estas decisões do CEO valem para este roteiro e não se renegociam aqui:
 4. **Nenhum preço publicado.** Preço só se discute em reunião. Nenhuma página, one-pager, anúncio ou FAQ mostra cifra.
 5. **Só prometer o que existe na main.** Todo o resto aparece como «en desarrollo».
 
-Observação de rastreio: estas decisões aparecem na brief de marketing e na landing (`Piloto.astro`: «60 días sin costo», «Se define en reunión»). Não encontrei um item numerado com essas cinco decisões em [decisoes-ceo-2026-12-10.md](../programa/decisoes-ceo-2026-12-10.md). Pede-se ao CEO confirmar a referência (ver «Decisões pendentes»).
+Observação de rastreio: estas decisões aparecem na brief de marketing e na landing (`Piloto.astro`: «60 días sin costo», «Se define en reunión»). Não encontrei um item numerado com essas cinco decisões em [decisoes-ceo-2026-12-10.md](../archive/2026-12/programa/decisoes-ceo-2026-12-10.md). Pede-se ao CEO confirmar a referência (ver «Decisões pendentes»).
 
 ---
 

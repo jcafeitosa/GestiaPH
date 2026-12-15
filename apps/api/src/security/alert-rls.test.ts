@@ -6,7 +6,7 @@ import { user } from "../db/auth-schema.ts";
 import { securityAlerts } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../tenant/dev-store.ts";
 import { enterTenantContext, enterUserContext, type DbTx } from "../tenant/rls.ts";
-import { ownerInsertManagementCompanies, ownerInsertCoproperties } from "../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertManagementCompanies, ownerInsertCoproperties } from "../tenant/owner-write.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const scopeA = { userId: DEV_USER_ALPHA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID };
@@ -41,6 +41,8 @@ describe.skipIf(!DB_TESTS)("security alerts: tenant isolation", () => {
         { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "A", countryCode: "CO" },
         { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "B", countryCode: "CO" },
       ]);
+    // RF-166: security_alert.raised_by_user_id now FKs to memberships.
+    await ensureDevMemberships();
   });
 
   test("tenant A sees its own alert", async () => {

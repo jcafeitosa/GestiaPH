@@ -4,6 +4,8 @@
 // (spec M36 §4, §12: Q-1 a Q-5; decisões D-2, D-4, D-5, D-6).
 // Códigos de erro seguem a spec M36 §6 quando ela os define; os demais estão marcados no próprio código.
 
+import { assertSubjectRef } from "./consumption.ts";
+
 export class DomainError extends Error {
   constructor(
     readonly code: string,
@@ -621,9 +623,19 @@ export function assertM36Completed(completed: boolean): void {
   }
 }
 
-/** ApprovalRequest de exceção de agente exige dono (422 owner_required, spec §6; RN-8). */
-export function assertApprovalRequestOwner(ownerPersonId: string | null | undefined): void {
+/**
+ * Criação de ApprovalRequest: exige dono (422 owner_required, spec §6; RN-8) e sujeito
+ * (subject_type + subject_id, via assertSubjectRef; 422 invalid_subject). Aprovação é consumida
+ * uma única vez pelo ato que autoriza (consumption.ts).
+ */
+export function assertApprovalRequestOwner(input: {
+  ownerPersonId: string | null | undefined;
+  subjectType: string;
+  subjectId: string;
+}): void {
+  const { ownerPersonId } = input;
   if (ownerPersonId === null || ownerPersonId === undefined || ownerPersonId.trim() === "") {
     throw new DomainError("owner_required", "Solicitação de aprovação exige dono");
   }
+  assertSubjectRef({ subjectType: input.subjectType, subjectId: input.subjectId });
 }

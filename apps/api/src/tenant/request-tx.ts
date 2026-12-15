@@ -1,20 +1,20 @@
+import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { errorResponse } from "./errors.ts";
-import { resolveSessionCaller, selectMembership } from "./guard.ts";
-import { enterTenantContext, enterUserContext, type DbTx } from "./rls.ts";
+import { resolveSessionCaller } from "./guard.ts";
+import { enterDerivedTenantScope, isTenantScopeDenied, RLS_APP_ROLE, type DbTx } from "./rls.ts";
 import type { CopropertyRole, TenantContext } from "./types.ts";
 
 /**
  * One database transaction per tenant request (production path).
  *
- * Inside the transaction: switch to the RLS role, resolve the caller's membership under
- * RLS, then set the tenant variables with set_config(..., true) (SET LOCAL semantics).
- * `handler` runs on the same `tx`: commit when it resolves, rollback and rethrow when it
- * throws. Transaction-local settings end at commit or rollback, so a pooled connection
- * never carries one request's tenant into the next.
+ * Inside the transaction: derive the caller's identity in the database from the opaque session token
+ * (app_enter_tenant_scope, ADR-036 B' slice, migration 0137), switch to the RLS role, then run `handler` on the same
+ * `tx`: commit when it resolves, rollback and rethrow when it throws. Transaction-local settings end at commit or
+ * rollback, so a pooled connection never carries one request's tenant into the next.
  *
- * Session and header failures return 401/400 before any transaction opens. An unknown
- * membership returns 403 from inside the transaction (no writes, commits empty).
+ * Session and header failures return 401/400 before any transaction opens. A token or membership refusal returns 403
+ * after the transaction rolls back (the function raises, so nothing it set survives).
  */
 export async function withTenantRequest<T>(
   request: Request,
@@ -23,22 +23,21 @@ export async function withTenantRequest<T>(
   const caller = await resolveSessionCaller(request);
   if (caller instanceof Response) return caller;
 
-  return db.transaction(async (tx) => {
-    await enterUserContext(tx, caller.userId);
-    const rows = await selectMembership(tx, caller.userId, caller.copropertyId);
-    const m = rows[0];
-    if (!m) return errorResponse("forbiddenCoproperty");
-
-    await enterTenantContext(tx, {
-      userId: caller.userId,
-      copropertyId: m.copropertyId,
-      managementCompanyId: m.managementCompanyId,
+  try {
+    return await db.transaction(async (tx) => {
+      // The app role is the only caller: the API login reaches data only through it (app-login-role test).
+      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+      const scope = await enterDerivedTenantScope(tx, caller.sessionToken, caller.copropertyId);
+      return handler(tx, {
+        userId: scope.userId,
+        copropertyId: scope.copropertyId,
+        managementCompanyId: scope.managementCompanyId,
+        roles: scope.roles as CopropertyRole[],
+        principalKind: "human",
+      });
     });
-    return handler(tx, {
-      userId: caller.userId,
-      copropertyId: m.copropertyId,
-      managementCompanyId: m.managementCompanyId,
-      roles: m.roles as CopropertyRole[],
-    });
-  });
+  } catch (err) {
+    if (isTenantScopeDenied(err)) return errorResponse("forbiddenCoproperty");
+    throw err;
+  }
 }

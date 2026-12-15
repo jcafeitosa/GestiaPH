@@ -150,3 +150,47 @@ describe("RedMetrics (PLAT-22)", () => {
     ]);
   });
 });
+
+describe("M43 B3: vendor-portal paths and tokens never reach the logs", () => {
+  test("the public API path keeps its prefix and loses everything after it", () => {
+    const out = redactText("GET /v1/public/vendor-bids/demo-token-xyz failed");
+    expect(out).not.toContain("demo-token-xyz");
+    expect(out).toContain("/v1/public/vendor-bids/");
+  });
+
+  test("the web invitation link masks the fragment that carries the token", () => {
+    const out = redactText("opened https://app.example.test/proveedor/invitacion#tok-abc_123 today");
+    expect(out).not.toContain("tok-abc_123");
+    expect(out).toContain("/proveedor/invitacion#");
+  });
+
+  test("the X-Vendor-Token header is masked as a sensitive key", () => {
+    const out = redactForLog({ headers: { "x-vendor-token": "tok-abc_123" } }) as { headers: Record<string, unknown> };
+    expect(JSON.stringify(out)).not.toContain("tok-abc_123");
+  });
+});
+
+describe("M43 sealed bid keys never reach the logs (CISO P2)", () => {
+  test("every spelling of the amount, currency and reference is masked, whatever the value", () => {
+    const payload = {
+      amount_minor: 912_345_678_901,
+      amountMinor: 912_345_678_901,
+      currency: "COP",
+      document_ref: "CANARY-DOC-REDACT",
+      documentRef: "CANARY-DOC-REDACT",
+      "document-ref": "CANARY-DOC-REDACT",
+      sealedPayloadEnc: "v1:aa:bb:cc",
+      sealed_payload_enc: "v1:aa:bb:cc",
+    };
+    const out = redactForLog(payload) as Record<string, unknown>;
+    for (const key of Object.keys(payload)) expect({ key, value: out[key] }).toEqual({ key, value: "[REDACTED]" });
+    expect(JSON.stringify(out)).not.toContain("CANARY-DOC-REDACT");
+    expect(JSON.stringify(out)).not.toContain("COP");
+  });
+
+  test("the masking reaches nested objects and arrays (a request body or an error's details)", () => {
+    const out = JSON.stringify(redactForLog({ details: [{ document_ref: "CANARY-DOC-NESTED", currency: "COP" }] }));
+    expect(out).not.toContain("CANARY-DOC-NESTED");
+    expect(out).not.toContain("COP");
+  });
+});

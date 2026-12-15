@@ -2,7 +2,7 @@
 
 ## Posicionamento GestiaPH vs soma dos competidores
 
-**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”.
+**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”. Preços e datas de concorrentes: fonte única [competencia-precios-publicos.md](competencia-precios-publicos.md) (captura 2026-12-08; reverificar).
 
 Releitura do mercado PH Colombia (e referência LATAM) para responder:
 
@@ -227,8 +227,8 @@ Estes **não** estão fechados em um único concorrente “todo-en-uno” **[O]*
 | --- | --- | --- |
 | **D1** | **Libro + DIAN + NIIF + paquete asamblea en un clic** | Erp sem app wow; wow sem fiscal nativo |
 | **D2** | **Wompi → cartera → comprobante contable → coherencia factura DIAN** | Recaudo descolado da contabilidade nos outros |
-| **D3** | **5 OEM acceso** (ZKTeco, Hikvision, Dahua, HID, Suprema) + timeline único | Um OEM ou só citofonía |
-| **D4** | **MQTT / IoT** nativo (eventos + automatización) | Hueco em landings |
+| **D3** | **5 OEM acceso** (ZKTeco, Hikvision, Dahua, HID, Suprema) + timeline único **[O — Estado hoy: sin código de integración OEM; MQTT `not_configured`, no citar en demo]** | Um OEM ou só citofonía |
+| **D4** | **MQTT / IoT** nativo (eventos + automatización) **[O — Estado hoy: sin publicación a broker; solo registro de evento]** | Hueco em landings |
 | **D5** | **App Staff 360°** ligada a minuta, MQTT, evaluación | Fragmentado |
 | **D6** | **Administradora-first**: consolidado operación + NIIF multi-conjunto | Parcial em HogarPH/Properix |
 | **D7** | **IA com RAG tenant + auditoría** (no sustituir acta sin humano) | IA “black box” en ventas |
@@ -298,10 +298,10 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 ## 5. Mensagem de mercado (es-CO)
 
 **Propuesta união:**  
-*Todo lo que esperas de PH Fácil, Vecindapp, Edifia y SIPHO — en una sola plataforma para tu empresa administradora.*
+*Todo lo que se espera de PH Fácil, Vecindapp, Edifia y SIPHO — en una sola plataforma para su empresa administradora.*
 
 **Propuesta moat:**  
-*Además: contabilidad y facturación DIAN integradas, estados NIIF y paquete de asamblea en un clic, pagos con Apple Pay y Google Pay, y control de acceso con los principales fabricantes — conectados por IoT.*
+*Además: contabilidad y facturación DIAN integradas, estados NIIF y paquete de asamblea en un clic, pagos con Apple Pay y Google Pay, y control de acceso con los principales fabricantes — conectados por IoT.* (visión de largo plazo: no prometer hasta cerrar G-FISC y G-LEGAL-MKT; ver las exclusiones de la Capa A en §4.1).
 
 ---
 
@@ -316,7 +316,7 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 - [Empresa administradora](modulo-empresa-administradora.md)
 - [Personal colaboradores](modulo-personal-colaboradores.md)
 - [Ecosistema marketplace](modulo-ecossistema-marketplace.md)
-- [Debate CCO](../programa/debates/debate-cco.md)
+- [Debate CCO](../archive/2026-12/programa/debates/debate-cco.md)
 
 - [Competencia PH Colombia](competencia-ph-colombia.md)
 - [Inventario y oportunidades](inventario-concorrentes-y-oportunidades.md)
@@ -329,10 +329,10 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 
 ### 4.1 Capas comerciais A / B / C
 
-Sincronizado con [gtm-es-co.md](../programa/gtm-es-co.md) y debate CCO (2026-12-08).
+Sincronizado con [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) y debate CCO (2026-12-08).
 | Capa | Promesa comercial | Marketplace |
 
-Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detalle módulos: [catalogo-modulos.md](../programa/catalogo-modulos.md).
+Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detalle módulos: [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md).
 
 | Capa | Qué se promete | Módulos (M1–M14) | Onda ref. | Gates mínimos |
 | --- | --- | --- | --- | --- |
@@ -351,7 +351,7 @@ Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detall
 
 **GestiaPH** é a camada de **gestão operacional com evidência** e **multi-copropiedad nativa**, com **IoT aberto (MQTT)**, em **español de Colombia**, para quem já tem (ou não precisa ainda) do ERP contábil forte.
 
-Tagline: *Gestión inteligente para tu copropiedad.* ([marca-gestiaph.md](marca-gestiaph.md))
+Tagline: *Gestión inteligente para su copropiedad.* ([marca-gestiaph.md](marca-gestiaph.md))
 
 
 ## O que o mercado “soma” hoje (expectativa do comprador)
@@ -439,8 +439,8 @@ Jobs **adiados** comercialmente: asambleas legales completas, contabilidade NIIF
 ## Documentos relacionados
 
 - [analise-concorrentes-completa.md](analise-concorrentes-completa.md)
-- [gtm-es-co.md](../programa/gtm-es-co.md)
-- [debate-cmo.md](../programa/debates/debate-cmo.md)
+- [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md)
+- [debate-cmo.md](../archive/2026-12/programa/debates/debate-cmo.md)
 
 ---
 

@@ -9,6 +9,7 @@ import { DuplicateRecordError } from "../directorio/service.ts";
 import {
   applySpaceTemplate,
   createSpaceNode,
+  getConfigurationValidation,
   listSpaceNodes,
   SpaceNodeParentNotFoundError,
   SpaceNodeRuleError,
@@ -69,6 +70,14 @@ export async function handleListSpaceNodes(request: Request): Promise<Response> 
   return Response.json({ nodes });
 }
 
+/** GET /v1/space-nodes/validation: server-side checks of the directorio configuration (read: same roles as the tree). */
+export async function handleGetConfigurationValidation(request: Request): Promise<Response> {
+  const ctxOrErr = await readContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const validation = await getConfigurationValidation(ctxOrErr);
+  return Response.json({ validation });
+}
+
 export async function handleCreateSpaceNode(request: Request): Promise<Response> {
   const ctxOrErr = await adminContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
@@ -119,16 +128,16 @@ export async function handleApplySpaceTemplate(request: Request): Promise<Respon
 
 function spaceNodeErrorResponse(err: unknown): Response {
   if (err instanceof SpaceNodeParentNotFoundError) {
-    return Response.json({ error: "space_node_parent_not_found" }, { status: 404 });
+    return Response.json({ error: "space_node_parent_not_found", message: "El nodo padre no existe en esta copropiedad." }, { status: 404 });
   }
   if (err instanceof SpaceNodeRuleError) {
-    return Response.json({ error: "space_node_rule_violation", reason: err.reason }, { status: 422 });
+    return Response.json({ error: "space_node_rule_violation", message: "La estructura espacial no cumple las reglas.", reason: err.reason }, { status: 422 });
   }
   if (err instanceof SpaceNodeTemplateError) {
-    return Response.json({ error: "space_node_template_conflict", reason: err.message }, { status: 409 });
+    return Response.json({ error: "space_node_template_conflict", message: "Ya existe una estructura espacial en conflicto.", reason: err.message }, { status: 409 });
   }
   if (err instanceof DuplicateRecordError) {
-    return Response.json({ error: "space_node_duplicate", constraint: err.constraint }, { status: 409 });
+    return Response.json({ error: "space_node_duplicate", message: "Ya existe un nodo en conflicto.", constraint: err.constraint }, { status: 409 });
   }
   throw err;
 }

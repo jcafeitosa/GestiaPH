@@ -1,0 +1,13 @@
+# Gitleaks config — ready for CI; the security.yml job is pending workflow
+# write permission (the current GitHub App cannot write .github/workflows/).
+# Local run: gitleaks detect --config .gitleaks.toml --redact
+title = "GestiaPH"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Env templates carry names and empty/example values only"
+paths = [
+  '''(^|/)\.env\.example$''',
+]
