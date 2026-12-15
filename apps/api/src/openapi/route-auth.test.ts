@@ -5,6 +5,7 @@ import { OPENBOT_TOOL_IDS } from "../integrations/openbot/tools.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
+  DEV_USER_BETA,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_ETA,
@@ -216,6 +217,19 @@ describe("route auth: wrong role in coproperty A -> 403 forbidden_role", () => {
     const user = disjointUser(roles);
     const gap = gapFor(key, "403_role");
     if (user === null) {
+      if (key === "GET /v1/billing/my-account") {
+        // Every tenant role is allowed on this route, so no coproperty-A member can be role-disjoint.
+        // Assert the membership denial instead: DEV_USER_BETA is only a member of coproperty B, and
+        // requireTenantContext (the handler's only auth step) answers 403 forbidden_coproperty before any DB work.
+        test(`${key} denies non-member of coproperty A (member only of coproperty B) -> 403 forbidden_coproperty`, async () => {
+          const response = await app.handle(
+            buildRequest(key, { "x-dev-user-id": DEV_USER_BETA, "x-coproperty-id": DEV_COPROPERTY_A }),
+          );
+          expect(response.status).toBe(403);
+          expect((await expectErrorBody(response)).error).toBe("forbidden_coproperty");
+        });
+        continue;
+      }
       // No dev user of coproperty A is outside these roles: nothing to assert for this route.
       test.skip(`${key} role denial: no disjoint dev user in coproperty A for roles [${roles.join(", ")}]`, () => {});
       continue;
