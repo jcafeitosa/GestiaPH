@@ -183,13 +183,14 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0103
       "analytics_fact_daily_2027_12",
       "analytics_metric_latest",
       "analytics_coverage",
-      "analytics_projector_dlq",
     ];
     for (const table of metricTables) {
       await db.execute(sql`delete from ${sql.identifier(table)} where metric_key = ${metric}`);
     }
     // analytics_applied_event uses coproperty_id, projector, event_id (no metric_key)
     await db.execute(sql`delete from analytics_applied_event where coproperty_id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`);
+    // analytics_projector_dlq uses coproperty_id, projector, event_id (no metric_key)
+    await db.execute(sql`delete from analytics_projector_dlq where coproperty_id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`);
     // Cleanup coproperties and management companies via ownerTx (FORCE RLS).
     for (const co of [coA, coB, coSuspended, coEnded, coC]) {
       await ownerTx(co, (tx) => tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`));
