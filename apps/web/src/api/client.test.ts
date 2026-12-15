@@ -267,6 +267,7 @@ describe("dev auth headers by build mode (#458)", () => {
     } finally {
       localStorage.removeItem("gestiaph_dev_user_id");
     }
+    expect(sentHeaders).toMatchObject({ Accept: "application/json" });
     expect(sentHeaders).not.toHaveProperty("X-Dev-User-Id");
   });
 });
