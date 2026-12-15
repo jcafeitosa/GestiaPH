@@ -5662,7 +5662,7 @@ export const userPreferences = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    check("user_preferences_idioma_check", sql`${t.idioma} in ('es-CO', 'pt-BR')`),
+    check("user_preferences_idioma_check", sql`${t.idioma} in ('es-CO')`),
     check("user_preferences_atajo_check", sql`${t.atajoEnvio} in ('enter', 'ctrl-enter')`),
     pgPolicy("user_preferences_self", {
       as: "permissive",
