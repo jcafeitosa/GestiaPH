@@ -212,7 +212,8 @@ record_usage() {
 # para sempre. `timeout` no Linux/nuvem, `gtimeout` no Mac (coreutils). Sem nenhum dos
 # dois (macOS sem GNU coreutils não tem `timeout`), o teto é imposto por um wrapper
 # python3 — já exigido pelo roteador — que mata o grupo do comando ao vencer o prazo
-# (SIGTERM, SIGKILL após 5 s), com a mesma semântica do GNU timeout. O stdin do comando
+# (SIGTERM, SIGKILL após 5 s) e encaminha ao grupo sinais recebidos (SIGTERM/SIGINT/
+# SIGHUP), com a mesma semântica do GNU timeout. O stdin do comando
 # é herdado intacto (o wrapper não lê stdin), então o heredoc do `python3 -` do NIM e os
 # redirecionamentos de prompt das lanes funcionam igual com ou sem o binário externo.
 with_lane_timeout() {
@@ -224,22 +225,45 @@ with_lane_timeout() {
     return $?
   fi
   python3 -c '
-import os, signal, subprocess, sys
+import os, signal, subprocess, sys, time
 secs = float(sys.argv[1])
 try:
     p = subprocess.Popen(sys.argv[2:], start_new_session=True)
 except OSError:
     sys.exit(127)
-try:
-    sys.exit(p.wait(timeout=secs))
-except subprocess.TimeoutExpired:
-    pass
+# Como o GNU timeout: sinal recebido pelo wrapper é encaminhado ao grupo da lane.
+# Sem isto, SIGTERM/SIGINT ao grupo do roteador mataria só o wrapper e a lane
+# (sessão própria) seguiria órfã até o fim, consumindo cota fora do roteador.
+signaled = 0
+def _forward(sig, frame):
+    global signaled
+    signaled = sig
+    try:
+        os.killpg(p.pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+for _sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    try:
+        signal.signal(_sig, _forward)
+    except (OSError, ValueError):
+        pass
+deadline = time.monotonic() + secs
+while True:
+    rc = p.poll()
+    if rc is not None:
+        if signaled:
+            sys.exit(128 + signaled)
+        sys.exit(rc if rc >= 0 else 128 - rc)
+    if time.monotonic() >= deadline:
+        break
+    time.sleep(0.02)
 try:
     os.killpg(p.pid, signal.SIGTERM)
 except (ProcessLookupError, PermissionError):
     pass
 try:
     p.wait(timeout=5)
+    sys.exit(128 + signaled if signaled else 124)
 except subprocess.TimeoutExpired:
     try:
         os.killpg(p.pid, signal.SIGKILL)
@@ -247,7 +271,6 @@ except subprocess.TimeoutExpired:
         pass
     p.wait()
     sys.exit(137)
-sys.exit(124)
 ' "$secs" "$@"
 }
 
