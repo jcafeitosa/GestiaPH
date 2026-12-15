@@ -116,4 +116,4 @@ por erro.
 
 ## Agentes
 
-[AGENTS.md](AGENTS.md) — OpenKnowledge, Graphify, stacks latest, mercado Colombia.
+[AGENTS.md](AGENTS.md) — OpenKnowledge, Graphify, stacks latest, mercado Colombia.# CI trigger
