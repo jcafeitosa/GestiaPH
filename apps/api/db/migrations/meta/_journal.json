@@ -799,6 +799,13 @@
       "when": 1798008710000,
       "tag": "0146_rf179_edge_cert_scope_media_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1798008810000,
+      "tag": "0147_rf129_ledger_append_only",
+      "breakpoints": true
     }
   ]
 }
