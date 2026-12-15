@@ -44,9 +44,6 @@ const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> =
   "POST /v1/memberships/invitations": { checks: ["401", "403_role"], reason: "returns 501 dev_auth_unsupported under dev auth; covered by tenant/invitations tests on the Better Auth path" },
   "POST /v1/memberships/invitations/batch-by-unit": { checks: ["403_role"], reason: "returns 501 dev_auth_unsupported under dev auth after the tenant guard, before the role check; the role check is covered by tenant/invitations-batch-db on the Better Auth path" },
   "POST /v1/memberships/invitations/accept": { checks: ["401"], reason: "returns 501 dev_auth_unsupported under dev auth; needs the Better Auth path" },
-  "POST /v1/calls/token": { checks: ["403_role"], reason: "validates the room kind (422) before the per-kind role grant; role rule lives in livekit/rooms.ts" },
-  "POST /v1/calls/recording/consent": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
-  "POST /v1/calls/recording/start": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
   // Documents: the handler loads the asset (404 for an unknown id) or parses the multipart body (422 for a JSON body)
   // before its capability check. This suite probes a random id with a JSON body, so the 403 is not reachable here.
   "POST /v1/documents/assets": { checks: ["403_role"], reason: "parses the multipart body (422) before the category role check; suite sends JSON" },
@@ -75,7 +72,7 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/calls/token": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/calls/walkie/channels": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/calls/recording/consent": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
-  "POST /v1/calls/recording/start": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/calls/recording/start": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "POST /v1/security/alerts": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "GET /v1/pqrs": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/pqrs": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
