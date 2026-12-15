@@ -35,11 +35,13 @@ import {
   DEV_COPROPERTY_B,
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
+  DEV_USER_ETA,
   DEV_USER_IOTA,
   DEV_USER_THETA,
 } from "../../tenant/dev-store.ts";
 import {
   assertOwnerHelperAllowed,
+  ensureDevMemberships,
   ownerInsertCoproperties,
   ownerInsertManagementCompanies,
   ownerLinkActive,
@@ -336,13 +338,13 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   await tx.insert(parcel).values(parcels).onConflictDoNothing();
 }
 
-/** Table fixture ids generated from a sequence, mapped to the number of fixture rows. */
-export function fixtureSequenceCounts(): Record<"pqrs_id_seq" | "reservation_id_seq" | "security_incident_id_seq", number> {
-  return {
-    pqrs_id_seq: PQRS_FIXTURES.length,
-    reservation_id_seq: RESERVATION_FIXTURES.length,
-    security_incident_id_seq: INCIDENT_FIXTURES.length,
-  };
+/**
+ * Highest radicado_number among the PQRS fixtures (rows are numbered 1..N in order). The pqrs suite resets
+ * fixtures before each test, so the next radicado in coproperty A is this base + 1. Migration 0143 (RF-167)
+ * dropped the global id sequences this reset used to setval; radicado assignment never depended on them.
+ */
+export function fixturePqrsRadicadoBase(): number {
+  return PQRS_FIXTURES.length;
 }
 
 /** The fixture booking slot, so tests need not hard-code a calendar date. */
@@ -370,10 +372,9 @@ async function clearSacTicketsOf(tx: DbTx, copropertyId: string): Promise<void> 
   await tx.delete(sacCategory).where(eq(sacCategory.copropertyId, copropertyId));
 }
 
-/** Dev/test only: reset operations fixtures and generated-id sequences. */
+/** Dev/test only: reset operations fixtures. Generated ids are random since migration 0143 (RF-167), so no sequence reset remains. */
 export async function resetOperationsFixtures(): Promise<void> {
   assertOwnerHelperAllowed();
-  const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     // work_task_event is append-only (migration 0105): its trigger refuses row DELETE for every role, so the history is
@@ -448,12 +449,11 @@ export async function resetOperationsFixtures(): Promise<void> {
     await tx.execute(sql`ALTER TABLE "parcel_event" ENABLE TRIGGER "parcel_event_append_only"`);
 
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    for (const [seq, count] of Object.entries(counts)) {
-      if (count === 0) continue;
-      await tx.execute(sql`select setval(${seq}::regclass, ${count}, true)`);
-    }
     await seedOperationsFixtures(tx, DEV_COPROPERTY_A);
   });
+  // RF-166: tenant rows now FK to memberships, so the reset leaves the dev bonds seeded (idempotent)
+  // instead of depending on whichever suite ran first in the shared test database.
+  await ensureDevMemberships();
 }
 
 /** Dev/test fixture: creates the assignee memberships required by work-task tests. */
@@ -472,6 +472,9 @@ export async function ensureAssigneeMembersOfA(): Promise<void> {
       .values([
         { id: DEV_USER_THETA, name: "Prueba M11 staff", email: `${DEV_USER_THETA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
         { id: DEV_USER_IOTA, name: "Prueba M11 contador", email: `${DEV_USER_IOTA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+        // RF-166: assignSacTicket now validates membership, so the SAC suite's director assignee needs the
+        // same seeded membership the work-task assignees get here (dev-store already lists ETA in A).
+        { id: DEV_USER_ETA, name: "Prueba director", email: `${DEV_USER_ETA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       ])
       .onConflictDoNothing(),
   );
@@ -482,6 +485,7 @@ export async function ensureAssigneeMembersOfA(): Promise<void> {
       .values([
         { userId: DEV_USER_THETA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["staff"] },
         { userId: DEV_USER_IOTA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["accountant"] },
+        { userId: DEV_USER_ETA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["director"] },
       ])
       .onConflictDoNothing(),
   );

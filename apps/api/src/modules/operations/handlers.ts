@@ -1146,7 +1146,7 @@ export async function handleChangeSacStatus(request: Request, id: string): Promi
   return Response.json({ ticket: result.ticket });
 }
 
-/** POST /v1/sac/tickets/:id/assign. Body { assignee_user_id }. The assignee is not checked against memberships yet (report). */
+/** POST /v1/sac/tickets/:id/assign. Body { assignee_user_id }. The store requires the assignee to be a member of this coproperty (RF-166). */
 export async function handleAssignSacTicket(request: Request, id: string): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
@@ -1165,6 +1165,12 @@ export async function handleAssignSacTicket(request: Request, id: string): Promi
   const result = await assignSacTicket(ctxOrErr, id, assignee);
   if (!result.ok) {
     if (result.code === "not_found") return sacTicketNotFound();
+    if (result.code === "invalid_assignee") {
+      return Response.json(
+        { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
+        { status: 400 },
+      );
+    }
     return sacChangeConflict(result.code);
   }
   return Response.json({ ticket: result.ticket });

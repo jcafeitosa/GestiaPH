@@ -406,10 +406,14 @@ describe.skipIf(!enabled)("M60 platform finance routes (HTTP, Postgres)", () => 
   });
 
   test("and the grant row is what counts: a grant row with another role is not enough for finance routes", async () => {
-    const rows = await db
-      .select({ role: platformRoleGrants.role })
-      .from(platformRoleGrants)
-      .where(and(eq(platformRoleGrants.userId, salesId)));
+    // platform_role_grant is FORCE RLS with a self-select policy (0143): read it as the sales user herself.
+    const rows = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${salesId}, true)`);
+      return tx
+        .select({ role: platformRoleGrants.role })
+        .from(platformRoleGrants)
+        .where(and(eq(platformRoleGrants.userId, salesId)));
+    });
     expect(rows.map((r) => r.role)).toEqual(["platform_sales"]);
     expect((await call(coPath, salesId)).status).toBe(403);
   });

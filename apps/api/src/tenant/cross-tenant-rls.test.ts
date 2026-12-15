@@ -96,6 +96,18 @@ const PROBES: Probe[] = [
 				createdAt: new Date(),
 				updatedAt: new Date(),
 			});
+			// RF-166: push_subscription.user_id now FKs to memberships of the same coproperty; the membership
+			// needs an ACTIVE link first (0085 policy), created here and removed by the cleanup below.
+			await tx
+				.insert(copropertyManagements)
+				.values({ managementCompanyId: DEV_MC, copropertyId: co, status: "ACTIVE" })
+				.onConflictDoNothing();
+			await tx.insert(memberships).values({
+				userId,
+				copropertyId: co,
+				managementCompanyId: DEV_MC,
+				roles: ["residente"],
+			});
 		},
 		seedManagementCompany: () => DEV_MC,
 		insert: async (tx, co, ctx) => {
@@ -117,13 +129,39 @@ const PROBES: Probe[] = [
 			// The probe's own user goes by id, after its subscriptions. A pattern delete would also remove B's user while
 			// B's subscription still references it.
 			const userId = findParent(scope, "user", co);
-			if (userId)
+			if (userId) {
+				await tx.execute(sql`delete from memberships where user_id = ${userId}`);
+				// No DELETE policy exists on coproperty_management; delete the probe link with RLS disabled (owner only).
+				await tx.execute(sql`ALTER TABLE "coproperty_management" DISABLE ROW LEVEL SECURITY`);
+				try {
+					await tx.execute(
+						sql`delete from coproperty_management where management_company_id = ${DEV_MC}::uuid and coproperty_id = ${co}::uuid`,
+					);
+				} finally {
+					await tx.execute(sql`ALTER TABLE "coproperty_management" ENABLE ROW LEVEL SECURITY`);
+				}
 				await tx.execute(sql`delete from "user" where id = ${userId}`);
+			}
 		},
 	},
 	{
 		table: "coproperty_management",
-		parents: async () => {},
+		parents: async (tx, co) => {
+			// The dev fixtures seed an ACTIVE (DEV_MC, B) link for BETA's membership; under A's DEV_MC scope
+			// that row is legitimately readable through the management company, which would mask this probe.
+			// Remove it for the probe (ensureDevMemberships recreates it on the next reset). No DELETE policy
+			// exists on the table, so the delete runs with RLS disabled for the statement (owner only).
+			if (co === B) {
+				await tx.execute(sql`ALTER TABLE "coproperty_management" DISABLE ROW LEVEL SECURITY`);
+				try {
+					await tx.execute(
+						sql`delete from coproperty_management where management_company_id = ${DEV_MC}::uuid and coproperty_id = ${B}::uuid`,
+					);
+				} finally {
+					await tx.execute(sql`ALTER TABLE "coproperty_management" ENABLE ROW LEVEL SECURITY`);
+				}
+			}
+		},
 		// A is linked through the dev management company. B is linked through MC_OTHER. The attack writes a link to B
 		// through A's own management company.
 		seedManagementCompany: (co) => (co === B ? MC_OTHER : DEV_MC),
@@ -946,16 +984,16 @@ describe.skipIf(!DB_TESTS)(
   });
 
 		test("M52 staff: a login linked to a staff row must hold a membership in that coproperty (FK, not only app code)", async () => {
-			// The fixtures have no membership for A, so this test adds one for DEV_USER_ALPHA and removes it afterwards.
+			// A fresh login (the dev fixtures now seed DEV_USER_ALPHA's membership, so it cannot be the subject).
 			// Memberships need an ACTIVE coproperty_management link (migration 0085 policy), so link A first.
+			const subjectId = `cross-m52-${randomUUID()}`;
 			await ownerLinkActive(A, DEV_MANAGEMENT_COMPANY_ID);
-			// The membership references the user table, which the seed does not fill for this id.
 			await db
 				.insert(user)
 				.values({
-					id: DEV_USER_ALPHA,
+					id: subjectId,
 					name: "cross-m52",
-					email: `${DEV_USER_ALPHA}@test.local`,
+					email: `${subjectId}@test.local`,
 					emailVerified: true,
 					createdAt: new Date(),
 					updatedAt: new Date(),
@@ -965,7 +1003,7 @@ describe.skipIf(!DB_TESTS)(
 				tx
 					.insert(memberships)
 					.values({
-						userId: DEV_USER_ALPHA,
+						userId: subjectId,
 						copropertyId: A,
 						managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
 						roles: ["residente"],
@@ -985,7 +1023,7 @@ describe.skipIf(!DB_TESTS)(
 									copropertyId: B,
 									countryCode: "CO",
 									fullName: `cross-fk-${randomUUID().slice(0, 8)}`,
-									userId: DEV_USER_ALPHA,
+									userId: subjectId,
 								}),
 						)
 						.then(
@@ -1001,11 +1039,12 @@ describe.skipIf(!DB_TESTS)(
 						.delete(memberships)
 						.where(
 							and(
-								eq(memberships.userId, DEV_USER_ALPHA),
+								eq(memberships.userId, subjectId),
 								eq(memberships.copropertyId, A),
 							),
 						),
 				);
+				await db.delete(user).where(eq(user.id, subjectId));
 			}
 		});
 

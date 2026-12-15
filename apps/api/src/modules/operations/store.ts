@@ -1862,7 +1862,8 @@ export type SacTicketChangeResult =
   | { ok: true; ticket: SacTicket }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "invalid_transition"; from: SacStatus }
-  | { ok: false; code: "ticket_closed" };
+  | { ok: false; code: "ticket_closed" }
+  | { ok: false; code: "invalid_assignee" };
 
 /**
  * Moves a ticket to `toStatus` as an agent (sac-policy checkSacTransition). Locks the row, checks the edge, updates the
@@ -1903,7 +1904,12 @@ export function changeSacTicketStatus(ctx: TenantContext, id: string, toStatus: 
   });
 }
 
-/** Sets the assignee of an open ticket and appends an `assign` event. A closed ticket is not reassigned. */
+/**
+ * Sets the assignee of an open ticket and appends an `assign` event. A closed ticket is not reassigned.
+ * RF-166: the assignee must be a member of this coproperty (selectMembership under the tenant tx, the same
+ * rule as work-task assignment); eligibility by role stays with the caller's tier check in the handler.
+ * The sac_ticket_assignee_member_fk (migration 0143) is the database backstop.
+ */
 export function assignSacTicket(
   ctx: TenantContext,
   id: string,
@@ -1917,6 +1923,8 @@ export function assignSacTicket(
       .for("update");
     if (!current) return { ok: false, code: "not_found" };
     if (current.status === "cerrado") return { ok: false, code: "ticket_closed" };
+    const [member] = await selectMembership(tx, assigneeUserId, ctx.copropertyId);
+    if (!member) return { ok: false, code: "invalid_assignee" };
     const [row] = await tx
       .update(sacTicket)
       .set({ assigneeUserId })

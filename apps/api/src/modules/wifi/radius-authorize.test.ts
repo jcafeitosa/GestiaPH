@@ -7,7 +7,7 @@ import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
 import { user, wifiCredential, wifiNasDevice } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../../tenant/dev-store.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { handleRadiusAuthorize } from "./radius-handlers.ts";
 import { radiusCopropertyLimiter, radiusUserLimiter } from "./rate-limit.ts";
@@ -52,6 +52,8 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
       .insert(user)
       .values({ id: DEV_USER_ALPHA, name: "Residente Dev", email: "wifi-test-alpha@example.test", createdAt: new Date() })
       .onConflictDoNothing();
+    // RF-166: wifi_credential.user_id now FKs to memberships.
+    await ensureDevMemberships();
   });
 
   beforeEach(async () => {
