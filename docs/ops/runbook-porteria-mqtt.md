@@ -87,10 +87,11 @@ Fuera de este alcance (pendiente, no cambia con esta rotación): mTLS por dispos
 
 `POST /v1/access/doors/:id/unlock` existe, com rol `supervisor_seguridad`, `Idempotency-Key` y `reason`. Hoy solo registra el comando en el event store (`access.door_command.requested.v1`); **no envía nada al broker**. Por eso, con el broker caído o sin él, la portería sigue con el procedimiento manual de P2.
 
-## SLA comunicación (qualitativo v1)
+## SLA de comunicación (alineado a la matriz canónica §4)
 
-- Respuesta administrador a incidente P1: **mismo turno** portería.
-- Sin cifras públicas en marketing hasta acta Ops firmada (**G-OPS**).
+- Disparador interno: portería sin sync **> 30 min** → ticket SAC L2 categoría `operations/porteria` (paso 3 arriba). Es un disparador operativo, no una promesa pública.
+- La respuesta del administrador al incidente P1 en el mismo turno es el objetivo cualitativo v1; la cifra rectora es la de la [matriz canónica §4](matriz-sla-canonica.md) (`> 30 min sin sync` → escalar a L2). La cifra de 4 h de debates previos quedó descartada (#411).
+- Sin cifras públicas en marketing hasta acta Ops firmada y KPI medido (**G-OPS**; matriz §5).
 
 ## Referencias
 
