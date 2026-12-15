@@ -47,12 +47,12 @@ const enc = {
   decode: (value: Uint8Array) => new TextDecoder().decode(value),
 };
 
-function connectAs(user: string, password: string) {
-  return connect({ servers: url, user, pass: password });
+function connectAs(organizationId: string, user: string, password: string) {
+  return connect({ servers: url, user, pass: password, inboxPrefix: `_INBOX.${organizationId}` });
 }
 
-async function fetchOne(user: string, password: string, stream: string, timeoutMs: number) {
-  const nc = await connectAs(user, password);
+async function fetchOne(organizationId: string, user: string, password: string, stream: string, timeoutMs: number) {
+  const nc = await connectAs(organizationId, user, password);
   try {
     const js = jetstream(nc);
     const consumer = await js.consumers.get(stream, CONSUMER);
@@ -96,7 +96,7 @@ run("nats provisioning against a disposable broker", () => {
     );
 
     // Runtime credential of org A publishes into its provisioned stream.
-    const ncA = await connectAs(runtimeAUser, passwords.runtimeA);
+    const ncA = await connectAs(ORG_A, runtimeAUser, passwords.runtimeA);
     try {
       const jsA = jetstream(ncA);
       const ack = await jsA.publish(subjectA, enc.encode("hello-org-a"), { msgID: "provision-test-1" });
@@ -106,11 +106,11 @@ run("nats provisioning against a disposable broker", () => {
     }
 
     // The provisioned durable consumer delivers the message; ack settles it.
-    const received = await fetchOne(runtimeAUser, passwords.runtimeA, streamA, 5000);
+    const received = await fetchOne(ORG_A, runtimeAUser, passwords.runtimeA, streamA, 5000);
     expect(received).toBe("hello-org-a");
 
     // Org B credential cannot even see org A's stream (separate account).
-    const ncBInfo = await connectAs(runtimeBUser, passwords.runtimeB);
+    const ncBInfo = await connectAs(ORG_B, runtimeBUser, passwords.runtimeB);
     try {
       const jsmB = await jetstreamManager(ncBInfo);
       let refused = false;
@@ -125,7 +125,7 @@ run("nats provisioning against a disposable broker", () => {
     }
 
     // Org B credential publishing to org A's subject is refused by the broker.
-    const ncB = await connectAs(runtimeBUser, passwords.runtimeB);
+    const ncB = await connectAs(ORG_B, runtimeBUser, passwords.runtimeB);
     try {
       const jsB = jetstream(ncB);
       let rejected = false;
@@ -140,7 +140,7 @@ run("nats provisioning against a disposable broker", () => {
     }
 
     // Nothing foreign landed in org A's stream.
-    const leaked = await fetchOne(runtimeAUser, passwords.runtimeA, streamA, 1500).catch(() => null);
+    const leaked = await fetchOne(ORG_A, runtimeAUser, passwords.runtimeA, streamA, 1500).catch(() => null);
     expect(leaked).toBeNull();
   }, 30000);
 });
