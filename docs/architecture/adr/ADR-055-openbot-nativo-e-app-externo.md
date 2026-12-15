@@ -137,6 +137,22 @@ Tudo do OpenBot deve funcionar na plataforma. Todas as funcionalidades, recursos
 - Qualquer diferença de comportamento é listada como melhoria ou como exceção aprovada, com justificativa.
 - O mapa de telas (seção 9) e o inventário de áreas (seção 3) são a lista de controle. Uma funcionalidade só é dada como integrada quando está mapeada, implementada e testada.
 
+### 9.1 Decisões de dashboard (proposta, 2026-12-15, a confirmar pelo dono)
+
+**D1. Papéis.** O OpenBot não tem papéis GestiaPH. A proposta de equivalência:
+
+| papel do OpenBot | papel GestiaPH proposto | acesso |
+|---|---|---|
+| owner do servidor | admin_ph | tudo do servidor, incluindo cofre, cobrança, catálogo e conectores |
+| admin do servidor | director | administração do condomínio: CRM, email, biblioteca, tarefas, workflows, uso de agentes |
+| member do servidor | residente, copropietario, staff, porteria, consejero | só as telas do próprio dashboard, sem configurações de servidor |
+
+Papéis do consejo (`presidente_consejo`, `secretario_consejo`, `consejero`) veem os canais e conversas de equipe (DASH-CONSEJO). `tesorero_consejo` vê uso e créditos em leitura. Contabilidade e revisoria veem uso de agentes em leitura. Atendimento (`sac_agent`, `helpdesk_admin`) vê o chat base do agente.
+
+**D2. Web.** O OpenBot aparece dentro da web da plataforma. O `WebWorkspace.tsx` deixa de ser shell próprio: cada tela entra no dashboard do seu papel, e o shell vira só o contêiner de navegação. A fronteira com o desktop segue D3.
+
+**D3. Desktop.** As telas DESKTOP-ONLY (janelas Electron, permissões do macOS, dock, ilha dinâmica, terminal, desktop remoto) ficam no app externo. Cada uma tem registro próprio e link a partir do dashboard correspondente. Nenhuma tela de negócio fica só no desktop.
+
 ## Questões em aberto (para o CEO)
 
 1. A interface do OpenBot aparece **dentro** da web da plataforma, ou só o runtime fica embutido?
