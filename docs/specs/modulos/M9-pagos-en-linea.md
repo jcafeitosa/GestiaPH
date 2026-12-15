@@ -10,7 +10,7 @@ prioridade: P0
 
 > **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Wompi merchant/checkout/webhook + `payment_intents`; sem criar intent por API, settlement ou credencial por copropiedad. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-Estado de preparación: `bloqueado` (decisiones `D-1` a `D-14` pendientes de CEO o asesor legal; `D-15` aceita; ver sección 11).
+Estado de preparación: `bloqueado` (decisiones `D-5`, `D-9`, `D-11` y `D-14` decididas por el CEO el 2026-12-10, ver sección 11 con marca `[DECIDIDO-CEO]`; las demás `D-1` a `D-4`, `D-6` a `D-8`, `D-10`, `D-12` y `D-13` siguen pendientes de CEO o asesor legal; `D-15` aceita; ver sección 11).
 Estado de evidencia: `parcial`. Existen rutas reales de configuración de merchant Wompi, firma de checkout y verificación de checksum de webhook. `payment_intents` persiste y el webhook ya liquida en el ledger M8 de forma idempotente (`apps/api/src/payments/settlement.ts`, #293). Falta crear intent por API desde cargos y credencial por copropiedad.
 
 Gates:
@@ -208,14 +208,23 @@ Notas:
 
 | Evento | Estado | Productor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- | --- |
-| `payment.intent.approved` | planeado (D-9) | M9 | M8 (aplica abono), M35 (conciliación) | `intent_id`, `coproperty_id`, `unit_id`, `wompi_transaction_id`, `amount_minor`, `currency`, `occurred_at` | outbox (ADR-020:19-21) |
-| `payment.settled` | alternativo en ADR-002 | M9 | M8, M13 (asiento tras puente C5) | igual + `settlement_id` | outbox |
+| `payment.settled` | planeado (D-9, `[DECIDIDO-CEO 2026-12-10, revogável]`: se mantiene el nombre del ADR-002; renombrarlo exige enmienda del ADR, no decisión del módulo) | M9 | M8 (aplica abono), M35 (conciliación), M13 (asiento tras puente C5) | `intent_id`, `settlement_id`, `coproperty_id`, `unit_id`, `wompi_transaction_id`, `amount_minor`, `currency`, `occurred_at` | outbox (ADR-020:19-21) |
+| `payment.intent.approved` | nombre anterior, sustituido por `payment.settled` (D-9); no publicar | — | — | — | — |
 | `billing.allocation.created` | planeado en M8 | M8 | M13 | — | outbox (M8) |
 
 Reglas de entrega:
 - Solo outbox (ADR-020). No MQTT para eventos de pago (`docs/programa/debates/debate-sd.md:34-36`).
-- Publicación después del commit de `payment_settlements`; consumidor idempotente con `processed_event` (`docs/programa/debates/debate-cto.md:91`). Nombre de tabla de idempotencia de consumidor: conflicto con `payment_webhook_events` (D-5).
+- Publicación después del commit de `payment_settlements`; consumidor idempotente con `processed_event` (`docs/programa/debates/debate-cto.md:91`). Nombre de tabla de idempotencia de consumidor: `wompi_webhook_events` se mantiene para la deduplicación del PSP (D-5, `[DECIDIDO-CEO 2026-12-10, revogável]`); el nombre de la tabla de idempotencia del consumidor queda para la fatia M8.
 - Poison queue con operador asignado (crítico SD, `debate-sd.md:34`).
+
+Integraciones de pago (tabla única, #457):
+
+| De → Hacia | Contrato | Consumidor y efecto |
+| --- | --- | --- |
+| M9 → M8 | evento `payment.settled` (outbox, ADR-020) | M8 aplica el abono a `ledger_allocations` de forma idempotente; sin este evento no hay imputación automática (RN-11, D-1 de M8) |
+| M9 → M35 | evento `payment.settled` + `wompi_transaction_id` | M35 concilia cobro Wompi contra extrato bancario y contra el libro (puente C5); el asiento en M13 solo entra tras esa conciliación |
+| M9 → M13 | vía M35 (puente C5), nunca directo | M13 registra el asiento contable a partir de datos conciliados; un recibo Wompi no es factura electrónica (M13 RN-10) |
+| M9/M60 → M13 | FE de la mensalidade SaaS emitida por la GestiaPH como emisora (ADR-003), fuera de M9 | M60 cobra la suscripción de la plataforma con su propia cuenta Wompi (`platform_payment`); la FE SaaS↔tenant es del flujo M60/M13, separada de las cuotas de residentes (titular NIT de la copropiedad, RN-8) |
 
 ## 8. Requisitos no funcionales
 
@@ -231,7 +240,7 @@ Reglas de entrega:
 ### Jurisdicción (CO) y reutilización
 - Jurisdicción aplicable: `CO`, implementación actual. Expansión LatAm (excepto Brasil, fora do sistema D-O1) requiere ADR propia y revisión de gates legales por país.
 - Específico de Colombia (no reutilizar sin adaptación): Wompi en COP; titular NIT de copropiedad (RN-8); métodos PSE y CARD; DIAN, nota crédito y frontera recibo/FE (RN-9); régimen de Habeas Data (`[PENDENTE-ASESOR]`); `America/Bogota` y `es-CO` como valores por defecto de la jurisdicción CO; cuestionario PCI bajo consulta CSO.
-- Reutilizable en otro país: modelo con `country_code`; máquina de estados de intent; idempotencia en dos capas (RN-5); outbox (RN-3); contrato de adaptador de PSP (`PaymentGateway`); RBAC y RLS; verificación de firma del webhook dentro del adaptador; plantilla de comprobante parametrizada por jurisdicción.
+- Reutilizable en otro país: modelo con `country_code`; máquina de estados de intent; idempotencia en dos capas (RN-5); outbox (RN-3); contrato de adaptador de PSP (`PaymentProvider`, D-5 `[DECIDIDO-CEO 2026-12-10, revogável]`; Wompi es el primer adaptador); RBAC y RLS; verificación de firma del webhook dentro del adaptador; plantilla de comprobante parametrizada por jurisdicción.
 - Por país nuevo: PSP y adaptador, moneda ISO 4217, documento fiscal, autoridad de protección de datos, residencia de datos y transferencia internacional (`[PENDENTE-ASESOR]` por país).
 - Código propuesto sin constantes de país: toda variación entra por configuración o tabla de reglas por `country_code`.
 
@@ -281,7 +290,7 @@ Evidencia (`real` o `parcial` con path:line):
 | T-6 | RN-6 | `DECLINED`, `VOIDED`, `ERROR` no crean settlement ni tocan cartera |
 | T-7 | RN-7 | arranque en producción sin `WOMPI_ENV` debe fallar (unitario cubierto en `config.test.ts`; prueba de arranque pendiente) |
 | T-8 | US-1, ADR-001 | residente de copropiedad A no crea intent sobre unidad de B (requiere G-TENANT) |
-| T-9 | RN-3 | evento APPROVED publica `payment.intent.approved` una sola vez por outbox |
+| T-9 | RN-3 | evento APPROVED publica `payment.settled` una sola vez por outbox (D-9, `[DECIDIDO-CEO 2026-12-10, revogável]`) |
 | T-10 | RN-5 | propiedades variables del checksum se leen del evento, no de una lista fija (`webhook.ts:4-13`) |
 
 Todos los tests de idempotencia y de fallo de base corren en CI (`M9-6`). Se usa Postgres real para T-2 a T-4 y T-8.
@@ -296,7 +305,7 @@ Debate simulado con la equipo completa. Debate no es decisión del CEO.
 | CTO | Webhook persistente antes de 200 (ADR-002:38); `Idempotency-Key` en escrituras; `WOMPI_ENV` sin fallback; sin PAN | Bloquea GA hasta RN-4, RN-5, RN-7 y T-2 a T-4 (`docs/programa/debates/debate-cto.md:91,159,175`) |
 | SD | Contexto `payments` upstream de `cobranza`; consistencia eventual por outbox; webhook ack rápido + worker | Webhook + ledger en la misma request HTTP es rechazado (`docs/programa/debates/debate-sd.md:34-36`) |
 | SA | Pago Wompi residente como solution flow; M8 y M9 no confunden billing L0↔L1 con cobranza L2↔L3 | Bloque "Pagos Wompi" requiere precondiciones legales antes de v1 (`docs/programa/debates/debate-sa.md:40,56`) |
-| DP | Adapter `WompiAdapter` detrás de `PaymentGateway` / `payment_provider`; Command para aplicación; transactional outbox | Nombre de la interfaz pendiente (D-5); sin acoplamiento de dominio a Wompi (`docs/programa/debates/debate-dp.md:31-32`) |
+| DP | Adapter `WompiAdapter` detrás de `PaymentProvider` (D-5, `[DECIDIDO-CEO 2026-12-10, revogável]`; mismo nombre que M8 y multi-país §1); Command para aplicación; transactional outbox | Sin acoplamiento de dominio a Wompi (`docs/programa/debates/debate-dp.md:31-32`) |
 | CPO | P1: PSE, tarjeta, estado de cuenta, comprobante; Apple/Google Pay en P1 de producto; demo sin pasarela real | Conflicto de prioridad: ver D-6 (`docs/product/modulo-pagos-residente.md:124-125`; `debate-cpo.md:180`) |
 | CFO | Recibo Wompi ≠ factura DIAN; reversos con nota crédito si FE emitida; titular D1 depende de revisión contable | Sin D1 aceptado, no hay liquidación (`docs/programa/debates/debate-cfo.md:17,66-73`) |
 | COO | Runbook "aprobado en Wompi, no en GestiaPH"; operación de reintentos y conciliación diaria | Sin runbook de pagos fallidos no hay GA (`docs/integrations/checklist-onboarding-wompi-coproperty.md` §4.5) |
@@ -316,16 +325,16 @@ Decisiones (`D-n`):
 | D-2 | Titular Wompi en L1: NIT de copropiedad (D1) o conta administradora (M31) | `judge-avaliacao-decisoes.md:38-62`; `docs/product/modulo-cambio-administradora.md:306` | pendente CEO | CEO + CFO |
 | D-3 | Persistencia del webhook antes de 200 y `WOMPI_ENV` sin default: el default ya fue retirado en código; decidir si la persistencia antes de 200 se corrige en E0 | `docs/architecture/adr/ADR-002-wompi-payment-flow.md:38`; `debate-critic` C4; `apps/api/src/wompi/config.ts:39-41` | pendente CEO | CEO + CTO |
 | D-4 | Casing de `status`: minúsculas internas + `wompi_status` crudo (propuesta) vs mayúsculas (ADR-002) | `ADR-002`; `integracion-wompi.md:53`; criterios M9 previos | pendente CEO | CTO |
-| D-5 | Nombre de interfaz (`PaymentGateway` / `payment_provider` / `WompiAdapter`) y de tabla de idempotencia de consumidor (`processed_event`, `payment_webhook_events`) | `debate-dp.md:31`; `debate-cto.md:91`; `critico-consolidado` | pendente CEO | CTO |
+| D-5 | Nombre de interfaz (`PaymentGateway` / `payment_provider` / `WompiAdapter`) y de tabla de idempotencia de consumidor (`processed_event`, `payment_webhook_events`) | `debate-dp.md:31`; `debate-cto.md:91`; `critico-consolidado` | `[DECIDIDO-CEO 2026-12-10, revogável]`: interfaz `PaymentProvider` (Wompi primer adaptador); la deduplicación PSP mantiene la tabla existente `wompi_webhook_events`; el nombre de la tabla de idempotencia del consumidor queda para la fatia M8 (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CTO |
 | D-6 | Fase de Apple Pay / Google Pay: P1 (producto) o condicionado a certificación PSP (`debate-cto.md:159`; `debate-critic.md:179`) | `modulo-pagos-residente.md:124`; `debate-cto.md:159`; `debate-critic.md:179` | pendente CEO | CEO + CPO + CTO |
 | D-7 | `checkout-signature` acepta monto del cliente hoy; propuesta de que solo firme intents creados por API | `wompi-routes.ts:55-83`; `integracion-wompi.md:71` | pendente CEO | CTO |
 | D-8 | Estado canónico de G-PAY (3 criterios: "recibo ≠ FE"; "API agnóstica, tokenización"; "contrato Wompi + PCI") | `critico-consolidado.md:32,87,135`; `cluster-financeiro-fiscal-pagos.md:12` | pendente CEO | CEO + CFO |
-| D-9 | Nombre del evento de salida: `payment.intent.approved` (M9 previo) vs `payment.settled` (ADR-002) | `ADR-002`; M9 previo; `debate-critic` | pendente CEO | CEO + CTO |
+| D-9 | Nombre del evento de salida: `payment.intent.approved` (M9 previo) vs `payment.settled` (ADR-002) | `ADR-002`; M9 previo; `debate-critic` | `[DECIDIDO-CEO 2026-12-10, revogável]`: se mantiene `payment.settled` del ADR-002; renombrar el evento exige enmienda del ADR, no decisión del módulo (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
 | D-10 | Métodos Nequi y Bancolombia dentro de M9 (rótulo "P2" na fonte). | `modulo-pagos-residente.md:124-125` | pendente CEO | CEO + CPO |
-| D-11 | Pago parcial de cargos en M9 (monto ≤ saldo; aplicación en M8, D-3 de M8). | `modulo-pagos-residente.md:125`; `M8-cartera.md` D-3 | pendente CEO | CEO + CTO |
+| D-11 | Pago parcial de cargos en M9 (monto ≤ saldo; aplicación en M8, D-3 de M8). | `modulo-pagos-residente.md:125`; `M8-cartera.md` D-3 | `[DECIDIDO-CEO 2026-12-10, revogável]`: M9 acepta pago parcial entero >0 y ≤ saldo; la imputación entre cargos depende de M8 D-1 (contador) (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
 | D-12 | Pagos salientes fora do sistema (G-BANK-MCP). | M9 §1 ("excluidos por G-BANK-MCP") | pendente CEO | CEO |
 | D-13 | Reembolsos automáticos fora do sistema; responsabilidade em RN-10. | M9 §1; RN-10 `[PENDENTE-ASESOR]` | pendente CEO + asesor legal | CEO + asesor |
-| D-14 | Bre-B fora de escopo até haver evidência de API Wompi. | `critico-consolidado.md:187` (R49) | pendente CEO | CEO + CTO |
+| D-14 | Bre-B fora de escopo até haver evidência de API Wompi. | `critico-consolidado.md:187` (R49) | `[DECIDIDO-CEO 2026-12-10, revogável]`: Bre-B fuera de alcance hasta que exista API documentada en Wompi o bancos; reevaluar con evidencia en `integracion-wompi.md` (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
 | D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) | CEO |
 
 Pendiente asesor legal (sin decisión en este documento): retención de pagos, reembolsos y chargebacks, responsabilidad, Habeas Data del pagador, tipo de cuestionario PCI, tratamiento de reversos con DIAN (ver Q-4, Q-5, Q-10).
@@ -364,7 +373,7 @@ Objeciones del Crítico (`C-n`):
 
 - Pagos salientes (G-BANK-MCP): dueño CEO. Estado: `pendente CEO` (D-12).
 - Reembolsos automáticos: dueño CEO + asesor legal. Estado: `pendente CEO` (D-13; Q-4, Q-5).
-- Bre-B (R49, sin evidencia de API Wompi en `critico-consolidado.md:187`): dueño CEO. Estado: `pendente CEO` (D-14).
+- Bre-B (R49, sin evidencia de API Wompi en `critico-consolidado.md:187`): dueño CEO. Estado: fuera de alcance `[DECIDIDO-CEO 2026-12-10, revogável]` (D-14).
 - Brasil (`BR`) fuera del sistema (D-O1). Dueño: CEO. Estado: `aceita` (D-15).
 
 ## 15. Backlog
@@ -375,5 +384,5 @@ Objeciones del Crítico (`C-n`):
 - M9-4: `coproperty_wompi_credentials` por `coproperty_id` y `WOMPI_ENV` obligatorio (RN-7, D-2). Épica E3. Depende de G-PAY (D1).
 - M9-5: `createTransaction` desde el flujo de intent con `acceptance_token` vigente. No existe en `apps/api/src/wompi/client.ts` (solo `getMerchantAcceptance`). Épica E3. Depende de G-PAY.
 - M9-6: tests T-1 a T-10 en CI con Postgres real. Épica E3. Depende de G-TENANT.
-- M9-7: outbox `payment.intent.approved` o `payment.settled` según D-9 (RN-3). Épica E3. Depende de D-9.
+- M9-7: outbox `payment.settled` (D-9 `[DECIDIDO-CEO 2026-12-10, revogável]`; RN-3). Épica E3.
 - M9-8: comprobante de pago no FE (RN-9). Épica E4. Depende de G-FISC y revisión asesor.

@@ -28,6 +28,8 @@ Pareceres datados em `docs/revisao/` são histórico, não norma viva.
 
 ## Privacidade e operação segura
 
+- [Modelo de ameaças](modelo-de-ameacas.md) — STRIDE por superfície, mitigações adotadas e riscos abertos (#369).
+- [Política única de retenção](retencao-politica-unica.md) — `retention_policy` fail-closed e gate de dados pessoais reais (#392).
 - [Revisão de privacidade M3 portería](revisao-privacidade-m3-porteria.md) — Ley 1581.
 - [Custódia da cadeia de auditoria](../ops/audit-chain-custodia.md)
 - [Browser egress](../ops/browser-egress.md)
