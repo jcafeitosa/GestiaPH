@@ -558,6 +558,34 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"not seeded here. Referenced by modules/ai/ai-rls.test.ts and decision-support-rls.test.ts, not verified here.",
 	ai_tool_call:
 		"not seeded here. Referenced by modules/ai/ai-rls.test.ts, not verified here.",
+	access_codes:
+		"one-time access code hashes (0124): secret capability material, support never needs the rows.",
+	assembly:
+		"not seeded here. Referenced by modules/assembly/* tests, not verified here.",
+	assembly_item:
+		"not seeded here. Referenced by modules/assembly/* tests, not verified here.",
+	assembly_vote:
+		"not seeded here. Referenced by modules/assembly/* tests, not verified here.",
+	attendance_exceptions:
+		"not seeded here. Referenced by modules/attendance/* tests, not verified here.",
+	attendance_policies:
+		"not seeded here. Referenced by modules/attendance/* tests, not verified here.",
+	attendance_posts:
+		"not seeded here. Referenced by modules/attendance/* tests, not verified here.",
+	attendance_shifts:
+		"not seeded here. Referenced by modules/attendance/* tests, not verified here.",
+	contact_preference:
+		"not seeded here. Referenced by modules/communications/* tests, not verified here.",
+	delivery_attempt:
+		"not seeded here. Referenced by modules/communications/* tests, not verified here.",
+	notification_request:
+		"not seeded here. Referenced by modules/communications/* tests, not verified here.",
+	overtime_pre_approvals:
+		"not seeded here. Referenced by modules/attendance/* tests, not verified here.",
+	visit_events:
+		"not seeded here. Referenced by modules/porteria/* tests, not verified here.",
+	visitor_doc_key:
+		"visitor document encryption keys (0124): secret material.",
 };
 
 /** Error text from a rejected insert: drizzle may wrap the pg error, so check the message and the cause. */
