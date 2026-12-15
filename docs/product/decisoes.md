@@ -17,12 +17,43 @@ Este arquivo é o registro único das decisões `D-n` das specs de módulos. Ele
 
 - **Fila total: 586 `D-n` pendentes** em `docs/programa/fila-decisoes-2026-12-10.tsv`. Dono na fila: 213 `ceo`, 206 `ceo+`, 120 `asesor`, 47 `outros`.
 - **Registro com classe: 562 linhas.** 400 `decidida` (71 %), 162 ainda abertas: 76 `pendente-asesor`, 41 `pendente-ceo-sem-evidencia`, 26 `pendente-contador`, 19 `pendente-externo`.
-- **24 `D-n` da fila sem linha no registro:** M1 (D-1 a D-6), M2 (D-1, D-2, D-4, D-7), M7 (D-1 a D-5, D-8), M43 (D-1, D-3, D-7), M44 (D-1, D-3, D-4, D-6, D-7). O registro está incompleto nesses módulos.
+- **24 `D-n` da fila sem linha no registro:** M1 (D-1 a D-6), M2 (D-1, D-2, D-4, D-7), M7 (D-1 a D-5, D-8), M43 (D-1, D-3, D-7), M44 (D-1, D-3, D-4, D-6, D-7). **Completadas em 2026-12-14 (RF-125)** — ver § Linhas completadas abaixo.
 - **Confiança:** 290 `alta`, 255 `media`, 17 `baixa`. As 17 `baixa` estão na seção "Para o CEO".
-- **Marcação ainda não aplicada:** nenhum arquivo em `docs/` traz a marca `[DECIDIDO-CEO 2026-12-10, revogável]`. A regra do CEO (adotar a recomendação da spec com essa marca) não foi materializada nas specs. Cada frente deve aplicá-la ao fechar um `D-n`.
+- **Marcação `[DECIDIDO-CEO]`:** aplicada parcialmente desde 2026-12-11 nas specs que fecharam `D-n` (ex.: M24 RN-9, M43 D-1, M8 D-1); não é universal — conferir módulo a módulo ao fechar cada `D-n` (atualizado RF-125).
 - **Decisões de alto impacto já fechadas:** 82 `decidida` nos temas `dinero-fiscal-dian` (57) e `ley-1581-retencion-auditoria` (25). Na revisão de 2026-12-10, as 25 de Ley 1581 são minimizações (biometria desligada, sem scoring, sem gravação), não prazos de retenção. Os prazos de retenção seguem `pendente-asesor`. Detalhe e erros achados em [revisão CPO](../archive/2026-12/revisao/2026-12-10-cpo.md).
 - **Jurídico sem dono humano:** não há asesor jurídico no projeto. As 76 `pendente-asesor` e as 19 `pendente-externo` devem ser resolvidas por pesquisa em fontes oficiais colombianas, com o agente `legal-co`, marcadas `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - **Contabilidade sem dono:** as 26 `pendente-contador` (22 delas em fiscal/DIAN) não têm responsável nomeado. Precisam de uma frente de CFO ou contador (ver "Time" abaixo).
+
+## Linhas completadas na reconciliação RF-125 (2026-12-14)
+
+As 24 linhas da fila de 2026-12-10 que não tinham linha no registro (562 + 24 = 586 = fila) foram restauradas abaixo a partir de `docs/archive/2026-12/programa/fila-decisoes-2026-12-10.tsv`, com dono/tema/gate da fila e o estado que a spec de cada módulo traz em 2026-12-14. Os totais por tema abaixo são o snapshot de 2026-12-10 e não foram recontados.
+
+| Módulo | D-n | Decisão (fila) | Dono(s) na fila | Estado na spec em 2026-12-14 |
+| --- | --- | --- | --- | --- |
+| M1 | D-1 | Estado canônico de G-TENANT para liberar M1-1 e M1-5 | CEO | `aceita` (CEO, 2026-12-10): `en progreso`; superada por `cumplido` (ADR-036) — `M1-directorio.md:231` |
+| M1 | D-2 | Corrigir gate jurídico de coeficiente (G-LEGAL-OPS não cobre coeficientes) | asesor | `pendente asesor`; delegada: coeficiente ligado ao G-LEGAL-ASM — `M1-directorio.md:232` |
+| M1 | D-3 | Tolerância de soma de coeficientes e coeficiente zero | asesor | `pendente asesor`; delegada: tolerância parametrizável, padrão 0 (exato); zero rejeitado — `M1-directorio.md:233` |
+| M1 | D-4 | Versionamento de coeficiente com vigência entra em E0 ou depois | CEO | `aceita` (CEO, 2026-12-10): vigência por data desde E0 — `M1-directorio.md:234` |
+| M1 | D-5 | Nome do produto homônimo "Directorio" frente ao M28 | CEO | `aceita` (delegada, bloco 1): nome novo do M1 = "Unidades y personas" — `M1-directorio.md:235` |
+| M1 | D-6 | Quem pode exportar o directorio e com qual auditoria | CEO | `aceita` (CEO, 2026-12-10): `admin_ph` e consejo exportam, com log de auditoria — `M1-directorio.md:236` |
+| M2 | D-1 | Estado canônico de G-TENANT (`en progreso` vs `abierto`) | CEO | `aceita` (CEO, 2026-12-10): G-TENANT = `en progreso` — `M2-acceso-roles.md:251` |
+| M2 | D-2 | Incluir ou não MFA/2FA no escopo de M2 | CEO+CTO | CEO 2026-12-10: entra no M2; aceita delegada: MFA via `two-factor`, obrigatório (plataforma) / opcional (tenant) — `M2-acceso-roles.md:252` |
+| M2 | D-4 | Roles de plataforma: `superadmin`, `platform_operator` ou support/finance/compliance | CEO+CPO | Matriz objetivo provisória (2026-12-10); código `Role` tem `platform_operator`/`support`/`finance`/`compliance`/`sales`, sem `superadmin` — `M2-acceso-roles.md:254` |
+| M2 | D-7 | SSO corporativo (SAML/OIDC) para administradoras e consejos: dentro ou fora | CEO | `aceita` (delegada, bloco 1): SSO em duas fatias, OIDC primeiro — `M2-acceso-roles.md:257` |
+| M7 | D-1 | Cobrança de depósito/multa de reserva entra em M8? Qual regra? | CEO+CFO | CEO 2026-12-10: entra na cartera como cargo; aceita delegada: tipo de cargo próprio, desligado por padrão — `M7-reservas.md:243` |
+| M7 | D-2 | Limite de 2 reservas ativas por unidad, sem fonte legal | CEO | `aceita` (CEO, 2026-12-10): limite parametrizável por copropiedad — `M7-reservas.md:244` |
+| M7 | D-3 | Quais zonas exigem aprovação manual (zona sensível) | CEO | `aceita` (CEO, 2026-12-10): aprovação automática em todas; aforo segue no código — `M7-reservas.md:245` |
+| M7 | D-4 | Duração máxima de 4 h para BBQ e salón | CEO | `aceita` (CEO, 2026-12-10): duração máxima parametrizável por zona — `M7-reservas.md:246` |
+| M7 | D-5 | Reconciliar o "Completo" de `modulo-reservas.md` com o fixture | CEO | `aceita` (CEO, 2026-12-10): `modulo-reservas.md` vira duplicata apontando para a spec técnica — `M7-reservas.md:247` |
+| M7 | D-8 | App residente nativa, marketplace e sync com calendários externos | CEO | `aceita` (CEO, 2026-12-10): entram via módulos existentes; o M7 expõe API e eventos — `M7-reservas.md:250` |
+| M43 | D-1 | Rota pública singular ou plural; alinhar código e doc | CEO | `[DECIDIDO-CEO 2026-12-10, revogável]`: plural (`vendor-bids`) = código — `M43-portal-proveedor.md:312` |
+| M43 | D-3 | Papéis do consejo exigidos na apertura em dupla | CEO+asesor | CEO 2026-12-10: dois papéis distintos (presidente + secretario); delegada mantém a regra, `pendente asesor` — `M43-portal-proveedor.md:314` |
+| M43 | D-7 | Login de proveedor e portal autenticado ficam fora do módulo? | CEO | `aceita` (CEO, 2026-12-10): entram no M43; delegada: identidade separada de proveedor — `M43-portal-proveedor.md:318` |
+| M44 | D-1 | Fecha obrigação só `admin_ph` ou também consejo com assinatura? | CEO | `aceita` (CEO, 2026-12-10): `admin_ph`; consejo quando a obrigação exige assinatura — `M44-calendario-obligaciones.md:195` |
+| M44 | D-3 | Número de dias do lembrete antes do vencimento | asesor | `pendente asesor`; delegada: lista configurável por tipo, padrão de sistema 7 dias antes — `M44-calendario-obligaciones.md:197` |
+| M44 | D-4 | Leitura por faixa `from`/`to` e inclusão do papel `director` | CEO | `aceita` (CEO, 2026-12-10): filtro `from`/`to` e papel `director` (implementado, PR #529) — `M44-calendario-obligaciones.md:198` |
+| M44 | D-6 | Prazos legais não são calculados automaticamente pelo sistema | asesor | `pendente asesor`; delegada: o sistema só registra a data informada, não calcula prazo legal — `M44-calendario-obligaciones.md:200` |
+| M44 | D-7 | Emissão/envio de documentos fiscais fica fora do M44? | CEO+revisor fiscal | Delegada: o M44 acompanha e aciona; a emissão fiscal é do M13 — `M44-calendario-obligaciones.md:201` |
 
 ## Por tema
 
@@ -84,7 +115,7 @@ Itens que pedem decisão humana. Ordenados por impacto. Cada item é uma recomen
    - M32 D-5 e M29 D-2 estão `decidida` e são coerentes com outros módulos. Não exigem ação.
 3. **Decisões fiscais já fechadas (57) e unidade monetária.** Há contradição P0 na unidade do dinheiro (M14 D-5 contra M8/M9). Ver P0 em [revisão CPO](../archive/2026-12/revisao/2026-12-10-cpo.md) antes de liberar M13, M8 e M9.
 4. **Desbalanceamento de dono.** 419 dos 586 itens estão com `ceo` ou `ceo+`. Sugestão: delegar o `ceo` ao dono de tema (CPO para produto e UX, CTO para arquitetura, CISO para segurança e RLS, CFO para fiscal) e manter no CEO só o que é decisão de negócio.
-5. **Completar o registro.** Autorizar que o CPO inclua as 24 linhas faltantes (M1, M2, M7, M43, M44) com a recomendação da spec, marcadas como `decidida` (classe `inferida-spec`).
+5. **Completar o registro.** Autorizar que o CPO inclua as 24 linhas faltantes (M1, M2, M7, M43, M44) com a recomendação da spec, marcadas como `decidida` (classe `inferida-spec`). **Feito em 2026-12-14 (RF-125)** — ver § Linhas completadas abaixo (estado transcrito da spec de cada módulo, sem reclassificar tema).
 
 ## Time: quem falta
 

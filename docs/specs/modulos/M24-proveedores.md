@@ -23,9 +23,9 @@ Entra (planejado):
 - Evaluación periódica del proveedor (`vendor_evaluations`).
 - Alertas de vencimiento de contrato a 30, 15 y 7 días (parámetro de produto, `modelo-clientes-dashboards-integrados.md:80-86`, não norma legal).
 - Leitura de estado de póliza do proveedor (M26) e de obligaciones (M44) para alerta.
+- Factura de proveedor como borrador de CxP em `supplier_payables` (§5, RN-11; catálogo E4 ext., D-6 resolvido RF-122). OCR de facturas fica em M48.
 
 Exclusões do sistema (detalhe e D-n na seção 14):
-- Factura de proveedor como borrador de CxP (catálogo E4 ext.; ver D-6). OCR de facturas fica em M48.
 - Pagos salientes (M35, M13). Export exógena (M13).
 - Portal de cotización y licitación (M43). Licitaciones e rendición (M32).
 - Vitrine de profesionales opt-in (M27) e marketplace (G-MARKETPLACE).
@@ -93,9 +93,9 @@ US-6: Como `director`, quero registrar a avaliação periódica do proveedor, pa
 US-7: Como `revisor_fiscal`, quero ver o log de aprovações de OC, para auditar a alçada.
 
 Regras:
-- RN-1: `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations` e `approval_thresholds` exigem `coproperty_id`. Sem ele, a criação responde 400 (critério original preservado).
+- RN-1: `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations`, `approval_thresholds` e `supplier_payables` exigem `coproperty_id`. Sem ele, a criação responde 400 (critério original preservado).
 - RN-2: Identificação fiscal é `tax_id_type` + `tax_id`, com `tax_id_type` restrito a `country_pack.document_types`. Unicidade por (`coproperty_id`, `tax_id_type`, `tax_id`). CO: NIT para pessoa jurídica; CC ou CE para pessoa natural. Nenhum código assume NIT como universal.
-- RN-3: Umbrales são parâmetros versionados por `coproperty_id` (product: "paramétricos por `coproperty_id`"). Plantilla de empresa (DB-B) com override por sede fica fora desta spec até decisão D-15 (pendente CEO). Valores de umbral 1 e umbral 2 não são definidos aqui: `[PENDENTE-ASESOR]` e D-4. Mudança de umbral cria nova versão; OC já aprovadas mantêm a versão vigente na data de aprovação.
+- RN-3: Umbrales são parâmetros versionados por `coproperty_id` (product: "paramétricos por `coproperty_id`"). Plantilla de empresa (DB-B) com override por sede fica fora desta spec até decisão D-15 (pendente CEO). Valores de umbral 1 e umbral 2 não são definidos aqui: `[PENDENTE-ASESOR]` e D-4. Mudança de umbral cria nova versão; OC já aprovadas mantêm a versão vigente na data de aprovação. **Dono único (RF-121, reconciliação 2026-12-14):** `approval_thresholds` mora só nesta spec; o M32 consome `threshold_version_id` (seus `UM_MENOR`/`UM_LICITACION` são `level1`/`level2` desta tabela — D-6 do M32 resolvido) e o limiar de revisão OCR do M48 é regra própria do M48, não desta tabela.
 - RN-4: OC ≤ umbral 1 → aprovação `admin_ph`. OC ≤ umbral 2 → aprovação `director` (D-3). OC > umbral 2 → estado `Requiere acta consejo` com adjunto manual (COO, rodada 4); não vai a `Aprobada` sem acta. Monoproveedor em categoría crítica gera alerta (COO, rodada 4).
 - RN-5: Estados de OC: `Borrador → Pendiente aprobación → Aprobada → En ejecución → Recibida → Cerrada | Anulada`, com `Requiere acta consejo` como sub-estado (product, l.52 e l.96–102). Divergência com `Emitida` no diagrama de produto: D-2. Transição `Cerrada → Borrador` responde 409.
 - RN-6: Montos são inteiros em unidades menores da moeda do país (`amount_minor bigint`), moeda de `country_pack.currency` (CO: COP, dado do pacote). Sem float, sem arredondamento no cliente.
@@ -103,6 +103,7 @@ Regras:
 - RN-8: `vendor_evaluations` exige `vendor_id` e período único por proveedor; score 1–5 por critério (product: score periódico com calidad e puntualidad). Avaliação de personal de proveedor é `VendorScorecard`, não avaliação individual (CHRO, [debate-chro](../../programa/debates/debate-chro.md)).
 - RN-9: Suspensão ou bloqueio exige motivo (`status_reason`) e gera evento auditado. Vendor `Bloqueado` não recebe nova OC. Saída de `bloqueado`: só `bloqueado -> activo`, por desbloqueio de `admin_ph` com motivo obrigatório (até 500 caracteres); `suspendido` segue sem mudança (§6, §9). `[DECIDIDO-CEO 2026-12-11, revogável]`
 - RN-10: Póliza vencida do proveedor (M26) gera alerta; bloqueio automático da OC é pergunta aberta (Q-4).
+- RN-11: **CxP de proveedor mora no M24** (dono único, RF-122, reconciliação 2026-12-14): nasce `draft` em `supplier_payables` (§5) por confirmação humana de factura via M48 (evento `invoice.ingest.confirmed.v1`; M48 RN-7/RN-9) ou por cadastro manual; nunca por agente de extração. Aprovação do pagamento segue a segregação do M53 (quem confirmou no M48 não aprova) e a execução é pagamento do condomínio via M9; o M48 não paga nem guarda a CxP.
 
 Regras jurídicas (sem fonte validada; não são parecer):
 - `[PENDENTE-ASESOR]` Exigência de consejo por monto e forma de registro da acta, conforme reglamento de propiedad horizontal e Ley 675 de 2001 (Q-2).
@@ -167,7 +168,22 @@ Valores de `level1`/`level2`: `[PENDENTE-ASESOR]` e D-4. Nenhum valor é constan
 | `criteria` | jsonb (`{calidad, puntualidad, ...}`, 1–5) | não | não | — |
 | `overall_score` | numeric(3,2) | não | não | — |
 
-Consumidos, não criados aqui: `country_pack` e `jurisdiction_rule` ([multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3–4).
+`supplier_payables` (CxP de proveedor — dono M24, RF-122; nasce `draft` por RN-11)
+| Campo | Tipo | Nulo | PII | Índice / unicidade |
+| --- | --- | --- | --- | --- |
+| `vendor_id` | uuid fk `vendors` | não | não | index (`vendor_id`) |
+| `contract_id` | uuid fk `contracts` | sim | não | — |
+| `purchase_order_id` | uuid fk `purchase_orders` | sim | não | index (`purchase_order_id`) |
+| `invoice_ingest_id` | uuid (origem M48, sem FK cruzada) | sim | não | unique (`coproperty_id`, `invoice_ingest_id`) quando não nulo (RN-6 do M48: mesma factura não gera duas CxP) |
+| `amount_minor` | bigint (`> 0`, RN-6) | não | não | — |
+| `currency_code` | char(3) | não | não | — |
+| `due_date` | date | sim | não | index (`coproperty_id`, `due_date`) |
+| `status` | enum `draft`, `approved`, `paid`, `voided` | não | não | index (`coproperty_id`, `status`) |
+| `idempotency_key` | text | sim na leitura, obrigatório na criação (API) | não | unique (`coproperty_id`, `idempotency_key`) |
+
+`approved` exige aprovação com segregação do M53; `paid` só por execução M9 do pagamento do condomínio. Não há tabela `invoices` paralela: a referência antiga do M48 a "`invoices` de M24" é esta tabela.
+
+Consumidos, não criados aqui: `country_pack` e `jurisdiction_rule` ([multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3–4); factura/ingestão OCR (`invoice_ingests` do M48, via evento).
 
 ## 6. API
 
@@ -181,14 +197,16 @@ Fatia 1 implementada (seção 9): as rotas de `vendors` e `contracts` existem co
 | POST | `/v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock` | `admin_ph` | `reason` (obrigatório, não vazio, até 500 caracteres); header `Idempotency-Key` | 200 `active` | 403 `forbidden_role`; 422 `reason_required`; 409 `invalid_status_transition` (só `bloqueado` sai); 409 `idempotency_key_reused`; 400 sem `Idempotency-Key`. Replay com a mesma chave e motivo: 200 sem segundo evento. Implementada nesta fatia (`[DECIDIDO-CEO 2026-12-11, revogável]`) |
 | POST | `/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts` | `admin_ph`, `director` | `starts_on`, `ends_on`, `amount_minor`, `currency` (opcional; só a moeda do pacote), `sla_text`, `document_ref`; header `Idempotency-Key` | 201 `contract` (200 em replay com a mesma chave e corpo) | 400 `idempotency_key_required`; 422 `invalid_input` quando `ends_on < starts_on` (mesmo dia é válido) ou a moeda difere do pacote; 404 `vendor_not_found`; 409 `idempotency_key_reused` |
 | GET | `/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts` | matriz §3 (leitura) | — | 200 `items` | 404 `vendor_not_found` |
-| POST | `/purchase-orders` | `director`, `admin_ph` | `vendor_id`, `contract_id?`, `amount_minor`, `currency_code`; header `Idempotency-Key` | 201 `Borrador` | 400 sem `Idempotency-Key`; 200 idempotente com mesma resposta |
-| POST | `/purchase-orders/:id/submit` | `director`, `admin_ph` | — | 200 `Pendiente aprobación` | 409 estado inválido |
-| POST | `/purchase-orders/:id/approve` | conforme nível (RN-4) | `threshold_version_id` atual | 200 `Aprobada` | 403 papel insuficiente; 422 nível > umbral 2 sem acta |
-| POST | `/purchase-orders/:id/board-act` | `presidente_consejo`, `secretario_consejo` | `board_act_document_id` | 200 | 422 sem documento; 409 OC não exige acta |
-| POST | `/purchase-orders/:id/close` | `director` | — | 200 `Cerrada` | 409 se não `Recibida` |
-| POST | `/purchase-orders/:id/reopen` | — | — | — | 409 `Cerrada → Borrador` (critério original) |
-| PUT | `/approval-thresholds` | D-8 pendente | `level1_amount_minor`, `level2_amount_minor`, `valid_from` | 201 nova versão | 422 `level1 >= level2`; 403 fora de D-8 |
-| POST | `/vendors/:id/evaluations` | `director`, `admin_ph` | `period_start`, `period_end`, `criteria` | 201 | 409 período duplicado; 422 score fora de 1–5 |
+| POST | `/v1/coproperties/:coproperty_id/purchase-orders` | `director`, `admin_ph` | `vendor_id`, `contract_id?`, `amount_minor`, `currency_code`; header `Idempotency-Key` | 201 `Borrador` | 400 sem `Idempotency-Key`; 200 idempotente com mesma resposta |
+| POST | `/v1/coproperties/:coproperty_id/purchase-orders/:id/submit` | `director`, `admin_ph` | — | 200 `Pendiente aprobación` | 409 estado inválido |
+| POST | `/v1/coproperties/:coproperty_id/purchase-orders/:id/approve` | conforme nível (RN-4) | `threshold_version_id` atual | 200 `Aprobada` | 403 papel insuficiente; 422 nível > umbral 2 sem acta |
+| POST | `/v1/coproperties/:coproperty_id/purchase-orders/:id/board-act` | `presidente_consejo`, `secretario_consejo` | `board_act_document_id` | 200 | 422 sem documento; 409 OC não exige acta |
+| POST | `/v1/coproperties/:coproperty_id/purchase-orders/:id/close` | `director` | — | 200 `Cerrada` | 409 se não `Recibida` |
+| POST | `/v1/coproperties/:coproperty_id/purchase-orders/:id/reopen` | — | — | — | 409 `Cerrada → Borrador` (critério original) |
+| PUT | `/v1/coproperties/:coproperty_id/approval-thresholds` | D-8 pendente | `level1_amount_minor`, `level2_amount_minor`, `valid_from` | 201 nova versão | 422 `level1 >= level2`; 403 fora de D-8 |
+| POST | `/v1/coproperties/:coproperty_id/vendors/:vendor_id/evaluations` | `director`, `admin_ph` | `period_start`, `period_end`, `criteria` | 201 | 409 período duplicado; 422 score fora de 1–5 |
+| POST | `/v1/coproperties/:coproperty_id/supplier-payables` | `accountant`, `admin_ph` (cadastro manual; via M48, só pelo evento confirmado — RN-11) | `vendor_id`, `amount_minor`, `currency_code`, `invoice_ingest_id?`, `purchase_order_id?`, `contract_id?`, `due_date?`; header `Idempotency-Key` | 201 `draft` | 409 `duplicate_invoice` (mesmo `invoice_ingest_id`); 422 `amount_minor` ≤ 0; 404 outro tenant |
+| GET | `/v1/coproperties/:coproperty_id/supplier-payables` | matriz §3 (leitura) | filtros `status`, `vendor_id` | 200 `items` | 404 outro tenant |
 
 ## 7. Eventos
 
@@ -298,7 +316,7 @@ Decisões:
 - D-3: Papel que aprova entre umbral 1 e 2: `director` ou um papel `purchasing` novo (não existe em `roles.ts`). Estado: `pendente CEO`.
 - D-4: Valores de umbral 1 e 2 em moeda do país. Estado: `pendente asesor` + CFO.
 - D-5: Identificação fiscal por país via `document_types` do pacote, com CO: NIT/CC/CE. Estado: `pendente CEO` (D-J1 de multi-país) e `pendente asesor`.
-- D-6: Factura de proveedor como borrador de CxP entra em M24 (catálogo E4 ext., linha 108) ou só em M48. Estado: `pendente CEO` + CFO; depende de G-FISC.
+- D-6: Factura de proveedor como borrador de CxP: **entra em M24** na tabela `supplier_payables` (§5, RN-11); o M48 só extrai, confirma com humano e emite `invoice.ingest.confirmed.v1` — não guarda CxP nem paga. Estado: `aceita` (reconciliação RF-122, 2026-12-14: dono único M24); calibração fiscal segue dependente de G-FISC.
 - D-7: Personal de proveedor (`employment: vendor`) fica em `modulo-personal-colaboradores` com vínculo a `vendor_id`. Estado: `pendente CEO` + CHRO + Legal.
 - D-8: Quem edita umbrales (admin_ph, presidente_consejo ou consejo com acta). Estado: `pendente CEO`.
 - D-9: Pagos salientes e conciliação fora de M24 (M35, M13; G-PAY). Estado: `pendente CEO` + CFO.
@@ -349,7 +367,7 @@ Objeções:
 ## 14. Fora de escopo do sistema
 
 - Pagos salientes e conciliação (M35, M13; G-PAY; D-9).
-- OCR e borrador de factura de proveedor (M48; D-6).
+- OCR de facturas de proveedor (M48). O borrador de CxP em si é deste módulo (`supplier_payables` §5, RN-11/D-6 resolvido RF-122), criado a partir da confirmação do M48.
 - Portal de cotización y licitación (M43; G-VENDOR-PORTAL; D-10).
 - Pólizas e siniestros (M26; M24 só lê estado; D-11).
 - Vitrine opt-in (M27) e marketplace (G-MARKETPLACE; D-12).
@@ -366,7 +384,7 @@ Objeções:
 | M24-3 | E4 ext. | `purchase_orders`, `approval_thresholds` e máquina de estados (RN-4, RN-5), com `Idempotency-Key`. | G-TENANT, G-COMPLIANCE-AUDIT, D-2, D-3, D-4 |
 | M24-4 | E6 ext. | Alertas de contrato e póliza via M44 e M26. | G-LEGAL-OPS, G-TENANT |
 | M24-5 | E4 ext. | Avaliação de proveedor (`vendor_evaluations`) e widget em DB-A/DB-B. | G-TENANT |
-| M24-6 | E4 ext. | Borrador de CxP a partir de factura de proveedor (M48). | G-FISC, D-6 |
+| M24-6 | E4 ext. | Borrador de CxP (`supplier_payables`) a partir de factura de proveedor confirmada (M48, RN-11). | G-FISC |
 | M24-7 | E0 | Decidir renomeação de "M24 WhatsApp" para INT-WA (Q-5). | G-OPS |
 
 ## Critérios de aceite (verificação 2026-12-12)

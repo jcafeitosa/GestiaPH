@@ -130,7 +130,7 @@ Nenhuma regra de quórum, mayoría ou número de dias é fixada aqui. Todas depe
 
 ## 5. Modelo de dados
 
-M46 não cria tabela própria no escopo inicial. Lê entidades de M10: `assembly`, `assembly_item`, `convocation`, `acta_draft`. Todas com `coproperty_id` (chave de tenant, RLS por `app.coproperty_id`, padrão de `apps/api/db/migrations/0001_tenant_rls.sql:8`) e `country_code`.
+M46 não cria tabela própria no escopo inicial. Lê entidades de M10: `assembly`, `assembly_item`, `convocation`, `acta_draft`. Todas com `coproperty_id` (chave de tenant, RLS por `app.coproperty_id`, padrão de `apps/api/db/migrations/0001_tenant_rls.sql:8`) e `country_code`. **Dono único (RF-121, reconciliação 2026-12-14):** `acta_draft` (tabela, estados e rotas `acta-drafts`) é do M10; o M46 é dono só do painel e da revisão (`GET /v1/secretaria/overview`, `POST .../acta-drafts/:draftId/review`), que grava `review_status` na tabela do M10.
 
 Proposta de alteração em M10 (dono: M10), com `review_status` para D-3:
 

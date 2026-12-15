@@ -64,7 +64,7 @@ Jurisdição: `CO`. A regra de horário e frequência vem de tabela por país, n
 - US-2: Como asesor, quero o registro completo de cada contato, para defender a cobrança ante queja ou SIC.
 - US-3: Como residente, quero que a cobrança respeite meus horários e que eu possa registrar acuerdo de pago.
 - RN-1: Nenhum envio de cobrança é gerado fora de `collection_contact_rules` vigente para `country_code` e canal. Regra ausente = envio bloqueado (fail closed).
-- RN-2: Janela de contato, dias permitidos e frequência máxima são dados da regra, com fonte citada. Valores provisórios (Ley 2300, art. 3): L-V 7:00 a 19:00, sábado 8:00 a 15:00, sem domingo nem festivo, um contato por dia, e não mais de um canal por semana após contato direto. Visitas ao domicílio ou ao trabalho ficam proibidas (art. 6).
+- RN-2: Janela de contato, dias permitidos e frequência máxima são dados da regra, com fonte citada. Valores provisórios (Ley 2300, art. 3): L-V 7:00 a 19:00, sábado 8:00 a 15:00, sem domingo nem festivo, um contato por dia, e não mais de um canal por semana após contato direto. Visitas ao domicílio ou ao trabalho ficam proibidas (art. 6). **Fonte canônica única da janela de contato de cobranza (RF-121, reconciliação 2026-12-14):** os demais módulos (M8, M22, M6, M14, M44…) só referenciam esta regra e `collection_contact_rules` — não redefinem valores.
 - RN-3: Cada tentativa, enviada ou bloqueada, gera `collection_contact_log` com motivo. Registros não são editáveis (append-only).
 - RN-4: Quando existe acuerdo de pago vigente ou reclamo aberto, o envio automático de cobrança é suspenso para aquela unidade.
 - RN-5: Plantilla sem aprovação vigente não pode ser usada. Versão usada é gravada no registro.

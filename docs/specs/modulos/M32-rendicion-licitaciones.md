@@ -212,22 +212,22 @@ Consumidos, não criados aqui: `country_pack` e `jurisdiction_rule` ([multi-pais
 
 ## 6. API
 
-Planejada. Nenhuma rota de M32 existe (seção 9). Prefixo: `/v1/coproperties/:coproperty_id/accountability/...` e `/v1/coproperties/:coproperty_id/procurement/...`. Papel = matriz da seção 3. Escritas que alteram estado financeiro ou de aprovação (publicar, adjudicar) exigem `Idempotency-Key`.
+Planejada. Nenhuma rota de M32 existe (seção 9). Prefixo: `/v1/coproperties/:coproperty_id/accountability/...`, `/v1/coproperties/:coproperty_id/procurement/...` e `/v1/coproperties/:coproperty_id/portal/...` (rotas `portal/*` da tabela; RF-125: toda rota desta seção sob `/v1`). Papel = matriz da seção 3. Escritas que alteram estado financeiro ou de aprovação (publicar, adjudicar) exigem `Idempotency-Key`.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/accountability/periods` | `admin_ph` | `kind`, `period_start`, `period_end`, `management_company_id?` | 201 `borrador` | 400 sem `coproperty_id`; 409 período sobreposto |
-| POST | `/accountability/periods/:id/versions` | `admin_ph`, `accountant` (blocos financeiros) | `template_code` | 201 versão | 422 template fora do `country_pack`; 409 período `aprobada` |
-| POST | `/accountability/periods/:id/submit` | `admin_ph` | — | 200 `pendiente_consejo` | 422 checklist incompleto (RN-3) |
-| POST | `/accountability/periods/:id/publish` | `admin_ph` | `Idempotency-Key` | 200 `aprobada` publicada | 409 `signature_not_completed` (M36); 422 checklist incompleto |
-| GET | `/accountability/periods/:id` | matriz §3 | — | 200 | 404 (inclui outro tenant, via RLS) |
-| PUT | `/portal/policy` | consejo (D-4) | `level`, `valid_from`, `decision_ref` | 201 nova versão | 403 fora do consejo; 422 nível inválido |
-| GET | `/portal/accountability` | `residente`, `copropietario` | — | 200 só `aprobada` no nível | 404 (nunca devolve borrador) |
-| POST | `/procurement/processes` | `admin_ph` | `amount_minor`, `category`, `fecha_cierre` | 201 `borrador` com `threshold_code` | 422 `formal_process_required` (RN-5) |
-| POST | `/procurement/processes/:id/publish` | `admin_ph` | `Idempotency-Key`, `weights` (soma 100) | 200 `publicada` | 422 pesos ≠ 100; 409 estado inválido |
-| GET | `/procurement/processes/:id/bids` | membro de comissão após `fecha_cierre` | — | 200 | 403 antes de `fecha_cierre` ou fora da comissão (CA2) |
-| POST | `/procurement/processes/:id/evaluations` | membro de comissão | `bid_id`, `criterion`, `score` ou `conflict_declared` | 201 | 422 `conflict_declared` com score (CA3); 409 duplicado |
-| POST | `/procurement/processes/:id/award` | consejo (M36 `BOARD_MAJORITY`, D-5) | `Idempotency-Key`, `bid_id` | 200 `adjudicada` | 409 `signature_not_completed`; 422 `bid_id` sem avaliação completa |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods` | `admin_ph` | `kind`, `period_start`, `period_end`, `management_company_id?` | 201 `borrador` | 400 sem `coproperty_id`; 409 período sobreposto |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/versions` | `admin_ph`, `accountant` (blocos financeiros) | `template_code` | 201 versão | 422 template fora do `country_pack`; 409 período `aprobada` |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/submit` | `admin_ph` | — | 200 `pendiente_consejo` | 422 checklist incompleto (RN-3) |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/publish` | `admin_ph` | `Idempotency-Key` | 200 `aprobada` publicada | 409 `signature_not_completed` (M36); 422 checklist incompleto |
+| GET | `/v1/coproperties/:coproperty_id/accountability/periods/:id` | matriz §3 | — | 200 | 404 (inclui outro tenant, via RLS) |
+| PUT | `/v1/coproperties/:coproperty_id/portal/policy` | consejo (D-4) | `level`, `valid_from`, `decision_ref` | 201 nova versão | 403 fora do consejo; 422 nível inválido |
+| GET | `/v1/coproperties/:coproperty_id/portal/accountability` | `residente`, `copropietario` | — | 200 só `aprobada` no nível | 404 (nunca devolve borrador) |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes` | `admin_ph` | `amount_minor`, `category`, `fecha_cierre` | 201 `borrador` com `threshold_code` | 422 `formal_process_required` (RN-5) |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes/:id/publish` | `admin_ph` | `Idempotency-Key`, `weights` (soma 100) | 200 `publicada` | 422 pesos ≠ 100; 409 estado inválido |
+| GET | `/v1/coproperties/:coproperty_id/procurement/processes/:id/bids` | membro de comissão após `fecha_cierre` | — | 200 | 403 antes de `fecha_cierre` ou fora da comissão (CA2) |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes/:id/evaluations` | membro de comissão | `bid_id`, `criterion`, `score` ou `conflict_declared` | 201 | 422 `conflict_declared` com score (CA3); 409 duplicado |
+| POST | `/v1/coproperties/:coproperty_id/procurement/processes/:id/award` | consejo (M36 `BOARD_MAJORITY`, D-5) | `Idempotency-Key`, `bid_id` | 200 `adjudicada` | 409 `signature_not_completed`; 422 `bid_id` sem avaliação completa |
 
 ## 7. Eventos
 
@@ -334,7 +334,7 @@ Decisões (D-n):
 - D-3: Valores de `UM_MENOR` (3.000.000 COP) e `UM_LICITACION` (15.000.000 COP). São default CEO sem dictamen ([plantillas](../../product/plantillas-rendicion-m32.md), linhas 34–42). Estado: `pendente asesor` + CFO.
 - D-4: Instância que aprova a rendición: consejo, asamblea ou ambos. Os estados `pendiente_consejo` e `pendiente_asamblea` coexistem; o copy da matriz diz «aprobada en asamblea»; o original dizia «consejo aprueba Parte A e C». Estado: `pendente CEO` + asesor (G-LEGAL-ASM).
 - D-5: Mecanismo de aprovação da rendición. A integração mapeia rendición a `DUAL` (admin + presidente) e a sequência do mesmo documento usa `BOARD_MAJORITY` ([integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md)). Estado: `pendente CEO` + CTO.
-- D-6: Dono dos umbrales. `approval_thresholds` é de M24 (OC, [M24](M24-proveedores.md) RN-1 e tabela `approval_thresholds`) e `UM_*` seriam de M32 (processo). Uma tabela ou duas? Estado: `pendente CEO` + CTO.
+- D-6: Dono dos umbrales: **uma tabela só** — `approval_thresholds` do M24 ([M24](M24-proveedores.md) RN-1, §5 desta spec), com `level1` = `UM_MENOR` e `level2` = `UM_LICITACION`; o processo M32 grava `threshold_version_id` vigente e `threshold_code` derivado, sem tabela paralela nem valores próprios. A calibração dos valores segue pendente (D-3 deste módulo + D-4 do M24; CEO + asesor/CFO). Estado: `aceita` (reconciliação RF-121, 2026-12-14: dono único M24).
 - D-7: Papel de membro de comissão de licitação. Não existe em `roles.ts`. Estado: `pendente CEO` + CTO.
 - D-8: Subdomínios `accountability` e `procurement` no mesmo módulo M32. Estado: `aceita` (debate CPO, linha 20; acta de cierre, Parte C).
 - D-9: Subasta inversa e e-procurement (GAP-17) fora de M32; fase P2+ conforme debate CPO. Estado: `aceita` (debate CPO, linha 20).

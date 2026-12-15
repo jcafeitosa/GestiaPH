@@ -77,7 +77,7 @@ Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95
 - RN-4: orden de aplicación de pagos a cargos: **una sola regla**, la de D-1: el pago se aplica solo al cargo indicado explícitamente por `charge_id` (o a la lista explícita, en su orden), sin imputación automática por antigüedad ni por prioridad. `allocatePayment` no reordena; la vista de cartera puede ordenar por antigüedad con `compareChargesByDueDate` solo para mostrar. La parte contable/legal sigue pendiente del contador (PA-102).
 - RN-5: clasificación de mora por días de vencimiento: **pendiente, ver D-2**.
 - RN-6: un acuerdo vigente cambia el estado de la unidad a `acuerdo` mientras cumple; incumplimiento lleva a `prejuridico` solo con política aprobada. Fuente: `modulo-dashboard-asesoria-juridica-cobranza.md:147-153`. Autorización de prejurídico y judicial `[PENDENTE-ASESOR]`.
-- RN-7: contacto de cobranza respeta franjas horarias de Ley 2300/2023 (regra de CO, em `jurisdiction_rule`). Valores en el doc de producto (`modulo-dashboard-asesoria-juridica-cobranza.md:185`) no son validez jurídica: `[PENDENTE-ASESOR]`.
+- RN-7: contacto de cobranza respeta franjas horarias de Ley 2300/2023 (regra de CO, em `jurisdiction_rule`). Valores en el doc de producto (`modulo-dashboard-asesoria-juridica-cobranza.md:185`) no son validez jurídica: `[PENDENTE-ASESOR]`. A janela é definida só no M54 (`collection_contact_rules`, RN-2 — dono único RF-121); o M8 apenas a referencia.
 - RN-8: honorarios por caso (`fee_per_collection_case`) con tope y acta: `[PENDENTE-ASESOR]` (G-LEGAL-COBRANZA).
 - RN-9: los montos se guardan en centavos de la moneda de la jurisdicción (CO: COP) como entero (`bigint`), igual que Wompi (`integracion-wompi.md`, paso 2). Sin `float`. Nombre único de columna y campo: `amount_minor`; el helper compartido es `packages/contracts/src/money.ts` (#294).
 - RN-10: receita extra do conjunto (locação, concessões, antenas/energia/telecom e afins) vai 100% líquida ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos (≥1%); split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto — só via presupuesto aprovado; multas/juros ficam fora do orçamento de receita extra (D24, 2026-12-13; destino registrado em M45, lançamento em M13). M8 não compensa receita extra contra cargos da unidad.
@@ -125,6 +125,7 @@ Todas as escritas financeiras exigem `Idempotency-Key`. Formato de erro: `{ erro
 ## 7. Integrações e eventos
 
 - Entrada: webhook do adaptador Wompi (M9; Wompi é o primeiro `PaymentProvider`, ver [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §1) cria ou atualiza `payment_intents` e chama a aplicação em `ledger_allocations` dentro de uma transação de banco. Hoje o `TODO(cartera)` em `wompi-routes.ts:108` marca o ponto.
+- Entrada (M25, RF-122): consome `convivencia.charge.requested.v1` (produtor M25) **só** com `approval_acta_id` e cria um `billing_charge` de multa de convivencia para a unidad do sancionado (`amount_minor` do evento, idempotente por `charge_request_id`/`sanction_id` — D-12). Sem acta aprovada o M25 não emite o evento (M25 RN-1) e o M8 não cria cargo.
 - Saída (planejada): `billing.charge.created`, `billing.allocation.created`, `billing.allocation.reversed`, `billing.statement.updated`. Entrega por outbox no mesmo banco (ADR-020: `docs/architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md`). Sem evidência de emissão de evento no código.
 - Dependência de M13 (contabilidade): o asiento contable da aplicación é consumidor de `billing.allocation.created`. Não implementado.
 - Dependência de M6 (comunicações) para recordatorios de mora: depende de ADR-020 e de G-LEGAL-MKT para plantillas.
@@ -218,6 +219,7 @@ Decisões:
 | D-9 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-10 | Scoring externo fora do sistema. | [INFERÊNCIA]: lista "Não entra" da versão anterior deste arquivo; sem fonte de decisão localizada | `pendente CEO` (+ asesor, Q-8) |
 | D-11 | Reporte a centrales de riesgo fora do sistema. | [INFERÊNCIA]: lista "Não entra" da versão anterior; base legal em Q-8 | `pendente CEO` + asesor (Q-8, [PENDENTE-ASESOR]) |
+| D-12 | Consumidor da multa de convivencia do M25: o **M8** consome `convivencia.charge.requested.v1` do M25 e cria o cargo (§7); a firma M36 é a do acta que autoriza, não um caminho paralelo de cobrança. Sem `approval_acta_id` não há evento nem cargo (M25 RN-1). | [M25-convivencia](./M25-convivencia.md) §7 (eventos) e RN-1 | `aceita` (reconciliação RF-122, 2026-12-14) |
 
 Objeções do Crítico (C-n):
 - C-1: pagar sem RLS (G-TENANT) expõe saldos entre copropiedades. Bloqueio de produção.

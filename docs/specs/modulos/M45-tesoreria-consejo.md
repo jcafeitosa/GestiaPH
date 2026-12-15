@@ -120,7 +120,7 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Observação |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/finance/month-close` (real, `apps/api/src/app.ts:136`) | COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES | — | 200 | 403 `forbidden_role` | real (somente month-close; `finance/handlers.ts:17-19`) |
+| GET | `/v1/finance/month-close` (real, `apps/api/src/app.ts:606`) | COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES | — | 200 | 403 `forbidden_role` | real; dono da rota é o M35 (RF-121) — M45 só lê (`finance/handlers.ts:25-32`) |
 | GET | `/v1/funds` | tesorero, presidente, secretario, consejero, revisor_fiscal, accountant | — | 200 `{items: fund[]}` com saldo | 403 `forbiddenRole` | planejado |
 | GET | `/v1/funds/:id/movements` | mesmos | `from`, `to` | 200 `{items: fund_movement[]}` | 403; 404 | planejado |
 | POST | `/v1/funds/:id/movements` | tesorero | `amount_minor`, `kind`, `source_ref?` | 201 `fund_movement` | 403 `forbidden_role`; 409 `source_required` (RN-1); 422 `insufficient_balance` (RN-5); 409 `human_only_action` | `Idempotency-Key` obrigatório (financeiro) |
