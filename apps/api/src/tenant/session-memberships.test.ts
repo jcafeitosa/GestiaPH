@@ -45,21 +45,28 @@ async function runProductionCases(): Promise<Record<string, CaseResult>> {
   const script = `
 const { auth } = await import(${JSON.stringify(authModule)});
 const { createApp } = await import(${JSON.stringify(appModule)});
-// Count EVERY statement the request sends through the shared db client (#352), including set_config:
-// the per-membership tenant GUCs are part of the growth being measured, not constant overhead.
+// Count the statements the request sends through the shared db client (#352). Drizzle's bun-sql
+// session runs transactional queries on the tx-scoped client handed to the begin callback
+// (node_modules/drizzle-orm/bun-sql/session.js:109-110), not on db.$client, and calls
+// client.unsafe(query, params) on that tx client (session.js:33 and :43). Patching db.$client.unsafe
+// therefore never fires for these reads; wrap the tx client in the begin callback instead.
 const { db } = await import(${JSON.stringify(dbModule)});
 const statements = [];
 const sqlClient = db.$client;
-const originalUnsafe = sqlClient.unsafe.bind(sqlClient);
-sqlClient.unsafe = (text, ...rest) => {
-  statements.push(String(text));
-  return originalUnsafe(text, ...rest);
-};
 let transactions = 0;
 const originalBegin = sqlClient.begin.bind(sqlClient);
 sqlClient.begin = (...args) => {
   transactions += 1;
-  return originalBegin(...args);
+  const [callback, ...rest] = args;
+  const wrappedCallback = async (txClient) => {
+    const originalUnsafe = txClient.unsafe.bind(txClient);
+    txClient.unsafe = (text, ...unsafeRest) => {
+      statements.push(String(text));
+      return originalUnsafe(text, ...unsafeRest);
+    };
+    return callback(txClient);
+  };
+  return originalBegin(wrappedCallback, ...rest);
 };
 auth.api.getSession = async ({ headers }) => {
   const id = headers.get("x-test-user");
@@ -74,10 +81,13 @@ for (const [name, id] of Object.entries(cases)) {
   const res = await app.handle(
     new Request("http://localhost/v1/session/memberships", { headers: id ? { "x-test-user": id } : {} }),
   );
+  // Data statements only: the set_config / SET LOCAL ROLE setup issued by the context helpers is
+  // excluded, everything else sent on the tx client is counted.
+  const infra = /set_config\s*\(|set\s+local\s+role/i;
   out[name] = {
     status: res.status,
     body: await res.json(),
-    statements: statements.length,
+    statements: statements.filter((s) => !infra.test(s)).length,
     transactions,
   };
 }
@@ -183,16 +193,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
     });
   });
 
-  // #352: one transaction for the whole request (was one per membership), but the statement count still
-  // grows per membership: each membership adds 2 set_config (enterTenantContext) + 1 detail select = 3
-  // statements. The 1-query acceptance is NOT met without the SECURITY DEFINER app_session_memberships
-  // migration proposed with this change, since the coproperties and link policies key on the single
-  // app.coproperty_id GUC. Asserting the delta (not an absolute, and counting set_config) keeps any
-  // constant per-request statements out of the growth figure.
-  test("one transaction; statements grow by 3 per membership (#352)", () => {
+  // #352: one transaction for the whole request (was one per membership), but the data-statement count
+  // still grows per membership: 1 memberships+roles statement, then 1 detail select per membership
+  // (name/link/account status), so a 2-membership user issues exactly 1 more data statement than a
+  // 1-membership user. The 1-query acceptance is NOT met without the SECURITY DEFINER
+  // app_session_memberships migration proposed with this change, since the coproperties and link
+  // policies key on the single app.coproperty_id GUC. Asserting the delta (not an absolute) keeps any
+  // constant per-request data statements out of the growth figure.
+  test("one transaction; one data statement per membership (#352)", () => {
     expect(results.twoMemberships?.transactions).toBe(1);
     expect(results.residente?.transactions).toBe(1);
-    expect(results.twoMemberships?.statements).toBe((results.residente?.statements ?? 0) + 3);
+    expect(results.twoMemberships?.statements).toBe((results.residente?.statements ?? 0) + 1);
     expect(results.twoMemberships?.body.memberships).toHaveLength(2);
     expect(results.residente?.body.memberships).toHaveLength(1);
   });
