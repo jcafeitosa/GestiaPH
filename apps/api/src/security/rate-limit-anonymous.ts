@@ -1,7 +1,8 @@
-// Per-instance fixed-window rate limit for anonymous routes (RF-055, #339): routes that need no
-// credentials (public forms and portal, edge announce, MCP/OAuth discovery, machine webhooks). Better Auth already limits /api/auth/*, and the vendor portal and pilot-lead
-// handler keep their stricter database quotas; this limiter is the generic first line in front of
-// every anonymous route, counted by client IP.
+// Fixed-window quota for anonymous routes (RF-055, #339): routes that need no credentials (public forms and
+// portal, edge announce, MCP/OAuth discovery, machine webhooks). The counter is the shared DB quota in
+// public-rate-limit.ts, so every API instance sees one count per client. Better Auth already limits /api/auth/*,
+// and the vendor portal and pilot-lead handler keep their stricter database quotas. This module only classifies
+// routes and builds keys; app.ts performs the admission check.
 import { createHash } from "node:crypto";
 
 /** Window quota for one bucket. `max` requests are admitted per `windowMs`, counted per client IP. */
@@ -65,7 +66,7 @@ export function anonymousBucket(pathname: string, method: string): AnonymousBuck
 }
 
 /**
- * Stable bucket identity for the client IP, hashed so raw addresses are not kept in bucket keys.
+ * Stable bucket identity for the client IP, hashed so raw addresses are not kept in quota keys.
  * The web nginx overwrites X-Real-IP with the peer address, so only that header counts (the
  * same rule as clientIp in tenant/audit.ts); X-Forwarded-For is client-controlled and ignored.
  * Requests with no such header share one strict "no-ip" bucket.
@@ -77,53 +78,15 @@ export function clientIdentity(request: Request): string {
   return createHash("sha256").update(ip).digest("hex").slice(0, 32);
 }
 
-/** Bucket key for one request: the anonymous route bucket plus the hashed client identity. */
-export function anonymousRateLimitKey(request: Request, bucket: AnonymousBucket): string {
-  return `${bucket.name}:${clientIdentity(request)}`;
-}
-
-/** Outcome of one admission check. `retryAfterSeconds` is set only when the request is refused. */
-export type QuotaDecision = { allowed: boolean; retryAfterSeconds: number; remaining: number };
-
-export type AnonymousRateLimiter = {
-  consume: (key: string, limit: RateLimitSpec) => QuotaDecision;
-};
-
-type BucketEntry = { windowStart: number; windowMs: number; count: number };
-
-/** Expired buckets are swept once the map grows past this size, so idle keys cannot grow it without bound. */
-const SWEEP_AT = 4096;
-
 /**
- * In-memory fixed-window limiter. One instance per app process: with several API instances each
- * admits its own quota, so the nginx `limit_req` zone in front of /v1 is the cross-instance bound
- * and this limiter is the per-instance first line (and the bound when the API is reached directly).
- * The window starts at its bucket's first request and does not slide. `now` is injectable for tests.
+ * Quota key for one request. The `anon:` prefix keeps these rows apart from the vendor portal's keys and from
+ * Better Auth's keys in the shared rate_limit table.
  */
-export function createAnonymousRateLimiter(now: () => number = Date.now): AnonymousRateLimiter {
-  const buckets = new Map<string, BucketEntry>();
-  return {
-    consume(key, limit) {
-      const t = now();
-      if (buckets.size > SWEEP_AT) {
-        for (const [k, entry] of buckets) {
-          if (t >= entry.windowStart + entry.windowMs) buckets.delete(k);
-        }
-      }
-      const entry = buckets.get(key);
-      if (!entry || t >= entry.windowStart + entry.windowMs) {
-        buckets.set(key, { windowStart: t, windowMs: limit.windowMs, count: 1 });
-        return { allowed: true, retryAfterSeconds: 0, remaining: limit.max - 1 };
-      }
-      if (entry.count >= limit.max) {
-        return {
-          allowed: false,
-          retryAfterSeconds: Math.max(1, Math.ceil((entry.windowStart + entry.windowMs - t) / 1000)),
-          remaining: 0,
-        };
-      }
-      entry.count += 1;
-      return { allowed: true, retryAfterSeconds: 0, remaining: limit.max - entry.count };
-    },
-  };
+export function anonymousRateLimitKey(request: Request, bucket: AnonymousBucket): string {
+  return `anon:${bucket.name}:${clientIdentity(request)}`;
 }
+
+/** Admission check for one quota key: true admits the request, false refuses it. */
+export type AnonymousRateLimiter = {
+  consume: (key: string, limit: RateLimitSpec) => Promise<boolean>;
+};

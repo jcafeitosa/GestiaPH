@@ -45,9 +45,9 @@ import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import {
   anonymousBucket,
   anonymousRateLimitKey,
-  createAnonymousRateLimiter,
   type AnonymousRateLimiter,
 } from "./security/rate-limit-anonymous.ts";
+import { consumePublicQuota } from "./security/public-rate-limit.ts";
 import { handleUnlockDoor } from "./access/door-unlock-handlers.ts";
 import { handleAcceptInvitation, handleCreateBatchInvitationsByUnit, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
@@ -499,7 +499,8 @@ export function createApp(
   // access. The default reads the flag per request; tests pass their own function.
   const isOpeningEnabled = options.isOpeningEnabled ?? (() => vendorBidOpeningEnabled());
   const openingDisabled = (): Response | null => openingDisabledResponse(isOpeningEnabled());
-  const anonymousLimiter = options.anonymousRateLimiter ?? createAnonymousRateLimiter();
+  const anonymousLimiter =
+    options.anonymousRateLimiter ?? { consume: (key, limit) => consumePublicQuota(key, limit) };
 
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
@@ -539,14 +540,15 @@ export function createApp(
       const { pathname } = new URL(request.url);
       const bucket = anonymousBucket(pathname, request.method);
       if (bucket) {
-        const decision = anonymousLimiter.consume(
+        const admitted = await anonymousLimiter.consume(
           anonymousRateLimitKey(request, bucket),
           bucket.limit,
         );
-        if (!decision.allowed) {
+        if (!admitted) {
           const headers = new Headers({
             "x-request-id": assignRequestId(request),
-            "retry-after": String(decision.retryAfterSeconds),
+            // The window length: an upper bound on the wait, since the shared counter does not report its reset.
+            "retry-after": String(Math.ceil(bucket.limit.windowMs / 1000)),
           });
           applySecurityHeaders(headers);
           return Response.json(

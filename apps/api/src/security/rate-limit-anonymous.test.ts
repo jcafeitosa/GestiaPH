@@ -1,6 +1,6 @@
-// RF-055 (#339): the anonymous-route rate limiter and the 1 MiB body cap, without a database.
-// The limiter is pure in-memory logic with an injected clock; the app-wiring cases use routes whose
-// handlers answer before touching the database (pilot-lead validation, the oversized/rate refusals).
+// RF-055 (#339): route classification and the 1 MiB body cap. The quota is the shared DB counter
+// (public-rate-limit.ts); the injected cases stub it, and one end-to-end case runs the real counter.
+import { randomUUID } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import { createApp, MAX_BODY_BYTES, requestBodyTooLarge } from "../app.ts";
 import {
@@ -9,7 +9,6 @@ import {
   anonymousBucket,
   anonymousRateLimitKey,
   clientIdentity,
-  createAnonymousRateLimiter,
   type AnonymousRateLimiter,
 } from "./rate-limit-anonymous.ts";
 
@@ -57,40 +56,18 @@ describe("anonymousBucket", () => {
   });
 });
 
-describe("createAnonymousRateLimiter", () => {
-  test("admits up to max in the window, refuses the next, and restarts after windowMs", () => {
-    let now = 1_700_000_000_000;
-    const limiter = createAnonymousRateLimiter(() => now);
-    const limit = { max: 3, windowMs: 60_000 };
-    const decisions = [
-      limiter.consume("k", limit),
-      limiter.consume("k", limit),
-      limiter.consume("k", limit),
-      limiter.consume("k", limit),
-    ];
-    expect(decisions.map((d) => d.allowed)).toEqual([true, true, true, false]);
-    expect(decisions[3]?.remaining).toBe(0);
-    expect(decisions[3]?.retryAfterSeconds).toBe(60);
-
-    now += 30_000;
-    expect(limiter.consume("k", limit).allowed).toBe(false);
-    expect(limiter.consume("other-key", limit).allowed).toBe(true);
-
-    now += 30_001;
-    expect(limiter.consume("k", limit).allowed).toBe(true);
-  });
-
-  test("the window anchors at the first request of the bucket, per key", () => {
-    let now = 0;
-    const limiter = createAnonymousRateLimiter(() => now);
-    const limit = { max: 1, windowMs: 10_000 };
-    expect(limiter.consume("a", limit).allowed).toBe(true);
-    now = 9_999;
-    expect(limiter.consume("a", limit).allowed).toBe(false);
-    expect(limiter.consume("b", limit).allowed).toBe(true);
-    now = 10_000;
-    expect(limiter.consume("a", limit).allowed).toBe(true);
-    expect(limiter.consume("b", limit).allowed).toBe(false);
+describe("anonymousRateLimitKey", () => {
+  test("one counter per route bucket and client: the same IP on two buckets never shares a count", () => {
+    const req = new Request(BASE, { headers: { "x-real-ip": "203.0.113.7" } });
+    const lead = anonymousRateLimitKey(req, { name: "pilot-lead", limit: ANONYMOUS_INTERACTIVE_LIMIT });
+    const edge = anonymousRateLimitKey(req, { name: "edge-announce", limit: ANONYMOUS_INTERACTIVE_LIMIT });
+    const otherIp = anonymousRateLimitKey(
+      new Request(BASE, { headers: { "x-real-ip": "203.0.113.8" } }),
+      { name: "pilot-lead", limit: ANONYMOUS_INTERACTIVE_LIMIT },
+    );
+    expect(lead).not.toBe(edge);
+    expect(lead).not.toBe(otherIp);
+    expect(lead.startsWith("anon:pilot-lead:")).toBe(true);
   });
 });
 
@@ -115,7 +92,7 @@ describe("clientIdentity", () => {
     expect(bucket).not.toBeNull();
     if (bucket) {
       const key = anonymousRateLimitKey(withBoth, bucket);
-      expect(key.startsWith("pilot-lead:")).toBe(true);
+      expect(key.startsWith("anon:pilot-lead:")).toBe(true);
       expect(key).not.toContain("203.0.113.7");
     }
   });
@@ -205,7 +182,7 @@ describe("app wiring (RF-055, #339)", () => {
 
   test("an exhausted anonymous quota answers 429 rate_limited with Retry-After", async () => {
     const denyAll: AnonymousRateLimiter = {
-      consume: () => ({ allowed: false, retryAfterSeconds: 42, remaining: 0 }),
+      consume: async () => false,
     };
     const app = createApp({ anonymousRateLimiter: denyAll });
     const res = await app.handle(
@@ -216,7 +193,7 @@ describe("app wiring (RF-055, #339)", () => {
       }),
     );
     expect(res.status).toBe(429);
-    expect(res.headers.get("retry-after")).toBe("42");
+    expect(res.headers.get("retry-after")).toBe("60");
     expect(await res.json()).toMatchObject({ error: "rate_limited" });
 
     const preflight = await app.handle(
@@ -227,7 +204,7 @@ describe("app wiring (RF-055, #339)", () => {
 
   test("the anonymous quota never refuses an authenticated route, but the body cap still applies", async () => {
     const denyAll: AnonymousRateLimiter = {
-      consume: () => ({ allowed: false, retryAfterSeconds: 42, remaining: 0 }),
+      consume: async () => false,
     };
     const app = createApp({ anonymousRateLimiter: denyAll });
     const small = await app.handle(
@@ -250,5 +227,20 @@ describe("app wiring (RF-055, #339)", () => {
       }),
     );
     expect(oversized.status).toBe(413);
+  });
+
+  test("the default quota is the shared DB counter: the 121st anonymous request from one client answers 429", async () => {
+    // A fresh client id per run, so earlier runs' counts in the shared rate_limit table cannot leak in.
+    const client = `test-${randomUUID()}`;
+    const app = createApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < ANONYMOUS_INTERACTIVE_LIMIT.max + 1; i++) {
+      const res = await app.handle(
+        requestFor("/v1/edge/announce/status", { headers: { "x-real-ip": client } }),
+      );
+      statuses.push(res.status);
+    }
+    expect(statuses.slice(0, ANONYMOUS_INTERACTIVE_LIMIT.max).every((s) => s !== 429)).toBe(true);
+    expect(statuses[ANONYMOUS_INTERACTIVE_LIMIT.max]).toBe(429);
   });
 });
