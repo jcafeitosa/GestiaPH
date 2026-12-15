@@ -3,7 +3,7 @@ import { auth } from "../auth/auth.ts";
 import { copropertyManagements, coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
 import { authDb } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
-import { findDbMembership, requireTenantContext, resolveSessionCaller } from "./guard.ts";
+import { findDbMembership, platformAccountStatus, requireTenantContext, resolveSessionCaller } from "./guard.ts";
 import { getSessionForRequest } from "../auth/session.ts";
 import { withTenantRequest } from "./request-tx.ts";
 import { errorResponse } from "./errors.ts";
@@ -110,6 +110,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
     coproperty_id: string;
     coproperty_name: string;
     status: MembershipStatus;
+    account_status?: string;
     roles: CopropertyRole[];
   }[] = [];
 
@@ -117,8 +118,8 @@ export async function handleListMemberships(req: Request): Promise<Response> {
   // This avoids N transactions and respects RLS — each call sets app.coproperty_id for that membership's coproperty.
   for (const m of rows) {
     const tenant = { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId };
-    const [copropertyAndLink] = await withTenantContext(tenant, (tx) =>
-      tx
+    const [copropertyAndLink] = await withTenantContext(tenant, async (tx) => {
+      const found = await tx
         .select({
           displayName: coproperties.displayName,
           linkStatus: copropertyManagements.status,
@@ -133,8 +134,12 @@ export async function handleListMemberships(req: Request): Promise<Response> {
           ),
         )
         .where(eq(coproperties.id, m.copropertyId))
-        .limit(1),
-    );
+        .limit(1);
+      // RF-114 (#386): the platform account status rides along so the picker can show a suspended/closing/
+      // closed coproperty as blocked instead of offering a choice the tenant guard will refuse.
+      const accountStatus = await platformAccountStatus(tx, m.copropertyId, m.managementCompanyId);
+      return found.map((row) => ({ ...row, accountStatus }));
+    });
 
     const copropertyName = copropertyAndLink?.displayName ?? "Unknown";
     const linkStatus = copropertyAndLink?.linkStatus ?? null;
@@ -150,6 +155,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
       coproperty_id: m.copropertyId,
       coproperty_name: copropertyName,
       status,
+      ...(copropertyAndLink.accountStatus ? { account_status: copropertyAndLink.accountStatus } : {}),
       roles: m.roles as CopropertyRole[],
     });
   }

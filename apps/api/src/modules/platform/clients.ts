@@ -105,13 +105,14 @@ export function handleGetClient(request: Request, id: string): Promise<Response>
 }
 
 /**
- * Moves one account from `from` to `to` under the operator's grant. The UPDATE only matches when the
- * current status is `from`, so a stale or repeated request gets 409 and writes nothing.
+ * Moves one account from any of `from` to `to` under the operator's grant. The UPDATE only matches when
+ * the current status is in `from`, so a stale or repeated request gets 409 and writes nothing. `closed`
+ * is terminal: no transition lists it as a source, so a closed account can never leave that state.
  */
 async function changeStatus(
   request: Request,
   id: string,
-  from: AccountStatus,
+  from: readonly AccountStatus[],
   to: AccountStatus,
 ): Promise<Response> {
   return runAsPlatformRole(request, [Role.PLATFORM_OPERATOR], async (tx: DbTx, operator) => {
@@ -125,32 +126,59 @@ async function changeStatus(
     const reason = validateReason((body as { reason?: unknown } | null)?.reason);
     if (reason instanceof Response) return reason;
 
+    const before = await tx.execute(sql`select status, kind, ref_id from platform_client_account where id = ${id}`);
+    const [current] = before as unknown as { status: string; kind: string; ref_id: string | null }[];
+    if (!current) return err("not_found", "Cliente no encontrado.", 404);
+    if (!from.includes(current.status as AccountStatus)) {
+      return err("invalid_transition", `El cliente está en estado ${current.status}; no se puede pasar a ${to}.`, 409);
+    }
+
     const updated = await tx.execute(sql`
       update platform_client_account set status = ${to}
-      where id = ${id} and status = ${from}
+      where id = ${id} and status in (${sql.join(from.map((s) => sql`${s}`), sql`, `)})
       returning id
     `);
     if ((updated as unknown as unknown[]).length === 0) {
-      const existing = await tx.execute(sql`select status from platform_client_account where id = ${id}`);
-      const [row] = existing as unknown as { status: string }[];
-      if (!row) return err("not_found", "Cliente no encontrado.", 404);
-      return err("invalid_transition", `El cliente está en estado ${row.status}; no se puede pasar a ${to}.`, 409);
+      return err("invalid_transition", `El cliente está en estado ${current.status}; no se puede pasar a ${to}.`, 409);
     }
 
     await tx.execute(sql`
       insert into platform_account_status_history (account_id, from_status, to_status, reason, actor_id)
-      values (${id}, ${from}, ${to}, ${reason}, ${operator.userId})
+      values (${id}, ${current.status}, ${to}, ${reason}, ${operator.userId})
     `);
+
+    // Offboarding (RF-114): entering closing or closed expires every pending membership invitation of the
+    // account, so nobody can still join a coproperty on its way out. Suspending does not: it is reversible.
+    if (to === "closing" || to === "closed") {
+      await tx.execute(sql`
+        select app_expire_pending_invitations(
+          ${current.kind === "coproperty" ? current.ref_id : null},
+          ${current.kind === "management_company" ? current.ref_id : null})
+      `);
+    }
     return Response.json({ client: { id, status: to } });
   });
 }
 
-/** POST /v1/platform/clients/:id/suspend {reason}. platform_operator only. active -> suspended. */
+/** POST /v1/platform/clients/:id/suspend {reason}. platform_operator only. active -> suspended. Blocks tenant use (0147). */
 export function handleSuspendClient(request: Request, id: string): Promise<Response> {
-  return changeStatus(request, id, "active", "suspended");
+  return changeStatus(request, id, ["active"], "suspended");
 }
 
 /** POST /v1/platform/clients/:id/reactivate {reason}. platform_operator only. suspended -> active. */
 export function handleReactivateClient(request: Request, id: string): Promise<Response> {
-  return changeStatus(request, id, "suspended", "active");
+  return changeStatus(request, id, ["suspended"], "active");
+}
+
+/**
+ * POST /v1/platform/clients/:id/begin-closing {reason}. platform_operator only. active|suspended -> closing.
+ * Closing starts the offboarding: tenant use is blocked (0147) and pending invitations expire.
+ */
+export function handleBeginClosingClient(request: Request, id: string): Promise<Response> {
+  return changeStatus(request, id, ["active", "suspended"], "closing");
+}
+
+/** POST /v1/platform/clients/:id/finish-closing {reason}. platform_operator only. closing -> closed (terminal). */
+export function handleFinishClosingClient(request: Request, id: string): Promise<Response> {
+  return changeStatus(request, id, ["closing"], "closed");
 }

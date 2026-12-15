@@ -216,6 +216,14 @@ export const esCO = {
     },
     workspaceSwitch: "Cambiar de copropiedad",
     noMemberships: "Tu cuenta no pertenece a ninguna copropiedad. Pide a tu administrador que te invite.",
+    noMembershipsHint:
+      "Si ya recibiste una invitación, inicia sesión con el correo invitado y acéptala desde el enlace del correo. También puedes abrir la invitación directamente aquí.",
+    haveInvitation: "Tengo una invitación",
+    accountBlocked: {
+      suspended: "Cuenta suspendida: contacta a tu administrador.",
+      closing: "Cuenta en cierre: contacta a tu administrador.",
+      closed: "Cuenta cerrada: contacta a tu administrador.",
+    },
     noDashboard: "Tu rol no tiene un panel disponible. Pide a tu administrador que revise tus permisos.",
     noAccessTitle: "Sin acceso",
     noAccessMessage: "Tu rol actual no incluye esta sección. Si crees que es un error, pide a tu administrador que revise tus permisos.",

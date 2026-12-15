@@ -43,7 +43,7 @@ import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import { handleUnlockDoor } from "./access/door-unlock-handlers.ts";
-import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
+import { handleAcceptInvitation, handleCreateBatchInvitationsByUnit, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
   handleCreateApproval,
@@ -186,6 +186,8 @@ import {
 import { PILOT_LEAD_PATH, handlePilotLead, pilotLeadPreflight, withPilotLeadCors } from "./modules/platform/pilot-lead.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
+  handleBeginClosingClient,
+  handleFinishClosingClient,
   handleGetClient,
   handleListClients,
   handleReactivateClient,
@@ -566,6 +568,7 @@ export function createApp(
       handleSetActiveCoproperty(request),
     )
     .post("/v1/memberships/invitations", ({ request }) => runInRequestTx(() => handleCreateInvitation(request)))
+    .post("/v1/memberships/invitations/batch-by-unit", ({ request }) => runInRequestTx(() => handleCreateBatchInvitationsByUnit(request)))
     .post("/v1/memberships/invitations/accept", ({ request }) => runInRequestTx(() => handleAcceptInvitation(request)))
     .post("/v1/onboarding/admin-invitation/accept", ({ request }) => handleAcceptAdminInvitation(request))
     .get("/v1/tenant/ping", async ({ request }) => runInRequestTx(() => handleTenantPing(request)))
@@ -1081,6 +1084,12 @@ export function createApp(
     .post("/v1/platform/clients/:id/suspend", async ({ request, params }) => handleSuspendClient(request, params.id))
     .post("/v1/platform/clients/:id/reactivate", async ({ request, params }) =>
       handleReactivateClient(request, params.id),
+    )
+    .post("/v1/platform/clients/:id/begin-closing", async ({ request, params }) =>
+      handleBeginClosingClient(request, params.id),
+    )
+    .post("/v1/platform/clients/:id/finish-closing", async ({ request, params }) =>
+      handleFinishClosingClient(request, params.id),
     )
     .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>

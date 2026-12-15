@@ -26,7 +26,7 @@ import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLE
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
 import { OBLIGATION_READ_ROLES } from "../modules/operations/obligation-rules.ts";
-import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
+import { activeCopropertyBodySchema, acceptInvitationBodySchema, batchByUnitInvitationsBodySchema, batchByUnitInvitationsResponseSchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
   invitationAcceptedSchema,
@@ -759,6 +759,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: createInvitationBodySchema,
     response: invitationCreatedSchema,
     successStatus: 201,
+  },
+  "POST /v1/memberships/invitations/batch-by-unit": {
+    access: "tenant",
+    tag: "tenant",
+    summary: "Invite the people of whole units in one batch (role from each unit membership)",
+    roles: [Role.ADMIN_PH],
+    body: batchByUnitInvitationsBodySchema,
+    response: batchByUnitInvitationsResponseSchema,
   },
   "POST /v1/memberships/invitations/accept": {
     access: "session",
@@ -2729,6 +2737,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "platform",
     tag: "platform-clients",
     summary: "Reactivate a platform client",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: clientStatusBodySchema,
+    response: clientStatusResponseSchema,
+  },
+  "POST /v1/platform/clients/:id/begin-closing": {
+    access: "platform",
+    tag: "platform-clients",
+    summary: "Begin closing a platform client (offboarding: blocks tenant use, expires pending invitations)",
+    roles: [Role.PLATFORM_OPERATOR],
+    body: clientStatusBodySchema,
+    response: clientStatusResponseSchema,
+  },
+  "POST /v1/platform/clients/:id/finish-closing": {
+    access: "platform",
+    tag: "platform-clients",
+    summary: "Finish closing a platform client (terminal closed state)",
     roles: [Role.PLATFORM_OPERATOR],
     body: clientStatusBodySchema,
     response: clientStatusResponseSchema,
