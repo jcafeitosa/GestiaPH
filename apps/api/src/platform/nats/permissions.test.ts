@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   AGENT_EVENTS,
-  PROVISIONER_USER,
-  RUNTIME_USER,
   UnsafeSubjectTokenError,
   buildAgentSubject,
   buildOrganizationPermissions,
@@ -10,7 +8,9 @@ import {
   isSubjectAllowed,
   organizationAccountName,
   organizationStreamName,
+  provisionerUser,
   renderBrokerConfig,
+  runtimeUser,
 } from "./permissions.ts";
 
 const ORG_A = "3f2b8c1e-9d4a-4b6e-8f10-2a7c5d9e1b30";
@@ -87,8 +87,10 @@ describe("renderBrokerConfig", () => {
   test("renders one account per organization with both users", () => {
     expect(config).toContain(`"${organizationAccountName(ORG_A)}"`);
     expect(config).toContain(`"${organizationAccountName(ORG_B)}"`);
-    expect(config).toContain(`user: "${RUNTIME_USER}"`);
-    expect(config).toContain(`user: "${PROVISIONER_USER}"`);
+    expect(config).toContain(`user: "${runtimeUser(ORG_A)}"`);
+    expect(config).toContain(`user: "${runtimeUser(ORG_B)}"`);
+    expect(config).toContain(`user: "${provisionerUser(ORG_A)}"`);
+    expect(config).toContain(`user: "${provisionerUser(ORG_B)}"`);
     expect(config).toContain("store_dir");
   });
 
@@ -105,7 +107,7 @@ describe("renderBrokerConfig", () => {
   });
 
   test("global account is deny-all for unauthenticated clients", () => {
-    expect(config).toContain("$G {");
+    expect(config).not.toContain("$G");
     expect(config).toContain('pub: { deny: [">"] }');
     expect(config).toContain('sub: { deny: [">"] }');
     expect(config).toContain('no_auth_user: "noauth"');

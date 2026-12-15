@@ -1,24 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { auditExportToCsv, toAuditExportRow } from "./audit-export.ts";
-import { isPastRetention, retentionExpiresAt } from "./retention.ts";
+
+// Retention policy behaviour (fail-closed defaults, purge decision) lives in retention.test.ts (#314):
+// no period is fixed in code any more, so there is no 12-month/5-year expiry to assert here.
 
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-
-describe("retention (PA-31 provisional)", () => {
-  test("access and auth logs expire after 12 months", () => {
-    const created = new Date("2026-01-15T10:00:00Z");
-    expect(retentionExpiresAt("access_auth_log", created).toISOString()).toBe("2027-01-15T10:00:00.000Z");
-    expect(isPastRetention("access_auth_log", created, new Date("2027-01-14T23:59:59Z"))).toBe(false);
-    expect(isPastRetention("access_auth_log", created, new Date("2027-01-15T10:00:00Z"))).toBe(true);
-  });
-
-  test("security audit records expire after 5 years", () => {
-    const created = new Date("2026-01-15T10:00:00Z");
-    expect(retentionExpiresAt("security_audit", created).toISOString()).toBe("2031-01-15T10:00:00.000Z");
-    expect(isPastRetention("security_audit", created, new Date("2030-12-31T00:00:00Z"))).toBe(false);
-  });
-});
 
 describe("audit export leak test (OPS-09)", () => {
   const storedRow = {
