@@ -7,6 +7,8 @@ Este documento só prepara a decisão do dono; não fixa preço nem tratamento d
 
 O dono mantém a hipótese de preço do GTM (COP 3.500/unidade com mínimo ~30, ou ARPA fixo por copropiedad), adota a proposta interna `P = 250.000 + 1.600 × unidades`, ou escolhe outra âncora — e como o preço de vitrine é exibido com/sem IVA?
 
+> **Status (item 83, 2026-12-14):** respondido pelo dono — DECIDIDO-DONO (ver §6). A pergunta de IVA (vitrine com/sem IVA; tratamento do SaaS/ReteIVA) não foi respondida: **pendente**, sem resposta inventada.
+
 ## 2. Contexto e evidência
 
 - A issue #405 resume o achado CFO: COP 3.500/un. dá 16% de margem com 30 unidades; ARPA fixo negativo com 400 unidades; proposta `P = 250.000 + 1.600 × un.` «aprovada como hipótese»; exibir sempre com IVA; nada publicado (corpo da issue #405).
@@ -45,7 +47,7 @@ Sobre o IVA (vale para qualquer opção): exibir sempre com IVA incluído ao con
 
 ## 4. Recomendação
 
-**Recomendação:** adotar a opção **B como hipótese de trabalho já aprovada** e só publicar depois que o dono confirmar (i) os números da fórmula e (ii) a regra de exibição com IVA com o parecer do contador. Razão: B é a única das três que fecha a conta nos três tamanhos medidos pelo CFO hoje ([docs/archive/2026-12/revisao/2026-12-10-cfo.md:54-64](../archive/2026-12/revisao/2026-12-10-cfo.md)), enquanto A perde dinheiro nas pontas e C depende de attach ainda não vendável. Esta recomendação **não** fixa o preço: publicar qualquer valor exige a resposta do dono em §6.
+**Recomendação:** aceita pelo dono como **DECIDIDO-DONO (§6)** — opção **B** como preço de vitrine (`P = 250.000 + 1.600 × unidades`). Razão: B é a única das três que fecha a conta nos três tamanhos medidos pelo CFO hoje ([docs/archive/2026-12/revisao/2026-12-10-cfo.md:54-64](../archive/2026-12/revisao/2026-12-10-cfo.md)), enquanto A perde dinheiro nas pontas e C depende de attach ainda não vendável. Publicar o preço ainda exige (i) confirmação do dono dos números da fórmula e (ii) a regra de exibição com IVA com parecer do contador — §6.
 
 ## 5. O que muda no sistema conforme a resposta
 
@@ -55,4 +57,8 @@ Sobre o IVA (vale para qualquer opção): exibir sempre com IVA incluído ao con
 
 ## 6. Resposta do dono
 
-Resposta do dono:
+**DECIDIDO-DONO (2026-12-14):** preço de vitrine = proposta `P = 250.000 + 1.600 × unidades` por copropiedad (mínimo faturável COP 250 mil, piso de margem 65%, desconto de administradora até 15% sobre a parte por unidade com piso de 65% — opção B). Registrado como decisão do dono; **não é publicação**: nada vai à vitrine sem confirmação do dono dos números da fórmula e sem parecer do contador sobre IVA.
+
+**Alerta do CFO mantido ao lado da decisão** (dado que o dono teve na mesa ao escolher): COP 3.500/un. dá 16% de margem com 30 unidades; ARPA fixo de COP 180 mil dá margem negativa com 400 unidades; o "mínimo ~30 unidades" não cobre o custo fixo ([docs/archive/2026-12/revisao/2026-12-10-cfo.md:64](../archive/2026-12/revisao/2026-12-10-cfo.md); síntese em §2). O preço de vitrine segue a proposta B com este dado na mesa.
+
+**IVA: pendente.** A pergunta de exibição com/sem IVA (vitrine do conjunto único vs administradora; tratamento de IVA/ReteIVA do SaaS) não foi respondida pelo dono e permanece em aberto — não há decisão sobre IVA e não se inventa resposta ([docs/archive/2026-12/revisao/2026-12-10-cfo.md:69](../archive/2026-12/revisao/2026-12-10-cfo.md)).

@@ -55,4 +55,6 @@ Partes afetadas: copropiedad/consejo (gravações e atas), residente (fala pelo 
 
 ## 6. Resposta do dono
 
-Resposta do dono:
+**DECIDIDO-DONO (2026-12-14):** LiveKit self-hosted como padrão (ADR-028). Razão determinante: residência de dados — gravações de assembleia e intercom de segurança permanecem sob controle do conjunto (Ley 1581 de 2012, Ley 675 de 2001). LiveKit Cloud permanece apenas como contingência, não como default. Registrado como decisão do dono; não aprova orçamento de infra.
+
+**Análise de custo mantida (sem alteração):** na escala atual o Cloud tende a ser mais barato, mas o divisor não é o custo (LiveKit "pesa pouco" no custo total — [docs/archive/2026-12/revisao/2026-12-10-cfo.md:63](../archive/2026-12/revisao/2026-12-10-cfo.md)), e sim a residência de dados (CFO-P2-4, mesma revisão:48). Preço do Cloud por minuto e custo mensal do nó self-hosted + egress + armazenamento seguem como dado faltante, a fornecer por SRE/CFO (opções A–C, §3).
