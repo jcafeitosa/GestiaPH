@@ -46,8 +46,6 @@ const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> =
   "POST /v1/calls/token": { checks: ["403_role"], reason: "validates the room kind (422) before the per-kind role grant; role rule lives in livekit/rooms.ts" },
   "POST /v1/calls/recording/consent": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
   "POST /v1/calls/recording/start": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
-  // Documents: the handler loads the asset (404 for an unknown id) or parses the multipart body (422 for a JSON body)
-  // before its capability check. This suite probes a random id with a JSON body, so the 403 is not reachable here.
 };
 
 function gapFor(key: RouteKey, check: GapCheck): { checks: GapCheck[]; reason: string } | undefined {
