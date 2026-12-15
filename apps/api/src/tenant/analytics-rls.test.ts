@@ -187,16 +187,14 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0103
     for (const table of metricTables) {
       await db.execute(sql`delete from ${sql.identifier(table)} where metric_key = ${metric}`);
     }
-    // analytics_applied_event uses coproperty_id, projector, event_id (no metric_key)
+    // analytics_applied_event and analytics_projector_dlq use coproperty_id, projector, event_id (no metric_key)
+    // Delete using db (superuser) before coproperties to avoid FK RESTRICT errors.
     await db.execute(sql`delete from analytics_applied_event where coproperty_id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`);
-    // analytics_projector_dlq uses coproperty_id, projector, event_id (no metric_key)
     await db.execute(sql`delete from analytics_projector_dlq where coproperty_id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`);
-    // Cleanup coproperties and management companies via ownerTx (FORCE RLS).
-    for (const co of [coA, coB, coSuspended, coEnded, coC]) {
-      await ownerTx(co, (tx) => tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`));
-    }
-    await ownerTx(coA, (tx) => tx.delete(coproperties).where(sql`id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`));
-    await ownerTx(coA, (tx) => tx.delete(managementCompanies).where(sql`id in (${mcA}, ${mcB})`));
+    // Now delete coproperties and management companies using db (superuser) to avoid RLS/FK issues with ownerTx.
+    await db.execute(sql`delete from coproperty_managements where coproperty_id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`);
+    await db.execute(sql`delete from coproperties where id in (${coA}, ${coB}, ${coSuspended}, ${coEnded}, ${coC})`);
+    await db.execute(sql`delete from management_companies where id in (${mcA}, ${mcB})`);
   });
 });
 
@@ -245,9 +243,12 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: applied_event idempotency and pa
 
   afterAll(async () => {
     // Second suite: clean its own co/mc and applied_event rows.
+    // Delete applied_event first to avoid FK RESTRICT on coproperties.
     await db.execute(sql`delete from analytics_applied_event where coproperty_id = ${co}`);
-    await ownerTx(co, (tx) => tx.delete(copropertyManagements).where(sql`coproperty_id = ${co}`));
-    await ownerTx(co, (tx) => tx.delete(coproperties).where(sql`id = ${co}`));
-    await ownerTx(co, (tx) => tx.delete(managementCompanies).where(sql`id = ${mc}`));
+    // Delete coproperty_managements, coproperties, management_companies using db (superuser)
+    // to avoid FK RESTRICT errors from analytics_applied_event.
+    await db.execute(sql`delete from coproperty_managements where coproperty_id = ${co}`);
+    await db.execute(sql`delete from coproperties where id = ${co}`);
+    await db.execute(sql`delete from management_companies where id = ${mc}`);
   });
 });
