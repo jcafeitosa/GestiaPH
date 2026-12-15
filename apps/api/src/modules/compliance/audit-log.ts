@@ -6,7 +6,8 @@
 // verifyAuditChain reports the edit. Signed checkpoints of the head go to a destination outside the database.
 //
 // Only identifiers and digests are stored: payload_ref points to the payload, payload_hash is its digest (RN-9).
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import type { DbTx } from "../../tenant/rls.ts";
 import { isInternalHost } from "../../security/ssrf-host.ts";
@@ -17,6 +18,8 @@ export type AuditActorType = (typeof AUDIT_ACTOR_TYPES)[number];
 const GENESIS = "0".repeat(64);
 const HEX64 = /^[0-9a-f]{64}$/;
 const MIN_KEY_BYTES = 32;
+/** Backfilled key_id for rows signed before CISO #633 (migration 0151). Omitted from canonicalRow so legacy MACs stay valid. */
+const LEGACY_KEY_ID = "00000000";
 
 export interface AuditEntryInput {
   actorType: AuditActorType;
@@ -33,15 +36,33 @@ export interface AuditEntryInput {
 
 export interface AuditChainKey {
   readonly bytes: Buffer;
+  /** Key identifier for rotation (CISO #633). Never logged, only stored in audit rows/checkpoints. */
+  readonly keyId: string;
 }
 
-/** Reads the chain key from the environment (base64, at least 32 bytes). Never logged, never stored in the database. */
+/** Reads the chain key from file or environment (base64, at least 32 bytes). Never logged, never stored in the database.
+ * Priority: AUDIT_CHAIN_HMAC_KEY_FILE (file mount from secret store) > AUDIT_CHAIN_HMAC_KEY (env var, dev only).
+ * CISO #633: key must not appear in process env or container inspect in production. */
 export function loadAuditChainKey(env: Record<string, string | undefined> = process.env): AuditChainKey {
-  const raw = env.AUDIT_CHAIN_HMAC_KEY;
-  if (!raw) throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY is not set");
-  const bytes = Buffer.from(raw, "base64");
+  const filePath = env.AUDIT_CHAIN_HMAC_KEY_FILE;
+  let raw: string | undefined;
+  if (filePath) {
+    // Read from secret store file mount (production). File contains base64 key.
+    // Sync read is intentional: runs once at boot, before server listens.
+    raw = readFileSync(filePath, "utf8").trim();
+    if (!raw) throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY_FILE is empty");
+  } else {
+    raw = env.AUDIT_CHAIN_HMAC_KEY;
+    if (!raw) throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY is not set (set AUDIT_CHAIN_HMAC_KEY_FILE in production)");
+  }
+  const bytes = Buffer.from(raw!, "base64");
   if (bytes.length < MIN_KEY_BYTES) throw new Error(`audit_chain_key_short: at least ${MIN_KEY_BYTES} bytes are required`);
-  return { bytes };
+  return { bytes, keyId: deriveKeyId(bytes) };
+}
+
+/** Derives a stable key identifier from key bytes (first 8 hex of SHA-256). CISO #633 rotation. */
+function deriveKeyId(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex").slice(0, 8);
 }
 
 export interface AuditRowFields {
@@ -53,7 +74,9 @@ export interface AuditRowFields {
   action: string;
   entity_ref: string;
   payload_ref: string | null;
-  payload_hash: string | null;
+  payload_hash: string | null,
+  /** Key identifier that signed this row (CISO #633 condition 1). Absent or "00000000" (legacy sentinel) on rows signed before migration 0151. */
+  key_id?: string;
   /** Epoch milliseconds. */
   occurred_at_ms: number;
   prev_hash: string;
@@ -61,7 +84,11 @@ export interface AuditRowFields {
 
 /** Canonical form of a row for the MAC: a JSON array of text, so no separator in a value can be spoofed. */
 export function canonicalRow(row: AuditRowFields): string {
-  return JSON.stringify([
+  // Legacy rows (before CISO #633 migration 0151) have no key_id, or the '00000000'
+  // sentinel backfilled by that migration. Omit key_id from the canonical form for
+  // those rows so their MACs remain valid; rows signed with a real key include it
+  // (position 9), and such rows never existed before this migration.
+  const base = [
     row.id,
     row.coproperty_id,
     String(row.seq),
@@ -71,9 +98,10 @@ export function canonicalRow(row: AuditRowFields): string {
     row.entity_ref,
     row.payload_ref,
     row.payload_hash,
-    String(row.occurred_at_ms),
-    row.prev_hash,
-  ]);
+  ];
+  if (row.key_id && row.key_id !== LEGACY_KEY_ID) base.push(row.key_id);
+  base.push(String(row.occurred_at_ms), row.prev_hash);
+  return JSON.stringify(base);
 }
 
 export function rowMac(key: AuditChainKey, row: AuditRowFields): string {
@@ -106,11 +134,12 @@ export async function appendAuditEntry(
   }
 
   await tx.execute(sql`
-    insert into audit_log_head (coproperty_id) values (${copropertyId}::uuid) on conflict (coproperty_id) do nothing`);
+    insert into audit_log_head (coproperty_id, last_key_id) values (${copropertyId}::uuid, ${key.keyId}) on conflict (coproperty_id) do nothing`);
   const headRows = (await tx.execute(sql`
-    select last_seq, last_hash from audit_log_head where coproperty_id = ${copropertyId}::uuid for update`)) as unknown as Array<{
+    select last_seq, last_hash, last_key_id from audit_log_head where coproperty_id = ${copropertyId}::uuid for update`)) as unknown as Array<{
     last_seq: string | number;
     last_hash: string;
+    last_key_id: string;
   }>;
   const head = headRows[0];
   if (!head) throw new Error("audit_log_head_missing");
@@ -130,16 +159,17 @@ export async function appendAuditEntry(
     entity_ref: entry.entityRef,
     payload_ref: entry.payloadRef ?? null,
     payload_hash: entry.payloadHash ?? null,
+    key_id: key.keyId,
     occurred_at_ms: Math.max(Date.now(), lastMs + 1),
     prev_hash: head.last_hash.trim(),
   };
   const mac = rowMac(key, row);
 
   await tx.execute(sql`
-    insert into audit_log (id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, prev_hash, row_hash, occurred_at)
+    insert into audit_log (id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, key_id, prev_hash, row_hash, occurred_at)
     values (
       ${row.id}::uuid, ${row.coproperty_id}::uuid, ${row.seq}, ${row.actor_type}, ${row.actor_id}, ${row.action}, ${row.entity_ref},
-      ${row.payload_ref}, ${row.payload_hash}, ${row.prev_hash}, ${mac}, ${new Date(row.occurred_at_ms).toISOString()}::timestamptz
+      ${row.payload_ref}, ${row.payload_hash}, ${row.key_id}, ${row.prev_hash}, ${mac}, ${new Date(row.occurred_at_ms).toISOString()}::timestamptz
     )`);
   return { id: row.id, seq: row.seq };
 }
@@ -154,6 +184,8 @@ export interface StoredAuditRow {
   entity_ref: string;
   payload_ref: string | null;
   payload_hash: string | null;
+  /** Key identifier that signed this row (CISO #633 condition 1). "00000000" (legacy sentinel) on rows signed before migration 0151. */
+  key_id?: string | null;
   prev_hash: string;
   row_hash: string;
   occurred_at: Date | string;
@@ -161,9 +193,10 @@ export interface StoredAuditRow {
 
 /** Reads the trail in seq order, under the caller's tenant context. */
 export async function loadAuditRows(tx: DbTx, copropertyId: string): Promise<StoredAuditRow[]> {
-  return (await tx.execute(sql`
-    select id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, prev_hash, row_hash, occurred_at
-    from audit_log where coproperty_id = ${copropertyId}::uuid order by seq`)) as unknown as StoredAuditRow[];
+  const rows = (await tx.execute(sql`
+    select id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, key_id, prev_hash, row_hash, occurred_at
+    from audit_log where coproperty_id = ${copropertyId}::uuid order by seq`)) as unknown as Array<StoredAuditRow & { key_id: string }>;
+  return rows;
 }
 
 /**
@@ -198,6 +231,7 @@ export function verifyAuditChain(
       entity_ref: stored.entity_ref,
       payload_ref: stored.payload_ref,
       payload_hash: stored.payload_hash === null ? null : stored.payload_hash.trim(),
+      key_id: stored.key_id ? stored.key_id.trim() : undefined,
       occurred_at_ms: new Date(stored.occurred_at).getTime(),
       prev_hash: stored.prev_hash.trim(),
     };
@@ -225,15 +259,19 @@ export interface AuditCheckpoint {
   last_seq: number;
   last_hash: string;
   issued_at: string;
+  /** Key identifier that signed this checkpoint (CISO #633 condition 1). Absent or "00000000" (legacy sentinel) on checkpoints issued before migration 0151. */
+  key_id?: string;
   mac: string;
 }
 
 function checkpointPayload(cp: Omit<AuditCheckpoint, "mac">): string {
-  return JSON.stringify([cp.coproperty_id, String(cp.last_seq), cp.last_hash, cp.issued_at]);
+  const base = [cp.coproperty_id, String(cp.last_seq), cp.last_hash, cp.issued_at];
+  if (cp.key_id && cp.key_id !== LEGACY_KEY_ID) base.push(cp.key_id);
+  return JSON.stringify(base);
 }
 
 export function signCheckpoint(key: AuditChainKey, head: { coproperty_id: string; last_seq: number; last_hash: string }, issuedAt: Date): AuditCheckpoint {
-  const body = { ...head, issued_at: issuedAt.toISOString() };
+  const body = { ...head, issued_at: issuedAt.toISOString(), key_id: key.keyId };
   return { ...body, mac: createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex") };
 }
 

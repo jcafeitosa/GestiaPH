@@ -102,6 +102,9 @@ export const coproperties = pgTable(
     displayName: text("display_name").notNull(),
     // Jurisdiction of the coproperty (ISO 3166-1 alpha-2). Drives jurisdiction_rule lookups (M1).
     countryCode: char("country_code", { length: 2 }).notNull(),
+    // RF-149 (#421): real personal-data intake switch. Default false (a new tenant starts blocked);
+    // only the owner connection flips it after the legal opinion, together with the env opt-in.
+    realPersonalDataEnabled: boolean("real_personal_data_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -804,6 +807,56 @@ export const jurisdictionRules = pgTable(
   ],
 );
 
+// Single retention policy per category (RF-027 #314, migration 0152): legal basis, period, trigger,
+// action and legal hold in one global configuration row per (country, category). period_months NULL
+// means "never purge" (fail-closed); a period requires a legal basis and a real action. Written only
+// by the owner connection (migrations/seed/ops after the legal opinion); gestiaph_app reads SELECT.
+// The purge itself anonymises/crypto-shreds and appends `purge.executed` — never DELETEs a row
+// (compliance/retention.ts decides, compliance/retention-store.ts executes).
+export const retentionPolicy = pgTable(
+  "retention_policy",
+  {
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    category: text("category").notNull(),
+    legalBasisRef: text("legal_basis_ref"),
+    periodMonths: integer("period_months"),
+    triggerKind: text("trigger_kind").notNull().default("record_age"),
+    action: text("action").notNull().default("none"),
+    legalHold: boolean("legal_hold").notNull().default(false),
+    purgeEnabled: boolean("purge_enabled").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.countryCode, t.category] }),
+    check(
+      "retention_policy_category_check",
+      sql`${t.category} in ('access_auth_log','security_audit','visitor_log','staff_member')`,
+    ),
+    check("retention_policy_period_check", sql`${t.periodMonths} is null or ${t.periodMonths} >= 1`),
+    check(
+      "retention_policy_basis_check",
+      sql`${t.periodMonths} is null or (${t.legalBasisRef} is not null and char_length(btrim(${t.legalBasisRef})) > 0)`,
+    ),
+    check(
+      "retention_policy_trigger_check",
+      sql`${t.triggerKind} in ('record_age','checkout_age','manual_review')`,
+    ),
+    check("retention_policy_action_check", sql`${t.action} in ('anonymize','crypto_shred','none')`),
+    check(
+      "retention_policy_action_period_check",
+      sql`${t.periodMonths} is null or ${t.action} <> 'none'`,
+    ),
+    // Global reference data, no tenant rows: every tenant reads the same policy. SELECT-only grant
+    // in migration 0152; the USING (true) shape is allow-listed in tenant/rls-inventory.test.ts.
+    pgPolicy("retention_policy_app_read", {
+      as: "permissive",
+      for: "select",
+      to: "gestiaph_app",
+      using: sql`true`,
+    }),
+  ],
+).enableRLS();
+
 // Platform table, not tenant data: a webhook arrives before any coproperty is resolved, so it has
 // no coproperty_id and no RLS. Only the owner connection (db client) writes it; gestiaph_app has no grant.
 export const wompiWebhookEvents = pgTable("wompi_webhook_events", {
@@ -932,6 +985,9 @@ export const accessAuditLog = pgTable(
     ipAddress: text("ip_address"),
     /** Structured context of the action (M43: openers and reason). An object or null; never amounts or references. */
     details: jsonb("details"),
+    // Set only by the retention purge (migration 0152), which anonymises user_id/ip_address/details in
+    // the same UPDATE. The row itself is never deleted (append-only guard).
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -966,12 +1022,15 @@ export const auditLog = pgTable(
     payloadHash: char("payload_hash", { length: 64 }),
     prevHash: char("prev_hash", { length: 64 }).notNull(),
     rowHash: char("row_hash", { length: 64 }).notNull(),
+    /** Key identifier that signed this row (CISO #633 condition 1). Sentinel "00000000" for legacy rows. */
+    keyId: char("key_id", { length: 8 }).notNull(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   },
   (t) => [
     unique("audit_log_chain_unique").on(t.copropertyId, t.seq),
     index("audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     index("audit_log_action_occurred_idx").on(t.action, t.occurredAt),
+    index("audit_log_key_id_idx").on(t.copropertyId, t.keyId),
     check("audit_log_seq_check", sql`${t.seq} >= 1`),
     check("audit_log_actor_type_check", sql`${t.actorType} in ('user', 'agent', 'system')`),
     check(
@@ -997,6 +1056,7 @@ export const auditLog = pgTable(
     ),
     check("audit_log_prev_hash_check", sql`${t.prevHash} ~ '^[0-9a-f]{64}$'`),
     check("audit_log_row_hash_check", sql`${t.rowHash} ~ '^[0-9a-f]{64}$'`),
+    check("audit_log_key_id_check", sql`${t.keyId} ~ '^[0-9a-f]{8}$'`),
     pgPolicy("audit_log_tenant_select", {
       as: "permissive",
       for: "select",
@@ -1023,10 +1083,13 @@ export const auditLogHead = pgTable(
     lastHash: char("last_hash", { length: 64 })
       .notNull()
       .default("0000000000000000000000000000000000000000000000000000000000000000"),
+    /** Key identifier of the head row (CISO #633 condition 1). Sentinel "00000000" for legacy heads. */
+    lastKeyId: char("last_key_id", { length: 8 }).notNull(),
   },
   (t) => [
     check("audit_log_head_last_seq_check", sql`${t.lastSeq} >= 0`),
     check("audit_log_head_last_hash_check", sql`${t.lastHash} ~ '^[0-9a-f]{64}$'`),
+    check("audit_log_head_last_key_id_check", sql`${t.lastKeyId} ~ '^[0-9a-f]{8}$'`),
     copropertyIsolation("audit_log_head_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
