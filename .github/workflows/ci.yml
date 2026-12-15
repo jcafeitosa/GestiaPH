@@ -268,6 +268,60 @@ jobs:
           done
           (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null
 
+      # Real-broker proof for platform NATS provisioning (provision.integration.test.ts): the
+      # broker boots the config rendered by renderBrokerConfig for the two test organizations,
+      # so account isolation and the per-organization credentials run exactly as rendered.
+      # Passwords are generated per run, masked, and exported for the gated test.
+      - name: Start NATS broker for the provisioning integration test
+        run: |
+          set -euo pipefail
+          provisioner_pass_a="$(openssl rand -hex 24)"
+          provisioner_pass_b="$(openssl rand -hex 24)"
+          runtime_pass_a="$(openssl rand -hex 24)"
+          runtime_pass_b="$(openssl rand -hex 24)"
+          echo "::add-mask::$provisioner_pass_a"
+          echo "::add-mask::$provisioner_pass_b"
+          echo "::add-mask::$runtime_pass_a"
+          echo "::add-mask::$runtime_pass_b"
+          conf_dir="$RUNNER_TEMP/gestiaph-nats-prov-ci"
+          mkdir -p "$conf_dir"
+          render_script="$GITHUB_WORKSPACE/.nats-ci-render.ts"
+          {
+            printf '%s\n' 'import { renderBrokerConfig } from "./apps/api/src/platform/nats/permissions.ts";'
+            printf '%s\n' 'import { writeFileSync } from "node:fs";'
+            printf '%s\n' 'writeFileSync(process.env.NATS_CI_CONF_PATH ?? "", renderBrokerConfig([{ organizationId: "3f2b8c1e-9d4a-4b6e-8f10-2a7c5d9e1b30", consumers: ["platform"], runtimePassword: process.env.NATS_CI_RUNTIME_PASSWORD_A ?? "", provisionerPassword: process.env.NATS_CI_PROVISIONER_PASSWORD_A ?? "" }, { organizationId: "7a1d0e42-6c3b-4f8a-9e21-5b4d8c2f7a91", consumers: ["platform"], runtimePassword: process.env.NATS_CI_RUNTIME_PASSWORD_B ?? "", provisionerPassword: process.env.NATS_CI_PROVISIONER_PASSWORD_B ?? "" }]));'
+          } > "$render_script"
+          NATS_CI_CONF_PATH="$conf_dir/nats.conf" \
+          NATS_CI_RUNTIME_PASSWORD_A="$runtime_pass_a" \
+          NATS_CI_PROVISIONER_PASSWORD_A="$provisioner_pass_a" \
+          NATS_CI_RUNTIME_PASSWORD_B="$runtime_pass_b" \
+          NATS_CI_PROVISIONER_PASSWORD_B="$provisioner_pass_b" \
+          bun run "$render_script"
+          rm -f "$render_script"
+          docker run -d --name nats-prov-ci -p 127.0.0.1:4222:4222 -p 127.0.0.1:8222:8222 \
+            -v "$conf_dir/nats.conf:/etc/nats/nats.conf:ro" \
+            -v gestiaph-nats-prov-data:/data \
+            nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
+            -c /etc/nats/nats.conf -js -m 8222
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' nats-prov-ci)" != "true" ]; then
+              docker logs nats-prov-ci || true
+              echo "::error::NATS container exited before listening on 8222"
+              exit 1
+            fi
+            if curl -fs http://127.0.0.1:8222/varz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:8222/varz >/dev/null
+          echo "NATS_PROVISION_TEST=1" >> "$GITHUB_ENV"
+          echo "NATS_TEST_URL=nats://127.0.0.1:4222" >> "$GITHUB_ENV"
+          echo "NATS_TEST_PROVISIONER_PASSWORD_A=$provisioner_pass_a" >> "$GITHUB_ENV"
+          echo "NATS_TEST_PROVISIONER_PASSWORD_B=$provisioner_pass_b" >> "$GITHUB_ENV"
+          echo "NATS_TEST_RUNTIME_PASSWORD_A=$runtime_pass_a" >> "$GITHUB_ENV"
+          echo "NATS_TEST_RUNTIME_PASSWORD_B=$runtime_pass_b" >> "$GITHUB_ENV"
+
       - name: Test API
         working-directory: apps/api
         env:
@@ -281,10 +335,11 @@ jobs:
         run: |
           docker logs s3-ci || true
           docker logs mqtt-ci || true
+          docker logs nats-prov-ci || true
 
       - name: Stop CI service containers
         if: always()
-        run: docker rm -f s3-ci mqtt-ci || true
+        run: docker rm -f s3-ci mqtt-ci nats-prov-ci || true
 
   contracts:
     name: Contracts tests
