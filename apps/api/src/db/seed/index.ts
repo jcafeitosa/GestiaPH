@@ -27,6 +27,7 @@ import { seedPolls } from "./modules/polls.ts";
 import { seedPqrs } from "./modules/pqrs.ts";
 import { seedProveedores } from "./modules/proveedores.ts";
 import { seedResidents } from "./modules/residents.ts";
+import { seedRetention } from "./modules/retention.ts";
 import { seedSeguros } from "./modules/seguros.ts";
 import { seedSpatial } from "./modules/spatial.ts";
 import { seedTenants } from "./modules/tenants.ts";
@@ -42,6 +43,7 @@ type SeedStep = {
 // Order matters: tenants, then users, then the rows that reference them.
 const SEED_STEPS: SeedStep[] = [
 	{ name: "tenants", run: () => seedTenants() },
+	{ name: "retention", run: () => seedRetention() },
 	{
 		name: "users",
 		run: async (ctx) => void Object.assign(ctx.users, await seedUsers()),

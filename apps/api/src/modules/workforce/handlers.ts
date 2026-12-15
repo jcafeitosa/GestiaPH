@@ -1,5 +1,6 @@
 // Staff core routes (M52). Writes: admin_ph only. Teams: admin_ph and porteria. Own record (/staff/me): staff only.
 // Residente and copropietario are refused on every route. A foreign id answers 404 (RLS hides the row).
+import { personalDataIntakeResponse, resolvePersonalDataIntakeMode } from "../../compliance/personal-data-gate.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { Role } from "../../auth/roles.ts";
@@ -48,6 +49,10 @@ export async function handleListStaffTeams(request: Request): Promise<Response> 
 export async function handleCreateStaffMember(request: Request): Promise<Response> {
   const ctxOrErr = await guard(request, canWriteStaff);
   if (ctxOrErr instanceof Response) return ctxOrErr;
+  // RF-149 (#421): staff_members intake with real personal data stays blocked until the legal opinion.
+  // Synthetic development intake stays allowed; the staff document is optional on every path.
+  const intakeBlocked = personalDataIntakeResponse(await resolvePersonalDataIntakeMode(ctxOrErr));
+  if (intakeBlocked) return intakeBlocked;
   const body = await readJson(request);
   const input = body ? parseStaffMemberInput(body) : null;
   if (!input) return errorResponse("validationFailed");
