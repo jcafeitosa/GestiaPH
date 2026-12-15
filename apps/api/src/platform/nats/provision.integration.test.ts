@@ -112,12 +112,12 @@ run("nats provisioning against a disposable broker", () => {
     // Org B credential cannot even see org A's stream (separate account).
     const ncBInfo = await connectAs(ORG_B, runtimeBUser, passwords.runtimeB);
     try {
-      const jsmB = await jetstreamManager(ncBInfo);
       let refused = false;
       try {
+        const jsmB = await jetstreamManager(ncBInfo);
         await jsmB.streams.info(streamA);
-      } catch {
-        refused = true;
+      } catch (error) {
+        refused = /Permissions Violation/.test(error instanceof Error ? error.message : String(error));
       }
       expect(refused).toBe(true);
     } finally {
