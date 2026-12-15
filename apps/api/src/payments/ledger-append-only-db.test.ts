@@ -101,6 +101,21 @@ describe.skipIf(!DB_TESTS)("M8 ledger append-only (Postgres, #401)", () => {
       withTenantContext(scope, (tx) => tx.update(billingCharges).set({ fundKind: "inversion" }).where(eq(billingCharges.id, chargeId))),
     ).rejects.toThrow();
     await expect(
+      ownerTx(CO, (tx) => tx.update(billingCharges).set({ fundKind: "inversion" }).where(eq(billingCharges.id, chargeId))),
+    ).rejects.toThrow();
+    // Multi-column UPDATE cannot smuggle an economic column past the column
+    // grant (app) or the guard trigger (owner) by bundling it with status.
+    await expect(
+      withTenantContext(scope, (tx) =>
+        tx.update(billingCharges).set({ status: "settled", amountMinor: 1n }).where(eq(billingCharges.id, chargeId)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      ownerTx(CO, (tx) =>
+        tx.update(billingCharges).set({ status: "settled", amountMinor: 1n }).where(eq(billingCharges.id, chargeId)),
+      ),
+    ).rejects.toThrow();
+    await expect(
       withTenantContext(scope, (tx) => tx.delete(billingCharges).where(eq(billingCharges.id, chargeId))),
     ).rejects.toThrow();
     await expect(
@@ -140,6 +155,18 @@ describe.skipIf(!DB_TESTS)("M8 ledger append-only (Postgres, #401)", () => {
     await expect(
       ownerTx(CO, (tx) => tx.update(paymentSettlements).set({ wompiTransactionId: "tx-otro" }).where(eq(paymentSettlements.id, settlementId))),
     ).rejects.toThrow();
+    // Multi-column UPDATE cannot smuggle an economic column past the column
+    // grant (app) or the guard trigger (owner) by bundling it with a liberated one.
+    await expect(
+      withTenantContext(scope, (tx) =>
+        tx.update(paymentSettlements).set({ status: "reversed", amountMinor: 1n }).where(eq(paymentSettlements.id, settlementId)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      ownerTx(CO, (tx) =>
+        tx.update(paymentSettlements).set({ unappliedMinor: 1n, amountMinor: 1n }).where(eq(paymentSettlements.id, settlementId)),
+      ),
+    ).rejects.toThrow();
     await expect(
       withTenantContext(scope, (tx) => tx.delete(paymentSettlements).where(eq(paymentSettlements.id, settlementId))),
     ).rejects.toThrow();
@@ -157,6 +184,17 @@ describe.skipIf(!DB_TESTS)("M8 ledger append-only (Postgres, #401)", () => {
     await expect(
       withTenantContext(scope, (tx) =>
         tx.update(paymentSettlements).set({ status: "applied" }).where(eq(paymentSettlements.id, settlementId)),
+      ),
+    ).rejects.toThrow();
+    // Reversed is terminal: not even the liberated unapplied credit moves after it.
+    await expect(
+      withTenantContext(scope, (tx) =>
+        tx.update(paymentSettlements).set({ unappliedMinor: 0n }).where(eq(paymentSettlements.id, settlementId)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      ownerTx(CO, (tx) =>
+        tx.update(paymentSettlements).set({ unappliedMinor: 0n }).where(eq(paymentSettlements.id, settlementId)),
       ),
     ).rejects.toThrow();
 

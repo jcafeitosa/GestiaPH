@@ -63,6 +63,12 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'payment_settlement cannot move from % to % (M8 ledger, #401)', OLD.status, NEW.status;
   END IF;
+  -- unapplied_minor is written once, in the settlement transaction itself,
+  -- while the settlement is still applied; a reversed settlement is terminal
+  -- and its leftover credit cannot be rewritten afterwards.
+  IF NEW.unapplied_minor IS DISTINCT FROM OLD.unapplied_minor AND OLD.status <> 'applied' THEN
+    RAISE EXCEPTION 'payment_settlement unapplied credit is frozen once reversed (M8 ledger, #401)';
+  END IF;
   RETURN NEW;
 END;
 $$;--> statement-breakpoint
