@@ -42,6 +42,12 @@ import { handleAddWalkieMember, handleRemoveWalkieMember } from "./livekit/walki
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
+import {
+  anonymousBucket,
+  anonymousRateLimitKey,
+  createAnonymousRateLimiter,
+  type AnonymousRateLimiter,
+} from "./security/rate-limit-anonymous.ts";
 import { handleUnlockDoor } from "./access/door-unlock-handlers.ts";
 import { handleAcceptInvitation, handleCreateBatchInvitationsByUnit, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
@@ -424,6 +430,54 @@ const TRUSTED_MUTATION_ORIGINS = new Set(
 );
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+/** Request body cap (RF-055, #339): 1 MiB for every mutation body except the exemptions below. */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+/** Route whose handler streams its own bounded reader (1 MiB), so the generic cap leaves it alone. */
+const SELF_BOUNDED_BODY_PATH = "/v1/onboarding/imports";
+
+/** Document upload routes: the only multipart routes, under their larger handler limit. */
+const DOCUMENT_UPLOAD_PATH = /^\/v1\/documents\/assets(?:\/[^/]+\/versions)?$/;
+
+/**
+ * Whether a request body exceeds MAX_BODY_BYTES. Handlers read bodies with request.json()/text()
+ * regardless of the declared content type, so the cap is content-type agnostic; the exemptions are
+ * the document upload routes (multipart under their larger handler limit) and the CSV import above. The
+ * declared Content-Length decides when present; otherwise the cloned body is counted without
+ * storing it and the count stops past the cap, so an undeclared (chunked) body cannot smuggle past
+ * the limit. Exported for tests.
+ */
+export async function requestBodyTooLarge(request: Request) {
+  const { pathname } = new URL(request.url);
+  if (pathname === SELF_BOUNDED_BODY_PATH) return false;
+  const media = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+  // The multipart exemption is scoped to the document upload routes: a multipart label on any
+  // other route still counts toward the cap.
+  if (media === "multipart/form-data" && DOCUMENT_UPLOAD_PATH.test(pathname)) return false;
+  const declaredRaw = request.headers.get("content-length");
+  if (declaredRaw !== null) {
+    const declared = Number(declaredRaw);
+    if (Number.isFinite(declared)) return declared > MAX_BODY_BYTES;
+  }
+  if (!request.body) return false;
+  try {
+    const reader = request.clone().body?.getReader();
+    if (!reader) return false;
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      total += value?.byteLength ?? 0;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+}
+
 /** Browser hardening headers on every response (RF-172, #444). HSTS only in production (https there). */
 function applySecurityHeaders(headers: Headers): void {
   headers.set("x-content-type-options", "nosniff");
@@ -435,12 +489,17 @@ function applySecurityHeaders(headers: Headers): void {
 }
 
 export function createApp(
-  options: { isDraining?: () => boolean; isOpeningEnabled?: () => boolean } = {},
+  options: {
+    isDraining?: () => boolean;
+    isOpeningEnabled?: () => boolean;
+    anonymousRateLimiter?: AnonymousRateLimiter;
+  } = {},
 ) {
   // M43 opening gate (spec §8/§9, condition B): off means the two opening routes answer 503 before auth or any DB
   // access. The default reads the flag per request; tests pass their own function.
   const isOpeningEnabled = options.isOpeningEnabled ?? (() => vendorBidOpeningEnabled());
   const openingDisabled = (): Response | null => openingDisabledResponse(isOpeningEnabled());
+  const anonymousLimiter = options.anonymousRateLimiter ?? createAnonymousRateLimiter();
 
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
@@ -470,6 +529,40 @@ export function createApp(
         { error: "invalid_origin", message: "Origen no permitido para esta solicitud." },
         { status: 403, headers },
       );
+    })
+    // RF-055 (#339): anonymous routes are rate-limited by client IP, and bodies are
+    // capped at 1 MiB before any handler reads them. Multipart uploads and the self-bounded
+    // CSV import are exempt. Early returns carry the RF-172 headers themselves, as the origin
+    // gate above does.
+    .onRequest(async ({ request }) => {
+      if (request.method === "OPTIONS" || request.method === "HEAD") return;
+      const { pathname } = new URL(request.url);
+      const bucket = anonymousBucket(pathname, request.method);
+      if (bucket) {
+        const decision = anonymousLimiter.consume(
+          anonymousRateLimitKey(request, bucket),
+          bucket.limit,
+        );
+        if (!decision.allowed) {
+          const headers = new Headers({
+            "x-request-id": assignRequestId(request),
+            "retry-after": String(decision.retryAfterSeconds),
+          });
+          applySecurityHeaders(headers);
+          return Response.json(
+            { error: "rate_limited", message: "Demasiadas solicitudes. Inténtalo más tarde." },
+            { status: 429, headers },
+          );
+        }
+      }
+      if (MUTATION_METHODS.has(request.method) && (await requestBodyTooLarge(request))) {
+        const headers = new Headers({ "x-request-id": assignRequestId(request) });
+        applySecurityHeaders(headers);
+        return Response.json(
+          { error: "payload_too_large", message: "El cuerpo de la solicitud supera el límite de 1 MiB." },
+          { status: 413, headers },
+        );
+      }
     })
     // Security headers on handler-returned Response objects (value returns are covered in onRequest below).
     .mapResponse({ as: "global" }, ({ response, set }) => {
