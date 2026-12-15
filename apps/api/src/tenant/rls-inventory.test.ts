@@ -1049,6 +1049,18 @@ describe("G-TENANT 4: static guard against raw db access to tenant tables", () =
     expect(scan.ownerWriteImports).toEqual(["ownerTx"]);
     expect(scan.enterOwnerScopeImports).toEqual(["enterOwnerTenantScope"]);
   });
+
+  test("scanner reports namespace-accessed enterOwnerTenantScope (guard 4b bypass shape)", () => {
+    const viaNamespace = [
+      `import * as rls from "../../tenant/rls.ts";`,
+      `export const run = (tx: unknown, id: string) => rls.enterOwnerTenantScope(tx as never, id);`,
+    ].join("\n");
+    const scan = scanSource(viaNamespace, new Set(), new Map());
+    expect(scan.enterOwnerScopeImports).toEqual(["enterOwnerTenantScope"]);
+    // Same-directory form used inside tenant/ itself (`./rls.ts`, as in tenant/owner-write.ts).
+    const sameDir = `import { enterOwnerTenantScope } from "./rls.ts";\nexport const run = enterOwnerTenantScope;`;
+    expect(scanSource(sameDir, new Set(), new Map()).enterOwnerScopeImports).toEqual(["enterOwnerTenantScope"]);
+  });
 });
 
 // enterOwnerTenantScope from tenant/rls.ts sets a coproperty scope with no role switch — the helper
@@ -1067,18 +1079,21 @@ const ENTER_OWNER_SCOPE_ALLOWLIST: Record<string, string> = {
     "Platform kill-switch fan-out: the transaction sets `SET LOCAL ROLE gestiaph_app` first, then enterOwnerTenantScope per killed run only sets that run's coproperty GUC so its events land in its own stream. Operator-initiated, tenant never selects the scope.",
 };
 
-// Allowed by exact path shape instead of per-file entries: the fixture stores the seed/tests share,
-// the owner-write module itself (every helper there scopes through it), and the dev seed modules.
-const ENTER_OWNER_SCOPE_ALLOWED_BASENAMES = new Set([
-  "fixture-store.ts",
-  "owner-write.ts",
-  "rls.ts",
+// Allowed by exact path instead of per-file entries: the fixture stores the seed/tests share and
+// the owner-write module itself (every helper there scopes through it). Exact paths, not basenames
+// (PR #895 review): a future production file merely named fixture-store.ts must not inherit the
+// allowance. The dev seed modules stay allowed by path prefix.
+const ENTER_OWNER_SCOPE_ALLOWED_PATHS = new Set([
+  "tenant/owner-write.ts",
+  "tenant/rls.ts",
+  "modules/operations/fixture-store.ts",
+  "modules/governance/fixture-store.ts",
+  "modules/signatures/fixture-store.ts",
 ]);
 
 function enterOwnerScopeAllowedByPath(file: string): boolean {
   if (file.startsWith("db/seed/")) return true;
-  const base = file.split("/").at(-1) ?? file;
-  return ENTER_OWNER_SCOPE_ALLOWED_BASENAMES.has(base);
+  return ENTER_OWNER_SCOPE_ALLOWED_PATHS.has(file);
 }
 
 describe("G-TENANT 4b: enterOwnerTenantScope stays out of production handlers (RF-101)", () => {

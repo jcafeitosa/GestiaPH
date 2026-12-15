@@ -81,7 +81,7 @@ export interface SourceScan {
   referencedTables: Set<string>;
   /** Names imported from tenant/owner-write.ts (their scope is enforced by owner-helpers-scope.test.ts). */
   ownerWriteImports: string[];
-  /** Whether the file imports enterOwnerTenantScope from tenant/rls.ts (enforced by guard 4b below). */
+  /** Whether the file imports (or namespace-accesses) enterOwnerTenantScope from tenant/rls.ts (enforced by guard 4b). */
   enterOwnerScopeImports: string[];
 }
 
@@ -118,6 +118,7 @@ export function scanSource(
   const dbAliases = new Set<string>();
   const dbNamespaces = new Set<string>();
   const schemaNamespaces = new Set<string>();
+  const rlsNamespaces = new Set<string>();
   const referencedTables = new Set<string>();
   const ownerWriteImports: string[] = [];
   const enterOwnerScopeImports: string[] = [];
@@ -139,10 +140,13 @@ export function scanSource(
     }
     if (tokens[j]?.kind !== SyntaxKind.StringLiteral) continue;
     const mod = tokens[j]!.value;
-    const isClient = /(^|\/)db\/client(\.ts)?$/.test(mod);
-    const isSchema = /(^|\/)db\/schema(\.ts)?$/.test(mod);
+    // Same-directory forms (`./client.ts` from inside db/, `./rls.ts` from inside tenant/) resolve
+    // to the same modules, so they match too — otherwise a db/ file importing its own client would
+    // slip the raw-db check, and tenant/owner-write.ts (imports `./rls.ts`) would be invisible to 4b.
+    const isClient = /(^|\/)db\/client(\.ts)?$/.test(mod) || /^\.\/client(\.ts)?$/.test(mod);
+    const isSchema = /(^|\/)db\/schema(\.ts)?$/.test(mod) || /^\.\/schema(\.ts)?$/.test(mod);
     const isOwnerWrite = /(^|\/)owner-write(\.ts)?$/.test(mod);
-    const isRls = /(^|\/)tenant\/rls(\.ts)?$/.test(mod);
+    const isRls = /(^|\/)tenant\/rls(\.ts)?$/.test(mod) || /^\.\/rls(\.ts)?$/.test(mod);
     const record = (imported: string, local: string): void => {
       if (isClient && imported === "db") dbAliases.add(local);
       if (isSchema && tenantExports.has(imported)) referencedTables.add(imported);
@@ -156,6 +160,7 @@ export function scanSource(
         if (clause[k + 1]?.kind === SyntaxKind.AsKeyword && isIdent(clause[k + 2])) {
           if (isClient) dbNamespaces.add(clause[k + 2]!.text);
           if (isSchema) schemaNamespaces.add(clause[k + 2]!.text);
+          if (isRls) rlsNamespaces.add(clause[k + 2]!.text);
         }
         continue;
       }
@@ -269,6 +274,14 @@ export function scanSource(
     if (dot1?.kind !== SyntaxKind.DotToken || !isIdent(name1)) continue;
     // schema.<table> through a namespace schema import.
     if (schemaNamespaces.has(tok.text) && tenantExports.has(name1.text)) referencedTables.add(name1.text);
+    // <rlsNs>.enterOwnerTenantScope through a namespace rls import (guard 4b bypass shape).
+    if (
+      rlsNamespaces.has(tok.text) &&
+      name1.text === "enterOwnerTenantScope" &&
+      !enterOwnerScopeImports.includes("enterOwnerTenantScope")
+    ) {
+      enterOwnerScopeImports.push("enterOwnerTenantScope");
+    }
     // SQL-text argument context: <anything>.<raw|identifier|execute|query|unsafe>(...)
     if (SQL_TEXT_METHODS.has(name1.text)) {
       const parenIdx = callParenAfter(i + 2);
