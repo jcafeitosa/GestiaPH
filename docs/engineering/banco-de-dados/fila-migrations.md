@@ -68,7 +68,7 @@ são inofensivas porque o migrator aplica pela ordem do journal com `when` cresc
 órfão `0002_tenant_rls_empty_guc.sql` foi removido pelo guarda da fila (#704). Os `when` de
 0029/0030/0032 estão fora da ordem numérica da tag, mas estritamente crescentes por `idx` —
 não renumerar. O `prevId` do snapshot 0047 apontava para um snapshot inexistente (renumeração
-da 0046 apagada); reparado para o snapshot 0042 no PR da 0143, e
+da 0046 apagada); reparado para o snapshot 0042 neste PR (migration 0144), e
 `scripts/check-migration-journal.mjs` agora falha em órfão `.sql` sem entrada, entrada sem
 `.sql` e `prevId` quebrado.
 

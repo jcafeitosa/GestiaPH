@@ -372,7 +372,7 @@ async function clearSacTicketsOf(tx: DbTx, copropertyId: string): Promise<void> 
   await tx.delete(sacCategory).where(eq(sacCategory.copropertyId, copropertyId));
 }
 
-/** Dev/test only: reset operations fixtures. Generated ids are random since migration 0143 (RF-167), so no sequence reset remains. */
+/** Dev/test only: reset operations fixtures. Generated ids are random since migration 0144 (RF-167), so no sequence reset remains. */
 export async function resetOperationsFixtures(): Promise<void> {
   assertOwnerHelperAllowed();
   await db.transaction(async (tx) => {
