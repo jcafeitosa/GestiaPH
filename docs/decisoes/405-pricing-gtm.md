@@ -7,7 +7,7 @@ Este documento só prepara a decisão do dono; não fixa preço nem tratamento d
 
 O dono mantém a hipótese de preço do GTM (COP 3.500/unidade com mínimo ~30, ou ARPA fixo por copropiedad), adota a proposta interna `P = 250.000 + 1.600 × unidades`, ou escolhe outra âncora — e como o preço de vitrine é exibido com/sem IVA?
 
-> **Status (item 83, 2026-12-14):** respondido pelo dono — DECIDIDO-DONO (ver §6). A pergunta de IVA (vitrine com/sem IVA; tratamento do SaaS/ReteIVA) não foi respondida: **pendente**, sem resposta inventada.
+> **Status (item 83, 2026-12-14):** respondido pelo dono — DECIDIDO-DONO (ver §6). IVA: **decidido** — preço de vitrine e billing com IVA incluso; não há alíquota nova a fixar. Refs #405.
 
 ## 2. Contexto e evidência
 
@@ -61,4 +61,4 @@ Sobre o IVA (vale para qualquer opção): exibir sempre com IVA incluído ao con
 
 **Alerta do CFO mantido ao lado da decisão** (dado que o dono teve na mesa ao escolher): COP 3.500/un. dá 16% de margem com 30 unidades; ARPA fixo de COP 180 mil dá margem negativa com 400 unidades; o "mínimo ~30 unidades" não cobre o custo fixo ([docs/archive/2026-12/revisao/2026-12-10-cfo.md:64](../archive/2026-12/revisao/2026-12-10-cfo.md); síntese em §2). O preço de vitrine segue a proposta B com este dado na mesa.
 
-**IVA: pendente.** A pergunta de exibição com/sem IVA (vitrine do conjunto único vs administradora; tratamento de IVA/ReteIVA do SaaS) não foi respondida pelo dono e permanece em aberto — não há decisão sobre IVA e não se inventa resposta ([docs/archive/2026-12/revisao/2026-12-10-cfo.md:69](../archive/2026-12/revisao/2026-12-10-cfo.md)).
+**IVA: decidido (2026-12-15).** O preço de vitrine e o billing seguem **IVA incluso no preço**. Não há alíquota nova a fixar neste PR. Refs #405.
