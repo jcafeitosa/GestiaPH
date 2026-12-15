@@ -59,10 +59,10 @@ Assinatura: **CISO** (agente de segurança do GestiaPH), 2026-12-12. Assino a an
   devolve apenas contagens (unidades e sedes = copropiedades da administradora). Nenhum campo do tenant sai; o scope
   de cada copropriedade é restaurado ao final.
 
-## Fechamento ONB-1 #677–#682 (2026-12-14, migração 0139)
+## Fechamento ONB-1 #677–#682 (2026-12-14, migração 0142)
 
 - **#677/#678, recusa do nome legal.** A classe da migração `0104` era uma amostra de Cf: faltavam, entre outros,
-  `U+206A-U+206F`, `U+FFF9-U+FFFB`, os controles de formato árabes e musicais e os egípcios. A `0139` recusa agora
+  `U+206A-U+206F`, `U+FFF9-U+FFFB`, os controles de formato árabes e musicais e os egípcios. A `0142` recusa agora
   todo `Cc` exceto `TAB..CR` (`U+0009-U+000D`, normalizados como espaço), todo `Cf`, mais os fillers invisíveis,
   `U+2028/U+2029`, `U+034F` e o bloco de tags — sempre com faixas explícitas de code points, nunca classes POSIX,
   portanto independente do `LC_CTYPE` do banco (em locale C, `U+0080-U+009F` escaparia de `[[:cntrl:]]`). O teste
@@ -74,7 +74,7 @@ Assinatura: **CISO** (agente de segurança do GestiaPH), 2026-12-12. Assino a an
 - **#679, backfill de `won_lead_id`.** O statement da `0104` funcionava no teste (contexto de operador, com
   `app.user_id`), mas como owner de migração tocava **zero linhas**: as três tabelas têm FORCE RLS, todas as
   policies presas ao GUC `app.user_id` que nenhuma migration define, e o owner é `NOSUPERUSER NOBYPASSRLS`.
-  Provado no contexto exato (`current_user = gestiaph_owner`, GUC nulo → `won_lead_id` segue NULL). A `0139`
+  Provado no contexto exato (`current_user = gestiaph_owner`, GUC nulo → `won_lead_id` segue NULL). A `0142`
   refaz o backfill com policies temporárias `TO gestiaph_owner` pinadas em `current_user`, dropeadas na mesma
   migration (exceção regra C justificada no header; superfície líquida zero), com desempate determinístico pelo
   id do evento e a mesma guarda `IS NULL` (idempotente). Cobertura: payload malformado (`account_id` e `lead_id`),

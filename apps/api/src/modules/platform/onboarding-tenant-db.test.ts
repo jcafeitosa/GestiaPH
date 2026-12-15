@@ -580,10 +580,10 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
   });
 
   // #679 (FORCE RLS evidence): the 0104 statement alone touches zero rows as the migration owner, because every
-  // platform policy is gated on the app.user_id GUC no migration sets. The 0139 block creates temporary owner
+  // platform policy is gated on the app.user_id GUC no migration sets. The 0142 block creates temporary owner
   // policies (dropped in the same block) so the backfill works in the exact context migrations run in.
-  test("backfill (0139 block): links rows as the migration owner with no app.user_id set, under FORCE RLS (#679)", async () => {
-    const migration = await Bun.file(new URL("../../../db/migrations/0139_onb1_won_lead_backfill_name_guard.sql", import.meta.url)).text();
+  test("backfill (0142 block): links rows as the migration owner with no app.user_id set, under FORCE RLS (#679)", async () => {
+    const migration = await Bun.file(new URL("../../../db/migrations/0142_onb1_won_lead_backfill_name_guard.sql", import.meta.url)).text();
     const begin = migration.indexOf("-- onb1-backfill-begin");
     const endMarker = "-- onb1-backfill-end";
     const end = migration.indexOf(endMarker, begin);

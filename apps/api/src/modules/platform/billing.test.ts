@@ -3,11 +3,14 @@ import { describe, expect, test } from "bun:test";
 import { jsonMinor, PLAN_PRICES_COP, taxMinor, toInvoiceRow, unknownField } from "./billing.ts";
 
 describe("M60 tax", () => {
-  test("19% on the subtotal, truncated to the minor unit", () => {
+  test("19% on the subtotal, half-up to the minor unit (P27 provisional, #297)", () => {
     expect(taxMinor(29_000_000n)).toBe(5_510_000n);
     expect(taxMinor(0n)).toBe(0n);
     expect(taxMinor(1n)).toBe(0n);
-    expect(taxMinor(5n)).toBe(0n);
+    expect(taxMinor(2n)).toBe(0n);
+    // 19% of 5 minor = 0.95 -> 1 half-up (the old floor gave 0 and disagreed with the FE provider).
+    expect(taxMinor(5n)).toBe(1n);
+    expect(taxMinor(50n)).toBe(10n);
   });
 
   test("plan prices are whole pesos and positive", () => {

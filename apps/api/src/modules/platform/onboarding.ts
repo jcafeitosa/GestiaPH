@@ -53,7 +53,7 @@ export const TENANT_SHELL_ERRORS: Record<string, string> = {
   GP001: "account_kind_unsupported",
 };
 
-/** Role-gate message of platform_create_tenant_shell (migrations 0104/0139): pins 42501 to platform_role_required. */
+/** Role-gate message of platform_create_tenant_shell (migrations 0104/0142): pins 42501 to platform_role_required. */
 const ROLE_GATE_MESSAGE = "platform_operator role required";
 
 /**

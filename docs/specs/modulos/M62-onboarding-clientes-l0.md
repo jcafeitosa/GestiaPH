@@ -95,7 +95,7 @@ Operações em lote por tenant. Importação de unidades com limite de linhas po
 ## 9. Estado real no repo
 
 - Run/step/checklist (0043) e shell do tenant (`platform_create_tenant_shell`, ADR-050) implementados.
-- Hardening do shell (0139, #677–#682): recusa de nome cobre todo Cc/Cf com code points explícitos (independente
+- Hardening do shell (0142, #677–#682): recusa de nome cobre todo Cc/Cf com code points explícitos (independente
   de locale), backfill de `won_lead_id` refeito sob o owner com policies temporárias, mapeamento SQLSTATE→passo
   coberto em runtime (42501 de papel vs RLS separados pela mensagem do driver).
 - Passos ligados (#300, 2026-12-14): `tenant_created`, `admin_invited` (convite no nível da administradora),

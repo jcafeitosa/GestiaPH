@@ -370,11 +370,26 @@ describe("planOutflow (RN-5: no overdraft, dual approval, spending threshold)", 
       () => planOutflow(outflowInput({ movements: bigMovements, amount: 1_000_001n })),
       "approval_record_required",
     );
+    // #544: a free-text id alone no longer authorizes the outflow; the resolved approval row is due.
+    expectRuleError(
+      () =>
+        planOutflow(
+          outflowInput({
+            movements: bigMovements,
+            amount: 1_000_001n,
+            approvalRecordId: "approval-42",
+          }),
+        ),
+      "approval_record_not_found",
+    );
     const draft = planOutflow(
       outflowInput({
         movements: bigMovements,
         amount: 1_000_001n,
         approvalRecordId: "approval-42",
+        verifiedApprovalRecord: { id: "approval-42", status: "approved", subjectType: "payment_intent", subjectId: "pay-42" },
+        subjectType: "payment_intent",
+        subjectId: "pay-42",
       }),
     );
     expect(draft.sourceRef).toBe("approval-42");
@@ -651,7 +666,9 @@ describe("spending approval threshold", () => {
 
   test("planOutflow enforces the verified approval when the caller resolved the row", () => {
     const fund = makeFund();
-    const movements = [inflowMovement("m-1", 500_000n)];
+    // Above POLICY's 1_000_000n threshold (the pre-existing fixture used 200_000n and never fired
+    // the verified check; fixed to the stated intent when #544 made the record mandatory).
+    const movements = [inflowMovement("m-1", 2_000_000n)];
     const verified = { id: "ap-1", status: "approved", subjectType: "payment_intent", subjectId: "pay-9" };
     // subject mismatch above threshold -> refused
     expectRuleError(
@@ -659,7 +676,7 @@ describe("spending approval threshold", () => {
         planOutflow({
           fund,
           movements,
-          amount: 200_000n,
+          amount: 1_200_000n,
           approvalRecordId: "ap-1",
           approverRoles: ["presidente", "consejero"],
           registeredByRole: "tesorero_consejo",
@@ -677,7 +694,7 @@ describe("spending approval threshold", () => {
       planOutflow({
         fund,
         movements,
-        amount: 200_000n,
+        amount: 1_200_000n,
         approvalRecordId: "ap-1",
         approverRoles: ["presidente", "consejero"],
         registeredByRole: "tesorero_consejo",

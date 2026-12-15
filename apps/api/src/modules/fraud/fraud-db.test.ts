@@ -110,7 +110,7 @@ function fakeCouncil() {
 	const votes = new Map<string, CouncilVoteRecord>();
 	const opened: CouncilOpenInput[] = [];
 	const port: CouncilApprovalPort = {
-		async openVote(input) {
+		async openVote(_tx, input) {
 			opened.push(input);
 			const approvalId = `apr-${randomUUID()}`;
 			votes.set(approvalId, {
@@ -122,7 +122,7 @@ function fakeCouncil() {
 			});
 			return { approvalId };
 		},
-		async readVote(approvalId, copropertyId) {
+		async readVote(_tx, approvalId, copropertyId) {
 			const vote = votes.get(approvalId);
 			return vote && vote.copropertyId === copropertyId ? vote : null;
 		},
