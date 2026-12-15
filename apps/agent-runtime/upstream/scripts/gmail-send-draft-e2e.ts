@@ -24,15 +24,15 @@ import type { RequestId } from "../src/backend/protocol";
 const OUT = resolve(import.meta.dirname, "../.gestiaph-build/gmail-send-draft-e2e");
 const AGENT = "agent-1";
 const THREAD = "thread-1";
-const FIRST: GmailAccountToken = { name: "gmail", token: "ya29.e2e-first-account-3b1f" };
-const SECOND: GmailAccountToken = { name: "gmail work", token: "ya29.e2e-second-account-9c4d" };
+const FIRST: GmailAccountToken = { name: "gmail", token: "ya29.e2e-first-account-3b1f" }; // nosemgrep: generic.secrets.security.detected-google-oauth-access-token -- fixture fictícia de teste (ya29 + poucos caracteres), não é credencial
+const SECOND: GmailAccountToken = { name: "gmail work", token: "ya29.e2e-second-account-9c4d" }; // nosemgrep: generic.secrets.security.detected-google-oauth-access-token -- fixture fictícia de teste (ya29 + poucos caracteres), não é credencial
 const DRAFT = "r-e2e-draft-1";
 const HTML_DRAFT = "r-e2e-draft-html";
 const REFUSED_DRAFT = "r-e2e-draft-refused";
 const AUTO_DRAFT = "r-e2e-draft-auto";
 const SAME_DRAFT = "r-e2e-draft-same";
 const HIDDEN_DRAFT = "r-e2e-draft-hidden";
-const RENEWED_TOKEN = "ya29.e2e-second-account-renewed-7e2a";
+const RENEWED_TOKEN = "ya29.e2e-second-account-renewed-7e2a"; // nosemgrep: generic.secrets.security.detected-google-oauth-access-token -- fixture fictícia de teste (ya29 + poucos caracteres), não é credencial
 const MEMBER: PromptResponder = { sender: { id: "member-1", name: "Mia" }, privileged: false };
 const ADMIN: PromptResponder = { sender: { id: "admin-1", name: "Ada" }, privileged: true };
 
@@ -455,7 +455,7 @@ try {
       Effect.runPromise(
         sendGmailDraft(
           card.draft,
-          Effect.succeed([{ name: SECOND.name, token: "ya29.e2e-second-account-revoked-0000" }]),
+          Effect.succeed([{ name: SECOND.name, token: "ya29.e2e-second-account-revoked-0000" }]), // nosemgrep: generic.secrets.security.detected-google-oauth-access-token -- fixture fictícia de teste (ya29 + poucos caracteres), não é credencial
           api,
         ),
       ),

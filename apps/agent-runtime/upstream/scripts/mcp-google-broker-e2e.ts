@@ -75,7 +75,7 @@ function startGoogle(port: number): Promise<Server> {
     if (form.client_id !== CLIENT_ID || form.client_secret !== CLIENT_SECRET)
       return answer(401, { error: "invalid_client" });
     const tokens = {
-      access_token: `ya29.e2e-${randomBytes(12).toString("base64url")}`,
+      access_token: `ya29.e2e-${randomBytes(12).toString("base64url")}`, // nosemgrep: generic.secrets.security.detected-google-oauth-access-token -- fixture fictícia de teste (ya29 + poucos caracteres), não é credencial
       expires_in: 3599,
       token_type: "Bearer",
       scope: GOOGLE_MCP_SCOPES[SERVER_URL],

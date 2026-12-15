@@ -88,7 +88,7 @@ const GOOGLE_CLIENT_ID = "123456789012-e2etest.apps.googleusercontent.com";
 const GOOGLE_CLIENT_SECRET = `GOCSPX-${randomBytes(18).toString("base64url")}`;
 const GOOGLE_CODE = `4/0e2e-${randomBytes(12).toString("base64url")}`;
 const GOOGLE_REFRESH_TOKEN = `1//e2e-${randomBytes(12).toString("base64url")}`;
-const GOOGLE_ACCESS_TOKEN = `ya29.e2e-${randomBytes(12).toString("base64url")}`;
+const GOOGLE_ACCESS_TOKEN = `ya29.e2e-${randomBytes(12).toString("base64url")}`; // nosemgrep: generic.secrets.security.detected-google-oauth-access-token -- fixture fictícia de teste (ya29 + poucos caracteres), não é credencial
 const GOOGLE_VERIFIER = randomBytes(32).toString("base64url");
 const REFUSED_LINKS = [
   {
