@@ -39,7 +39,7 @@ O catálogo de agentes é um só. Os dois usos leem o mesmo registro, com as mes
 O código do fork entra adaptado, não copiado:
 
 - **Identidade:** sessão e token por Better Auth. Nenhum login próprio do fork.
-- **Dados:** o armazenamento local do fork (`node:sqlite`, via `GestiaPHDatabase`) é substituído por persistência no PostgreSQL do GestiaPH, com RLS (ADR-001) e `coproperty_id` em toda linha de negócio.
+- **Dados (decisão do dono, 2026-12-15):** o módulo do runtime usa **SQLite** para o estado próprio do runtime (sessões, memória, fila local, histórico de execução). O **PostgreSQL é usado apenas pela plataforma**, para tudo que é negócio do tenant (RLS, `coproperty_id`, ADR-001). O runtime nunca grava negócio diretamente no PostgreSQL; quando precisa de dado de negócio, pede pela API. O mapeamento de esquema que o inventário pedia deixa de ser "migrar para PostgreSQL" e passa a ser "manter SQLite e isolar por tenant no arquivo".
 - **Eventos:** publicação e consumo pelo contrato de comunicações (ADR-020), não por canal próprio.
 - **Auditoria:** cada ação de agente grava auditoria no módulo de agentes (M42) e passa pela política de ferramenta.
 - **Dependências:** nenhuma referência a `apps/auth-api` (ADR-026 §5).
@@ -112,13 +112,13 @@ O dono declarou que possui todas as autorizações necessárias e que a base int
 
 Pendências que este ADR não resolve e que o dono precisa decidir:
 
-- **Licença de destino: Apache-2.0** (escolhida pelo agente principal, a pedido do dono, para código da plataforma e componentes permissivos). Motivos: cláusula de patentes explícita; arquivo `NOTICE` para atribuição; padrão em projetos de plataforma. MIT foi descartada por não ter a cláusula de patentes. Confirmação do dono pendente.
+- **Licença de destino: Apache-2.0 (confirmada pelo dono).** (escolhida pelo agente principal, a pedido do dono, para código da plataforma e componentes permissivos). Motivos: cláusula de patentes explícita; arquivo `NOTICE` para atribuição; padrão em projetos de plataforma. MIT foi descartada por não ter a cláusula de patentes. Confirmação do dono pendente.
 - **Compatibilidade com GPL-3.0** (Apache-2.0 pode entrar num produto GPL-3.0, mas um conjunto distribuído que contenha Sunshine ou moonlight precisa ser GPL-3.0 como um todo). Sunshine e moonlight são GPL-3.0. Código GPL incorporado a um produto distribuído exige que o conjunto seja distribuído sob licença compatível com GPL. Licenças permissivas como Apache-2.0 ou MIT não são compatíveis com GPL nessa combinação. É preciso isolar esses componentes ou escolher GPL-3.0 para o conjunto.
 - **Sunshine e moonlight (GPL-3.0): mantidos como estão (decisão do dono, 2026-12-15).** Não são isolados nem trocados, para não alterar decisões já aceitas (ADR-026 e o inventário). Consequência: qualquer distribuição que contenha esses componentes é distribuída sob GPL-3.0 como um todo. A plataforma sem esses componentes continua sob Apache-2.0.
 - **Autorizações por escrito.** Para cada componente de terceiros, a autorização do titular dos direitos precisa ser registrada (arquivo, data e autor). Este ADR não verifica essas autorizações.
 - **Atribuição.** `NOTICE` e cabeçalhos de licença dos arquivos de origem precisam ser mantidos na base relicenciada.
 
-Até essas pendências serem resolvidas, nenhum arquivo `LICENSE` do repositório muda.
+Pendências de licença resolvidas pelo dono, 2026-12-15: a licença é assumida como resolvida (item 1). Os segredos do `remote/README.md` serão rotacionados depois (item 2). A troca de `LICENSE` da plataforma já está na branch `chore/license-apache-2.0`.
 
 ## Questões em aberto (para o CEO)
 
