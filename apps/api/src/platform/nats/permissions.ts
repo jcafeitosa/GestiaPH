@@ -254,6 +254,7 @@ export function renderBrokerConfig(
     accountBlocks.push(
       [
         `  ${JSON.stringify(organizationAccountName(organization))} {`,
+        `    jetstream: enabled`,
         `    users: [`,
         `      {`,
         `        user: ${JSON.stringify(runtimeUser(organization))}`,
