@@ -23,7 +23,7 @@
 | [ADR-017](ADR-017-external-services-mcp-adapters.md) | Servicios externos — adapters MCP salida | accepted (impl. I1+) |
 | [ADR-018](ADR-018-google-titularidad-cuenta-y-dominio.md) | Titularidad de la cuenta Google del conjunto y modelo de dominio de correo (emenda ADR-006) | accepted |
 | [ADR-019](ADR-019-operacion-por-agentes-humanos-residuales.md) | Operación por agentes; humanos sólo como alimentación y residuo | accepted (CEO 2026-12-08) |
-| [ADR-020](ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | Plataforma de comunicaciones, notificaciones y eventos (outbox, envelope, preferencias, entrega) | proposed |
+| [ADR-020](ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | Plataforma de comunicaciones, notificaciones y eventos (outbox, envelope, preferencias, entrega) | accepted |
 | [ADR-021](ADR-021-fork-openbot-servidor-contenedor.md) | Fork próprio OpenBot como servidor em contêiner | accepted |
 | [ADR-026](ADR-026-openbot-modulo-monorepo-runtime-online.md) | Runtime de agente do fork OpenBot como serviço isolado; integração só por API, SSO e eventos | accepted |
 | [ADR-027](ADR-027-opentelemetry-observabilidade.md) | OpenTelemetry como exportador de observabilidade e política de retenção de telemetria | proposed |

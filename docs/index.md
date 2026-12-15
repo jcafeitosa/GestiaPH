@@ -103,6 +103,13 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Blueprint tenant, RLS y M31](architecture/blueprint-tenant-rls.md)
 - [Integração entre módulos (receitas de equipe)](architecture/integracion-modulos-receitas-equipo.md)
 
+## Decisões para o dono
+
+- [Decisão #403 — Titular da conta Wompi (M45 D-4, M9 D-2)](decisoes/403-titular-conta-wompi.md)
+- [Decisão #405 — Pricing: hipótese do GTM não fecha](decisoes/405-pricing-gtm.md)
+- [Decisão #406 — Pré-requisitos para produção fiscal e de pagamentos](decisoes/406-pre-requisitos-producao-fiscal-pagamentos.md)
+- [Decisão #456 — LiveKit self-hosted vs Cloud (ADR-028)](decisoes/456-livekit-self-hosted-vs-cloud.md)
+
 ## Engenharia e integrações
 
 - [reloj biométrico](engineering/integracion-reloj-biometrico-asistencia.md)
@@ -189,6 +196,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Matriz de SLA canónica](ops/matriz-sla-canonica.md)
 - [Diccionario de KPIs y SLAs operativos](ops/diccionario-kpis-sla.md)
 - [Revisión privacidad M3 portería](seguranca/revisao-privacidade-m3-porteria.md)
+- [Política única de retenção e gate de dados reais (#314/#421)](seguranca/retencao-politica-unica.md)
 - [Acta Ops roster SAC-L0](ops/acta-ops-sac-l0-roster.md)
 - [Status page GAP-18](ops/status-page-publica-gestiaph.md)
 - [Crisis PH GAP-23](ops/playbook-comunicacion-crisis-ph.md)
