@@ -112,8 +112,8 @@ O dono declarou que possui todas as autorizações necessárias e que a base int
 
 Pendências que este ADR não resolve e que o dono precisa decidir:
 
-- **Licença de destino** (por exemplo Apache-2.0 ou MIT). Não há escolha feita aqui.
-- **Compatibilidade com GPL-3.0.** Sunshine e moonlight são GPL-3.0. Código GPL incorporado a um produto distribuído exige que o conjunto seja distribuído sob licença compatível com GPL. Licenças permissivas como Apache-2.0 ou MIT não são compatíveis com GPL nessa combinação. É preciso isolar esses componentes ou escolher GPL-3.0 para o conjunto.
+- **Licença de destino: Apache-2.0** (escolhida pelo agente principal, a pedido do dono, para código da plataforma e componentes permissivos). Motivos: cláusula de patentes explícita; arquivo `NOTICE` para atribuição; padrão em projetos de plataforma. MIT foi descartada por não ter a cláusula de patentes. Confirmação do dono pendente.
+- **Compatibilidade com GPL-3.0** (Apache-2.0 pode entrar num produto GPL-3.0, mas um conjunto distribuído que contenha Sunshine ou moonlight precisa ser GPL-3.0 como um todo). Sunshine e moonlight são GPL-3.0. Código GPL incorporado a um produto distribuído exige que o conjunto seja distribuído sob licença compatível com GPL. Licenças permissivas como Apache-2.0 ou MIT não são compatíveis com GPL nessa combinação. É preciso isolar esses componentes ou escolher GPL-3.0 para o conjunto.
 - **Autorizações por escrito.** Para cada componente de terceiros, a autorização do titular dos direitos precisa ser registrada (arquivo, data e autor). Este ADR não verifica essas autorizações.
 - **Atribuição.** `NOTICE` e cabeçalhos de licença dos arquivos de origem precisam ser mantidos na base relicenciada.
 
