@@ -12,7 +12,7 @@ export const routes: FeatureRoute[] = [
     access: "app",
   },
   {
-    path: "/cuenta/configuracion",
+    path: "/cuenta",
     load: () => import("./pages/ConfiguracionCuentaPage.tsx"),
     access: "app",
     nav: { group: "ajustes", label: "Configuración", icon: Settings2, order: 0 },

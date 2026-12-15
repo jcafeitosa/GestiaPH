@@ -62,10 +62,10 @@ describe("ajustes group (footer, never a landing page)", () => {
   });
 
   test("the configuration entry is visible to every signed-in role", () => {
-    const entry = featureRoutes.find((route) => route.path === "/cuenta/configuracion");
+    const entry = featureRoutes.find((route) => route.path === "/cuenta");
     expect(entry?.nav?.group).toBe("ajustes");
     for (const role of ROLES) {
-      expect(routeAccess("/cuenta/configuracion", [role], false)).toEqual({ allowed: true });
+      expect(routeAccess("/cuenta", [role], false)).toEqual({ allowed: true });
     }
   });
 });
