@@ -89,6 +89,7 @@ import {
   type SacStatus,
 } from "./sac-policy.ts";
 import { unitsOfUser } from "../directorio/service.ts";
+import { personalDataIntakeResponse, resolvePersonalDataIntakeMode } from "../../compliance/personal-data-gate.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
@@ -1311,6 +1312,12 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
+  // RF-149 (#421): visitor intake with real personal data stays blocked until the legal opinion.
+  // Development/test synthetic intake stays allowed (minimised: document optional, photo never taken).
+  const intakeMode = await resolvePersonalDataIntakeMode(ctxOrErr);
+  const intakeBlocked = personalDataIntakeResponse(intakeMode);
+  if (intakeBlocked) return intakeBlocked;
+
   // J1 offline queue: an offline client may send its stable event id as the Idempotency-Key
   // header instead of the body field. The header only fills an absent body value; the existing
   // checkClientEventId validation below still decides validity (400 invalid_client_event_id).
@@ -1336,7 +1343,7 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
 
   if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
 
-  const identity = checkWalkInIdentity(body);
+  const identity = checkWalkInIdentity(body, { documentOptional: intakeMode === "synthetic" });
   if (!identity.ok) {
     return Response.json(
       {
@@ -1347,8 +1354,10 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
   // Typed by hand: format only (same rule as the scan parser). Only the normalized number is sealed.
-  const documentNumber = normalizeManualDocumentNumber(body.document_number);
-  if (documentNumber === null) {
+  // Absent/blank reaches here only in synthetic intake, where the document is optional (#421).
+  const hasDocument = typeof body.document_number === "string" && body.document_number.trim().length > 0;
+  const documentNumber = hasDocument ? normalizeManualDocumentNumber(body.document_number) : null;
+  if (hasDocument && documentNumber === null) {
     return Response.json(
       { error: "invalid_document_number", message: VISITOR_IDENTITY_MESSAGES.invalid_document_number },
       { status: 400 },
@@ -1370,7 +1379,7 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
   try {
     const { row, replayed } = await registerWalkIn(ctxOrErr, {
       visitorName: body.visitor_name as string,
-      documentType: "CC",
+      documentType: hasDocument ? "CC" : null,
       documentNumber,
       clientEventId: typeof body.client_event_id === "string" ? body.client_event_id : null,
       unitId,
