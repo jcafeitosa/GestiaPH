@@ -39,6 +39,20 @@ export const approvalsListSchema = z.object({
   can_vote: z.boolean().optional(),
 });
 
+/**
+ * GET /v1/governance/approvals query (RF-174 #446): the approvals anchored to one object.
+ * subject_type and subject_id come as a pair (the handler answers 422 invalid_subject otherwise).
+ */
+export const approvalListQuerySchema = z
+  .object({
+    subject_type: z.string().regex(/^[a-z][a-z_]*$/).optional(),
+    subject_id: z.string().min(1).optional(),
+  })
+  .refine((v) => (v.subject_type === undefined) === (v.subject_id === undefined), {
+    path: ["subject_id"],
+    message: "subject_type and subject_id are set together",
+  });
+
 export const rendicionStatusSchema = z.object({
   open_period: z.string().nullable(),
   status: z.string().nullable(),

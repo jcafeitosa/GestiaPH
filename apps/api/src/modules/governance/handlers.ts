@@ -4,10 +4,15 @@ import {
   approvalRequestCreateRequestSchema,
   approvalVoteRequestSchema,
 } from "@gestiaph/contracts/governance";
-import { hasCouncilShellAccess, Role } from "../../auth/roles.ts";
+import {
+  PERMISSIONS,
+  hasPermission,
+  rolesForPermission,
+} from "../../auth/permission-matrix.ts";
 import { clientIp } from "../../tenant/audit.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
+import { assertSubjectRef } from "../approvals-signature/consumption.ts";
 import { assertM36Completed, DomainError, VOTE_CHOICES } from "../approvals-signature/domain.ts";
 import {
   ApprovalAlreadyExistsError,
@@ -22,17 +27,14 @@ import {
 } from "./store.ts";
 
 /**
- * M36 spec, matriz de papéis: quem vota como consejo. O secretario_consejo não vota (✖); ele redige e
- * convoca. A leitura do shell do consejo continua aceitando o secretario (hasCouncilShellAccess).
+ * M36 spec, matriz de papéis (RF-170 #442): quem vota como consejo vem da matriz central
+ * (auth/permission-matrix.ts), fonte única também consumida pelo catálogo OpenAPI. O
+ * secretario_consejo não vota (✖); ele redige e convoca, e lê o shell do consejo.
  */
-export const VOTING_ROLES: readonly string[] = [
-  Role.PRESIDENTE_CONSEJO,
-  Role.CONSEJERO,
-  Role.TESORERO_CONSEJO,
-];
+export const VOTING_ROLES: readonly string[] = rolesForPermission(PERMISSIONS.GOVERNANCE_APPROVALS_VOTE);
 
 export function canVoteOnApproval(roles: readonly string[]): boolean {
-  return roles.some((r) => VOTING_ROLES.includes(r));
+  return hasPermission(roles, PERMISSIONS.GOVERNANCE_APPROVALS_VOTE);
 }
 
 export function approvalsListResponse(
@@ -46,17 +48,40 @@ export async function handleListApprovals(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const canRead =
-    hasCouncilShellAccess(ctxOrErr.roles) ||
-    ctxOrErr.roles.includes(Role.ADMIN_PH) ||
-    ctxOrErr.roles.includes(Role.REVISOR_FISCAL) ||
-    // CEO decision 2026-12-10 (revocable by Julio): the accountant prepares the accounts, so it reads
-    // approvals and rendición status. It never votes (canVoteOnApproval stays council-only).
-    ctxOrErr.roles.includes(Role.ACCOUNTANT);
+  if (!hasPermission(ctxOrErr.roles, PERMISSIONS.GOVERNANCE_APPROVALS_READ)) {
+    return errorResponse("forbiddenRole");
+  }
 
-  if (!canRead) return errorResponse("forbiddenRole");
+  // RF-174 (#446): the approvals of one anchored object. subject_type and subject_id come as a
+  // pair; a half filter or an invalid subject_type is 422 invalid_subject, never a silent
+  // unfiltered list that would let a consumer act on the wrong approval.
+  const params = new URL(request.url).searchParams;
+  const subjectType = params.get("subject_type") ?? undefined;
+  const subjectId = params.get("subject_id") ?? undefined;
+  if ((subjectType === undefined) !== (subjectId === undefined)) {
+    return Response.json(
+      { error: "invalid_subject", message: "subject_type and subject_id are set together." },
+      { status: 422 },
+    );
+  }
+  if (subjectType !== undefined && subjectId !== undefined) {
+    try {
+      assertSubjectRef({ subjectType, subjectId });
+    } catch {
+      return Response.json(
+        { error: "invalid_subject", message: "Invalid subject reference." },
+        { status: 422 },
+      );
+    }
+  }
 
-  return approvalsListResponse(await listApprovals(ctxOrErr), ctxOrErr.roles);
+  return approvalsListResponse(
+    await listApprovals(
+      ctxOrErr,
+      subjectType !== undefined && subjectId !== undefined ? { subjectType, subjectId } : undefined,
+    ),
+    ctxOrErr.roles,
+  );
 }
 
 async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
@@ -94,9 +119,9 @@ export async function handleCreateApproval(request: Request): Promise<Response> 
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const canCreate =
-    hasCouncilShellAccess(ctxOrErr.roles) || ctxOrErr.roles.includes(Role.ADMIN_PH);
-  if (!canCreate) return errorResponse("forbiddenRole");
+  if (!hasPermission(ctxOrErr.roles, PERMISSIONS.GOVERNANCE_APPROVALS_CREATE)) {
+    return errorResponse("forbiddenRole");
+  }
 
   const parsed = approvalCreateRequestSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) return validationResponse(parsed.error.issues);
@@ -132,9 +157,9 @@ export async function handleCreateApprovalRequest(request: Request): Promise<Res
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const canCreate =
-    hasCouncilShellAccess(ctxOrErr.roles) || ctxOrErr.roles.includes(Role.ADMIN_PH);
-  if (!canCreate) return errorResponse("forbiddenRole");
+  if (!hasPermission(ctxOrErr.roles, PERMISSIONS.GOVERNANCE_APPROVAL_REQUESTS_CREATE)) {
+    return errorResponse("forbiddenRole");
+  }
 
   const parsed = approvalRequestCreateRequestSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) return validationResponse(parsed.error.issues);
@@ -217,15 +242,9 @@ export async function handleRendicionStatus(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const canRead =
-    hasCouncilShellAccess(ctxOrErr.roles) ||
-    ctxOrErr.roles.includes(Role.ADMIN_PH) ||
-    ctxOrErr.roles.includes(Role.REVISOR_FISCAL) ||
-    // CEO decision 2026-12-10 (revocable by Julio): the accountant prepares the accounts, so it reads
-    // approvals and rendición status. It never votes (canVoteOnApproval stays council-only).
-    ctxOrErr.roles.includes(Role.ACCOUNTANT);
-
-  if (!canRead) return errorResponse("forbiddenRole");
+  if (!hasPermission(ctxOrErr.roles, PERMISSIONS.GOVERNANCE_RENDICION_READ)) {
+    return errorResponse("forbiddenRole");
+  }
 
   // M32 RN-2 / M36 RN-9 (#543, T-8): the rendición is completed only with M36 completed. M32 has no
   // persistence of its own yet, so completion is derived from this coproperty's M32 approval flow:

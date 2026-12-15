@@ -29395,7 +29395,9 @@
         "x-roles": [
           "presidente_consejo",
           "consejero",
-          "tesorero_consejo"
+          "tesorero_consejo",
+          "secretario_consejo",
+          "admin_ph"
         ],
         "x-tenant-scoped": true
       }
@@ -29403,6 +29405,26 @@
     "/v1/governance/approvals": {
       "get": {
         "operationId": "getV1GovernanceApprovals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject_id",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_type",
+            "required": false,
+            "schema": {
+              "pattern": "^[a-z][a-z_]*$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -29530,6 +29552,24 @@
             },
             "description": "Success"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "content": {
               "application/json": {
@@ -29557,6 +29597,24 @@
               }
             },
             "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
@@ -29916,9 +29974,7 @@
           "consejero",
           "tesorero_consejo",
           "secretario_consejo",
-          "admin_ph",
-          "revisor_fiscal",
-          "accountant"
+          "admin_ph"
         ],
         "x-tenant-scoped": true
       }
