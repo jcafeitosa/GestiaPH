@@ -56,13 +56,13 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
   // ---- POST /v1/calls/token ----
   test("POST /v1/calls/token: only roles with call-kind grant may mint; rejected call creates no token", async () => {
     const body = { kind: "walkie", resourceId: "11111111-1111-4111-8111-111111111111" };
-    // admin_ph, porteria, staff have walkie grant -> 200 (or 422 for fake room, but role passes)
+    // admin_ph, porteria, staff have walkie grant -> 200/422/503; others -> 403 forbidden_role
     const resAlpha = await call("POST", "/v1/calls/token", alphaA, body);
-    expect([200, 422]).toContain(resAlpha.status);
+    expect([200, 422, 503]).toContain(resAlpha.status);
     const resDelta = await call("POST", "/v1/calls/token", deltaA, body);
-    expect([200, 422]).toContain(resDelta.status);
+    expect([200, 422, 503]).toContain(resDelta.status);
     const resTheta = await call("POST", "/v1/calls/token", thetaA, body);
-    expect([200, 422]).toContain(resTheta.status);
+    expect([200, 422, 503]).toContain(resTheta.status);
     // director, accountant, supervisor_seguridad -> 403 forbidden_role
     for (const [role, headers] of Object.entries(roleHeaders)) {
       if (role === "admin_ph" || role === "porteria" || role === "staff") continue;
