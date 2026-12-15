@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { featureRoutes } from "@/features/registry.ts";
 import type { Role } from "@/features/types.ts";
-import { breadcrumbFor, dashboardFor, routeAccess } from "./nav.ts";
+import { breadcrumbFor, dashboardFor, pageTitleFor, routeAccess } from "./nav.ts";
 
 const ROLES: readonly Role[] = [
   "director", "admin_ph", "accountant", "presidente_consejo", "consejero", "tesorero_consejo",
@@ -78,6 +78,35 @@ describe("routeAccess (#613: a page a role cannot open is denied, never blank)",
 
   test("an unregistered path stays open (the not-found page owns it)", () => {
     expect(routeAccess("/no-existe", ["residente"], false)).toEqual({ allowed: true });
+  });
+
+  // RF-102 (#374): the intercomunicador has no nav entry; its route-level roles mirror the
+  // server-side intercom grant, so a wrong-role user is denied here instead of opening the
+  // page and failing on the token request.
+  test("the intercomunicador admits the caller and callee roles of the server grant", () => {
+    for (const role of ["porteria", "staff", "admin_ph", "residente", "copropietario"] as const) {
+      expect(routeAccess("/intercomunicador/unit-1", [role], false)).toEqual({ allowed: true });
+    }
+  });
+
+  test("the intercomunicador denies roles outside the server grant", () => {
+    expect(routeAccess("/intercomunicador/unit-1", ["accountant"], false)).toEqual({ allowed: false, group: "general" });
+    expect(routeAccess("/intercomunicador/unit-1", ["revisor_fiscal"], false)).toEqual({ allowed: false, group: "general" });
+    expect(routeAccess("/intercomunicador/unit-1", [], false)).toEqual({ allowed: false, group: "general" });
+    // A platform operator with no copropiedad role holds no intercom grant on the server either.
+    expect(routeAccess("/intercomunicador/unit-1", [], true)).toEqual({ allowed: false, group: "general" });
+  });
+});
+
+describe("pageTitleFor (document title on navigation, RF-103)", () => {
+  test("uses the last breadcrumb crumb as the page label", () => {
+    expect(pageTitleFor("/admin")).toBe("Resumen");
+    expect(pageTitleFor("/plataforma")).toBe("Plataforma");
+  });
+
+  test("returns null for routes without a breadcrumb", () => {
+    expect(pageTitleFor("/no-existe")).toBeNull();
+    expect(pageTitleFor("/intercomunicador/unit-1")).toBeNull();
   });
 });
 

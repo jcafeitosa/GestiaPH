@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { motion } from "motion/react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
 import { SidebarAccount } from "@/auth/SidebarAccount";
 import { copropertyLabel, useActiveMembership, usePlatformOperator, usePlatformTwoFactor } from "@/auth/session";
 import { switchCoproperty } from "@/auth/switch-coproperty";
 import { DevSessionPanel } from "@/components/DevSessionPanel";
-import { breadcrumbFor, dashboardFor, routeAccess, visibleGroups } from "@/components/app/nav";
+import { breadcrumbFor, dashboardFor, pageTitleFor, routeAccess, visibleGroups } from "@/components/app/nav";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StateMessage } from "@/components/app/StateMessage";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
@@ -45,6 +45,22 @@ const PORTERIA_ENTRY_PATH = "/porteria/entrada";
 /** Application frame: navigation sidebar, topbar with breadcrumb and theme, and the routed content. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const firstNavigation = useRef(true);
+
+  // RF-103: on every client-side navigation the document title names the new page and focus
+  // moves to the content landmark, so keyboard and screen-reader users land on the page
+  // instead of staying on the sidebar link they activated. The initial mount keeps focus put.
+  useEffect(() => {
+    const title = pageTitleFor(pathname);
+    document.title = title ? `${title} · ${esCO.brand}` : esCO.brand;
+    if (firstNavigation.current) {
+      firstNavigation.current = false;
+      return;
+    }
+    const main = document.getElementById("main-content");
+    main?.focus({ preventScroll: true });
+    main?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
     <SidebarProvider>
@@ -152,7 +168,7 @@ function AppSidebar() {
                               asChild
                               isActive={pathname === item.to}
                               tooltip={item.label}
-                              className="min-h-11 md:min-h-8"
+                              className="min-h-11 md:min-h-10"
                             >
                               {/* The portería entry screen is reached by full document navigation (reloadDocument renders
                                   a plain anchor): nginx gives /porteria its own CSP, with 'wasm-unsafe-eval' for the
@@ -232,7 +248,7 @@ function Topbar() {
 
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:px-4">
-      <SidebarTrigger aria-label={esCO.shell.toggleNavigation} className="size-11 md:size-7" />
+      <SidebarTrigger aria-label={esCO.shell.toggleNavigation} className="size-11 md:size-10" />
       {crumbs.length > 0 && (
         <nav aria-label={esCO.shell.breadcrumb} className="min-w-0 flex-1">
           <ol className="flex min-w-0 items-center gap-1.5 text-sm">
