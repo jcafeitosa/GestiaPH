@@ -82,7 +82,10 @@ image="eclipse-mosquitto:2"
 # A imagem pinada não traz openssl nem a flag -i do mosquitto_passwd antigo, então o modo interativo é o
 # caminho sem senha no argv.
 tmp_pw="$secrets/.new-password.tmp"
-printf '%s\n%s\n' "$password" "$password" > "$tmp_pw"
+rm -f "$tmp_pw"
+# umask 077 so the file is born 600 (600 only after chmod would leave a world-readable window if a
+# stale file survived; secrets/ is 700, but the password file itself must never depend on that alone).
+(umask 077; printf '%s\n%s\n' "$password" "$password" > "$tmp_pw")
 chmod 600 "$tmp_pw"
 trap 'rm -f "$tmp_pw"' EXIT
 

@@ -89,10 +89,12 @@ export type AppendAtCurrentVersionInput = {
 /**
  * Appends at the stream's current version, re-reading that version on each attempt (RF-173 P2-4). For callers
  * inside a transaction they cannot restart (appendEventsWithRetry needs a fresh transaction per attempt and
- * the target's country code upfront): a lost race against a concurrent committer surfaces from appendEvents
- * as a zero-row version check, which does not abort this transaction, so re-reading and retrying in place is
- * safe. A true simultaneous insert still aborts the transaction (unique violation) and propagates, exactly
- * like appendEvents. Returns the new stream version.
+ * the target's country code upfront). Each attempt runs in a savepoint: a lost race against a concurrent
+ * committer surfaces from appendEvents either as a zero-row version check (nothing written) or as a unique
+ * violation (which conversion to StreamVersionConflictError would otherwise mask, while PostgreSQL has
+ * already aborted the transaction). Rolling back to the savepoint undoes the aborted attempt and leaves
+ * the caller's transaction usable, so re-reading and retrying in place is safe in both cases. Returns the
+ * new stream version.
  */
 export async function appendEventsAtCurrentVersion(
   tx: DbTx,
@@ -105,8 +107,10 @@ export async function appendEventsAtCurrentVersion(
   let lastConflict: StreamVersionConflictError | null = null;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      const expectedVersion = await currentStreamVersion(tx, input.copropertyId, input.streamId);
-      return await appendEvents(tx, { ...input, expectedVersion });
+      return await tx.transaction(async (sub) => {
+        const expectedVersion = await currentStreamVersion(sub, input.copropertyId, input.streamId);
+        return appendEvents(sub, { ...input, expectedVersion });
+      });
     } catch (err) {
       if (!(err instanceof StreamVersionConflictError)) throw err;
       lastConflict = err;

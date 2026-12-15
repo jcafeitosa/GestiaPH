@@ -85,6 +85,25 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
     expect(events.map((e) => e.streamVersion)).toEqual([1, 2]);
   });
 
+  test("appendEventsAtCurrentVersion survives two concurrent writers to the same stream (RF-173 P2-4)", async () => {
+    const bucket = `call_token:${crypto.randomUUID().slice(0, 8)}`;
+    const append = (n: number) =>
+      withTenantContext(ctxA, (tx) =>
+        appendEventsAtCurrentVersion(tx, {
+          copropertyId: coA,
+          countryCode: "CO",
+          streamId: bucket,
+          events: [{ type: "coefficient.version.drafted.v1", payload: { n }, actorUserId: userA }],
+        }),
+      );
+    // The loser must retry in place (savepoint rollback on a unique violation, version re-read on a
+    // zero-row check): both appends commit, with distinct consecutive versions and no aborted-tx error.
+    const versions = await Promise.all([append(1), append(2)]);
+    expect([...versions].sort((a, b) => a - b)).toEqual([1, 2]);
+    const events = await withTenantContext(ctxA, (tx) => readStream(tx, coA, bucket));
+    expect(events.map((e) => e.streamVersion)).toEqual([1, 2]);
+  });
+
   test("appends in order and reads the stream back", async () => {
     const last = await withTenantContext(ctxA, (tx) =>
       appendEvents(tx, {

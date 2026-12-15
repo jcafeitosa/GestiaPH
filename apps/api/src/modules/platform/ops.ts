@@ -86,6 +86,10 @@ export function handleHealth(request: Request): Promise<Response> {
       await tx.transaction(async (sub) => {
         await sub.execute(sql`set local statement_timeout = '1000'`);
         await sub.execute(sql`select 1`);
+        // SET LOCAL survives RELEASE of the savepoint, so restore the pool default (30 s, db/client.ts
+        // POOL_LIMITS) before returning; on the timeout path the rollback to the savepoint already
+        // restored it. Without this the queries below would inherit the probe's 1 s bound.
+        await sub.execute(sql`set local statement_timeout = '30000'`);
       });
     });
     const failedJobs = await tx.execute(sql`
