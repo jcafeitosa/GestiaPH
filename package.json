@@ -41,7 +41,7 @@
     "type": "git",
     "url": "git+https://github.com/jcafeitosa/GestiaPH.git"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.66.0",
