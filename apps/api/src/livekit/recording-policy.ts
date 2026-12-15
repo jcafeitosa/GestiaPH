@@ -5,7 +5,7 @@ import { Role } from "../auth/roles.ts";
 import type { RoomKind } from "./rooms.ts";
 
 /** Only the consejo secretary starts or stops an assembly recording (M46 §1, M65 §3 G-LK-REC). */
-const RECORDING_STARTERS: readonly string[] = [Role.SECRETARIO_CONSEJO];
+export const RECORDING_STARTERS: readonly string[] = [Role.SECRETARIO_CONSEJO];
 
 export type RecordingDecision =
   | { allowed: true }

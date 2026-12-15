@@ -18,6 +18,7 @@ import {
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_GAMMA,
+  DEV_USER_LAMBDA,
   DEV_USER_ZETA,
   findMembership,
 } from "../tenant/dev-store.ts";
@@ -129,6 +130,8 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   const asDelta = { user: DEV_USER_DELTA, copro: A };
   const asZeta = { user: DEV_USER_ZETA, copro: A };
   const asGamma = { user: DEV_USER_GAMMA, copro: A };
+  // The starter role (RECORDING_STARTERS = secretario_consejo) belongs to LAMBDA. Config and egress tests need an authorized caller.
+  const asStarter = { user: DEV_USER_LAMBDA, copro: A };
 
   // Fake LiveKit: answers ListParticipants and StartRoomCompositeEgress, nothing else.
   let fakeMode: FakeMode = "ok";
@@ -471,7 +474,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     const saved = ENV_KEYS.map((k) => [k, process.env[k]] as const);
     for (const k of ENV_KEYS) delete process.env[k];
     try {
-      expect((await post("/v1/calls/recording/start", { ...asGamma, body: { room: roomA } })).status).toBe(503);
+      expect((await post("/v1/calls/recording/start", { ...asStarter, body: { room: roomA } })).status).toBe(503);
     } finally {
       for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
     }
@@ -501,13 +504,13 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     // The LiveKit variables stay set, so the 503 comes from the storage gate, not from livekit_not_configured.
     const emptyValues = { RECORDING_S3_ENDPOINT: "", RECORDING_S3_BUCKET: "", RECORDING_S3_ACCESS_KEY: "", RECORDING_S3_SECRET_KEY: "" };
     await withRecordingS3Env(emptyValues, async () => {
-      const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+      const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
       expect(res.status).toBe(503);
       expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
     });
     // Absent: an empty object deletes all four keys.
     await withRecordingS3Env({}, async () => {
-      const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+      const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
       expect(res.status).toBe(503);
       expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
     });
@@ -522,7 +525,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     await withRecordingS3Env(
       { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: undefined },
       async () => {
-        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+        const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
         expect(res.status).toBe(500);
         expect(((await res.json()) as { error: string }).error).toBe("internal");
       },
@@ -537,7 +540,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     await withRecordingS3Env(
       { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: "test-secret" },
       async () => {
-        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+        const res = await post("/v1/calls/recording/start", { ...asStarter, body: { room } });
         expect(res.status).not.toBe(503);
         expect(res.status).toBe(409);
         expect(((await res.json()) as { error: string }).error).toBe("room_not_active");
