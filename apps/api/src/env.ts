@@ -41,8 +41,8 @@
 // - APP_ENV and NODE_ENV must agree. One exception: NODE_ENV=test with APP_ENV=development, because bun test sets
 //   NODE_ENV=test and must not fail under a development .env.
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
-// - In development (never test), assertServerEnv refuses non-local WEB_ORIGIN/API_PUBLIC_URL hosts: dev mode must
-//   never serve real hosts fail-open (#454).
+// - In development (never under bun test, i.e. raw NODE_ENV=test), assertServerEnv refuses non-local public
+//   origins (PUBLIC_ORIGIN_VARS): dev mode must never serve real hosts fail-open (#454).
 // - STAFF_PII_KEY and STAFF_PII_INDEX_KEY, when set, must be 32 bytes in standard base64 and differ (checked here, not at use).
 // - The fixed dev keys are used only under NODE_ENV=test or with STAFF_PII_ALLOW_DEV_KEY=1; never with NODE_ENV=production.
 // DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
@@ -194,13 +194,13 @@ const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 /**
  * Development boot guard (#454, CTO-seg 18): development disables the production requirements (secrets, https
  * origins, real mail), so it must never serve real hosts. A staged deploy that copies production origins into a
- * development .env would run fail-open; refuse to boot unless WEB_ORIGIN and API_PUBLIC_URL point at a local host.
+ * development .env would run fail-open; refuse to boot unless every set public origin points at a local host.
  * Test mode (bun test) is exempt: suites pin example.test origins without booting a public server.
  */
 export function assertLocalOriginsForDevelopment(
 	source: Record<string, string | undefined> = process.env,
 ): void {
-	for (const name of ["WEB_ORIGIN", "API_PUBLIC_URL"] as const) {
+	for (const name of PUBLIC_ORIGIN_VARS) {
 		const raw = source[name]?.trim();
 		if (!raw) continue;
 		let url: URL;
@@ -322,7 +322,9 @@ export function assertDocMasterKeys(
 /** HTTP server boot (src/index.ts): outside development/test these have no defaults and must be set. */
 export function assertServerEnv(): void {
 	if (IS_DEV) {
-		if (NODE_ENV === "development") assertLocalOriginsForDevelopment(process.env);
+		// Raw NODE_ENV=test (bun test) stays exempt even with APP_ENV=development from a local .env, where the
+		// derived NODE_ENV above reads "development": suites pin example.test origins without serving a public host.
+		if (NODE_ENV === "development" && nodeEnvRaw !== "test") assertLocalOriginsForDevelopment(process.env);
 		assertDocMasterKeys(process.env, false);
 		return;
 	}

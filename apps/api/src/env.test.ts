@@ -205,6 +205,25 @@ describe("development boot refuses non-local origins (#454)", () => {
     expect(exitCode).toBe(0);
     expect(stdout).toBe("BOOTED");
   });
+
+  test.each(["BETTER_AUTH_URL", "PUBLIC_SITE_URL", "PUBLIC_APP_URL"])(
+    "a public %s in development is refused and names the variable",
+    async (name) => {
+      const { exitCode, stderr } = await boot({ [name]: "https://public.example.test" });
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain(`${name} must point to a local host in development`);
+    },
+  );
+
+  test("bun test stays exempt: APP_ENV=development with NODE_ENV=test boots with example.test origins", async () => {
+    const { exitCode, stdout } = await boot({
+      NODE_ENV: "test",
+      WEB_ORIGIN: "https://app.example.test",
+      BETTER_AUTH_URL: "https://api.example.test",
+    });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("BOOTED");
+  });
 });
 
 describe("M43 sealed bids: the master key is required outside development and test", () => {
