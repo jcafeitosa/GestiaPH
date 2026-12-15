@@ -94,7 +94,7 @@ test("el tablero de administración reúne métricas, gráficos y tabla sin erro
             copropertyId: "00000000-0000-4000-8000-0000000000c1",
             tier: "L2",
             subject: "Consulta de servicio",
-            status: "escalated",
+            status: "escalado",
           },
         ],
       }),
