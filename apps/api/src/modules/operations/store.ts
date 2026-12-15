@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, gte, inArray, isNull, lt, lte, max, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, max, notInArray, or, sql } from "drizzle-orm";
 import {
   commonArea,
   coproperties,
@@ -876,10 +876,60 @@ export function removeReservationBlackout(
   });
 }
 
-export function listReservations(ctx: TenantContext): Promise<Reservation[]> {
-  return withTenantContext(ctx, async (tx) =>
-    (await tx.select().from(reservation).where(eq(reservation.copropertyId, ctx.copropertyId)).orderBy(reservation.id)).map(toReservation),
-  );
+export class InvalidCursorError extends Error {
+  constructor() {
+    super("invalid cursor");
+    this.name = "InvalidCursorError";
+  }
+}
+export type ReservationPage = { items: Reservation[]; next_cursor: string | null };
+
+export type ListReservationsOptions = { limit?: number; cursor?: string };
+
+const RESERVATION_PAGE_DEFAULT_LIMIT = 50;
+const RESERVATION_PAGE_MAX_LIMIT = 100;
+
+function encodeReservationCursor(startsAt: Date, id: string): string {
+  return Buffer.from(JSON.stringify([startsAt.toISOString(), id]), "utf8").toString("base64url");
+}
+
+function decodeReservationCursor(raw: string): { startsAt: Date; id: string } {
+  if (raw.length === 0 || raw.length > 400 || !/^[A-Za-z0-9_-]+$/.test(raw)) throw new InvalidCursorError();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+  } catch {
+    throw new InvalidCursorError();
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 2 || typeof parsed[0] !== "string" || typeof parsed[1] !== "string" || parsed[1].length === 0) {
+    throw new InvalidCursorError();
+  }
+  const at = new Date(parsed[0]);
+  if (Number.isNaN(at.getTime()) || at.toISOString() !== parsed[0]) throw new InvalidCursorError();
+  return { startsAt: at, id: parsed[1] };
+}
+// The reservation table has no created_at column, so the stable keyset is (starts_at, id), descending.
+export async function listReservations(ctx: TenantContext, options: ListReservationsOptions = {}) {
+  const limit = options.limit === undefined ? RESERVATION_PAGE_DEFAULT_LIMIT : Math.min(RESERVATION_PAGE_MAX_LIMIT, Math.max(1, Math.floor(options.limit)));
+  const cursor = options.cursor ? decodeReservationCursor(options.cursor) : null;
+  return withTenantContext(ctx, async (tx) => {
+    const conds = [eq(reservation.copropertyId, ctx.copropertyId)];
+    if (cursor) {
+      conds.push(or(lt(reservation.startsAt, cursor.startsAt), and(eq(reservation.startsAt, cursor.startsAt), lt(reservation.id, cursor.id))));
+    }
+    const rows = await tx
+      .select()
+      .from(reservation)
+      .where(and(...conds))
+      .orderBy(desc(reservation.startsAt), desc(reservation.id))
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(toReservation),
+      next_cursor: rows.length > limit && last ? encodeReservationCursor(last.startsAt, last.id) : null,
+    };
+  });
 }
 
 /**

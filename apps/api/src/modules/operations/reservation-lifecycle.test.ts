@@ -132,7 +132,7 @@ describe.skipIf(!DB_TESTS)("M7 approve, reject and cancel", () => {
     for (const to of ["confirmed", "rejected", "cancelled"] as const) {
       expect(await transitionReservation(ctxB, id, to, "admin")).toEqual({ ok: false, code: "not_found" });
     }
-    const [row] = (await listReservations(ctxA)).filter((x) => x.id === id);
+    const [row] = (await listReservations(ctxA)).items.filter((x) => x.id === id);
     expect(row?.status).toBe("pending");
   });
 });

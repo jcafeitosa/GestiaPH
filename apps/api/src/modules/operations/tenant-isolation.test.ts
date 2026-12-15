@@ -101,7 +101,7 @@ const probes: Probe[] = [
   {
     table: "reservation",
     create: createReservationUnderA,
-    list: listReservations,
+    list: async (ctx) => (await listReservations(ctx)).items,
   },
   {
     table: "work_task",

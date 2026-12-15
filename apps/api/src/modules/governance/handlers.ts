@@ -19,6 +19,7 @@ import {
   ApprovalAlreadyVotedError,
   type ApprovalQuorum,
   type ApprovalRecord,
+  type ApprovalPage,
   castApprovalVote,
   createApproval,
   createApprovalRequest,
@@ -38,10 +39,10 @@ export function canVoteOnApproval(roles: readonly string[]): boolean {
 }
 
 export function approvalsListResponse(
-  items: ApprovalRecord[],
+  page: ApprovalPage,
   roles: readonly string[],
 ): Response {
-  return Response.json({ items, can_vote: canVoteOnApproval(roles) });
+  return Response.json({ items: page.items, next_cursor: page.next_cursor, can_vote: canVoteOnApproval(roles) });
 }
 
 export async function handleListApprovals(request: Request): Promise<Response> {
@@ -75,13 +76,25 @@ export async function handleListApprovals(request: Request): Promise<Response> {
     }
   }
 
-  return approvalsListResponse(
-    await listApprovals(
-      ctxOrErr,
-      subjectType !== undefined && subjectId !== undefined ? { subjectType, subjectId } : undefined,
-    ),
-    ctxOrErr.roles,
-  );
+  const limitRaw = params.get("limit");
+  const limit = limitRaw === null ? 50 : /^\d{1,3}$/.test(limitRaw) ? Number(limitRaw) : Number.NaN;
+  if (!Number.isInteger(limit) || limit === 0 || limit > 100) {
+    return errorResponse("validationFailed");
+  }
+  try {
+    return approvalsListResponse(
+      await listApprovals(ctxOrErr, {
+        subjectType,
+        subjectId,
+        limit,
+        cursor: params.get("cursor") ?? undefined,
+      }),
+      ctxOrErr.roles,
+    );
+  } catch (err) {
+    if (err instanceof DomainError && err.code === "invalid_cursor") return errorResponse("validationFailed");
+    throw err;
+  }
 }
 
 async function readJsonBody(request: Request): Promise<Record<string, unknown>> {

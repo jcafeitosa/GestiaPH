@@ -22,6 +22,7 @@ import {
   listParcels,
   listPqrs,
   listReservations,
+  InvalidCursorError,
   addSacTicketComment,
   assignSacTicket,
   changeSacTicketPriority,
@@ -435,7 +436,16 @@ export async function handleListReservations(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: await listReservations(ctxOrErr) });
+  const params = new URL(request.url).searchParams;
+  const limitRaw = params.get("limit");
+  const limit = limitRaw === null ? 50 : /^\d{1,3}$/.test(limitRaw) ? Number(limitRaw) : Number.NaN;
+  if (!Number.isInteger(limit) || limit === 0 || limit > 100) return errorResponse("validationFailed");
+  try {
+    return Response.json(await listReservations(ctxOrErr, { limit, cursor: params.get("cursor") ?? undefined }));
+  } catch (err) {
+    if (err instanceof InvalidCursorError) return errorResponse("validationFailed");
+    throw err;
+  }
 }
 
 export async function handleCreateReservation(
