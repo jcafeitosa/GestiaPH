@@ -71,7 +71,7 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "POST /v1/calls/token": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/calls/walkie/channels": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/calls/recording/consent": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
-  "POST /v1/calls/recording/start": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/calls/recording/start": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "POST /v1/security/alerts": { checks: ["401"], reason: DB_BEFORE_AUTH },
   "GET /v1/pqrs": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/pqrs": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
