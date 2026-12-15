@@ -16,7 +16,7 @@ aberto. Ele não substitui parecer jurídico nem autoriza produção.
 | Dinheiro (intenções, settlements, split) | M9/M8/M35, outbox | webhook PSP assinado; idempotência em duas camadas |
 | Documentos fiscais (XML, CUFE, livros) | M13 via PT aliado | ADR-003 `accepted`, produção condicionada a G-FISC |
 | Mídia de segurança (CCTV, fotos, intercom) | referência on-prem/OEM; LiveKit self-hosted | sem streaming próprio (M21); residência Ley 1581 (ADR-028) |
-| Plantel biométrico | dispositivo do empregador/OEM | GestiaPH não coleta plantilla (M39 RN-6, política única) |
+| Plantilla biométrica | dispositivo do empregador/OEM (staff); visitante/facial fora do sistema | GestiaPH recebe só o evento de marcação (M39 RN-6); divergência D-18 × gate 4 `[PENDENTE-CSO]` na política única |
 
 ## Ameaças por superfície (STRIDE)
 
@@ -57,9 +57,10 @@ aberto. Ele não substitui parecer jurídico nem autoriza produção.
   (período nulo = não purgar; purga desligada por padrão), gate de dados
   pessoais reais fail-closed (duas chaves), foto de visitante nunca coletada,
   conselho vê resumo sem texto livre de PII (M21 RN-9).
-- **Biometria.** Posição única: plantilla fica no dispositivo; GestiaPH recebe
-  só o evento de marcação (M39 RN-6; M16 D-18 fora do sistema). Resíduo:
-  base legal e retenção de plantilla seguem `[PENDENTE-ASESOR]` (G-DPA-BIO).
+- **Biometria.** Visitante/reconhecimento facial fora do sistema (M16 D-18);
+  staff: plantilla preferencialmente no dispositivo, GestiaPH só recebe o
+  evento (M39 RN-6). Resíduo: divergência D-18 × huella pós-gate 4, base
+  legal e retenção de plantilla `[PENDENTE-CSO]`/`[PENDENTE-ASESOR]` (G-DPA-BIO).
 - **Segredo em log/artefato.** Mitigação: gitleaks/Semgrep no job de segurança,
   `.semgrepignore` só com dono e motivo (#943), rotação antes de limpar
   histórico em incidente (SECURITY.md).
@@ -78,8 +79,9 @@ aberto. Ele não substitui parecer jurídico nem autoriza produção.
   negação com `forbiddenRole`, agente nunca com papel fora de `roles.ts`
   (M52 RN-14), `platform_operator` separado de papéis de tenant.
 - **CI com segredo ou runner errado.** Mitigação: regra dura do runner
-  self-hosted (nunca job de PR/fork), pin de actions por SHA quando o job de
-  security.yml (ver README desta pasta).
+  self-hosted (nunca job de PR/fork); o job de segurança (`security.yml`)
+  roda Semgrep/gitleaks e o pin de actions por SHA entra com ele (ver README
+  desta pasta).
 
 ## Riscos abertos (não mitigados por este documento)
 

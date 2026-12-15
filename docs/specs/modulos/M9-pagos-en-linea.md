@@ -208,7 +208,7 @@ Notas:
 
 | Evento | Estado | Productor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- | --- |
-| `payment.settled` | planeado (D-9, `[DECIDIDO-CEO 2026-12-10, revogável]`: se mantiene el nombre del ADR-002; renombrarlo exige enmienda del ADR, no decisión del módulo) | M9 | M8 (aplica abono), M35 (conciliación), M13 (asiento tras puente C5) | `intent_id`, `settlement_id`, `coproperty_id`, `unit_id`, `wompi_transaction_id`, `amount_minor`, `currency`, `occurred_at` | outbox (ADR-020:19-21) |
+| `payment.settled` | planeado (D-9, `[DECIDIDO-CEO 2026-12-10, revogável]`: se mantiene el nombre del ADR-002; renombrarlo exige enmienda del ADR, no decisión del módulo) | M9 | M8 (aplica abono), M35 (conciliación; M13 recibe el asiento solo vía el puente C5 de M35, nunca directo desde M9) | `intent_id`, `settlement_id`, `coproperty_id`, `unit_id`, `wompi_transaction_id`, `amount_minor`, `currency`, `occurred_at` | outbox (ADR-020:19-21) |
 | `payment.intent.approved` | nombre anterior, sustituido por `payment.settled` (D-9); no publicar | — | — | — | — |
 | `billing.allocation.created` | planeado en M8 | M8 | M13 | — | outbox (M8) |
 
@@ -221,10 +221,10 @@ Integraciones de pago (tabla única, #457):
 
 | De → Hacia | Contrato | Consumidor y efecto |
 | --- | --- | --- |
-| M9 → M8 | evento `payment.settled` (outbox, ADR-020) | M8 aplica el abono a `ledger_allocations` de forma idempotente; sin este evento no hay imputación automática (RN-11, D-1 de M8) |
+| M9 → M8 | evento `payment.settled` (outbox, ADR-020) | M8 aplica el abono únicamente al `charge_id` indicado explícitamente, de forma idempotente en `ledger_allocations`; no hay imputación automática por antigüedad ni por prioridad (RN-11, D-1 de M8) |
 | M9 → M35 | evento `payment.settled` + `wompi_transaction_id` | M35 concilia cobro Wompi contra extrato bancario y contra el libro (puente C5); el asiento en M13 solo entra tras esa conciliación |
 | M9 → M13 | vía M35 (puente C5), nunca directo | M13 registra el asiento contable a partir de datos conciliados; un recibo Wompi no es factura electrónica (M13 RN-10) |
-| M9/M60 → M13 | FE de la mensalidade SaaS emitida por la GestiaPH como emisora (ADR-003), fuera de M9 | M60 cobra la suscripción de la plataforma con su propia cuenta Wompi (`platform_payment`); la FE SaaS↔tenant es del flujo M60/M13, separada de las cuotas de residentes (titular NIT de la copropiedad, RN-8) |
+| M9/M60 → M13 | FE de la mensalidad SaaS emitida por GestiaPH como emisora (ADR-003), fuera de M9 | M60 registra el pago de la suscripción en `platform_payment` (solo `provider_ref`); la cuenta Wompi de producción de GestiaPH sigue `[PENDENTE-CEO]` (sin contrato, ver `docs/decisoes/406`), así que hoy no hay cobro SaaS productivo que imputar. La FE SaaS↔tenant es del flujo M60/M13, separada de las cuotas de residentes (titular NIT de la copropiedad, RN-8) |
 
 ## 8. Requisitos no funcionales
 
