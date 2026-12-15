@@ -301,6 +301,7 @@ async function importBatch(
           kindCode: sql`excluded.kind_code`,
           floor: sql`excluded.floor`,
           areaM2: sql`excluded.area_m2`,
+          updatedAt: sql`now()`,
         },
       })
       .returning({ id: units.id, unitCode: units.unitCode });
