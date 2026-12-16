@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pqrsStatusValues } from "./operations.ts";
 import { staffAssignmentChangedPayloadSchema } from "./staff.ts";
 
 /**
@@ -72,6 +73,30 @@ export const documentEventPayloadSchema = z.object({
   actor_user_id: z.string().min(1),
 });
 
+// pqrs_id is a text sequence (pqrs-001), not a uuid; user ids are text (better-auth). Producer: operations/store.ts.
+export const pqrsStatusChangedPayloadSchema = z
+  .object({
+    pqrs_id: z.string().min(1),
+    coproperty_id: uuid,
+    from_status: z.enum(pqrsStatusValues),
+    to_status: z.enum(pqrsStatusValues),
+    actor: z.string().min(1),
+  })
+  .strict();
+
+// Producer: governance/store.ts (every vote). subject_type and subject_id are both null or both set (DB check).
+export const approvalVotedPayloadSchema = z
+  .object({
+    approval_id: z.string().min(1),
+    voter: z.string().min(1),
+    vote: z.enum(["approve", "reject", "abstain"]),
+    new_status: z.enum(["pending", "approved", "rejected"]),
+    module_ref: z.enum(["M36", "M32", "M10", "M53"]).nullable(),
+    subject_type: z.string().min(1).nullable(),
+    subject_id: z.string().min(1).nullable(),
+  })
+  .strict();
+
 /** Payloads verified against the producer on main (2026-12-12). */
 export const DOMAIN_EVENT_PAYLOADS = {
   "communications.notice.published.v1": noticePublishedPayloadSchema,
@@ -84,6 +109,8 @@ export const DOMAIN_EVENT_PAYLOADS = {
   "reservation.booking.rescheduled.v1": reservationBookingPayloadSchema,
   "reservation.booking.reminder_due.v1": reservationBookingPayloadSchema,
   "security.alert.raised.v1": securityAlertRaisedPayloadSchema,
+  "pqrs.case.status_changed.v1": pqrsStatusChangedPayloadSchema,
+  "governance.approval.voted.v1": approvalVotedPayloadSchema,
   "staff.assignment.changed.v1": staffAssignmentChangedPayloadSchema,
   "document.version.created.v1": documentEventPayloadSchema,
   "document.asset.published.v1": documentEventPayloadSchema,
