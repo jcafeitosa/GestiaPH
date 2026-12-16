@@ -1,5 +1,5 @@
 {
-  "id": "e5f76b87-5246-418f-941f-f5662d3db863",
+  "id": "b074cf37-5482-4e84-8990-17a08653b6c4",
   "prevId": "6dc459e3-7b15-4dac-9b74-5209496a2f9e",
   "version": "7",
   "dialect": "postgresql",
@@ -12925,6 +12925,121 @@
       },
       "isRLSEnabled": false
     },
+    "public.retention_policy": {
+      "name": "retention_policy",
+      "schema": "",
+      "columns": {
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_basis_ref": {
+          "name": "legal_basis_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_months": {
+          "name": "period_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trigger_kind": {
+          "name": "trigger_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'record_age'"
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "legal_hold": {
+          "name": "legal_hold",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "purge_enabled": {
+          "name": "purge_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "retention_policy_country_code_category_pk": {
+          "name": "retention_policy_country_code_category_pk",
+          "columns": [
+            "country_code",
+            "category"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "retention_policy_app_read": {
+          "name": "retention_policy_app_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "retention_policy_category_check": {
+          "name": "retention_policy_category_check",
+          "value": "\"retention_policy\".\"category\" in ('access_auth_log','security_audit','visitor_log','staff_member')"
+        },
+        "retention_policy_period_check": {
+          "name": "retention_policy_period_check",
+          "value": "\"retention_policy\".\"period_months\" is null or \"retention_policy\".\"period_months\" >= 1"
+        },
+        "retention_policy_basis_check": {
+          "name": "retention_policy_basis_check",
+          "value": "\"retention_policy\".\"period_months\" is null or (\"retention_policy\".\"legal_basis_ref\" is not null and char_length(btrim(\"retention_policy\".\"legal_basis_ref\")) > 0)"
+        },
+        "retention_policy_trigger_check": {
+          "name": "retention_policy_trigger_check",
+          "value": "\"retention_policy\".\"trigger_kind\" in ('record_age','checkout_age','manual_review')"
+        },
+        "retention_policy_action_check": {
+          "name": "retention_policy_action_check",
+          "value": "\"retention_policy\".\"action\" in ('anonymize','crypto_shred','none')"
+        },
+        "retention_policy_action_period_check": {
+          "name": "retention_policy_action_period_check",
+          "value": "\"retention_policy\".\"period_months\" is null or \"retention_policy\".\"action\" <> 'none'"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.gaos_kill_switch": {
       "name": "gaos_kill_switch",
       "schema": "",
@@ -17547,121 +17662,6 @@
       },
       "isRLSEnabled": true
     },
-    "public.retention_policy": {
-      "name": "retention_policy",
-      "schema": "",
-      "columns": {
-        "country_code": {
-          "name": "country_code",
-          "type": "char(2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legal_basis_ref": {
-          "name": "legal_basis_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "period_months": {
-          "name": "period_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trigger_kind": {
-          "name": "trigger_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'record_age'"
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'none'"
-        },
-        "legal_hold": {
-          "name": "legal_hold",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "purge_enabled": {
-          "name": "purge_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "retention_policy_country_code_category_pk": {
-          "name": "retention_policy_country_code_category_pk",
-          "columns": [
-            "country_code",
-            "category"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "retention_policy_app_read": {
-          "name": "retention_policy_app_read",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "true"
-        }
-      },
-      "checkConstraints": {
-        "retention_policy_category_check": {
-          "name": "retention_policy_category_check",
-          "value": "\"retention_policy\".\"category\" in ('access_auth_log','security_audit','visitor_log','staff_member')"
-        },
-        "retention_policy_period_check": {
-          "name": "retention_policy_period_check",
-          "value": "\"retention_policy\".\"period_months\" is null or \"retention_policy\".\"period_months\" >= 1"
-        },
-        "retention_policy_basis_check": {
-          "name": "retention_policy_basis_check",
-          "value": "\"retention_policy\".\"period_months\" is null or (\"retention_policy\".\"legal_basis_ref\" is not null and char_length(btrim(\"retention_policy\".\"legal_basis_ref\")) > 0)"
-        },
-        "retention_policy_trigger_check": {
-          "name": "retention_policy_trigger_check",
-          "value": "\"retention_policy\".\"trigger_kind\" in ('record_age','checkout_age','manual_review')"
-        },
-        "retention_policy_action_check": {
-          "name": "retention_policy_action_check",
-          "value": "\"retention_policy\".\"action\" in ('anonymize','crypto_shred','none')"
-        },
-        "retention_policy_action_period_check": {
-          "name": "retention_policy_action_period_check",
-          "value": "\"retention_policy\".\"period_months\" is null or \"retention_policy\".\"action\" <> 'none'"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.sac_category": {
       "name": "sac_category",
       "schema": "",
@@ -20687,94 +20687,6 @@
         }
       },
       "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.user_preferences": {
-      "name": "user_preferences",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "idioma": {
-          "name": "idioma",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'es-CO'"
-        },
-        "atajo_envio": {
-          "name": "atajo_envio",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'enter'"
-        },
-        "sonido": {
-          "name": "sonido",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "notificaciones": {
-          "name": "notificaciones",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_preferences_user_id_user_id_fk": {
-          "name": "user_preferences_user_id_user_id_fk",
-          "tableFrom": "user_preferences",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "user_preferences_self": {
-          "name": "user_preferences_self",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "gestiaph_app"
-          ],
-          "using": "\"user_preferences\".\"user_id\" = current_setting('app.user_id', true)",
-          "withCheck": "\"user_preferences\".\"user_id\" = current_setting('app.user_id', true)"
-        }
-      },
-      "checkConstraints": {
-        "user_preferences_idioma_check": {
-          "name": "user_preferences_idioma_check",
-          "value": "\"user_preferences\".\"idioma\" in ('es-CO')"
-        },
-        "user_preferences_atajo_check": {
-          "name": "user_preferences_atajo_check",
-          "value": "\"user_preferences\".\"atajo_envio\" in ('enter', 'ctrl-enter')"
-        }
-      },
       "isRLSEnabled": true
     },
     "public.vendor_accounts": {
@@ -23909,6 +23821,581 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.saas_plan": {
+      "name": "saas_plan",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_minor": {
+          "name": "price_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interval": {
+          "name": "interval",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "saas_plan_coproperty_id_coproperties_id_fk": {
+          "name": "saas_plan_coproperty_id_coproperties_id_fk",
+          "tableFrom": "saas_plan",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "saas_plan_code_coproperty_unique": {
+          "name": "saas_plan_code_coproperty_unique",
+          "columns": [
+            "coproperty_id",
+            "code"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "checkConstraints": {
+        "saas_plan_price_check": {
+          "name": "saas_plan_price_check",
+          "value": "\"saas_plan\".\"price_minor\" >= 0"
+        },
+        "saas_plan_currency_check": {
+          "name": "saas_plan_currency_check",
+          "value": "\"saas_plan\".\"currency\" ~ '^[A-Z]{3}$'"
+        },
+        "saas_plan_interval_check": {
+          "name": "saas_plan_interval_check",
+          "value": "\"saas_plan\".\"interval\" in ('month', 'year')"
+        }
+      },
+      "policies": {
+        "saas_plan_tenant_isolation": {
+          "name": "saas_plan_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"saas_plan\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"saas_plan\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.saas_subscription": {
+      "name": "saas_subscription",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "saas_subscription_coproperty_id_coproperties_id_fk": {
+          "name": "saas_subscription_coproperty_id_coproperties_id_fk",
+          "tableFrom": "saas_subscription",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "saas_subscription_plan_id_saas_plan_id_fk": {
+          "name": "saas_subscription_plan_id_saas_plan_id_fk",
+          "tableFrom": "saas_subscription",
+          "tableTo": "saas_plan",
+          "columnsFrom": [
+            "plan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "saas_subscription_status_check": {
+          "name": "saas_subscription_status_check",
+          "value": "\"saas_subscription\".\"status\" in ('active', 'paused', 'canceled')"
+        }
+      },
+      "policies": {
+        "saas_subscription_tenant_isolation": {
+          "name": "saas_subscription_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"saas_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"saas_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.saas_usage_counter": {
+      "name": "saas_usage_counter",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metric": {
+          "name": "metric",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "limit": {
+          "name": "limit",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "saas_usage_counter_coproperty_id_coproperties_id_fk": {
+          "name": "saas_usage_counter_coproperty_id_coproperties_id_fk",
+          "tableFrom": "saas_usage_counter",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "saas_usage_counter_unique": {
+          "name": "saas_usage_counter_unique",
+          "columns": [
+            "coproperty_id",
+            "metric",
+            "period"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "checkConstraints": {
+        "saas_usage_counter_value_check": {
+          "name": "saas_usage_counter_value_check",
+          "value": "\"saas_usage_counter\".\"value\" >= 0"
+        },
+        "saas_usage_counter_limit_check": {
+          "name": "saas_usage_counter_limit_check",
+          "value": "\"saas_usage_counter\".\"limit\" is null or \"saas_usage_counter\".\"limit\" >= 0"
+        }
+      },
+      "policies": {
+        "saas_usage_counter_tenant_isolation": {
+          "name": "saas_usage_counter_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"saas_usage_counter\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"saas_usage_counter\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.saas_retention_rule": {
+      "name": "saas_retention_rule",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_bps": {
+          "name": "rate_bps",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "saas_retention_rule_coproperty_id_coproperties_id_fk": {
+          "name": "saas_retention_rule_coproperty_id_coproperties_id_fk",
+          "tableFrom": "saas_retention_rule",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "saas_retention_rule_type_coproperty_unique": {
+          "name": "saas_retention_rule_type_coproperty_unique",
+          "columns": [
+            "coproperty_id",
+            "type"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "checkConstraints": {
+        "saas_retention_rule_rate_check": {
+          "name": "saas_retention_rule_rate_check",
+          "value": "\"saas_retention_rule\".\"rate_bps\" >= 0 AND \"saas_retention_rule\".\"rate_bps\" <= 10000"
+        },
+        "saas_retention_rule_source_check": {
+          "name": "saas_retention_rule_source_check",
+          "value": "length(\"saas_retention_rule\".\"source_ref\") > 0"
+        },
+        "saas_retention_rule_country_check": {
+          "name": "saas_retention_rule_country_check",
+          "value": "\"saas_retention_rule\".\"country_code\" ~ '^[A-Z]{2}$'"
+        }
+      },
+      "policies": {
+        "saas_retention_rule_tenant_isolation": {
+          "name": "saas_retention_rule_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"saas_retention_rule\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"saas_retention_rule\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.saas_retention_applied": {
+      "name": "saas_retention_applied",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "retention_rule_id": {
+          "name": "retention_rule_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_minor": {
+          "name": "base_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "withheld_minor": {
+          "name": "withheld_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "saas_retention_applied_rule_idx": {
+          "name": "saas_retention_applied_rule_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "retention_rule_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "period",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "saas_retention_applied_coproperty_id_coproperties_id_fk": {
+          "name": "saas_retention_applied_coproperty_id_coproperties_id_fk",
+          "tableFrom": "saas_retention_applied",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "saas_retention_applied_retention_rule_id_saas_retention_rule_id_fk": {
+          "name": "saas_retention_applied_retention_rule_id_saas_retention_rule_id_fk",
+          "tableFrom": "saas_retention_applied",
+          "tableTo": "saas_retention_rule",
+          "columnsFrom": [
+            "retention_rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "saas_retention_applied_base_check": {
+          "name": "saas_retention_applied_base_check",
+          "value": "\"saas_retention_applied\".\"base_minor\" >= 0"
+        },
+        "saas_retention_applied_withheld_check": {
+          "name": "saas_retention_applied_withheld_check",
+          "value": "\"saas_retention_applied\".\"withheld_minor\" >= 0"
+        }
+      },
+      "policies": {
+        "saas_retention_applied_tenant_isolation": {
+          "name": "saas_retention_applied_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"saas_retention_applied\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"saas_retention_applied\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "isRLSEnabled": true
     }
   },
   "enums": {},

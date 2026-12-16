@@ -4669,6 +4669,129 @@ export const fiscalQueueItem = pgTable(
   ],
 ).enableRLS();
 
+// M60 metering (RF-132 / #404): saas_plan, saas_subscription, saas_usage_counter.
+// Minimum metering model so add-ons are cobráveis: a plan has a recurring price
+// in minor units, a subscription gates consumption, and a counter tracks usage
+// against an optional per-period limit. All amounts are bigint minor units;
+// nothing here is a hard-coded tariff (prices come from the plan/catalog).
+export const saasPlan = pgTable(
+  "saas_plan",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    priceMinor: bigint("price_minor", { mode: "bigint" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    interval: text("interval").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("saas_plan_code_coproperty_unique").on(t.copropertyId, t.code),
+    check("saas_plan_price_check", sql`${t.priceMinor} >= 0`),
+    check("saas_plan_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("saas_plan_interval_check", sql`${t.interval} in ('month', 'year')`),
+    copropertyIsolation("saas_plan_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const saasSubscription = pgTable(
+  "saas_subscription",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => saasPlan.id, { onDelete: "restrict" }),
+    status: text("status").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("saas_subscription_status_check", sql`${t.status} in ('active', 'paused', 'canceled')`),
+    copropertyIsolation("saas_subscription_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const saasUsageCounter = pgTable(
+  "saas_usage_counter",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    metric: text("metric").notNull(),
+    period: text("period").notNull(),
+    value: bigint("value", { mode: "bigint" }).notNull().default(sql`0`),
+    limit: bigint("limit", { mode: "bigint" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("saas_usage_counter_unique").on(t.copropertyId, t.metric, t.period),
+    check("saas_usage_counter_value_check", sql`${t.value} >= 0`),
+    check("saas_usage_counter_limit_check", sql`${t.limit} is null or ${t.limit} >= 0`),
+    copropertyIsolation("saas_usage_counter_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M13 retention engine (RF-126 / #398): saas_retention_rule and the audit table
+// saas_retention_applied. A rule is declared (type + rateBps + sourceRef); no
+// tariff or legal base is hard-coded (M13 RN-16, C-1). Every application is
+// persisted with base, withheld amount and source so it is auditable.
+export const saasRetentionRule = pgTable(
+  "saas_retention_rule",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    type: text("type").notNull(),
+    rateBps: bigint("rate_bps", { mode: "bigint" }).notNull(),
+    sourceRef: text("source_ref").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("saas_retention_rule_type_coproperty_unique").on(t.copropertyId, t.type),
+    check("saas_retention_rule_rate_check", sql`${t.rateBps} >= 0 AND ${t.rateBps} <= 10000`),
+    check("saas_retention_rule_source_check", sql`length(${t.sourceRef}) > 0`),
+    check("saas_retention_rule_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("saas_retention_rule_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const saasRetentionApplied = pgTable(
+  "saas_retention_applied",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    retentionRuleId: uuid("retention_rule_id")
+      .notNull()
+      .references(() => saasRetentionRule.id, { onDelete: "restrict" }),
+    baseMinor: bigint("base_minor", { mode: "bigint" }).notNull(),
+    withheldMinor: bigint("withheld_minor", { mode: "bigint" }).notNull(),
+    period: text("period").notNull(),
+    reference: text("reference"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("saas_retention_applied_base_check", sql`${t.baseMinor} >= 0`),
+    check("saas_retention_applied_withheld_check", sql`${t.withheldMinor} >= 0`),
+    index("saas_retention_applied_rule_idx").on(t.copropertyId, t.retentionRuleId, t.period),
+    copropertyIsolation("saas_retention_applied_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M18 Mudanzas (PR 1, move core). Spec docs/specs/modulos/M18-mudanzas-censos.md §5.
 // move_policy: one row per coproperty. A NULL limit means that rule is off; no legal default lives in code (C-3).
 // [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] values for quota, lead time and blackout are set by the administration.

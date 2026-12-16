@@ -50,6 +50,16 @@ describe("resolveEmailSender", () => {
 });
 
 describe("createSmtpSender", () => {
+  test("rejects with a timeout error when the provider never answers, so the caller is not held", async () => {
+    const transport = { sendMail: () => new Promise<unknown>(() => {}) };
+    const send = createSmtpSender(transport, "GestiaPH <bot@gmail.test>", { timeoutMs: 50 }).sendVerificationEmail(message);
+    const outcome = await Promise.race([
+      send.then(() => "resolved", (error: unknown) => (error instanceof Error ? error.name : "other")),
+      new Promise<string>((resolve) => setTimeout(() => resolve("still pending"), 1000)),
+    ]);
+    expect(outcome).toBe("EmailTimeoutError");
+  });
+
   test("sends the verification message through the transport with the configured sender", async () => {
     const sent: unknown[] = [];
     const transport = {
