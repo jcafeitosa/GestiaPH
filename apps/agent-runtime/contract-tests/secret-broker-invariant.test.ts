@@ -149,7 +149,7 @@ function readTreeBytes(root: string): Buffer[] {
     for (const dirent of readdirSync(current, { withFileTypes: true })) {
       const path = join(current, dirent.name);
       if (dirent.isDirectory()) stack.push(path);
-      else if (dirent.isFile()) files.push(readFileSync(path));
+      else if (dirent.isFile() || dirent.isSymbolicLink()) files.push(readFileSync(path));
     }
   }
   return files;
