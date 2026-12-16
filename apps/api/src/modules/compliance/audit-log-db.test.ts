@@ -189,6 +189,8 @@ describe("M34-1 key handling and checkpoints (no database)", () => {
       for (const env of [
         { APP_ENV: "development", NODE_ENV: "production" },
         { APP_ENV: "production", NODE_ENV: "development" },
+        { APP_ENV: "", NODE_ENV: "development" },
+        { APP_ENV: "development", NODE_ENV: "" },
       ]) {
         let message = "";
         try {

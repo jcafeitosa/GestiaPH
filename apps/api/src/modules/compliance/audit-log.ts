@@ -76,7 +76,8 @@ export function loadAuditChainKey(env: Record<string, string | undefined> = proc
  * NODE_ENV=production, so APP_ENV=development with NODE_ENV=production is production. With neither set, only bun test
  * (NODE_ENV=test) is non-production, so an unconfigured real process fails closed as production. */
 function isProductionEnv(env: Record<string, string | undefined>): boolean {
-  const modes = [env.APP_ENV, env.NODE_ENV].filter((mode): mode is string => Boolean(mode));
+  // An empty string is a set mode too: it is not development or test, so it fails closed as production.
+  const modes = [env.APP_ENV, env.NODE_ENV].filter((mode): mode is string => mode !== undefined);
   if (modes.length === 0) return process.env.NODE_ENV !== "test";
   return modes.some((mode) => mode !== "development" && mode !== "test");
 }
