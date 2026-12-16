@@ -423,6 +423,9 @@ reconhecida nas fontes como RF-150/#422 sem dono — este módulo é o dono.
 | T-12 | D6 | lembrete WhatsApp contém estado de saúde ou sai sem opt-in |
 | T-13 | US-10 | edição pós-assinatura mantém selo de validado |
 | T-14 | RN-1 | administradora operadora vira empregadora no registro |
+| T-15 | US-3/RN-5 | vencimento em 60 ou em 15 dias não gera evento/lembrete M74 (T-6 cobre só 30) (GES-42/#422) |
+| T-16 | RN-2 | `sst_medical_exam_status` tem coluna de diagnóstico ou campo clínico livre persistido (checagem de schema, além do payload de T-2) (GES-42/#422) |
+| T-17 | seção 5 | `exam_kind` fora de `entry`/`periodic`/`exit`/`post_disability` é aceito (checklist de ingresso/retiro, GES-42/#422) |
 
 ## 11. Debate e decisões
 
