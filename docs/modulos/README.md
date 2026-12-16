@@ -37,10 +37,47 @@ M59–M75  ████████░░░░░░░░░░░░ 41%   (A
 
 **Legenda de estado:** `parcial` = código próprio na main, escopo incompleto ·
 `dominio` = regra pura testada/fundação de outro módulo, sem tabela/rota/tela própria ·
-`planejado` = spec/proposta sem código próprio · `completo` = spec ponta a ponta (nenhum).
+`planejado` = spec/proposta sem código próprio · `completo` = todos os itens do
+[critério de módulo completo](#criterio-de-modulo-completo) (nenhum).
 **Dono** = time C responsável (SD system designer · INT integrações/API · SEG segurança ·
 DB banco de dados · ARQ arquiteto; DP design patterns e FDE transversais a todos).
 Prioridades M59–M75 são proposta ARQ/SD da auditoria.
+
+## Critério de módulo completo
+
+<a id="criterio-de-modulo-completo"></a>
+
+Um módulo vira `completo` só quando **todos** os itens abaixo estão verdes, com evidência
+(`path:line`, link de teste ou de CI). Falta um item = o módulo continua `parcial`, `dominio`
+ou `planejado`, mesmo com % alto. Este critério não altera os % da tabela: eles mudam só com
+re-auditoria.
+
+- [ ] **Spec `pronto`**: estado `pronto` no [padrão de spec](../specs/modulos/README.md)
+  (debate de 15 papéis na seção 11, zero decisão pendente bloqueante). Fonte:
+  `specs/modulos/README.md` (estados).
+- [ ] **T- implementados e verdes**: cada `T-<n>` da seção de testes da spec tem teste no repo,
+  passando no CI. Fonte: `specs/modulos/README.md` (item 10, testes).
+- [ ] **Migration com RLS, regra C**: tabelas do módulo com RLS e policies `TO gestiaph_app`
+  (owner e definer nascem `TO gestiaph_owner`). Nunca `TO public` em policy nova. Fonte:
+  [ADR-001](../architecture/adr/ADR-001-multi-tenant-rls.md) (delta 2026-12-12, regra C) e
+  migration `0108_fix_rls_policies_to_app_role`.
+- [ ] **Contratos**: schemas Zod das rotas do módulo em `packages/contracts/src/`. Fonte:
+  `specs/modulos/README.md` (contratos).
+- [ ] **API sem 501**: nenhuma rota do módulo responde `501` (`not_implemented`). Fonte da
+  lacuna atual: triagem DEC-2026-12-16 da auditoria externa (M16 assinatura e OAuth de
+  agentes, `documents/handlers.ts:433`, `integrations/agents/handlers.ts:132`).
+- [ ] **Tela por contexto**: cada perfil que usa o módulo tem tela em `apps/web/src/features/`
+  no contexto dele. Fonte: `specs/modulos/README.md` (mapa de código, web).
+- [ ] **Seed demo com login do papel**: para cada papel que usa o módulo há um login demo no
+  mesmo tenant dos dados. Fonte: [seed-y-usuarios](../demo/seed-y-usuarios.md) (lacuna de
+  conselho, diretor e revisor fiscal, em aberto).
+- [ ] **Jornada do usuário**: a pessoa inicia, executa, acompanha e finaliza a tarefa do
+  módulo com dados persistidos, permissões e notificações. Evidência: teste E2E do fluxo.
+  Fonte: card GES-216 e triagem DEC-2026-12-16.
+- [ ] **`docs:check` verde** no PR que muda o estado para `completo`.
+
+**Como marcar:** quem muda o estado para `completo` atualiza a linha da tabela no mesmo PR,
+com o link dos PRs de evidência de cada item. Sem a evidência, o estado não muda.
 
 
 ## M1–M14 — núcleo do condomínio (dono: SD)

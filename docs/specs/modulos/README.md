@@ -17,6 +17,8 @@ Cada arquivo `M<n>-<slug>.md` segue esta estrutura. "Pronto para desenvolvimento
 | `pronto` | `documentado`, debate de 15 papéis registrado na seção 11, e zero decisões pendentes bloqueantes. Só `pronto` é aceito para desenvolvimento por agentes. |
 | `bloqueado` | `documentado`, mas com decisão CEO ou asesor legal pendente (listada com dono). |
 
+Estado de spec não é estado de módulo. Um módulo só fica `completo` com o [critério de módulo completo](../../modulos/README.md#criterio-de-modulo-completo) inteiro, e `pronto` é só um dos itens dele.
+
 ## Regra de escopo: sistema completo, não MVP
 
 - O GestiaPH é um sistema completo. Nenhum módulo ou funcionalidade é especificado como MVP, primeira fase ou "post-MVP".
