@@ -14,7 +14,7 @@ Estado de preparación: `bloqueado` por asesor legal (Q-4, Q-5, Q-10, RN-9, RN-1
 Estado de evidencia: `parcial`. Existen rutas reales de configuración de merchant Wompi, firma de checkout y verificación de checksum de webhook. `payment_intents` persiste y el webhook ya liquida en el ledger M8 de forma idempotente (`apps/api/src/payments/settlement.ts`, #293). Falta crear intent por API desde cargos y credencial por copropiedad.
 
 Gates:
-- G-PAY: `abierto` (D-O3 §3; `en progreso` em docs/archive/2026-12/programa/critico-consolidado.md:28 sem os 3 critérios de GO; decisão Carlos 16/12, D-8). Bloquea GA de pagos E4/E6. Falta contrato/KYC piloto Wompi y titular NIT (Judge D1). Criterios de cierre (D-8, Carlos 16/12): (1) contrato Wompi firmado por el titular correcto de la copropiedad piloto; (2) tipo SAQ definido (Q-10, asesor + CSO); (3) UI y PDF dicen «comprobante, no factura electrónica» (RN-9). El gate sigue abierto hasta tener evidencia de los tres.
+- G-PAY: `abierto` (docs/archive/2026-12/programa/decisoes-do-dono-2026-12-09.md:32-34; `en progreso` em docs/archive/2026-12/programa/critico-consolidado.md:28 sem os 3 critérios de GO; decisão Carlos 16/12, D-8). Bloquea GA de pagos E4/E6. Falta contrato/KYC piloto Wompi y titular NIT (Judge D1). Criterios de cierre (D-8, Carlos 16/12): (1) contrato Wompi firmado por el titular correcto de la copropiedad piloto; (2) tipo SAQ definido (Q-10, asesor + CSO); (3) UI y PDF dicen «comprobante, no factura electrónica» (RN-9). El gate sigue abierto hasta tener evidencia de los tres.
 - G-TENANT: `cumplido` (`docs/archive/2026-12/programa/critico-consolidado.md:21`). Bloquea GA E3 (mapa `docs/archive/2026-12/programa/critico-consolidado.md:102`: E3 M8, M9 = GO mock / NO-GO cobro real).
 - G-FISC: `en progreso` (`docs/archive/2026-12/programa/critico-consolidado.md:27`). Recibo ≠ factura electrónica. Bloquea GA E4.
 - G-LEGAL-MKT: `en progreso` (`docs/archive/2026-12/programa/critico-consolidado.md:23`). Copy de pagos, recibo y límites de comisión.
@@ -59,7 +59,7 @@ Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D
 
 | Gate / ADR | Estado | Qué bloquea | Fuente |
 | --- | --- | --- | --- |
-| G-PAY | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:28 sem os 3 critérios de GO) | GA de pagos E4/E6; contrato Wompi, KYC piloto, titular NIT, SAQ y rótulo de comprobante (D-8) | `docs/archive/2026-12/programa/critico-consolidado.md:28` |
+| G-PAY | `abierto` (docs/archive/2026-12/programa/decisoes-do-dono-2026-12-09.md:32-34; `en progreso` em critico-consolidado.md:28 sem os 3 critérios de GO) | GA de pagos E4/E6; contrato Wompi, KYC piloto, titular NIT, SAQ y rótulo de comprobante (D-8) | `docs/archive/2026-12/programa/critico-consolidado.md:28` |
 | G-TENANT | `cumplido` | Cualquier cobro real E3 (RLS de dominio no existe) | `docs/archive/2026-12/programa/critico-consolidado.md:21` |
 | G-FISC | `en progreso` | Comprobante y reversos en E4 | `docs/archive/2026-12/programa/critico-consolidado.md:27` |
 | G-LEGAL-MKT | `en progreso` | Copy de pagos, límites y comisiones | `docs/archive/2026-12/programa/critico-consolidado.md:23` |
