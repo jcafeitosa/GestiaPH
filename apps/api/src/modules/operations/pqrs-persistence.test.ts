@@ -179,6 +179,38 @@ beforeAll(async () => {
 	await ensureStaffMembership(DEV_USER_THETA, ["staff"]);
 });
 
+describe("M5 status change: pqrs.case.status_changed.v1 in event_store (T-6)", () => {
+	test("a status change writes one event to the case stream, with only identifiers and statuses", async () => {
+		const subject = "Humedad en el muro del parqueadero, torre 3";
+		const created = await radicar(subject);
+		// event_store is never reset and case ids repeat across test runs, so the stream is read before and after.
+		const before = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)),
+		);
+		const res = await call("PATCH", `/v1/pqrs/${created.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" });
+		expect(res.status).toBe(200);
+
+		const after = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)),
+		);
+		expect(after).toHaveLength(before.length + 1);
+		const event = after.find((e) => e.streamVersion === before.length + 1);
+		expect(event?.type).toBe("pqrs.case.status_changed.v1");
+		expect(event?.actorUserId).toBe(DEV_USER_ALPHA);
+		expect(event?.countryCode).toBe("CO");
+		const payload = event?.payload as Record<string, unknown>;
+		expect(Object.keys(payload).sort()).toEqual(["actor", "coproperty_id", "from_status", "pqrs_id", "to_status"]);
+		expect(payload).toMatchObject({
+			pqrs_id: created.id,
+			coproperty_id: DEV_COPROPERTY_A,
+			from_status: "open",
+			to_status: "in_progress",
+			actor: DEV_USER_ALPHA,
+		});
+		expect(JSON.stringify(payload)).not.toContain("Humedad");
+	});
+});
+
 describe("M5 persistence: append-only history (pqrs_event)", () => {
 	test("each step of a case writes a history row, read back in order", async () => {
 		resetDevTenantStore();

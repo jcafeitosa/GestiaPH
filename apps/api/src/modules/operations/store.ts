@@ -37,6 +37,7 @@ import {
   dueDateForCase,
   type EscalationTarget,
   pqrsCaseEscalatedPayload,
+  pqrsStatusChangedPayload,
   provisionalResponseDays,
 } from "./pqrs-policy.ts";
 import {
@@ -631,6 +632,27 @@ export function changePqrsStatus(
       actorUserId: ctx.userId,
       fromStatus: from,
       toStatus,
+    });
+    const streamId = `pqrs:${id}`;
+    await appendEvents(tx, {
+      copropertyId: ctx.copropertyId,
+      // pqrs has no country column; the M5 rules (pqrs-policy.ts) are the Colombian package, as in escalation above.
+      countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+      streamId,
+      expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
+      events: [
+        {
+          type: "pqrs.case.status_changed.v1",
+          payload: pqrsStatusChangedPayload({
+            pqrsId: id,
+            copropertyId: ctx.copropertyId,
+            fromStatus: from,
+            toStatus,
+            actorUserId: ctx.userId,
+          }),
+          actorUserId: ctx.userId,
+        },
+      ],
     });
     return { ok: true, pqrs: toPqrs(row) };
   });
