@@ -1,29 +1,28 @@
 #!/usr/bin/env bash
-# Cria credencial MQTT para um agente/device com acesso só a gestiaph/<coproperty_id>/ (ADR-004, M12 RN-1).
-# Uso: infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> [role]
+# Cria credencial MQTT para um device ou agente, com acesso só a gestiaph/<coproperty_id>/access/ (ADR-004, M12 RN-1/RN-2).
+# Uso: infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> <device|agent> [door_id ...]
 #
-# role (opcional, default "legacy"):
-#   legacy  readwrite em gestiaph/<coproperty_id>/#. Comportamento anterior, mantido para os chamadores atuais
-#           (job CI mqtt-tenant e runbook). Continua restrito ao prefixo do tenant, mas é mais amplo que os papéis
-#           abaixo: migrar para device/agent quando o edge e a API estiverem ligados.
-#   device  edge device (lector/Frigate). Lê command/# do próprio tenant; publica event/# e health/#.
-#           Não publica em command/ e não lê event/ nem health/.
-#   agent   agente de serviço / API. Publica command/#; lê event/# e health/# do próprio tenant.
-#           Não publica em event/ nem health/.
+# Papel obrigatório, sem default e sem legacy (#257, decisão do CTO): cada chamador informa device ou agent.
+#   device  edge device (lector/Frigate); o agent_name é o device_id. Lê access/command/<door_id> só para as portas
+#           passadas no provisionamento (ao menos uma; sem wildcard). Publica somente access/event/<device_id> e
+#           access/health/<device_id>, tópicos exatos. Não publica em command/ e não lê event/ nem health/.
+#   agent   agente de serviço / API. Publica access/command/# dentro do prefixo do tenant; lê access/event/# e
+#           access/health/#. Não recebe door_id. Não publica em event/ nem health/.
 #
 # Todas as roles: sem wildcard fora do prefixo, sem anônimo (mosquitto.conf: allow_anonymous false, password_file).
 # A senha é gerada aleatoriamente e impressa uma única vez no stdout; não é gravada em texto claro.
 # Segredos ficam em infra/mqtt/secrets/ (ignorado pelo git).
 set -euo pipefail
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then
-  echo "uso: $0 <agent_name> <coproperty_id> [legacy|device|agent]" >&2
+if [[ $# -lt 3 ]]; then
+  echo "uso: $0 <agent_name> <coproperty_id> <device|agent> [door_id ...]" >&2
   exit 2
 fi
 
 agent="$1"
 coproperty="$2"
-role="${3-legacy}"  # unset -> legacy; an empty argument stays empty and is refused below
+role="$3"
+shift 3
 
 if [[ ! "$agent" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
   echo "agent_name inválido (use [A-Za-z0-9._-], até 64 caracteres)" >&2
@@ -34,31 +33,45 @@ if [[ ! "$coproperty" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-
   exit 2
 fi
 case "$role" in
-  legacy|device|agent) ;;
+  device|agent) ;;
   *)
-    echo "role inválida: $role (use legacy, device ou agent)" >&2
+    echo "role inválida: $role (use device ou agent)" >&2
     exit 2
     ;;
 esac
+if [[ "$role" == "device" && $# -eq 0 ]]; then
+  echo "device exige ao menos um door_id" >&2
+  exit 2
+fi
+if [[ "$role" == "agent" && $# -gt 0 ]]; then
+  echo "agent não recebe door_id" >&2
+  exit 2
+fi
+for door in "$@"; do
+  if [[ ! "$door" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
+    echo "door_id inválido (use [A-Za-z0-9._-], até 64 caracteres; sem wildcard)" >&2
+    exit 2
+  fi
+done
 
 # Linhas de ACL por papel. Cada linha é uma grant dentro do prefixo do tenant; nada fora dele.
 prefix="gestiaph/$coproperty"
 case "$role" in
-  legacy)
-    acl_lines=("topic readwrite $prefix/#")
-    ;;
   device)
-    acl_lines=(
-      "topic read $prefix/command/#"
-      "topic write $prefix/event/#"
-      "topic write $prefix/health/#"
+    acl_lines=()
+    for door in "$@"; do
+      acl_lines+=("topic read $prefix/access/command/$door")
+    done
+    acl_lines+=(
+      "topic write $prefix/access/event/$agent"
+      "topic write $prefix/access/health/$agent"
     )
     ;;
   agent)
     acl_lines=(
-      "topic write $prefix/command/#"
-      "topic read $prefix/event/#"
-      "topic read $prefix/health/#"
+      "topic write $prefix/access/command/#"
+      "topic read $prefix/access/event/#"
+      "topic read $prefix/access/health/#"
     )
     ;;
 esac
@@ -90,8 +103,11 @@ chmod 600 "$tmp_pw"
 trap 'rm -f "$tmp_pw"' EXIT
 
 # mosquitto_passwd roda dentro da imagem oficial: o hash (PBKDF2) é o único valor gravado.
+# O container de provisionamento roda como root, então o arquivo nasce com dono root. O broker roda como
+# mosquitto (uid 1883) e precisa ler o arquivo: no Linux (CI) um root:600 vira EACCES e o broker não sobe.
+# Por isso o dono passa para mosquitto e o modo continua 600 (ninguém fora do broker lê o hash).
 docker run --rm -v "$secrets:/work" --entrypoint sh "$image" -c \
-  'touch /work/passwd && mosquitto_passwd /work/passwd "$1" < /work/.new-password.tmp && chmod 644 /work/passwd' \
+  'touch /work/passwd && mosquitto_passwd /work/passwd "$1" < /work/.new-password.tmp && chown mosquitto:mosquitto /work/passwd && chmod 600 /work/passwd' \
   sh "$agent"
 
 if [[ ! -f "$secrets/acl" ]]; then

@@ -1,9 +1,26 @@
 # MediaMTX for the edge appliance, local dev (ADR-031 §3, M71 P4). Serves RTSP to Frigate on the internal network and
 # WebRTC on demand to the portería UI. Credentials for real cameras never live here (ADR-031 §8); the fake camera
-# below publishes a test pattern and needs none.
+# below publishes a test pattern and must authenticate with the same internal user as any other publisher.
+#
+# Authentication (#261): MediaMTX does not expand ${VAR} in this file, so no literal credential lives here. The
+# entry below is an inert placeholder with no permissions: as written it grants no publish/read to anyone.
+# At deploy time, map MEDIAMTX_USER / MEDIAMTX_PASSWORD from the deploy environment (.env) onto the MTX_*
+# overrides of the pinned image, including the permissions (publish/read on path "fake"):
+#   MTX_AUTHINTERNALUSERS_0_USER=$MEDIAMTX_USER
+#   MTX_AUTHINTERNALUSERS_0_PASS=$MEDIAMTX_PASSWORD
+#   MTX_AUTHINTERNALUSERS_0_PERMISSIONS_0_ACTION=publish
+#   MTX_AUTHINTERNALUSERS_0_PERMISSIONS_0_PATH=fake
+#   MTX_AUTHINTERNALUSERS_0_PERMISSIONS_1_ACTION=read
+#   MTX_AUTHINTERNALUSERS_0_PERMISSIONS_1_PATH=fake
+# Until those are set, unauthenticated and placeholder publish/read are refused.
 logLevel: info
 rtsp: yes
-rtspAddress: :8554
+rtspAddress: 127.0.0.1:8554
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass: ""
+    ips: []
 webrtc: yes
 webrtcAddress: :8889
 # Local UDP for ICE host candidates in dev. Production uses TURN shared with LiveKit (M71 §3).

@@ -7,6 +7,7 @@
 // by the next slice from the stored row.
 import { and, eq } from "drizzle-orm";
 import { cameras, edgeDevices, edgeEvents } from "../db/schema.ts";
+import { env } from "../env.ts";
 import { withTenantContext } from "../tenant/rls.ts";
 import type { TenantContext } from "../tenant/types.ts";
 import { type EdgeEvent, validateEdgeEvent } from "./event-contract.ts";
@@ -42,7 +43,12 @@ export async function ingestEdgeEvent(
       error: "tenant context does not match the device certificate",
     };
   }
-  const validated = validateEdgeEvent(body, cert.coproperty_id, cert.device_id);
+  const validated = validateEdgeEvent(
+    body,
+    cert.coproperty_id,
+    cert.device_id,
+    env.EDGE_MEDIA.EDGE_SNAPSHOT_ALLOWED_HOSTS,
+  );
   if (!validated.ok) return { status: "rejected", code: "invalid_payload", error: validated.error };
   const event: EdgeEvent = validated.value;
 

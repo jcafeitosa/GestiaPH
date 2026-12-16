@@ -7,6 +7,9 @@
 # A chave do broker fica 600 no host (RF-176): o entrypoint copia tls/server.key para
 # /mosquitto/data/server.key (dono mosquitto, 600) antes de baixar privilégios; ver mosquitto.conf.
 # O diretório secrets/ continua 700.
+# mTLS (#257): o broker exige certificado de cliente (require_certificate true). Esta CA de CI também emite um
+# certificado de cliente (client.crt/client.key, EKU clientAuth) usado pelos testes; em produção cada device
+# recebe o seu da CA de produção.
 set -euo pipefail
 
 dir="$(cd "$(dirname "$0")" && pwd)"
@@ -26,7 +29,14 @@ openssl req -newkey rsa:2048 -nodes -keyout "$out/server.key" -out "$out/server.
 openssl x509 -req -in "$out/server.csr" -CA "$out/ca.crt" -CAkey "$out/ca.key" -CAcreateserial \
   -out "$out/server.crt" -days 825 -extfile "$ext" 2>/dev/null
 
-rm -f "$out/server.csr" "$out/ca.key" "$out/ca.srl"
-chmod 644 "$out/ca.crt" "$out/server.crt"
-chmod 600 "$out/server.key"
-echo "tls: $out (ca.crt, server.crt, server.key)"
+cext="$(mktemp)"
+trap 'rm -f "$ext" "$cext"' EXIT
+printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=clientAuth\n' > "$cext"
+openssl req -newkey rsa:2048 -nodes -keyout "$out/client.key" -out "$out/client.csr" -subj "/CN=gestiaph-mqtt-test-client" 2>/dev/null
+openssl x509 -req -in "$out/client.csr" -CA "$out/ca.crt" -CAkey "$out/ca.key" -CAcreateserial \
+  -out "$out/client.crt" -days 825 -extfile "$cext" 2>/dev/null
+
+rm -f "$out/server.csr" "$out/client.csr" "$out/ca.key" "$out/ca.srl"
+chmod 644 "$out/ca.crt" "$out/server.crt" "$out/client.crt"
+chmod 600 "$out/server.key" "$out/client.key"
+echo "tls: $out (ca.crt, server.crt, server.key, client.crt, client.key)"

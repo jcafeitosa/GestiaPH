@@ -45,11 +45,129 @@ function optionalString(v: unknown, max: number): string | null | undefined {
   return v;
 }
 
+/** Only bucket objects under this prefix may be referenced by snapshot_ref. */
+const SNAPSHOT_BUCKET_PREFIX = "snap/";
+
+function parseIpv4(host: string): number[] | null {
+  const parts = host.split(".");
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const n = Number(part);
+    if (n > 255) return null;
+    octets.push(n);
+  }
+  return octets;
+}
+
+function inRange(v: number, lo: number, hi: number): boolean {
+  return v - lo >= 0 && hi - v >= 0;
+}
+
+function isPrivateOrReservedIpv4(octets: number[]): boolean {
+  const a = octets[0] ?? 0;
+  const b = octets[1] ?? 0;
+  const c = octets[2] ?? 0;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && inRange(b, 64, 127)) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && inRange(b, 16, 31)) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 198 && (inRange(b, 18, 19) || (b === 51 && c === 100))) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+const EMBEDDED_IPV4 = /(^|[.-])\d{1,3}[.-]\d{1,3}[.-]\d{1,3}[.-]\d{1,3}($|[.-])/;
+
+function isPublicHost(rawHostname: string): boolean {
+  const host = rawHostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost") return false;
+  if (host.endsWith(".localhost")) return false;
+  if (host.endsWith(".local")) return false;
+  if (host.endsWith(".internal")) return false;
+  if (host.endsWith(".lan")) return false;
+  if (host.endsWith(".home")) return false;
+  if (host.endsWith(".home.arpa")) return false;
+  const ipv4 = parseIpv4(host);
+  if (ipv4 !== null) return !isPrivateOrReservedIpv4(ipv4);
+  if (host.includes(":")) {
+    if (host.includes(".")) {
+      const tail = host.slice(host.lastIndexOf(":") + 1);
+      const mapped = parseIpv4(tail);
+      if (mapped !== null) return !isPrivateOrReservedIpv4(mapped);
+      return false;
+    }
+    const first = host.split(":")[0] ?? "";
+    if (first === "") return false;
+    if (first.startsWith("fc") || first.startsWith("fd")) return false;
+    if (first.startsWith("fe8") || first.startsWith("fe9")) return false;
+    if (first.startsWith("fea") || first.startsWith("feb")) return false;
+    if (first.startsWith("ff")) return false;
+    if (host.startsWith("2001:db8:")) return false;
+    return true;
+  }
+  if (!host.includes(".")) return false;
+  // Wildcard DNS services (nip.io, sslip.io, xip.io) resolve "127.0.0.1.nip.io" to 127.0.0.1, so a name
+  // that embeds an IPv4 (dotted or dashed) in any label is refused, whatever the zone is.
+  if (EMBEDDED_IPV4.test(host)) return false;
+  return true;
+}
+
+/**
+ * snapshot_ref must be an internal bucket path under the allowed prefix, or an https URL whose host is one of the
+ * configured media hosts (exact match, GES-83) and whose path is under the same prefix. A public-host check is not
+ * enough on its own: wildcard zones such as vcap.me or lvh.me resolve to 127.0.0.1, so only configured hosts pass.
+ * Plain http, credentials and non-443 ports are rejected. With no configured host, every https reference is refused.
+ * The length limit is enforced by the caller via optionalString.
+ */
+function isValidSnapshotRef(value: string, mediaHosts: readonly string[]): boolean {
+  if (value.length === 0) return false;
+  if (/[\s\\]/.test(value)) return false;
+  if (value.startsWith(SNAPSHOT_BUCKET_PREFIX)) {
+    if (value.includes("?") || value.includes("#")) return false;
+    if (value.endsWith("/")) return false;
+    for (const seg of value.split("/")) {
+      if (seg === "" || seg === "." || seg === "..") return false;
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(seg);
+      } catch {
+        return false;
+      }
+      if (decoded === "." || decoded === ".." || decoded.includes("/") || decoded.includes("\\")) return false;
+    }
+    return true;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  if (url.username !== "" || url.password !== "") return false;
+  if (url.port !== "" && url.port !== "443") return false;
+  if (!mediaHosts.includes(url.hostname)) return false;
+  if (!isPublicHost(url.hostname)) return false;
+  if (!url.pathname.startsWith("/" + SNAPSHOT_BUCKET_PREFIX)) return false;
+  return true;
+}
+
 /**
  * Validates one event body. `certCoproperty` is the coproperty_id bound to the appliance's client certificate
  * (M71 §4). A mismatch is rejected: the event is never persisted under another tenant.
+ * `mediaHosts` are the configured snapshot hosts (lowercase, exact match); https snapshot_ref outside them is refused.
  */
-export function validateEdgeEvent(input: unknown, certCoproperty: string, certDevice: string): EdgeEventValidation {
+export function validateEdgeEvent(
+  input: unknown,
+  certCoproperty: string,
+  certDevice: string,
+  mediaHosts: readonly string[] = [],
+): EdgeEventValidation {
   if (!isRecord(input)) return { ok: false, error: "body must be an object" };
   if (input.schema !== EDGE_EVENT_SCHEMA) return { ok: false, error: "unsupported schema" };
 
@@ -96,6 +214,7 @@ export function validateEdgeEvent(input: unknown, certCoproperty: string, certDe
 
   const snapshotRef = optionalString(input.snapshot_ref, MAX_SNAPSHOT_REF_LENGTH);
   if (snapshotRef === undefined) return { ok: false, error: "snapshot_ref invalid" };
+  if (snapshotRef !== null && !isValidSnapshotRef(snapshotRef, mediaHosts)) return { ok: false, error: "snapshot_ref invalid" };
   const clipRef = optionalString(input.clip_ref, MAX_SNAPSHOT_REF_LENGTH);
   if (clipRef === undefined) return { ok: false, error: "clip_ref invalid" };
 
