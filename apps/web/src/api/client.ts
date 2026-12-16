@@ -2,6 +2,7 @@ import { getActiveCopropertyId } from "../auth/active-coproperty.ts";
 import { esCO } from "../locales/es-CO.ts";
 import type { z } from "zod";
 import { devAuthHeaders } from "./dev-session.ts";
+import { DEV_AUTH_BYPASS } from "../auth/dev-auth.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -57,10 +58,15 @@ export function setUnauthorizedHandler(fn: () => void): void {
   unauthorizedHandler = fn;
 }
 
-function requestHeaders(): Record<string, string> {
+/**
+ * Headers shared by every API request. DEV_AUTH_BYPASS is a build-time constant
+ * (import.meta.env.DEV in dev-auth.ts), so a production build folds this to {}
+ * and never sends the dev identity header.
+ */
+function requestHeaders() {
   const copropertyId = getActiveCopropertyId();
   return {
-    ...devAuthHeaders(),
+    ...(DEV_AUTH_BYPASS ? devAuthHeaders() : {}),
     ...(copropertyId ? { "X-Coproperty-Id": copropertyId } : {}),
   };
 }

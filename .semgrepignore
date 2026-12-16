@@ -14,9 +14,11 @@ apps/agent-runtime/upstream/packages/whatsapp/vendor/
 
 # Fixtures de teste E2E: tokens ya29 fictícios gerados para mock (issue #943). Não são credenciais.
 # Dono: CISO / time de agent-runtime. Motivo: scripts E2E com tokens OAuth
-# fictícios para mock; o gitleaks bloqueante não os acusa. Verificação de que
-# não são credenciais reais segue em #943 — se algum for real, revogar e
-# remover o literal em vez de manter esta exceção.
+# fictícios para mock; o gitleaks bloqueante não os acusa. Verificado em
+# 2026-12-15 (#943): os 6 literais são fixtures nomeadas e2e-* (ex.:
+# e2e-first/e2e-second-account), sem formato de token real emitido — falso
+# positivo confirmado, exceção mantida com dono. Se um literal real entrar
+# nestes arquivos, revogar e remover em vez de manter esta exceção.
 apps/agent-runtime/upstream/scripts/gmail-send-draft-e2e.ts
 apps/agent-runtime/upstream/scripts/mcp-google-broker-e2e.ts
 apps/agent-runtime/upstream/scripts/signal-security-e2e.ts
