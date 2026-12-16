@@ -1,4 +1,7 @@
 # GestiaPH — stack de desenvolvimento local (não usar valores de .env.example em produção).
+# Required env vars (compose refuses to start without them): POSTGRES_PASSWORD,
+# POSTGRES_OWNER_PASSWORD, POSTGRES_API_PASSWORD, BETTER_AUTH_SECRET, APP_ENV, WOMPI_ENV
+# and REDIS_PASSWORD (new in #365: Redis --requirepass; realtime clients use the same value).
 name: ${COMPOSE_PROJECT_NAME:-gestiaph}
 
 x-api-build: &api-build
@@ -42,7 +45,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 15s
-    networks: [app]
+    restart: unless-stopped
+    networks: [backend]
 
   mqtt:
     mem_limit: 512m
@@ -70,7 +74,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge]
 
   # Agent event bus (ADR-020 section 14, ADR-026 section 4): JetStream self-hosted.
   # Only with `--profile agents`. Per-organization accounts are issued from the rendered
@@ -91,7 +96,8 @@ services:
       - nats-data:/data
     ports:
       - "127.0.0.1:${NATS_PORT:-4222}:4222"
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge]
   # M70 fatia 1-2 + RF-180 (#452): FreeRADIUS multi-tenant (NAS por copropiedad) com raddb próprio
   # (infra/radius): sem segredos padrão da imagem, sem clientes ativos até o provisionamento por NAS
   # escrever os blocos (tarefa M70-RADIUS-E2E, spec M70 §17). Autorização via rlm_rest à API interna.
@@ -118,7 +124,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge]
 
   migrate:
     mem_limit: 1g
@@ -133,7 +140,7 @@ services:
       db:
         condition: service_healthy
     restart: "no"
-    networks: [app]
+    networks: [backend]
 
   api:
     mem_limit: 1g
@@ -214,7 +221,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge, backend]
 
   redis:
     mem_limit: 512m
@@ -223,15 +231,20 @@ services:
     profiles: ["realtime"]
     # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
     image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
-    command: ["redis-server", "--appendonly", "yes"]
+    # RF-093/#365: password required from REDIS_PASSWORD (no default; no literal secret).
+    # Realtime clients (livekit, egress, ingress, sip) authenticate with the same variable.
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     volumes:
       - redis-data:/data
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
       interval: 5s
       timeout: 3s
       retries: 10
-    networks: [app]
+    networks: [backend]
 
   seaweedfs:
     mem_limit: 1g
@@ -252,7 +265,8 @@ services:
       - ./infra/seaweedfs/secrets/s3.json:/etc/seaweedfs/s3.json:ro  # from gen-s3-config.sh
     ports:
       - "127.0.0.1:8333:8333"   # S3 API, local only
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge, backend]
 
   egress:
     mem_limit: 1g
@@ -272,9 +286,10 @@ services:
     # entrypoint (pulseaudio + egress as the egress user). $$ escapes compose interpolation: the container shell
     # expands the variables itself. Production sets RECORDING_S3_ENDPOINT=https://... (#453); the fallback is the
     # internal dev SeaweedFS endpoint.
-    entrypoint: ["bash", "-c", "set -eu; sed -e \"s|__RECORDING_S3_ENDPOINT__|$${RECORDING_S3_ENDPOINT:-http://seaweedfs:8333}|g\" -e \"s|__RECORDING_S3_BUCKET__|$${RECORDING_S3_BUCKET:-gestiaph-recordings}|g\" /etc/egress/egress.yaml.tmpl > /tmp/egress.yaml; export EGRESS_CONFIG_FILE=/tmp/egress.yaml; exec /entrypoint.sh"]
+    entrypoint: ["bash", "-c", "set -eu; sed -e \"s|__RECORDING_S3_ENDPOINT__|$${RECORDING_S3_ENDPOINT:-http://seaweedfs:8333}|g\" -e \"s|__RECORDING_S3_BUCKET__|$${RECORDING_S3_BUCKET:-gestiaph-recordings}|g\" /etc/egress/egress.yaml.tmpl > /tmp/egress.yaml; sed -i \"s|address: redis:6379|address: redis:6379\\n  password: $${REDIS_PASSWORD:?REDIS_PASSWORD is required}|\" /tmp/egress.yaml; export EGRESS_CONFIG_FILE=/tmp/egress.yaml; exec /entrypoint.sh"]
     environment:
       EGRESS_CONFIG_FILE: /tmp/egress.yaml
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
       # Per-service key pair (#453): the egress binary reads LIVEKIT_API_KEY/SECRET, but the values are its own pair,
       # never the API pair.
       LIVEKIT_API_KEY: ${LIVEKIT_EGRESS_API_KEY:-}
@@ -287,7 +302,15 @@ services:
       AWS_DEFAULT_REGION: us-east-1
     volumes:
       - ./infra/livekit/egress.yaml.tmpl:/etc/egress/egress.yaml.tmpl:ro
-    networks: [app]
+    # Egress serves its health endpoint on health_port 9090 (egress.yaml.tmpl).
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3</dev/tcp/127.0.0.1/9090"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks: [backend]
 
   livekit:
     mem_limit: 1g
@@ -303,8 +326,9 @@ services:
     # Per-service keys (#453): the entrypoint appends the API pair plus each service pair that is set
     # (egress/ingress/sip) as the config file `keys:` map (the LIVEKIT_KEYS env parser accepts a single pair only,
     # verified against v1.14.0), and refuses a half pair or a pair that reuses the API key name or secret.
-    entrypoint: ["sh", "-c", "set -eu; : \"$${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}\"; : \"$${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}\"; sed \"s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g\" /etc/livekit/livekit.yaml.tmpl > /tmp/livekit.yaml; if grep -q __LIVEKIT_API_KEY__ /tmp/livekit.yaml; then echo livekit-template-render-failed >&2; exit 1; fi; printf 'keys:\\n  %s: %s\\n' \"$${LIVEKIT_API_KEY}\" \"$${LIVEKIT_API_SECRET}\" >> /tmp/livekit.yaml; if [ -n \"$${LIVEKIT_EGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_EGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_EGRESS_API_KEY:?LIVEKIT_EGRESS_API_KEY and LIVEKIT_EGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_EGRESS_API_SECRET:?LIVEKIT_EGRESS_API_SECRET and LIVEKIT_EGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_EGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_EGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_EGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_EGRESS_API_KEY}\" \"$${LIVEKIT_EGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_INGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_INGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_INGRESS_API_KEY:?LIVEKIT_INGRESS_API_KEY and LIVEKIT_INGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_INGRESS_API_SECRET:?LIVEKIT_INGRESS_API_SECRET and LIVEKIT_INGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_INGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_INGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_INGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_INGRESS_API_KEY}\" \"$${LIVEKIT_INGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_SIP_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_SIP_API_SECRET:-}\" ]; then : \"$${LIVEKIT_SIP_API_KEY:?LIVEKIT_SIP_API_KEY and LIVEKIT_SIP_API_SECRET must be set together}\"; : \"$${LIVEKIT_SIP_API_SECRET:?LIVEKIT_SIP_API_SECRET and LIVEKIT_SIP_API_KEY must be set together}\"; if [ \"$${LIVEKIT_SIP_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_SIP_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_SIP_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_SIP_API_KEY}\" \"$${LIVEKIT_SIP_API_SECRET}\" >> /tmp/livekit.yaml; fi; exec /livekit-server --config /tmp/livekit.yaml"]
+    entrypoint: ["sh", "-c", "set -eu; : \"$${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}\"; : \"$${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}\"; sed \"s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g\" /etc/livekit/livekit.yaml.tmpl > /tmp/livekit.yaml; if grep -q __LIVEKIT_API_KEY__ /tmp/livekit.yaml; then echo livekit-template-render-failed >&2; exit 1; fi; sed -i \"s|address: redis:6379|address: redis:6379\\n  password: $${REDIS_PASSWORD:?REDIS_PASSWORD is required}|\" /tmp/livekit.yaml; printf 'keys:\\n  %s: %s\\n' \"$${LIVEKIT_API_KEY}\" \"$${LIVEKIT_API_SECRET}\" >> /tmp/livekit.yaml; if [ -n \"$${LIVEKIT_EGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_EGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_EGRESS_API_KEY:?LIVEKIT_EGRESS_API_KEY and LIVEKIT_EGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_EGRESS_API_SECRET:?LIVEKIT_EGRESS_API_SECRET and LIVEKIT_EGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_EGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_EGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_EGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_EGRESS_API_KEY}\" \"$${LIVEKIT_EGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_INGRESS_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_INGRESS_API_SECRET:-}\" ]; then : \"$${LIVEKIT_INGRESS_API_KEY:?LIVEKIT_INGRESS_API_KEY and LIVEKIT_INGRESS_API_SECRET must be set together}\"; : \"$${LIVEKIT_INGRESS_API_SECRET:?LIVEKIT_INGRESS_API_SECRET and LIVEKIT_INGRESS_API_KEY must be set together}\"; if [ \"$${LIVEKIT_INGRESS_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_INGRESS_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_INGRESS_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_INGRESS_API_KEY}\" \"$${LIVEKIT_INGRESS_API_SECRET}\" >> /tmp/livekit.yaml; fi; if [ -n \"$${LIVEKIT_SIP_API_KEY:-}\" ] || [ -n \"$${LIVEKIT_SIP_API_SECRET:-}\" ]; then : \"$${LIVEKIT_SIP_API_KEY:?LIVEKIT_SIP_API_KEY and LIVEKIT_SIP_API_SECRET must be set together}\"; : \"$${LIVEKIT_SIP_API_SECRET:?LIVEKIT_SIP_API_SECRET and LIVEKIT_SIP_API_KEY must be set together}\"; if [ \"$${LIVEKIT_SIP_API_KEY}\" = \"$${LIVEKIT_API_KEY}\" ] || [ \"$${LIVEKIT_SIP_API_SECRET}\" = \"$${LIVEKIT_API_SECRET}\" ]; then echo 'LIVEKIT_SIP_API_KEY/SECRET must differ from the API pair (one pair per service)' >&2; exit 1; fi; printf '  %s: %s\\n' \"$${LIVEKIT_SIP_API_KEY}\" \"$${LIVEKIT_SIP_API_SECRET}\" >> /tmp/livekit.yaml; fi; exec /livekit-server --config /tmp/livekit.yaml"]
     environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       LIVEKIT_EGRESS_API_KEY: ${LIVEKIT_EGRESS_API_KEY:-}
@@ -319,7 +343,8 @@ services:
       - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
       - "127.0.0.1:7881:7881"   # RTC over TCP fallback
       - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge, backend]
 
   # Edge stack for local dev (ADR-031, M71 P4). Only with `--profile edge`, so default up, CI and build are unchanged.
   edge-mqtt:
@@ -330,6 +355,7 @@ services:
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
       - ./infra/edge/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
     networks: [edge]
 
   edge-mediamtx:
@@ -344,6 +370,7 @@ services:
     ports:
       - "127.0.0.1:8889:8889"
       - "127.0.0.1:8189:8189/udp"
+    restart: unless-stopped
     networks: [edge]
 
   edge-camera-sim:
@@ -379,6 +406,7 @@ services:
       - rtsp://edge-mediamtx:8554/fake
     depends_on:
       - edge-mediamtx
+    restart: unless-stopped
     networks: [edge]
 
   edge-frigate:
@@ -397,6 +425,7 @@ services:
       - edge-mqtt
       - edge-mediamtx
       - edge-camera-sim
+    restart: unless-stopped
     networks: [edge]
 
   browser-egress:
@@ -425,6 +454,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    restart: unless-stopped
     networks: [agents]
 
   ingress:
@@ -441,6 +471,7 @@ services:
         ws_url: ws://livekit:7880
         redis:
           address: redis:6379
+          password: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
         rtmp_port: 1935
         whip_port: 8080
         logging:
@@ -452,7 +483,8 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:1935:1935"
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge, backend]
 
   sip:
     mem_limit: 512m
@@ -468,6 +500,7 @@ services:
         ws_url: ws://livekit:7880
         redis:
           address: redis:6379
+          password: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
         sip_port: 5060
         rtp_port: 10000-10100
         use_external_ip: false
@@ -481,7 +514,8 @@ services:
     ports:
       - "127.0.0.1:5060:5060/udp"
       - "127.0.0.1:10000-10100:10000-10100/udp"
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge, backend]
 
   web:
     mem_limit: 512m
@@ -504,7 +538,8 @@ services:
       interval: 30s
       timeout: 3s
       retries: 3
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge]
 
   site:
     mem_limit: 512m
@@ -527,9 +562,10 @@ services:
       interval: 30s
       timeout: 3s
       retries: 3
-    networks: [app]
+    restart: unless-stopped
+    networks: [edge]
 
-  # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres and network.
+  # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres on its own internal network.
   analytics-db:
     mem_limit: 1g
     cpus: 1.0
@@ -548,6 +584,7 @@ services:
       timeout: 3s
       retries: 5
       start_period: 15s
+    restart: unless-stopped
     networks: [analytics]
 
   analytics:
@@ -572,27 +609,42 @@ services:
       timeout: 3s
       retries: 3
       start_period: 30s
-    networks: [analytics]
+    restart: unless-stopped
+    networks: [edge, analytics]
 
+# RF-093/#365: explicit names matching Compose's default project_volume form, so
+# existing dev volumes (e.g. gestiaph_db-data) keep attaching with no migration.
 volumes:
   nats-data:
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_nats-data
   analytics-db-data:
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_analytics-db-data
   redis-data:
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_redis-data
   seaweedfs-data:
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_seaweedfs-data
   db-data:
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_db-data
   mqtt-data:
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_mqtt-data
   browser-egress-logs:
+    name: ${COMPOSE_PROJECT_NAME:-gestiaph}_browser-egress-logs
 
 networks:
-  app:
+  # Exposed services (published loopback ports) and their inbound callers.
+  edge:
     driver: bridge
+  # Databases, Redis and their only clients: no route to or from the outside.
+  backend:
+    driver: bridge
+    internal: true
+  # Umami and its own Postgres stay isolated from the main backend network.
+  analytics:
+    driver: bridge
+    internal: true
   agents:
     driver: bridge
     enable_ipv6: false
     ipam:
       config:
         - subnet: 10.250.240.0/24
-  edge:
-    driver: bridge
-  analytics:
-    driver: bridge
