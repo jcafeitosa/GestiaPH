@@ -84,7 +84,7 @@ describe.skipIf(!DB_TESTS)("M7 blackouts enforced in create and confirm (RN-7)",
     source.add(DEV_COPROPERTY_A, { areaId: "area-salon", startsAt: w.startsAt, endsAt: w.endsAt, source: "work_order" });
     const r = await transitionReservation(ctxA, created.reservation.id, "confirmed", "admin", { blackouts: source });
     expect(r).toEqual({ ok: false, code: "blackout" });
-    const [row] = (await listReservations(ctxA)).filter((x) => x.id === created.reservation.id);
+    const [row] = (await listReservations(ctxA)).items.filter((x) => x.id === created.reservation.id);
     expect(row?.status).toBe("pending");
   });
 

@@ -132,7 +132,7 @@ describe.skipIf(!DB_TESTS)("M7 approve, reject and cancel", () => {
     for (const to of ["confirmed", "rejected", "cancelled"] as const) {
       expect(await transitionReservation(ctxB, id, to, "admin")).toEqual({ ok: false, code: "not_found" });
     }
-    const [row] = (await listReservations(ctxA)).filter((x) => x.id === id);
+    const [row] = (await listReservations(ctxA)).items.filter((x) => x.id === id);
     expect(row?.status).toBe("pending");
   });
 });
@@ -210,10 +210,10 @@ describe.skipIf(!DB_TESTS)("M7 holder cancel, unit checks and events", () => {
   test("the resident list returns only the reservations of the units the resident holds", async () => {
     await createReservation(ctxA, { area_id: "area-bbq", unit_id: SEED_UNITS["2001"], ...slot(10), guest_count: 2 });
     await createReservation(ctxA, { area_id: "area-bbq", unit_id: SEED_UNITS["2002"], ...slot(11), guest_count: 2 });
-    const mine = await listReservationsForUnits(residentCtx, [SEED_UNITS["2001"]]);
+    const mine = (await listReservationsForUnits(residentCtx, [SEED_UNITS["2001"]])).items;
     expect(mine.length).toBe(1);
     expect(mine.every((r) => r.unit_id === SEED_UNITS["2001"])).toBe(true);
-    expect(await listReservationsForUnits(residentCtx, [])).toEqual([]);
+    expect(await listReservationsForUnits(residentCtx, [])).toEqual({ items: [], next_cursor: null });
   });
 
   test("an unknown unit answers unknown_unit", async () => {

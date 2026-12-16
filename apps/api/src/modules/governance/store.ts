@@ -1,4 +1,4 @@
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, lt, or, sql } from "drizzle-orm";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { approval, approvalRecord, approvalRequest, approvalVote } from "../../db/schema.ts";
 import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
@@ -108,7 +108,38 @@ async function appendGovernanceAudit(
 export type ListApprovalsFilter = {
   subjectType?: string;
   subjectId?: string;
+  limit?: number;
+  cursor?: string;
 };
+
+export type ApprovalPage = { items: ApprovalRecord[]; next_cursor: string | null };
+
+const APPROVAL_PAGE_DEFAULT_LIMIT = 50;
+const APPROVAL_PAGE_MAX_LIMIT = 100;
+
+function encodeApprovalCursor(createdAt: Date, id: string): string {
+  return Buffer.from(JSON.stringify([createdAt.toISOString(), id]), "utf8").toString("base64url");
+}
+
+function decodeApprovalCursor(raw: string): { createdAt: Date; id: string } {
+  if (raw.length === 0 || raw.length > 400 || !/^[A-Za-z0-9_-]+$/.test(raw)) {
+    throw new DomainError("invalid_cursor", "Invalid cursor.");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+  } catch {
+    throw new DomainError("invalid_cursor", "Invalid cursor.");
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 2 || typeof parsed[0] !== "string" || typeof parsed[1] !== "string" || parsed[1].length === 0) {
+    throw new DomainError("invalid_cursor", "Invalid cursor.");
+  }
+  const at = new Date(parsed[0]);
+  if (Number.isNaN(at.getTime()) || at.toISOString() !== parsed[0]) {
+    throw new DomainError("invalid_cursor", "Invalid cursor.");
+  }
+  return { createdAt: at, id: parsed[1] };
+}
 
 /**
  * Approvals of the caller's coproperty. votes_cast is the count of approval_vote rows.
@@ -116,35 +147,42 @@ export type ListApprovalsFilter = {
  * or neither (a half filter is `invalid_subject`, never a silent unfiltered list), so consumers
  * (M35, M45, M51, M53) fetch exactly the approvals bound to their act's subject.
  */
-export async function listApprovals(ctx: TenantContext, filter: ListApprovalsFilter = {}): Promise<ApprovalRecord[]> {
+export async function listApprovals(ctx: TenantContext, filter: ListApprovalsFilter = {}) {
   if ((filter.subjectType === undefined) !== (filter.subjectId === undefined)) {
     throw new DomainError("invalid_subject", "subject_type and subject_id are set together");
   }
   if (filter.subjectType !== undefined && filter.subjectId !== undefined) {
     assertSubjectRef({ subjectType: filter.subjectType, subjectId: filter.subjectId });
   }
+  const limit = filter.limit === undefined ? APPROVAL_PAGE_DEFAULT_LIMIT : Math.min(APPROVAL_PAGE_MAX_LIMIT, Math.max(1, Math.floor(filter.limit)));
+  const cursor = filter.cursor ? decodeApprovalCursor(filter.cursor) : null;
   return withTenantContext(ctx, async (tx) => {
+    // Explicit tenant predicate (like getVerifiedApprovalRecord): the subject filter must never
+    // surface another coproperty's approval even under a broader role than gestiaph_app.
+    const conds = [eq(approval.copropertyId, ctx.copropertyId)];
+    if (filter.subjectType !== undefined && filter.subjectId !== undefined) {
+      conds.push(eq(approval.subjectType, filter.subjectType), eq(approval.subjectId, filter.subjectId));
+    }
+    if (cursor) {
+      conds.push(or(lt(approval.createdAt, cursor.createdAt), and(eq(approval.createdAt, cursor.createdAt), lt(approval.id, cursor.id)))!);
+    }
     const rows = await tx
-      .select({ approval, votes: sql<number>`count(${approvalVote.id})::int` })
+      .select({ approval, votes: sql`count(${approvalVote.id})::int` })
       .from(approval)
       .leftJoin(
         approvalVote,
         and(eq(approvalVote.copropertyId, approval.copropertyId), eq(approvalVote.approvalId, approval.id)),
       )
-      // Explicit tenant predicate (like getVerifiedApprovalRecord): the subject filter must never
-      // surface another coproperty's approval even under a broader role than gestiaph_app.
-      .where(
-        filter.subjectType !== undefined && filter.subjectId !== undefined
-          ? and(
-              eq(approval.copropertyId, ctx.copropertyId),
-              eq(approval.subjectType, filter.subjectType),
-              eq(approval.subjectId, filter.subjectId),
-            )
-          : eq(approval.copropertyId, ctx.copropertyId),
-      )
+      .where(and(...conds))
       .groupBy(approval.copropertyId, approval.id)
-      .orderBy(approval.id);
-    return rows.map((r) => toRecord(r.approval, r.votes));
+      .orderBy(desc(approval.createdAt), desc(approval.id))
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((r) => toRecord(r.approval, Number(r.votes))),
+      next_cursor: rows.length > limit && last ? encodeApprovalCursor(last.approval.createdAt, last.approval.id) : null,
+    };
   });
 }
 

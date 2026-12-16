@@ -52,17 +52,17 @@ describe("GET approvals response builder (unit; not an HTTP route test)", () => 
   ];
 
   test("builds the voting-capable response for a council voter and preserves the item list", async () => {
-    const res = approvalsListResponse(approvals, [Role.CONSEJERO]);
+    const res = approvalsListResponse({ items: approvals, next_cursor: null }, [Role.CONSEJERO]);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ items: approvals, can_vote: true });
+    expect(await res.json()).toEqual({ items: approvals, next_cursor: null, can_vote: true });
   });
 
   test("builds a read-only response for a secretary and preserves the item list", async () => {
-    const res = approvalsListResponse(approvals, [Role.SECRETARIO_CONSEJO]);
+    const res = approvalsListResponse({ items: approvals, next_cursor: null }, [Role.SECRETARIO_CONSEJO]);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ items: approvals, can_vote: false });
+    expect(await res.json()).toEqual({ items: approvals, next_cursor: null, can_vote: false });
   });
 });
 
