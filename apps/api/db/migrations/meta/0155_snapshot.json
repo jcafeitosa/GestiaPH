@@ -1,5 +1,5 @@
 {
-  "id": "6d56cf0a-61a6-4515-8baf-f135734310c4",
+  "id": "48ddcb11-af17-4efd-a732-ee78a313d28e",
   "prevId": "11741333-8f46-4b57-a76a-ce173a6e207b",
   "version": "7",
   "dialect": "postgresql",
@@ -16987,6 +16987,30 @@
       },
       "checkConstraints": {},
       "isRLSEnabled": true
+    },
+    "public.rate_limit_lock_bucket": {
+      "name": "rate_limit_lock_bucket",
+      "schema": "",
+      "columns": {
+        "bucket": {
+          "name": "bucket",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rate_limit_lock_bucket_range": {
+          "name": "rate_limit_lock_bucket_range",
+          "value": "\"rate_limit_lock_bucket\".\"bucket\" >= 0 AND \"rate_limit_lock_bucket\".\"bucket\" < 1024"
+        }
+      },
+      "isRLSEnabled": false
     },
     "public.recording_consent": {
       "name": "recording_consent",

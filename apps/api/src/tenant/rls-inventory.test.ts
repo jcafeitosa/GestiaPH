@@ -701,6 +701,8 @@ const NO_FORCE_EXCEPTIONS: Record<string, string> = {
 // Tables with no RLS at all, beyond NO_RLS_TENANT_TABLES (relay ids). Each entry needs a reason.
 const NO_RLS_EXCEPTIONS: Record<string, string> = {
 	...NO_RLS_TENANT_TABLES,
+	rate_limit_lock_bucket:
+		"public quota lock buckets (0155, #286): 1024 fixed rows, no tenant data; no privilege for PUBLIC or the app roles, locked only by the SECURITY DEFINER lock_rate_limit_bucket.",
 	ai_kill_global_lock:
 		"global AI kill-switch lock (0155, #286): one fixed row, no tenant data; no privilege for PUBLIC or the app roles, read and locked only by the SECURITY DEFINER lock_ai_kill_global.",
 	two_factor:
