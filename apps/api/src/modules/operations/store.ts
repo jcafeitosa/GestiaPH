@@ -84,8 +84,6 @@ import {
   type ReservationBlackoutSource,
 } from "./reservation-blackouts.ts";
 
-export { lockCoproperty } from "../../tenant/coproperty-lock.ts";
-
 export type ObligationRecord = {
   id: string;
   copropertyId: string;
