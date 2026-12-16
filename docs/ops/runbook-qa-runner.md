@@ -41,6 +41,17 @@ bun run test:api:db src/tenant src/modules/spatial
 `127.0.0.1`; no toca la base `gestiaph` de desarrollo ni crea un Postgres paralelo
 en el host. Requiere `.env` con `POSTGRES_OWNER_PASSWORD` (ver `.env.example`).
 
+**Red del `db` de prueba.** En `compose.yaml` el servicio `db` vive solo en la red
+`backend`, que es `internal: true` (#365, separación de redes; #976, merge). Una red
+interna no publica puertos, así que el `127.0.0.1:${POSTGRES_PORT}` del compose
+queda rechazado y `db:migrate` falla con `ERR_POSTGRES_CONNECTION_REFUSED`. Para
+arreglarlo, `test-db.sh` escribe un override temporal (fuera del repo) que aplica
+solo a su proyecto `gestiaph-test-<pid>`: conecta el `db` también a la red
+`testhost`, no interna, y por ahí se publica el puerto en loopback. El `compose.yaml`
+de dev y producción no cambia, y el override se borra al terminar. Costo asumido:
+mientras vive, el contenedor de prueba tiene salida a internet; es desechable y no
+guarda datos reales.
+
 ## Acceso de QA al Postgres
 
 - Desde el Mac, por el puerto publicado en loopback: `127.0.0.1:${POSTGRES_PORT:-5432}`.

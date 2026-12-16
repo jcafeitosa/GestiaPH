@@ -34,8 +34,24 @@ export POSTGRES_API_PASSWORD="$API_PW"
 # compose validates every service's required variables; analytics-db is not started here
 export ANALYTICS_DB_PASSWORD="${ANALYTICS_DB_PASSWORD:-$(openssl rand -hex 24)}"
 export ANALYTICS_APP_SECRET="${ANALYTICS_APP_SECRET:-$(openssl rand -hex 32)}"
-compose=(docker compose --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
-cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; }
+# compose.yaml keeps `db` on the `backend` network, which is `internal: true` (#365, #976): an internal network
+# never publishes ports, so 127.0.0.1:$POSTGRES_PORT would be refused. This override exists only for this
+# disposable project: it lives in a temp dir (not in the repo) and attaches only `db` to a non-internal
+# `testhost` network. dev/prod compose.yaml is unchanged. See docs/ops/runbook-qa-runner.md.
+OVERRIDE_DIR="$(mktemp -d)"
+OVERRIDE="$OVERRIDE_DIR/compose.test-db.yaml"
+cat > "$OVERRIDE" <<'YAML'
+services:
+  db:
+    networks:
+      backend: {}
+      testhost: {}
+networks:
+  testhost:
+    driver: bridge
+YAML
+compose=(docker compose -f compose.yaml -f "$OVERRIDE" --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
+cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; rm -rf "$OVERRIDE_DIR"; }
 trap cleanup EXIT
 
 "${compose[@]}" up -d --wait db >&2
