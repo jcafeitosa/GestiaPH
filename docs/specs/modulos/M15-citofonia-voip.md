@@ -223,7 +223,7 @@ Outros requisitos:
 - Schema: `apps/api/src/db/schema.ts` (`managementCompanies`, `coproperties`, `memberships`); sem tabela de chamada.
 - Migrations: `apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`; nenhuma de voz.
 - Push: `apps/api/src/integrations/agents/agent-card.ts:33` declara `push_notifications: false`. Não há FCM nem APNs no código.
-- Busca por `citofon|voip|intercom|webrtc|fcm|apns` em `apps/` e `packages/contracts/src`: sem resultado de funcionalidade.
+- Busca por `citofon|voip|intercom|webrtc|fcm|apns` em `apps/` e `packages/contracts/src`: encontra a página intercom (`apps/web/src/features/intercom/routes.ts`) e as rotas LiveKit (`apps/api/src/app.ts`, `apps/api/src/livekit/`); não encontra tabela de chamada em `apps/api/src/db/schema.ts` nem FCM/APNs.
 - Documentação de tela (`wireframes-texto-j17-j18-citofonia-documentos.md`, J17): texto, não implementação.
 
 Estado: `parcial` (índice único, `docs/modulos/README.md`).

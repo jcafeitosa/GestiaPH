@@ -406,7 +406,7 @@ Atualização 2026-12-14 (#531/#534): a fila é persistida em `fiscal_queue_item
 
 Atualização 2026-12-14 (#297): o emissor plataforma agora tem um adaptador de FE para a fatura SaaS (`apps/api/src/modules/platform/billing-fiscal.ts`, usa o mesmo port e exige `issuerScope: "platform"`), e o split da receita própria (SaaS, marketplace, ads) é planejado em `apps/api/src/modules/pagos/domain/platform-split.ts`, só em sandbox. A conta Wompi própria da GestiaPH, o NIT, a resolução DIAN e as retenções seguem externos e pendentes (ver `docs/engineering/integracion-wompi.md`).
 
-**Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
+**Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `ElectronicInvoiceProvider`; integração DIAN automática (só o provider manual, `apps/api/src/modules/fiscal/providers/manual-dian.ts`); RADIAN; exógena; pacote de país. **Existe:** o port `FiscalDocumentProvider` (`apps/api/src/modules/fiscal/providers/provider.ts:152`) e a numeração em `fiscal_emission_number` (migration `0113_fiscal_numbering.sql`).
 
 Estado de evidência: `dominio` para o M13 inteiro: núcleo puro em `apps/api/src/modules/fiscal/` (`domain/journal.ts`, `providers/`), sem tabela contábil no repo. `month-close` é fixture, não contabilidade.
 

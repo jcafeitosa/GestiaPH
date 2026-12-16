@@ -173,7 +173,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Schema de contrato de unidad | presente | `packages/contracts/src/directorio.ts` |
 | Páginas web de directorio | presente | `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion) |
 | Leitura por copropietario (US-4) | ausente | `handlers.ts:90-97` devolve `forbiddenRole` a copropietario |
-| Vínculo persona-unidad (rota de `unit_membership`) | rota ausente; tabela existe (`apps/api/src/db/schema.ts:640`) | sem rota em `app.ts:439-449` (existem GET e POST de `/v1/units` e `/v1/persons`; falta só o vínculo `unit_membership`) |
+| Vínculo persona-unidad (rota de `unit_membership`) | rota ausente; tabela existe (`apps/api/src/db/schema.ts:640`) | sem rota de vínculo em `app.ts:810-821` (existem GET e POST de `/v1/units` em `app.ts:811-812` e `/v1/persons` em `app.ts:819-821`; falta só o vínculo `unit_membership`) |
 | Rótulo de interface "Unidad" | parcial | `apps/web/src/locales/es-CO.ts:97` |
 | `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/operations/handlers.ts:253` |
 | Membros de teste por papel | fixture | `apps/api/src/tenant/dev-store.ts:14-51` |
