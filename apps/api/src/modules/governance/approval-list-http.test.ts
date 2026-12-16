@@ -138,8 +138,8 @@ describe.skipIf(!enabled)("GET /v1/governance/approvals (HTTP, Better Auth + Pos
     ];
 
     expect(responses.voter.status).toBe(200);
-    expect(JSON.parse(responses.voter.body)).toEqual({ items: expectedItems, can_vote: true });
+    expect(JSON.parse(responses.voter.body)).toEqual({ items: expectedItems, next_cursor: null, can_vote: true });
     expect(responses.reader.status).toBe(200);
-    expect(JSON.parse(responses.reader.body)).toEqual({ items: expectedItems, can_vote: false });
+    expect(JSON.parse(responses.reader.body)).toEqual({ items: expectedItems, next_cursor: null, can_vote: false });
   });
 });
