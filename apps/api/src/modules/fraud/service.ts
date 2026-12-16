@@ -3,10 +3,12 @@
 // fail-closed (no AI provider, no council adapter).
 import { createHash } from "node:crypto";
 import type { FraudAssessmentBody } from "@gestiaph/contracts/fraud";
-import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import {
+	coproperties,
 	fraudAssessment,
+	fraudAssessmentClaim,
 	fraudAuditEvent,
 	fraudCouncilConsumption,
 	fraudHold,
@@ -187,6 +189,40 @@ async function holdOfAssessment(
  * Evaluates one act before it takes effect. Same Idempotency-Key and same body: the stored result, no second AI call.
  * Same key with a different body: FraudIdempotencyConflictError. A new key: rules, then AI, then the decision, all persisted.
  */
+/** Lease granted to an in-flight AI evaluation: the AI timeout plus a grace period for the write-back. */
+const ASSESSMENT_LEASE_GRACE_MS = 30_000;
+
+/** Another request holds an unexpired claim for the same Idempotency-Key. The caller retries later; nothing is written. */
+export class FraudAssessmentInProgressError extends Error {}
+/** The claim lease ran out (or was taken over) before the AI result was written back. Nothing is written; retry. */
+export class FraudAssessmentLeaseLostError extends Error {}
+
+type ClaimGrant = { attempt: number; leaseUntil: Date };
+
+/**
+ * Locks the coproperty row for the short reservation and write-back only. Never held across the AI call. RLS hides
+ * other tenants' rows, so this lock cannot block another coproperty.
+ */
+async function lockCopropertyForUpdate(tx: DbTx, copropertyId: string): Promise<void> {
+	const [row] = await tx
+		.select({ id: coproperties.id })
+		.from(coproperties)
+		.where(eq(coproperties.id, copropertyId))
+		.for("no key update");
+	if (!row) throw new Error("coproperty row not visible under RLS");
+}
+
+/**
+ * Evaluates one act before it takes effect. Same Idempotency-Key and same body: the stored result, no second AI call.
+ * Same key with a different body: FraudIdempotencyConflictError. A new key: rules, then AI, then the decision, all persisted.
+ *
+ * Three steps (#286, replaces the per-coproperty advisory lock):
+ *  1. Reserve (short row lock): quota check counts completed and in-flight evaluations, then an append-only claim row
+ *     with a lease is inserted. Quota exceeded: no claim, no AI call.
+ *  2. AI call outside any transaction, bounded by the lease.
+ *  3. Write-back (short row lock): verify the claim is still the latest attempt and its lease has not run out, then
+ *     insert the assessment, hold and events in the same transaction. A lost lease writes nothing.
+ */
 export async function assessAct(
 	ctx: TenantContext,
 	body: FraudAssessmentBody,
@@ -208,241 +244,340 @@ export async function assessAct(
 	const attemptsSince = new Date(
 		now.getTime() - AI_ACTOR_ATTEMPT_WINDOW_MINUTES * 60_000,
 	);
+	const leaseMs = deps.aiTimeoutMs + ASSESSMENT_LEASE_GRACE_MS;
 
-	try {
-		return await withTenantContext(ctx, async (tx) => {
-			// One transaction holds the quota check, the AI call and the insert. The advisory lock (per coproperty) makes
-			// concurrent evaluations queue here, so the budget cannot be overshot between the read and the AI call (critic
-			// finding E, TOCTOU). The lock ends at commit or rollback.
-			await tx.execute(
-				sql`select pg_advisory_xact_lock(hashtextextended(${`fraud-ai:${ctx.copropertyId}`}, 0))`,
+	// Step 1: reservation. No AI call inside this transaction.
+	const reservation = await withTenantContext(ctx, async (tx) => {
+		await lockCopropertyForUpdate(tx, ctx.copropertyId);
+
+		// Under the lock: a concurrent request with the same key may already have stored its result.
+		const [stored] = await tx
+			.select({ id: fraudAssessment.id })
+			.from(fraudAssessment)
+			.where(
+				and(
+					eq(fraudAssessment.copropertyId, ctx.copropertyId),
+					eq(fraudAssessment.idempotencyKey, idempotencyKey),
+				),
+			);
+		if (stored) throw new FraudAssessmentInProgressError();
+
+		const [last] = await tx
+			.select({
+				attempt: fraudAssessmentClaim.attempt,
+				leaseUntil: fraudAssessmentClaim.leaseUntil,
+			})
+			.from(fraudAssessmentClaim)
+			.where(
+				and(
+					eq(fraudAssessmentClaim.copropertyId, ctx.copropertyId),
+					eq(fraudAssessmentClaim.idempotencyKey, idempotencyKey),
+				),
+			)
+			.orderBy(desc(fraudAssessmentClaim.attempt))
+			.limit(1);
+		if (last && last.leaseUntil.getTime() > now.getTime())
+			throw new FraudAssessmentInProgressError();
+
+		const [velocity] = await tx
+			.select({ n: count() })
+			.from(fraudAssessment)
+			.where(
+				and(
+					eq(fraudAssessment.copropertyId, ctx.copropertyId),
+					eq(fraudAssessment.actorUserId, ctx.userId),
+					eq(fraudAssessment.actType, body.act_type),
+					gte(fraudAssessment.createdAt, sinceWindow),
+				),
+			);
+		let minutesSincePayeeChange: number | null = null;
+		if (body.payee_id) {
+			const [lastPayee] = await tx
+				.select({ at: sql<Date | null>`max(${fraudAssessment.createdAt})` })
+				.from(fraudAssessment)
+				.where(
+					and(
+						eq(fraudAssessment.copropertyId, ctx.copropertyId),
+						eq(fraudAssessment.actType, "vendor.bank_changed"),
+						eq(fraudAssessment.payeeId, body.payee_id),
+					),
+				);
+			if (lastPayee?.at)
+				minutesSincePayeeChange = Math.floor(
+					(now.getTime() - new Date(lastPayee.at).getTime()) / 60_000,
+				);
+		}
+
+		// Completed AI calls count, and so do in-flight claims (their lease is live and no result is stored yet). That
+		// keeps the budget from being overshot by concurrent evaluations. Failed calls are refunded when they complete.
+		// A claim is in flight while its lease is live and no assessment has been stored for its key.
+		const inFlight = and(
+			gt(fraudAssessmentClaim.leaseUntil, now),
+			sql`not exists (select 1 from ${fraudAssessment} a where a.coproperty_id = ${fraudAssessmentClaim.copropertyId} and a.idempotency_key = ${fraudAssessmentClaim.idempotencyKey})`,
+		);
+		const [budget] = await tx
+			.select({ n: count() })
+			.from(fraudAssessment)
+			.where(
+				and(
+					eq(fraudAssessment.copropertyId, ctx.copropertyId),
+					gte(fraudAssessment.createdAt, dayStart),
+					sql`${fraudAssessment.aiStatus} = 'ok'`,
+				),
+			);
+		const [inFlightBudget] = await tx
+			.select({ n: count() })
+			.from(fraudAssessmentClaim)
+			.where(
+				and(
+					eq(fraudAssessmentClaim.copropertyId, ctx.copropertyId),
+					gte(fraudAssessmentClaim.createdAt, dayStart),
+					inFlight,
+				),
+			);
+		const [actorBudget] = await tx
+			.select({ n: count() })
+			.from(fraudAssessment)
+			.where(
+				and(
+					eq(fraudAssessment.copropertyId, ctx.copropertyId),
+					eq(fraudAssessment.actorUserId, ctx.userId),
+					gte(fraudAssessment.createdAt, dayStart),
+					sql`${fraudAssessment.aiStatus} = 'ok'`,
+				),
+			);
+		const [inFlightActor] = await tx
+			.select({ n: count() })
+			.from(fraudAssessmentClaim)
+			.where(
+				and(
+					eq(fraudAssessmentClaim.copropertyId, ctx.copropertyId),
+					eq(fraudAssessmentClaim.actorUserId, ctx.userId),
+					gte(fraudAssessmentClaim.createdAt, dayStart),
+					inFlight,
+				),
+			);
+		const [attempts] = await tx
+			.select({ n: count() })
+			.from(fraudAssessment)
+			.where(
+				and(
+					eq(fraudAssessment.copropertyId, ctx.copropertyId),
+					eq(fraudAssessment.actorUserId, ctx.userId),
+					gte(fraudAssessment.createdAt, attemptsSince),
+					sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
+				),
 			);
 
-			const [velocity] = await tx
-				.select({ n: count() })
-				.from(fraudAssessment)
-				.where(
-					and(
-						eq(fraudAssessment.copropertyId, ctx.copropertyId),
-						eq(fraudAssessment.actorUserId, ctx.userId),
-						eq(fraudAssessment.actType, body.act_type),
-						gte(fraudAssessment.createdAt, sinceWindow),
-					),
-				);
-			let minutesSincePayeeChange: number | null = null;
-			if (body.payee_id) {
-				const [last] = await tx
-					.select({ at: sql<Date | null>`max(${fraudAssessment.createdAt})` })
-					.from(fraudAssessment)
+		const facts = factsFromBody(body, {
+			actorRoles: ctx.roles,
+			priorActsInWindow: velocity?.n ?? 0,
+			minutesSincePayeeChange,
+			occurredAt: now,
+		});
+		const rules: RuleEvaluation = evaluateRules(facts);
+
+		const quotaExceeded =
+			(budget?.n ?? 0) + (inFlightBudget?.n ?? 0) >= deps.aiDailyBudget ||
+			(actorBudget?.n ?? 0) + (inFlightActor?.n ?? 0) >= actorBudgetLimit ||
+			(attempts?.n ?? 0) >= actorAttemptLimit;
+		if (quotaExceeded) return { facts, rules, claim: null as ClaimGrant | null };
+
+		const grant: ClaimGrant = {
+			attempt: (last?.attempt ?? 0) + 1,
+			leaseUntil: new Date(now.getTime() + leaseMs),
+		};
+		await tx.insert(fraudAssessmentClaim).values({
+			copropertyId: ctx.copropertyId,
+			countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+			idempotencyKey,
+			attempt: grant.attempt,
+			actorUserId: ctx.userId,
+			requestHash,
+			leaseUntil: grant.leaseUntil,
+			createdAt: now,
+		});
+		return { facts, rules, claim: grant };
+	});
+
+	// Step 2: AI call, outside any transaction. Bounded by the aiTimeoutMs; the lease covers it.
+	const ai: AiOutcome = reservation.claim
+		? await callDecisionSupport(
+				deps.ai,
+				{
+					userId: ctx.userId,
+					copropertyId: ctx.copropertyId,
+					managementCompanyId: ctx.managementCompanyId,
+				},
+				{
+					purpose: "fraud_risk_assessment",
+					subjectId: body.subject_id,
+					features: featuresFor(reservation.facts, reservation.rules),
+					timeoutMs: deps.aiTimeoutMs,
+				},
+			)
+		: { status: "ai_quota_exceeded" };
+	const rules = reservation.rules;
+
+	// Step 3: write-back. Optimistic verification: the claim must still be the latest attempt and its lease live.
+	try {
+		return await withTenantContext(ctx, async (tx) => {
+			if (reservation.claim) {
+				await lockCopropertyForUpdate(tx, ctx.copropertyId);
+				const [latest] = await tx
+					.select({
+						attempt: fraudAssessmentClaim.attempt,
+						leaseUntil: fraudAssessmentClaim.leaseUntil,
+					})
+					.from(fraudAssessmentClaim)
 					.where(
 						and(
-							eq(fraudAssessment.copropertyId, ctx.copropertyId),
-							eq(fraudAssessment.actType, "vendor.bank_changed"),
-							eq(fraudAssessment.payeeId, body.payee_id),
+							eq(fraudAssessmentClaim.copropertyId, ctx.copropertyId),
+							eq(fraudAssessmentClaim.idempotencyKey, idempotencyKey),
 						),
-					);
-				if (last?.at)
-					minutesSincePayeeChange = Math.floor(
-						(now.getTime() - new Date(last.at).getTime()) / 60_000,
-					);
-			}
-			// Only completed AI calls count against the budgets. A failed call (timeout, unavailable, invalid output) is
-			// refunded: it does not consume budget, so a degraded provider cannot lock the coproperty out of AI.
-			const [budget] = await tx
-				.select({ n: count() })
-				.from(fraudAssessment)
-				.where(
-					and(
-						eq(fraudAssessment.copropertyId, ctx.copropertyId),
-						gte(fraudAssessment.createdAt, dayStart),
-						sql`${fraudAssessment.aiStatus} = 'ok'`,
-					),
-				);
-			const [actorBudget] = await tx
-				.select({ n: count() })
-				.from(fraudAssessment)
-				.where(
-					and(
-						eq(fraudAssessment.copropertyId, ctx.copropertyId),
-						eq(fraudAssessment.actorUserId, ctx.userId),
-						gte(fraudAssessment.createdAt, dayStart),
-						sql`${fraudAssessment.aiStatus} = 'ok'`,
-					),
-				);
-
-			const [attempts] = await tx
-				.select({ n: count() })
-				.from(fraudAssessment)
-				.where(
-					and(
-						eq(fraudAssessment.copropertyId, ctx.copropertyId),
-						eq(fraudAssessment.actorUserId, ctx.userId),
-						gte(fraudAssessment.createdAt, attemptsSince),
-						sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
-					),
-				);
-
-			const facts = factsFromBody(body, {
-				actorRoles: ctx.roles,
-				priorActsInWindow: velocity?.n ?? 0,
-				minutesSincePayeeChange,
-				occurredAt: now,
-			});
-			const rules: RuleEvaluation = evaluateRules(facts);
-
-			const quotaExceeded =
-				(budget?.n ?? 0) >= deps.aiDailyBudget ||
-				(actorBudget?.n ?? 0) >= actorBudgetLimit ||
-				(attempts?.n ?? 0) >= actorAttemptLimit;
-			const ai: AiOutcome = quotaExceeded
-				? { status: "ai_quota_exceeded" }
-				: await callDecisionSupport(
-						deps.ai,
-						{
-							userId: ctx.userId,
-							copropertyId: ctx.copropertyId,
-							managementCompanyId: ctx.managementCompanyId,
-						},
-						{
-							purpose: "fraud_risk_assessment",
-							subjectId: body.subject_id,
-							features: featuresFor(facts, rules),
-							timeoutMs: deps.aiTimeoutMs,
-						},
-					);
-
-			const decision = decide(rules, ai);
-
-			const [assessment] = await tx
-				.insert(fraudAssessment)
-				.values({
-					copropertyId: ctx.copropertyId,
-					countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
-					actType: body.act_type,
-					subjectType: body.subject_type,
-					subjectId: body.subject_id,
-					payeeId: body.payee_id ?? null,
-					amountMinor: body.amount_minor ?? null,
-					actorUserId: ctx.userId,
-					ruleOutcome: rules.outcome,
-					rules: rules.rules,
-					aiStatus: ai.status,
-					aiOutcome: ai.status === "ok" ? ai.output : null,
-					aiReason: ai.status === "ai_unavailable" ? ai.reason : null,
-					finalDecision: decision.finalDecision,
-					idempotencyKey,
-					requestHash,
-					createdAt: now,
-				})
-				.returning();
-			if (!assessment)
-				throw new Error("fraud_assessment insert returned no row");
-			await audit(tx, ctx, now, {
-				type: "assessment.recorded",
-				assessmentId: assessment.id,
-				payload: {
-					act_type: body.act_type,
-					rule_outcome: rules.outcome,
-					rule_codes: rules.holdCodes,
-					ai_status: ai.status,
-					final_decision: decision.finalDecision,
-				},
-			});
-
-			if (decision.finalDecision === "allow") {
-				return {
-					assessment,
-					hold: null,
-					rules: rules.rules,
-					ai,
-					replayed: false,
-				};
+					)
+					.orderBy(desc(fraudAssessmentClaim.attempt))
+					.limit(1);
+				if (
+					!latest ||
+					latest.attempt !== reservation.claim.attempt ||
+					latest.leaseUntil.getTime() <= deps.now().getTime()
+				)
+					throw new FraudAssessmentLeaseLostError();
 			}
 
-			const [hold] = await tx
-				.insert(fraudHold)
-				.values({
-					copropertyId: ctx.copropertyId,
-					countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
-					assessmentId: assessment.id,
-					status: "open",
-					createdAt: now,
-				})
-				.returning();
-			if (!hold) throw new Error("fraud_hold insert returned no row");
-			await audit(tx, ctx, now, {
-				type: "hold.applied",
-				assessmentId: assessment.id,
-				holdId: hold.id,
-				payload: { hold_reasons: decision.holdReasons },
-			});
+		const decision = decide(rules, ai);
 
-			// RN-12 / US-6: the hold opens a fraud alert event so consumers (M36 council vote, notifications)
-			// learn about it through the outbox, same transaction as the hold row.
-			const alertStreamId = `fraud:alert:${hold.id}`;
-			await appendEvents(tx, {
+		const [assessment] = await tx
+			.insert(fraudAssessment)
+			.values({
 				copropertyId: ctx.copropertyId,
 				countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
-				streamId: alertStreamId,
-				expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, alertStreamId),
-				events: [
-					{
-						type: "fraud.alert.opened.v1",
-						payload: {
-							assessment_id: assessment.id,
-							hold_id: hold.id,
-							act_type: body.act_type,
-							subject_type: body.subject_type,
-							subject_id: body.subject_id,
-							hold_reasons: decision.holdReasons,
-						},
-						actorUserId: ctx.userId,
-					},
-				],
-			});
+				actType: body.act_type,
+				subjectType: body.subject_type,
+				subjectId: body.subject_id,
+				payeeId: body.payee_id ?? null,
+				amountMinor: body.amount_minor ?? null,
+				actorUserId: ctx.userId,
+				ruleOutcome: rules.outcome,
+				rules: rules.rules,
+				aiStatus: ai.status,
+				aiOutcome: ai.status === "ok" ? ai.output : null,
+				aiReason: ai.status === "ai_unavailable" ? ai.reason : null,
+				finalDecision: decision.finalDecision,
+				idempotencyKey,
+				requestHash,
+				createdAt: now,
+			})
+			.returning();
+		if (!assessment)
+			throw new Error("fraud_assessment insert returned no row");
+		await audit(tx, ctx, now, {
+			type: "assessment.recorded",
+			assessmentId: assessment.id,
+			payload: {
+				act_type: body.act_type,
+				rule_outcome: rules.outcome,
+				rule_codes: rules.holdCodes,
+				ai_status: ai.status,
+				final_decision: decision.finalDecision,
+			},
+		});
 
-			// The vote is opened inside a savepoint: a failing council adapter cannot abort the assessment; the hold stays open.
-			let councilApprovalId: string | null = null;
-			try {
-				const opened = await tx.transaction(async (sub) => {
-					const vote = await deps.council.openVote(sub, {
-						copropertyId: ctx.copropertyId,
-						managementCompanyId: ctx.managementCompanyId,
-						actorUserId: ctx.userId,
-						subjectType: "fraud_hold",
-						subjectId: hold.id,
-						policy: "BOARD_MAJORITY",
-						moduleRef: "M53",
-						amountMinor: body.amount_minor ?? null,
-					});
-					if (vote) {
-						await sub
-							.update(fraudHold)
-							.set({ councilApprovalId: vote.approvalId })
-							.where(eq(fraudHold.id, hold.id));
-					}
-					return vote;
-				});
-				councilApprovalId = opened?.approvalId ?? null;
-			} catch {
-				councilApprovalId = null;
-			}
-			await audit(tx, ctx, now, {
-				type: councilApprovalId ? "council.requested" : "council.unavailable",
-				assessmentId: assessment.id,
-				holdId: hold.id,
-				payload: councilApprovalId
-					? { approval_id: councilApprovalId }
-					: { reason: "no_council_vote_opened" },
-			});
-			const stored = councilApprovalId ? { ...hold, councilApprovalId } : hold;
+		if (decision.finalDecision === "allow") {
 			return {
 				assessment,
-				hold: stored,
+				hold: null,
 				rules: rules.rules,
 				ai,
 				replayed: false,
 			};
+		}
+
+		const [hold] = await tx
+			.insert(fraudHold)
+			.values({
+				copropertyId: ctx.copropertyId,
+				countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+				assessmentId: assessment.id,
+				status: "open",
+				createdAt: now,
+			})
+			.returning();
+		if (!hold) throw new Error("fraud_hold insert returned no row");
+		await audit(tx, ctx, now, {
+			type: "hold.applied",
+			assessmentId: assessment.id,
+			holdId: hold.id,
+			payload: { hold_reasons: decision.holdReasons },
+		});
+
+		// RN-12 / US-6: the hold opens a fraud alert event so consumers (M36 council vote, notifications)
+		// learn about it through the outbox, same transaction as the hold row.
+		const alertStreamId = `fraud:alert:${hold.id}`;
+		await appendEvents(tx, {
+			copropertyId: ctx.copropertyId,
+			countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+			streamId: alertStreamId,
+			expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, alertStreamId),
+			events: [
+				{
+					type: "fraud.alert.opened.v1",
+					payload: {
+						assessment_id: assessment.id,
+						hold_id: hold.id,
+						act_type: body.act_type,
+						subject_type: body.subject_type,
+						subject_id: body.subject_id,
+						hold_reasons: decision.holdReasons,
+					},
+					actorUserId: ctx.userId,
+				},
+			],
+		});
+
+		// The vote is opened inside a savepoint: a failing council adapter cannot abort the assessment; the hold stays open.
+		let councilApprovalId: string | null = null;
+		try {
+			const opened = await tx.transaction(async (sub) => {
+				const vote = await deps.council.openVote(sub, {
+					copropertyId: ctx.copropertyId,
+					managementCompanyId: ctx.managementCompanyId,
+					actorUserId: ctx.userId,
+					subjectType: "fraud_hold",
+					subjectId: hold.id,
+					policy: "BOARD_MAJORITY",
+					moduleRef: "M53",
+					amountMinor: body.amount_minor ?? null,
+				});
+				if (vote) {
+					await sub
+						.update(fraudHold)
+						.set({ councilApprovalId: vote.approvalId })
+						.where(eq(fraudHold.id, hold.id));
+				}
+				return vote;
+			});
+			councilApprovalId = opened?.approvalId ?? null;
+		} catch {
+			councilApprovalId = null;
+		}
+		await audit(tx, ctx, now, {
+			type: councilApprovalId ? "council.requested" : "council.unavailable",
+			assessmentId: assessment.id,
+			holdId: hold.id,
+			payload: councilApprovalId
+				? { approval_id: councilApprovalId }
+				: { reason: "no_council_vote_opened" },
+		});
+		const stored = councilApprovalId ? { ...hold, councilApprovalId } : hold;
+		return {
+			assessment,
+			hold: stored,
+			rules: rules.rules,
+			ai,
+			replayed: false,
+		};
 		});
 	} catch (err) {
 		if (isUniqueViolation(err)) {

@@ -22,6 +22,8 @@ import {
 	FraudCouncilNotApprovedError,
 	FraudDualApprovalError,
 	FraudHoldNotOpenError,
+	FraudAssessmentInProgressError,
+	FraudAssessmentLeaseLostError,
 	FraudIdempotencyConflictError,
 	FraudNotFoundError,
 	type AssessmentRow,
@@ -147,6 +149,12 @@ function mapError(err: unknown): Response {
 	if (err instanceof FraudCouncilNotApprovedError)
 		return errorResponse("councilApprovalNotApproved");
 	if (err instanceof FraudIdempotencyConflictError)
+		return errorResponse("idempotencyConflict");
+	// An evaluation for the same key is in flight, or its lease ran out before write-back. Same 409 as a key conflict: retry later.
+	if (
+		err instanceof FraudAssessmentInProgressError ||
+		err instanceof FraudAssessmentLeaseLostError
+	)
 		return errorResponse("idempotencyConflict");
 	throw err;
 }
