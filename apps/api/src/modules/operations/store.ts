@@ -933,8 +933,8 @@ export async function listReservations(ctx: TenantContext, options: ListReservat
 }
 
 /**
- * Checks the area, capacity and overlap, then inserts. The row lock (coproperties row of the tenant, then the unit row)
- * means two concurrent requests for the same area cannot both pass the overlap check.
+ * Checks the area, capacity and overlap, then inserts. The row lock on the tenant's coproperties row means two concurrent
+ * requests for the same area (or the same unit) cannot both pass the overlap check or the active count.
  */
 export function createReservation(
   ctx: TenantContext,
@@ -984,7 +984,7 @@ export function createReservation(
     if (!blackout.ok) return { ok: false, code: "blackout" };
 
     // Serializes the overlap check and the insert. common_area is not updatable by gestiaph_app, so the lock is on the
-    // tenant's coproperties row (per tenant, not per area); it is taken before the unit lock below, always in this order.
+    // tenant's coproperties row (per tenant, not per area).
     await lockCopropertyRow(tx, ctx.copropertyId);
     const [conflict] = await tx
       .select({ id: reservation.id })
@@ -1001,8 +1001,8 @@ export function createReservation(
       .limit(1);
     if (conflict) return { ok: false, code: "overlap" };
 
-    // D-2: the unit lock serialises concurrent requests of one unit across areas, before the count.
-    await lockRow(tx, units, units.id, input.unit_id, "unit", "no key update", eq(units.copropertyId, ctx.copropertyId));
+    // D-2: the per-unit active count below is serialized by the same coproperties row lock taken above (every createReservation
+    // of the tenant holds it), so two requests of one unit across areas cannot both pass the count.
     const [{ active = 0 } = {}] = await tx
       .select({ active: sql<number>`count(*)::int` })
       .from(reservation)

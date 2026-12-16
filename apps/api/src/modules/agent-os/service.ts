@@ -90,7 +90,7 @@ const mandateStream = (mandateId: string) => `ai_mandate:${mandateId}`;
 
 /** Advisory lock keys (hashtextextended). The global key is shared by every tenant. */
 /**
- * The global kill switch stays an advisory lock on purpose (#286, decision of the product owner). It is not owned by any
+ * The global kill switch stays an advisory lock on purpose (#286 moves the per-tenant locks to row locks and leaves this one out). It is not owned by any
  * tenant: every guard of every tenant must wait for a platform-operator engagement, so there is no tenant row it could be
  * anchored on, and a row lock would need a shared row that gestiaph_app can lock (a new table or grant, i.e. a migration).
  * Behaviour is unchanged. Known residual risk: the key is visible in pg_locks and any gestiaph_app session can take it
