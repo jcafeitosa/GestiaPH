@@ -184,6 +184,26 @@ describe("M34-1 key handling and checkpoints (no database)", () => {
       }
       expect(loadAuditChainKey({ NODE_ENV: "development", AUDIT_CHAIN_HMAC_KEY: b64 }).bytes.length).toBe(32);
     });
+
+    test("#1002: APP_ENV=development does not open the env key when NODE_ENV=production (either order)", () => {
+      for (const env of [
+        { APP_ENV: "development", NODE_ENV: "production" },
+        { APP_ENV: "production", NODE_ENV: "development" },
+      ]) {
+        let message = "";
+        try {
+          loadAuditChainKey({ ...env, AUDIT_CHAIN_HMAC_KEY: b64 });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message).toMatch(/audit_chain_key_env_forbidden/);
+        expect(message).not.toContain(b64);
+      }
+    });
+
+    test("#1002: APP_ENV=development with NODE_ENV=production and no key file fails closed as production", () => {
+      expect(() => loadAuditChainKey({ APP_ENV: "development", NODE_ENV: "production" })).toThrow(/audit_chain_key_missing/);
+    });
   });
 
   test("signed checkpoints verify with the key and fail with another key or a changed head", () => {
