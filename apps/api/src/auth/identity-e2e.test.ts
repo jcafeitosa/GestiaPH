@@ -118,7 +118,7 @@ describe.skipIf(!enabled)("identity end-to-end over HTTP (gestiaph_auth pool)", 
   });
 
   test("repeated bad sign-ins hit the rate limit with 429", async () => {
-    const headers = { "x-forwarded-for": "10.77.7.7" };
+    const headers = { "x-real-ip": "10.77.7.7" };
     let limited = false;
     for (let i = 0; i < 40 && !limited; i++) {
       const res = await post("/sign-in/email", { email, password: "incorrecta-000" }, headers);
