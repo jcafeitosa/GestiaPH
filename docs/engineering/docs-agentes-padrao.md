@@ -34,8 +34,8 @@ verified_against: "docs/specs/modulos/M8-cartera.md (15 seções); gestiaph-pers
 
 | `type` | Arquivo | Template | Seções |
 |---|---|---|---|
-| `module-spec` | `docs/specs/modulos/M<n>-<slug>.md` | `template-modulo.md` | 15 fixas (§5) |
-| `pbr` | `docs/specs/modulos/M<n>-<slug>.pbr.md` | `template-pbr.md` | 8 fixas (§6) |
+| `module-spec` | `docs/specs/modulos/M<n>-<slug>.md` | `docs/templates/modulo-spec.md` | 15 fixas (§5) |
+| `pbr` | `docs/specs/modulos/M<n>-<slug>.pbr.md` | `docs/templates/pbr.md` | 8 fixas (§6) |
 | `standard` | `docs/engineering/<slug>.md` | este arquivo | §0–§12 adaptadas, tabelas obrigatórias |
 | `adr` | `docs/architecture/adr/ADR-<nnn>-<slug>.md` | §7 | 6 fixas |
 | `runbook` | `docs/ops/<slug>.md` | §7 | 6 fixas |
@@ -227,7 +227,7 @@ Cobertura mínima obrigatória por módulo com dado de tenant: 1 critério cross
 
 ## 6. PBR — Persona Brainstorm Record
 
-Arquivo irmão da spec, citado no frontmatter (`pbr:`) e em todo PR do módulo. Template: `template-pbr.md`.
+Arquivo irmão da spec, citado no frontmatter (`pbr:`) e em todo PR do módulo. Template: `docs/templates/pbr.md`.
 
 ### 6.1 Seções fixas (8)
 
@@ -335,7 +335,7 @@ Decisão só de Julio: 1 linha, pick único + recomendação, efeito por opção
 
 | id | modal | actor | trigger | behavior | effect | error | source | verify | state |
 |---|---|---|---|---|---|---|---|---|---|
-| DOC-R001 | DEVE | autor de spec | criar/editar spec de módulo | usar `template-modulo.md` sem alterar headings | 15 seções na ordem §5 | LINT-DOC-02 | decisão Julio 2026-12-16 | `bun scripts/docs-check.mjs` (após LINT-DOC-02) | pending |
+| DOC-R001 | DEVE | autor de spec | criar/editar spec de módulo | usar `docs/templates/modulo-spec.md` sem alterar headings | 15 seções na ordem §5 | LINT-DOC-02 | decisão Julio 2026-12-16 | `bun scripts/docs-check.mjs` (após LINT-DOC-02) | pending |
 | DOC-R002 | DEVE | autor de spec | módulo novo ou feature nova | anexar PBR antes de `ready` | gate nível 1 §6.2 | LINT-DOC-09 | método personas §11 | `bun scripts/docs-check.mjs` (após LINT-DOC-09) | pending |
 | DOC-R003 | NÃO DEVE | qualquer agente | escrever regra | usar prosa narrativa/motivação/ambiguidade (§4.2) | regra só em linha de tabela com ID | LINT-DOC-06/07 | decisão Julio 2026-12-16 | `bun scripts/docs-check.mjs` (após LINT-DOC-06) | pending |
 | DOC-R004 | DEVE | builder | implementar requisito | nomear teste com ID do requisito | grep encontra spec+código+teste | revisão de PR | DOC-ID-05 | `grep -rn "M8-R014" docs apps` (exemplo de forma) | pending |
@@ -346,8 +346,8 @@ Decisão só de Julio: 1 linha, pick único + recomendação, efeito por opção
 
 ```text
 Padrão DOC-STD-001        ████████████████████ 1/1 (100%) — este arquivo
-Template de módulo        ████████████████████ 1/1 (100%) — template-modulo.md
-Template PBR              ████████████████████ 1/1 (100%) — template-pbr.md
+Template de módulo        ████████████████████ 1/1 (100%) — docs/templates/modulo-spec.md
+Template PBR              ████████████████████ 1/1 (100%) — docs/templates/pbr.md
 Lint LINT-DOC-01..12      ░░░░░░░░░░░░░░░░░░░░ 0/12 (0%) — requisito DOC-R005, não implementado
 Specs migradas ao padrão  ░░░░░░░░░░░░░░░░░░░░ 0/78 (0%) — migração oportunista por PR (DOC-R006)
 PBR formais               ░░░░░░░░░░░░░░░░░░░░ 0/78 (0%) — regularização por risco
