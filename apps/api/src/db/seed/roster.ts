@@ -1,7 +1,6 @@
 // Pure demo roster: stable tenant ids, demo logins and the tenant the module fixtures write to. No side effects, so a
 // test can import it without the seed guards (context.ts) or the database. Values only; the seed reads them.
 import { COPROPERTY_ROLE_IDS, MANAGEMENT_COMPANY_ROLE_IDS } from "../../auth/roles.ts";
-import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 
 /** Administradora A (tenant A: copropiedades A and B). */
 export const MC_A = "11111111-1111-4111-8111-111111111111";
@@ -24,6 +23,12 @@ export type DemoUserKey =
 	| "adminC"
 	| "copropietarioC"
 	| "copropietarioSuspendido"
+	| "directorA"
+	| "presidenteA"
+	| "consejeroA"
+	| "tesoreroA"
+	| "secretarioA"
+	| "revisorFiscalA"
 	| "owner";
 
 /** Membership a demo user holds: the role list and the coproperty and administradora it belongs to. */
@@ -96,10 +101,22 @@ export const DEMO_MEMBERSHIPS: DemoMembership[] = [
 		managementCompanyId: MC_A,
 		roles: ["copropietario"],
 	},
+	// Consejo, director de administradora y revisor fiscal: un login por papel en la copropiedad A.
+	{ key: "directorA", copropertyId: CO_A, managementCompanyId: MC_A, roles: ["director"] },
+	{ key: "presidenteA", copropertyId: CO_A, managementCompanyId: MC_A, roles: ["presidente_consejo"] },
+	{ key: "consejeroA", copropertyId: CO_A, managementCompanyId: MC_A, roles: ["consejero"] },
+	{ key: "tesoreroA", copropertyId: CO_A, managementCompanyId: MC_A, roles: ["tesorero_consejo"] },
+	{ key: "secretarioA", copropertyId: CO_A, managementCompanyId: MC_A, roles: ["secretario_consejo"] },
+	{ key: "revisorFiscalA", copropertyId: CO_A, managementCompanyId: MC_A, roles: ["revisor_fiscal"] },
 ];
 
-/** Tenant that the module fixtures (pqrs, parcel, operations, governance, signatures) write to. Must be a tenant with demo logins. */
-export const FIXTURE_COPROPERTY_ID: string = DEV_COPROPERTY_A;
+/** Tenant that the module fixtures (pqrs, parcel, operations, governance, signatures) write to: the tenant of the demo logins (FDE-11/12 handoff). */
+export const FIXTURE_COPROPERTY_ID: string = CO_A;
 
-/** The 13 administradora and copropiedad roles of the RBAC catalog. Each one needs a demo login (docs/demo/seed-y-usuarios.md). */
-export const DEMO_ROLES: readonly string[] = [...MANAGEMENT_COMPANY_ROLE_IDS, ...COPROPERTY_ROLE_IDS];
+/**
+ * Roles a demo membership can hold: the RBAC catalog's administradora and copropiedad roles, except supervisor_seguridad.
+ * memberships_roles_check (migration 0008) does not accept supervisor_seguridad yet, so it has no demo login (gap, docs/demo/seed-y-usuarios.md).
+ */
+export const DEMO_ROLES: readonly string[] = [...MANAGEMENT_COMPANY_ROLE_IDS, ...COPROPERTY_ROLE_IDS].filter(
+	(role) => role !== "supervisor_seguridad",
+);

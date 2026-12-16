@@ -1,5 +1,6 @@
 // Demo coverage against a seeded database. Runs only when DEMO_SEED_DATABASE_URL points at a database that already ran the
-// seed (the owner role, as in CI). Without it the suite is skipped; it never reads or writes DATABASE_URL.
+// seed. Use a role with BYPASSRLS (the bootstrap superuser), because memberships is FORCE RLS and the owner role sees no rows
+// without a tenant scope. The suite only reads. Without the variable it is skipped and DATABASE_URL is never used.
 import { describe, expect, test } from "bun:test";
 import { SQL } from "bun";
 import { DEMO_ROLES, FIXTURE_COPROPERTY_ID } from "./roster.ts";

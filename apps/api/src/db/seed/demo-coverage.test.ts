@@ -1,10 +1,13 @@
 // Demo coverage, pure checks (no database): every role of the demo guion has a login, and the fixture tenant is one of the logins' tenants.
 import { describe, expect, test } from "bun:test";
+import { COPROPERTY_ROLE_IDS, MANAGEMENT_COMPANY_ROLE_IDS } from "../../auth/roles.ts";
 import { DEMO_MEMBERSHIPS, DEMO_ROLES, FIXTURE_COPROPERTY_ID } from "./roster.ts";
 
 describe("demo roster covers the guion roles", () => {
-	test("the RBAC catalog has the 13 administradora and copropiedad roles", () => {
-		expect(DEMO_ROLES).toHaveLength(13);
+	test("the demo roles are the 12 membership roles; supervisor_seguridad is the only catalog role left out (schema gap)", () => {
+		expect(DEMO_ROLES).toHaveLength(12);
+		const catalog = [...MANAGEMENT_COMPANY_ROLE_IDS, ...COPROPERTY_ROLE_IDS];
+		expect(catalog.filter((role) => !DEMO_ROLES.includes(role))).toEqual(["supervisor_seguridad"]);
 	});
 
 	test("every role has at least one demo login", () => {

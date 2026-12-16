@@ -9,7 +9,6 @@ import type { DemoUserKey } from "../roster.ts";
 import { PLATFORM_OWNER_NAME } from "../platform-owner-config.ts";
 
 export type { DemoMembership, DemoUserKey } from "../roster.ts";
-export { DEMO_MEMBERSHIPS } from "../roster.ts";
 
 export type DemoUsers = Record<DemoUserKey, string>;
 
@@ -34,6 +33,12 @@ const EMAILS: Record<
 		email: "dev-vinculo-suspendido@gestiaph.local",
 		name: "Dev Vínculo Suspendido",
 	},
+	directorA: { email: "dev-director@gestiaph.local", name: "Dev Director" },
+	presidenteA: { email: "dev-presidente@gestiaph.local", name: "Dev Presidente" },
+	consejeroA: { email: "dev-consejero@gestiaph.local", name: "Dev Consejero" },
+	tesoreroA: { email: "dev-tesorero@gestiaph.local", name: "Dev Tesorero" },
+	secretarioA: { email: "dev-secretario@gestiaph.local", name: "Dev Secretario" },
+	revisorFiscalA: { email: "dev-revisor-fiscal@gestiaph.local", name: "Dev Revisor Fiscal" },
 };
 
 async function ensureUser(
