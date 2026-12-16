@@ -10,7 +10,7 @@ prioridade: P2
 
 > **Estado auditado (2026-12-12):** `parcial` · 45% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). LiveKit token/walkie/gravação/webhook + página intercom (via M65); sem push de chamada (M74) nem app nativa. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-Status de evidência: `spec-only`. Não existe no repo nenhuma rota, tabela, contrato, evento, cliente WebRTC, discador ou integração de voz para citofonía. A única peça próxima é a listagem de visitantes de M3, que é `fixture` (ver seção 9).
+Status de evidência: `parcial` (índice único, `docs/modulos/README.md`). Existe no repo a feature de intercom (`apps/web/src/features/intercom/routes.ts`) e rotas LiveKit (`apps/api/src/app.ts:1272`, `apps/api/src/livekit/`). Não achei tabela de chamada em `apps/api/src/db/schema.ts`; contrato e evento de citofonía não verificados nesta revisão. A peça próxima é a listagem de visitantes de M3, que é `fixture` (ver seção 9).
 Status de preparação: `bloqueado`. Dono: CEO (D-1, D-2, D-3, D-7 a D-9, D-12, D-13, D-14 a D-20); asesor (D-4, D-6); gates da seção 2.
 Épica: E6 ext. Prioridade P2 segundo `docs/programa/catalogo-modulos.md` (linha M15; fonte, não limite). Conflito de ID com patrimônio: ver D-1.
 Jurisdição: `CO`. Expansão para outros países segue o pacote de país (`jurisdiction_rule`, D-14). Regras de país são dado por `country_code` e tabela `jurisdiction_rule`, não constante de código.
@@ -223,10 +223,10 @@ Outros requisitos:
 - Schema: `apps/api/src/db/schema.ts` (`managementCompanies`, `coproperties`, `memberships`); sem tabela de chamada.
 - Migrations: `apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`; nenhuma de voz.
 - Push: `apps/api/src/integrations/agents/agent-card.ts:33` declara `push_notifications: false`. Não há FCM nem APNs no código.
-- Busca por `citofon|voip|intercom|webrtc|fcm|apns` em `apps/` e `packages/contracts/src`: sem resultado de funcionalidade.
+- Busca por `citofon|voip|intercom|webrtc|fcm|apns` em `apps/` e `packages/contracts/src`: encontra a página intercom (`apps/web/src/features/intercom/routes.ts`) e as rotas LiveKit (`apps/api/src/app.ts`, `apps/api/src/livekit/`); não encontra tabela de chamada em `apps/api/src/db/schema.ts` nem FCM/APNs.
 - Documentação de tela (`wireframes-texto-j17-j18-citofonia-documentos.md`, J17): texto, não implementação.
 
-Estado: `spec-only`.
+Estado: `parcial` (índice único, `docs/modulos/README.md`).
 
 ## 10. Testes
 

@@ -11,7 +11,7 @@ prioridade: P2
 > **Estado auditado (2026-12-12):** `dominio` · 25% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio contábil + providers DIAN (manual/fila); sem tabela/rota/tela `/contador`, sem PT assinado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > **Módulo:** M13 · **Épica:** E4 · **Gate:** G-FISC · **Superfícies:** Web `/contador`, `/admin/fiscal`, `/director/fiscal` · **Jurisdição:** pacote `CO`, núcleo neutro.
-> **Evidência:** `spec-only` (sem tabela de diário, fatura ou PUC no repo; ver §9).
+> **Evidência:** `dominio` (núcleo puro em `apps/api/src/modules/fiscal/domain/journal.ts` e `apps/api/src/modules/fiscal/providers/`; sem tabela de diário, fatura ou PUC no repo; ver §9).
 > **Preparação:** `bloqueado` (G-FISC; D-1 modelo de país; D-2 nome do adaptador; D-5 estado do ADR-003).
 > **Caso central de adaptador:** M13 é onde o núcleo chama `FiscalDocumentProvider` e onde o plano de contas e as regras fiscais entram como pacote de país. Base: [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 e §5.
 
@@ -406,9 +406,9 @@ Atualização 2026-12-14 (#531/#534): a fila é persistida em `fiscal_queue_item
 
 Atualização 2026-12-14 (#297): o emissor plataforma agora tem um adaptador de FE para a fatura SaaS (`apps/api/src/modules/platform/billing-fiscal.ts`, usa o mesmo port e exige `issuerScope: "platform"`), e o split da receita própria (SaaS, marketplace, ads) é planejado em `apps/api/src/modules/pagos/domain/platform-split.ts`, só em sandbox. A conta Wompi própria da GestiaPH, o NIT, a resolução DIAN e as retenções seguem externos e pendentes (ver `docs/engineering/integracion-wompi.md`).
 
-**Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
+**Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `ElectronicInvoiceProvider`; integração DIAN automática (só o provider manual, `apps/api/src/modules/fiscal/providers/manual-dian.ts`); RADIAN; exógena; pacote de país. **Existe:** o port `FiscalDocumentProvider` (`apps/api/src/modules/fiscal/providers/provider.ts:152`) e a numeração em `fiscal_emission_number` (migration `0113_fiscal_numbering.sql`).
 
-Estado de evidência: `spec-only` para o M13 inteiro. `month-close` é fixture, não contabilidade.
+Estado de evidência: `dominio` para o M13 inteiro: núcleo puro em `apps/api/src/modules/fiscal/` (`domain/journal.ts`, `providers/`), sem tabela contábil no repo. `month-close` é fixture, não contabilidade.
 
 ---
 
