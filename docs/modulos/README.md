@@ -22,7 +22,7 @@ M46–M58  ██░░░░░░░░░░░░░░░░░░ 12%   (D
 M59–M75  ████████░░░░░░░░░░░░ 40%   (ARQ)
 ```
 
-- **74 módulos canônicos** (M1–M75, **sem M41** — lacuna deliberada, não reusar). Lista canônica: [catálogo master](../archive/2026-12/programa/catalogo-modulos.md), decisão de contagem de 2026-12-16. Contagens, barras e régua somam só esses 74.
+- **74 módulos canônicos** (M1–M75, **sem M41** — lacuna deliberada, não reusar). Lista canônica: [catálogo master](../archive/2026-12/programa/catalogo-modulos.md), contagem proposta pelo PM em 2026-12-16. Contagens, barras e régua somam só esses 74.
   M76 SG-SST, M77 cumplimiento registral, M78 gestão ambiental e M79 ocupação/vínculos têm spec própria, mas ficam fora dos 74 até entrarem no catálogo (seção própria abaixo). M80 não é módulo: é o próximo ID livre (a cobrança integral é o M8 promovido, absorvendo M54/M58, sem ID novo).
 - **0 completos.** Régua da auditoria: **39 parciais com código próprio na main ·
   10 só domínio/fundação (sem tabela/rota própria) · 25 planejados** (spec/proposta,
