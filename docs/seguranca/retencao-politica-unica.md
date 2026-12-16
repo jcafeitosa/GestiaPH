@@ -37,6 +37,11 @@ O código que decide é `apps/api/src/compliance/retention.ts` (puro) e o que ex
 `retention-store.ts`. A linha é escrita só pela conexão owner (migração/seed/operação após o
 parecer); `gestiaph_app` só lê.
 
+## Biometria (posição única, #392)
+
+- **Visitante e reconhecimento facial: fora do sistema.** Nenhum template biométrico de visitante ou de residente é coletado, armazenado ou processado pela GestiaPH (M16 D-18, aceita por delegação 2026-12-10; M21 RN-12 desligada por padrão até G-DPA-BIO).
+- **Staff (huella de marcação): divergência aberta.** M39 RN-6 prevê plantilla preferencialmente no dispositivo do empregador/OEM, com a GestiaPH recebendo só o evento de marcação, e huella só após o gate 4 (M39 D-12); isso tensiona o «fora do sistema» da D-18. Até decisão `[PENDENTE-CSO]` + `[PENDENTE-ASESOR]` (base legal sob política do empregador, retenção de plantilla Q-1/D-4), nenhuma plantilla entra em banco/API da GestiaPH e o intake real segue bloqueado pelo gate abaixo.
+
 ## Gate de dados pessoais reais (#421)
 
 Enquanto o parecer não chega, o registro de visitante (`POST /v1/porteria/visits`) e a criação de

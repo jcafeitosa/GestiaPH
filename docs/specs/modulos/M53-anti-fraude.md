@@ -372,7 +372,7 @@ Entrega por outbox (`FOR UPDATE SKIP LOCKED`, lote ≤ 100, `Nats-Msg-Id = event
 | `fraud.aggregate.published.v1` | job de agregação (§5A.3) | leitura global | `event_id`, `typology_code`, `country_code`, `period` | outbox |
 | `fraud.knowledge.proposed.v1` | M53 | revisão CPO/Legal/CTO | `event_id`, `proposal_id`, `kind` | outbox |
 
-Consumidores de M53: `payment.intent.approved` (M9, D-9); `vendor.bank_changed` (M24); `staff.agent_suspended.v1` (M52, RN-19 de M52 aciona kill switch); `policy.*` (M26); `accountability.period.published` (M32); `fund.movement.recorded` (M45).
+Consumidores de M53: `payment.settled` (M9, D-9 `[DECIDIDO-CEO 2026-12-10, revogável]`; sustituye al nombre anterior `payment.intent.approved`); `vendor.bank_changed` (M24); `staff.agent_suspended.v1` (M52, RN-19 de M52 aciona kill switch); `policy.*` (M26); `accountability.period.published` (M32); `fund.movement.recorded` (M45).
 
 ## 8. Requisitos não funcionais
 

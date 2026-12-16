@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { loadVapidConfig, WebPushProvider } from "./web-push-provider.ts";
+import { PushContentNotMinimalError } from "./push-content.ts";
 
 const sub = { endpoint: "https://push.example.test/abc", p256dh: "B".repeat(87), auth: "a".repeat(22) };
 const config = { publicKey: "pub", privateKey: "priv", subject: "mailto:ops@example.test" };
@@ -71,5 +72,14 @@ describe("WebPushProvider", () => {
       throw Object.assign(new Error("boom"), { statusCode: 500 });
     });
     expect(await new WebPushProvider(config, fn).send(sub, { title: "t", body: "b" })).toEqual({ delivered: false, gone: false });
+  });
+
+  test("conteúdo não mínimo não é transportado: o sender não é chamado (RF-178 / #450)", async () => {
+    const { fn, calls } = sender(async () => ({}));
+    const provider = new WebPushProvider(config, fn);
+    await expect(
+      provider.send(sub, { title: "Pago del apto 101", body: "$ 150.000 pendente" }),
+    ).rejects.toThrow(PushContentNotMinimalError);
+    expect(calls).toHaveLength(0);
   });
 });
