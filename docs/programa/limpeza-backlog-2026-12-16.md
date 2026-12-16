@@ -41,3 +41,6 @@ Nenhuma fechada sem evidência de correção na main (#943, #633, #581, #286 seg
 ## Pendências
 - #1000 fecha como duplicado de #1035 assim que #1035 mergear.
 - Validação da main no compose local (Mac): em andamento, resultado no relatório final.
+
+## Salvamento do trabalho da pasta do Mac
+- #1038 (draft): salva o estado não commitado de ci-self-hosted-v2 em wip/ci-self-hosted-v2-salvo-2026-12-16 (commit e5cae77, 67 arquivos). Ficou em conflito com a main; decidido não resolver agora. Pendência do dono da ci-self-hosted-v2: reaproveitar ou descartar. worktrees/ ficou de fora (checkout aninhado).
