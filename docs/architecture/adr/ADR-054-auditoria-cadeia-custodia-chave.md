@@ -27,7 +27,7 @@ Bloqueia produção. Não bloqueia desenvolvimento local.
 
 Cada entrada de chain guarda `key_id` (identificador da versão da chave que assinou) ao lado de `last_seq` / `last_hash`, e cada checkpoint publicado carrega o `key_id` da chave usada. A verificação de um checkpoint antigo usa a chave indicada pelo seu `key_id`; a chave corrente continua a ser usada para novas assinaturas. A rotação introduz uma nova `key_id`, mantém a antiga para leitura/verificação de checkpoints antigos e trata a troca como mudança de esquema (expand/contract: escrita com a nova, leitura com as duas até não restar dado assinado com a antiga).
 
-Não há ainda coluna de `key_id` no esquema nem no tipo `AuditCheckpoint`/`verifyCheckpointAgainstTrail` — a inclusão da coluna e da verificação por `key_id` fica para a migração que implementa a rotação, fora do escopo desta ADR.
+Estado: a coluna `key_id` existe (migração 0151) e a verificação aceita um keyring escolhido por `key_id` (`verifyAuditChain`, `verifyCheckpointAgainstTrail`, teste `audit-key-rotation.test.ts`). Carregar as chaves anteriores em produção (configuração de ambiente) ainda não existe; é passo do procedimento de rotação, a decidir pelo CISO.
 
 ### 2. A chave é montada de um ficheiro, nunca de variável de ambiente
 
@@ -55,7 +55,7 @@ O caminho e o valor vão sempre entre aspas duplas, de forma que espaços ou car
 ## Consequências
 
 - Boa: o segredo não aparece em variáveis de ambiente do contêiner, nem em listas de processos; rotação mantém checkpoints antigos verificáveis; perda tem procedimento documentado.
-- Custo: não há ainda código de leitura de ficheiro nem coluna de `key_id`; a implementação das duas condições fica para a migração e o módulo de rotação, fora desta ADR.
+- Custo: a carga das chaves anteriores em produção ainda não tem configuração de ambiente; a rotação em si depende do procedimento do CISO.
 - Reversível: nada aqui toca dados existentes; o `.env` local continua valendo para desenvolvimento.
 
 ## Rastreabilidade

@@ -83,16 +83,17 @@ describe("#633 condição 1: rotação com key_id", () => {
   });
 
   test("trocar o key_id de uma linha para outra chave é detectado", () => {
-    const rows = chain(OLD, 2);
-    rows[0] = { ...rows[0], key_id: NEW.keyId };
+    const rows = chain(OLD, 2).map((row, i) => (i === 0 ? { ...row, key_id: NEW.keyId } : row));
     expect(verifyAuditChain(rows, [NEW, OLD])).toContain(1);
   });
 
   test("checkpoint assinado com a chave antiga verifica com o keyring e falha sem ela", () => {
     const rows = chain(OLD, 3);
+    const last = rows.at(-1);
+    if (!last) throw new Error("chain vazia");
     const cp = signCheckpoint(
       OLD,
-      { coproperty_id: COP, last_seq: 3, last_hash: rows[2].row_hash },
+      { coproperty_id: COP, last_seq: 3, last_hash: last.row_hash },
       new Date("2026-12-16T12:00:00Z"),
     );
     expect(verifyCheckpointAgainstTrail([NEW, OLD], cp, rows)).toBe(true);
