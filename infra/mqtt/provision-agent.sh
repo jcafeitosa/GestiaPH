@@ -103,8 +103,11 @@ chmod 600 "$tmp_pw"
 trap 'rm -f "$tmp_pw"' EXIT
 
 # mosquitto_passwd roda dentro da imagem oficial: o hash (PBKDF2) é o único valor gravado.
+# O container de provisionamento roda como root, então o arquivo nasce com dono root. O broker roda como
+# mosquitto (uid 1883) e precisa ler o arquivo: no Linux (CI) um root:600 vira EACCES e o broker não sobe.
+# Por isso o dono passa para mosquitto e o modo continua 600 (ninguém fora do broker lê o hash).
 docker run --rm -v "$secrets:/work" --entrypoint sh "$image" -c \
-  'touch /work/passwd && mosquitto_passwd /work/passwd "$1" < /work/.new-password.tmp && chmod 600 /work/passwd' \
+  'touch /work/passwd && mosquitto_passwd /work/passwd "$1" < /work/.new-password.tmp && chown mosquitto:mosquitto /work/passwd && chmod 600 /work/passwd' \
   sh "$agent"
 
 if [[ ! -f "$secrets/acl" ]]; then
