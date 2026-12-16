@@ -208,3 +208,6 @@ Notas: o `bun add` mostra um postinstall bloqueado (`bun pm untrusted`), que nã
 3. Código existente no repositório  
 
 Conflito entre código pinado e latest oficial: abrir bump (Renovate ou PR dedicado), rodar CI, atualizar `last_verified` aqui.
+## Imagens de CI (pins e espelho GHCR)
+
+Revisão CISO dos pins de imagens da CI, feita na PR #1112: [docs/revisao/2026-12-16-ciso-imagens-ci.md](../revisao/2026-12-16-ciso-imagens-ci.md).
