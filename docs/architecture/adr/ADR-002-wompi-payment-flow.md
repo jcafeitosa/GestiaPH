@@ -47,3 +47,10 @@ Runbook obrigatório antes de prod: *“pago aprovado no Wompi, não refletido n
 ### Nomenclatura
 
 Nome canônico deste ADR: `ADR-002-wompi-payment-flow.md`. Espelho opcional local: `brain/adr/ADR-002-wompi-payment-flow.md` (não versionado).
+
+### Nota de casing de estado (M9 D-4, Carlos 16/12)
+
+- Estado interno de `payment_intents.status`: minúsculas (`pending`, `approved`, `declined`, `voided`, `error`). Refleja el check ya aplicado en `schema.ts` (`payment_intents_status_check`).
+- Estado crudo de Wompi (`APPROVED`, `DECLINED`, `VOIDED`, `ERROR`, `PENDING`): se guarda tal cual en `wompi_webhook_events` (`status`, `payload`). No se agrega una columna nueva en `payment_intents`.
+- `reference` ya existe en `payment_intents` y es único por copropiedad; no se cambia.
+- Esta nota no cambia la decisión de la tabla de la sección "Nomenclatura"; si se quisiera casing en mayúsculas, requiere migración y una nueva decisión.
