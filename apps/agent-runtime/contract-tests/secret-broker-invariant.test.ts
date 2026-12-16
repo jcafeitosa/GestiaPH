@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -154,6 +154,21 @@ function readTreeBytes(root: string): Buffer[] {
   }
   return files;
 }
+
+describe("readTreeBytes symlinks (#262)", () => {
+  test("a secret behind a symlink inside the data dir is still scanned", () => {
+    const sandbox = mkdtempSync(join(tmpdir(), "gestiaph-tree-262-"));
+    tempDirs.push(sandbox);
+    const dataDir = join(sandbox, "data");
+    mkdirSync(dataDir);
+    const outside = join(sandbox, "outside.txt");
+    writeFileSync(outside, MARKER);
+    symlinkSync(outside, join(dataDir, "linked.txt"));
+
+    const scanned = readTreeBytes(dataDir).map((bytes) => bytes.toString("utf8"));
+    expect(scanned).toContain(MARKER);
+  });
+});
 
 describe("secret broker invariant (#581)", () => {
   test("product secret reaches only the upstream: never transcript, log or agent filesystem", async () => {
