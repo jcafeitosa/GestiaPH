@@ -14,12 +14,12 @@ Auditoria completa (snapshot imutável): [relatório-mestre + 5 grupos](auditori
 ## Números crus
 
 ```
-Módulos  ██████░░░░░░░░░░░░░░ 27% completude média · 0/74 completos
+Módulos  ██████░░░░░░░░░░░░░░ 26% completude média · 0/78 completos
 M1–M14   ████████░░░░░░░░░░░░ 39%   (SD)
 M15–M30  ███░░░░░░░░░░░░░░░░░ 16%   (INT)
-M31–M45  █████░░░░░░░░░░░░░░░ 25%   (SEG)
+M31–M45  █████░░░░░░░░░░░░░░░ 26%   (SEG)
 M46–M58  ██░░░░░░░░░░░░░░░░░░ 12%   (DB)
-M59–M75  ████████░░░░░░░░░░░░ 40%   (ARQ)
+M59–M75  ████████░░░░░░░░░░░░ 41%   (ARQ)
 ```
 
 - **78 módulos** (M1–M79, **sem M41** — lacuna deliberada, não reusar; próximo livre **M80**).
@@ -28,7 +28,7 @@ M59–M75  ████████░░░░░░░░░░░░ 40%   (A
   e M79 ocupação/vínculos ganharam spec própria; M80 não é módulo — é o próximo
   ID livre (a cobrança integral é o M8 promovido, absorvendo M54/M58, sem ID novo).
 - **0 completos.** Régua da auditoria: **39 parciais com código próprio na main ·
-  10 só domínio/fundação (sem tabela/rota própria) · 25 planejados** (spec/proposta,
+  10 só domínio/fundação (sem tabela/rota própria) · 29 planejados** (spec/proposta,
   zero código próprio).
 - **Gargalo:** M74 notificações (WhatsApp/FCM/APNs zerados) bloqueia M6, M65, M71, M75.
   Apps nativas: zero código (bloqueia M15/M66/M74-push).
