@@ -640,28 +640,42 @@ export function changePqrsStatus(
       fromStatus: from,
       toStatus,
     });
-    const streamId = `pqrs:${id}`;
-    await appendEvents(tx, {
-      copropertyId: ctx.copropertyId,
-      // pqrs has no country column; the M5 rules (pqrs-policy.ts) are the Colombian package, as in escalation above.
-      countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
-      streamId,
-      expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
-      events: [
-        {
-          type: "pqrs.case.status_changed.v1",
-          payload: pqrsStatusChangedPayload({
-            pqrsId: id,
-            copropertyId: ctx.copropertyId,
-            fromStatus: from,
-            toStatus,
-            actorUserId: ctx.userId,
-          }),
-          actorUserId: ctx.userId,
-        },
-      ],
-    });
+    await appendPqrsStatusChangedEvent(tx, ctx, id, from, toStatus);
     return { ok: true, pqrs: toPqrs(row) };
+  });
+}
+
+/**
+ * Writes pqrs.case.status_changed.v1 to the case stream in the caller's transaction (T-6). Used by every path that
+ * changes status, so a status change never reaches the database without its event.
+ */
+async function appendPqrsStatusChangedEvent(
+  tx: DbTx,
+  ctx: TenantContext,
+  pqrsId: string,
+  fromStatus: PqrsStatus,
+  toStatus: PqrsStatus,
+): Promise<void> {
+  const streamId = `pqrs:${pqrsId}`;
+  await appendEvents(tx, {
+    copropertyId: ctx.copropertyId,
+    // pqrs has no country column; the M5 rules (pqrs-policy.ts) are the Colombian package, as in escalation above.
+    countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+    streamId,
+    expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
+    events: [
+      {
+        type: "pqrs.case.status_changed.v1",
+        payload: pqrsStatusChangedPayload({
+          pqrsId,
+          copropertyId: ctx.copropertyId,
+          fromStatus,
+          toStatus,
+          actorUserId: ctx.userId,
+        }),
+        actorUserId: ctx.userId,
+      },
+    ],
   });
 }
 
@@ -740,6 +754,7 @@ export function answerPqrs(ctx: TenantContext, id: string, answerText: string): 
       fromStatus: current.status as PqrsStatus,
       toStatus: "closed",
     });
+    await appendPqrsStatusChangedEvent(tx, ctx, id, current.status as PqrsStatus, "closed");
     return { ok: true, pqrs: toPqrs(row) };
   });
 }

@@ -209,6 +209,29 @@ describe("M5 status change: pqrs.case.status_changed.v1 in event_store (T-6)", (
 		});
 		expect(JSON.stringify(payload)).not.toContain("Humedad");
 	});
+
+	test("answering a case (the path that closes it) also writes one status_changed event, from the status it had", async () => {
+		const created = await radicar("Respuesta que cierra el caso y debe dejar evento de estado");
+		const streamOf = () =>
+			ownerTx(DEV_COPROPERTY_A, (tx) => tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)));
+		const before = await streamOf();
+		const res = await call("POST", `/v1/pqrs/${created.id}/answer`, DEV_USER_ALPHA, { answer: "Respuesta con evento de estado." });
+		expect(res.status).toBe(200);
+
+		const after = await streamOf();
+		expect(after).toHaveLength(before.length + 1);
+		const event = after.find((e) => e.streamVersion === before.length + 1);
+		expect(event?.type).toBe("pqrs.case.status_changed.v1");
+		expect(event?.actorUserId).toBe(DEV_USER_ALPHA);
+		expect(event?.payload).toMatchObject({
+			pqrs_id: created.id,
+			coproperty_id: DEV_COPROPERTY_A,
+			from_status: "open",
+			to_status: "closed",
+			actor: DEV_USER_ALPHA,
+		});
+		expect(JSON.stringify(event?.payload)).not.toContain("Respuesta con evento");
+	});
 });
 
 describe("M5 status change: concurrent PATCHes write one event and no duplicate stream version", () => {
