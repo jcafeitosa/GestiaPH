@@ -126,7 +126,7 @@ function isValidSnapshotRef(value: string): boolean {
     if (value.endsWith("/")) return false;
     for (const seg of value.split("/")) {
       if (seg === "" || seg === "." || seg === "..") return false;
-      let decoded = seg;
+      let decoded: string;
       try {
         decoded = decodeURIComponent(seg);
       } catch {
