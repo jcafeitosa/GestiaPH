@@ -203,6 +203,12 @@ Os eventos não carregam linha de lançamento nem NIT. Apenas identificadores e 
 | T-7 | integração | Tenant A não lê export nem import do tenant B (RLS) | RN-12, G-TENANT |
 | T-8 | unidade | Payload de `admin_ph` não contém linha de lançamento nem NIT de pessoa natural | RN-8 |
 | T-9 | unidade | Agente de contabilidade tenta `apply` → `403 human_only_action`; cria `ApprovalRequest` | US-4, RN-7 |
+| T-10 | integração | Dry-run de import não escreve nenhuma linha; `apply` sem `ApprovalRequest` aprovado é recusado. Defeito: import aplicado sem passar pelo dry-run e sem aprovação | RN-3 |
+| T-11 | unidade | Credencial do ERP não aparece em arquivo do repositório, em log nem em payload de evento. Defeito: segredo vazado | RN-6, D-6 |
+| T-12 | integração | `ledger_export_run`, `ledger_import_batch` e `chart_account_map` sem `country_code` são recusados. Defeito: registro sem país | RN-9, M52 RN-12 |
+| T-13 | unidade | Separador decimal e moeda do export vêm do pacote de país, sem valor fixo de COP ou de `,`. Defeito: formato numérico fixo no código | RN-10 |
+| T-14 | integração | NIT com dígito de verificação inválido não entra no export: o adaptador CO recusa com `422 nit_invalid`. Defeito: NIT inválido exportado | RN-11 |
+| T-15 | integração | Resumo de fornecedor por `tax_id` só existe dentro do tenant; export de outro tenant não traz agregado. Defeito: fuga de dado de fornecedor entre tenants | RN-12 |
 
 Os testes dependem de M13 (período fechado, lançamentos), de pacote de país com PUC como dado e de fixtures marcadas `fixture`. Nenhum teste usa credencial real.
 
