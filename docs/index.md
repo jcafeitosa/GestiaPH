@@ -127,6 +127,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Ingeniería mobile iOS/Android](engineering/apps-mobile-ios-android.md)
 - [mapa integración DIAN](engineering/integracion-dian-mapa-completo.md)
 - [Ingeniería — facturación DIAN](engineering/dian-facturacion-electronica.md)
+- [Bases normativas DIAN: auditoria de citações (RF-127)](fiscal/bases-normativas-dian.md)
 - [Integración hardware acceso (matriz OEM / G-HW-OEM)](engineering/integracion-hardware-acceso.md)
 - [Inventário backend + frontend](engineering/inventario-stacks-backend-frontend.md)
 - [Análise oficial Bun/Elysia/Better Auth](engineering/analise-oficial-bun-elysia-better-auth.md)
