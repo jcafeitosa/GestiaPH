@@ -120,10 +120,10 @@ describe.skipIf(!DB_TESTS)("RF-174 (#446): approval anchored to its subject obje
     const { body } = await createAnchored();
     const approvalId = body.approval?.id ?? "";
 
-    const items = await listApprovals(ctx(DEV_USER_GAMMA), {
+    const items = (await listApprovals(ctx(DEV_USER_GAMMA), {
       subjectType: "document_asset",
       subjectId: "doc-anchored-1",
-    });
+    })).items;
     expect(items.map((i) => i.id)).toEqual([approvalId]);
     expect(items[0]).toMatchObject({ subject_type: "document_asset", subject_id: "doc-anchored-1" });
 
@@ -136,10 +136,10 @@ describe.skipIf(!DB_TESTS)("RF-174 (#446): approval anchored to its subject obje
     });
 
     expect(
-      await listApprovals(ctx(DEV_USER_GAMMA, DEV_COPROPERTY_B), {
+      (await listApprovals(ctx(DEV_USER_GAMMA, DEV_COPROPERTY_B), {
         subjectType: "document_asset",
         subjectId: "doc-anchored-1",
-      }),
+      })).items,
     ).toEqual([]);
   });
 
@@ -226,13 +226,13 @@ describe.skipIf(!DB_TESTS)("RF-174 (#446): approval anchored to its subject obje
 
   test("an unanchored approval stays out of every subject filter", async () => {
     await createAnchored();
-    const items = await listApprovals(ctx(DEV_USER_GAMMA), {
+    const items = (await listApprovals(ctx(DEV_USER_GAMMA), {
       subjectType: "document_asset",
       subjectId: "doc-anchored-1",
-    });
+    })).items;
     expect(items.map((i) => i.id)).not.toContain("appr-001");
     expect(items.map((i) => i.id)).not.toContain("appr-002");
-    expect(await listApprovals(ctx(DEV_USER_GAMMA), { subjectType: "payment_intent", subjectId: "pay-x" })).toEqual(
+    expect((await listApprovals(ctx(DEV_USER_GAMMA), { subjectType: "payment_intent", subjectId: "pay-x" })).items).toEqual(
       [],
     );
   });

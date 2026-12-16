@@ -29,6 +29,8 @@ const ALLOWED = new Set([
   "db/seed/modules/agent-os.ts",
   "db/seed/modules/parcel.ts",
   "db/seed/modules/communications.ts",
+  // saas.ts (migration 0153): demo seed for the FORCE-RLS saas_* tenant tables, owner scope like patrimonio.
+  "db/seed/modules/saas.ts",
   // visitor.ts (#833, migration 0124) imported the owner helpers without joining this list; added here so the
   // static check is green (it was the only offender left on main).
   "db/seed/modules/visitor.ts",

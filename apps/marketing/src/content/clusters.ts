@@ -43,7 +43,7 @@ export const clusters: Cluster[] = [
       {
         heading: "Un registro por conjunto, no una libreta compartida",
         paragraphs: [
-          "Cada copropiedad tiene su propio espacio de datos. La separación se aplica en la base de datos y se verifica con pruebas automáticas, y la administración asigna los roles: la portería no ve lo mismo que el consejo ni que un residente.",
+          "Cada copropiedad tiene su propio espacio de datos. La separación se aplica en la base de datos, y la administración asigna los roles: la portería no ve lo mismo que el consejo ni que un residente.",
           "Las invitaciones, su aceptación y los cambios de copropiedad quedan en un registro. Para entrar hay que confirmar el correo.",
         ],
       },
@@ -201,7 +201,7 @@ export const clusters: Cluster[] = [
       },
       {
         q: "¿Cada conjunto conserva sus datos separados?",
-        a: "Sí. La separación por copropiedad se aplica en la base de datos y se verifica con pruebas automáticas.",
+        a: "Sí. La separación por copropiedad se aplica en la base de datos.",
       },
     ],
     related: ["gobierno-consejo-aprobaciones", "pqrs-con-radicado-propiedad-horizontal"],
@@ -224,7 +224,7 @@ export const clusters: Cluster[] = [
       {
         heading: "Calendario de vencimientos",
         paragraphs: [
-          "El calendario de obligaciones muestra vencimientos por área para administración, consejo, revisor fiscal y contador. El sistema no calcula plazos legales: muestra las fechas cargadas por la administración.",
+          "El calendario de vencimientos muestra vencimientos por área para administración, consejo, revisor fiscal y contador. El sistema no calcula plazos legales: muestra las fechas cargadas por la administración.",
         ],
       },
       {
