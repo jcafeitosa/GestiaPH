@@ -491,6 +491,11 @@ const SEEDED_TABLES: string[] = [
 	"sac_ticket_event",
 	"sac_sla_policy",
 	"sac_category",
+	"saas_plan",
+	"saas_subscription",
+	"saas_usage_counter",
+	"saas_retention_rule",
+	"saas_retention_applied",
 
 ];
 
@@ -1375,6 +1380,38 @@ describe.skipIf(!DB_TESTS)(
           values (${co}, 'cross.seed', ${randomUUID()}, 'seed')
           on conflict do nothing`),
       );
+    }
+    // M60/M13 saas metering + retention (migration 0153): one row per tenant in each table, so the
+    // generic coverage/leak/WITH CHECK checks below cannot pass vacuously on the new tenant tables.
+    for (const co of [A, B]) {
+      const planId = randomUUID();
+      const ruleId = randomUUID();
+      await ownerTx(co, async (tx) => {
+        await tx.execute(sql`
+          insert into saas_plan (id, coproperty_id, code, name, price_minor, currency, interval, active)
+          values (${planId}, ${co}, 'cross-seed', 'Cross Seed', 100, 'COP', 'month', true)
+          on conflict (coproperty_id, code) do nothing`);
+        const planRows = await tx.execute<{ id: string }>(sql`
+          select id from saas_plan where coproperty_id = ${co} and code = 'cross-seed'`);
+        await tx.execute(sql`
+          insert into saas_subscription (id, coproperty_id, plan_id, status, started_at)
+          values (${randomUUID()}, ${co}, ${planRows[0]?.id}, 'active', '2026-01-01T00:00:00Z')
+          on conflict (id) do nothing`);
+        await tx.execute(sql`
+          insert into saas_usage_counter (id, coproperty_id, metric, period, "value", "limit")
+          values (${randomUUID()}, ${co}, 'cross_seed', '2026-12', 0, 1000)
+          on conflict (coproperty_id, metric, period) do nothing`);
+        await tx.execute(sql`
+          insert into saas_retention_rule (id, coproperty_id, type, rate_bps, source_ref, country_code, active)
+          values (${ruleId}, ${co}, 'cross_seed', 100, 'cross-tenant-seed', 'CO', true)
+          on conflict (coproperty_id, type) do nothing`);
+        const ruleRows = await tx.execute<{ id: string }>(sql`
+          select id from saas_retention_rule where coproperty_id = ${co} and type = 'cross_seed'`);
+        await tx.execute(sql`
+          insert into saas_retention_applied (id, coproperty_id, retention_rule_id, base_minor, withheld_minor, period, reference)
+          values (${randomUUID()}, ${co}, ${ruleRows[0]?.id}, 10000, 100, '2026-12', 'cross-seed')
+          on conflict (id) do nothing`);
+      });
     }
   });
 

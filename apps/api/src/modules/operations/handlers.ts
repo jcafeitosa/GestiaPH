@@ -22,6 +22,7 @@ import {
   listParcels,
   listPqrs,
   listReservations,
+  InvalidCursorError,
   addSacTicketComment,
   assignSacTicket,
   changeSacTicketPriority,
@@ -46,7 +47,13 @@ import {
   UnknownUnitError,
 } from "./porteria-store.ts";
 import { DocumentKeyUnavailableError } from "./visitor-document-crypto.ts";
-import { validateMotivo, MAX_MOTIVO_LENGTH } from "./reservation-policy.ts";
+import {
+  checkAnticipation,
+  checkDuration,
+  validateMotivo,
+  MAX_MOTIVO_LENGTH,
+} from "./reservation-policy.ts";
+import { MAX_IDENTIFIER_LENGTH, reservationBodyError, reservationBodySchema } from "./input-limits.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
   canPreAuthorize,
@@ -90,6 +97,20 @@ import {
 } from "./sac-policy.ts";
 import { unitsOfUser } from "../directorio/service.ts";
 import { personalDataIntakeResponse, resolvePersonalDataIntakeMode } from "../../compliance/personal-data-gate.ts";
+
+/** Mensagens de erro de reserva, por código de regra (store e checagens de borda). */
+const RESERVATION_ERROR_MESSAGES: Record<string, string> = {
+  invalid_range: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio.",
+  overlap: "Este horario ya no está disponible.",
+  capacity: "El número de invitados supera el aforo de la zona.",
+  unknown_area: "Zona común no encontrada.",
+  too_long: "La reserva supera la duración máxima de la zona.",
+  too_soon: "La reserva debe hacerse con al menos 24 horas de anticipación.",
+  too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
+  active_limit: "La unidad ya tiene el máximo de reservas activas.",
+  unknown_unit: "Unidad no encontrada.",
+  blackout: "Este horario está bloqueado por mantenimiento o por una orden de trabajo vigente.",
+};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
@@ -414,7 +435,16 @@ export async function handleListMyReservations(request: Request): Promise<Respon
     return errorResponse("forbiddenRole");
   }
   const units = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
-  return Response.json({ items: await listReservationsForUnits(ctxOrErr, units) });
+  const params = new URL(request.url).searchParams;
+  const limitRaw = params.get("limit");
+  const limit = limitRaw === null ? 50 : /^(?:[1-9]\d?|100)$/.test(limitRaw) ? Number(limitRaw) : Number.NaN;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return errorResponse("validationFailed");
+  try {
+    return Response.json(await listReservationsForUnits(ctxOrErr, units, { limit, cursor: params.get("cursor") ?? undefined }));
+  } catch (err) {
+    if (err instanceof InvalidCursorError) return errorResponse("validationFailed");
+    throw err;
+  }
 }
 
 export async function handleListReservations(
@@ -435,7 +465,16 @@ export async function handleListReservations(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: await listReservations(ctxOrErr) });
+  const params = new URL(request.url).searchParams;
+  const limitRaw = params.get("limit");
+  const limit = limitRaw === null ? 50 : /^(?:[1-9]\d?|100)$/.test(limitRaw) ? Number(limitRaw) : Number.NaN;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return errorResponse("validationFailed");
+  try {
+    return Response.json(await listReservations(ctxOrErr, { limit, cursor: params.get("cursor") ?? undefined }));
+  } catch (err) {
+    if (err instanceof InvalidCursorError) return errorResponse("validationFailed");
+    throw err;
+  }
 }
 
 export async function handleCreateReservation(
@@ -454,47 +493,19 @@ export async function handleCreateReservation(
     return errorResponse("forbiddenRole");
   }
 
-  let body: {
-    area_id?: string;
-    unit_id?: string;
-    starts_at?: string;
-    ends_at?: string;
-    guest_count?: number;
-    motivo?: unknown;
-  };
+  // RF-077: type, format and limits are checked here, at the edge, before any database access.
+  let raw: unknown;
   try {
-    body = (await request.json()) as typeof body;
+    raw = await request.json();
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
       { status: 400 },
     );
   }
-
-  if (typeof body !== "object" || body === null) {
-    return Response.json(
-      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
-      { status: 400 },
-    );
-  }
-  if (
-    !body.area_id ||
-    !body.unit_id ||
-    !body.starts_at ||
-    !body.ends_at ||
-    body.guest_count === undefined
-  ) {
-    return Response.json(
-      { error: "invalid_payload", message: "Faltan campos de reserva." },
-      { status: 400 },
-    );
-  }
-  if (!Number.isInteger(body.guest_count) || body.guest_count < 1) {
-    return Response.json(
-      { error: "invalid_payload", message: "El número de invitados debe ser un entero mayor o igual a 1." },
-      { status: 400 },
-    );
-  }
+  const parsed = reservationBodySchema.safeParse(raw);
+  if (!parsed.success) return reservationBodyError(parsed.error);
+  const body = parsed.data;
 
   // RN-3 is a pure rule: answered before any database access, as the reservation range test expects.
   if (!(Date.parse(body.starts_at) < Date.parse(body.ends_at))) {
@@ -503,11 +514,15 @@ export async function handleCreateReservation(
       { status: 400 },
     );
   }
-  if (!UUID_RE.test(body.unit_id)) {
-    return Response.json(
-      { error: "unknown_unit", message: "Unidad no encontrada." },
-      { status: 400 },
-    );
+  // RF-077: the RN-9 window and the D-4 duration cap are checked at the edge too, before the unit lookup hits the database.
+  const slot = { startsAt: new Date(body.starts_at), endsAt: new Date(body.ends_at) };
+  for (const check of [checkAnticipation(slot, new Date()), checkDuration(slot)]) {
+    if (!check.ok) {
+      return Response.json(
+        { error: check.code, message: RESERVATION_ERROR_MESSAGES[check.code] },
+        { status: 400 },
+      );
+    }
   }
   // Residents book only for units they hold (M1 user link); admin_ph and director book for any unit of the coproperty.
   // RN-6 (US-5): when a unit-wide actor books for a unit they do not hold, the reservation is on
@@ -551,25 +566,12 @@ export async function handleCreateReservation(
   });
 
   if (!result.ok) {
-    const messages: Record<string, string> = {
-      invalid_range:
-        "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio.",
-      overlap: "Este horario ya no está disponible.",
-      capacity: "El número de invitados supera el aforo de la zona.",
-      unknown_area: "Zona común no encontrada.",
-      too_long: "La reserva supera la duración máxima de la zona.",
-      too_soon: "La reserva debe hacerse con al menos 24 horas de anticipación.",
-      too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
-      active_limit: "La unidad ya tiene el máximo de reservas activas.",
-      unknown_unit: "Unidad no encontrada.",
-      blackout: "Este horario está bloqueado por mantenimiento o por una orden de trabajo vigente.",
-    };
     const status =
       result.code === "invalid_range" || result.code.startsWith("too_") || result.code === "unknown_unit"
         ? 400
         : 409;
     return Response.json(
-      { error: result.code, message: messages[result.code] },
+      { error: result.code, message: RESERVATION_ERROR_MESSAGES[result.code] },
       { status },
     );
   }
@@ -737,7 +739,9 @@ function parseWorkOrderWindow(body: {
       { status: 400 },
     );
   if (body.area_id !== undefined) {
-    if (body.area_id !== null && typeof body.area_id !== "string") return invalid();
+    if (body.area_id !== null && (typeof body.area_id !== "string" || body.area_id.length > MAX_IDENTIFIER_LENGTH)) {
+      return invalid();
+    }
     window.areaId = body.area_id as string | null;
   }
   for (const [field, key] of [
@@ -746,8 +750,14 @@ function parseWorkOrderWindow(body: {
   ] as const) {
     const value = body[field];
     if (value === undefined) continue;
-    if (value !== null && typeof value !== "string") return invalid();
-    window[key] = value === null ? null : new Date(value);
+    if (value === null) {
+      window[key] = null;
+      continue;
+    }
+    // RF-077: an unparseable date is refused here; an Invalid Date would otherwise reach the store.
+    const date = typeof value === "string" ? new Date(value) : null;
+    if (date === null || !Number.isFinite(date.getTime())) return invalid();
+    window[key] = date;
   }
   return window;
 }
@@ -813,6 +823,13 @@ export async function handlePatchWorkTask(
     if (body.assignee_user_id !== null && typeof body.assignee_user_id !== "string") {
       return Response.json(
         { error: "invalid_payload", message: "Asignado inválido." },
+        { status: 400 },
+      );
+    }
+    // RF-077: a string that is not a member id is refused here; membership itself is checked by the store.
+    if (typeof body.assignee_user_id === "string" && !UUID_RE.test(body.assignee_user_id)) {
+      return Response.json(
+        { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
         { status: 400 },
       );
     }
