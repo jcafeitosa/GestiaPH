@@ -5,6 +5,8 @@ title: "{{nome de domínio es-CO}}"
 status: draft
 version: 0.1.0
 lang: pt-BR
+audience: agent
+human_use: none
 owner_role: "{{time}}-C"
 wave: "{{0|1|2|3}}"
 depends_on: []
@@ -20,7 +22,7 @@ supersedes: []
 
 # {{M<n>}} {{title}}
 
-> AGENT: template conforme DOC-STD-001 (`padrao.md`). Copiar para `docs/specs/modulos/M<n>-<slug>.md`. Substituir todo `{{...}}`; apagar linhas `AGENT:` e linhas `EXAMPLE`. Headings: não renomear, não reordenar, não omitir. Seção sem conteúdo: manter só a linha `none` com motivo-código. Prosa narrativa proibida (DOC-P-01..16); regra só em linha de tabela com ID.
+> AGENT: template conforme DOC-STD-001 (`docs/engineering/docs-agentes-padrao.md`). Copiar para `docs/specs/modulos/M<n>-<slug>.md`. Substituir todo `{{...}}`; apagar linhas `AGENT:` e linhas `EXAMPLE`. Headings: não renomear, não reordenar, não omitir. Seção sem conteúdo: manter só a linha `none` com motivo-código. Prosa narrativa proibida (DOC-P-01..16); regra só em linha de tabela com ID.
 
 ## 1. Escopo
 

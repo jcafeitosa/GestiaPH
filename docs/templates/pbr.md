@@ -6,6 +6,14 @@ spec: "{{M<n>-<slug>.md}}"
 status: draft
 version: 0.1.0
 lang: pt-BR
+audience: agent
+human_use: none
+owner_role: "{{time}}-C"
+depends_on: []
+blocks: []
+decisions: []
+gates: []
+supersedes: []
 champion: "{{papel/persona, nunca o autor da spec}}"
 adversaria: "{{persona ou none+motivo}}"
 verified_at: "{{YYYY-MM-DD}}"
@@ -13,7 +21,7 @@ verified_at: "{{YYYY-MM-DD}}"
 
 # {{M<n>}} PBR — Persona Brainstorm Record
 
-> AGENT: template conforme DOC-STD-001 §6 (`padrao.md`). Arquivo irmão da spec: `docs/specs/modulos/M<n>-<slug>.pbr.md`. Citado no frontmatter da spec e em todo PR do módulo. Situação em campos estruturados, ≤600 caracteres; conto narrativo proibido. Gates: sem PBR a spec não fecha; sem situação→teste o merge não passa; sem aceite por persona o módulo não é `real`.
+> AGENT: template conforme DOC-STD-001 §6 (`docs/engineering/docs-agentes-padrao.md`). Arquivo irmão da spec: `docs/specs/modulos/M<n>-<slug>.pbr.md`. Citado no frontmatter da spec e em todo PR do módulo. Situação em campos estruturados, ≤600 caracteres; conto narrativo proibido. Gates: sem PBR a spec não fecha; sem situação→teste o merge não passa; sem aceite por persona o módulo não é `real`.
 
 ## 1. Convocação
 

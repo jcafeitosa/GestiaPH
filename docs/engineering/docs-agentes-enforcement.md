@@ -14,7 +14,7 @@ gates: []
 depends_on: [DOC-STD-001]
 supersedes: []
 verified_at: 2026-12-16
-verified_against: "jcafeitosa/GestiaPH main 8d9d2e46 (package.json, scripts/docs-check.mjs, .github/workflows/ci.yml, docs/specs/modulos/README.md, M2-acceso-roles.md) via conector, leitura; padrao.md DOC-STD-001 §10"
+verified_against: "jcafeitosa/GestiaPH main 8d9d2e46 (package.json, scripts/docs-check.mjs, .github/workflows/ci.yml, docs/specs/modulos/README.md, M2-acceso-roles.md) via conector, leitura; docs-agentes-padrao.md DOC-STD-001 §10"
 ---
 
 # DOC-ENF-001 — Enforcement: check automatizável do padrão agente→agente
@@ -23,7 +23,7 @@ verified_against: "jcafeitosa/GestiaPH main 8d9d2e46 (package.json, scripts/docs
 
 | Campo | Valor |
 |---|---|
-| Implementa | `DOC-R005` + `LINT-DOC-01..12` de `padrao.md` (DOC-STD-001 §10). Este arquivo detalha método, severidade, pseudocódigo, migração e aplicação na fila. |
+| Implementa | `DOC-R005` + `LINT-DOC-01..12` de `docs-agentes-padrao.md` (DOC-STD-001 §10). Este arquivo detalha método, severidade, pseudocódigo, migração e aplicação na fila. |
 | Não faz | Não escreve no GitHub; não cria script novo paralelo; não bloqueia PR aberto retroativamente (§9). |
 | Unidade de falha | 1 linha de saída por violação: `<path>:<line>: <LINT-ID> <mensagem> \| fix: <ação>`; exit `1` se ≥1 erro, `0` se só warnings. |
 
@@ -46,7 +46,7 @@ verified_against: "jcafeitosa/GestiaPH main 8d9d2e46 (package.json, scripts/docs
 |---|---|
 | Estender, não substituir | Mesmo arquivo `scripts/docs-check.mjs`, mesmo comando `bun run docs:check`. Checks legados (§1) permanecem com a mesma severidade. |
 | Zero dependência nova | Só `node:fs`, `node:path`, `node:child_process` (git diff/cat-file). Parser YAML = subconjunto §4.1; parser Markdown = linhas/headings/tabelas (§6). Sem rede. |
-| Configuração como dado | Constantes no topo do script: `TYPES`, `HEADINGS`, `FRONTMATTER_SCHEMA`, `ID_GRAMMAR`, `BANNED_WORDS`, `SCOPE`, `MIGRATED` (§8.3). Mudar regra = PR que edita config + este arquivo + `padrao.md` no mesmo diff. |
+| Configuração como dado | Constantes no topo do script: `TYPES`, `HEADINGS`, `FRONTMATTER_SCHEMA`, `ID_GRAMMAR`, `BANNED_WORDS`, `SCOPE`, `MIGRATED` (§8.3). Mudar regra = PR que edita config + este arquivo + `docs-agentes-padrao.md` no mesmo diff. |
 | Modos | `--all` (default local): repo inteiro. `--changed[=<base>]`: só arquivos do diff `git diff --name-only <base>...HEAD` + índice global de IDs (sempre completo, p/ LINT-DOC-03/04). `--report`: nunca falha; imprime contagem por LINT-ID × arquivo (JSON com `--json`). |
 | Baseline (ratchet) | `docs/.docs-check-baseline.json`: lista de violações legadas `{path, lint, hash_da_linha}` gerada por `--report --write-baseline` (só em PR de migração). Violação presente na baseline = warning contado; violação fora da baseline = erro (conforme fase, §8). Baseline só encolhe: entrada cuja violação sumiu = erro `baseline-stale` (força remoção no mesmo PR). |
 | Escape hatch | `<!-- docs-check: disable LINT-DOC-06 reason=<id-ou-D-n> expires=YYYY-MM-DD -->` na linha anterior; vale 1 linha; expirado = erro; total de disables impresso no resumo; proibido para LINT-DOC-01/02/03/05/08 em `ready+`. |
@@ -89,11 +89,13 @@ Fase de migração (§8) pode rebaixar erro→warning por arquivo não migrado; 
 | Campo | Tipo/enum | module-spec | pbr | adr | runbook | standard |
 |---|---|---|---|---|---|---|
 | `id` | gramática §5.1; = prefixo do nome do arquivo | R | R (`M<n>-PBR`) | R (`ADR-<nnn>`) | R (`RB-<slug>`) | R (`DOC-<AREA>-<nnn>`) |
-| `type` | enum §2.1 de `padrao.md` | R | R | R | R | R |
+| `type` | enum §2.1 de `docs-agentes-padrao.md` | R | R | R | R | R |
 | `title` | string sem verbo inicial proibido: só não-vazia, ≤80 chars | R | R | R | R | R |
 | `status` | `draft\|ready\|implementing\|spec-only\|fixture\|parcial\|real\|deprecated\|blocked` | R | R | R | R | R |
 | `version` | semver | R | R | R | R | R |
 | `lang` | `pt-BR` (normativo) | R | R | R | R | R |
+| `audience`/`human_use` | `agent`/`none` (normativo); exceção cliente fora do escopo §2.1 | R | R | R | R | R |
+| `module`,`spec`,`champion`,`adversaria` | só `pbr`: módulo dono, spec irmã, champion ≠ autor, adversária ou `none`+motivo | — | R | — | — | — |
 | `owner_role` | `^[a-z-]+-(C\|B\|A\|Worker)$`; nunca nome de pessoa (lista de papéis do time) | R | R | R | R | R |
 | `wave` | `0\|1\|2\|3\|null` | R | O | O | O | O |
 | `depends_on`,`blocks`,`decisions`,`gates`,`supersedes` | lista de IDs resolvíveis (LINT-DOC-04) | R (pode `[]`) | R | R | O | R |
@@ -135,7 +137,7 @@ Prefixo do ID de requisito/critério/situação/backlog DEVE = `id` do documento
 
 ### 5.2 Headings (LINT-DOC-02/11)
 
-Listas exatas por `type` = tabelas §5 (15), §6.1 (8) e §7 (6) de `padrao.md`, copiadas para a config `HEADINGS` no PR de implementação (única cópia permitida: é config executável, não regra em prosa). Comparação: sequência de headings `##` do arquivo (fora de código) == lista, ordem e texto exatos. Heading extra numerado = erro; heading extra não numerado (ex.: `## Critérios de aceite`, `## Atualização <data>`) = erro em arquivo migrado, warning antes — conteúdo migra para a seção dona, histórico vai para git (DOC-P-01). Seção cujo corpo é só heading = erro LINT-DOC-11; corpo válido mínimo = tabela com ≥1 linha de dados ou linha `| none | <motivo-código> |` com motivo em `not-applicable|covered-by:<ID>|blocked-by:<gate>` (ID/gate resolvem).
+Listas exatas por `type` = tabelas §5 (15), §6.1 (8) e §7 (6) de `docs-agentes-padrao.md`, copiadas para a config `HEADINGS` no PR de implementação (única cópia permitida: é config executável, não regra em prosa). Comparação: sequência de headings `##` do arquivo (fora de código) == lista, ordem e texto exatos. Heading extra numerado = erro; heading extra não numerado (ex.: `## Critérios de aceite`, `## Atualização <data>`) = erro em arquivo migrado, warning antes — conteúdo migra para a seção dona, histórico vai para git (DOC-P-01). Seção cujo corpo é só heading = erro LINT-DOC-11; corpo válido mínimo = tabela com ≥1 linha de dados ou linha `| none | <motivo-código> |` com motivo em `not-applicable|covered-by:<ID>|blocked-by:<gate>` (ID/gate resolvem).
 
 ### 5.3 IDs legados
 
@@ -147,7 +149,7 @@ Listas exatas por `type` = tabelas §5 (15), §6.1 (8) e §7 (6) de `padrao.md`,
 
 ### 5.4 Requisito e critério com verificação (LINT-DOC-05/08)
 
-Parse de tabela: localizar seção (§4/§10), primeira tabela cujo header contém `id`; colunas exatas de `padrao.md` §5.1/§5.2 (ordem fixa; coluna extra = erro). Por linha:
+Parse de tabela: localizar seção (§4/§10), primeira tabela cujo header contém `id`; colunas exatas de `docs-agentes-padrao.md` §5.1/§5.2 (ordem fixa; coluna extra = erro). Por linha:
 
 | Check | Regra exata |
 |---|---|
@@ -160,7 +162,7 @@ Parse de tabela: localizar seção (§4/§10), primeira tabela cujo header cont�
 | `state` | ∈ {`pending`,`done`,`retired`}; `retired` exige `retired_reason` na linha ou seção |
 | Critério `req` | ≥1 ID de requisito existente; `persona` ∈ personas da §3/PBR; `given` cita seed nomeado (`seed:<nome>`), nunca `um usuário` |
 | Critério `command`+`expect` | §5.5; `expect` contém exit code (`exit 0`) + asserção |
-| Cobertura mínima | Contável só com marcador: critério cuja célula `then/given` contém `tenant-b` (cross-tenant), `deny:<papel>` (cross-persona), `contestacao:<parte>`, `offline`/`sem-smartphone`. Ausência em módulo com `tenant_key` na §5 = warning na fase 2, erro em `ready+`. Marcadores entram no template no mesmo PR do check (amendment registrado em `padrao.md`). |
+| Cobertura mínima | Contável só com marcador: critério cuja célula `then/given` contém `tenant-b` (cross-tenant), `deny:<papel>` (cross-persona), `contestacao:<parte>`, `offline`/`sem-smartphone`. Ausência em módulo com `tenant_key` na §5 = warning na fase 2, erro em `ready+`. Marcadores entram no template no mesmo PR do check (amendment registrado em `docs-agentes-padrao.md`). |
 | Teste nomeado (DOC-ID-05) | Requisito `done` ⇒ `grep -r "<ID>" apps packages --include=*.test.ts` encontra ≥1; senão erro LINT-DOC-08. `pending` ⇒ comando pode apontar teste inexistente só se marcado `pending` (DOC-V-04). |
 
 ### 5.5 Comando de verificação (forma)
@@ -280,7 +282,7 @@ Sem fixture por LINT, o check não entra em CI: regra sem teste do lint é prosa
 | 1 Warn em PR | CI/local roda `--changed` em modo warning (resumo no log) | Não | ≥1 rodada de PRs com warnings visíveis; falsos positivos viram ajuste de lista/config |
 | 2 Erro no novo | Erro só em: arquivo novo, linha nova/alterada, arquivo em `MIGRATED` | Sim, só nesses casos | PR que piora doc falha; PR que não toca doc nunca falha por dívida alheia |
 | 3 Erro no migrado | Módulo migrado entra em `MIGRATED` (config) e sai da baseline; índice `docs/modulos/README.md` migra p/ schema novo quando ≥50% dos módulos migrados | Sim, no arquivo migrado | `migrated X/Y` no resumo sobe monotonicamente |
-| 4 Pleno | Baseline vazia; `--all` erro em tudo; `DOCS_CHECK_STRICT_REFS` vira default | Sim | Baseline deletada; fase registrada em `padrao.md` |
+| 4 Pleno | Baseline vazia; `--all` erro em tudo; `DOCS_CHECK_STRICT_REFS` vira default | Sim | Baseline deletada; fase registrada em `docs-agentes-padrao.md` |
 
 ### 8.2 Ordem por risco (dentro das fases 2–3)
 
@@ -291,7 +293,7 @@ Sem fixture por LINT, o check não entra em CI: regra sem teste do lint é prosa
 | R3 | Operação diária | M5 PQRS, M6 comunicações, M11 manutenção, M17 enquetes, M33 SAC | Alto uso, risco médio |
 | R4 | Restante do catálogo | Demais, por `wave` (0→3) | Completude do catálogo |
 
-Regras da migração: 1 módulo por PR de migração pura (docs-only, sem migration SQL, sem slot da fila); normalização mecânica (frontmatter/headings/IDs) separada de mudança de comportamento (bump major, `padrao.md` §2.2); nenhum PR de código espera migração de módulo que ele não toca; meta é ratchet (baseline só encolhe), não data de big-bang.
+Regras da migração: 1 módulo por PR de migração pura (docs-only, sem migration SQL, sem slot da fila); normalização mecânica (frontmatter/headings/IDs) separada de mudança de comportamento (bump major, `docs-agentes-padrao.md` §2.2); nenhum PR de código espera migração de módulo que ele não toca; meta é ratchet (baseline só encolhe), não data de big-bang.
 
 ### 8.3 Registro `MIGRATED`
 

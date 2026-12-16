@@ -348,9 +348,32 @@ Decisão só de Julio: 1 linha, pick único + recomendação, efeito por opção
 Padrão DOC-STD-001        ████████████████████ 1/1 (100%) — este arquivo
 Template de módulo        ████████████████████ 1/1 (100%) — docs/templates/modulo-spec.md
 Template PBR              ████████████████████ 1/1 (100%) — docs/templates/pbr.md
+Guia executável §14       ████████████████████ 1/1 (100%) — 12 passos agente
 Lint LINT-DOC-01..12      ░░░░░░░░░░░░░░░░░░░░ 0/12 (0%) — requisito DOC-R005, não implementado
 Specs migradas ao padrão  ░░░░░░░░░░░░░░░░░░░░ 0/78 (0%) — migração oportunista por PR (DOC-R006)
 PBR formais               ░░░░░░░░░░░░░░░░░░░░ 0/78 (0%) — regularização por risco
-Fila de PRs               24 abertos (14 ready · 10 drafts) · 2026-12-16 (snapshot da frente de personas)
+Fila de PRs               23 abertos (11 ready · 12 drafts) · 2026-12-16 ao vivo; este padrão no PR #1006
 Migrations                journal 0152 na main · 0153 pendente (#969) · 2026-12-16
 ```
+
+## 14. Guia executável do agente (passo a passo)
+
+| Passo | Ação | Comando/entrada | Saída verificável | Falha → |
+|---|---|---|---|---|
+| 1 | Ler entrada única e regra de ouro docs agente→agente | `AGENTS.md` | — | — |
+| 2 | Classificar o documento | tabela §1 (`type`) | `type` válido | sem `type`: não entra no repo (DOC-T-01) |
+| 3 | Módulo/feature nova: brainstorm por persona primeiro | copiar `docs/templates/pbr.md` → `docs/specs/modulos/M<n>-<slug>.pbr.md` | PBR §1–§7, ≥8 situações, 8 classes | gate nível 1 (§6.2): spec não fecha |
+| 4 | Escrever spec a partir do PBR | copiar `docs/templates/modulo-spec.md` → `docs/specs/modulos/M<n>-<slug>.md` | 15 seções; todo requisito com `source`+`verify` | requisito órfão bloqueia `ready` |
+| 5 | Preencher só tabelas normativas | proibições §4.2; modal §4.3 | 0 prosa narrativa | reescrever linha, não afrouxar regra |
+| 6 | Declarar estado real com evidência | §9: `path:símbolo` + `evidence_commit` | fixture marcada `fixture` | sem evidência = `spec-only` |
+| 7 | Verificar localmente | `bun run docs:check` | exit 0 | corrigir linha citada; lint LINT-DOC-01..12 ainda é requisito (DOC-R005), não afirmar que roda |
+| 8 | Implementar citando IDs | PR título/corpo cita `M<n>-R<nnn>`; teste nomeado com ID (DOC-ID-05) | grep encontra spec+código+teste | PR sem ID não mergeia |
+| 9 | Docs+spec+código+seed+testes no mesmo PR | migration 1 turno por vez, journal ao vivo; RLS `TO gestiaph_app` | checks verdes no head final | vermelho: corrigir causa, não suprimir |
+| 10 | Merge e limpeza | squash; branch apagada (obrigatório) | PR mergeado; branch inexistente | branch pendente registrada no reporte |
+| 11 | Aceite por persona | PBR §8: data, executor, resultado por persona | módulo pode virar `real` | sem aceite: permanece `parcial` |
+| 12 | Achado novo em qualquer frente | converter em linha com ID na spec dona + código, mesmo PR (DOC-T-02) | achado rastreável por ID | relatório solto não é trabalho |
+
+| Regra | Enunciado |
+|---|---|
+| DOC-G-01 | Agente que não consegue executar um passo só com este guia + template registra defeito do documento (pergunta aberta com ID na spec dona), não improvisa comportamento. |
+| DOC-G-02 | Documento de audiência cliente (`docs/cliente/`, marketing, string es-CO ao usuário) é a única exceção de prosa para humano; nunca contém regra de desenvolvimento. |
