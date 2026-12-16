@@ -26,25 +26,28 @@ bun run graphify:check
 
 ## Limitações conhecidas
 
-### `.astro` na versão pinada (0.9.56) gera aviso de sintaxe
+### `.astro`: sem avisos de sintaxe na versão pinada (0.9.130)
 
-A `0.9.56` **reconhece** `.astro` (`CODE_EXTENSIONS` em `graphify/detect.py` e
-`_DISPATCH[".astro"]` em `graphify/extract.py`): as 17 páginas de
-`apps/marketing/src/**/*.astro` entram no grafo. O extrator, porém, entrega o
-arquivo inteiro à gramática JavaScript; o template HTML vira nó `ERROR` e o
-`graphify update` imprime `warning: N file(s) had syntax errors and may be
-partially extracted` (#2551). Os imports do frontmatter são recuperados por
-regex, mas símbolos do frontmatter podem se perder.
+A `0.9.130` (pin `pypi=` de `.graphify/VERSION`) reconhece `.astro`
+(`CODE_EXTENSIONS` em `graphify/detect.py` e `_DISPATCH[".astro"]` em
+`graphify/extract.py`) e mascara o template HTML antes do parse
+(`_astro_mask_non_script` + frontmatter/`<script>`). As 19 páginas e
+componentes `apps/marketing/src/**/*.astro` continuam indexados, sem exclusão
+nem supressão de aviso (#656).
 
-- Não há mecanismo local de extensão/override de extrator na `0.9.56` (sem
-  entry points nem configuração; `_DISPATCH` é interno). Monkeypatch da venv,
-  supressão do aviso ou exclusão dos arquivos seriam contornos frágeis, e a
-  issue #656 não aceita suprimir o aviso nem excluir as páginas do índice.
-- O upstream avançou mascarando o template antes do parse
-  (`_astro_mask_non_script` + frontmatter/`<script>`). Na `0.9.130` o aviso cai
-  de 17 arquivos para 1 (`src/pages/index.astro`, região de erro no bloco de
-  expressão com `<script>` condicional), então ainda não zera. A correção
-  definitiva é atualizar o pin `pypi=` de `.graphify/VERSION` quando o dono de
-  Plataforma aprovar (issue #656), reindexar e cobrir o caso restante no
-  upstream. Enquanto isso as páginas continuam indexadas e o aviso permanece
-  visível de propósito.
+Histórico: na `0.9.56` o extrator entregava o arquivo inteiro à gramática
+JavaScript e 17 arquivos geravam `warning: N file(s) had syntax errors` (#2551).
+Com a `0.9.130` o aviso caiu para 1 arquivo (`src/pages/index.astro`, bloco de
+expressão com `<script>` condicional) e, com o conteúdo atual de
+`index.astro` em `main`, passou a zero. Verificado extraindo os 19 arquivos
+`.astro` com `graphify.extract.extract`: nenhum aviso de erro de sintaxe (restam
+apenas os avisos "sem símbolos" de `terminos.astro` e `privacidad.astro`, páginas
+que só importam o layout e renderizam `<Content />`; não são erro de parsing).
+
+- Os avisos de sintaxe que `bun run graphify:check` ainda imprime vêm de
+  `apps/agent-runtime/upstream/**` (`.gradle`/`.kt`), não de Astro. O aviso lista
+  só os 5 primeiros arquivos: ao revisar, confirme `.astro` extraindo-os
+  diretamente, como acima.
+- Se uma página Astro voltar a avisar, trate no upstream (atualizar o pin
+  `pypi=` ou cobrir o caso na gramática) ou ajustando o markup; não excluir o
+  arquivo do índice nem suprimir o aviso.
