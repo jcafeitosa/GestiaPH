@@ -181,7 +181,7 @@ Não usa MQTT. Eventos com dado pessoal carregam referência, não o dado.
 - `apps/api/src/db/schema.ts`: tabelas de tenant, directorio, coeficientes y eventos; sem tabela `audit_log` nem de compliance (`access_audit_log` é de acesso, não de M34). `audit_log` fica na migração 0109.
 - `apps/api/src/db/schema.ts`, `:40`, `:67`, `:73`: políticas RLS (`pgPolicy`) só nas tabelas de tenant e membership.
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES` (`revisor_fiscal`, `accountant`).
-- `apps/api/src/tenant/rls.ts` e `apps/api/src/tenant/tenant-rls.test.ts`: isolamento de tenant em geral. `audit_log`: T-1, T-2, isolamento e checkpoints em `apps/api/src/modules/compliance/audit-log-db.test.ts`; precisam de `TEST_DATABASE_URL` (sem ele, são pulados). Nenhum teste de outra tabela de compliance.
+- `apps/api/src/tenant/rls.ts` e `apps/api/src/tenant/tenant-rls.test.ts`: isolamento de tenant em geral. `audit_log`: T-1, T-2, isolamento e checkpoints em `apps/api/src/modules/compliance/audit-log-db.test.ts`; precisam de `TEST_DATABASE_URL`. Em CI (`CI=1` ou `REQUIRE_DB=1`) o arquivo lança erro ao carregar sem ela (`audit-log-db.test.ts:32-33`); localmente os testes são pulados (`describe.skipIf`, `:198`). Nenhum teste de outra tabela de compliance.
 - `apps/api/src/app.ts`: sem rota `/v1/compliance*` nem `/v1/audit*`. `apps/api/src/app.ts:60` tem `/health`.
 - `apps/api/src/health.ts:1-9`: resposta `{status, service, version}`, sem dado de tenant.
 - `audit_log` implementado: `apps/api/db/migrations/0109_m34_audit_log.sql` (append-only; FORCE RLS em `:71-72`; chave HMAC fora do banco em `:7-9`).
