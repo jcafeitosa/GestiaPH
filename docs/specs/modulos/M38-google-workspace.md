@@ -11,7 +11,7 @@ prioridade: P2
 > **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Spec + stub de erro 'não conectado'; zero OAuth/Gmail/Drive. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Sem código de OAuth, Gmail, Calendar ou Drive.
-Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-1, D-2, D-4 (L1), D-5, D-6, D-8 e D-9 a D-12 e D-14 pendentes; D-13 resolvida na reconciliação RF-124).
+Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-2, D-5 e D-6 pendentes; D-1, D-9 a D-12 e D-14 resolvidas em `decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md`; D-13 resolvida na reconciliação RF-124).
 Jurisdição aplicável: `CO`. Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
@@ -92,7 +92,7 @@ RN-6: **Fonte canônica do arquivo oficial (RF-124, reconciliação 2026-12-14):
 RN-7: Desconectar um âmbito remove tokens desse âmbito e revoga o refresh token no Google. Não afeta o outro âmbito. [INFERÊNCIA] revogação remota a validar com CTO.
 RN-8: Indexação de Gmail só com base legal, DPA Google e aviso ao residente aprovados. Enquanto isso, nenhuma indexação. [PENDENTE-ASESOR] (Ley 1581/2012). Fonte: R38 (`critico-consolidado.md:176`); G-GOOGLE-WORKSPACE.
 RN-9: Provisionamento T3, add-on pago e revisão OAuth são HUMAN_ONLY (ADR-019 §3; G-GOOGLE-WORKSPACE, G-LEGAL-MSA). Agente não conecta nem altera conexão. Fonte: `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md` §3.
-RN-10: Rota de tenant: o formato definitivo (`/v1/tenants/{id}/google/*` do doc, ou header `X-Coproperty-Id` do código) é D-1. Até decidir, nenhum contrato é publicado.
+RN-10: Rota e tenant decididos em D-1 (`decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md`): tenant pelo header `X-Coproperty-Id` (`apps/api/src/tenant/guard.ts:35`, `:62`); rota `/v1/google/*`, sem `{id}` no path.
 
 ## 5. Modelo de dados
 
@@ -125,7 +125,7 @@ Sem tabela no repo (`apps/api/src/db/schema.ts`). Modelo planejado, não impleme
 
 ## 6. API e contratos
 
-Divergência a resolver (D-1). Versão do doc de integração (`docs/engineering/integracion-google-workspace.md:43-46`): `POST /v1/tenants/{id}/google/connect`, `GET /v1/tenants/{id}/google/status`, `CRUD /v1/tenants/{id}/google/permissions`, `GET /v1/tenants/{id}/google/mail/threads`. Código atual: nenhuma rota `/v1/tenants/*`; o padrão é header `X-Coproperty-Id` (`apps/api/src/tenant/guard.ts`).
+Divergência resolvida em D-1: tenant pelo header `X-Coproperty-Id` e rota `/v1/google/*`. A tabela abaixo ainda usa o caminho antigo e será reescrita antes de publicar contrato. Versão antiga do doc de integração (`docs/engineering/integracion-google-workspace.md:43-46`): `POST /v1/tenants/{id}/google/connect`, `GET /v1/tenants/{id}/google/status`, `CRUD /v1/tenants/{id}/google/permissions`, `GET /v1/tenants/{id}/google/mail/threads`. Código atual: nenhuma rota `/v1/tenants/*`; o padrão é header `X-Coproperty-Id` (`apps/api/src/tenant/guard.ts`).
 
 | Método | Caminho (proposto) | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
@@ -176,6 +176,10 @@ Sem token, sem conteúdo de e-mail e sem nome de remetente no payload.
 - T-7 (RN-9, US-4): agente (`employment = agent`) que pede conexão recebe 403 `human_only_action`. Defeito: agente conectando conta.
 - T-8 (RN-10): `?tab=` fora da lista não quebra a página (renderiza aba padrão). Defeito: tela em branco.
 - T-9 (US-3): consejo lê documento oficial (200) e não salva (403). Defeito: consejo editando documento oficial.
+- T-10 (RN-2): conexão L2 sem `coproperty_id` é recusada, e a plataforma não grava a conta do conjunto como titular própria. Defeito: GestiaPH assumindo titularidade da conta.
+- T-11 (RN-3): conexão Drive sem aprovação T3 pede somente `drive.file`; pedido de escopo amplo recebe 403 `google_scope_denied`. Defeito: escopo amplo por padrão.
+- T-12 (RN-5): modo padrão por tenant: administradora com vários conjuntos recebe C; conjunto autogestionado recebe A. Defeito: modo errado para o tipo de tenant.
+- T-13 (RN-10): rotas Google em `packages/contracts` usam `/v1/google/*` e recebem o tenant pelo header `X-Coproperty-Id`; `/v1/tenants/{id}/google/*` é recusado. Defeito: tenant no path, fora da decisão D-1.
 
 ## 11. Debate e decisões
 
@@ -203,7 +207,7 @@ D-n:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Rota e header de tenant: `/v1/tenants/{id}/google/*` (doc) ou `X-Coproperty-Id` (código) | `integracion-google-workspace.md:43-46`; `apps/api/src/tenant/guard.ts` | `pendente CEO` + CTO |
+| D-1 | Rota e header de tenant: `/v1/google/*` com tenant pelo header `X-Coproperty-Id` | `integracion-google-workspace.md:43-46`; `apps/api/src/tenant/guard.ts:35`, `:62`; `decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md` | `aceita` (Carlos, 16/12, delegação do Julio) |
 | D-2 | Status de ADR-006 (`proposed`) frente a ADR-018 (`accepted`, emenda) | ADR-006; ADR-018 | `pendente CEO` + CTO + Legal |
 | D-3 | GestiaPH não é titular; conjunto é dono da conta | ADR-018 | `aceita` |
 | D-4 | DWD não é usada para conjuntos (L2); L1 enterprise com contrato fica em aberto | ADR-018 (T1/T2/T3) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): DWD não é usada para conjuntos; L1 enterprise fica fora da v1: delegação ampla exige decisão própria |
@@ -211,12 +215,12 @@ D-n:
 | D-6 | Indexação de Gmail sob Ley 1581 e DPA Google | R38; G-GOOGLE-WORKSPACE | `pendente asesor` |
 | D-7 | Escopo `drive.file` como padrão | ADR-018 | `aceita` |
 | D-8 | Quem aprova a conexão L1 (director ou admin PH) | `modulo-google-workspace-conjunto.md`; M52 D-14 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): conexão L1 aprovada pelo admin PH no conjunto e pelo director na administradora: quem tem o contrato decide |
-| D-9 | OAuth misto (L1 e L2 no mesmo token) fora do sistema; tokens separados por L1 e L2 | RN-9; M38-2 | `pendente CTO` + CEO |
-| D-10 | iframe do Gmail fora do sistema | seção 1 e 14 | `pendente CEO` + CPO |
-| D-11 | Export de correio e IMAP massivo fora do sistema | seção 1 e 14 | `pendente CEO` + Legal |
-| D-12 | Google Vault fora do sistema | seção 1 e 14 | `pendente CEO` + Legal |
+| D-9 | OAuth misto (L1 e L2 no mesmo token) fora do sistema; tokens separados por L1 e L2 | RN-9; M38-2; `decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md` | `aceita` (Carlos, 16/12) |
+| D-10 | iframe do Gmail fora do sistema | seção 1 e 14; `decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md` | `aceita` (Carlos, 16/12) |
+| D-11 | Export de correio e IMAP massivo fora do sistema | seção 1 e 14; `decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md` | `aceita` (Carlos, 16/12) |
+| D-12 | Google Vault fora do sistema | seção 1 e 14; `decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md` | `aceita` (Carlos, 16/12) |
 | D-13 | Binário canônico **não** é o Drive por padrão: fonte canônica é o `storage_ref` do M16 para documento da plataforma; o Drive do conjunto é espelho/vínculo (`drive_file_id`) — ver RN-6. **Decisão registrada neste doc perdedor:** o texto anterior da RN-6 (ADR-006 decisão 6: binário no Drive) perde para o M16 D-1, alinhado à titularidade do ADR-018. | seção 1 e 14; [M16](M16-documentos-contratos.md) D-1/RN-6; ADR-018 | `aceita` (reconciliação RF-124, 2026-12-14) |
-| D-14 | Operação de correio, dentro do GestiaPH ou de terceiros: só deep link | seção 1 e 14 | `pendente CEO` + CPO |
+| D-14 | Operação de correio, dentro do GestiaPH ou de terceiros: só deep link | seção 1 e 14; `decisoes-carlos/DEC-2026-12-16-M38-google-workspace.md` | `aceita` (Carlos, 16/12) |
 | D-15 | Agente conectando ou alterando conexão Google | RN-9; ADR-019 §3 | `aceita` |
 
 Objeções do Crítico:
@@ -243,10 +247,10 @@ Objeções do Crítico:
 ## 14. Fora de escopo
 
 - Domain-wide delegation para L2 (D-4; `aceita` para L2).
-- iframe do Gmail (D-10; `pendente CEO`).
-- Export de correio e IMAP massivo (D-11; `pendente CEO`).
-- Operação de correio, de terceiros ou dentro do GestiaPH (D-14; `pendente CEO`).
-- Google Vault (D-12; `pendente CEO`).
+- iframe do Gmail (D-10; `aceita`, Carlos 16/12).
+- Export de correio e IMAP massivo (D-11; `aceita`, Carlos 16/12).
+- Operação de correio, de terceiros ou dentro do GestiaPH (D-14; `aceita`, Carlos 16/12: só deep link).
+- Google Vault (D-12; `aceita`, Carlos 16/12).
 - Binário canônico no Drive por padrão (D-13; `aceita` na reconciliação RF-124 — fonte canônica é o `storage_ref` do M16, ver RN-6).
 - Indexação de Gmail sem RN-8 (D-6; `pendente asesor`).
 - Agente conectando conta (D-15; `aceita`, ADR-019 §3).
