@@ -2,11 +2,14 @@ import { describe, expect, test } from "bun:test";
 import {
   checkDeviceClock,
   checkRequestedKind,
+  LEY_2101_WEEKLY_CAP_SCHEDULE,
   MAX_DEVICE_SKEW_MS,
   isHumanEmployment,
   nextKindFor,
   parseEmployment,
   requireHumanEmployment,
+  weeklyOrdinaryHoursOn,
+  weeklyOrdinaryMinutesOn,
 } from "./rules.ts";
 
 describe("M39 capacidade 1: pure time-entry rules", () => {
@@ -68,5 +71,39 @@ describe("RN-17 employment semantics (#554): a domain value, not a bare literal"
     expect(isHumanEmployment("agent")).toBe(false);
     expect(isHumanEmployment(null)).toBe(false);
     expect(isHumanEmployment(undefined)).toBe(false);
+  });
+});
+
+describe("Ley 2101 weekly ordinary cap by effective date (#418, RF-146)", () => {
+  test("the schedule is the explicit legal steps, in order, with no fixed 40 h step", () => {
+    expect(LEY_2101_WEEKLY_CAP_SCHEDULE).toEqual([
+      { effectiveFrom: "2023-07-15", weeklyHours: 47 },
+      { effectiveFrom: "2024-07-15", weeklyHours: 46 },
+      { effectiveFrom: "2025-07-15", weeklyHours: 44 },
+      { effectiveFrom: "2026-07-15", weeklyHours: 42 },
+    ]);
+  });
+
+  test("each step applies from its effective date until the next one", () => {
+    expect(weeklyOrdinaryHoursOn("2023-07-15")).toBe(47);
+    expect(weeklyOrdinaryHoursOn("2024-07-14")).toBe(47);
+    expect(weeklyOrdinaryHoursOn("2024-07-15")).toBe(46);
+    expect(weeklyOrdinaryHoursOn("2025-07-14")).toBe(46);
+    expect(weeklyOrdinaryHoursOn("2025-07-15")).toBe(44);
+    expect(weeklyOrdinaryHoursOn("2026-07-14")).toBe(44);
+    expect(weeklyOrdinaryHoursOn("2026-07-15")).toBe(42);
+    expect(weeklyOrdinaryHoursOn("2026-12-14")).toBe(42);
+  });
+
+  test("before the first step, and for malformed dates, no cap is asserted", () => {
+    expect(weeklyOrdinaryHoursOn("2023-07-14")).toBeNull();
+    expect(weeklyOrdinaryHoursOn("2026-13-01")).toBeNull();
+    expect(weeklyOrdinaryHoursOn("14/12/2026")).toBeNull();
+    expect(weeklyOrdinaryHoursOn("")).toBeNull();
+  });
+
+  test("minutes are hours times 60, or null when no cap applies", () => {
+    expect(weeklyOrdinaryMinutesOn("2026-12-14")).toBe(42 * 60);
+    expect(weeklyOrdinaryMinutesOn("2023-07-14")).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ import { coproperties, memberships, membershipInvitations, persons, unitMembersh
 import { acceptInvitationBodySchema, batchByUnitInvitationsBodySchema, createInvitationBodySchema, type BatchByUnitInvitationsResponse } from "@gestiaph/contracts/tenant";
 import type { TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
-import { isDevAuthEnabled } from "./auth-dev.ts";
+import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import { errorResponse } from "./errors.ts";
 import { requireTenantContext } from "./guard.ts";
 import { withTenantContext } from "./rls.ts";
@@ -144,11 +144,11 @@ async function sendInvitationEmail(
 }
 
 export async function handleCreateInvitation(req: Request): Promise<Response> {
-  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
-
+  // Tenant guard and role check first: missing credentials are 401 and a wrong role is 403 before the dev-auth refusal.
   const ctx = await requireTenantContext(req);
   if (ctx instanceof Response) return ctx;
   if (!ctx.roles.includes(Role.ADMIN_PH)) return errorResponse("forbiddenRole");
+  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
 
   const json: unknown = await req.json().catch(() => undefined);
   const parsed = createInvitationBodySchema.safeParse(json);
@@ -274,7 +274,12 @@ export async function handleCreateBatchInvitationsByUnit(req: Request): Promise<
  * rolls back, leaving the invitation pending.
  */
 export async function handleAcceptInvitation(req: Request): Promise<Response> {
-  if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
+  // Dev auth has no Better Auth user to accept with: a missing dev credential is 401, any dev user is 501.
+  if (isDevAuthEnabled()) {
+    const userOrErr = resolveUserIdFromRequest(req);
+    if (userOrErr instanceof Response) return userOrErr;
+    return errorResponse("devAuthUnsupported");
+  }
 
   const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
   if (!session?.user) return errorResponse("unauthenticated");

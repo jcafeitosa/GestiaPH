@@ -1,10 +1,10 @@
 // LiveKit webhook verification (ADR-028 §7, M65 §5). A webhook is trusted only when its JWT signature and body hash
 // match our API secret. Verified events of our rooms are stored as the system actor below (CEO decision, 2026-12-10).
 import { WebhookReceiver, type WebhookEvent } from "livekit-server-sdk";
-import { eq, sql } from "drizzle-orm";
-import { coproperties, eventStore } from "../db/schema.ts";
-import { appendEvents } from "../events/event-store.ts";
-import { withTenantContext, type DbTx } from "../tenant/rls.ts";
+import { eq } from "drizzle-orm";
+import { coproperties } from "../db/schema.ts";
+import { appendEvents, currentStreamVersion, hasStreamEventWithPayload } from "../events/event-store.ts";
+import { withTenantContext } from "../tenant/rls.ts";
 import type { LiveKitConfig } from "./config.ts";
 import { parseRoomName } from "./rooms.ts";
 import { logError } from "../observability/logger.ts";
@@ -36,7 +36,7 @@ export async function verifyWebhook(
   return { event: event.event, ...parsed, raw: event };
 }
 
-/** Webhook actor (CEO decision, 2026-12-10): a system actor with no user. Stored in event_store.actor_user_id. */
+/** Webhook actor (CEO decision, 2026-12-10): a system actor with no user. Stored in the event store actor column. */
 export const WEBHOOK_ACTOR = "system:livekit-webhook";
 const NO_MANAGEMENT_COMPANY = "00000000-0000-0000-0000-000000000000";
 
@@ -54,16 +54,8 @@ export function webhookEventType(event: string): string | null {
   return (STORED_EVENTS as readonly string[]).includes(event) ? `call.room.${event}.v1` : null;
 }
 
-async function currentVersion(tx: DbTx, streamId: string): Promise<number> {
-  const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
-    .from(eventStore)
-    .where(eq(eventStore.streamId, streamId));
-  return Number(row?.max ?? 0);
-}
-
 /**
- * Stores a verified webhook event in the event_store of the tenant named by the room we issued. The tenant is validated
+ * Stores a verified webhook event in the event store of the tenant named by the room we issued. The tenant is validated
  * against the database first: under the app role and the claimed coproperty scope, the coproperty row is only visible if
  * it exists, so a signed event naming a coproperty that does not exist writes nothing. Idempotent on the LiveKit event
  * id, so a LiveKit retry does not duplicate. Returns "stored", "duplicate", "unknownTenant" or "ignored".
@@ -92,16 +84,20 @@ export async function persistWebhookEvent(
 
       const streamId = `call_room:${room}`;
       if (eventId) {
-        const dup = await tx.execute(
-          sql`select 1 from event_store where stream_id = ${streamId} and payload->>'livekit_event_id' = ${eventId} limit 1`,
+        const duplicate = await hasStreamEventWithPayload(
+          tx,
+          verified.copropertyId,
+          streamId,
+          "livekit_event_id",
+          eventId,
         );
-        if ((dup as unknown as unknown[]).length > 0) return "duplicate" as const;
+        if (duplicate) return "duplicate" as const;
       }
       await appendEvents(tx, {
         copropertyId: verified.copropertyId,
         countryCode: cop.countryCode,
         streamId,
-        expectedVersion: await currentVersion(tx, streamId),
+        expectedVersion: await currentStreamVersion(tx, verified.copropertyId, streamId),
         events: [
           {
             type,
