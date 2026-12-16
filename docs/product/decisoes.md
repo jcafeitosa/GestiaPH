@@ -214,6 +214,6 @@ Registro pedido pelo Carlos (DEC-2026-12-16-mutirao-342-994-998, item 2). Estado
 | D-32 (M52) | Ordem de atendimento: portaria primeiro, com escalonamento ao supervisor | proposta | CEO + CSO + CPO |
 
 - **Histórico:** a #994 (mesclada em 2026-12-16 13:48:54Z por jcafeitosa) registrou essas quatro linhas como `aceita (Julio, #390)`. A #1006 (mesclada em 2026-12-16 16:05:58Z) removeu a seção inteira do arquivo. Esta seção substitui o registro removido, agora como proposta.
-- **Não verificado:** não há no canal nem no issue #390 uma decisão assinada pelo Julio para essas quatro linhas. O comentário do CPO no #390 (2026-12-15 02:43:43Z) diz "pendente de decisão, sem PR".
+- **Não verificado:** não há no canal nem no issue #390 uma decisão assinada pelo Julio para essas quatro linhas. O comentário do CPO no #390 (2026-12-16 02:43:43Z) diz "pendente de decisão, sem PR".
 - **Aceite:** quando um papel assinar, o dono da frente atualiza a linha para `aceita` com a data e o link da assinatura. Parte jurídica (Legal) vai ao asesor, sem decisão de produto aqui.
 - **Fora deste registro:** as decisões de RF-190 (#462) que a #994 também registrou (canal por ator e seletor de contexto) foram removidas pela #1006 junto com esta seção. Não foram restauradas aqui: cabem ao CPO confirmar.
