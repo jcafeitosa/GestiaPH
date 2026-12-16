@@ -592,7 +592,21 @@ export const edgeAnnounces = pgTable(
     uniqueIndex("edge_announce_code_hash_uq").on(t.codeHash),
     uniqueIndex("edge_announce_poll_token_hash_uq").on(t.pollTokenHash),
     index("edge_announce_expires_idx").on(t.expiresAt),
-    pgPolicy("edge_announce_app_access", {
+    
+
+#352: fn_list_memberships SECURITY DEFINER para eliminar N+1 em handleListMemberships
+CREATE OR REPLACE FUNCTION fn_list_memberships(coproperty_id text)
+RETURNS TABLE(id text, user_id text, role text, management_company_id text) AS \$\$
+BEGIN
+  RETURN QUERY
+  SELECT m.id::text, m.user_id::text, r.role::text, m.management_company_id::text
+  FROM memberships m
+  JOIN roles r ON m.role_id = r.id
+  WHERE m.coproperty_id = copropy_id
+  AND m.status = 'ACTIVE';
+END;
+\$\$ LANGUAGE plpgsql SECURITY DEFINER;
+pgPolicy("edge_announce_app_access", {
       as: "permissive",
       for: "all",
       to: "gestiaph_app",
