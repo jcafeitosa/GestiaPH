@@ -2,7 +2,13 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { errorResponse } from "./errors.ts";
 import { resolveSessionCaller } from "./guard.ts";
-import { enterDerivedTenantScope, isTenantScopeDenied, RLS_APP_ROLE, type DbTx } from "./rls.ts";
+import {
+  assertMembershipHeldInTx,
+  enterDerivedTenantScope,
+  isTenantScopeDenied,
+  RLS_APP_ROLE,
+  type DbTx,
+} from "./rls.ts";
 import type { CopropertyRole, TenantContext } from "./types.ts";
 
 /**
@@ -28,13 +34,16 @@ export async function withTenantRequest<T>(
       // The app role is the only caller: the API login reaches data only through it (app-login-role test).
       await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
       const scope = await enterDerivedTenantScope(tx, caller.sessionToken, caller.copropertyId);
-      return handler(tx, {
+      const result = await handler(tx, {
         userId: scope.userId,
         copropertyId: scope.copropertyId,
         managementCompanyId: scope.managementCompanyId,
         roles: scope.roles as CopropertyRole[],
         principalKind: "human",
       });
+      // GES-62 / #357: a membership revoked during the request refuses its writes (FOR SHARE until commit).
+      await assertMembershipHeldInTx(tx, scope);
+      return result;
     });
   } catch (err) {
     if (isTenantScopeDenied(err)) return errorResponse("forbiddenCoproperty");
