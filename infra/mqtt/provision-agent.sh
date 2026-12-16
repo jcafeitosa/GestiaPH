@@ -104,7 +104,7 @@ trap 'rm -f "$tmp_pw"' EXIT
 
 # mosquitto_passwd roda dentro da imagem oficial: o hash (PBKDF2) é o único valor gravado.
 docker run --rm -v "$secrets:/work" --entrypoint sh "$image" -c \
-  'touch /work/passwd && mosquitto_passwd /work/passwd "$1" < /work/.new-password.tmp && chmod 644 /work/passwd' \
+  'touch /work/passwd && mosquitto_passwd /work/passwd "$1" < /work/.new-password.tmp && chmod 600 /work/passwd' \
   sh "$agent"
 
 if [[ ! -f "$secrets/acl" ]]; then
