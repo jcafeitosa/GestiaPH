@@ -8,7 +8,13 @@ if (import.meta.env.PROD && !appUrl) {
 export const portal = (appUrl ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 
 // Links into the app carry the ADR-009 UTM parameters so each landing section that sends
-// a visitor is recorded.
+// a visitor is recorded. utm_campaign names the section that sends the visitor:
+//   header      navigation link in the header (home page)
+//   cta-final   closing call to action (home page)
+//   cluster-<slug>  call to action on a cluster page
+//   legal       link in the legal pages
+// ADR-009 lists header, hero, cta-final, perfil and footer; cluster-<slug> and legal are
+// used by the code but not yet listed there. Add a campaign here and in ADR-009 together.
 export const appLink = (path: string, campaign: string): string => {
   const url = new URL(`${portal}${path}`);
   url.searchParams.set("utm_source", "gestiaph.co");
