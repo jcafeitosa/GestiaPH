@@ -46,12 +46,12 @@ Público: `accountant` (contador; cargo em M13), `admin_ph` (leitura de export),
 | Gate | Estado | Efeito | Evidência |
 | --- | --- | --- | --- |
 | G-FISC | `en progreso` em `critico-consolidado.md:31`; `abierto` em `:86` | Bloqueia M47-5 (piloto) e qualquer export que dependa de sandbox DIAN | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| GAP-C01 | Gap de auditoria, sem linha própria na tabela de 2026-12-09 | Sem dono claro do formato Siigo/Helisa e da validação com o contador. Bloqueia M47-1 | `docs/programa/auditoria-individual-modulos-personas.md` (L565) |
+| GAP-C01 | Gap de auditoria, sem linha própria na tabela de 2026-12-09 | Dono: Integrações (GAP-C01, DEC-2026-12-16-M47-M48-integracoes.md), com validação do contador. Bloqueia M47-1 | `docs/programa/auditoria-individual-modulos-personas.md` (L565) |
 | M13 | `M13-fiscal-contabilidad.md` (spec); `journal_*` planejado, não implementado | Sem lançamentos reais, export não tem fonte. Bloqueia M47-2 e M47-4 | [M13](M13-fiscal-contabilidad.md); `docs/product/modulo-contabilidad-dian-niif.md:126` |
 | M1 | Migração U32 (`docs/programa/catalogo-modulos.md:83`) | Versão do plano de contas e migração de dados do ERP dependem do módulo de migração | `docs/programa/catalogo-modulos.md:83` |
 | G-TENANT | `en progreso` em `critico-consolidado.md:21` | Sem RLS validado, export de um tenant pode vazar | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Import e export precisam de trilha append-only (RN-4) | [M34](M34-compliance.md) |
-| D-1 a D-3 | `pendente CEO`, `pendente CEO + CFO`, `pendente asesor` (§11) | Escopo do piloto, formato de arquivo e base legal de dados de terceiros | §11 |
+| D-3 | `pendente asesor` (§11) | Base legal e retenção de dado de terceiro exportado; até o parecer, export sem NIT de pessoa natural | §11; DEC-2026-12-16-M47-M48-integracoes.md |
 
 Sem formato de arquivo validado com o ERP, M47 não passa de `spec-only`. Amostra oficial do Siigo e da Helisa não está no repositório (ver Q-1).
 
@@ -203,6 +203,12 @@ Os eventos não carregam linha de lançamento nem NIT. Apenas identificadores e 
 | T-7 | integração | Tenant A não lê export nem import do tenant B (RLS) | RN-12, G-TENANT |
 | T-8 | unidade | Payload de `admin_ph` não contém linha de lançamento nem NIT de pessoa natural | RN-8 |
 | T-9 | unidade | Agente de contabilidade tenta `apply` → `403 human_only_action`; cria `ApprovalRequest` | US-4, RN-7 |
+| T-10 | integração | Dry-run de import não escreve nenhuma linha; `apply` sem `ApprovalRequest` aprovado é recusado. Defeito: import aplicado sem passar pelo dry-run e sem aprovação | RN-3 |
+| T-11 | unidade | Credencial do ERP não aparece em arquivo do repositório, em log nem em payload de evento. Defeito: segredo vazado | RN-6, D-6 |
+| T-12 | integração | `ledger_export_run`, `ledger_import_batch` e `chart_account_map` sem `country_code` são recusados. Defeito: registro sem país | RN-9, M52 RN-12 |
+| T-13 | unidade | Separador decimal e moeda do export vêm do pacote de país, sem valor fixo de COP ou de `,`. Defeito: formato numérico fixo no código | RN-10 |
+| T-14 | integração | NIT com dígito de verificação inválido não entra no export: o adaptador CO recusa com `422 nit_invalid`. Defeito: NIT inválido exportado | RN-11 |
+| T-15 | integração | Resumo de fornecedor por `tax_id` só existe dentro do tenant; export de outro tenant não traz agregado. Defeito: fuga de dado de fornecedor entre tenants | RN-12 |
 
 Os testes dependem de M13 (período fechado, lançamentos), de pacote de país com PUC como dado e de fixtures marcadas `fixture`. Nenhum teste usa credencial real.
 
@@ -233,9 +239,9 @@ Decisões (D-n):
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Escopo do piloto: export de período fechado e import com dry-run; sincronização viva fora do escopo do módulo (dono: CEO) | Este documento; catálogo (`catalogo-modulos.md:83`, E4 ext.) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): piloto com export de período fechado e import com dry-run; sincronização viva fora: escopo mínimo e reversível |
-| D-2 | Formato de arquivo Siigo e Helisa (campos, separadores, codificação) e dono de GAP-C01 | GAP-C01; Q-1 | pendente CEO + CFO |
+| D-2 | Formato de arquivo Siigo e Helisa (campos, separadores, codificação) e dono de GAP-C01 | GAP-C01; Q-1 | `aceita` (Carlos, 16/12: (a), export em arquivo; DEC-2026-12-16-M47-M48-integracoes.md) |
 | D-3 | Base legal e retenção de dado de terceiros exportado ao ERP (NIT de pessoa natural) | Ley 1581; M10 Q-9 (padrão de retenção) | pendente asesor |
-| D-4 | Versão do plano de contas do pacote CO e migração de dados (M1 U32) | `catalogo-modulos.md:83`; M13 | pendente CFO + contador |
+| D-4 | Versão do plano de contas do pacote CO e migração de dados (M1 U32) | `catalogo-modulos.md:83`; M13 | `aceita` (Carlos, 16/12: (a), versão fixa; DEC-2026-12-16-M47-M48-integracoes.md) |
 | D-5 | Agente de contabilidade: apenas preparação; aplicação e exportação para terceiro exigem `ApprovalRequest` | ADR-019 §2, §3 | aceita |
 | D-6 | Credenciais do ERP no vault por tenant, sem arquivo no repositório | ADR-017 | aceita |
 | D-7 | ERPs além de Siigo e Helisa fora do escopo deste módulo; novo provedor exige adaptador e decisão de produto (dono: CEO) | ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): outros ERPs fora; novo provedor exige adaptador e decisão de produto: escopo |
