@@ -53,7 +53,7 @@ Público: `accountant` (confirma), `admin_ph` (sobe factura e acompanha), `revis
 | G-TENANT | `en progreso` em `critico-consolidado.md:21` | Bloqueia M48-2 (`invoice_ingests`) até RLS testado | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Bloqueia M48-5 (trilha em M34) | [M34](M34-compliance.md) |
 | M24 | `docs/specs/modulos/M24-proveedores.md` (spec) | Destino da CxP (`supplier_payables` de M24, §5/RN-11 — dono único RF-122); sem código | [M24](M24-proveedores.md) |
-| D-1, D-2, D-3 | `pendente CEO + CFO`, `pendente CEO + CTO + Legal`, `pendente asesor` (§11) | Limiar de revisão, provedor de OCR e base legal de dado de NIT de pessoa natural | §11 |
+| D-3 | `pendente asesor` (§11) | Base legal e retenção de NIT de pessoa natural; até o parecer, guardar mascarado ou em hash | §11; DEC-2026-12-16-M47-M48-integracoes.md |
 
 Sem D-1 fechado, a revisão humana acima de limite não tem valor; a API responde `422 threshold_not_configured` (padrão de M53 §5).
 
@@ -234,11 +234,11 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Limiar de valor para revisão humana acima do qual confirmar exige segunda pessoa (`dual_approval_required`). É o limiar de **revisão OCR/confirmação do M48**, distinto dos limiares de aprovação de gasto do M24 (`approval_thresholds`, dono único RF-121): não reutiliza aquela tabela. | M53 §11.2 D-3 (limiares com CFO e Legal); M53 §5 | pendente CEO + CFO |
-| D-2 | Provedor de OCR e ADR de escolha (dado sai do tenant para terceiro) | G-IA; ADR-017 | pendente CEO + CTO + Legal |
+| D-1 | Limiar de valor para revisão humana acima do qual confirmar exige segunda pessoa (`dual_approval_required`). É o limiar de **revisão OCR/confirmação do M48**, distinto dos limiares de aprovação de gasto do M24 (`approval_thresholds`, dono único RF-121): não reutiliza aquela tabela. | M53 §11.2 D-3 (limiares com CFO e Legal); M53 §5 | `aceita` (Carlos, 16/12, segunda pessoa até limiar; padrão provisório; DEC-2026-12-16-M47-M48-integracoes.md) |
+| D-2 | Provedor de OCR e ADR de escolha (dado sai do tenant para terceiro) | G-IA; ADR-017 | `aceita` (Carlos, 16/12: OCR interno, (a); DEC-2026-12-16-M47-M48-integracoes.md) |
 | D-3 | Base legal, retenção e acesso a arquivo e payload com NIT de pessoa natural | Ley 1581; M10 Q-9 (padrão) | pendente asesor |
-| D-4 | Limiar de confiança para marcar campo como `needs_review` | Este documento (RN-3) | pendente CFO + asesor |
-| D-5 | Tolerância de duplicidade (diferença de caractere, zero à esquerda no número) | Este documento (RN-6) | pendente CFO |
+| D-4 | Limiar de confiança para marcar campo como `needs_review` | Este documento (RN-3) | `aceita` (Carlos, 16/12: 0,98, padrão provisório; DEC-2026-12-16-M47-M48-integracoes.md) |
+| D-5 | Tolerância de duplicidade (diferença de caractere, zero à esquerda no número) | Este documento (RN-6) | `aceita` (Carlos, 16/12: (c); DEC-2026-12-16-M47-M48-integracoes.md) |
 | D-6 | Escopo de M48: RADIAN fora deste módulo; conferência em M48-4 só depois de G-FISC (dono: CEO) | `docs/engineering/dian-radian-recepcion-fe.md`; G-FISC | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): RADIAN fora do M48; conferência só após G-FISC: dependência de gate |
 | D-7 | Confirmação humana obrigatória para criar CxP | M48 atual (capacidade "confirmação humana registrada"); ADR-019 §2 | aceita |
 | D-8 | Brasil fora do sistema (D-O1); GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); D-O1 | aceita |
