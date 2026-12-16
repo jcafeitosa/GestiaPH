@@ -499,7 +499,7 @@ jobs:
 
       - name: Fix expired Microsoft apt key
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list || true
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium
 
@@ -547,7 +547,7 @@ jobs:
 
       - name: Fix expired Microsoft apt key
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list || true
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium
 
