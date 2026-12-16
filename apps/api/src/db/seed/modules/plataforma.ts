@@ -42,7 +42,7 @@ export async function seedPlataforma(users: DemoUsers): Promise<void> {
     `);
     await tx.execute(sql`
       insert into platform_onboarding_run (id, account_id, started_by, idempotency_key)
-      values (${DEMO_ONBOARDING_RUN_ID}, ${DEMO_ONBOARDING_ACCOUNT_ID}, ${users.owner}, 'seed-demo-onboarding-001')
+      values (${DEMO_ONBOARDING_RUN_ID}, ${DEMO_ONBOARDING_ACCOUNT_ID}, ${owner}, 'seed-demo-onboarding-001')
       on conflict (id) do nothing
     `);
     for (const stepCode of DEMO_ONBOARDING_STEPS) {
@@ -62,7 +62,7 @@ export async function seedPlataforma(users: DemoUsers): Promise<void> {
       insert into platform_support_session (id, operator_user_id, coproperty_id, reason, started_at, expires_at)
       values (
         ${DEMO_SUPPORT_SESSION_ID},
-        ${users.owner},
+        ${owner},
         ${CO_A},
         ${"Sesión de demostración: revisión de la copropiedad con el equipo de soporte."},
         now(),
