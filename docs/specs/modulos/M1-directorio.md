@@ -163,6 +163,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | --- | --- | --- |
 | Tabelas `unit`, `person`, `unit_membership`, `coefficient_*`, `jurisdiction_rule` | presente en schema y migraciones (`0003`) | `apps/api/src/db/schema.ts:259` (`units`), `:299` (`persons`), `:586` (`unitMemberships`), `:618` (`coefficientVersions`), `:642` (`coefficientValues`), `:676` (`copropertyManagements`), `:733` (`jurisdictionRules`) |
 | `country_code` em `coproperties` | presente | `apps/api/src/db/schema.ts:100` |
+| Rutas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` y `/v1/onboarding/imports` existen | `apps/api/src/app.ts:439-449` | Existen el schema de contrato (`packages/contracts/src/directorio.ts`) y las páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta el onboarding completo L1 -> L2 -> unidades como flujo único, o export y el vínculo persona-unidad.
 | RLS por `coproperty_id` em tabelas de tenant | parcial (`jurisdiction_rule` só SELECT, sem RLS; inventário em `apps/api/src/tenant/rls-inventory.test.ts`) | `apps/api/db/migrations/0001_tenant_rls.sql:1-11`, `0003_m1_directorio_e0.sql`, `0009_wompi_events_rls_deny.sql` |
 | Papéis de M1 | parcial | `apps/api/src/auth/roles.ts:6-20` |
 | Guarda de tenant e contexto de RLS | parcial | `apps/api/src/tenant/guard.ts:10-59`; `apps/api/src/tenant/rls.ts:31-46` |
