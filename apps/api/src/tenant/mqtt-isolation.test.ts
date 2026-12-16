@@ -155,7 +155,7 @@ describe("ACL generator (infra/mqtt/provision-agent.sh)", () => {
     expect(lines).toContain("infra/mqtt/secrets/");
   });
 
-  it("generates an ACL where every topic grant is scoped to the provisioned coproperty prefix", () => {
+  it("generates an ACL where every topic grant is scoped to the provisioned coproperty and to the user's own id (#257)", () => {
     const box = sandbox();
     expect(provision(box, ["agent-a", COPROPERTY_A]).exitCode).toBe(0);
     expect(provision(box, ["agent-b", COPROPERTY_B]).exitCode).toBe(0);
@@ -173,16 +173,20 @@ describe("ACL generator (infra/mqtt/provision-agent.sh)", () => {
         continue;
       }
       // Anything that is not a user block or a scoped topic line (pattern, bare `topic #`, ...) fails here.
-      const topicMatch = new RegExp(`^topic readwrite gestiaph/(${UUID_RE})/#$`).exec(line);
+      const topicMatch = new RegExp(`^topic (read|write) gestiaph/(${UUID_RE})/(command|events|health)/([A-Za-z0-9._-]+)/#$`).exec(line);
       expect(topicMatch, `unexpected ACL line: ${line}`).not.toBeNull();
       expect(currentUser, "topic line outside a user block").toBeDefined();
-      grants.push({ user: currentUser ?? "", topic: topicMatch?.[1] ?? "" });
+      // The last path segment before /# is the user's own id: no grant reaches another device's namespace.
+      expect(topicMatch?.[4], `grant outside ${currentUser}'s own namespace: ${line}`).toBe(currentUser);
+      grants.push({ user: currentUser ?? "", topic: `${topicMatch?.[2]}:${topicMatch?.[1]}:${topicMatch?.[3]}` });
     }
 
-    expect(grants).toEqual([
-      { user: "agent-a", topic: COPROPERTY_A },
-      { user: "agent-b", topic: COPROPERTY_B },
-    ]);
+    const scope = (user: string, co: string) => [
+      { user, topic: `${co}:read:command` },
+      { user, topic: `${co}:write:events` },
+      { user, topic: `${co}:write:health` },
+    ];
+    expect(grants).toEqual([...scope("agent-a", COPROPERTY_A), ...scope("agent-b", COPROPERTY_B)]);
   });
 
   it("refuses coproperty values that would widen the grant (wildcards, short or non-UUID values)", () => {
@@ -298,22 +302,23 @@ describe("ACL roles (static, generator output)", () => {
     return readAcl(box);
   }
 
-  test("device grants are exactly: read command/#, write event/#, write health/#", () => {
+  test("device grants are exactly: read command/<id>/#, write events/<id>/#, write health/<id>/#", () => {
     const users = parseAcl(roleAcl());
     const device = users.find((u) => u.user === "device-a");
     expect(device?.grants).toEqual([
-      { mode: "read", topic: `${P}/command/#` },
-      { mode: "write", topic: `${P}/event/#` },
-      { mode: "write", topic: `${P}/health/#` },
+      { mode: "read", topic: `${P}/command/device-a/#` },
+      { mode: "write", topic: `${P}/events/device-a/#` },
+      { mode: "write", topic: `${P}/health/device-a/#` },
     ]);
   });
 
-  test("agent grants are exactly: write command/#, read event/#, read health/#", () => {
+  test("agent grants are exactly: write command/#, read event/#, read events/#, read health/#", () => {
     const users = parseAcl(roleAcl());
     const agent = users.find((u) => u.user === "agent-a");
     expect(agent?.grants).toEqual([
       { mode: "write", topic: `${P}/command/#` },
       { mode: "read", topic: `${P}/event/#` },
+      { mode: "read", topic: `${P}/events/#` },
       { mode: "read", topic: `${P}/health/#` },
     ]);
   });
@@ -322,28 +327,42 @@ describe("ACL roles (static, generator output)", () => {
     const users = parseAcl(roleAcl());
     const device = users.find((u) => u.user === "device-a");
     expect(canPublish(device, `${P}/command/door-1`)).toBe(false);
+    expect(canPublish(device, `${P}/command/device-a/door-1`)).toBe(false);
     expect(canPublish(device, `${P}/command/#`)).toBe(false);
     // The grants it does have still work.
-    expect(canPublish(device, `${P}/event/door-1`)).toBe(true);
-    expect(canPublish(device, `${P}/health/device-1`)).toBe(true);
-    expect(canSubscribe(device, `${P}/command/door-1`)).toBe(true);
+    expect(canPublish(device, `${P}/events/device-a/door-1`)).toBe(true);
+    expect(canPublish(device, `${P}/health/device-a/status`)).toBe(true);
+    expect(canSubscribe(device, `${P}/command/device-a/door-1`)).toBe(true);
   });
 
-  test("a device cannot read event/ or health/ (no subscribe on the other side of its own traffic)", () => {
+  test("a device is confined to its own id: no publish or subscribe in another device's namespace (#257)", () => {
+    const users = parseAcl(roleAcl());
+    const device = users.find((u) => u.user === "device-a");
+    expect(canPublish(device, `${P}/events/device-z/door-1`)).toBe(false);
+    expect(canPublish(device, `${P}/events/door-1`)).toBe(false);
+    expect(canPublish(device, `${P}/health/device-z/status`)).toBe(false);
+    expect(canSubscribe(device, `${P}/command/device-z/door-1`)).toBe(false);
+    expect(canSubscribe(device, `${P}/command/door-1`)).toBe(false);
+  });
+
+  test("a device cannot read event/, events/ or health/ (no subscribe on the other side of its own traffic)", () => {
     const users = parseAcl(roleAcl());
     const device = users.find((u) => u.user === "device-a");
     expect(canSubscribe(device, `${P}/event/door-1`)).toBe(false);
-    expect(canSubscribe(device, `${P}/health/device-1`)).toBe(false);
+    expect(canSubscribe(device, `${P}/events/device-a/door-1`)).toBe(false);
+    expect(canSubscribe(device, `${P}/health/device-a/status`)).toBe(false);
   });
 
-  test("an agent cannot publish on event/ or health/", () => {
+  test("an agent cannot publish on event/, events/ or health/", () => {
     const users = parseAcl(roleAcl());
     const agent = users.find((u) => u.user === "agent-a");
     expect(canPublish(agent, `${P}/event/door-1`)).toBe(false);
-    expect(canPublish(agent, `${P}/health/device-1`)).toBe(false);
+    expect(canPublish(agent, `${P}/events/device-a/door-1`)).toBe(false);
+    expect(canPublish(agent, `${P}/health/device-a/status`)).toBe(false);
     expect(canPublish(agent, `${P}/command/door-1`)).toBe(true);
     expect(canSubscribe(agent, `${P}/event/door-1`)).toBe(true);
-    expect(canSubscribe(agent, `${P}/health/device-1`)).toBe(true);
+    expect(canSubscribe(agent, `${P}/events/device-a/door-1`)).toBe(true);
+    expect(canSubscribe(agent, `${P}/health/device-a/status`)).toBe(true);
   });
 
   test("no role is granted a wildcard, a readwrite on the whole prefix, or a topic outside its coproperty", () => {
@@ -367,15 +386,25 @@ describe("ACL roles (static, generator output)", () => {
     const deviceB = parseAcl(roleAcl()).find((u) => u.user === "device-b");
     expect(deviceB?.grants.every((g) => g.topic.startsWith(`gestiaph/${COPROPERTY_B}/`))).toBe(true);
     // deviceB's grants are scoped to B; checked against A's topics they never match.
-    expect(canPublish(deviceB, `gestiaph/${COPROPERTY_A}/event/door-1`)).toBe(false);
+    expect(canPublish(deviceB, `gestiaph/${COPROPERTY_A}/events/device-b/door-1`)).toBe(false);
     expect(canSubscribe(deviceB, `gestiaph/${COPROPERTY_A}/command/door-1`)).toBe(false);
   });
 
-  test("the default (no role) keeps the current readwrite grant on the tenant prefix", () => {
+  test("the default (no role) no longer gets readwrite on the tenant prefix: it has the per-device scope (#257)", () => {
     const box = sandbox();
     expect(provision(box, ["legacy-a", COPROPERTY_A]).exitCode).toBe(0);
     const users = parseAcl(readAcl(box));
-    expect(users).toEqual([{ user: "legacy-a", grants: [{ mode: "readwrite", topic: `${P}/#` }] }]);
+    expect(users).toEqual([
+      {
+        user: "legacy-a",
+        grants: [
+          { mode: "read", topic: `${P}/command/legacy-a/#` },
+          { mode: "write", topic: `${P}/events/legacy-a/#` },
+          { mode: "write", topic: `${P}/health/legacy-a/#` },
+        ],
+      },
+    ]);
+    expect(users[0]?.grants.some((g) => g.mode === "readwrite")).toBe(false);
   });
 
   test("an unknown role is refused and writes no ACL", () => {
@@ -402,6 +431,8 @@ describe("ACL roles (static, generator output)", () => {
 const liveHost = process.env.MQTT_TEST_HOST;
 const liveTlsPort = Number(process.env.MQTT_TEST_TLS_PORT ?? 8883);
 const liveCaPath = process.env.MQTT_TEST_CA;
+const liveClientCertPath = process.env.MQTT_TEST_CLIENT_CERT;
+const liveClientKeyPath = process.env.MQTT_TEST_CLIENT_KEY;
 const live = Boolean(liveHost);
 
 /** MQTT CONNACK return code for "not authorized" (MQTT 3.1.1, section 3.2.2.3). */
@@ -449,13 +480,15 @@ type ProbeResult = { kind: "connack"; returnCode: number } | { kind: "closed" };
 
 /**
  * Sends one CONNECT over TLS and reports what the broker did: a CONNACK with its return code, or a close without one.
- * The broker certificate is verified against the CA in MQTT_TEST_CA (same approach as mqtt-cross-tenant.test.ts).
+ * The broker certificate is verified against the CA in MQTT_TEST_CA and the client certificate from
+ * MQTT_TEST_CLIENT_CERT / MQTT_TEST_CLIENT_KEY is presented (same approach as mqtt-cross-tenant.test.ts).
  * Rejects on TLS or socket errors and on silence, so an unreachable or non-MQTT endpoint fails the test instead of passing.
  */
 function probeConnect(host: string, port: number, ca: Buffer, packet: Buffer): Promise<ProbeResult> {
+  const { cert, key } = readClientCertificate();
   return new Promise((resolvePromise, reject) => {
     const socket = tlsConnect(
-      { host, port, ca, servername: "localhost", rejectUnauthorized: true },
+      { host, port, ca, cert, key, servername: "localhost", rejectUnauthorized: true },
       () => socket.write(packet),
     );
     let received = Buffer.alloc(0);
@@ -493,6 +526,17 @@ function expectRefused(result: ProbeResult): void {
   if (result.kind === "connack") {
     expect(result.returnCode, "broker accepted the CONNECT (CONNACK rc 0)").not.toBe(0);
   }
+}
+
+/**
+ * Reads the client certificate the broker requires (mTLS, #257). The probes present it so that what they exercise is
+ * the username/password refusal, not the handshake; a missing variable fails loudly.
+ */
+function readClientCertificate(): { cert: Buffer; key: Buffer } {
+  if (!liveClientCertPath || !liveClientKeyPath) {
+    throw new Error("MQTT_TEST_CLIENT_CERT and MQTT_TEST_CLIENT_KEY must be set when MQTT_TEST_HOST is set");
+  }
+  return { cert: readFileSync(liveClientCertPath), key: readFileSync(liveClientKeyPath) };
 }
 
 /** Reads the broker CA; a missing MQTT_TEST_CA fails loudly rather than downgrading to an unverified connection. */
