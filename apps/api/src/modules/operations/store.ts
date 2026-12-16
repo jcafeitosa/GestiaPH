@@ -497,10 +497,6 @@ export type CreatePqrsOptions = {
 /**
  * Radicates a case under the per-coproperty advisory lock. Snapshots the provisional response days and the business-day
  * due date (pqrs-policy.ts) and writes the `created` history row in the same transaction.
- * #347 (RF-066): a case routed to M11 also creates its maintenance task in this transaction (routine priority; the
- * manual POST /v1/pqrs/:id/work-task stays as idempotent reprocessing), and the routing is emitted as
- * `operations.pqrs.routed.v1` on the case stream. M21 is not created here: no creation-time classification routes
- * to M21, and security_incident has no link to the case.
  */
 export function createPqrs(
   ctx: TenantContext,
@@ -545,36 +541,6 @@ export function createPqrs(
       actorUserId: ctx.userId,
       toStatus: "open",
       detail: { routed_to: routedTo, type_code: typeCode },
-    });
-    if (routedTo === "M11") {
-      const task = await insertTaskFromPqrsRow(tx, ctx, row, "routine", {
-        areaId: null,
-        startsAt: null,
-        endsAt: null,
-      });
-      if (!task) throw new Error("work task insert returned no row");
-    }
-    const streamId = `pqrs:${row.id}`;
-    await appendEvents(tx, {
-      copropertyId: ctx.copropertyId,
-      countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
-      streamId,
-      expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
-      events: [
-        {
-          type: "operations.pqrs.routed.v1",
-          payload: {
-            pqrs_id: row.id,
-            coproperty_id: ctx.copropertyId,
-            radicado_number: row.radicadoNumber,
-            routed_to: routedTo,
-            type_code: typeCode,
-            actor: ctx.userId,
-            occurred_at: receivedAt.toISOString(),
-          },
-          actorUserId: ctx.userId,
-        },
-      ],
     });
     return toPqrs(row);
   });
@@ -1463,49 +1429,6 @@ export function changeWorkTaskStatus(
   });
 }
 
-type PqrsTaskWindow = { areaId: string | null; startsAt: Date | null; endsAt: Date | null };
-
-/** Inserts the M11 task of a case routed to M11 plus its `created` history row, in the caller's transaction. */
-async function insertTaskFromPqrsRow(
-  tx: DbTx,
-  ctx: TenantContext,
-  caseRow: typeof pqrs.$inferSelect,
-  priority: WorkTaskPriority,
-  window: PqrsTaskWindow,
-): Promise<typeof workTask.$inferSelect | null> {
-  const source = pqrsTaskSource(toPqrs(caseRow));
-  if (!source.ok) return null;
-  const [row] = await tx
-    .insert(workTask)
-    .values({
-      id: crypto.randomUUID(),
-      copropertyId: ctx.copropertyId,
-      title: `Atender PQRS radicado ${caseRow.radicadoNumber}`,
-      status: "todo",
-      priority,
-      sourceType: source.source_type,
-      sourceId: source.source_id,
-      pqrsId: caseRow.id,
-      dueAt: slaDueAt(priority, caseRow.createdAt),
-      areaId: window.areaId,
-      startsAt: window.startsAt,
-      endsAt: window.endsAt,
-    })
-    .onConflictDoNothing()
-    .returning();
-  if (!row) return null;
-  await tx.insert(workTaskEvent).values({
-    copropertyId: ctx.copropertyId,
-    workTaskId: row.id,
-    eventType: "created",
-    toStatus: row.status,
-    toAssigneeUserId: null,
-    actorUserId: ctx.userId,
-  });
-  await syncWorkOrderBlackout(tx, ctx, row);
-  return row;
-}
-
 export type PqrsTaskResult =
   | { ok: true; task: WorkTask; created: boolean }
   | {
@@ -1563,12 +1486,35 @@ export function createTaskFromPqrs(
     }
 
     // D-6: an emergency task's response deadline runs from the moment the case was reported.
-    const row = await insertTaskFromPqrsRow(tx, ctx, caseRow, options.priority, {
-      areaId: checkedWindow.window?.areaId ?? null,
-      startsAt: checkedWindow.window?.startsAt ?? null,
-      endsAt: checkedWindow.window?.endsAt ?? null,
-    });
+    const [row] = await tx
+      .insert(workTask)
+      .values({
+        id: crypto.randomUUID(),
+        copropertyId: ctx.copropertyId,
+        title: `Atender PQRS radicado ${caseRow.radicadoNumber}`,
+        status: "todo",
+        priority: options.priority,
+        sourceType: source.source_type,
+        sourceId: source.source_id,
+        pqrsId,
+        dueAt: slaDueAt(options.priority, caseRow.createdAt),
+        areaId: checkedWindow.window?.areaId ?? null,
+        startsAt: checkedWindow.window?.startsAt ?? null,
+        endsAt: checkedWindow.window?.endsAt ?? null,
+      })
+      .onConflictDoNothing()
+      .returning();
     if (!row) return { ok: false, code: "conflict" };
+    await tx.insert(workTaskEvent).values({
+      copropertyId: ctx.copropertyId,
+      workTaskId: row.id,
+      eventType: "created",
+      toStatus: row.status,
+      toAssigneeUserId: null,
+      actorUserId: ctx.userId,
+    });
+    // #867: the new open order writes its work_order blackout in the same transaction, if it has a window.
+    await syncWorkOrderBlackout(tx, ctx, row);
     return { ok: true, task: toWorkTask(row), created: true };
   });
 }
