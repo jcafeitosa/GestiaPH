@@ -3,7 +3,7 @@ import { auth } from "../auth/auth.ts";
 import { coproperties, platformRoleGrants, user } from "../db/schema.ts";
 import { authDb } from "../db/client.ts";
 import { enterTenantContext, withTenantContext, withUserContext } from "./rls.ts";
-import { findDbMembership, requireTenantContext, resolveSessionCaller } from "./guard.ts";
+import { findDbMembership, requireTenantContext } from "./guard.ts";
 import { getSessionForRequest } from "../auth/session.ts";
 import { withTenantRequest } from "./request-tx.ts";
 import { errorResponse } from "./errors.ts";
@@ -220,9 +220,12 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
  * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request.
  */
 async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
-  const caller = await resolveSessionCaller(req);
-  if (caller instanceof Response) return caller;
-  const userId = caller.userId;
+  // The target coproperty comes from the body, so this route must not require X-Coproperty-Id: at selection
+  // time the client has no active coproperty yet. Only the Better Auth session is needed here; the membership
+  // check below scopes the switch to the target.
+  const session = await getSessionForRequest(req);
+  if (!session?.user) return errorResponse("unauthenticated");
+  const userId = session.user.id;
 
   const json: unknown = await req.json().catch(() => undefined);
   const parsed = activeCopropertyBodySchema.safeParse(json);
