@@ -305,6 +305,13 @@ Planejados (nenhum existe). Mapeados aos critérios de aceite originais (CA1–C
 - T-15 (RN-4, RN-14): mudança de umbral cria nova versão e não altera processo já criado. Defeito: reaprovação retroativa.
 - T-16 (RN-R1): lançamento de `locacion_tercero` sem `contract_id` vigente → 422. Defeito: receita sem contrato na prestação de contas.
 - T-17 (RN-R4): `comision_marketplace` não aparece em `portal/*` nem na prestação de contas até D-11 aceita. Defeito: exposição de comissão antes da decisão.
+- T-18 (RN-1): observação do consejo devolve o período a `borrador` como nova versão, com a versão anterior preservada e o hash da versão observada não reaproveitado. Defeito: observação apagando histórico ou reaproveitando versão reprovada.
+- T-19 (RN-10): `POST /procurement/processes/:id/award` sem M36 `completado` → 409 `signature_not_completed`; nenhuma adjudicação é gravada. Defeito: adjudicação sem firma (T-1 cobre só `publish` de rendición).
+- T-20 (RN-12): nenhum item da lista sempre proibida (nómina por pessoa, documento de identidade de morosos, saldo de terceiros, expedientes M22 ativos, comparendos M25 com PII, borradores NIIF não aprovados, comentários internos) aparece em `portal/*` em nenhum dos três níveis, nem com `ampliado`. Defeito: vazamento de dado proibido por nível do portal.
+- T-21 (RN-13): criação de período Parte C (`T-C-TRI`/`T-C-ANU`) sem `management_company_id` ativo → 422. Defeito: Parte C sem administradora ativa.
+- T-22 (RN-R3): lançamento de receita extra com `destination_rule_key` diferente de FINV sem ata de assembleia (M16) referenciada → 422; com ata, aceito e registrado. Defeito: destino de receita extra alterado sem decisão de assembleia.
+
+> Nota: T-18 a T-22 acrescentados pelo card GES-164 (FDE, 2026-12-16), um teste por RN sem cobertura (RN-1, RN-10, RN-12, RN-13, RN-R3).
 
 ## 11. Debate e decisões
 
