@@ -21,6 +21,7 @@ import {
 	assessAct,
 	FraudAssessmentInProgressError,
 	FraudAssessmentLeaseLostError,
+	FraudIdempotencyConflictError,
 	resetFraudDeps,
 	setFraudDeps,
 } from "./service.ts";
@@ -135,6 +136,35 @@ describe.skipIf(!DB_TESTS)("M53 claim lease against Postgres", () => {
 
 		await expect(assessAct(tctx(userId), body, key)).rejects.toBeInstanceOf(
 			FraudAssessmentLeaseLostError,
+		);
+		expect(await storedFor(tctx(userId), key)).toBe(0);
+	});
+
+	test("an expired claim with no stored result still rejects the same key with a different body", async () => {
+		const userId = randomUUID();
+		const key = `lease-body-change-${randomUUID()}`;
+		const body = cleanBody();
+		const ai: DecisionSupportPort = {
+			async runDecisionSupport() {
+				setFraudDeps({ now: () => new Date(FIXED_NOW.getTime() + 60_000) });
+				return okOutcome;
+			},
+		};
+		setFraudDeps({
+			now: () => FIXED_NOW,
+			ai,
+			council: unwiredCouncilApproval,
+			aiTimeoutMs: 200,
+		});
+		await expect(assessAct(tctx(userId), body, key)).rejects.toBeInstanceOf(
+			FraudAssessmentLeaseLostError,
+		);
+
+		// The first claim's lease has run out and nothing was stored. A changed body under the same key must conflict.
+		setFraudDeps({ now: () => new Date(FIXED_NOW.getTime() + 120_000) });
+		const changed = { ...body, amount_minor: (body.amount_minor ?? 0) + 1 };
+		await expect(assessAct(tctx(userId), changed, key)).rejects.toBeInstanceOf(
+			FraudIdempotencyConflictError,
 		);
 		expect(await storedFor(tctx(userId), key)).toBe(0);
 	});

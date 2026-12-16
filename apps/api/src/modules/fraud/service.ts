@@ -262,6 +262,7 @@ export async function assessAct(
 			.select({
 				attempt: fraudAssessmentClaim.attempt,
 				leaseUntil: fraudAssessmentClaim.leaseUntil,
+				requestHash: fraudAssessmentClaim.requestHash,
 			})
 			.from(fraudAssessmentClaim)
 			.where(
@@ -272,6 +273,10 @@ export async function assessAct(
 			)
 			.orderBy(desc(fraudAssessmentClaim.attempt))
 			.limit(1);
+		// Same key with a different body is a conflict whatever the lease state: a claim that expired without a
+		// stored result must not let a changed body be assessed under the old key.
+		if (last && last.requestHash !== requestHash)
+			throw new FraudIdempotencyConflictError();
 		if (last && last.leaseUntil.getTime() > now.getTime())
 			throw new FraudAssessmentInProgressError();
 
@@ -364,6 +369,18 @@ export async function assessAct(
 					sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
 				),
 			);
+		// Attempts in flight count too: a claim with a live lease and no stored result is an AI call already started.
+		const [inFlightAttempts] = await tx
+			.select({ n: count() })
+			.from(fraudAssessmentClaim)
+			.where(
+				and(
+					eq(fraudAssessmentClaim.copropertyId, ctx.copropertyId),
+					eq(fraudAssessmentClaim.actorUserId, ctx.userId),
+					gte(fraudAssessmentClaim.createdAt, attemptsSince),
+					inFlight,
+				),
+			);
 
 		const facts = factsFromBody(body, {
 			actorRoles: ctx.roles,
@@ -376,7 +393,7 @@ export async function assessAct(
 		const quotaExceeded =
 			(budget?.n ?? 0) + (inFlightBudget?.n ?? 0) >= deps.aiDailyBudget ||
 			(actorBudget?.n ?? 0) + (inFlightActor?.n ?? 0) >= actorBudgetLimit ||
-			(attempts?.n ?? 0) >= actorAttemptLimit;
+			(attempts?.n ?? 0) + (inFlightAttempts?.n ?? 0) >= actorAttemptLimit;
 		if (quotaExceeded)
 			return { stored: false as const, facts, rules, claim: null as ClaimGrant | null };
 
