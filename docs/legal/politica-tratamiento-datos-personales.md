@@ -2,11 +2,11 @@
 
 Versión vigente desde su publicación en este sitio.
 
-> **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]** Texto redigido sem asesor jurídico, a partir de fontes oficiais colombianas (Ley 1581/2012 arts. 3, 4, 5, 7, 8, 9, 14, 15, 17, 18, 26; Decreto 1377/2013 arts. 11-13, compilado no Decreto 1074/2015). Não é parecer jurídico. Os prazos de retenção seguem `docs/programa/resolucoes-juridicas-retencao-2026-12-10.md` (provisórios). Antes de publicar em produção: preencher os dados corporativos (razão social, NIT, domicilio, telefone, correo de privacidad, vigencia) com la validación do CEO/CFO e do advogado habilitado en Colombia; no sustituir por valores ficticios ni provisionais. Julio Cezar pode revogar cualquier decisión.
+> **Estado legal:** `[REVISÃO JURÍDICA PENDENTE]` — Texto redigido a partir de fontes oficiais colombianas (Ley 1581/2012 arts. 3, 4, 5, 7, 8, 9, 14, 15, 17, 18, 26; Decreto 1377/2013 arts. 11-13, compilado no Decreto 1074/2015). Não é parecer jurídico. Os prazos de retenção seguem `docs/programa/resolucoes-juridicas-retencao-2026-12-10.md` (provisórios). **Dados corporativos:** vide `docs/legal/corporate-data.template.json` — preencher antes de produção com validação CEO/CFO/legal-co/advogado Colombia.
 
 ## Pendências antes de produção
 
-- Los datos corporativos (razón social, NIT, domicilio, teléfono, correo de privacidad, vigencia) deben llenarse antes de producción con la validación del CEO/CFO y del advogado habilitado en Colombia. No publicar estos datos sin revisión jurídica documentada.
+- **Dados corporativos:** preencher `docs/legal/corporate-data.template.json` com razon_social, NIT, domicilio, telefono, correo_privacidad, correo_legal, vigencia. Validar com CEO, CFO, legal-co e advogado habilitado en Colombia. Não publicar sem revisão jurídica documentada.
 - Analítica (sección 11): texto verificado na documentación oficial do Umami (docs.umami.is, FAQ e Metric definitions, consultados em 2026-12-10): sem cookies; o IP é processado para derivar a localização e para gerar o identificador anônimo de sessão (hash com sal rotativo), e não é guardado como campo dos registros padrão. Retenção de 14 meses: [DECIDIDO-CEO 2026-12-10, revogável]. Revalidar se a versão do Umami mudar. Subdomínio `stats.gestiaph.co` depende de registrador e DNS (Julio).
 
 - Confirmar si la GestiaPH debe inscribir sus bases en el Registro Nacional de Bases de Datos (RNBD, SIC) y el plazo aplicable (no verificado en fuente oficial; confianza C).
@@ -39,7 +39,7 @@ Las de la Ley 1581 de 2012, art. 3: dato personal, dato sensible, titular, respo
 
 ### 4. Datos que tratamos
 
-- **Contacto y comerciales:** nombre, correo, teléfono, cargo, copropiedad o administradora, mensaje (formulario de piloto y contacto).
+- **Contacto y comerciales:** nombre, correo, teléfono, cargo, copropiedad o administradora, mensaje (formulario de piloto y contacto). [Dados de contato corporativos em `docs/legal/corporate-data.template.json`]
 - **Cuenta y uso de la plataforma:** identificación de usuario, rol, copropiedad, registros de acceso y sesión (IP, dispositivo, fecha y hora), registros de auditoría.
 - **Datos operativos de la copropiedad** (como encargos): unidades, propietarios y residentes, vehículos, visitantes, paquetes, reservas, PQRS, pagos y cartera, personal y contratistas.
 - **Datos sensibles:** solo cuando son indispensables y con autorización expresa (por ejemplo, imágenes de cámaras de seguridad o datos de salud en un reporte de incidente). El titular no está obligado a autorizar su tratamiento (Ley 1581, art. 5 y 6).
@@ -111,5 +111,17 @@ Medimos las visitas al sitio con una herramienta de analítica alojada en nuestr
 Publicaremos cualquier cambio sustancial en este sitio, e informaremos a los titulares por un medio eficaz antes de aplicar finalidades nuevas.
 
 ### 13. Autoridad de control
+
+Superintendencia de Industria y Comercio (SIC), https://www.sic.gov.co.
+
+---
+
+### Anexo: Referência de dados corporativos
+
+Os dados corporativos deste documento são mantidos em `docs/legal/corporate-data.template.json`. Antes de publicar em produção:
+1. Preencher o arquivo com os valores reais (razon_social, NIT, domicilio, telefono, correo_privacidad, correo_legal, vigencia).
+2. Obter aprovações: CEO, CFO, legal-co, advogado habilitado en Colombia.
+3. Atualizar `validation` no template para `true`.
+4. Este anexo será removido na versão de produção.
 
 Superintendencia de Industria y Comercio (SIC), https://www.sic.gov.co.

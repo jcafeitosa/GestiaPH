@@ -2,6 +2,7 @@
 import "@/styles/global.css";
 import Footer from "@/components/landing/Footer.astro";
 import Header from "@/components/landing/Header.astro";
+import { isSiteIndexable } from "@/lib/legal-gate";
 import { footerNav, headerNav } from "@/lib/site-nav";
 
 interface Props {
@@ -41,7 +42,11 @@ const site = Astro.site ?? new URL("http://localhost");
 const abs = (value: string): string => new URL(value, site).href;
 const canonical = abs(path);
 const production = import.meta.env.PUBLIC_ENVIRONMENT === "production";
-const indexable = production && !noindex;
+const indexable = isSiteIndexable({
+  environment: import.meta.env.PUBLIC_ENVIRONMENT,
+  legalGate: import.meta.env.PUBLIC_G_LEGAL_MKT_OPEN,
+  noindex,
+});
 const ogImageUrl = abs(ogImage);
 
 // Self-hosted, cookieless analytics (Umami): only in production builds and only when both values are set.
@@ -90,6 +95,9 @@ const graph = {
 };
 const jsonLdText = JSON.stringify(graph).replace(/</g, "\\u003c");
 
+// Scroll reveals (inline style below): only where the browser supports scroll-driven
+// animations and the user allows motion. Without support content stays fully visible, and
+// an anchor target is never left mid-reveal. The skip link focuses main, the visible target.
 const headerLinks = headerNav(home);
 const footerLinks = footerNav(home);
 ---
@@ -154,9 +162,6 @@ const footerLinks = footerNav(home);
       } catch {}
     </script>
     <style is:global>
-      /* Scroll reveals: only where the browser supports scroll-driven animations and the user allows motion.
-         Without support the content stays fully visible. An anchor target is never left mid-reveal:
-         jumping to #section must show that section, not a half-transparent frame. */
       @media (prefers-reduced-motion: no-preference) {
         @supports (animation-timeline: view()) {
           .reveal {
@@ -182,7 +187,6 @@ const footerLinks = footerNav(home);
           translate: 0 0;
         }
       }
-      /* The skip link focuses main; the page itself is the visible focus target. */
       main:focus {
         outline: none;
       }

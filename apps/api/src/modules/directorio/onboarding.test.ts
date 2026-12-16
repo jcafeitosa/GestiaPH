@@ -34,19 +34,21 @@ describe("parseUnitImport", () => {
     expect(res.rows[0]?.areaM2).toBe("58.50");
   });
 
-  test("rejects the whole file when any row is invalid, reporting every bad row", () => {
+  test("keeps valid rows and reports every bad row in errors (#355)", () => {
     const res = parseUnitImport(
       "unit_code,unit_type,floor,area_m2\n101,apartamento,1,50\n,local,2,30\n103,,x,-1\n",
     );
-    expect(res.ok).toBe(false);
-    if (res.ok || !("errors" in res)) throw new Error("expected row errors");
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error("expected rows");
+    expect(res.rows.map((r) => r.unitCode)).toEqual(["101"]);
     const fields = res.errors.map((e) => `${e.row}:${e.field}`);
     expect(fields).toEqual(["3:unit_code", "4:unit_type", "4:floor", "4:area_m2"]);
   });
 
-  test("flags a code repeated inside the file on the later row", () => {
+  test("flags a code repeated inside the file on the later row and keeps the first (#355)", () => {
     const res = parseUnitImport("unit_code,unit_type\n101,apartamento\n101,local\n");
-    if (res.ok || !("errors" in res)) throw new Error("expected row errors");
+    if (!res.ok) throw new Error("expected rows");
+    expect(res.rows.map((r) => [r.row, r.unitCode])).toEqual([[2, "101"]]);
     expect(res.errors).toEqual([
       { row: 3, field: "unit_code", message: "Código repetido en el archivo (fila 2)" },
     ]);
@@ -112,7 +114,8 @@ describe("parseUnitImport", () => {
 
   test("a coefficient file must carry the coefficient on every row and a valid decimal", () => {
     const partial = parseUnitImport("unit_code,unit_type,coefficient\n101,apartamento,50\n102,local,\n");
-    if (partial.ok || !("errors" in partial)) throw new Error("expected row errors");
+    if (!partial.ok) throw new Error("expected rows");
+    expect(partial.rows.map((r) => r.unitCode)).toEqual(["101"]);
     expect(partial.errors).toEqual([
       { row: 3, field: "coefficient", message: "Falta el coeficiente: si una fila lo trae, todas deben traerlo" },
     ]);

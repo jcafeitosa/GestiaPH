@@ -6,7 +6,7 @@ import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { handleAppError } from "./app-errors.ts";
 import { buildRouteList } from "./openapi/route-list.ts";
-import { createReadinessBody } from "./health.ts";
+import { createLivenessBody, createReadinessBody, createStatusSummaryBody } from "./health.ts";
 import { logError } from "./observability/logger.ts";
 import {
   httpRed,
@@ -522,6 +522,17 @@ export function createApp(
   const anonymousLimiter =
     options.anonymousRateLimiter ?? { consume: (key, limit) => consumePublicQuota(key, limit) };
 
+  // Shared by /health, /readyz and the status summary: during shutdown it fails fast so load balancers
+  // stop routing here (see shutdown.ts), and the statement is bounded server-side (1 s) inside its own
+  // transaction so a slow database frees the pooled connection at the deadline (RF-173 P2-1).
+  const databaseProbe = async () => {
+    if (options.isDraining?.()) throw new Error("shutting down");
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local statement_timeout = '1000'`);
+      await tx.execute(sql`select 1`);
+    });
+  };
+
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
     // Registered before the global CORS so its preflight is answered here.
@@ -654,22 +665,21 @@ export function createApp(
       return toPrometheusText(httpRed.snapshot());
     }, { detail: { hide: true } })
     .get("/health", async ({ set }) => {
-      const body = await createReadinessBody({
-        database: async () => {
-          // During shutdown the instance must report not-ready so load balancers stop routing to it
-          // while in-flight requests drain (see shutdown.ts). Fails fast, before touching the pool.
-          if (options.isDraining?.()) throw new Error("shutting down");
-          // RF-173 P2-1: bound the probe statement server-side (1 s, below the pool's 30 s default) inside
-          // its own transaction, so a slow database frees this connection at the deadline instead of holding
-          // it while orchestrator probes pile up.
-          await db.transaction(async (tx) => {
-            await tx.execute(sql`set local statement_timeout = '1000'`);
-            await tx.execute(sql`select 1`);
-          });
-        },
-      });
+      const body = await createReadinessBody({ database: databaseProbe });
       if (body.status !== "ok") set.status = 503;
       return body;
+    })
+    // ADR-027: liveness never touches a dependency (a database outage must not restart the process);
+    // readiness is /health under its canonical name. The x-request-id header above already carries the
+    // request/trace id on these responses, so no new middleware is needed.
+    .get("/livez", () => createLivenessBody(), { detail: { hide: true } })
+    .get("/readyz", async ({ set }) => {
+      const body = await createReadinessBody({ database: databaseProbe });
+      if (body.status !== "ok") set.status = 503;
+      return body;
+    }, { detail: { hide: true } })
+    .get("/v1/status/summary", () => createStatusSummaryBody({ database: databaseProbe }), {
+      detail: { hide: true },
     });
   if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => runInRequestTx(() => handleDevAuthStatus()));
   return app
@@ -806,7 +816,7 @@ export function createApp(
       handlePublishCoefficientVersion(request, params.id),
     )
     .get("/v1/persons", async ({ request }) => runInRequestTx(() => handleListPersons(request)))
-    .post("/v1/onboarding/imports", async ({ request }) => runInRequestTx(() => handleImportUnits(request)))
+    .post("/v1/onboarding/imports", async ({ request }) => handleImportUnits(request))
     .post("/v1/persons", async ({ request }) => runInRequestTx(() => handleCreatePerson(request)))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),

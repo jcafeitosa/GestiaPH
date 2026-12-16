@@ -50,11 +50,12 @@ export async function handleRecordingConsent(request: Request): Promise<Response
   } catch {
     return Response.json(INVALID_BODY, { status: 400 });
   }
-  const check = checkRecordingRoom((body as { room?: unknown } | null)?.room, ctxOrErr.copropertyId);
-  if (!check.ok) return Response.json({ error: check.error, message: check.message }, { status: 422 });
+  // Role gate first: a disallowed role gets 403 even for an invalid room.
   if (!ctxOrErr.roles.some((r) => (ASSEMBLY_CONSENT_ROLES as readonly string[]).includes(r))) {
     return Response.json(FORBIDDEN_ROLE, { status: 403 });
   }
+  const check = checkRecordingRoom((body as { room?: unknown } | null)?.room, ctxOrErr.copropertyId);
+  if (!check.ok) return Response.json({ error: check.error, message: check.message }, { status: 422 });
 
   const room = (body as { room: string }).room;
   const streamId = `call_recording:${room}`;
@@ -97,6 +98,19 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
     body = await request.json();
   } catch {
     return Response.json(INVALID_BODY, { status: 400 });
+  }
+  // Role gate first: only the secretary may start, and a disallowed role gets 403 before the room
+  // validation (422), the LiveKit lookup and its 409. With no participants the consent check in
+  // decideRecordingStart cannot deny, so a denial here is always the role: answered as forbidden_role,
+  // like the other role gates.
+  const roleDecision = decideRecordingStart({
+    kind: "assembly",
+    starterRoles: ctxOrErr.roles,
+    participantUserIds: [],
+    consentedUserIds: new Set(),
+  });
+  if (!roleDecision.allowed) {
+    return Response.json(FORBIDDEN_ROLE, { status: 403 });
   }
   const check = checkRecordingRoom((body as { room?: unknown } | null)?.room, ctxOrErr.copropertyId);
   if (!check.ok) return Response.json({ error: check.error, message: check.message }, { status: 422 });

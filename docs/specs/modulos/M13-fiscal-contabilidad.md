@@ -117,8 +117,8 @@ Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant
 | RN-9 | A competência (causación) é independente do recebimento. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
 | RN-10 | Recibo Wompi não é fatura eletrônica; pagamentos M9 não geram segunda FE. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
 | RN-11 | Fechamento NIIF é rascunho e é marcado "BORRADOR — NO CERTIFICADO" com papel `accountant_reviewer`. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
-| RN-12 | A exógena é exportada pré-validada; o sistema não apresenta à DIAN. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4 |
-| RN-13 | Retenção de XML/PDF/CUFE: 10 anos (fonte técnica); prazo legal `[PENDENTE-ASESOR]` (Q-3). | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md); [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| RN-12 | La exógena se exporta prevalidada; el sistema no la presenta ante la DIAN. Base normativa condicionada: Res. 162/2023, vigente desde el año gravable 2024; los formatos solo entran tras verificarlos contra el anexo de la norma (GAP-DIAN-04, `[PENDENTE-ASESOR]` Q-4). | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4 |
+| RN-13 | Retención de XML/PDF/CUFE: 10 años como regla interina técnica (fuente técnica); plazo legal `[PENDENTE-ASESOR]` (Q-3). | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md); [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | RN-14 | Livro, documentos e resoluções isolados por `coproperty_id`; leitura cruzada proibida. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | RN-15 | Escrita financeira exige `Idempotency-Key`; chave de despacho FE = `coproperty_id` + resolução + número. | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) pipeline |
 | RN-16 | Regras legais, prazos, percentuais e calendários tributários vivem em `jurisdiction_rule` com `source`, `valid_from` e `asesor_legal`; nunca no código. | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §4 |
@@ -345,6 +345,12 @@ Consumidores de eventos devem ser idempotentes por `event_id`.
 - XML, PDF e CUFE: 10 anos como requisito técnico ([dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md)); prazo legal `[PENDENTE-ASESOR]` (Q-3).
 - Livro e comprovantes: retenção conforme o pacote `CO` (`jurisdiction_rule`); prazo `[PENDENTE-ASESOR]`.
 - Logs fiscais sem PII desnecessária (template RFP §3).
+
+**Bases normativas DIAN (condicionadas, #399)**
+- Documento soporte de compras a no obligados: Res. 165/2023, compilada en la Res. 227/2025 (la Res. 167/2021 quedó superada); requisito condicionado — solo aplica a compras a no obligados a facturar, nunca como FE genérica (Q-2 `[PENDENTE-ASESOR]`).
+- Exógena: Res. 162/2023 desde el año gravable 2024; la lista de formatos es `[PENDENTE-ASESOR]` hasta verificarla contra el anexo (GAP-DIAN-04).
+- RADIAN: eventos de recepción de FE de proveedor como capacidad opcional/condicionada; la base (Res. 15/2021) no se leyó — `[PENDENTE-ASESOR]` (GAP-DIAN-03) antes de activar C5b.
+- Retención de 10 años de XML/PDF/CUFE: regla interina técnica; plazo legal `[PENDENTE-ASESOR]` (Q-3, RN-13).
 
 **Auditoria**
 - Toda mudança de estado em `journal_entry`, `fiscal_document` e `accounting_period` gera evento em M34 (somente inserção).
