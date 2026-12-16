@@ -18,8 +18,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.workflow }}-${{ github.ref }}
-  # Cancel superseded runs on PR branches only; main runs always finish.
+  # main runs get their own group: a shared group let a newer main push cancel a pending one while the
+  # non-blocking upstream-scan job (45 min) held the slot (#929). PR branches still cancel superseded runs.
+  group: security-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:

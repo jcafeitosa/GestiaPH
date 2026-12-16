@@ -56,6 +56,20 @@ describe("dashboardFor", () => {
   });
 });
 
+describe("ajustes group (footer, never a landing page)", () => {
+  test("a user with no other role is not sent to the configuration page", () => {
+    expect(dashboardFor([], false)).toBe("/");
+  });
+
+  test("the configuration entry is visible to every signed-in role", () => {
+    const entry = featureRoutes.find((route) => route.path === "/cuenta");
+    expect(entry?.nav?.group).toBe("ajustes");
+    for (const role of ROLES) {
+      expect(routeAccess("/cuenta", [role], false)).toEqual({ allowed: true });
+    }
+  });
+});
+
 describe("routeAccess (#613: a page a role cannot open is denied, never blank)", () => {
   test("an accountant cannot open administracion pages", () => {
     expect(routeAccess("/admin/reservas", ["accountant"], false)).toEqual({ allowed: false, group: "administracion" });
