@@ -432,6 +432,20 @@ Estado de evidência: `spec-only` para o M13 inteiro. `month-close` é fixture, 
 | T-14 | Rascunho NIIF sai com a marca "BORRADOR — NO CERTIFICADO". | RN-11 |
 | T-15 | Exógena é gerada pré-validada sem chamada de apresentação. | RN-12 |
 | T-16 | Testes de FE rodam sem rede (provedor simulado). | dian-facturacion-electronica |
+| T-17 | Sugestão gerada pelo mapeamento PUC nasce como `draft` e não tem campo de certificação na API. Defeito: sistema apresentado como contabilidade certificada. | RN-8 |
+| T-18 | XML, PDF e CUFE ficam retidos por 10 anos; exclusão antes desse prazo é recusada. Defeito: purga antes da retenção. | RN-13 |
+| T-19 | Emissor A não usa faixa, provedor nem fila do emissor B; numeração é por emissor. Defeito: faixa ou fila compartilhada. | RN-17, RN-3 |
+| T-20 | Provedor `manual-dian` gera pré-fatura em `a_emitir`; sem prefixo, consecutivo e CUFE registrados, o item não sai de `a_emitir`. Defeito: cobrança tratada como emitida sem registro. | RN-18 |
+| T-21 | Cobrança só vira `faturada` a partir de `registrada` e com flag ligada; rejeição volta a `a_emitir` com motivo. Defeito: faturada sem registro válido. | RN-19 |
+| T-22 | Número fora da faixa do emissor (consecutivo fora de [from, to], prefixo acima de 4 caracteres ou data após `validUntil`) é recusado. Defeito: número fora da faixa autorizada. | RN-20 |
+| T-23 | Contingência sem motivo é recusada (`validation`); com motivo, fica em estado próprio. Defeito: contingência sem rastro. | RN-21 |
+| T-24 | Limite de documentos e prazo de transmissão vêm da configuração do emissor; trocar a configuração muda o comportamento sem deploy. Defeito: valor fixo no código. | RN-22 |
+| T-25 | Cuota de administración gera cuenta de cobro e nenhum documento fiscal eletrônico. Defeito: cuota emitida como FE. | RN-23 |
+| T-26 | Emissor sem status habilitado (portal `Aceptado` ou `Habilitado` registrado) não emite em produção. Defeito: produção antes da habilitação. | RN-24 |
+| T-27 | Nota crédito ou débito sem factura de origem (prefixo, número, CUFE) é recusada. Defeito: nota órfã. | RN-25 |
+| T-28 | Contingência tipo 03 sem referência à factura de talonário (prefixo, número, data) é recusada. Defeito: contingência sem origem. | RN-26 |
+| T-29 | Receita extra do conjunto é lançada 100% no FINV; nenhum lançamento vai ao fundo de imprevistos sem ata de assembleia. Defeito: mistura de fundos. | RN-27 |
+
 
 ---
 
