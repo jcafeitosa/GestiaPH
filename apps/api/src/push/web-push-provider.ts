@@ -3,6 +3,7 @@
 import { sendNotification } from "web-push";
 import { env } from "../env.ts";
 import type { PushDeliveryResult, PushMessage, PushProvider, PushSubscriptionInput } from "./push-rules.ts";
+import { ensurePushContentMinimal } from "./push-content.ts";
 
 export type VapidConfig = { publicKey: string; privateKey: string; subject: string };
 export type VapidEnvSource = Partial<Record<"VAPID_PUBLIC_KEY" | "VAPID_PRIVATE_KEY" | "VAPID_SUBJECT", string | undefined>>;
@@ -34,6 +35,8 @@ export class WebPushProvider implements PushProvider {
   ) {}
 
   async send(subscription: PushSubscriptionInput, message: PushMessage): Promise<PushDeliveryResult> {
+    // RF-178 / #450: conteúdo mínimo — nunca transporta dado sensível no payload.
+    ensurePushContentMinimal(message);
     try {
       await this.sender(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },

@@ -98,10 +98,20 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
     expect(json.error.code).toBe(-32002);
   });
 
-  // BUG (not fixed here): handleMcpJsonRpc (mcp-http.ts:106-113) reads errBody.code, but tenant errors carry
-  // { error, message } (tenant/errors.ts), so the JSON-RPC message is always the generic "tenant_context_required"
-  // and the real reason (missing_coproperty_id, forbidden_coproperty) is lost.
-  test.todo("BUG mcp-http.ts:110: tools/call tenant errors should name the real code (missing_coproperty_id / forbidden_coproperty), not tenant_context_required");
+  test("tools/call tenant errors name the real code: missing_coproperty_id without a coproperty header, forbidden_coproperty for a non-member coproperty", async () => {
+    for (const path of Object.values(ORIGINS)) {
+      const missing = await rpc(path, rpcCall("gestiaph_list_coproperties"), as(DEV_USER_BETA));
+      const missingJson = (await missing.json()) as { error: { code: number; message: string } };
+      expect(missingJson.error.code, path).toBe(-32002);
+      expect(missingJson.error.message, path).toContain("missing_coproperty_id");
+      expect(missingJson.error.message, path).not.toContain("tenant_context_required");
+    }
+    const forbidden = await rpc(MCP, rpcCall("gestiaph_list_coproperties"), as(DEV_USER_BETA, DEV_COPROPERTY_A));
+    const forbiddenJson = (await forbidden.json()) as { error: { code: number; message: string } };
+    expect(forbiddenJson.error.code).toBe(-32002);
+    expect(forbiddenJson.error.message).toContain("forbidden_coproperty");
+    expect(forbiddenJson.error.message).not.toContain("tenant_context_required");
+  });
 
   test("tools/call with an unknown tool name is -32602 and touches no tenant context", async () => {
     const res = await rpc(MCP, rpcCall("gestiaph_no_existe"));

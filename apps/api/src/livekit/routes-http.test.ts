@@ -19,10 +19,11 @@ import {
   DEV_USER_EPSILON,
   DEV_USER_GAMMA,
   DEV_USER_LAMBDA,
+  DEV_USER_ETA,
   DEV_USER_ZETA,
   findMembership,
 } from "../tenant/dev-store.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
+import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { buildRoomName } from "./rooms.ts";
 
 type CleanupReporter = (error: unknown) => void;
@@ -160,6 +161,8 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   const post = (path: string, opts: Opts) => call(path, { ...opts, method: "POST" });
 
   beforeAll(async () => {
+    // This suite inserts recording_consent rows, which reference memberships by FK (0144): seed the bonds it needs.
+    await ensureDevMemberships();
     for (const k of ENV_KEYS) prevEnv[k] = process.env[k];
     fake = Bun.serve({
       port: 0,
@@ -197,7 +200,7 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
         { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
       ]);
-    for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_DELTA, DEV_USER_EPSILON, DEV_USER_GAMMA, DEV_USER_ZETA]) {
+    for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_DELTA, DEV_USER_EPSILON, DEV_USER_GAMMA, DEV_USER_ETA, DEV_USER_ZETA]) {
       await db
         .insert(user)
         .values({ id, name: "calls-http", email: `${id}@test.local`, emailVerified: false, createdAt: now, updatedAt: now })
@@ -458,25 +461,41 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
   // president (Gamma) on the shared in-memory membership and restores the original roles in afterAll-style finally.
 
   test("start: no identity is 401; a malformed room is 422; a room of B is 422; a walkie room is 422", async () => {
-    expect((await post("/v1/calls/recording/start", { copro: A, body: { room: roomA } })).status).toBe(401);
-    expect((await post("/v1/calls/recording/start", { ...asGamma, body: {} })).status).toBe(422);
-    const other = await post("/v1/calls/recording/start", { ...asGamma, body: { room: roomB } });
-    expect(other.status).toBe(422);
-    expect(((await other.json()) as { error: string }).error).toBe("room_other_coproperty");
-    const walkie = await post("/v1/calls/recording/start", {
-      ...asGamma,
-      body: { room: buildRoomName({ copropertyId: A, kind: "walkie", resourceId: crypto.randomUUID() }) },
-    });
-    expect(walkie.status).toBe(422);
+    const gamma = findMembership(DEV_USER_GAMMA, A);
+    if (!gamma) throw new Error("dev fixture missing: Gamma in A");
+    const savedRoles = gamma.roles;
+    gamma.roles = [...savedRoles, "secretario_consejo"];
+    try {
+      expect((await post("/v1/calls/recording/start", { copro: A, body: { room: roomA } })).status).toBe(401);
+      expect((await post("/v1/calls/recording/start", { ...asGamma, body: {} })).status).toBe(422);
+      const other = await post("/v1/calls/recording/start", { ...asGamma, body: { room: roomB } });
+      expect(other.status).toBe(422);
+      expect(((await other.json()) as { error: string }).error).toBe("room_other_coproperty");
+      const walkie = await post("/v1/calls/recording/start", {
+        ...asGamma,
+        body: { room: buildRoomName({ copropertyId: A, kind: "walkie", resourceId: crypto.randomUUID() }) },
+      });
+      expect(walkie.status).toBe(422);
+    } finally {
+      gamma.roles = savedRoles;
+    }
   });
 
   test("start: without LiveKit configuration the endpoint answers 503", async () => {
-    const saved = ENV_KEYS.map((k) => [k, process.env[k]] as const);
-    for (const k of ENV_KEYS) delete process.env[k];
+    const gamma = findMembership(DEV_USER_GAMMA, A);
+    if (!gamma) throw new Error("dev fixture missing: Gamma in A");
+    const savedRoles = gamma.roles;
+    gamma.roles = [...savedRoles, "secretario_consejo"];
     try {
-      expect((await post("/v1/calls/recording/start", { ...asStarter, body: { room: roomA } })).status).toBe(503);
+      const saved = ENV_KEYS.map((k) => [k, process.env[k]] as const);
+      for (const k of ENV_KEYS) delete process.env[k];
+      try {
+        expect((await post("/v1/calls/recording/start", { ...asStarter, body: { room: roomA } })).status).toBe(503);
+      } finally {
+        for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
+      }
     } finally {
-      for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
+      gamma.roles = savedRoles;
     }
   });
 
@@ -549,12 +568,12 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     fakeMode = "ok";
   });
 
-  test("start: a resident is refused with 403 role_not_allowed (the fake room is live)", async () => {
+  test("start: a resident is refused with 403 forbidden_role (the fake room is live)", async () => {
     fakeMode = "ok";
     fakeParticipants = [DEV_USER_ZETA];
     const res = await post("/v1/calls/recording/start", { ...asZeta, body: { room: roomA } });
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe("role_not_allowed");
+    expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
   });
 
   test("start: a room that is not active is 409 room_not_active for the secretary", async () => {
@@ -625,9 +644,28 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     }
   });
 
-  // Defect (see report): decideRecordingStart runs after listParticipants and the consent read, so an unauthorized
-  // caller gets the room-state answer (409) instead of the role refusal (403). Documented, not fixed here.
-  test.todo(
-    "start: a resident on a room that is not active gets 403 role_not_allowed, not 409 (recording-handlers.ts:108 calls LiveKit listParticipants before the role gate at recording-handlers.ts:122-128)",
-  );
+  test("start: a resident on a room that is not active gets 403 forbidden_role, not 409", async () => {
+    fakeMode = "roomNotFound";
+    fakeParticipants = [];
+    try {
+      const res = await post("/v1/calls/recording/start", { ...asZeta, body: { room: roomA } });
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
+    } finally {
+      fakeMode = "ok";
+    }
+  });
+
+  test("role gate first: a director gets 403 on consent, start and token even with an invalid body", async () => {
+    const asEta = { user: DEV_USER_ETA, copro: A };
+    const consent = await post("/v1/calls/recording/consent", { ...asEta, body: {} });
+    expect(consent.status).toBe(403);
+    expect(((await consent.json()) as { error: string }).error).toBe("forbidden_role");
+    const start = await post("/v1/calls/recording/start", { ...asEta, body: {} });
+    expect(start.status).toBe(403);
+    expect(((await start.json()) as { error: string }).error).toBe("forbidden_role");
+    const token = await post("/v1/calls/token", { ...asEta, body: { kind: "bogus" } });
+    expect(token.status).toBe(403);
+    expect(((await token.json()) as { error: string }).error).toBe("forbidden_role");
+  });
 });
