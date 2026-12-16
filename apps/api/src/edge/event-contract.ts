@@ -83,6 +83,9 @@ function isPrivateOrReservedIpv4(octets: number[]): boolean {
 
 const EMBEDDED_IPV4 = /(^|[.-])\d{1,3}[.-]\d{1,3}[.-]\d{1,3}[.-]\d{1,3}($|[.-])/;
 
+// Public zones that point every name, including any subdomain, at 127.0.0.1 (GES-83, Segurança parecer on #974).
+const LOOPBACK_WILDCARD_ZONES = ["lvh.me", "localtest.me"] as const;
+
 function isPublicHost(rawHostname: string): boolean {
   const host = rawHostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (host === "localhost") return false;
@@ -114,6 +117,8 @@ function isPublicHost(rawHostname: string): boolean {
   // Wildcard DNS services (nip.io, sslip.io, xip.io) resolve "127.0.0.1.nip.io" to 127.0.0.1, so a name
   // that embeds an IPv4 (dotted or dashed) in any label is refused, whatever the zone is.
   if (EMBEDDED_IPV4.test(host)) return false;
+  // Fixed loopback zones (no IP in the name) that resolve to 127.0.0.1 for the zone and every subdomain (GES-83).
+  if (LOOPBACK_WILDCARD_ZONES.some((zone) => host === zone || host.endsWith("." + zone))) return false;
   return true;
 }
 

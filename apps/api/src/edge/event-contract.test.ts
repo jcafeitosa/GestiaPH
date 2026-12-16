@@ -48,6 +48,21 @@ describe("gp.edge.event.v1 validation", () => {
     }
   });
 
+  test("refuses an https snapshot_ref on a loopback wildcard zone (lvh.me, localtest.me) and their subdomains (SSRF, GES-83)", () => {
+    for (const ref of [
+      "https://lvh.me/snap/x.jpg",
+      "https://app.lvh.me/snap/x.jpg",
+      "https://a.b.lvh.me/snap/x.jpg",
+      "https://LVH.ME/snap/x.jpg",
+      "https://localtest.me/snap/x.jpg",
+      "https://tenant.localtest.me/snap/x.jpg",
+      "https://a.b.localtest.me/snap/x.jpg",
+    ]) {
+      const r = validateEdgeEvent(base({ snapshot_ref: ref }), COPROPERTY, DEVICE);
+      expect(r).toEqual({ ok: false, error: "snapshot_ref invalid" });
+    }
+  });
+
   test("rejects a device_id that differs from the certificate", () => {
     const r = validateEdgeEvent(base({ device_id: OTHER_COPROPERTY }), COPROPERTY, DEVICE);
     expect(r.ok).toBe(false);
