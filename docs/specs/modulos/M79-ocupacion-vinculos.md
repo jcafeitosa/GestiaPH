@@ -82,8 +82,8 @@ Estado vigente desta spec e do [índice de módulos](../../modulos/README.md)
 |---|---|---|
 | **G-M79-ENQUADRAMENTO** (D-M79-1) | **fechado — D25 (Julio, 2026-12-13)** | **Módulo novo M79 decidido** (não expandir M1+M18), com fronteiras nomeadas; supera o registro "zero módulo novo além de M76/M77/M78" da varredura de cobertura. M79 segue `planejado` · 0% · P1 · SD: migration continua sem slot e os gates abaixo seguem abertos. Não trava o corte vendável do piloto |
 | G-M79-LEGAL-CO | aberto `[PENDENTE-ASESOR]` | 12 perguntas do desenho (04c §12.2/05): voto de arrendatário, documento/retenção de huésped e visitante, taxa de uso, tetos, RNT/TRA/SIRE, Fontur, medida de proteção, menor, estrangeiro — antes de prometer ao cliente |
-| D-M79-REGISTRO | pendente Julio | Huésped por registro com validação posterior (recomendado) vs. aprovação prévia por estadia (configuração da política, não padrão) |
-| D-M79-INTEGRACAO | pendente Julio | Prioridade Airbnb/iCal (importar sem scraping) vs. registro manual assistido no piloto |
+| D-M79-REGISTRO | decidida (Carlos, 2026-12-16, por delegação do Julio): registro com validação posterior como padrão; aprovação prévia é opção de política | Huésped por registro com validação posterior (recomendado) vs. aprovação prévia por estadia (configuração da política, não padrão) |
+| D-M79-INTEGRACAO | decidida (Carlos, 2026-12-16, por delegação do Julio): registro manual assistido no piloto; iCal sem scraping em fatia posterior | Prioridade Airbnb/iCal (importar sem scraping) vs. registro manual assistido no piloto |
 | D6 | decidida | WhatsApp não oficial Baileys via M74, opt-in, número da administradora, fallback email/push |
 | D19 | decidida | QR padrão, NFC também vale, leitura só pelo app; PIN sem email na portería como credencial complementar offline |
 | D20 | decidida | Só pagamento do condomínio no app; estadia/arriendo pagos por fora, sem campo de preço nas tabelas |
@@ -413,8 +413,8 @@ Debate simulado da equipe completa (2026-12-12), resumido — não é decisão d
 
 | Pergunta exata | Dono | Prazo |
 |---|---|---|
-| Registro com validação posterior ou aprovação prévia por estadia como padrão? | CEO (Julio) | desenho da fatia de estadia |
-| Integração Airbnb/iCal entra no piloto ou registro manual assistido primeiro? | CEO (Julio) | planejamento do piloto |
+| ~~Registro com validação posterior ou aprovação prévia por estadia como padrão?~~ Decidido: validação posterior (D-M79-REGISTRO) | CEO (Julio) | desenho da fatia de estadia |
+| ~~Integração Airbnb/iCal entra no piloto ou registro manual assistido primeiro?~~ Decidido: manual assistido no piloto (D-M79-INTEGRACAO) | CEO (Julio) | planejamento do piloto |
 | As 12 perguntas do gate jurídico CO (documento/retenção, voto, taxa, RNT/TRA/SIRE/Fontur, menor, estrangeiro, proteção) | asesor | antes de prometer ao cliente |
 | Retenção exata de documento de huésped/visitante e de minuta de acesso? | asesor | antes da migration |
 

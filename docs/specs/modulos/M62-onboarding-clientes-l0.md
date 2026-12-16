@@ -141,7 +141,7 @@ C-1 (Crítico): dados de demonstração em produção. Resposta: ambiente separa
 ## 12. Perguntas abertas
 
 - Quais coeficientes o asesor exige como mínimo para importar? Dono: asesor.
-- Qual o limite de linhas por importação? Dono: CEO.
+- ~~Qual o limite de linhas por importação?~~ Respondida por D-5: 5.000 linhas por arquivo (Carlos, 2026-12-16, por delegação do Julio).
 
 ## 13. Riscos e dependências
 

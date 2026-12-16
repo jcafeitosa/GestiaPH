@@ -120,8 +120,8 @@ C-1 (Crítico): flag global por engano derrubar o serviço para todos. Resposta:
 
 ## 12. Perguntas abertas
 
-- A status page será pública ou só interna? Dono: CEO.
-- Quem é o plantão L0 fora do horário? Dono: CEO e operação (ver `docs/ops/runbook-sac-l0.md`).
+- ~~A status page será pública ou só interna?~~ Decidido (Carlos, 2026-12-16, por delegação do Julio): pública em `status.gestiaph.co`, só componentes e incidentes P0/P1, sem PII nem nome de cliente (`docs/ops/runbook-sac-l0.md` §Status page).
+- ~~Quem é o plantão L0 fora do horário?~~ Decidido (Carlos, 2026-12-16, por delegação do Julio): vale o roster 24×7 de `docs/ops/runbook-sac-l0.md` §Roster on-call P0. Aberto só o preenchimento de nomes, telefones e pager na ata de Ops (Julio).
 
 ## 13. Riscos e dependências
 
