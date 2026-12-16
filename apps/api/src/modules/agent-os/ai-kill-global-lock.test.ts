@@ -66,7 +66,7 @@ describe.skipIf(!DB_TESTS)("global AI kill-switch lock (#286)", () => {
 		expect(row?.app_update).toBe(false);
 		expect(row?.pub_exec).toBe(false);
 		expect(row?.app_exec).toBe(true);
-		expect(row?.api_exec).toBe(true);
+		expect(row?.api_exec).toBe(false);
 		expect(row?.owner_is_owner).toBe(true);
 		expect(row?.is_definer).toBe(true);
 	});

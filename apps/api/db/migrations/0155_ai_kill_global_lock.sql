@@ -37,7 +37,6 @@ END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."lock_ai_kill_global"(boolean) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."lock_ai_kill_global"(boolean) TO gestiaph_app;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "public"."lock_ai_kill_global"(boolean) TO gestiaph_api;--> statement-breakpoint
 -- 2. Public quota (rate_limit, auth domain): 1024 fixed buckets. The app hashes each key to a bucket (sha256, mod 1024)
 -- and locks that bucket here. Two keys sharing a bucket serialize (harmless, rare); no key or hash ever reaches pg_locks,
 -- and the table never grows, so no purge is needed. gestiaph_auth runs the quota (authDb), so it gets EXECUTE.
@@ -67,4 +66,3 @@ $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."lock_rate_limit_bucket"(integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."lock_rate_limit_bucket"(integer) TO gestiaph_auth;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."lock_rate_limit_bucket"(integer) TO gestiaph_app;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "public"."lock_rate_limit_bucket"(integer) TO gestiaph_api;
