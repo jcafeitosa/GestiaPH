@@ -244,6 +244,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Revisão de infraestrutura e SRE (P0–P2, 2026-12-10)](revisao/2026-12-10-sre.md)
+- [Revisão: PR de locks de attendance (#286)](revisao/2026-12-16-pr-286-attendance-locks.md)
 - [QA de ponta a ponta na main 988cb5f3 (2026-12-11): índice](revisao/2026-12-11-qa-m6.md)
 - [M7](revisao/2026-12-11-qa-m7.md)
 - [M36](revisao/2026-12-11-qa-m36.md)
