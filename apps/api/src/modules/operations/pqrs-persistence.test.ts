@@ -34,7 +34,7 @@ import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx 
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitsOfUser } from "../directorio/service.ts";
-import { createPqrs } from "./store.ts";
+import { changePqrsStatus, createPqrs } from "./store.ts";
 import { resetOperationsFixtures } from "./fixture-store.ts";
 
 const app = createApp();
@@ -179,6 +179,123 @@ beforeAll(async () => {
 	await ensureStaffMembership(DEV_USER_THETA, ["staff"]);
 });
 
+describe("M5 status change: pqrs.case.status_changed.v1 in event_store (T-6)", () => {
+	test("a status change writes one event to the case stream, with only identifiers and statuses", async () => {
+		const subject = "Humedad en el muro del parqueadero, torre 3";
+		const created = await radicar(subject);
+		// event_store is never reset and case ids repeat across test runs, so the stream is read before and after.
+		const before = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)),
+		);
+		const res = await call("PATCH", `/v1/pqrs/${created.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" });
+		expect(res.status).toBe(200);
+
+		const after = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)),
+		);
+		expect(after).toHaveLength(before.length + 1);
+		const event = after.find((e) => e.streamVersion === before.length + 1);
+		expect(event?.type).toBe("pqrs.case.status_changed.v1");
+		expect(event?.actorUserId).toBe(DEV_USER_ALPHA);
+		expect(event?.countryCode).toBe("CO");
+		const payload = event?.payload as Record<string, unknown>;
+		expect(Object.keys(payload).sort()).toEqual(["actor", "coproperty_id", "from_status", "pqrs_id", "to_status"]);
+		expect(payload).toMatchObject({
+			pqrs_id: created.id,
+			coproperty_id: DEV_COPROPERTY_A,
+			from_status: "open",
+			to_status: "in_progress",
+			actor: DEV_USER_ALPHA,
+		});
+		expect(JSON.stringify(payload)).not.toContain("Humedad");
+	});
+
+	test("answering a case (the path that closes it) also writes one status_changed event, from the status it had", async () => {
+		const created = await radicar("Respuesta que cierra el caso y debe dejar evento de estado");
+		const streamOf = () =>
+			ownerTx(DEV_COPROPERTY_A, (tx) => tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)));
+		const before = await streamOf();
+		const res = await call("POST", `/v1/pqrs/${created.id}/answer`, DEV_USER_ALPHA, { answer: "Respuesta con evento de estado." });
+		expect(res.status).toBe(200);
+
+		const after = await streamOf();
+		expect(after).toHaveLength(before.length + 1);
+		const event = after.find((e) => e.streamVersion === before.length + 1);
+		expect(event?.type).toBe("pqrs.case.status_changed.v1");
+		expect(event?.actorUserId).toBe(DEV_USER_ALPHA);
+		expect(event?.payload).toMatchObject({
+			pqrs_id: created.id,
+			coproperty_id: DEV_COPROPERTY_A,
+			from_status: "open",
+			to_status: "closed",
+			actor: DEV_USER_ALPHA,
+		});
+		expect(JSON.stringify(event?.payload)).not.toContain("Respuesta con evento");
+	});
+});
+
+describe("M5 status change: concurrent PATCHes write one event and no duplicate stream version", () => {
+	test("two concurrent PATCHes from the same status: one 200, one 409, one status event", async () => {
+		const created = await radicar("Dos cambios de estado simultaneos sobre el mismo caso");
+		const streamOf = () =>
+			ownerTx(DEV_COPROPERTY_A, (tx) =>
+				tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)),
+			);
+		const before = await streamOf();
+		const [a, b] = await Promise.all([
+			call("PATCH", `/v1/pqrs/${created.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" }),
+			call("PATCH", `/v1/pqrs/${created.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" }),
+		]);
+		expect([a.status, b.status].sort()).toEqual([200, 409]);
+
+		const after = await streamOf();
+		expect(after).toHaveLength(before.length + 1);
+		const versions = after.map((e) => e.streamVersion);
+		expect(new Set(versions).size).toBe(versions.length);
+	});
+});
+
+describe("M5 status change: a failed event append reverts the status, the history row and the event", () => {
+	/** Reads the case status, its status_changed history rows and its event_store stream in one owner transaction. */
+	async function caseState(pqrsId: string) {
+		return ownerTx(DEV_COPROPERTY_A, async (tx) => {
+			const [row] = await tx.select({ status: pqrs.status }).from(pqrs).where(eq(pqrs.id, pqrsId));
+			const history = await tx
+				.select()
+				.from(pqrsEvent)
+				.where(and(eq(pqrsEvent.pqrsId, pqrsId), eq(pqrsEvent.kind, "status_changed")));
+			const events = await tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${pqrsId}`));
+			return { status: row?.status, history: history.length, events: events.length };
+		});
+	}
+
+	test("without a forced failure, the same call writes the status, one history row and one event", async () => {
+		const created = await radicar("Control del cambio de estado sin falla forzada");
+		const before = await caseState(created.id);
+		const result = await changePqrsStatus(ctxA, created.id, "in_progress");
+		expect(result).toMatchObject({ ok: true });
+		expect(await caseState(created.id)).toEqual({
+			status: "in_progress",
+			history: before.history + 1,
+			events: before.events + 1,
+		});
+	});
+
+	test("a failure before the event is appended rolls back the status, the history row and the event", async () => {
+		const created = await radicar("Falla forzada al registrar el evento de cambio de estado");
+		const before = await caseState(created.id);
+		const forced = new Error("forced event append failure");
+		await expect(
+			changePqrsStatus(ctxA, created.id, "in_progress", {
+				beforeEventAppend: async () => {
+					throw forced;
+				},
+			}),
+		).rejects.toBe(forced);
+		expect(await caseState(created.id)).toEqual(before);
+	});
+});
+
 describe("M5 persistence: append-only history (pqrs_event)", () => {
 	test("each step of a case writes a history row, read back in order", async () => {
 		resetDevTenantStore();
@@ -288,6 +405,33 @@ describe("M5 cross-tenant: history, assign, answer and escalate (G-TENANT)", () 
 		const inB = ((await made.json()) as { pqrs: PqrsBody }).pqrs;
 		const res = await call("GET", `/v1/pqrs/${inB.id}`, DEV_USER_THETA, undefined, DEV_COPROPERTY_A);
 		expect(res.status).toBe(404);
+	});
+
+	test("coproperty A cannot read or change the status of a case of B: no row, not_found, no event written", async () => {
+		const made = await call("POST", "/v1/pqrs", DEV_USER_BETA, { subject: "Caso de B que A intenta cambiar de estado", type_code: "PQRS-PET" }, DEV_COPROPERTY_B);
+		expect(made.status).toBe(201);
+		const inB = ((await made.json()) as { pqrs: PqrsBody }).pqrs;
+		const streamOfB = () =>
+			ownerTx(DEV_COPROPERTY_B, (tx) => tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${inB.id}`)));
+		const streamBefore = await streamOfB();
+
+		// read through A's tenant context: RLS and the coproperty filter hide B's case
+		const visibleToA = await withTenantContext(scopeA, (tx) => tx.select().from(pqrs).where(eq(pqrs.id, inB.id)));
+		expect(visibleToA).toHaveLength(0);
+
+		// change through A's tenant context (the store path behind PATCH /v1/pqrs/:id/status)
+		expect(await changePqrsStatus(ctxA, inB.id, "in_progress")).toEqual({ ok: false, code: "not_found" });
+		const httpPatch = await call("PATCH", `/v1/pqrs/${inB.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" }, DEV_COPROPERTY_A);
+		expect(httpPatch.status).toBe(404);
+
+		// B's case is untouched: same status, no status_changed history row, no new event
+		const [caseB] = await ownerTx(DEV_COPROPERTY_B, (tx) => tx.select({ status: pqrs.status }).from(pqrs).where(eq(pqrs.id, inB.id)));
+		expect(caseB?.status).toBe("open");
+		const historyB = await ownerTx(DEV_COPROPERTY_B, (tx) =>
+			tx.select().from(pqrsEvent).where(and(eq(pqrsEvent.pqrsId, inB.id), eq(pqrsEvent.kind, "status_changed"))),
+		);
+		expect(historyB).toHaveLength(0);
+		expect(await streamOfB()).toHaveLength(streamBefore.length);
 	});
 });
 

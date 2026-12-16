@@ -736,6 +736,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 			"The RADIUS server asks whether a resident credential gets network access. Held before the decision; fail-closed means Reject (Auth-Type Reject, 401), never allow, when M53 is unavailable.",
 	},
 	{
+		method: "PUT",
+		path: "/v1/me/preferences",
+		module: "M1",
+		action: "account.preferences.update",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Updates the caller's own UI preferences (shortcut, sound, notifications); self-only under RLS, no money, access or controlled record.",
+	},
+	{
 		method: "POST",
 		path: "/v1/memberships/invitations",
 		module: "M2",
