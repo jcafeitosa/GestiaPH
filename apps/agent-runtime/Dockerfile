@@ -3,13 +3,13 @@
 # closure (closure.lock.json + bun.lock), passed as the named build context
 # `runtime-closure`. Nothing runs `bun install`, so no lifecycle scripts run.
 
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS deps
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:0326a329db2c2dd40bd572f7a4c1764c1a18cb013b589d6511c08aec0b357741 AS deps
 WORKDIR /app
 COPY apps/agent-runtime/bun.lock apps/agent-runtime/closure.lock.json apps/agent-runtime/closure-install.ts ./
 COPY --from=runtime-closure effect.tgz emoji-regex.tgz ts-log.tgz /closure/
 RUN bun closure-install.ts /closure && rm -rf /closure
 
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS runtime
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:0326a329db2c2dd40bd572f7a4c1764c1a18cb013b589d6511c08aec0b357741 AS runtime
 RUN apk upgrade --no-cache && \
     apk add --no-cache --upgrade \
     brotli-libs \
