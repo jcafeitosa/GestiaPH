@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: javascript-typescript
           build-mode: none
@@ -48,7 +48,7 @@ jobs:
       - name: Analyze
         id: analyze
         continue-on-error: true
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:javascript-typescript
           upload: never
@@ -62,7 +62,7 @@ jobs:
       - name: Analyze (retry)
         id: analyze-retry
         if: steps.analyze.outcome == 'failure' && hashFiles('codeql-results/*.sarif') == ''
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:javascript-typescript
           upload: never
@@ -200,7 +200,7 @@ jobs:
       - name: Upload CodeQL SARIF (attempt 1)
         id: codeql-up-1
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: sarif/codeql
           category: /language:javascript-typescript
@@ -213,7 +213,7 @@ jobs:
         id: codeql-up-2
         if: steps.codeql-up-1.outcome == 'failure'
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: sarif/codeql
           category: /language:javascript-typescript
@@ -221,7 +221,7 @@ jobs:
       - name: Upload Semgrep SARIF (attempt 1)
         id: semgrep-up-1
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: sarif/semgrep
           category: semgrep
@@ -234,7 +234,7 @@ jobs:
         id: semgrep-up-2
         if: steps.semgrep-up-1.outcome == 'failure'
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: sarif/semgrep
           category: semgrep
@@ -259,7 +259,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL (upstream)
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: javascript-typescript
           build-mode: none
@@ -267,7 +267,7 @@ jobs:
           config-file: .github/codeql/codeql-upstream-config.yml
 
       - name: Analyze CodeQL (upstream)
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         continue-on-error: true
         with:
           category: upstream-codeql
@@ -289,7 +289,7 @@ jobs:
       - name: Upload Semgrep SARIF (upstream)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: semgrep.sarif
           category: upstream-semgrep
