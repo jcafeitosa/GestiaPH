@@ -203,8 +203,8 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
     expect(res.status).toBe(403);
   });
 
-  test("invalid row gives 422 with the row report and no DB write", async () => {
-    const res = await onboard(DEV_USER_ALPHA, "unit_code,unit_type\n101,apartamento\n,local\n");
+  test("every row invalid gives 422 with the row report and no DB write (#355)", async () => {
+    const res = await onboard(DEV_USER_ALPHA, "unit_code,unit_type\n,apartamento\n,local\n");
     expect(res.status).toBe(422);
     const body = (await res.json()) as {
       error: string;
@@ -212,6 +212,7 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
     };
     expect(body.error).toBe("import_rows_invalid");
     expect(body.errors).toEqual([
+      expect.objectContaining({ row: 2, field: "unit_code" }),
       expect.objectContaining({ row: 3, field: "unit_code" }),
     ]);
   });

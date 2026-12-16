@@ -2,14 +2,14 @@
 
 Versión vigente desde su publicación en este sitio.
 
-> **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]** Texto redigido sem asesor jurídico, a partir de fontes oficiais colombianas (Ley 675/2001, Ley 1581/2012, Ley 527/1999, Ley 1480/2011 Estatuto do Consumidor, Código de Comercio). Não é parecer jurídico. Antes de publicar em produção: preencher os dados corporativos (razão social, NIT, domicilio, telefone, e-mail legal, vigencia) com a validacao do CEO/CFO e do advogado habilitado en Colombia; nenhuma decisão de produto/financeiro substitui parecer externo. Nada aqui altera código; o CMO publica em `/terminos`.
+> **Estado legal:** `[REVISÃO JURÍDICA PENDENTE]` — Texto redigido a partir de fontes oficiais colombianas (Ley 675/2001, Ley 1581/2012, Ley 527/1999, Ley 1480/2011 Estatuto do Consumidor, Código de Comercio). Não é parecer jurídico. **Dados corporativos:** vide `docs/legal/corporate-data.template.json` — preencher antes de produção com validação CEO/CFO/legal-co/advogado Colombia.
 
 ## Pendências antes de produção
 
-- Los datos corporativos (razón social, NIT, domicilio, teléfono, correo legal, vigencia) deben llenarse antes de producción con la validación del CEO/CFO y del advogado habilitado en Colombia. No publicar estos datos sin revisión jurídica documentada.
-- Condiciones comerciales (precio, periodo, renovación, comisiones): pendiente CEO + CFO.
-- Si hay consumidores personas naturales como contratantes, validar aplicación del Estatuto del Consumidor (Ley 1480/2011, derecho de retracto en ventas a distancia, art. 47): confidencia C.
-- Foro y ley aplicable: texto propuesto, validar.
+- **Dados corporativos:** preencher `docs/legal/corporate-data.template.json` com razon_social, NIT, domicilio, telefono, correo_legal, vigencia. Validar com CEO, CFO, legal-co e advogado habilitado en Colombia. Não publicar sem revisão jurídica documentada.
+- **Condições comerciais:** preço, periodo, renovación, comisiones — pendente CEO + CFO.
+- **Consumidor:** validar aplicação Estatuto do Consumidor (Ley 1480/2011, art. 47, direito de retracto em vendas a distância) — confidência C.
+- **Foro e lei aplicável:** texto proposto, validar.
 
 ---
 
@@ -82,4 +82,14 @@ Se rigen por las leyes de la República de Colombia. Las partes intentarán reso
 
 ### 15. Contacto
 
-A través del formulario de contacto de este sitio (sección "Piloto", en la página principal) y, para temas de datos personales, por el canal indicado en la Política de Tratamiento de Datos Personales (/privacidad).
+A través del formulario de contacto de este sitio (sección "Piloto", en la página principal) y, para temas de datos personales, por el canal indicado en la Política de Tratamiento de Datos Personales (/privacidad). [Dados de contato corporativos em `docs/legal/corporate-data.template.json`]
+
+---
+
+### Anexo: Referência de dados corporativos
+
+Os dados corporativos deste documento são mantidos em `docs/legal/corporate-data.template.json`. Antes de publicar em produção:
+1. Preencher o arquivo com os valores reais (razon_social, NIT, domicilio, telefono, correo_legal, vigencia).
+2. Obter aprovações: CEO, CFO, legal-co, advogado habilitado en Colombia.
+3. Atualizar `validation` no template para `true`.
+4. Este anexo será removido na versão de produção.

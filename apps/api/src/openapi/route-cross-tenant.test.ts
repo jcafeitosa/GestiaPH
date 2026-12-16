@@ -31,18 +31,10 @@ const PARAM_UUID = "7f3c1d2e-5a6b-4c8d-9e0f-1a2b3c4d5e6f";
 type Observed = { status: number; error?: string };
 
 /**
- * Routes where the membership check is not the first thing that answers. Observed under dev auth:
- * - POST /v1/memberships/invitations: handleCreateInvitation returns 501 dev_auth_unsupported when dev auth is
- *   on, before requireTenantContext runs. The membership check (403 forbidden_coproperty) is therefore not
- *   exercised here; it runs only under Better Auth (production), which this suite cannot reach.
+ * Routes where the membership check is not the first thing that answers. Empty when every route
+ * answers the generic guard denials below.
  */
 const KNOWN_GAPS: Record<string, { reason: string; cross: Observed; malformed: Observed; missing: Observed }> = {
-  "POST /v1/memberships/invitations": {
-    reason: "dev auth short-circuits with 501 before the membership check; production path not covered here",
-    cross: { status: 501, error: "dev_auth_unsupported" },
-    malformed: { status: 501, error: "dev_auth_unsupported" },
-    missing: { status: 501, error: "dev_auth_unsupported" },
-  },
 };
 
 type TenantRoute = { key: string; method: string; path: string };
