@@ -1,7 +1,8 @@
 ---
 title: ADR-034 — Eventos de domínio: catálogo, envelope e contrato de consumo (M73)
-status: proposed
+status: accepted
 decision_date: 2026-12-12
+decided_by: Arquiteto de Soluções (2026-12-15)
 depends_on: ADR-001 (RLS), ADR-020 (comunicações/notificações/eventos), ADR-024 (event store Postgres)
 ---
 
@@ -15,12 +16,12 @@ transacional, relay outbox at-least-once, idempotência de consumidor e
 pii-guard — e a spec reverse do M73
 ([M73-eventos-dominio.md](../../specs/modulos/M73-eventos-dominio.md))
 documenta as regras RN-1 a RN-6 a partir desse código. ADR-020 (topologia
-de transporte, `proposed`) e ADR-024 (event store em Postgres, `proposed`)
+de transporte, `accepted`) e ADR-024 (event store em Postgres, `accepted`)
 cobrem transporte e armazenamento; faltava o contrato de catálogo/envelope/
 consumo que M74 (notificações) e M75 (analytics) consomem. Este ADR ocupa
 esse lugar, sem decidir a topologia do ADR-020.
 
-## Decisão (proposed)
+## Decisão
 
 1. **Nome**: 4 segmentos + versão, `<contexto>.<agregado>.<fato>.v<n>`,
    validado por regex. Evolução só aditiva; quebra de contrato é `v<n+1>`

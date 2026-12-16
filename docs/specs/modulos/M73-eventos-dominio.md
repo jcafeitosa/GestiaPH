@@ -28,8 +28,8 @@ detalhe — ADR-020), eventos de UI/telemetria de uso (M37), MQTT de dispositivo
 
 | Item | Estado | Efeito |
 |---|---|---|
-| ADR-034 (eventos) | proposed (escrito 2026-12-12, A-17) | Contrato de catálogo/envelope/consumo; aceite não decide topologia (ADR-020) |
-| ADR-020 | proposed | Topologia NATS/JetStream não decidida; relay atual é Postgres |
+| ADR-034 (eventos) | accepted (2026-12-15) | Contrato de catálogo/envelope/consumo aceito; DLQ (M73-2) e topologia seguem em seus gates |
+| ADR-020 | accepted (2026-12-14) | Topologia NATS/JetStream decidida (ADR-020 item 17); relay atual é Postgres |
 | DLQ do relay | não evidenciada | Falha permanente de consumidor sem destino visível |
 
 ## 3. Atores e permissões e matriz de partes
@@ -138,9 +138,9 @@ Aceite (temático 11): todo produtor com envelope versionado e contrato no CI; c
 
 ## 11. Debate e decisões
 
-Debate de 15 papéis pendente. ADR-020 (proposed) desenha outbox+JetStream; o
+Debate de 15 papéis pendente. ADR-020 (accepted) desenha outbox+JetStream; o
 código atual é Postgres-only e esta spec descreve o real, não o proposto.
-Decisão registrada (A-17): ADR-034 escrito como `proposed` a partir das RN desta spec; aceite segue o processo de ADR.
+Decisão registrada (A-17): ADR-034 escrito a partir das RN desta spec e aceito em 2026-12-15; a DLQ segue aberta.
 
 ## 12. Perguntas abertas
 
@@ -160,5 +160,5 @@ estado dos módulos); streaming externo para clientes.
 ## 15. Backlog
 
 M73-1 catálogo de eventos por módulo publicado + checagem no docs-check;
-M73-2 DLQ + reprocessamento auditado; M73-3 ADR-034 (escrito `proposed` em A-17; falta aceite);
+M73-2 DLQ + reprocessamento auditado; M73-3 ADR-034 (aceito 2026-12-15);
 M73-4 adesão DoD por módulo (projectors M75).
