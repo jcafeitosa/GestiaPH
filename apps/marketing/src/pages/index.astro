@@ -41,7 +41,7 @@ const modules = [
   { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Registro de votos por aprobación del consejo (no determina la validez de decisiones ni de asambleas).", icon: "M5 12l4 4 10-10" },
   { name: "Mantenimiento", tag: "Operación", desc: "Tareas de mantenimiento con estado y responsable.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
   { name: "Servicio al cliente", tag: "Atención", desc: "Consulta de casos de servicio al cliente con asunto y estado.", icon: "M5 6h14v9H9l-4 4z" },
-  { name: "Calendario de obligaciones", tag: "Gobierno", desc: "Consulta de vencimientos por área. No calcula plazos legales.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
+  { name: "Calendario de vencimientos", tag: "Gobierno", desc: "Consulta de vencimientos por área. No calcula plazos legales.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
 ];
 
 const profiles = [
@@ -64,7 +64,7 @@ const profiles = [
     title: "Decisiones con votos registrados",
     items: [
       "Aprobaciones pendientes y votos registrados por decisión.",
-      "Calendario de obligaciones con vencimientos por área.",
+      "Calendario de vencimientos que registra la administración.",
       "Acceso propio para cada cargo del consejo, según el rol que asigne la administración.",
     ],
     img: "consejoLight",
@@ -97,9 +97,9 @@ const profiles = [
 ];
 
 const trust = [
-  { title: "Datos separados por copropiedad", desc: "Cada copropiedad tiene su propio espacio de datos. La base de datos aplica la separación y separacao de dados por copropiedade.", icon: "M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01" },
+  { title: "Datos separados por copropiedad", desc: "Cada copropiedad tiene su propio espacio de datos, separado en la base de datos.", icon: "M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01" },
   { title: "Un rol para cada persona", desc: "Portería no ve lo mismo que el consejo ni que un residente. La administración asigna los roles.", icon: "M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 20a6 6 0 0 1 12 0" },
-  { title: "Acceso con correo confirmado", desc: "Nadie entra sin confirmar su correo. Las invitaciones llegan por correo y vencen.", icon: "M4 6h16v12H4zM4 7l8 6 8-6" },
+  { title: "Acceso con correo confirmado", desc: "Para entrar hay que confirmar el correo. Las invitaciones llegan por correo y vencen.", icon: "M4 6h16v12H4zM4 7l8 6 8-6" },
   { title: "Accesos registrados", desc: "Las invitaciones, su aceptación y los cambios de copropiedad quedan en un registro.", icon: "M6 4h12v16H6zM9 8h6M9 12h6M9 16h3" },
 ];
 
@@ -111,7 +111,7 @@ const limits = [
 ];
 
 const faqs = [
-  { q: "¿Qué módulos están disponibles?", a: "Portería, paquetería, PQRS, reservas, mantenimiento, servicio al cliente, aprobaciones del consejo y calendario de obligaciones. Cada módulo tiene funciones que siguen en desarrollo." },
+  { q: "¿Qué módulos están disponibles?", a: "Portería, paquetería, PQRS, reservas, mantenimiento, servicio al cliente, aprobaciones del consejo y calendario de vencimientos. Cada módulo tiene funciones que siguen en desarrollo." },
   { q: "¿Qué incluye el piloto?", a: "60 días sin costo en un grupo limitado de copropiedades. Las condiciones de conversión se definen por escrito antes de empezar, y la propuesta se hace a la medida de su portafolio." },
   { q: "¿Cuánto cuesta?", a: "Se define en reunión, según el tamaño de su portafolio." },
   { q: "¿Necesito instalar algo?", a: "No. GestiaPH se usa desde el navegador." },
