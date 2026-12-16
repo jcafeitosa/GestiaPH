@@ -1,0 +1,57 @@
+# Mirrors third-party images used by CI from Docker Hub into GHCR, pinned by digest.
+#
+# Why: anonymous pulls from Docker Hub are rate limited on shared GitHub-hosted
+# runner IPs, which made CI jobs fail. GHCR is served with the repository's own
+# GITHUB_TOKEN. `imagetools create` copies the manifest unchanged, so the digest
+# in the mirror equals the upstream digest and existing pins stay valid.
+#
+# Triggers: manual (workflow_dispatch) and weekly. Nothing else pushes here.
+name: image-mirror
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/image-mirror.yml
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Copy pinned images to GHCR by digest
+        env:
+          # Format: <upstream repo>:<tag>@<digest> -> ghcr.io/<owner>/gestiaph-mirror/<name>:<digest-hex>
+          IMAGES: |
+            chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168 seaweedfs
+            nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 nats
+            oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b bun
+            nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 nginx-unprivileged
+            ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b ubuntu
+        run: |
+          set -euo pipefail
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          while read -r src name; do
+            [ -z "$src" ] && continue
+            digest="${src##*@}"
+            dst="ghcr.io/${owner}/gestiaph-mirror/${name}:${digest#sha256:}"
+            for attempt in 1 2 3; do
+              docker buildx imagetools create --tag "$dst" "docker.io/${src}" && break
+              [ "$attempt" -eq 3 ] && { echo "::error::copy failed for ${src}"; exit 1; }
+              sleep $((attempt * 20))
+            done
+            echo "mirrored ${src} -> ${dst}"
+          done <<< "$IMAGES"
