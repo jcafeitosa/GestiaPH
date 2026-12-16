@@ -98,6 +98,7 @@ Sem tabela, rota ou tela de CRM. O site público (`apps/marketing`) captura inte
 - T-3 (RN-4): lead sem empresa é rejeitado.
 - T-4 (permissão): cliente chamando endpoint comercial recebe 403.
 - T-5 (PII): listagem não expõe e-mail completo para `platform_sales` sem clique de revelação.
+- T-6 (RN-3): proposta com preço fora da tabela de planos sem aprovação de `platform_finance` é recusada; preço de tabela passa sem aprovação. Defeito: desconto fora da tabela enviado sem aprovação de finanças.
 
 ## 11. Debate e decisões
 
@@ -109,7 +110,7 @@ Debate simulado com a equipe completa (não são decisões do CEO). CCO: pipelin
 | D-2 | Criar o papel `platform_sales` para a equipe comercial, além dos quatro de D-E3 | Debate CCO | aceita (CEO, 2026-12-10) |
 | D-3 | Ganhar lead dispara M59 e M62 | RN-2 | aceita (CEO delegado) |
 | D-4 | Base legal para contato comercial de administrador | Ley 1581 | pendente asesor `[PENDENTE-ASESOR]` |
-| D-5 | Retenção de lead perdido | RN-8 | pendente asesor `[PENDENTE-ASESOR]` |
+| D-5 | Retenção de lead perdido | RN a definir após parecer do asesor | pendente asesor `[PENDENTE-ASESOR]` |
 
 C-1 (Crítico): pipeline vazando para outra copropiedad. Resposta: o pipeline é só L0 e não contém dado de tenant.
 
@@ -143,7 +144,7 @@ C-1 (Crítico): pipeline vazando para outra copropiedad. Resposta: o pipeline é
 - [ ] **US-1/RN-4 (T-3):** lead é sempre de empresa (administradora ou conjunto prospect) com origem registrada; lead de pessoa física/sem empresa é rejeitado (422) e nenhum dado de residente entra no CRM.
 - [ ] **RN-1 (T-1):** pipeline segue as etapas `new` → `qualified` → `proposal` → `won`/`lost`; transição inválida retorna 409 e toda mudança de etapa registra ator e instante.
 - [ ] **US-2:** `platform_sales`, `platform_operator` e `platform_finance` veem o pipeline agregado por etapa para previsão de receita, sem expor contato completo na listagem (máscara; revelação só com clique registrado, T-5).
-- [ ] **RN-3:** proposta com preço fora da tabela de planos só é gerada/enviada com aprovação de `platform_finance`; preço de tabela não exige aprovação e proposta é versionada, com aceite/recusa do prospect registrados.
+- [ ] **RN-3 (T-6):** proposta com preço fora da tabela de planos só é gerada/enviada com aprovação de `platform_finance`; preço de tabela não exige aprovação e proposta é versionada, com aceite/recusa do prospect registrados.
 - [ ] **RN-2 (T-2):** ganhar o lead cria o cliente em M59 em estado `provisioning`, dispara M62 e publica `platform.lead.won` via outbox uma única vez; repetir o `won` não duplica conta nem onboarding.
 - [ ] **Cross-role (T-4):** `platform_sales` cria lead, muda etapa e gera proposta; `platform_operator` cria lead e vê pipeline sem mudar etapa; `platform_finance` aprova preço sem operar o pipeline; cliente/prospect só aceita ou recusa a própria proposta e qualquer papel de tenant no endpoint comercial recebe 403.
 - [ ] **RLS regra C:** tabelas `platform_lead`/`platform_opportunity`/`platform_proposal` nascem com `ENABLE` + `FORCE ROW LEVEL SECURITY` e policy `TO gestiaph_app` (nunca `TO public`) no escopo `platform_id`; pipeline não contém dado de tenant e contato comercial fica criptografado em repouso, com base legal Ley 1581 e opt-out respeitado.
