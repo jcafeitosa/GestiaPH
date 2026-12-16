@@ -18,16 +18,13 @@ RUN bun run --cwd apps/web build
 # Unprivileged nginx (#453): runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-14).
 FROM public.ecr.aws/nginx/nginx-unprivileged@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
-# Pinned apk upgrades carry the security fixes Trivy flags in the pinned base digest (nginx 1.30.6-r1;
-# no nginx-unprivileged 1.30.7-alpine tag is published). Library versions verified in the official
-# Alpine v3.24 index; nginx and its modules come from nginx.org's Alpine repo below, the same source
-# the base image installs them from. nginx.org's signing key is already in /etc/apk/keys in that base
-# (upstream alpine-slim installs it there), so -X needs no key import.
-# Packages are not pinned to a revision: Alpine replaces revisions, and an exact pin breaks the build. The base
-# image digest is the pin; apk installs the current packages of that release (busybox, curl, nginx and friends).
+# Pinned apk upgrades carry the security fixes Trivy flags in the pinned base digest (no nginx-unprivileged 1.30.7-alpine
+# tag is published). The web nginx config uses no optional modules, so nothing is installed from nginx.org: the nginx
+# package comes from the base image's own Alpine repositories. Packages are not pinned to a revision: Alpine replaces
+# revisions, and an exact pin breaks the build (it did in CI on 2026-12-16). The base image digest is the pin.
 USER root
 RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib
-RUN apk add --no-cache --upgrade -X https://nginx.org/packages/alpine/v3.24/main nginx nginx-module-xslt nginx-module-geoip nginx-module-image-filter nginx-module-njs
+RUN apk add --no-cache --upgrade nginx
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
