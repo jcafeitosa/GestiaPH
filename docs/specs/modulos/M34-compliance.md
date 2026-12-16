@@ -276,7 +276,7 @@ Levantamento feito contra `origin/main` (ff72feced). Cada decisão tem o arquivo
 | D-3 / Q-4 (hash encadeado vs WORM para GA) | técnica | Carlos (decisão CTO) | M34-compliance.md:237, :261; mapa §2.12 | aberta |
 | D-5 / Q-6 (conflito hard ou soft) | produto | Carlos (decisão CEO) | M34-compliance.md:239, :263; RN-4 linha 109 | aberta |
 | D-9, D-10, D-11 | produto | Carlos | M34-compliance.md:243-245 dizem `aceita`; :276-278 dizem `pendente CEO` | contradição, a resolver |
-| Q-7 (refs de M53 e status de G-TENANT, G-LEGAL-ASM) | documentação | Carlos (com M53) | M34-compliance.md:264; critico L25, L27-29, L327, L84 | aberta |
+| Q-7 (refs de M53 e status de G-TENANT, G-LEGAL-ASM) | documentação | Carlos (com M53) | M34-compliance.md:264; critico L25, L29, L84, L327 (spec :57-58) | aberta |
 | Estado da spec | documentação | Carlos | M34-compliance.md:4 (`dominio`) vs :14 (`bloqueado`); docs/modulos/README.md (linha M34: `defasada (diz spec-only)`) | contradição, a resolver |
 | RN-5 (append-only) | segurança | Segurança (fechado) | apps/api/db/migrations/0109_m34_audit_log.sql:10-15, :73; audit-log-db.test.ts (T-1, T-2) | implementado em main |
 | RN-9 (sem PII no `audit_log`, só `payload_ref` e hash) | segurança | Segurança | 0109_m34_audit_log.sql:35, :46-47 | constraint presente; export sem PII (T-5) ainda não verificado |
