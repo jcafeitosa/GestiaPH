@@ -36,6 +36,7 @@ export const approvalRecordSchema = z.object({
 
 export const approvalsListSchema = z.object({
   items: z.array(approvalRecordSchema),
+  next_cursor: z.string().nullable().optional(),
   can_vote: z.boolean().optional(),
 });
 
@@ -47,6 +48,8 @@ export const approvalListQuerySchema = z
   .object({
     subject_type: z.string().regex(/^[a-z][a-z_]*$/).optional(),
     subject_id: z.string().min(1).optional(),
+    limit: z.string().regex(/^(?:[1-9]\d?|100)$/).optional(),
+    cursor: z.string().min(1).optional(),
   })
   .refine((v) => (v.subject_type === undefined) === (v.subject_id === undefined), {
     path: ["subject_id"],

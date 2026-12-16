@@ -347,10 +347,11 @@ Consumidores de eventos devem ser idempotentes por `event_id`.
 - Logs fiscais sem PII desnecessária (template RFP §3).
 
 **Bases normativas DIAN (condicionadas, #399)**
-- Documento soporte de compras a no obligados: Res. 165/2023, compilada en la Res. 227/2025 (la Res. 167/2021 quedó superada); requisito condicionado — solo aplica a compras a no obligados a facturar, nunca como FE genérica (Q-2 `[PENDENTE-ASESOR]`).
-- Exógena: Res. 162/2023 desde el año gravable 2024; la lista de formatos es `[PENDENTE-ASESOR]` hasta verificarla contra el anexo (GAP-DIAN-04).
-- RADIAN: eventos de recepción de FE de proveedor como capacidad opcional/condicionada; la base (Res. 15/2021) no se leyó — `[PENDENTE-ASESOR]` (GAP-DIAN-03) antes de activar C5b.
+- Documento soporte de compras a no obligados: base Res. DIAN 000167/2021, con artículos compilados en la Res. 227/2025 (arts. 1.5.2.2.x); el art. 1.5.2.2.5 fue modificado por la Res. 488/2022. La Res. 165/2023 regula el sistema gratuito que puede generarlo y remite a la 167/2021; no encontré derogación expresa de la 167/2021 en el texto compilado. Requisito condicionado — solo aplica a compras a no obligados a facturar, nunca como FE genérica (Q-2 `[PENDENTE-ASESOR]`).
+- Exógena: Res. 162/2023, aplicable desde el año gravable 2024 (texto compilado: `https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0162_2023.htm`). Contagem automática (regex `Formato NNNN`) sobre o texto compilado: 69 números distintos; contagem não auditada manualmente. Cuáles aplican a PH y su versión vigente son `[PENDENTE-ASESOR]` (GAP-DIAN-04).
+- RADIAN: base leída en el texto compilado de la Res. 15/2021 (`https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0015_2021.htm`): los usuarios del RADIAN registran eventos directamente o por representante; las facturas de venta no registradas en RADIAN siguen como título valor bajo la legislación comercial. Si GestiaPH registra o recibe eventos de FE de proveedor, y cuándo activar C5b, es `[PENDENTE-ASESOR]` (GAP-DIAN-03).
 - Retención de 10 años de XML/PDF/CUFE: regla interina técnica; plazo legal `[PENDENTE-ASESOR]` (Q-3, RN-13).
+- Anexos técnicos adoptados por la Res. 165/2023, compilada en la Res. 227/2025: Anexo Técnico de Factura Electrónica de Venta **versión 1.9** y Anexo Técnico de Documento Equivalente Electrónico **versión 1.0**. La lectura completa del anexo 1.9 sigue pendiente (Q-8 a Q-10).
 
 **Auditoria**
 - Toda mudança de estado em `journal_entry`, `fiscal_document` e `accounting_period` gera evento em M34 (somente inserção).

@@ -30,6 +30,9 @@ async function createSession(email: string, name: string): Promise<{ userId: str
     .getSetCookie()
     .map((value) => value.split(";")[0] ?? "")
     .filter((value) => value.includes("=") && !value.endsWith("="))
+    // The production child (probeProductionApp) runs with useSecureCookies, which prefixes the cookie name with __Secure-.
+    // The session is created in this test process (non-secure), so we normalize the name for the prod child.
+    .map((value) => (value.startsWith("gestiaph.") ? `__Secure-${value}` : value))
     .join("; ");
   if (!cookie) throw new Error(`Better Auth did not issue a session cookie for ${email}`);
   return { userId: created.user.id, cookie };
@@ -138,8 +141,8 @@ describe.skipIf(!enabled)("GET /v1/governance/approvals (HTTP, Better Auth + Pos
     ];
 
     expect(responses.voter.status).toBe(200);
-    expect(JSON.parse(responses.voter.body)).toEqual({ items: expectedItems, can_vote: true });
+    expect(JSON.parse(responses.voter.body)).toEqual({ items: expectedItems, next_cursor: null, can_vote: true });
     expect(responses.reader.status).toBe(200);
-    expect(JSON.parse(responses.reader.body)).toEqual({ items: expectedItems, can_vote: false });
+    expect(JSON.parse(responses.reader.body)).toEqual({ items: expectedItems, next_cursor: null, can_vote: false });
   });
 });
