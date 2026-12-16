@@ -74,7 +74,7 @@ if [[ -f "$secrets/acl" ]] && grep -qx "user $agent" "$secrets/acl"; then
 fi
 
 password="$(openssl rand -base64 32 | tr -d '\n=/+' | cut -c1-40)"
-image="eclipse-mosquitto:2"
+image="public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4"
 
 # RF-176: a senha nunca vai no argv do docker (visível em ps para qualquer usuário local). Ela trafega por
 # um arquivo temporário dentro de secrets/ (diretório 700, arquivo 600, removido na saída) e entra no
