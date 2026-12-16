@@ -83,9 +83,6 @@ function isPrivateOrReservedIpv4(octets: number[]): boolean {
 
 const EMBEDDED_IPV4 = /(^|[.-])\d{1,3}[.-]\d{1,3}[.-]\d{1,3}[.-]\d{1,3}($|[.-])/;
 
-// Public zones that point every name, including any subdomain, at 127.0.0.1 (GES-83, Segurança parecer on #974).
-const LOOPBACK_WILDCARD_ZONES = ["lvh.me", "localtest.me"] as const;
-
 function isPublicHost(rawHostname: string): boolean {
   const host = rawHostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (host === "localhost") return false;
@@ -117,18 +114,17 @@ function isPublicHost(rawHostname: string): boolean {
   // Wildcard DNS services (nip.io, sslip.io, xip.io) resolve "127.0.0.1.nip.io" to 127.0.0.1, so a name
   // that embeds an IPv4 (dotted or dashed) in any label is refused, whatever the zone is.
   if (EMBEDDED_IPV4.test(host)) return false;
-  // Fixed loopback zones (no IP in the name) that resolve to 127.0.0.1 for the zone and every subdomain (GES-83).
-  if (LOOPBACK_WILDCARD_ZONES.some((zone) => host === zone || host.endsWith("." + zone))) return false;
   return true;
 }
 
 /**
- * snapshot_ref must be an internal bucket path under the allowed prefix, or an https URL on a public host
- * whose path is under the same prefix. Plain http, credentials, non-443 ports, and private, loopback or
- * link-local hosts (including 169.254.169.254 and 127.0.0.1) are rejected, so an event cannot point the
- * cloud at internal services (SSRF). The length limit is enforced by the caller via optionalString.
+ * snapshot_ref must be an internal bucket path under the allowed prefix, or an https URL whose host is one of the
+ * configured media hosts (exact match, GES-83) and whose path is under the same prefix. A public-host check is not
+ * enough on its own: wildcard zones such as vcap.me or lvh.me resolve to 127.0.0.1, so only configured hosts pass.
+ * Plain http, credentials and non-443 ports are rejected. With no configured host, every https reference is refused.
+ * The length limit is enforced by the caller via optionalString.
  */
-function isValidSnapshotRef(value: string): boolean {
+function isValidSnapshotRef(value: string, mediaHosts: readonly string[]): boolean {
   if (value.length === 0) return false;
   if (/[\s\\]/.test(value)) return false;
   if (value.startsWith(SNAPSHOT_BUCKET_PREFIX)) {
@@ -155,6 +151,7 @@ function isValidSnapshotRef(value: string): boolean {
   if (url.protocol !== "https:") return false;
   if (url.username !== "" || url.password !== "") return false;
   if (url.port !== "" && url.port !== "443") return false;
+  if (!mediaHosts.includes(url.hostname)) return false;
   if (!isPublicHost(url.hostname)) return false;
   if (!url.pathname.startsWith("/" + SNAPSHOT_BUCKET_PREFIX)) return false;
   return true;
@@ -163,8 +160,14 @@ function isValidSnapshotRef(value: string): boolean {
 /**
  * Validates one event body. `certCoproperty` is the coproperty_id bound to the appliance's client certificate
  * (M71 §4). A mismatch is rejected: the event is never persisted under another tenant.
+ * `mediaHosts` are the configured snapshot hosts (lowercase, exact match); https snapshot_ref outside them is refused.
  */
-export function validateEdgeEvent(input: unknown, certCoproperty: string, certDevice: string): EdgeEventValidation {
+export function validateEdgeEvent(
+  input: unknown,
+  certCoproperty: string,
+  certDevice: string,
+  mediaHosts: readonly string[] = [],
+): EdgeEventValidation {
   if (!isRecord(input)) return { ok: false, error: "body must be an object" };
   if (input.schema !== EDGE_EVENT_SCHEMA) return { ok: false, error: "unsupported schema" };
 
@@ -211,7 +214,7 @@ export function validateEdgeEvent(input: unknown, certCoproperty: string, certDe
 
   const snapshotRef = optionalString(input.snapshot_ref, MAX_SNAPSHOT_REF_LENGTH);
   if (snapshotRef === undefined) return { ok: false, error: "snapshot_ref invalid" };
-  if (snapshotRef !== null && !isValidSnapshotRef(snapshotRef)) return { ok: false, error: "snapshot_ref invalid" };
+  if (snapshotRef !== null && !isValidSnapshotRef(snapshotRef, mediaHosts)) return { ok: false, error: "snapshot_ref invalid" };
   const clipRef = optionalString(input.clip_ref, MAX_SNAPSHOT_REF_LENGTH);
   if (clipRef === undefined) return { ok: false, error: "clip_ref invalid" };
 

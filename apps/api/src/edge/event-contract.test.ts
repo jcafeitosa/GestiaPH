@@ -4,6 +4,7 @@ import { validateEdgeEvent } from "./event-contract.ts";
 const COPROPERTY = "11111111-1111-4111-8111-111111111111";
 const DEVICE = "22222222-2222-4222-8222-222222222222";
 const OTHER_COPROPERTY = "33333333-3333-4333-8333-333333333333";
+const MEDIA_HOST = "media.gestiaph.example";
 
 function base(overrides: Record<string, unknown> = {}) {
   return {
@@ -17,7 +18,7 @@ function base(overrides: Record<string, unknown> = {}) {
     label: "person",
     score: 0.91,
     plate_hash: null,
-    snapshot_ref: "https://edge.example/snap/1.jpg",
+    snapshot_ref: "snap/1.jpg",
     clip_ref: null,
     occurred_at: "2026-12-10T17:00:00Z",
     sent_at: "2026-12-10T17:00:02Z",
@@ -48,19 +49,30 @@ describe("gp.edge.event.v1 validation", () => {
     }
   });
 
-  test("refuses an https snapshot_ref on a loopback wildcard zone (lvh.me, localtest.me) and their subdomains (SSRF, GES-83)", () => {
+  test("https snapshot_ref only on a configured media host (allowlist, exact match, GES-83)", () => {
+    const hosts = [MEDIA_HOST];
+    for (const ref of [`https://${MEDIA_HOST}/snap/1.jpg`, `https://${MEDIA_HOST.toUpperCase()}/snap/1.jpg`]) {
+      const r = validateEdgeEvent(base({ snapshot_ref: ref }), COPROPERTY, DEVICE, hosts);
+      expect(r.ok).toBe(true);
+    }
     for (const ref of [
+      "https://vcap.me/snap/x.jpg",
+      "https://app.vcap.me/snap/x.jpg",
       "https://lvh.me/snap/x.jpg",
       "https://app.lvh.me/snap/x.jpg",
-      "https://a.b.lvh.me/snap/x.jpg",
-      "https://LVH.ME/snap/x.jpg",
       "https://localtest.me/snap/x.jpg",
       "https://tenant.localtest.me/snap/x.jpg",
-      "https://a.b.localtest.me/snap/x.jpg",
+      "https://evil.example/snap/x.jpg",
+      `https://${MEDIA_HOST}.evil.example/snap/x.jpg`,
     ]) {
-      const r = validateEdgeEvent(base({ snapshot_ref: ref }), COPROPERTY, DEVICE);
+      const r = validateEdgeEvent(base({ snapshot_ref: ref }), COPROPERTY, DEVICE, hosts);
       expect(r).toEqual({ ok: false, error: "snapshot_ref invalid" });
     }
+  });
+
+  test("fails closed: with no configured media host every https snapshot_ref is refused", () => {
+    const r = validateEdgeEvent(base({ snapshot_ref: `https://${MEDIA_HOST}/snap/1.jpg` }), COPROPERTY, DEVICE, []);
+    expect(r).toEqual({ ok: false, error: "snapshot_ref invalid" });
   });
 
   test("rejects a device_id that differs from the certificate", () => {

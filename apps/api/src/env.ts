@@ -485,6 +485,18 @@ export const env = {
 		};
 	},
 	/**
+	 * Edge snapshots (GES-83, ADR-031). EDGE_SNAPSHOT_ALLOWED_HOSTS is a comma-separated list of exact hostnames that an
+	 * https snapshot_ref may point at. No wildcards. Unset means no https snapshot_ref is accepted (fail closed).
+	 */
+	get EDGE_MEDIA() {
+		return {
+			EDGE_SNAPSHOT_ALLOWED_HOSTS: (process.env.EDGE_SNAPSHOT_ALLOWED_HOSTS ?? "")
+				.split(",")
+				.map((host) => host.trim().toLowerCase())
+				.filter((host) => host.length > 0),
+		};
+	},
+	/**
 	 * Documentos (M16). DOCUMENT_STORAGE_DIR is the root of the filesystem storage adapter (tenant-scoped keys below it);
 	 * production deployments point it at a mounted volume until the S3-compatible adapter lands (M16 D-1).
 	 * DOCUMENT_URL_SECRET signs the short-lived download URLs; without it the key derives from BETTER_AUTH_SECRET.
