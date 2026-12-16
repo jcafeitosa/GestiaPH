@@ -314,6 +314,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | M2-8 | E0 | Remover `0001_tenant_rls_skeleton.sql` | — | **concluído** (`602c6c5`) |
 | M2-10 | E0 | Recuperación de contraseña (RN-13) y MFA TOTP + respaldo (RN-10) en backend; MFA obligatorio en `/v1/platform/*` | D-2 | parcial: backend implementado; pendiente política de recuperación, texto es-CO definitivo y UI web (`twoFactorClient`, páginas de reset y segundo factor) |
 | M2-9 | E0 | Parametrizar zona horaria, locale, retención y autoridad de protección de datos por `country pack` (núcleo neutro, sin constantes de país) | multi-país §4; G-TENANT | pendiente |
+| M2-11 | E1 | Migración que agrega `supervisor_seguridad` a `memberships_roles_check` y `membership_invitation_roles_check` (hoy `0008_hardening_indexes.sql:81` no lo incluye). Prueba rojo→verde: membresía con el papel aceptada; papel inválido sigue rechazado. Origen: M12 D-8 y decisión GES-229 (2026-12-16) | spec M2 `pronto` (gate SDD) | pendiente |
 
 ## Atualização 2026-12-14 — RF-117 (#389): convite em lote por unidade e saída do beco
 
