@@ -36,6 +36,18 @@ describe("gp.edge.event.v1 validation", () => {
     expect(r).toEqual({ ok: false, error: "coproperty_id does not match the device certificate" });
   });
 
+  test("refuses an https snapshot_ref whose host embeds a private IPv4 under a wildcard DNS zone (SSRF)", () => {
+    for (const ref of [
+      "https://127.0.0.1.nip.io/snap/x.jpg",
+      "https://169.254.169.254.nip.io/snap/x.jpg",
+      "https://127-0-0-1.sslip.io/snap/x.jpg",
+      "https://10.0.0.5.xip.io/snap/x.jpg",
+    ]) {
+      const r = validateEdgeEvent(base({ snapshot_ref: ref }), COPROPERTY, DEVICE);
+      expect(r).toEqual({ ok: false, error: "snapshot_ref invalid" });
+    }
+  });
+
   test("rejects a device_id that differs from the certificate", () => {
     const r = validateEdgeEvent(base({ device_id: OTHER_COPROPERTY }), COPROPERTY, DEVICE);
     expect(r.ok).toBe(false);
