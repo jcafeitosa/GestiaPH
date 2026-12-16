@@ -1,5 +1,5 @@
 import { Boom } from '@hapi/boom'
-import { execFile } from 'child_process'
+import { exec } from 'child_process'
 import * as Crypto from 'crypto'
 import { once } from 'events'
 import { createReadStream, createWriteStream, promises as fs, WriteStream } from 'fs'
@@ -122,15 +122,8 @@ const extractVideoThumb = async (
 	size: { width: number; height: number }
 ) =>
 	new Promise<void>((resolve, reject) => {
-		if (!Number.isFinite(size.width) || size.width <= 0) {
-			reject(new Error('Invalid video thumbnail width'))
-			return
-		}
-		if (!/^(?:\d+(?:\.\d+)?|\d{2}:\d{2}:\d{2}(?:\.\d+)?)$/.test(time)) {
-			reject(new Error('Invalid video thumbnail timestamp'))
-			return
-		}
-		execFile('ffmpeg', ['-ss', time, '-i', path, '-y', '-vf', `scale=${Math.trunc(size.width)}:-1`, '-vframes', '1', '-f', 'image2', destPath], err => {
+		const cmd = `ffmpeg -ss ${time} -i ${path} -y -vf scale=${size.width}:-1 -vframes 1 -f image2 ${destPath}`
+		exec(cmd, err => {
 			if (err) {
 				reject(err)
 			} else {
