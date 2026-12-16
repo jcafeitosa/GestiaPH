@@ -11,6 +11,7 @@ import {
 	fraudCouncilConsumption,
 	fraudHold,
 } from "../../db/schema.ts";
+import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
 import { type DbTx, withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
@@ -211,12 +212,10 @@ export async function assessAct(
 
 	try {
 		return await withTenantContext(ctx, async (tx) => {
-			// One transaction holds the quota check, the AI call and the insert. The advisory lock (per coproperty) makes
+			// One transaction holds the quota check, the AI call and the insert. The coproperty row lock (#286) makes
 			// concurrent evaluations queue here, so the budget cannot be overshot between the read and the AI call (critic
 			// finding E, TOCTOU). The lock ends at commit or rollback.
-			await tx.execute(
-				sql`select pg_advisory_xact_lock(hashtextextended(${`fraud-ai:${ctx.copropertyId}`}, 0))`,
-			);
+			await lockCoproperty(tx, ctx.copropertyId);
 
 			const [velocity] = await tx
 				.select({ n: count() })
