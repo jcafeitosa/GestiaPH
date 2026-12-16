@@ -183,8 +183,9 @@ describe("ACL generator (infra/mqtt/provision-agent.sh)", () => {
       const path = topicMatch?.[4] ?? "";
       // event/ and health/ are the device's own id (exact); the agent's read wildcard is the only other form.
       // command/ is one provisioned door per device (or the agent's write wildcard), never another device's id.
-      if (kind !== "command" && path !== "#") expect(path, `grant outside ${currentUser}'s own id: ${line}`).toBe(currentUser);
-      grants.push({ user: currentUser ?? "", topic: `${co}:${mode}:${kind}:${path}` });
+      const owner = currentUser ?? "";
+      if (kind !== "command" && path !== "#") expect(path, `grant outside ${owner}'s own id: ${line}`).toBe(owner);
+      grants.push({ user: owner, topic: `${co}:${mode}:${kind}:${path}` });
     }
 
     expect(grants).toEqual([
