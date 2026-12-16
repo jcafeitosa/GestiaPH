@@ -18,10 +18,11 @@ function hold(exclusive: boolean) {
 	return { acquired: acquired.promise, release: () => gate.resolve(), holder };
 }
 
+/** Bounded wait: returns once another backend blocks on the function's lock (its own pid is excluded). */
 async function untilLockerBlocked(): Promise<void> {
 	for (let attempt = 0; attempt < 10_000; attempt++) {
 		const blocked = await db.execute(
-			sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query like '%lock_ai_kill_global%'`,
+			sql`select pid from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and wait_event_type = 'Lock' and query like '%lock_ai_kill_global%'`,
 		);
 		if (blocked.length > 0) return;
 	}
@@ -36,14 +37,51 @@ describe.skipIf(!DB_TESTS)("global AI kill-switch lock (#286)", () => {
 		expect(rows.map((r) => (r as { scope: string }).scope)).toEqual(["global"]);
 	});
 
+	test("the app roles and PUBLIC have no table privilege, and only the app roles may execute the function", async () => {
+		const [row] = await db.execute<{
+			pub_select: boolean;
+			app_select: boolean;
+			api_select: boolean;
+			app_update: boolean;
+			app_exec: boolean;
+			api_exec: boolean;
+			pub_exec: boolean;
+			owner_is_owner: boolean;
+			is_definer: boolean;
+		}>(sql`
+			select
+			  has_table_privilege('public', 'public.ai_kill_global_lock', 'SELECT') as pub_select,
+			  has_table_privilege('gestiaph_app', 'public.ai_kill_global_lock', 'SELECT') as app_select,
+			  has_table_privilege('gestiaph_api', 'public.ai_kill_global_lock', 'SELECT') as api_select,
+			  has_table_privilege('gestiaph_app', 'public.ai_kill_global_lock', 'UPDATE') as app_update,
+			  has_function_privilege('gestiaph_app', 'public.lock_ai_kill_global(boolean)', 'EXECUTE') as app_exec,
+			  has_function_privilege('gestiaph_api', 'public.lock_ai_kill_global(boolean)', 'EXECUTE') as api_exec,
+			  has_function_privilege('public', 'public.lock_ai_kill_global(boolean)', 'EXECUTE') as pub_exec,
+			  (select pg_get_userbyid(proowner) = 'gestiaph_owner' from pg_proc where proname = 'lock_ai_kill_global') as owner_is_owner,
+			  (select prosecdef from pg_proc where proname = 'lock_ai_kill_global') as is_definer`);
+		expect(row).toBeDefined();
+		expect(row?.pub_select).toBe(false);
+		expect(row?.app_select).toBe(false);
+		expect(row?.api_select).toBe(false);
+		expect(row?.app_update).toBe(false);
+		expect(row?.pub_exec).toBe(false);
+		expect(row?.app_exec).toBe(true);
+		expect(row?.api_exec).toBe(true);
+		expect(row?.owner_is_owner).toBe(true);
+		expect(row?.is_definer).toBe(true);
+	});
+
 	test("two shared guards run together", async () => {
 		const first = hold(false);
 		await first.acquired;
 		const second = hold(false);
-		await second.acquired;
-		first.release();
-		second.release();
-		await Promise.all([first.holder, second.holder]);
+		try {
+			await second.acquired;
+		} finally {
+			first.release();
+			second.release();
+			await Promise.all([first.holder, second.holder]);
+		}
 	});
 
 	test("an exclusive engage waits while a guard holds the shared lock", async () => {
@@ -57,10 +95,34 @@ describe.skipIf(!DB_TESTS)("global AI kill-switch lock (#286)", () => {
 			.then(() => {
 				done = true;
 			});
-		await untilLockerBlocked();
-		expect(done).toBe(false);
-		guard.release();
-		await guard.holder;
-		await engage;
+		try {
+			await untilLockerBlocked();
+			expect(done).toBe(false);
+		} finally {
+			guard.release();
+			await guard.holder;
+			await engage;
+		}
+	});
+
+	test("a shared guard waits while an exclusive engage holds the lock", async () => {
+		const engager = hold(true);
+		await engager.acquired;
+		let done = false;
+		const guard = db
+			.transaction((tx) =>
+				tx.execute(sql`select public.lock_ai_kill_global(false)`),
+			)
+			.then(() => {
+				done = true;
+			});
+		try {
+			await untilLockerBlocked();
+			expect(done).toBe(false);
+		} finally {
+			engager.release();
+			await engager.holder;
+			await guard;
+		}
 	});
 });
