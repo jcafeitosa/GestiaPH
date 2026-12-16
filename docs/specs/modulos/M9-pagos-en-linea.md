@@ -299,6 +299,7 @@ Evidencia (`real` o `parcial` con path:line):
 | T-8 | US-1, ADR-001 | residente de copropiedad A no crea intent sobre unidad de B (requiere G-TENANT) |
 | T-9 | RN-3 | evento APPROVED publica `payment.settled` una sola vez por outbox (D-9, `[DECIDIDO-CEO 2026-12-10, revogável]`) |
 | T-10 | RN-5 | propiedades variables del checksum se leen del evento, no de una lista fija (`webhook.ts:4-13`) |
+| T-11 | Q-9, M9-3 | (planeado, sin ruta: `POST /v1/payments/intents` no existe; no se implementa antes de spec pronto) el 11.º pedido en un minuto del mismo usuario recibe 429; otro usuario de la misma copropiedad no queda bloqueado por ese contador |
 
 Todos los tests de idempotencia y de fallo de base corren en CI (`M9-6`). Se usa Postgres real para T-2 a T-4 y T-8.
 
@@ -387,7 +388,7 @@ Objeciones del Crítico (`C-n`):
 
 - M9-1: migración de `payment_intents`, `payment_webhook_events`, `payment_settlement` con `coproperty_id`, RLS y restricciones de unicidad (RN-5). Épica E3. Depende de G-TENANT, ADR-001.
 - M9-2: persistencia del webhook antes de 200, con outbox y reintento de Wompi si falla (RN-4, T-2). Épica E3. Depende de D-3 y G-PAY.
-- M9-3: `POST /v1/payments/intents` con monto desde cargos de M8 y `Idempotency-Key` (RN-1, T-5). Épica E3. Depende de M8; D-7 ya decidida. Incluye el límite de 10/min por usuario (Q-9). Estado: pendiente, la ruta no existe en `origin/main` ff72feced.
+- M9-3: `POST /v1/payments/intents` con monto desde cargos de M8 y `Idempotency-Key` (RN-1, T-5). Épica E3. Depende de M8; D-7 ya decidida. Incluye el límite de 10/min por usuario (Q-9); prueba T-11. Estado: pendiente, la ruta no existe en `origin/main` ff72feced.
 - M9-4: `coproperty_wompi_credentials` por `coproperty_id` y `WOMPI_ENV` obligatorio (RN-7, D-2). Épica E3. Depende de G-PAY (D1). `titular_kind` (D-2) ya tiene contrato Zod en `packages/contracts/src/payments.ts`; la tabla sigue pendiente de G-PAY.
 - M9-5: `createTransaction` desde el flujo de intent con `acceptance_token` vigente. No existe en `apps/api/src/wompi/client.ts` (solo `getMerchantAcceptance`). Épica E3. Depende de G-PAY.
 - M9-6: tests T-1 a T-10 en CI con Postgres real. Épica E3. Depende de G-TENANT.
