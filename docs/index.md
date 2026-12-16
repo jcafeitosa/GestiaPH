@@ -441,3 +441,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [KPIs operativos (#312)](312-kpis-operativos.md)
 - [Gate G-LEGAL-COMMS-HORARIO (horário e consentimento)](gates/G-LEGAL-COMMS-HORARIO.md)
 - [Gate G-RETEN-VISITAS-COLAB (retenção de visitas e colaboradores)](gates/G-RETEN-VISITAS-COLAB.md)
+
+## Limpeza do repositório
+
+- [Limpeza do repositório, 2026-12-16 (PRs, issues e backlog)](programa/limpeza-backlog-2026-12-16.md)
