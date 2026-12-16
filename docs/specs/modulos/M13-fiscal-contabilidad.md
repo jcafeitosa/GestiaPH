@@ -351,6 +351,7 @@ Consumidores de eventos devem ser idempotentes por `event_id`.
 - Exógena: Res. 162/2023 desde el año gravable 2024; la lista de formatos es `[PENDENTE-ASESOR]` hasta verificarla contra el anexo (GAP-DIAN-04).
 - RADIAN: eventos de recepción de FE de proveedor como capacidad opcional/condicionada; la base (Res. 15/2021) no se leyó — `[PENDENTE-ASESOR]` (GAP-DIAN-03) antes de activar C5b.
 - Retención de 10 años de XML/PDF/CUFE: regla interina técnica; plazo legal `[PENDENTE-ASESOR]` (Q-3, RN-13).
+- Anexos técnicos adoptados por la Res. 165/2023, compilada en la Res. 227/2025: Anexo Técnico de Factura Electrónica de Venta **versión 1.9** y Anexo Técnico de Documento Equivalente Electrónico **versión 1.0**. La lectura completa del anexo 1.9 sigue pendiente (Q-8 a Q-10).
 
 **Auditoria**
 - Toda mudança de estado em `journal_entry`, `fiscal_document` e `accounting_period` gera evento em M34 (somente inserção).
