@@ -33,6 +33,7 @@ import {
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
+import { appendEvents, StreamVersionConflictError } from "../../events/event-store.ts";
 import { unitsOfUser } from "../directorio/service.ts";
 import { changePqrsStatus, createPqrs } from "./store.ts";
 import { resetOperationsFixtures } from "./fixture-store.ts";
@@ -292,6 +293,26 @@ describe("M5 status change: a failed event append reverts the status, the histor
 				},
 			}),
 		).rejects.toBe(forced);
+		expect(await caseState(created.id)).toEqual(before);
+	});
+
+	test("a failure inside appendEvents (stream not at the expected version) rolls back the status, the history row and the event", async () => {
+		const created = await radicar("Falla dentro de appendEvents por versión de stream inesperada");
+		const before = await caseState(created.id);
+		await expect(
+			changePqrsStatus(ctxA, created.id, "in_progress", {
+				beforeEventAppend: async (tx) => {
+					// Real appendEvents, called with a version the stream is not at: its INSERT writes no row and it throws.
+					await appendEvents(tx, {
+						copropertyId: DEV_COPROPERTY_A,
+						countryCode: "CO",
+						streamId: `pqrs:${created.id}`,
+						expectedVersion: 99,
+						events: [{ type: "pqrs.case.status_changed.v1", payload: {} }],
+					});
+				},
+			}),
+		).rejects.toBeInstanceOf(StreamVersionConflictError);
 		expect(await caseState(created.id)).toEqual(before);
 	});
 });
