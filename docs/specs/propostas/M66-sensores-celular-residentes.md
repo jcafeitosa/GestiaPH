@@ -17,7 +17,7 @@ Relacionado: M4 (app de residentes, geolocalización), M15 (citofonía), M20 (me
 Decisões de origem: pedido de Julio Cezar (2026-12-10), analisado pelo coordinador delegado como CEO. **Todas as decisões deste documento são revogáveis por Julio.**
 
 Gates:
-- G-MOBILE-STORE: `abierto`. Bloqueia a app de residentes em loja e a revisão de privacidade das lojas (App Store e Google Play).
+ - G-MOBILE-STORE: `abierto`. Bloqueia a app de residentes em loja e a revisão de privacidade das lojas (App Store e Google Play). **Decisão CISO+Julio (2026-12-10):** CISO definiu banimento de classes de voz (somente dB); Julio CPO+CTO definiu ownership do gate e autorização de contas Apple/Google Play (necessário apenas para publish, não bloqueia spec nem código).
 - G-TENANT: `en progreso`. Isolamento por `coproperty_id` em todas as tabelas de telemetria e no broker.
 - G-DPA-GEO: `abierto`. Geolocalização para presença; a mesma base legal precisa ser resolvida aqui.
 - G-LEGAL-PQRS: `abierto`. Uso de evidência de ruido em PQRS.
