@@ -51,16 +51,37 @@ docker run -d --name "$PG_CONTAINER" \
   -e POSTGRES_PASSWORD="$PG_PASSWORD" \
   -e POSTGRES_DB=gestiaph \
   -p "127.0.0.1:${PG_PORT}:5432" \
-  postgres:19 >/dev/null
+  postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e >/dev/null
 for _ in $(seq 1 30); do
   docker exec "$PG_CONTAINER" pg_isready -U gestiaph -d gestiaph >/dev/null 2>&1 && break
   sleep 1
 done
 
+# Mirror CI (tenant-rls job): migrations and tests run as the non-superuser
+# owner. A superuser bypasses RLS even under FORCE, so testing as `gestiaph`
+# would not exercise the policies.
+owner_pass="$(openssl rand -hex 24)"
+api_pass="$(openssl rand -hex 24)"
+relay_pass="$(openssl rand -hex 24)"
+auth_pass="$(openssl rand -hex 24)"
+docker exec -i "$PG_CONTAINER" psql -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
+  -v owner_password="$owner_pass" -v api_password="$api_pass" \
+  -v relay_password="$relay_pass" -v auth_password="$auth_pass" \
+  < infra/postgres/sql/owner-bootstrap.sql >/dev/null
+DATABASE_URL="postgres://gestiaph_owner:${owner_pass}@127.0.0.1:${PG_PORT}/gestiaph"
+TEST_DATABASE_URL="$DATABASE_URL"
+TEST_RELAY_DATABASE_URL="postgres://gestiaph_relay:${relay_pass}@127.0.0.1:${PG_PORT}/gestiaph"
+AUTH_DATABASE_URL="postgres://gestiaph_auth:${auth_pass}@127.0.0.1:${PG_PORT}/gestiaph"
+TEST_AUTH_DATABASE_URL="$AUTH_DATABASE_URL"
+TEST_API_DATABASE_URL="postgres://gestiaph_api:${api_pass}@127.0.0.1:${PG_PORT}/gestiaph"
+APP_DATABASE_URL="$TEST_API_DATABASE_URL"
+export DATABASE_URL TEST_DATABASE_URL TEST_RELAY_DATABASE_URL AUTH_DATABASE_URL \
+  TEST_AUTH_DATABASE_URL TEST_API_DATABASE_URL APP_DATABASE_URL
+
 # Broker for Part B of mqtt-isolation.test.ts: auth required, no anonymous access. The password
 # must differ from the one the test probes with, otherwise the wrong-credential case would pass.
 MQTT_CONFIG="$(mktemp -d)"
-docker run --rm --name "$MQTT_CONTAINER" -e PW="$MQTT_PASSWORD" -v "$MQTT_CONFIG:/mosquitto/config" eclipse-mosquitto:2 \
+docker run --rm --name "$MQTT_CONTAINER" -e PW="$MQTT_PASSWORD" -v "$MQTT_CONFIG:/mosquitto/config" eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
   sh -c 'mosquitto_passwd -c -b /mosquitto/config/passwd isolation-probe-nobody "$PW" && chmod 0644 /mosquitto/config/passwd' >/dev/null
 cat > "$MQTT_CONFIG/mosquitto.conf" <<EOF
 listener $MQTT_PORT
@@ -74,7 +95,7 @@ printf 'topic read gestiaph/#\ntopic write gestiaph/#\n' > "$MQTT_CONFIG/acl"
 docker run -d --name "$MQTT_CONTAINER" \
   -v "$MQTT_CONFIG:/mosquitto/config" \
   -p "127.0.0.1:${MQTT_PORT}:${MQTT_PORT}" \
-  eclipse-mosquitto:2 >/dev/null
+  eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 >/dev/null
 # Probe the listener itself: a rejected config exits the container, so the port never opens.
 for _ in $(seq 1 30); do
   nc -w 2 -z 127.0.0.1 "$MQTT_PORT" >/dev/null 2>&1 && break

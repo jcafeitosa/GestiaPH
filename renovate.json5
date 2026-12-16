@@ -3,6 +3,9 @@
   extends: ["config:recommended"],
   timezone: "America/Sao_Paulo",
   schedule: ["before 6am on Monday"],
+  // Wait before taking a brand-new release: a version pulled minutes after
+  // publication can be yanked or broken (RF-092).
+  minimumReleaseAge: "3 days",
   labels: ["dependencies"],
   rangeStrategy: "bump",
   packageRules: [
