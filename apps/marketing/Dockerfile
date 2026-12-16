@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS build
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:0326a329db2c2dd40bd572f7a4c1764c1a18cb013b589d6511c08aec0b357741 AS build
 WORKDIR /repo
 # The public site origin and app origin are required at build time for production (canonical URLs,
 # sitemap, portal links). No localhost defaults here: a production build without them fails below.
@@ -62,7 +62,7 @@ RUN set -eu; \
       /repo/nginx.csp.conf > /repo/nginx.rendered.conf
 
 # Unprivileged nginx: runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-15).
-FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+FROM public.ecr.aws/nginx/nginx-unprivileged@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
 USER root
 RUN apk upgrade --no-cache && \
