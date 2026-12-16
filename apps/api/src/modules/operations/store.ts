@@ -916,6 +916,15 @@ export function createReservationBlackout(
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
+    // #360 / RF-078: admin blackout creation is an event in the same transaction (the reason text stays out of it).
+    await appendOperationsEvent(tx, ctx, `reservation_blackout:${row.id}`, "operations.reservation_blackout.created.v1", {
+      blackout_id: row.id,
+      coproperty_id: ctx.copropertyId,
+      common_area_id: areaId,
+      starts_at: row.startsAt.toISOString(),
+      ends_at: row.endsAt.toISOString(),
+      actor: ctx.userId,
+    });
     return { ok: true, blackout: toReservationBlackout(row) };
   });
 }
@@ -943,7 +952,36 @@ export function removeReservationBlackout(
         ),
       )
       .returning({ id: reservationBlackout.id });
-    return removed.length > 0 ? { ok: true } : { ok: false, code: "not_found" };
+    if (removed.length === 0) return { ok: false, code: "not_found" };
+    // #360 / RF-078: removal is an event in the same transaction as the delete.
+    await appendOperationsEvent(tx, ctx, `reservation_blackout:${blackoutId}`, "operations.reservation_blackout.removed.v1", {
+      blackout_id: blackoutId,
+      coproperty_id: ctx.copropertyId,
+      common_area_id: areaId,
+      actor: ctx.userId,
+    });
+    return { ok: true };
+  });
+}
+
+/**
+ * #360 / RF-078: appends one operations domain event to its stream, in the caller's transaction (ADR-020/024).
+ * The version is read in the same transaction, so a concurrent writer on the same stream makes the append fail
+ * rather than interleave. Payloads are identifiers and classification only (see packages/contracts events.ts).
+ */
+async function appendOperationsEvent(
+  tx: DbTx,
+  ctx: TenantContext,
+  streamId: string,
+  type: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await appendEvents(tx, {
+    copropertyId: ctx.copropertyId,
+    countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+    streamId,
+    expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
+    events: [{ type, payload, actorUserId: ctx.userId }],
   });
 }
 
@@ -1490,6 +1528,14 @@ export function changeWorkTaskStatus(
       toAssigneeUserId: row.assigneeUserId,
       actorUserId: ctx.userId,
     });
+    // #360 / RF-078: the catalog event goes in this same transaction, 1:1 with the history row above.
+    await appendOperationsEvent(tx, ctx, `work_task:${taskId}`, "operations.work_task.status_changed.v1", {
+      work_task_id: taskId,
+      coproperty_id: ctx.copropertyId,
+      from_status: from,
+      to_status: patch.status,
+      actor: ctx.userId,
+    });
     // #867: same transaction -- a done order drops its blackout, an open one with a window keeps it.
     await syncWorkOrderBlackout(tx, ctx, row);
     return { ok: true, task: toWorkTask(row) };
@@ -1558,6 +1604,13 @@ async function insertPqrsWorkTask(
     toStatus: row.status,
     toAssigneeUserId: null,
     actorUserId: ctx.userId,
+  });
+  // #360 / RF-078: the created event is written with the history row, in the same transaction.
+  await appendOperationsEvent(tx, ctx, `work_task:${row.id}`, "operations.work_task.created.v1", {
+    work_task_id: row.id,
+    coproperty_id: ctx.copropertyId,
+    status: row.status,
+    actor: ctx.userId,
   });
   // #867: the new open order writes its work_order blackout in the same transaction, if it has a window.
   await syncWorkOrderBlackout(tx, ctx, row);

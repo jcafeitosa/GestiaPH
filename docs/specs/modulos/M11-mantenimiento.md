@@ -208,7 +208,7 @@ Estado real: rutas en `apps/api/src/app.ts:384-386` (POST work-task) y `app.ts:4
 
 ## 7. Eventos
 
-Subjects propuestos según [plataforma-comunicaciones-notificaciones-eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (`:49-51`, `:88-91`) y [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md). Todos son **planeados**; no hay outbox ni consumidor de M11 en código.
+Subjects propuestos según [plataforma-comunicaciones-notificaciones-eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (`:49-51`, `:88-91`) y [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md). Salvo los `operations.*` implementados (#360, abajo), todos son **planeados**; no hay consumidor de M11 en código.
 
 | Evento | Productor | Consumidor | Estado |
 |---|---|---|---|
@@ -216,6 +216,8 @@ Subjects propuestos según [plataforma-comunicaciones-notificaciones-eventos.md]
 | `workforce.task.assigned.v1` | M11 | comunicaciones (operativa) | Planeado (`:91`) |
 | `workforce.task.completed.v1` | M11 | comunicaciones (operativa) | Planeado (`:91`) |
 | `workforce.work_order.status_changed.v1` | M11 | comunicaciones; M7 (bloqueo por OT preventiva) | Planeado (D-1; `submodulo-enrutamiento…md:50`) |
+
+**Implementado (#360, RF-078).** Cada mutação relevante grava o evento de catálogo na mesma transação que a linha de `work_task_event`, em `event_store` com stream `work_task:<id>`. Os nomes em código são `operations.work_task.created.v1` (tarefa criada a partir de um caso) e `operations.work_task.status_changed.v1` (cada PATCH aceito; mudança só de responsável grava `from_status = to_status`, 1:1 com o histórico). Blackouts administrativos gravam `operations.reservation_blackout.created.v1` e `.removed.v1` no stream `reservation_blackout:<id>`. Não entram no evento: título da tarefa, responsável e texto do motivo (PII, spec 5.1). Blackouts da OT (`source='work_order'`) não geram evento próprio; seguem o evento da tarefa. Os nomes `workforce.*` da tabela acima continuam planejados.
 
 Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-…-eventos.md:42`, `:105`). Dedupe por `event_id`.
 
