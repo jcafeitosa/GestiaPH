@@ -555,11 +555,13 @@ export const env = {
 	TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
 	// Relay connection (gestiaph_relay: list 0091, tenant fetch/mark 0145). Optional: without it the relay cannot run.
 	RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
-	/** Outbox relay loop (events/composition.ts). Off by default: enabling drains the backlog. */
+	/** Outbox relay loop (events/composition.ts). Off by default. Unhandled events are held unless
+	 * OUTBOX_RELAY_UNHANDLED=publish explicitly discards them (see parseUnhandledMode). */
 	get OUTBOX_RELAY() {
 		const interval = Number(process.env.OUTBOX_RELAY_INTERVAL_MS ?? 5000);
 		return {
 			ENABLED: process.env.OUTBOX_RELAY_ENABLED === "true",
+			UNHANDLED: process.env.OUTBOX_RELAY_UNHANDLED,
 			INTERVAL_MS: Number.isInteger(interval) && interval >= 250 ? interval : 5000,
 		};
 	},
