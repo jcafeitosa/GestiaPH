@@ -10,6 +10,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Specs de código por módulo](specs/README.md)
 - [Índice de ADRs](architecture/adr/README.md)
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md)
+- [Docs agente→agente — padrão DOC-STD-001 + guia executável](engineering/docs-agentes-padrao.md) · [enforcement DOC-ENF-001](engineering/docs-agentes-enforcement.md) · templates: [módulo](templates/modulo-spec.md) · [PBR](templates/pbr.md)
 - [Banco de dados — fonte única, fila viva de migrations, RLS/roles, seed](engineering/banco-de-dados/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 - [Graphify](graphify/README.md)
