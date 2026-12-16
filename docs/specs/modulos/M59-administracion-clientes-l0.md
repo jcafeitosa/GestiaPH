@@ -123,7 +123,7 @@ C-1 (Crítico): sem o gate G-PLATFORM-ADMIN, o botão de suspender fica exposto 
 ## 12. Perguntas abertas
 
 - Qual o prazo de retenção antes de purgar cliente encerrado? Dono: asesor (`[PENDENTE-ASESOR]`).
-- Quem aprova encerramento: compliance sozinho ou compliance mais operador? Dono: CEO.
+- ~~Quem aprova encerramento: compliance sozinho ou compliance mais operador?~~ Decidido (Carlos, 2026-12-16, por delegação do Julio): quatro olhos. `platform_compliance` aprova e um operador L0 diferente executa; a mesma pessoa não aprova e executa.
 
 ## 13. Riscos e dependências
 

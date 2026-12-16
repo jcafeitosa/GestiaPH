@@ -244,7 +244,7 @@ Conflitos de fonte e decisões (D-<n>). As linhas D-M1-n nasceram da rodada de 2
 
 | ID | Pergunta | Dono | Bloqueia |
 | --- | --- | --- | --- |
-| Q-1 | Estado canônico de G-TENANT para liberar M1-1 (D-1) | CEO | M1-1, M1-5 |
+| Q-1 | ~~Estado canônico de G-TENANT para liberar M1-1 (D-1)~~ Respondida: `cumplido` por ADR-036 (D-1, seção 11). Carlos, 2026-12-16, por delegação do Julio | CEO | M1-1, M1-5 |
 | Q-2 | Regra jurídica de coeficiente: tolerância de soma, unidade de coeficiente zero, efeito de coeficiente no voto e no quórum virtual. Decidido provisório em D-M1-1 e D-M1-2 (2026-12-11); efeito no voto e no quórum virtual segue com M10 D-2. Confirmar con asesor legal. | Asesor CO + Legal | Não bloqueia M1-3; ajuste de parâmetro se o asesor divergir |
 | Q-3 | Prazo de retención de dados pessoais de copropietarios e residentes. Decidido provisório em D-M1-3 (2026-12-11): sem expurgo automático. Confirmar con asesor legal. | Asesor CO + DP | Não bloqueia `person` em produção |
 | Q-4 | Convenção de nomes de eventos de directorio e prefixo de cache (`{coproperty_id}:`) | CTO | M1-1, eventos |

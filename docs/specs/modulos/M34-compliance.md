@@ -260,7 +260,7 @@ Objeções do Crítico (C-n):
 | Q-3 | Qual base legal e finalidade para guardar `actor_id` e IP no `audit_log`? Qual prazo para `consent_record`? `[PENDENTE-ASESOR]` | asesor legal | antes de M34-5 |
 | Q-4 | WORM é exigido para GA ou basta hash encadeado com papel sem escrita (D-3)? | CTO | antes de M34-7 |
 | Q-5 | Qual copy aprovada para checklist "cumplido" sem certificação ISO? `[PENDENTE-ASESOR]` | asesor legal + CPO | antes de GA |
-| Q-6 | Conflito bloqueia pontuação (hard) ou só registra abstenção (soft)? | CEO | antes de M34-4 |
+| Q-6 | ~~Conflito bloqueia pontuação (hard) ou só registra abstenção (soft)?~~ Decidido provisório (Carlos, 2026-12-16, por delegação do Julio): soft. Registra a abstenção, alerta o compliance e não bloqueia; vira hard se o asesor classificar o item como crítico na Q-1 | CEO | antes de M34-4 |
 | Q-7 | Atualizar referências de M53 (RN-16, RN-17: `M34-compliance.md:24` e `:50`). Conflito de status de G-TENANT (critico L25/L327) e G-LEGAL-ASM (L29/L84). | engenharia (M53) e operação | antes de M34-1 |
 
 ## 13. Riscos e dependências
