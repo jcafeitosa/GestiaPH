@@ -28,3 +28,4 @@ Specs de desenho que atravessam módulos (blueprint, SAC, cobrança, pessoas, op
 - [Serviços das administradoras](2026-12/administradoras/README.md)
 - [Cobertura total](2026-12/cobertura/README.md)
 - [Paridade com concorrentes](2026-12/paridade/README.md)
+- [Auditoria de completude dos 78 módulos e Bloco 1](2026-12/auditoria-completude/README.md)
