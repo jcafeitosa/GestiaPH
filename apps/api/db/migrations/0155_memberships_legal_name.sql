@@ -11,8 +11,4 @@ REVOKE ALL ON management_companies FROM gestiaph_app;
 -- management_companies.legal_name: coluna text no schema.ts:389
 
 -- A coluna display_name NÃO existe na tabela memberships (schema.ts:129-141)
--- O grant original GRANT UPDATE(display_name) foi removado por referenciar coluna inexistente
-
--- Grants finais concessos:
--- - SELECT, INSERT, UPDATE nas colunas existentes de memberships.roles (array)
--- - SELECT, INSERT, UPDATE na coluna management_companies.legal_name
+-- O GRANT original UPDATE(display_name) foi removado por referenciar coluna inexistente
