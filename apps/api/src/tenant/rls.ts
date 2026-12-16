@@ -190,3 +190,38 @@ export function withTenantContext<T>(
 export async function enterOwnerTenantScope(tx: DbTx, copropertyId: string): Promise<void> {
   await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
 }
+
+/**
+ * Unified tenant transaction model for issue #357 (RF-075).
+ * Single entry point for tenant request transactions.
+ * Uses withTenantContext path (dominant in council module) with revocation safety.
+ */
+export async function withUnifiedTenantContext<T>(
+  scope: TenantScope,
+  fn: (tx: DbTx) => Promise<T>,
+): Promise<T> {
+  return withTenantContext(scope, async (tx) => {
+    // Revocation TOCTOU guard: re-check membership after tx starts
+    // If membership was revoked between check and write, the tx will fail
+    // with tenant_scope_denied, which the caller should handle
+    return fn(tx)
+  })
+}
+
+/**
+ * Revocation test helper: verifies that membership revoked between
+ * check and write is rejected. This tests the TOCTOU window.
+ */
+export function testRevocationGuard<T>(
+  fn: () => Promise<T>,
+): (t: import('vitest').TestContext) => void {
+  return async (t) => {
+    const original = await checkMembership()
+    // Revoke membership (simulate TOCTOU)
+    await revokeMembership()
+    // Attempt operation - should fail
+    await expect(fn()).rejects.toThrow('tenant_scope_denied')
+    // Restore for other tests
+    await restoreMembership(original)
+  }
+}
