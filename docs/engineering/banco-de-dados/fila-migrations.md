@@ -1,6 +1,6 @@
 ---
-journal_head: 0153
-proximo_slot: 0154
+journal_head: 0154
+proximo_slot: 0157
 atualizado_em: 2026-12-16
 status: accepted
 owner: Banco de dados C
@@ -71,6 +71,7 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0153 | #969 (recorte do #918; #398, #404) | M60 metering (RF-132/#404): `saas_plan`, `saas_subscription`, `saas_usage_counter` + M13 motor de retenção (RF-126/#398): `saas_retention_rule` e `saas_retention_applied`; 5 tabelas com `coproperty_id`, RLS ENABLE+FORCE e policy TO `gestiaph_app` | **mergeado** (`11bb722f6`, 2026-12-16; journal idx 153 na `main`) | — |
 | 0154 | #963 (preferências pessoais da conta) | `user_preferences` (migration hoje em `0153_user_preferences.sql`, a renumerar para 0154 no PR da FE) | **reservado** (Carlos, 2026-12-16, exceção à regra 1: reserva explícita, não número de turno; a FE renumera a migration no próprio PR, a partir da `main`, e roda o CI de novo) | sem merge até a #963 ficar verde (hoje BEHIND, com falhas de OpenAPI, inventário de rotas e FORCE RLS) |
 | 0155 | #342 (grants de `memberships.roles` e `management_companies.legal_name`) | `ALTER ... GRANT` de coluna para `gestiaph_app`, com teste vermelho antes da migration | **reservado** (Carlos, 2026-12-16, exceção à regra 1, por delegação do Julio para o mutirão #342/#994/#998) | nasce só depois do merge da #999; parecer da Segurança anexado no PR |
+| 0156 | #1049 (lock-scope: `lock_ai_kill_global` e `lock_rate_limit_bucket`, SECURITY DEFINER) | `ai_kill_global_lock` (singleton owner-only) e 1024 buckets de `public_rate_limit_lock`, ambos sem privilégio para PUBLIC nem roles de app | **reservado** (coordenador, 2026-12-16: slot livre = maior entre journal da main (0154) e reservas (0155), mais 1; renumerado de 0155 em 2026-12-16) | mergeia com auto-merge após a main e CI verdes; próximos da fila: #1055 e #1059 |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Higiene de journal (RF-165, #437): as lacunas de `idx` 0023, 0024, 0036, 0045, 0046, 0048 e

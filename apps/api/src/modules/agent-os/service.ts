@@ -5,7 +5,7 @@
 // Concurrency, in three layers:
 // - Run row: locked FOR UPDATE before its guards and its hash chain are read, so two tool calls of one run serialize
 //   (seq and prev_hash stay correct). The event stream is retried on StreamVersionConflictError.
-// - Kill switch: the guards (openAiRun, recordToolCall) take a shared lock on the global singleton (0155) and on
+// - Kill switch: the guards (openAiRun, recordToolCall) take a shared lock on the global singleton (0156) and on
 //   their coproperty row before they read the switches. Engaging takes the exclusive lock of its scope, so the read
 //   of the switches and the commit of an engagement agree (see the header of migration 0117).
 // - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive row lock per coproperty for the RN-15 count.

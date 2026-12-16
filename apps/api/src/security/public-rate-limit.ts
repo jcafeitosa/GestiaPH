@@ -2,7 +2,7 @@
 // Better Auth also uses (auth/auth.ts), so every API instance sees one counter. The table is auth-domain: migration
 // 0116 grants it to gestiaph_auth only, so the quota runs on authDb and gestiaph_api has no access to it. Keys carry
 // their own prefix and never collide with Better Auth's keys. The read-modify-write is serialised by a lock on one of
-// 1024 fixed buckets (migration 0155, #286): no advisory key, and no request key reaches pg_locks; UNIQUE(key) (migration 0085) makes the insert-or-reset an upsert that cannot
+// 1024 fixed buckets (migration 0156, #286): no advisory key, and no request key reaches pg_locks; UNIQUE(key) (migration 0085) makes the insert-or-reset an upsert that cannot
 // create a second row for one key.
 import { createHash, randomUUID } from "node:crypto";
 import { asc, eq, inArray, lt, sql } from "drizzle-orm";
@@ -12,7 +12,7 @@ import { logError } from "./../observability/logger.ts";
 
 export type QuotaLimit = { max: number; windowMs: number };
 
-/** Buckets of the quota lock (migration 0155). Fixed: the lock table never grows. */
+/** Buckets of the quota lock (migration 0156). Fixed: the lock table never grows. */
 export const RATE_LIMIT_BUCKETS = 1024;
 
 /** Maps a quota key to its lock bucket: first four bytes of its sha256, mod RATE_LIMIT_BUCKETS. Deterministic. */
