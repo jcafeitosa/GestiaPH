@@ -32,7 +32,7 @@ Decisão aceita pelo CTO: **NATS JetStream atrás de adapter**, com o **outbox e
 11. **Multi-tenant.** Toda tabela da plataforma tem `coproperty_id` e RLS. Um contexto não lê tabela de outro; só consome evento (`mapa-contextos-nfr.md`).
 12. **Logs sem conteúdo.** Logs e métricas guardam `event_id`, tipo, canal e status; nunca corpo de mensagem nem telefone em claro.
 13. **Topologia NATS (revisada após os debates).**
-- Subject = `type` do evento com sufixo de tenant: `<contexto>.<agregado>.<fato>.v<n>.<admin_id>.<coproperty_id>` (convenção no item 17). `coproperty_id` continua obrigatório no envelope (item 2) e é validado contra o subject; a RLS no Postgres segue obrigatória — a permissão de subject no JWT é a segunda camada de isolamento.
+- Subject = `type` do evento com sufixo de tenant: `<contexto>.<agregado>.<fato>.v<n>.<admin_id>.<coproperty_id>` (convenção no item 18). `coproperty_id` continua obrigatório no envelope (item 2) e é validado contra o subject; a RLS no Postgres segue obrigatória — a permissão de subject no JWT é a segunda camada de isolamento.
 - Um stream por contexto produtor, com `filter_subjects` por tipo. Stream `COMMS_DISPATCH` em `workqueue` para envio por canal.
 - Consumidores `durable` em pull, `AckExplicit`, `max_deliver` limitado (proposta: 8) e backoff de `nak` (proposta: de 30 s a 2 h).
 - Dead letter: fonte primária é `dead_letter` no Postgres. O advisory `MAX_DELIVERIES` é só alarme, porque não carrega payload.
