@@ -8,6 +8,15 @@ locale: pt-BR
 
 # ADR-033: Orquestrador, deploy e ambientes
 
+## Estado das decisões
+
+| Ponto | Estado | Fonte |
+| --- | --- | --- |
+| Staging | **Adiado: só local no dev** (`compose.yaml`/OrbStack). Nenhum ambiente de staging é provisionado agora; a seção 3 fica como desenho de referência. | Julio, 2026-12-15, comunicado por Carlos |
+| Orquestrador, GitOps e produção | `proposed`, como nesta ADR | ADR-033 §Decisão |
+
+O go-live (I4) e o gate G-STAGING continuam abertos: sem staging provisionado não há promoção por digest nem restore testado fora do dev.
+
 ## Contexto
 
 A revisão SRE de 2026-12-10 (`docs/revisao/2026-12-10-sre.md`, PR #204) mostrou que não existem staging, produção, IaC nem fluxo de deploy (P0-5), e que o ADR-029 define hosts e DNS, mas deixa a hospedagem em aberto. O ADR-032 (OpenBot) soma três exigências: instância sob demanda por organização com hibernação e volume próprio, NATS com account por organização, e um runtime que exige seccomp relaxado e Computer Use. O compose atual é de desenvolvimento (OrbStack) e continua assim.
