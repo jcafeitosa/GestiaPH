@@ -8,7 +8,7 @@
 // - Kill switch: the guards (openAiRun, recordToolCall) take a shared lock on the global singleton (0155) and on
 //   their coproperty row before they read the switches. Engaging takes the exclusive lock of its scope, so the read
 //   of the switches and the commit of an engagement agree (see the header of migration 0117).
-// - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive advisory lock per coproperty for the RN-15 count.
+// - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive row lock per coproperty for the RN-15 count.
 import { randomUUID } from "node:crypto";
 import {
 	type AgentEmploymentStatus,

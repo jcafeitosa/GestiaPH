@@ -13,6 +13,7 @@ INSERT INTO "ai_kill_global_lock" ("scope") VALUES ('global') ON CONFLICT DO NOT
 REVOKE ALL ON TABLE "public"."ai_kill_global_lock" FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON TABLE "public"."ai_kill_global_lock" FROM gestiaph_app;--> statement-breakpoint
 REVOKE ALL ON TABLE "public"."ai_kill_global_lock" FROM gestiaph_api;--> statement-breakpoint
+REVOKE ALL ON TABLE "public"."ai_kill_global_lock" FROM gestiaph_auth;--> statement-breakpoint
 -- p_exclusive = true takes FOR UPDATE (engage/release of the global switch); false takes FOR SHARE (every AI guard).
 -- lock_timeout bounds a waiter, so a stuck holder cannot stall tenant sessions indefinitely (same bound as 0091).
 CREATE OR REPLACE FUNCTION "public"."lock_ai_kill_global"(p_exclusive boolean)
@@ -27,6 +28,10 @@ BEGIN
     PERFORM 1 FROM public.ai_kill_global_lock WHERE scope = 'global' FOR UPDATE;
   ELSE
     PERFORM 1 FROM public.ai_kill_global_lock WHERE scope = 'global' FOR SHARE;
+  END IF;
+  -- Fail closed: a missing singleton row would make the lock a silent no-op.
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ai_kill_global_lock_missing' USING ERRCODE = 'P0002';
   END IF;
 END;
 $$;--> statement-breakpoint
@@ -53,6 +58,10 @@ BEGIN
     RAISE EXCEPTION 'rate_limit_bucket_out_of_range' USING ERRCODE = '22023';
   END IF;
   PERFORM 1 FROM public.rate_limit_lock_bucket WHERE bucket = p_bucket FOR UPDATE;
+  -- Fail closed: a missing bucket row would make the lock a silent no-op (the quota then refuses the request).
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'rate_limit_bucket_missing' USING ERRCODE = 'P0002';
+  END IF;
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."lock_rate_limit_bucket"(integer) FROM PUBLIC;--> statement-breakpoint
