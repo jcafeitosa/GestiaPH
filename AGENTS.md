@@ -63,6 +63,7 @@ contratos `packages/contracts` (Zod), PostgreSQL, Redis, MQTT. Marca única: **G
   D25 ocupação é módulo novo M79 (não expandir M1+M18). Registro:
   [docs/product/decisoes.md](docs/product/decisoes.md) e
   [índice de módulos](docs/modulos/README.md).
+- **Docs agente→agente (Julio, 2026-12-16):** documentação de desenvolvimento é escrita de agentes para agentes; humanos não a usam para desenvolver. Formato executável: frontmatter machine-readable, regra só em tabela com ID estável, critério com comando de verificação; proibido prosa narrativa/motivação para humano/ambiguidade. Padrão: [docs/engineering/docs-agentes-padrao.md](docs/engineering/docs-agentes-padrao.md); templates: [módulo](docs/templates/modulo-spec.md), [PBR](docs/templates/pbr.md); enforcement: [docs/engineering/docs-agentes-enforcement.md](docs/engineering/docs-agentes-enforcement.md). Exceção: docs de audiência cliente (`docs/cliente/`, marketing, textos es-CO ao usuário) seguem para humano.
 - **Seed de demonstração:** PR que cria ou altera tabela, tela ou fluxo de um
   módulo atualiza o seed do módulo (`apps/api/src/db/seed/modules/`, registro
   em `seed/index.ts`), dados em es-CO, IDs estáveis, idempotente, sem

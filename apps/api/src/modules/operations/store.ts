@@ -29,7 +29,7 @@ import { copropertyCountryCode } from "../../tenant/country.ts";
 import { selectMembership } from "../../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { unitIdsOfUserIn } from "../directorio/service.ts";
+import { CopropertyNotFoundError, unitIdsOfUserIn } from "../directorio/service.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 import type { ParcelStatus } from "./parcel-policy.ts";
 import {
@@ -37,6 +37,7 @@ import {
   dueDateForCase,
   type EscalationTarget,
   pqrsCaseEscalatedPayload,
+  pqrsStatusChangedPayload,
   provisionalResponseDays,
 } from "./pqrs-policy.ts";
 import {
@@ -81,6 +82,21 @@ import {
   reservationBlackoutSource,
   type ReservationBlackoutSource,
 } from "./reservation-blackouts.ts";
+
+/**
+ * Serializes the writes of one coproperty with a row lock on its own coproperties row (#286). It replaces the
+ * advisory locks, whose keys pg_locks shows to every role. RLS (coproperties_tenant_isolation) hides the rows of
+ * other coproperties, so this lock cannot block another tenant. A row that is not visible throws: a missing scope
+ * must fail rather than turn the lock into a no-op.
+ */
+export async function lockCoproperty(tx: DbTx, copropertyId: string): Promise<void> {
+  const [row] = await tx
+    .select({ id: coproperties.id })
+    .from(coproperties)
+    .where(eq(coproperties.id, copropertyId))
+    .for("update");
+  if (!row) throw new CopropertyNotFoundError();
+}
 
 export type ObligationRecord = {
   id: string;
@@ -495,7 +511,7 @@ export type CreatePqrsOptions = {
 };
 
 /**
- * Radicates a case under the per-coproperty advisory lock. Snapshots the provisional response days and the business-day
+ * Radicates a case under the per-coproperty row lock (lockCoproperty). Snapshots the provisional response days and the business-day
  * due date (pqrs-policy.ts) and writes the `created` history row in the same transaction.
  */
 export function createPqrs(
@@ -511,7 +527,7 @@ export function createPqrs(
   const dueAt = due.ok ? due.dueDate : null;
   return withTenantContext(ctx, async (tx) => {
     // Serializes radicado assignment per coproperty; the unique (coproperty_id, radicado_number) is the backstop.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pqrs:${ctx.copropertyId}`}, 0))`);
+    await lockCoproperty(tx, ctx.copropertyId);
     const [last] = await tx
       .select({ max: max(pqrs.radicadoNumber) })
       .from(pqrs)
@@ -603,11 +619,17 @@ export type PqrsStatusChangeResult =
   | { ok: false; code: "not_found" }
   | { ok: false; code: "invalid_transition"; from: PqrsStatus };
 
+export type PqrsStatusChangeOptions = {
+  /** Test seam: runs in the same transaction, right before appendEvents. A throw rolls back the status change and the history row. */
+  beforeEventAppend?: (tx: DbTx) => Promise<void>;
+};
+
 /** Locks the case row, checks the transition rule, then updates the status and writes the history row. */
 export function changePqrsStatus(
   ctx: TenantContext,
   id: string,
   toStatus: PqrsStatus,
+  options: PqrsStatusChangeOptions = {},
 ): Promise<PqrsStatusChangeResult> {
   return withTenantContext(ctx, async (tx): Promise<PqrsStatusChangeResult> => {
     const [current] = await tx
@@ -624,6 +646,7 @@ export function changePqrsStatus(
       .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
       .returning();
     if (!row) throw new Error("update returned no row");
+    await options.beforeEventAppend?.(tx);
     await appendPqrsEvent(tx, {
       copropertyId: ctx.copropertyId,
       pqrsId: id,
@@ -632,7 +655,42 @@ export function changePqrsStatus(
       fromStatus: from,
       toStatus,
     });
+    await appendPqrsStatusChangedEvent(tx, ctx, id, from, toStatus);
     return { ok: true, pqrs: toPqrs(row) };
+  });
+}
+
+/**
+ * Writes pqrs.case.status_changed.v1 to the case stream in the caller's transaction (T-6). Used by every path that
+ * changes status, so a status change never reaches the database without its event.
+ */
+async function appendPqrsStatusChangedEvent(
+  tx: DbTx,
+  ctx: TenantContext,
+  pqrsId: string,
+  fromStatus: PqrsStatus,
+  toStatus: PqrsStatus,
+): Promise<void> {
+  const streamId = `pqrs:${pqrsId}`;
+  await appendEvents(tx, {
+    copropertyId: ctx.copropertyId,
+    // pqrs has no country column; the M5 rules (pqrs-policy.ts) are the Colombian package, as in escalation above.
+    countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+    streamId,
+    expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
+    events: [
+      {
+        type: "pqrs.case.status_changed.v1",
+        payload: pqrsStatusChangedPayload({
+          pqrsId,
+          copropertyId: ctx.copropertyId,
+          fromStatus,
+          toStatus,
+          actorUserId: ctx.userId,
+        }),
+        actorUserId: ctx.userId,
+      },
+    ],
   });
 }
 
@@ -711,6 +769,7 @@ export function answerPqrs(ctx: TenantContext, id: string, answerText: string): 
       fromStatus: current.status as PqrsStatus,
       toStatus: "closed",
     });
+    await appendPqrsStatusChangedEvent(tx, ctx, id, current.status as PqrsStatus, "closed");
     return { ok: true, pqrs: toPqrs(row) };
   });
 }
@@ -794,7 +853,7 @@ export function listReservationBlackouts(ctx: TenantContext, areaId: string): Pr
 
 /**
  * Creates an admin blackout for one area (RN-7, US-6). A blackout overlapping another blackout of
- * the same area answers blackout_overlap: the advisory lock serialises two concurrent creations,
+ * the same area answers blackout_overlap: the coproperty lock serialises two concurrent creations,
  * so both cannot pass the overlap read.
  */
 export function createReservationBlackout(
@@ -814,9 +873,7 @@ export function createReservationBlackout(
       .from(commonArea)
       .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, areaId)));
     if (!area) return { ok: false, code: "unknown_area" };
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-blackout:${ctx.copropertyId}:${areaId}`}, 0))`,
-    );
+    await lockCoproperty(tx, ctx.copropertyId);
     const [overlap] = await tx
       .select({ id: reservationBlackout.id })
       .from(reservationBlackout)
@@ -933,8 +990,8 @@ export async function listReservations(ctx: TenantContext, options: ListReservat
 }
 
 /**
- * Checks the area, capacity and overlap, then inserts. The advisory lock is per (coproperty, area),
- * so two concurrent requests for the same area cannot both pass the overlap check.
+ * Checks the area, capacity and overlap, then inserts. The coproperty lock is taken before the overlap read,
+ * so two concurrent requests of one coproperty cannot both pass the overlap check.
  */
 export function createReservation(
   ctx: TenantContext,
@@ -983,9 +1040,7 @@ export function createReservation(
     const blackout = checkBlackout(window, blackouts);
     if (!blackout.ok) return { ok: false, code: "blackout" };
 
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation:${ctx.copropertyId}:${input.area_id}`}, 0))`,
-    );
+    await lockCoproperty(tx, ctx.copropertyId);
     const [conflict] = await tx
       .select({ id: reservation.id })
       .from(reservation)
@@ -1001,10 +1056,8 @@ export function createReservation(
       .limit(1);
     if (conflict) return { ok: false, code: "overlap" };
 
-    // D-2: the unit lock serialises concurrent requests of one unit across areas, before the count.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-unit:${ctx.copropertyId}:${input.unit_id}`}, 0))`,
-    );
+    // D-2: the coproperty lock serialises concurrent requests of one unit across areas, before the count.
+    await lockCoproperty(tx, ctx.copropertyId);
     const [{ active = 0 } = {}] = await tx
       .select({ active: sql<number>`count(*)::int` })
       .from(reservation)
@@ -1041,7 +1094,7 @@ export function createReservation(
     if (row.status === "confirmed") await appendReservationEvent(tx, ctx, row, "confirmed");
     return { ok: true, reservation: toReservation(row) };
   }).catch((err: unknown): ReservationCreateResult => {
-    // Backstop for a writer that bypasses the advisory lock: reservation_no_overlap (migration 0055) rejects it.
+    // Backstop for a writer that bypasses the coproperty lock: reservation_no_overlap (migration 0055) rejects it.
     if (isExclusionViolation(err)) return { ok: false, code: "overlap" };
     throw err;
   });
@@ -1108,8 +1161,8 @@ export function transitionReservation(
 /**
  * RN-8 producer (US-7): emits one reservation.booking.reminder_due.v1 per confirmed reservation
  * starting within the lead window. Dedupe without new storage: the reminder event in the
- * reservation stream is the idempotency record, and a transaction-scoped advisory lock on the
- * stream is the claim, so two concurrent scheduler runs cannot both emit it. The M6 consumer
+ * reservation stream is the idempotency record, and the coproperty lock, held to the commit, is the claim,
+ * so two concurrent scheduler runs cannot both emit it. The M6 consumer
  * registered in events/composition.ts turns the event into the resident reminder push. POST
  * /v1/reservations/reminders is the per-tenant scheduler entry point (the scheduler host itself
  * stays external), so the producer is reachable in production.
@@ -1132,7 +1185,7 @@ export function emitDueReservationReminders(
           lte(reservation.startsAt, until),
         ),
       )
-      // Claim order: two runs lock the same streams in the same order, so they cannot deadlock.
+      // Each claim takes the coproperty lock first; two runs serialize on it, so neither emits a reminder twice.
       .orderBy(reservation.id);
     const reservationIds: string[] = [];
     for (const row of rows) {
@@ -1140,9 +1193,7 @@ export function emitDueReservationReminders(
       const streamId = "reservation:" + row.id;
       // Atomic claim: a concurrent run blocks here until this transaction commits, then its
       // dedupe read below sees the reminder and skips it instead of failing on expectedVersion.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-reminder:${ctx.copropertyId}:${row.id}`}, 0))`,
-      );
+      await lockCoproperty(tx, ctx.copropertyId);
       const [already] = await tx
         .select({ eventId: eventStore.eventId })
         .from(eventStore)
@@ -1280,7 +1331,7 @@ export type WorkTaskUpdateResult =
 /**
  * #867: keeps the task's reservation_blackout row (source='work_order') in sync with the task, in
  * the same transaction as the task write. An open order with the triple upserts its row; a done
- * order, or one whose triple was cleared, deletes it. The advisory lock per task serialises two
+ * order, or one whose triple was cleared, deletes it. The coproperty lock serialises two
  * concurrent syncs so both cannot pass the "existing row" read and collide on the unique index.
  * The reason is generic es-CO copy, never the task title, which may carry resident data.
  */
@@ -1299,9 +1350,7 @@ async function syncWorkOrderBlackout(
       .where(and(...scoped, eq(reservationBlackout.source, "work_order")));
     return;
   }
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`work-order-blackout:${ctx.copropertyId}:${task.id}`}, 0))`,
-  );
+  await lockCoproperty(tx, ctx.copropertyId);
   const [existing] = await tx
     .select({ id: reservationBlackout.id })
     .from(reservationBlackout)
@@ -1396,6 +1445,10 @@ export function changeWorkTaskStatus(
     const currentStartsGuard =
       current.startsAt === null ? isNull(workTask.startsAt) : eq(workTask.startsAt, current.startsAt);
     const currentEndsGuard = current.endsAt === null ? isNull(workTask.endsAt) : eq(workTask.endsAt, current.endsAt);
+    // #286: the coproperty lock comes before the first write of this transaction (the task row UPDATE below and the
+    // event insert after it). An INSERT with coproperty_id takes a KEY SHARE on the coproperties row, which waits for a
+    // holder's FOR UPDATE, so a write before the lock would keep the task row locked while it waits.
+    await lockCoproperty(tx, ctx.copropertyId);
     const [row] = await tx
       .update(workTask)
       .set(set)
@@ -1437,7 +1490,7 @@ export type PqrsTaskResult =
     };
 
 /**
- * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. An advisory lock serializes creation for a case,
+ * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. The coproperty lock serializes creation,
  * and lookup plus the unique index use `pqrs_id` so a case never yields two linked tasks. The task id is a UUID to
  * avoid collisions with manual tasks. Title carries the radicado number only, never the subject (it may hold personal
  * data, spec 5.1). Needs INSERT on work_task for gestiaph_app, which migration 0013 does not grant.
@@ -1459,9 +1512,7 @@ export function createTaskFromPqrs(
     const source = pqrsTaskSource(toPqrs(caseRow));
     if (!source.ok) return { ok: false, code: "not_maintenance" };
 
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`work-task-pqrs:${ctx.copropertyId}:${pqrsId}`}, 0))`,
-    );
+    await lockCoproperty(tx, ctx.copropertyId);
     const [existing] = await tx
       .select()
       .from(workTask)
