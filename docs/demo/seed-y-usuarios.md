@@ -69,8 +69,9 @@ Sin `DEMO_SEED_DATABASE_URL` esa suite se omite; la parte pura
   `DEC-2026-12-16-auditoria-chatgpt-triagem`, providencia 4).
 - **`supervisor_seguridad` sin login demo.** La constraint
   `memberships_roles_check` (migración 0008) no acepta ese papel. Darle
-  login exige cambiar el schema, fuera de este cambio; dueño: definir con
-  el owner de datos.
+  login exige cambiar el schema, fuera de este cambio. La spec M12:65 marca
+  el papel como "(propuesto)". Decisión de schema: GES-229 (dueño:
+  systemdesigner), que decide según la spec M12.
 - Cartera con mora realista, pago Wompi de demo y conjunto vitrina
   (≥60 unidades) son handoff FDE-13..17, no estado actual.
 
