@@ -211,6 +211,27 @@ describe("M5 status change: pqrs.case.status_changed.v1 in event_store (T-6)", (
 	});
 });
 
+describe("M5 status change: concurrent PATCHes write one event and no duplicate stream version", () => {
+	test("two concurrent PATCHes from the same status: one 200, one 409, one status event", async () => {
+		const created = await radicar("Dos cambios de estado simultaneos sobre el mismo caso");
+		const streamOf = () =>
+			ownerTx(DEV_COPROPERTY_A, (tx) =>
+				tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${created.id}`)),
+			);
+		const before = await streamOf();
+		const [a, b] = await Promise.all([
+			call("PATCH", `/v1/pqrs/${created.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" }),
+			call("PATCH", `/v1/pqrs/${created.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" }),
+		]);
+		expect([a.status, b.status].sort()).toEqual([200, 409]);
+
+		const after = await streamOf();
+		expect(after).toHaveLength(before.length + 1);
+		const versions = after.map((e) => e.streamVersion);
+		expect(new Set(versions).size).toBe(versions.length);
+	});
+});
+
 describe("M5 persistence: append-only history (pqrs_event)", () => {
 	test("each step of a case writes a history row, read back in order", async () => {
 		resetDevTenantStore();
