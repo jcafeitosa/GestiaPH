@@ -1,5 +1,14 @@
 name: CI (local runner, manual)
 
+# Failure modes (CI/CD evidence):
+#   - Runner offline or busy: the dispatched run queues until the local runner is
+#     online and idle; it does not fall back to a GitHub-hosted runner.
+#   - Runner host sleeps or loses network mid-job: the run fails by timeout (30 min).
+#   - Toolchain drift: bun is pinned to 1.4.5 and installs with --frozen-lockfile,
+#     so a stale lockfile fails at the install step, not later.
+#   - Journal or graph drift: db:check-journal and graphify:check fail the job when the
+#     migration journal or the code graph is out of date; re-run locally to diagnose.
+#
 # Manual only. Runs on the self-hosted runner for this repo (a developer machine),
 # so it never triggers on pull_request, forks, push or merge_group: untrusted code
 # does not reach the local host unless a maintainer dispatches it on a trusted ref.
