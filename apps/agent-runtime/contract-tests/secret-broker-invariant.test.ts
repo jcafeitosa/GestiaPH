@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -146,10 +146,10 @@ function readTreeBytes(root: string): Buffer[] {
   const stack = [root];
   while (stack.length > 0) {
     const current = stack.pop() as string;
-    for (const entry of readdirSync(current)) {
-      const path = join(current, entry);
-      if (statSync(path).isDirectory()) stack.push(path);
-      else files.push(readFileSync(path));
+    for (const dirent of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, dirent.name);
+      if (dirent.isDirectory()) stack.push(path);
+      else if (dirent.isFile()) files.push(readFileSync(path));
     }
   }
   return files;

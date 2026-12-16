@@ -55,10 +55,13 @@ jobs:
       # Blocking dependency audit (#262): osv-scanner over bun.lock against OSV.dev.
       # No continue-on-error: a known vulnerability in the lockfile fails this job.
       # Pinned by SHA (verified against google/osv-scanner-action v2.7.1 tag).
+      # osv-scanner.toml allows the five build-time transitive advisories that have no
+      # upstream fix yet; the allowlist is time-boxed and must be reviewed at each run.
       - name: Audit dependencies (osv-scanner, blocking)
         uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
+            --config=osv-scanner.toml
             --lockfile=bun.lock
 
       - name: Graphify (doctor + AST index)
