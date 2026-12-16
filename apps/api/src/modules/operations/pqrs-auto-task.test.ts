@@ -1,10 +1,11 @@
-// #347: a PQRS routed to M11 creates its maintenance task in the same transaction, when the creator may already create
-// maintenance tasks (workTaskScope). Routed elsewhere, or created by a role without that scope, it creates none.
+// #347: createPqrs with autoWorkTask (the handler passes workTaskScope(roles, true)) creates the maintenance task of a case
+// routed to M11 in the same transaction. Without that option, or routed elsewhere, it creates none. Role gating itself is
+// decided in handlers.ts and is not exercised here.
 // Needs TEST_DATABASE_URL (Postgres).
 import { beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { workTask } from "../../db/schema.ts";
-import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import {
 	ADMIN_USER,
@@ -15,6 +16,7 @@ import { createPqrs, createTaskFromPqrs } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const ctxA = tenantCtx(ADMIN_USER, DEV_COPROPERTY_A, ["admin_ph"]);
+const ctxB = tenantCtx(ADMIN_USER, DEV_COPROPERTY_B, ["admin_ph"]);
 
 beforeAll(async () => {
 	if (!DB_TESTS) return;
@@ -36,7 +38,7 @@ function tasksOf(pqrsId: string) {
 }
 
 describe.skipIf(!DB_TESTS)("PQRS routed to M11 creates its task (#347)", () => {
-	test("routed to M11 with a creator that may route: exactly one task, with source and pqrs ids, then idempotent", async () => {
+	test("routed to M11 with autoWorkTask: exactly one task, with source and pqrs ids, then idempotent", async () => {
 		const pqrs = await createPqrs(
 			ctxA,
 			"Gotera en el techo del salón comunal",
@@ -60,7 +62,7 @@ describe.skipIf(!DB_TESTS)("PQRS routed to M11 creates its task (#347)", () => {
 		expect(await tasksOf(pqrs.id)).toHaveLength(1);
 	});
 
-	test("routed to M11 by a creator without the scope: no automatic task; the manual route still works", async () => {
+	test("routed to M11 without autoWorkTask: no automatic task; the manual route still works", async () => {
 		const pqrs = await createPqrs(
 			ctxA,
 			"Ascensor con ruido al subir",
@@ -74,7 +76,7 @@ describe.skipIf(!DB_TESTS)("PQRS routed to M11 creates its task (#347)", () => {
 		expect(manual.ok && manual.created).toBe(true);
 	});
 
-	test("routed elsewhere: no task, even with the scope", async () => {
+	test("routed to M5 with autoWorkTask: no task", async () => {
 		const pqrs = await createPqrs(
 			ctxA,
 			"Consulta sobre la administración",
@@ -83,5 +85,14 @@ describe.skipIf(!DB_TESTS)("PQRS routed to M11 creates its task (#347)", () => {
 			{ autoWorkTask: true },
 		);
 		expect(await tasksOf(pqrs.id)).toHaveLength(0);
+	});
+
+	test("another coproperty cannot read the automatically created task", async () => {
+		const pqrs = await createPqrs(ctxA, "Gotera en el portón de acceso", "PQRS-QUE", "M11", { autoWorkTask: true });
+		expect(await tasksOf(pqrs.id)).toHaveLength(1);
+		const fromB = await withTenantContext(ctxB, (tx) =>
+			tx.select().from(workTask).where(eq(workTask.pqrsId, pqrs.id)),
+		);
+		expect(fromB).toHaveLength(0);
 	});
 });

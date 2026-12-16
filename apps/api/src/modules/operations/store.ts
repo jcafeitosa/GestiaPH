@@ -565,7 +565,10 @@ export function createPqrs(
     });
     if (routedTo === "M11" && options.autoWorkTask) {
       // #347: the task inherits the default priority (PQRS has no priority field on main) and is written in this
-      // transaction: a case routed to M11 never exists without its task.
+      // transaction: a case routed to M11 never exists without its task. The actor is the human who routes (ctx.userId).
+      // Automatic routing, when it exists, must pass a system actor, never the resident.
+      // Invariant: routed_to is M11 here, so insertPqrsWorkTask cannot answer not_maintenance; a failure rolls back the
+      // case (throw), it never leaves a case without its task.
       const created = await insertPqrsWorkTask(tx, ctx, row, { priority: "routine" });
       if (!created.ok) throw new Error(`pqrs work task not created: ${created.code}`);
     }
