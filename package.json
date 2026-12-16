@@ -14,6 +14,7 @@
     "db:check-journal": "bun scripts/check-migration-journal.mjs && bun run --cwd apps/api db:check-snapshots && bun scripts/check-migration-drift.mjs",
     "dev": "bun scripts/dev.mjs",
     "docs:check": "bun scripts/docs-check.mjs",
+    "docker:check-pins": "bun scripts/check-apk-pins.mjs",
     "openapi:generate": "bun run --cwd apps/api openapi:generate",
     "openapi:check": "bun run --cwd apps/api openapi:check",
     "openapi:lint": "spectral lint docs/api/openapi.json --fail-severity=error",

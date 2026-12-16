@@ -63,6 +63,9 @@ jobs:
       - name: Graphify (doctor + AST index)
         run: bun run graphify:check
 
+      - name: Dockerfiles have no exact apk revision pins (GES-121)
+        run: bun run docker:check-pins
+
       - name: Migration journal is monotonic (drizzle skips out-of-order entries)
         run: bun run db:check-journal
 
