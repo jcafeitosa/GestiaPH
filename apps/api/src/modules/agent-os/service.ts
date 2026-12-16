@@ -5,10 +5,13 @@
 // Concurrency, in three layers:
 // - Run row: locked FOR UPDATE before its guards and its hash chain are read, so two tool calls of one run serialize
 //   (seq and prev_hash stay correct). The event stream is retried on StreamVersionConflictError.
-// - Kill switch: the guards (openAiRun, recordToolCall) take pg_advisory_xact_lock_shared on the global key and on
-//   their coproperty key before they read the switches. Engaging takes the exclusive lock of its scope, so the read
-//   of the switches and the commit of an engagement agree (see the header of migration 0117).
-// - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive advisory lock per coproperty for the RN-15 count.
+// - Kill switch: the guards (openAiRun, recordToolCall, ...) lock the coproperties row of the tenant before they read the
+//   switches: FOR KEY SHARE for the read-only guards, FOR NO KEY UPDATE for openAiRun (which is also its quota lock). Engaging
+//   a tenant scope takes FOR UPDATE on the same row, which waits for every guard holder, so the read of the switches and the
+//   commit of an engagement agree (see the header of migration 0117). Row locks, not advisory ones (#286): the key of an
+//   advisory lock is readable and takeable by any tenant session, while another tenant cannot see this row under RLS.
+//   The GLOBAL switch is the one deliberate exception, see GLOBAL_KILL_LOCK.
+// - Quota: openAiRun takes the mandate row FOR UPDATE and FOR NO KEY UPDATE on the coproperties row for the RN-15 count.
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
@@ -34,6 +37,7 @@ import { agentMandates, aiRuns, approvalRequests, killSwitch, killSwitchAudit, t
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { appendEvents, currentStreamVersion, StreamVersionConflictError, type NewEvent } from "../../events/event-store.ts";
 import { tenantErrors } from "../../tenant/errors.ts";
+import { lockCopropertyRow } from "../../tenant/row-lock.ts";
 import { copropertyCountryCode } from "../../tenant/country.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -85,9 +89,14 @@ const killSwitchStream = (copropertyId: string) => `ai_kill_switch:${copropertyI
 const mandateStream = (mandateId: string) => `ai_mandate:${mandateId}`;
 
 /** Advisory lock keys (hashtextextended). The global key is shared by every tenant. */
+/**
+ * The global kill switch stays an advisory lock on purpose (#286, decision of the product owner). It is not owned by any
+ * tenant: every guard of every tenant must wait for a platform-operator engagement, so there is no tenant row it could be
+ * anchored on, and a row lock would need a shared row that gestiaph_app can lock (a new table or grant, i.e. a migration).
+ * Behaviour is unchanged. Known residual risk: the key is visible in pg_locks and any gestiaph_app session can take it
+ * exclusively, which would stall every AI guard until that transaction ends. The per-tenant locks below do not have it.
+ */
 const GLOBAL_KILL_LOCK = "ai_kill_switch:global";
-const killLockOf = (copropertyId: string) => `ai_kill_switch:${copropertyId}`;
-const quotaLockOf = (copropertyId: string) => `ai_quota:${copropertyId}`;
 
 type RunRow = typeof aiRuns.$inferSelect;
 type CallRow = typeof toolCalls.$inferSelect;
@@ -339,15 +348,29 @@ function assertRunOwnedBy(run: RunRow | null, agent: AgentActor): RunRow {
   return run;
 }
 
-/** Shared lock of the guards: the switches read below are the ones committed before any engagement of this scope. */
-async function lockKillSwitchesShared(tx: DbTx, copropertyId: string): Promise<void> {
+/**
+ * Shared lock of the guards: the switches read below are the ones committed before any engagement of this scope. The global
+ * key first (advisory, deliberate, see GLOBAL_KILL_LOCK), then the tenant's coproperties row FOR KEY SHARE (many guards at
+ * once; it only conflicts with the FOR UPDATE of an engagement). Same order as before: global, then tenant.
+ * `mode` is "no key update" for openAiRun, whose quota count needs exclusion among runs as well (see openAiRun).
+ */
+async function lockKillSwitchesShared(
+  tx: DbTx,
+  copropertyId: string,
+  mode: "key share" | "no key update" = "key share",
+): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${GLOBAL_KILL_LOCK}, 0))`);
-  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${killLockOf(copropertyId)}, 0))`);
+  await lockCopropertyRow(tx, copropertyId, mode);
 }
 
-/** Exclusive lock of an engagement scope (the coproperty key, or the global key). */
-async function lockKillScopeExclusive(tx: DbTx, key: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+/** Exclusive lock of the tenant scope of an engagement: FOR UPDATE waits for every guard (KEY SHARE or NO KEY UPDATE). */
+function lockTenantKillScopeExclusive(tx: DbTx, copropertyId: string): Promise<void> {
+  return lockCopropertyRow(tx, copropertyId, "update");
+}
+
+/** Exclusive lock of the global scope. Advisory on purpose, see GLOBAL_KILL_LOCK. */
+async function lockGlobalKillScopeExclusive(tx: DbTx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${GLOBAL_KILL_LOCK}, 0))`);
 }
 
 async function activeKillSwitchRefs(tx: DbTx): Promise<KillSwitchRef[]> {
@@ -408,7 +431,10 @@ export function openAiRun(
   const ctx = agentTenant(agent);
   const newId = randomUUID();
   return transactStream<{ run: AiRunDto; replayed: boolean }>(ctx, runStream(newId), async (tx) => {
-    await lockKillSwitchesShared(tx, agent.coproperty_id);
+    // NO KEY UPDATE (not KEY SHARE): it still waits for an engagement (FOR UPDATE), and it also is the lock of the RN-15
+    // quota count below, so two openAiRun of one coproperty queue here. Taking KEY SHARE first and upgrading later could
+    // deadlock against a queued engagement, so the strong mode is taken once, up front.
+    await lockKillSwitchesShared(tx, agent.coproperty_id, "no key update");
 
     const replayOf = async (): Promise<{ run: AiRunDto; replayed: boolean }> => {
       const [existing] = await tx
@@ -454,7 +480,7 @@ export function openAiRun(
       throw new AiDomainError("killSwitchActive");
     }
 
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${quotaLockOf(agent.coproperty_id)}, 0))`);
+    // The RN-15 count below is serialized by the coproperties row lock taken at the top of this transaction.
     const [active] = await tx
       .select({ n: count() })
       .from(aiRuns)
@@ -1249,7 +1275,7 @@ export async function engageKillSwitch(ctx: TenantContext, body: EngageKillSwitc
   };
   try {
     return await transactStreams<KillSwitchDto>(ctx, async (tx) => {
-      await lockKillScopeExclusive(tx, killLockOf(ctx.copropertyId));
+      await lockTenantKillScopeExclusive(tx, ctx.copropertyId);
       const [inserted] = await tx.insert(killSwitch).values(row).returning();
       const killed = await killActiveRunsInScope(
         tx,
@@ -1440,7 +1466,7 @@ export async function engageGlobalKillSwitch(
   operatorUserId: string,
   body: EngageKillSwitchBody,
 ): Promise<KillSwitchDto> {
-  await lockKillScopeExclusive(tx, GLOBAL_KILL_LOCK);
+  await lockGlobalKillScopeExclusive(tx);
   let inserted: KillRow | undefined;
   try {
     [inserted] = await tx

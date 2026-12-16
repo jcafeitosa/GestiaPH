@@ -4,7 +4,7 @@
 // the server clock sets occurred_at (RN-1). Decisions lock their row (FOR UPDATE) and re-run the pure
 // domain rule before writing, so self-approval and same-role approval are refused end to end.
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import {
   TIME_ENTRY_RECORDED_EVENT,
   OVERTIME_PRE_APPROVAL_DECIDED_EVENT,
@@ -36,6 +36,7 @@ import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { copropertyCountryCode } from "../../tenant/country.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
+import { lockCopropertyRow } from "../../tenant/row-lock.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import type { tenantErrors } from "../../tenant/errors.ts";
 import { hasAnyRole, Role } from "../../auth/roles.ts";
@@ -125,9 +126,11 @@ export function toTimeEntryDto(row: TimeEntryRow): TimeEntryDto {
 /** Records the caller's own entry or exit. The kind is decided here, never by the client. */
 export function recordTimeEntry(ctx: TenantContext, body: CreateTimeEntryBody): Promise<TimeEntryDto> {
   return withTenantContext(ctx, async (tx) => {
-    // Serialize concurrent marks for the same person. A row lock (FOR UPDATE) would need UPDATE on staff_members,
-    // which the app role does not have (least privilege: only SELECT and INSERT there), so use a transaction advisory lock.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.copropertyId}::text || ':' || ${ctx.userId}::text, 0))`);
+    // Serialize concurrent marks for the same person. staff_members is not updatable by the app role (least privilege: only
+    // SELECT and INSERT there), so there is no per-person row to lock: the lock is on the tenant's coproperties row, which
+    // serializes the marks of the whole coproperty. The transaction is short (one read, one insert), so the wait is brief.
+    // Not an advisory lock: its key would be readable and takeable by any tenant session (#286).
+    await lockCopropertyRow(tx, ctx.copropertyId);
     const [member] = await tx
       .select()
       .from(staffMembers)

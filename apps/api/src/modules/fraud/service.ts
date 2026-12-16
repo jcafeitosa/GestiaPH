@@ -214,6 +214,9 @@ export async function assessAct(
 			// One transaction holds the quota check, the AI call and the insert. The advisory lock (per coproperty) makes
 			// concurrent evaluations queue here, so the budget cannot be overshot between the read and the AI call (critic
 			// finding E, TOCTOU). The lock ends at commit or rollback.
+			// #286 (open): this advisory lock stays. It is held across the external AI call, so a row lock on the tenant's
+			// coproperties row would make PQRS, reservations and attendance of the tenant wait on AI latency, and ai_budget
+			// (the only other updatable per-tenant row) may not exist. A dedicated lock row needs a migration (table + grant).
 			await tx.execute(
 				sql`select pg_advisory_xact_lock(hashtextextended(${`fraud-ai:${ctx.copropertyId}`}, 0))`,
 			);

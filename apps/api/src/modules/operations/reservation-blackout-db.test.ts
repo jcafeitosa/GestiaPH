@@ -378,7 +378,7 @@ describe.skipIf(!DB_TESTS)("M7 reminder scheduler entry point (RN-8, #570)", () 
       emitDueReservationReminders(ctxA, now),
       emitDueReservationReminders(ctxA, now),
     ]);
-    // One run claims the stream and emits; the other waits on the advisory lock, then dedupes.
+    // One run claims the stream and emits; the other waits on the row lock of the reservation, then dedupes.
     expect([a.emitted, b.emitted].sort()).toEqual([0, 1]);
     const reminders = await ownerTx(DEV_COPROPERTY_A, (tx) =>
       tx
