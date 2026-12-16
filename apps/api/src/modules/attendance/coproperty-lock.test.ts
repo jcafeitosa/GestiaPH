@@ -2,6 +2,7 @@
 // shows to every role. While another session holds the coproperty row, a mark waits; it proceeds after the holder
 // commits. Needs TEST_DATABASE_URL (Postgres).
 import { beforeAll, describe, expect, test } from "bun:test";
+import type { CreateTimeEntryBody } from "@gestiaph/contracts/attendance";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
@@ -12,7 +13,6 @@ import {
 	ensureTenants,
 	tenantCtx,
 } from "../operations/convivencia-fixtures.ts";
-import type { CreateTimeEntryBody } from "./domain.ts";
 import { recordTimeEntry } from "./service.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
