@@ -189,8 +189,10 @@ services:
       # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
       PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
       WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
-      # M34-1 audit chain. The key stays outside the database (gestion-de-secretos.md). The API does not read this key on main yet. With M34-1 (PR #597), a missing key blocks boot only when AUDIT_CHECKPOINT_URL is set.
-      AUDIT_CHAIN_HMAC_KEY: ${AUDIT_CHAIN_HMAC_KEY:-}
+      # M34-1 audit chain (CISO #633). The key is never an environment variable (it would show in `docker inspect` and process
+      # listings; the API refuses to boot in production if AUDIT_CHAIN_HMAC_KEY is set). It is mounted as the Compose secret
+      # audit_chain_hmac_key and read from AUDIT_CHAIN_HMAC_KEY_FILE. See docs/ops/audit-chain-custodia.md.
+      AUDIT_CHAIN_HMAC_KEY_FILE: /run/secrets/audit_chain_hmac_key
       # Checkpoint scheduler: off unless AUDIT_CHECKPOINT_URL is set. Interval in minutes. The WORM destination is not chosen yet.
       AUDIT_CHECKPOINT_URL: ${AUDIT_CHECKPOINT_URL:-}
       AUDIT_CHECKPOINT_INTERVAL_MIN: ${AUDIT_CHECKPOINT_INTERVAL_MIN:-15}
@@ -223,6 +225,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     networks: [edge, backend]
+    secrets:
+      - audit_chain_hmac_key
 
   redis:
     mem_limit: 512m
@@ -611,6 +615,12 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks: [edge, analytics]
+
+# File-backed secrets: the value lives in a git-ignored file (default ./secrets/audit_chain_hmac_key), never in .env.
+# Production overrides the path with the file the secret store provisions.
+secrets:
+  audit_chain_hmac_key:
+    file: ${AUDIT_CHAIN_HMAC_KEY_SECRET_FILE:-./secrets/audit_chain_hmac_key}
 
 # RF-093/#365: explicit names matching Compose's default project_volume form, so
 # existing dev volumes (e.g. gestiaph_db-data) keep attaching with no migration.
