@@ -384,6 +384,9 @@ fi
 # Um processo Python mantém o flock neste arquivo durante todo o laço; o padrão fcntl do
 # record_failure usa outro arquivo (.lock do cooldown), sem deadlock. O titular observa o
 # pai: se o roteador morrer, o flock é liberado ao sair; no fim, o trap mata e espera o titular.
+# O trap de liberação é instalado antes da aquisição: falha ou sinal durante a espera
+# pela vez também libera (titular encerrado, sinal de pronto removido), não só as saídas
+# normais 0/75/1 do laço.
 route_lock_file="$state/route.lock"
 route_lock_ready="$state/.route.lock-ready.$$"
 route_lock_pid=""
@@ -400,28 +403,35 @@ acquire_route_lock() {
   python3 - "$route_lock_file" "$route_lock_ready" "$$" >/dev/null <<'PY' &
 import fcntl, os, sys, time
 lock = open(sys.argv[1], "a+")
-fcntl.flock(lock, fcntl.LOCK_EX)
-with open(sys.argv[2], "w"):
-    pass
-parent = int(sys.argv[3])
-while os.getppid() == parent:
-    try:
-        os.kill(parent, 0)
-    except ProcessLookupError:
-        break
-    except PermissionError:
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    with open(sys.argv[2], "w"):
         pass
-    time.sleep(0.2)
+    parent = int(sys.argv[3])
+    while os.getppid() == parent:
+        try:
+            os.kill(parent, 0)
+        except ProcessLookupError:
+            break
+        except PermissionError:
+            pass
+        time.sleep(0.2)
+finally:
+    # Pai morto antes do trap de liberação: o titular remove o sinal de pronto ao sair.
+    try:
+        os.unlink(sys.argv[2])
+    except OSError:
+        pass
 PY
   route_lock_pid=$!
   while [[ ! -e "$route_lock_ready" ]]; do
-    kill -0 "$route_lock_pid" 2>/dev/null || { echo "roteador: titular do lock morreu antes de reservar o estado" >&2; route_lock_pid=""; return 1; }
+    kill -0 "$route_lock_pid" 2>/dev/null || { echo "roteador: titular do lock morreu antes de reservar o estado" >&2; route_lock_pid=""; rm -f "$route_lock_ready"; return 1; }
     python3 -c 'import time; time.sleep(0.05)'
   done
   rm -f "$route_lock_ready"
 }
-acquire_route_lock
 trap 'release_route_lock; rm -rf "$tmp"' EXIT
+acquire_route_lock
 
 attempted=""
 chosen=""

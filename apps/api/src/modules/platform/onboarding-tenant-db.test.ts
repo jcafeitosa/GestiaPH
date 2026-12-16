@@ -379,7 +379,8 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
 
   test("the function rejects C0/C1 controls and collapses edge whitespace of any code point (direct call)", async () => {
     const fresh = await freshAccount();
-    for (const bad of ["Admin\u0007X", "Admin\u0085X", "Admin\u0080X", "Admin\u009FX"]) {
+    const badNames = ["Admin\u0007X", ...Array.from({ length: 32 }, (_, i) => `Admin${String.fromCodePoint(0x80 + i)}X`)];
+    for (const bad of badNames) {
       let code = "";
       try {
         await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${fresh}::uuid, ${bad})`));
@@ -399,6 +400,21 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     });
   });
 
+  test("every Unicode space is collapsed to one ASCII space in the legal name (locale-independent)", async () => {
+    const spaces = [0x20, 0xa0, 0x1680, ...Array.from({ length: 11 }, (_, i) => 0x2000 + i), 0x202f, 0x205f, 0x3000];
+    for (const cp of spaces) {
+      const sp = String.fromCodePoint(cp);
+      const accountId = await freshAccount();
+      const mcId = await createShell(accountId, `${sp}Acme${sp}${sp}Ltda${sp}`);
+      const rows = await db.transaction(async (tx) => {
+        await tx.execute(sql`set local role gestiaph_app`);
+        await tx.execute(sql`select set_config('app.management_company_id', ${mcId}, true)`);
+        return tx.execute(sql`select legal_name from management_companies where id = ${mcId}`);
+      });
+      expect((rows as unknown as { legal_name: string }[])[0]?.legal_name).toBe("Acme Ltda");
+    }
+  });
+
   test("no shell and no audit row are written when a legal name is refused", async () => {
     const fresh = await freshAccount();
     let code = "";
@@ -414,20 +430,26 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     expect((audit as unknown as { n: number }[])[0]?.n).toBe(0);
   });
 
-  // Independent SAMPLE, not copied from the migration's regex: C0/C1 controls, bidi and zero-width marks, the invisible
-  // fillers (U+115F, U+1160, U+3164, U+FFA0) and the tag block. It is not the full Cc/Cf categories (CISO P2-1, accepted).
-  const REFUSED_CODE_POINTS: number[] = [
-    0x0001, 0x001f, 0x007f, 0x0080, 0x009f, // C0 and C1 controls (sample ends)
-    0x00ad, 0x034f, 0x061c, 0x115f, 0x1160, 0x180e,
-    0x200b, 0x200c, 0x200d, 0x200e, 0x200f,
-    0x202a, 0x202b, 0x202c, 0x202d, 0x202e,
-    0x2028, 0x2029,
-    0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068, 0x2069,
-    0x3164, 0xfeff, 0xffa0,
-    0xe0001, 0xe0041, 0xe007f,
-  ];
+  // Independent derivation (#677, CISO P1-1/P2-1), NOT copied from the migration regex: every code point whose
+  // general category in the runtime's Unicode database is Cf or Cc (via \p{Cf}/\p{Cc} property escapes — a
+  // different implementation's table than the migration's hand-written ranges, so a code point missed by both
+  // hand lists cannot pass silently), minus Cc whitespace U+0009-U+000D (normalized to a space, not refused)
+  // and U+0000 (cannot occur in a Postgres text value), plus the non-Cf/Cc code points that render invisible
+  // or blank and can disguise a name: U+2028/U+2029 separators, the Hangul fillers, U+034F and the variation
+  // selectors (Mn). If a future Unicode version adds a Cf/Cc code point, this test fails until the migration
+  // is widened in the same change — that is the point.
+  const REFUSED_CODE_POINTS: number[] = [];
+  const CF_OR_CC = /[\p{Cc}\p{Cf}]/u;
+  let cp = 1;
+  while (cp !== 0x110000) {
+    if (cp !== 0x09 && cp !== 0x0a && cp !== 0x0b && cp !== 0x0c && cp !== 0x0d && CF_OR_CC.test(String.fromCodePoint(cp))) REFUSED_CODE_POINTS.push(cp);
+    cp++;
+  }
+  for (const cp of [0x034f, 0x115f, 0x1160, 0x2028, 0x2029, 0x3164, 0xffa0]) REFUSED_CODE_POINTS.push(cp);
+  for (let cp = 0xfe00; cp !== 0xfe10; cp++) REFUSED_CODE_POINTS.push(cp);
+  for (let cp = 0xe0100; cp !== 0xe01f0; cp++) REFUSED_CODE_POINTS.push(cp);
 
-  test("every code point in the independent refused list is rejected with 22023 (CISO condition 2, P1-1)", async () => {
+  test("every Cf/Cc code point (derived independently) plus invisible extras is rejected with 22023 (#677)", async () => {
     const accountId = await freshAccount();
     const failures: string[] = [];
     for (const cp of REFUSED_CODE_POINTS) {
@@ -466,7 +488,7 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     });
     expect(readable).toBe(1);
   });
-  test("backfill: the migration's own statement sets won_lead_id from the latest valid won event (P1-1)", async () => {
+  test("backfill: the migration's own statement sets won_lead_id from the latest valid won event (P1-1, #679)", async () => {
     const migration = await Bun.file(new URL("../../../db/migrations/0104_platform_tenant_shell_hardening.sql", import.meta.url)).text();
     const marker = "AND a.won_lead_id IS NULL;";
     const start = migration.indexOf("WITH raw AS (");
@@ -480,51 +502,212 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     const newerLead = crypto.randomUUID();
     const orphanAccount = await freshAccount();
     const copropertyAccount = await freshAccount("coproperty");
+    const prelinkedAccount = await freshAccount();
+    const preLead = crypto.randomUUID();
+    const otherLead = crypto.randomUUID();
+    const proposalAccount = await freshAccount();
+    const proposalLead = crypto.randomUUID();
+    const malformedLeadAccount = await freshAccount();
+    const wrongTopicAccount = await freshAccount();
+    const missingLeadAccount = await freshAccount();
+    const nonStringLeadAccount = await freshAccount();
+    const upperAccount = await freshAccount();
+    const upperLead = crypto.randomUUID();
     const id = crypto.randomUUID().slice(0, 8);
     await asOperator(async (tx) => {
-      for (const lead of [olderLead, newerLead]) {
+      for (const lead of [olderLead, newerLead, preLead, otherLead, upperLead]) {
         await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
           values (${lead}, ${`Backfill ${id}`}, 'Marta Díaz', ${`b.${lead}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`);
       }
+      await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${proposalLead}, ${`Backfill ${id}`}, 'Marta Díaz', ${`b.${proposalLead}@prueba.test`}, 'event', 'proposal', ${operatorId}, 'CO')`);
+      // An account already linked (e.g. by handleWinLead or a previous backfill run) must not be rewritten.
+      await tx.execute(sql`update platform_client_account set won_lead_id = ${preLead}::uuid where id = ${prelinkedAccount}`);
     });
     // Three events in order: an older valid one, a malformed account key, then the newer valid one.
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', ${accountId}::text), ${operatorId})`));
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', 'not-a-uuid'), ${operatorId})`));
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${newerLead}::text, 'account_id', ${accountId}::text), ${operatorId})`));
+    const won = (leadKey: string, accountKey: string, topic = "platform.lead.won") =>
+      asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+        values (${topic}, jsonb_build_object('lead_id', ${leadKey}::text, 'account_id', ${accountKey}::text), ${operatorId})`));
+    await won(olderLead, accountId);
+    await won(olderLead, "not-a-uuid");
+    await won(newerLead, accountId);
     // A lead that does not exist is skipped by the join, so the account stays unlinked.
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${crypto.randomUUID()}::text, 'account_id', ${orphanAccount}::text), ${operatorId})`));
+    await won(crypto.randomUUID(), orphanAccount);
     // A coproperty account is never linked by the backfill (kind guard): its won event picks olderLead, still unlinked.
-    await asOperator((tx) => tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
-      values ('platform.lead.won', jsonb_build_object('lead_id', ${olderLead}::text, 'account_id', ${copropertyAccount}::text), ${operatorId})`));
+    await won(olderLead, copropertyAccount);
+    // Pre-linked account: its won event points at another lead, but the IS NULL guard keeps the existing link.
+    await won(otherLead, prelinkedAccount);
+    // Lead exists but was never won (stage guard in the join).
+    await won(proposalLead, proposalAccount);
+    // Malformed lead key: the regex in CASE skips the row instead of failing the cast.
+    await won("not-a-uuid", malformedLeadAccount);
+    // Only platform.lead.won events count.
+    await won(newerLead, wrongTopicAccount, "platform.lead.lost");
+    // Malformed payload shapes beyond non-UUID strings: keys missing entirely, and a non-string (numeric) lead_id.
+    // Both must be skipped by the regex/CASE (or the join), never fail the cast and abort the migration.
+    await asOperator(async (tx) => {
+      await tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('account_id', ${missingLeadAccount}::text), ${operatorId})`);
+      await tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('lead_id', 42, 'account_id', ${nonStringLeadAccount}::text), ${operatorId})`);
+    });
+    // Uppercase UUIDs in the payload are valid: the regex is case-insensitive (~*) and the cast normalizes them.
+    await won(upperLead.toUpperCase(), upperAccount.toUpperCase());
+
+    type AccountRow = { id: string; kind: string; status: string; plan_code: string; country_code: string; ref_id: string | null; won_lead_id: string | null };
+    const accountsOf = async () => {
+      const rows = await asOperator((tx) =>
+        tx.execute(sql`select id, kind, status, plan_code, country_code, ref_id, won_lead_id from platform_client_account
+          where id in (${accountId}, ${orphanAccount}, ${copropertyAccount}, ${prelinkedAccount}, ${proposalAccount}, ${malformedLeadAccount}, ${wrongTopicAccount}, ${missingLeadAccount}, ${nonStringLeadAccount}, ${upperAccount})`),
+      );
+      return new Map((rows as unknown as AccountRow[]).map((r) => [r.id, r]));
+    };
+    const before = await accountsOf();
 
     await asOperator((tx) => tx.execute(sql.raw(backfill)));
+    const after = await accountsOf();
+    // Second run: idempotent, and the pre-linked account is still not rewritten.
+    await asOperator((tx) => tx.execute(sql.raw(backfill)));
+    const rerun = await accountsOf();
 
-    const rows = await asOperator((tx) =>
-      tx.execute(sql`select id, won_lead_id from platform_client_account where id in (${accountId}, ${orphanAccount}, ${copropertyAccount})`),
-    );
-    const byId = new Map((rows as unknown as { id: string; won_lead_id: string | null }[]).map((r) => [r.id, r.won_lead_id]));
-    expect(byId.get(accountId)).toBe(newerLead);
-    expect(byId.get(orphanAccount)).toBeNull();
-    expect(byId.get(copropertyAccount)).toBeNull();
+    const picked = new Map([...after].map(([k, r]) => [k, r.won_lead_id]));
+    expect(picked.get(accountId)).toBe(newerLead);
+    // Accounts with no valid won event stay unlinked (won_lead_id NULL): tenant_created then reports lead_not_found.
+    expect(picked.get(orphanAccount)).toBeNull();
+    expect(picked.get(copropertyAccount)).toBeNull();
+    expect(picked.get(proposalAccount)).toBeNull();
+    expect(picked.get(malformedLeadAccount)).toBeNull();
+    expect(picked.get(wrongTopicAccount)).toBeNull();
+    expect(picked.get(missingLeadAccount)).toBeNull();
+    expect(picked.get(nonStringLeadAccount)).toBeNull();
+    expect(picked.get(upperAccount)).toBe(upperLead);
+    expect(picked.get(prelinkedAccount)).toBe(preLead);
+    expect(rerun).toEqual(after);
+    // Existing data untouched: only won_lead_id may change, and only where it was NULL.
+    for (const [account, row] of after) {
+      const prev = before.get(account);
+      if (!prev) throw new Error("account vanished during backfill");
+      expect({ kind: row.kind, status: row.status, plan_code: row.plan_code, country_code: row.country_code, ref_id: row.ref_id })
+        .toEqual({ kind: prev.kind, status: prev.status, plan_code: prev.plan_code, country_code: prev.country_code, ref_id: prev.ref_id });
+      if (prev.won_lead_id !== null) expect(row.won_lead_id).toBe(prev.won_lead_id);
+    }
   });
 
-  test("handleWinLead writes won_lead_id, and tenant_created reads it from the real flow (P1-2)", async () => {
+  test("backfill: as the migrator (no app.user_id) the wrapped statement touches rows under FORCE RLS (#679)", async () => {
+    const migration = await Bun.file(new URL("../../../db/migrations/0104_platform_tenant_shell_hardening.sql", import.meta.url)).text();
+    const marker = "AND a.won_lead_id IS NULL;";
+    const disableAt = migration.indexOf('ALTER TABLE "platform_client_account" DISABLE ROW LEVEL SECURITY;');
+    const withAt = migration.indexOf("WITH raw AS (");
+    const enableAt = migration.indexOf('ALTER TABLE "platform_client_account" ENABLE ROW LEVEL SECURITY;', withAt);
+    expect(disableAt).toBeGreaterThan(0);
+    expect(withAt).toBeGreaterThan(disableAt);
+    expect(enableAt).toBeGreaterThan(withAt);
+    const backfill = migration.slice(withAt, migration.indexOf(marker, withAt) + marker.length);
+    const tables = ["platform_outbox_event", "platform_lead", "platform_client_account"] as const;
+    for (const t of tables) {
+      expect(migration).toContain(`ALTER TABLE "${t}" DISABLE ROW LEVEL SECURITY;`);
+      expect(migration).toContain(`ALTER TABLE "${t}" ENABLE ROW LEVEL SECURITY;`);
+    }
+
+    const accountId = await freshAccount();
+    const lead = crypto.randomUUID();
     const id = crypto.randomUUID().slice(0, 8);
-    const leadId = crypto.randomUUID();
+    await asOperator(async (tx) => {
+      await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${lead}, ${`Migrator ${id}`}, 'Marta Díaz', ${`mig.${id}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`);
+      await tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('lead_id', ${lead}::text, 'account_id', ${accountId}::text), ${operatorId})`);
+    });
+
+    // Migrator conditions: table-owner session, no app.user_id. Without the DISABLE wrapper the FORCE RLS
+    // policies filter every row out and the UPDATE touches 0 rows (the original 0104 bug).
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', '', true)`);
+      for (const t of tables) await tx.execute(sql.raw(`ALTER TABLE "${t}" DISABLE ROW LEVEL SECURITY`));
+      try {
+        await tx.execute(sql.raw(backfill));
+      } finally {
+        for (const t of tables) await tx.execute(sql.raw(`ALTER TABLE "${t}" ENABLE ROW LEVEL SECURITY`));
+      }
+    });
+
+    const rows = await asOperator((tx) => tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`));
+    expect((rows as unknown as { won_lead_id: string | null }[])[0]?.won_lead_id).toBe(lead);
+    const forced = await db.execute(sql`select relname, relforcerowsecurity from pg_class where relname in ('platform_client_account', 'platform_lead', 'platform_outbox_event')`);
+    expect((forced as unknown as { relforcerowsecurity: boolean }[]).every((r) => r.relforcerowsecurity)).toBe(true);
+  });
+
+  test("repair migration 0130: as the migrator it backfills deployed DBs and drops its temporary policies (#679)", async () => {
+    const migration = await Bun.file(new URL("../../../db/migrations/0130_won_lead_backfill_rls_repair.sql", import.meta.url)).text();
+    const statements = migration.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
+    expect(statements.some((s) => s.startsWith("CREATE POLICY"))).toBe(true);
+    expect(statements.some((s) => s.includes("AND a.won_lead_id IS NULL"))).toBe(true);
+
+    const accountId = await freshAccount();
+    const lead = crypto.randomUUID();
+    const id = crypto.randomUUID().slice(0, 8);
+    await asOperator(async (tx) => {
+      await tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${lead}, ${`Repair ${id}`}, 'Marta Díaz', ${`rep.${id}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`);
+      await tx.execute(sql`insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('lead_id', ${lead}::text, 'account_id', ${accountId}::text), ${operatorId})`);
+    });
+
+    // Deployed-DB conditions: owner session, no app.user_id, migration file applied statement by statement.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', '', true)`);
+      for (const statement of statements) await tx.execute(sql.raw(statement));
+    });
+
+    const rows = await asOperator((tx) => tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`));
+    expect((rows as unknown as { won_lead_id: string | null }[])[0]?.won_lead_id).toBe(lead);
+    const leftovers = await db.execute(sql`select count(*)::int as n from pg_policies where policyname like 'won_lead_backfill_%'`);
+    expect((leftovers as unknown as { n: number }[])[0]?.n).toBe(0);
+    const forced = await db.execute(sql`select relforcerowsecurity from pg_class where relname = 'platform_client_account'`);
+    expect((forced as unknown as { relforcerowsecurity: boolean }[])[0]?.relforcerowsecurity).toBe(true);
+  });
+
+  test("handleWinLead writes won_lead_id, and tenant_created reads it from the real flow (#680, P1-2)", async () => {
+    // Real producer flow only (#680): the lead is created and advanced to proposal over HTTP as platform_sales,
+    // never seeded by SQL, so this fails if handleWinLead stops writing won_lead_id (tenant_created would then
+    // report lead_not_found for every new account).
+    const id = crypto.randomUUID().slice(0, 8);
     const companyName = `Flujo Won ${id}`;
-    await asOperator((tx) =>
-      tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
-        values (${leadId}, ${companyName}, 'Marta Díaz', ${`w.${id}@prueba.test`}, 'event', 'proposal', ${operatorId}, 'CO')`),
-    );
+    const created = await post("/v1/platform/sales/leads", salesId, {
+      company_name: companyName,
+      contact_name: "Marta Díaz",
+      contact_email: `w.${id}@prueba.test`,
+      source: "event",
+      country_code: "CO",
+    });
+    expect(created.status).toBe(201);
+    const leadId = ((await created.json()) as { lead: { id: string } }).lead.id;
+    for (const stage of ["qualified", "proposal"]) {
+      const moved = await app.handle(
+        new Request(`http://localhost/v1/platform/sales/leads/${leadId}/stage`, {
+          method: "PATCH",
+          headers: { "x-dev-user-id": salesId, "content-type": "application/json" },
+          body: JSON.stringify({ stage }),
+        }),
+      );
+      expect(moved.status).toBe(200);
+    }
+
     const won = await post(`/v1/platform/sales/leads/${leadId}/won`, salesId, { plan_code: "pro" });
     expect(won.status).toBe(201);
-    const accountId = ((await won.json()) as { account: { id: string } }).account.id;
+    const accountId = ((await won.json()) as { account: { id: string; status: string; plan_code: string } }).account.id;
+    const wonRows = await asOperator((tx) =>
+      tx.execute(sql`select stage from platform_lead where id = ${leadId}::uuid`),
+    );
+    expect((wonRows as unknown as { stage: string }[])[0]?.stage).toBe("won");
     const linked = await asOperator((tx) => tx.execute(sql`select won_lead_id from platform_client_account where id = ${accountId}`));
     expect((linked as unknown as { won_lead_id: string }[])[0]?.won_lead_id).toBe(leadId);
+    // The sibling producer rows of the same transaction: exactly one won outbox event naming this account and lead.
+    const events = await asOperator((tx) =>
+      tx.execute(sql`select payload->>'account_id' as account_id, payload->>'lead_id' as lead_id
+        from platform_outbox_event where topic = 'platform.lead.won' and payload->>'lead_id' = ${leadId}`),
+    );
+    expect(events as unknown as unknown[]).toEqual([{ account_id: accountId, lead_id: leadId }]);
 
     const run = await post("/v1/platform/onboarding/runs", operatorId, { account_id: accountId }, `onbt-${id}-flow-run`);
     expect(run.status).toBe(201);

@@ -4,7 +4,7 @@ const NAME_MAX = 200;
 const PHONE_MAX = 40;
 const SCHEDULE_MAX = 200;
 // Dígitos, espacios, paréntesis y guion; con + opcional al inicio. Rechaza letras y marcado.
-const PHONE_RE = /^\+?[0-9 ()\-]{5,40}$/;
+const PHONE_RE = /^\+?[0-9 ()-]{5,40}$/;
 
 export type OncallInput = {
   fullName: string;

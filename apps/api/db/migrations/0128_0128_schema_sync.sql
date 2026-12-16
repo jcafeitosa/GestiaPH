@@ -1,5 +1,5 @@
 CREATE TABLE "parcel_event" (
-	"seq" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "parcel_event_seq_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"seq" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
 	"coproperty_id" uuid NOT NULL,
 	"parcel_id" text NOT NULL,
 	"from_status" text,

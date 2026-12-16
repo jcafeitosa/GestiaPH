@@ -1,6 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "../db/client.ts";
 import { sql } from "drizzle-orm";
+import {
+  isInsufficientPrivilege,
+  isDataException,
+} from "../db/pg-errors.ts";
 
 /** Non-owner, non-superuser role created by db/migrations/0001_tenant_rls.sql. RLS applies to it. */
 export const RLS_APP_ROLE = "gestiaph_app";
@@ -12,6 +16,9 @@ export type TenantScope = {
   copropertyId: string;
   managementCompanyId: string;
 };
+
+/** Re-exported canonical SQLSTATE predicates from db/pg-errors.ts for tenant/RLS error mapping. */
+export { isInsufficientPrivilege, isDataException };
 
 /**
  * Sets app.user_id (transaction-local) and switches to the RLS role for the rest of the

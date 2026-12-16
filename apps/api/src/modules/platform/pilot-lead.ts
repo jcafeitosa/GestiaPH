@@ -17,7 +17,12 @@ import { clientIp } from "../../tenant/audit.ts";
 
 /** Rate limit values live in platform_pilot_lead_submit (5 per hour); mirrored here for the 429 Retry-After header only. */
 export const PILOT_RATE_WINDOW_SECONDS = 3600;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Explicit code points, not \s alone: \s covers the Unicode spaces but not the C0 controls, DEL or C1
+// (U+007F-U+009F, incl. U+0085 NEL), which would otherwise pass here and depend on the database locale in SQL.
+const EMAIL_BAD = "[^@\\u0000-\\u0020\\u007F-\\u009F\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]";
+const EMAIL_RE = new RegExp(`^${EMAIL_BAD}+@${EMAIL_BAD}+\\.${EMAIL_BAD}{2,}$`);
+/** C0 controls except the whitespace U+0009-U+000D (trimmed at the edges), DEL and all of C1. Mirrors the SQL function. */
+const CONTROL_RE = /[\u0000-\u0008\u000E-\u001F\u007F-\u009F]/;
 
 export type PilotLeadInput = {
   name: string;
@@ -41,6 +46,7 @@ export function parsePilotLead(raw: unknown): PilotLeadInput | Response {
   const text = (v: unknown, min: number, max: number): string | null => {
     if (typeof v !== "string") return null;
     const t = v.trim();
+    if (CONTROL_RE.test(t)) return null;
     return t.length >= min && t.length <= max ? t : null;
   };
   const name = text(b.name, 2, 120);

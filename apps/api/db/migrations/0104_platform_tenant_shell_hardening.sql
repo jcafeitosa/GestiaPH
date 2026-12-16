@@ -10,6 +10,12 @@ CREATE UNIQUE INDEX "platform_client_account_won_lead_uniq" ON "platform_client_
 -- Backfill accounts created before this migration from the won event (CISO condition 1). One lead per account: the most
 -- recent won event wins (DISTINCT ON). Ids are checked with a regex inside CASE, so a malformed payload is skipped instead
 -- of failing the whole migration at the cast, and a lead that does not exist is skipped by the join.
+-- FORCE RLS (issue #679): the three tables' policies require app.user_id = a platform_operator grant, which a migrator
+-- session never sets, so the UPDATE silently touched 0 rows (UPDATE 0 in an isolated DB run as gestiaph_owner).
+-- RLS is disabled only for this statement, inside the migration transaction, and re-enabled right after (owner-only DDL).
+ALTER TABLE "platform_outbox_event" DISABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "platform_lead" DISABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "platform_client_account" DISABLE ROW LEVEL SECURITY;--> statement-breakpoint
 WITH raw AS (
   SELECT e.payload ->> 'account_id' AS account_key, e.payload ->> 'lead_id' AS lead_key, e.created_at
   FROM "platform_outbox_event" e
@@ -33,6 +39,9 @@ FROM picked p
 WHERE a.id = p.account_id
   AND a.kind = 'management_company'
   AND a.won_lead_id IS NULL;--> statement-breakpoint
+ALTER TABLE "platform_client_account" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "platform_lead" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "platform_outbox_event" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
 -- P2-2: btrim() removes only U+0020 in Postgres, while JS trim() removes tabs, NBSP and line breaks. The name is
 -- normalized here (edges trimmed on all whitespace, inner runs collapsed to one space) and then rejected when it

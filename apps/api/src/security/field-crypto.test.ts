@@ -59,8 +59,8 @@ describe("encryptField / decryptField", () => {
     expect(parts[0]).toBe("v1");
     expect(parts[1]).toBe("k1");
     for (const part of parts.slice(2)) expect(part).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(Buffer.from(parts[2]!, "base64url")).toHaveLength(12);
-    expect(Buffer.from(parts[3]!, "base64url")).toHaveLength(16);
+    expect(Buffer.from(parts[2] ?? "", "base64url")).toHaveLength(12);
+    expect(Buffer.from(parts[3] ?? "", "base64url")).toHaveLength(16);
   });
 
   test("the plaintext does not appear in the payload", () => {

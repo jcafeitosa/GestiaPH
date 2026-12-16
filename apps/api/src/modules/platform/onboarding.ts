@@ -16,7 +16,7 @@ import { sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import type { DbTx } from "../../tenant/rls.ts";
-import { sqlStateOf } from "../../db/pg-errors.ts";
+import { sqlStateOf, isInsufficientPrivilege, isDataException } from "../../db/pg-errors.ts";
 
 export const STEP_CODES = ["account_linked", "tenant_created", "admin_invited", "units_imported", "sedes_configured"] as const;
 export type StepCode = (typeof STEP_CODES)[number];
@@ -48,27 +48,41 @@ export const TENANT_SHELL_ERRORS: Record<string, string> = {
 /** Role-gate message of platform_create_tenant_shell (migration 0104): pins 42501 to platform_role_required. */
 const ROLE_GATE_MESSAGE = "platform_operator role required";
 
-/** Message of err or its first cause that has one (drizzle wraps the driver error). */
+/** Kind-raise message: 22023 in migration 0095, custom GP001 since 0104. #682: separates it from the name raises below. */
+const KIND_MESSAGE = "account is not a management_company";
+
+/** Legal-name raise messages of platform_create_tenant_shell (both 22023). #682: only these map to legal_name_invalid. */
+const LEGAL_NAME_MESSAGES = ["legal name holds control or bidi characters", "legal name must have 2 to 200 characters"] as const;
+
+/** Deepest message in the cause chain (drizzle wraps the driver error, whose message carries the PG text). */
 function errorMessageOf(err: unknown): string {
   let cur: unknown = err;
+  let message = "";
   for (let depth = 0; cur && depth < 5; depth++) {
     const e = cur as { message?: unknown; cause?: unknown };
-    if (typeof e.message === "string" && e.message.length > 0) return e.message;
+    if (typeof e.message === "string" && e.message.length > 0) message = e.message;
     cur = e.cause;
   }
-  return "";
+  return message;
 }
 
 /**
  * Maps an error raised by platform_create_tenant_shell to a step error code, or undefined when it must rethrow (500).
- * #682: 42501 is ambiguous between the function's role raise and an RLS denial, so the message separates them;
- * 22023 (name validation) stays mapped to legal_name_invalid; unmapped SQLSTATEs return undefined.
+ * #682: both ambiguous SQLSTATEs are separated by the raise message, never by SQLSTATE alone:
+ * 42501 -> platform_role_required only for the role-gate raise (an RLS denial rethrows), and
+ * 22023 -> account_kind_unsupported for the kind raise (0095) vs legal_name_invalid for the name raises;
+ * any other 42501/22023 message is unmapped and rethrows, like every unmapped SQLSTATE.
  */
 export function tenantShellErrorCode(error: unknown): string | undefined {
-  const state = sqlStateOf(error);
-  if (state === "42501") {
+  if (isInsufficientPrivilege(error)) {
     return errorMessageOf(error).includes(ROLE_GATE_MESSAGE) ? TENANT_SHELL_ERRORS["42501"] : undefined;
   }
+  if (isDataException(error)) {
+    const message = errorMessageOf(error);
+    if (message.includes(KIND_MESSAGE)) return TENANT_SHELL_ERRORS.GP001;
+    return LEGAL_NAME_MESSAGES.some((m) => message.includes(m)) ? TENANT_SHELL_ERRORS["22023"] : undefined;
+  }
+  const state = sqlStateOf(error);
   return state ? TENANT_SHELL_ERRORS[state] : undefined;
 }
 

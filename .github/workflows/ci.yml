@@ -504,7 +504,9 @@ jobs:
           export SEED_DEV_PASSWORD="$seed_pass"
           export WEB_ORIGIN=http://localhost:5173 BETTER_AUTH_URL=http://localhost:3000
           export BETTER_AUTH_SECRET="$(openssl rand -hex 32)" PUBLIC_SITE_URL=http://localhost:4321 PUBLIC_APP_URL=http://localhost:5173
-          export GMAIL_USER=bot@gmail.test GMAIL_APP_PASSWORD=ci-not-used EMAIL_FROM="GestiaPH <bot@gmail.test>"
+          gmail_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$gmail_pass"
+          export GMAIL_USER=bot@gmail.test GMAIL_APP_PASSWORD="$gmail_pass" EMAIL_FROM="GestiaPH <bot@gmail.test>"
           bun run seed
           bun run seed
 

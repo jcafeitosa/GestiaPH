@@ -143,6 +143,12 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(err)
             return
+        # DORMIR antes do 429: alarga de propósito a janela seleção→registro da lane
+        # lightning no teste de concorrência (#652) — sem lock, as duas execuções
+        # selecionam antes de qualquer registro; com lock, a 2ª espera e sai 75.
+        if "DORMIR" in json.dumps(body):
+            import time
+            time.sleep(4)
         if "lightning" in str(body.get("model")):
             err = json.dumps({"error": "rate limit (simulado)"}).encode()
             self.send_response(429)
@@ -156,9 +162,6 @@ class H(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if "DORMIR" in json.dumps(body):
-            import time
-            time.sleep(4)
         resp = json.dumps({"choices": [{"message": {"content": "resposta-nim"}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -484,16 +487,20 @@ check "642 sem gtimeout: NIM direto responde pelo wrapper (heredoc intacto)" "re
 # ---------- 2e. Concorrência: seleção+registro atômicos sob lock portável (#652) ----------
 # Orçamento NIM = 1 e a lane NIM falha (429): serializadas pelo lock, a 1ª execução
 # registra a única tentativa e sai 1; a 2ª relê o registro, vê o orçamento cheio e
-# sai 75 sem tentar. Sem lock, as duas escolheriam a lane antes de registrar (2 linhas).
+# sai 75 sem tentar. O prompt DORMIR faz o servidor segurar a resposta por 4 s: a
+# janela seleção→registro fica larga o bastante para, sem lock, as duas execuções
+# selecionarem a lane antes de qualquer registro (2 tentativas, 2 requisições) —
+# o teste não passa por sorte de escalonamento.
 conc_st="$(S)"
+: > "$nim_log"
 set +e
 env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_HOURLY_BUDGET=1 \
   ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" ROUTE_STATE_DIR="$conc_st" \
-  "$route" worker "$work/teste.txt" > "$work/conc1.out" 2> "$work/conc1.err" &
+  "$route" worker "$work/prompt-lento.txt" > "$work/conc1.out" 2> "$work/conc1.err" &
 conc_p1=$!
 env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_HOURLY_BUDGET=1 \
   ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" ROUTE_STATE_DIR="$conc_st" \
-  "$route" worker "$work/teste.txt" > "$work/conc2.out" 2> "$work/conc2.err" &
+  "$route" worker "$work/prompt-lento.txt" > "$work/conc2.out" 2> "$work/conc2.err" &
 conc_p2=$!
 wait "$conc_p1"; conc_c1=$?
 wait "$conc_p2"; conc_c2=$?
@@ -504,9 +511,19 @@ check "652 concorrencia: uma execucao sai 1 e a outra 75 (sem tentativa)" "1 75"
   "$(printf '%s\n%s\n' "$conc_c1" "$conc_c2" | sort -n | tr '\n' ' ' | sed 's/ $//')"
 check "652 concorrencia: nenhum lock orfao (.route.lock-ready*) no estado" "0" \
   "$(ls -a "$conc_st" | grep -c 'route\.lock-ready' || true)"
-# Execuções sequenciais seguintes reutilizam o estado sem travar (lock liberado ao sair).
-route_run "$conc_st" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_HOURLY_BUDGET=1 \
-  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- worker
+check "652 concorrencia: exatamente 1 requisicao NIM no servidor" "1" \
+  "$(grep -c 'nemotron-3.5-lightning' "$nim_log" || true)"
+# Lock livre de verdade após as saídas 1 e 75: LOCK_EX|LOCK_NB adquiri sem esperar.
+lock_free="$(python3 -c 'import fcntl,sys; f=open(sys.argv[1],"a+"); fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB); print(1)' "$conc_st/route.lock" 2>/dev/null || echo 0)"
+check "652 concorrencia: lock livre apos saidas 1 e 75" "1" "$lock_free"
+# Execução seguinte no mesmo estado, com teto (shim timeout do cloud-bin): se o lock
+# vazasse nas saídas 1/75, ela travaria — o teto vira falha do check, não suíte pendurada.
+set +e
+env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_HOURLY_BUDGET=1 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" ROUTE_STATE_DIR="$conc_st" \
+  "$work/cloud-bin/timeout" 15 "$route" worker "$work/teste.txt" > "$work/out" 2> "$work/err"
+echo $? > "$work/code"
+set -e
 check "652: execucao seguinte no mesmo estado nao trava (orcamento cheio, saida 75)" "75" "$(code_of)"
 
 # ---------- 3. Execução, fallback, recálculo e cooldown ----------

@@ -32,6 +32,22 @@ describe("M61 lead input", () => {
     expect((parseLeadInput({ ...valid, contact_email: "no-es-correo" }) as Response).status).toBe(422);
     expect((parseLeadInput({ ...valid, source: "cold_call" }) as Response).status).toBe(422);
   });
+
+  test("C1 controls and Unicode spaces in e-mail, company or contact are 422 (#678)", async () => {
+    for (const email of ["la\u0085ura@norte.test", "la\u0080ura@norte.test", "laura@nor\u2003te.test", "la\u0007ura@norte.test", "laura@nor\uFEFFte.test"]) {
+      const res = parseLeadInput({ ...valid, contact_email: email });
+      if (!(res instanceof Response)) throw new Error("expected a 422 response");
+      const payload: unknown = await res.json();
+      const error = payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
+      expect(error).toBe("invalid_email");
+    }
+    const badCompany = parseLeadInput({ ...valid, company_name: "Empresa\u009FX" });
+    expect(badCompany).toBeInstanceOf(Response);
+    if (badCompany instanceof Response) expect(badCompany.status).toBe(422);
+    const badContact = parseLeadInput({ ...valid, contact_name: "Laura\u0085Gómez" });
+    expect(badContact).toBeInstanceOf(Response);
+    if (badContact instanceof Response) expect(badContact.status).toBe(422);
+  });
 });
 
 describe("M61 stage transitions (RN-1)", () => {

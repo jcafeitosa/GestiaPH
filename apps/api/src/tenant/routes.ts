@@ -16,7 +16,7 @@ import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import type { ActiveCopropertySession, CopropertyRole, TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
-import { MEMBERSHIP_STATUS_IDS } from "@gestiaph/contracts/session";
+import type { MEMBERSHIP_STATUS_IDS } from "@gestiaph/contracts/session";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 

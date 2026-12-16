@@ -48,9 +48,10 @@ describe.skipIf(!enabled)("unit.unit_type references the unit_kind catalog (Post
     await ownerInsertCoproperties({ id: otherCoId, managementCompanyId: mcId, displayName: "FK B", countryCode: "CO" });
     const [row] = await ownerTx(coId, (tx) => tx.select({ id: units.id }).from(units).where(eq(units.copropertyId, coId)).limit(1));
     expect(row).toBeDefined();
+    if (!row) return;
     const seenByOther = await withTenantContext(
       { userId: `fk-${crypto.randomUUID()}`, copropertyId: otherCoId, managementCompanyId: mcId },
-      (tx) => tx.select({ id: units.id }).from(units).where(eq(units.id, row!.id)),
+      (tx) => tx.select({ id: units.id }).from(units).where(eq(units.id, row.id)),
     );
     expect(seenByOther).toHaveLength(0);
   });

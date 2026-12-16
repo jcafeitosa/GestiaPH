@@ -41,6 +41,7 @@
 | [ADR-036](ADR-036-modelo-confianca-guc-tenant.md) | Modelo de confiança dos GUC de tenant: opção A agora, B' como gate de go-live | accepted (B' pendente) |
 | [ADR-053](ADR-053-openbot-fork-vs-n8n-nod.md) | Fork OpenBot ou n8n-io/nod como base do runtime de agentes (M64) | accepted (CEO 2026-12-11, revogável) |
 | [ADR-054](ADR-054-auditoria-cadeia-custodia-chave.md) | Custódia da chave da cadeia de auditoria (M34-1): condições do CISO antes da produção | proposed |
+| [ADR-055](ADR-055-ecc-hardcoded-password-ci.md) | Auditoria ECC "Hardcoded password" em ci.yml (#669): exceção documentada + remediação do único literal | proposed (CISO pendente) |
 | [ADR-051](ADR-051-paridade-dev-local-e-producao.md) | Paridade entre o ambiente local (OrbStack) e a infra de deploy: compose com perfis, Kustomize como espelho de produção | proposed |
 @@
 | [ADR-050](ADR-050-onboarding-casco-do-tenant.md) | Onboarding (M62): a plataforma cria só o casco do tenant (função SECURITY DEFINER auditada) | accepted (CEO 2026-12-10) |

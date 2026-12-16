@@ -97,6 +97,11 @@ PR com migration atualiza a fila e o seed do módulo no mesmo PR.
 4. **Checks:** `bun run docs:check` verde e `bun run verify` local verde
    (ou justificativa no PR).
 
+### QA Output (from QA GestiaPH)
+- `docs/qa/qa-strategy.md` — QA strategy & acceptance criteria
+- `docs/qa/qa-evaluation-report.md` — Test state evaluation
+- No test suites executed (per Carlos: "Não rode suítes pesadas sem ordem do Carlos")
+
 ## Referências
 
 - Índice por tarefa: [docs/index.md](docs/index.md) · ADRs: [docs/architecture/adr/README.md](docs/architecture/adr/README.md)
