@@ -201,3 +201,20 @@ salvo as decididas abaixo; D22–D25 decididas em 2026-12-13). Vigentes e vincul
   (enquadramento decidido; não declara o módulo pronto). Desenho:
   [ocupação](../desenhos/2026-12/ocupacao/README.md); spec:
   [M79](../specs/modulos/M79-ocupacion-vinculos.md).
+
+## Decisões do Julio sobre #462 e #390 (via Carlos)
+
+Registro das decisões que fecham o RF-190 (#462) e o RF-118 (#390). Os RFs originais estão só no backlog arquivado (`docs/archive/2026-12/programa/backlog-revisoes-2026-12-10.md`), que não foi editado.
+
+- **RF-118 / #390, pânico do residente (opção C):** `aceita`. O residente aciona com um toque, sem tela de confirmação, com cancelamento curto. Duração do cancelamento `[PENDENTE-CSO]`. Staff mantém confirmação (M21 RN-06). Afeta M21 D-10 e M52 RN-24 e D-25.
+- **RF-118 / #390, origem do pânico (M52 D-30):** `aceita`. Residente aciona pelo app; staff aciona pelo Campo.
+- **RF-118 / #390, ordem de atendimento (M52 D-32):** `aceita`. Portaria primeiro, com escalonamento ao supervisor. Prazo do escalonamento `[PENDENTE-CSO]`.
+- **RF-190 / #462, canal por ator:** `aceita`. Portaria pelo PWA Campo. Residente pelo PWA, com nativo antes de liberar pagamentos. Administradora pela web. Conflita com `docs/archive/2026-12/product/modulo-apps-moviles-nativas.md:11` (meta de nativo para residentes). Esse arquivo não foi alterado.
+- **RF-190 / #462, seletor de contexto multi-papel:** `aceita`. Afeta M2 (D-8).
+
+Pendências abertas, sem dono atribuído nesta decisão:
+- Contrato de `confirmed` em `POST /v1/security/panic` para residente sem tela de confirmação: `[PENDENTE-CTO]`.
+- Rótulo MVP em docs fora de `docs/archive`: dono de cada documento.
+- INT-M25 e INT-M26: dono Integrações ou Arquiteto.
+- M46, agenda: confirmar D-6 com o dono do módulo.
+- Base para a ordem de atendimento no pânico: decisão do Julio em 15/12 (#390). O M3 de origin/main não tem essa regra; o dono do M3 a registra, se precisar.
