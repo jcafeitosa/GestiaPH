@@ -101,7 +101,7 @@ Capacidades (IDs mantidos):
 1. Marcación por QR ou app (M39-A): colaborador marca entrada e saída no app de campo ou em QR do posto. Sem geofence por padrão.
 2. Turno e excepción (M39-A): administração define turno e posto; excepção (atraso, ausência, cambio) registrada com motivo.
 3. Ingestão de reloj biométrico com idempotência (M39-B): ZKTeco e Hikvision via MQTT ou webhook (`CanonicalAttendanceEvent`); idempotente pela chave `(coproperty_id, device_id, vendor_event_id)`.
-4. Motor de tempo com recargos CST (M39-C): cálculo de horas e recargos com percentuais de referência: RN 35%, HED 25%, HEN 75%, DFD 75%, DFN 110%; janela noturna 21:00–06:00 (`America/Bogota`). Percentuais e janela são `[PENDENTE-ASESOR]` (sem fonte jurídica validada). Tudo "referencial" até G-RH-TIME-ENGINE.
+4. Motor de tempo com recargos CST (M39-C): cálculo de horas e recargos com percentuais de referência: RN 35%, HED 25%, HEN 75%, DFD 75%, DFN 110%; janela noturna 19:00–06:00 (`America/Bogota`). Percentuais e janela são `[PENDENTE-ASESOR]` (sem fonte jurídica validada). Tudo "referencial" até G-RH-TIME-ENGINE.
 5. Export CSV de novedades (M39-C): saída de novedad por colaborador e período, sem liquidação (ver §5).
 6. `TimeLedgerSnapshot` (M39-C): fotografia imutável do período fechado para prestação de contas.
 7. Pré-aprovação de hora extra (M39-D): `OvertimePreApproval` com aprovador de papel distinto do registrador (C-16).
