@@ -2,11 +2,7 @@
 // The announcement row and its outbox event (event_store, ADR-020) are written in the same transaction.
 // Idempotency: announcement(coproperty_id, idempotency_key) is UNIQUE; a duplicate insert does nothing and returns the stored row.
 import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
-import {
-  appendEvents,
-  currentStreamVersion,
-  StreamVersionConflictError,
-} from "../../events/event-store.ts";
+import { appendEvents, appendEventsWithRetry } from "../../events/event-store.ts";
 import {
   announcement,
   contactPreference,
@@ -178,61 +174,69 @@ export function listAnnouncements(
  * so existence does not leak across coproperties. Concurrent marks retry on stream-version conflict;
  * the loser re-checks inside its new transaction and sees the winner's read event.
  */
-export function markAnnouncementRead(
+export async function markAnnouncementRead(
   ctx: TenantContext,
   announcementId: string,
   opts: { includeUnpublished: boolean; now: Date },
 ): Promise<StoreResult<{ alreadyRead: boolean }>> {
   const streamId = `announcement:${announcementId}`;
-  const attempt = (): Promise<StoreResult<{ alreadyRead: boolean }>> =>
-    withTenantContext(ctx, async (tx) => {
-      const [row] = await tx
-        .select({ publishedAt: announcement.publishedAt })
-        .from(announcement)
-        .where(and(eq(announcement.copropertyId, ctx.copropertyId), eq(announcement.id, announcementId)));
-      if (!row || (!opts.includeUnpublished && row.publishedAt > opts.now)) {
-        return { ok: false, error: "not_found" } as const;
-      }
-      const [seen] = await tx
-        .select({ eventId: eventStore.eventId })
-        .from(eventStore)
-        .where(
-          and(
-            eq(eventStore.copropertyId, ctx.copropertyId),
-            eq(eventStore.streamId, streamId),
-            eq(eventStore.type, NOTICE_READ_EVENT),
-            eq(eventStore.actorUserId, ctx.userId),
-          ),
-        )
-        .limit(1);
-      if (seen) return { ok: true, value: { alreadyRead: true } } as const;
-      await appendEvents(tx, {
-        copropertyId: ctx.copropertyId,
-        countryCode: await countryOf(tx, ctx.copropertyId),
-        streamId,
-        expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
-        events: [
-          {
-            type: NOTICE_READ_EVENT,
-            payload: { announcement_id: announcementId },
-            actorUserId: ctx.userId,
-          },
-        ],
-      });
-      return { ok: true, value: { alreadyRead: false } } as const;
-    });
-  return (async () => {
-    let lastConflict: StreamVersionConflictError | null = null;
-    for (let i = 0; i < 4; i += 1) {
-      try {
-        return await attempt();
-      } catch (err) {
-        if (!(err instanceof StreamVersionConflictError)) throw err;
-        lastConflict = err;
-      }
-    }
-    throw lastConflict ?? new Error("markAnnouncementRead: unreachable");
-  })();
+  // The helper needs the country before its first transaction. A coproperty the caller cannot see answers not_found.
+  const countryCode = await withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, ctx.copropertyId));
+    return row?.countryCode ?? null;
+  });
+  if (!countryCode) return { ok: false, error: "not_found" };
+  try {
+    const value = await appendEventsWithRetry(
+      (fn) => withTenantContext(ctx, fn),
+      { copropertyId: ctx.copropertyId, countryCode, streamId },
+      async (tx) => {
+        const [row] = await tx
+          .select({ publishedAt: announcement.publishedAt })
+          .from(announcement)
+          .where(and(eq(announcement.copropertyId, ctx.copropertyId), eq(announcement.id, announcementId)));
+        if (!row || (!opts.includeUnpublished && row.publishedAt > opts.now)) {
+          throw new NoReadWrite({ ok: false, error: "not_found" });
+        }
+        const [seen] = await tx
+          .select({ eventId: eventStore.eventId })
+          .from(eventStore)
+          .where(
+            and(
+              eq(eventStore.copropertyId, ctx.copropertyId),
+              eq(eventStore.streamId, streamId),
+              eq(eventStore.type, NOTICE_READ_EVENT),
+              eq(eventStore.actorUserId, ctx.userId),
+            ),
+          )
+          .limit(1);
+        if (seen) throw new NoReadWrite({ ok: true, value: { alreadyRead: true } });
+        return {
+          events: [
+            {
+              type: NOTICE_READ_EVENT,
+              payload: { announcement_id: announcementId },
+              actorUserId: ctx.userId,
+            },
+          ],
+          result: { ok: true, value: { alreadyRead: false } } as StoreResult<{ alreadyRead: boolean }>,
+        };
+      },
+    );
+    return value;
+  } catch (err) {
+    // A mark that writes nothing leaves the helper before any append: its transaction rolls back, reads only.
+    if (err instanceof NoReadWrite) return err.result as StoreResult<{ alreadyRead: boolean }>;
+    throw err;
+  }
+}
+
+/** Control flow for a read mark that appends nothing (not visible, or already read). Thrown inside the helper's attempt. */
+class NoReadWrite {
+  constructor(readonly result: StoreResult<{ alreadyRead: boolean }>) {}
 }
 
 /**

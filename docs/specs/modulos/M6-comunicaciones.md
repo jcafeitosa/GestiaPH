@@ -216,6 +216,7 @@ Evidência anterior, mantida: `apps/api/src/app.ts` não tinha rota de comunica�
 - T-9 (API): POST `/v1/communications/announcements` sem `Idempotency-Key` retorna 400; repetição com corpo distinto retorna 409.
 - T-10 (matriz): residente chamando POST de publicação retorna 403.
 - T-11 (NFR, durabilidade): valores de retenção do broker não são fixados por teste até G-NATS-DURABILIDADE.
+- T-12 (RN-1, RN-3, §9 leitura): cinco marcas concorrentes de dois leitores na mesma stream do aviso respondem 204 e gravam exatamente um `communications.notice.read.v1` por leitor (`apps/api/src/modules/communications/announcements-http.test.ts`, com base de dados).
 
 ## 11. Debate e decisões
 
