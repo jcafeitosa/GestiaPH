@@ -217,4 +217,4 @@ Pendências abertas, sem dono atribuído nesta decisão:
 - Rótulo MVP em docs fora de `docs/archive`: dono de cada documento.
 - INT-M25 e INT-M26: dono Integrações ou Arquiteto.
 - M46, agenda: confirmar D-6 com o dono do módulo.
-- Base citada para a ordem de atendimento: `M3-porteria.md` L244 estava vazia em origin/main e não sustenta a frase. A decisão do Julio é a base.
+- Base para a ordem de atendimento no pânico: decisão do Julio em 15/12 (#390). O M3 de origin/main não tem essa regra; o dono do M3 a registra, se precisar.
