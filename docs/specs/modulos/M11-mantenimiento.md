@@ -291,7 +291,7 @@ Rutas de test: `apps/api/src/modules/operations/`. Los tests marcados `TEST_DATA
 | T-7 | `POST /v1/work-orders`: OT sin `title` → 400; `asset_id` nulo aceptado | US-4 | **Fuera de este PR, pendente**: la ruta `POST /v1/work-orders` y la tabla `work_order` no existen (D-1, D-2). No hay archivo de test. |
 | T-8 | Lectura y escritura de tareas de otro `coproperty_id` → vacío o 404, sin fuga de estado | RN-5, G-TENANT | `work-task-lifecycle.test.ts:228`, `:234` (con base de datos); `work-task-persistence.test.ts:662`, `:691` (con base de datos); test de fuga general `debate-cto.md` `:205` |
 | T-9 | Roles `porteria`, `accountant` y residente no pueden PATCH (403) | RN-2, RN-3 | `work-task-lifecycle.test.ts:87` (sin base de datos, porteria); `:208`, `:215` (con base de datos) |
-| T-10 | PQRS enrutada a M11 por quien tiene escopo de tarea crea exactamente una tarea (`source_type = pqrs`, prioridad `routine`); sin la opción autoWorkTask no crea tarea; enrutada a otro módulo no crea tarea; lectura desde otro conjunto no ve la tarea. Pendiente: fallo forzado y rollback, y test de handler para el gate de rol | RN-12, RN-10, G-TENANT | `pqrs-auto-task.test.ts` (con base de datos) |
+| T-10 | PQRS enrutada a M11 por quien tiene escopo de tarea crea exactamente una tarea (`source_type = pqrs`, prioridad `routine`); sin la opción autoWorkTask no crea tarea; enrutada a otro módulo no crea tarea; lectura y escritura desde otro conjunto no crean ni ven la tarea; el gate de rol en POST /v1/pqrs (admin_ph sí, residente no) por HTTP. Pendiente: fallo forzado y rollback (issue aparte) | RN-12, RN-10, G-TENANT | `pqrs-auto-task.test.ts` y `pqrs-auto-task-handler.test.ts` (con base de datos) |
 
 ---
 
