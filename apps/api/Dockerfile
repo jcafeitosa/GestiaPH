@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:__BUN_DIGEST__
 RUN apk upgrade --no-cache && \
     apk add --no-cache --upgrade \
     busybox=1.37.0-r32 \

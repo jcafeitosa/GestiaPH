@@ -1,20 +1,23 @@
-# Mirrors third-party images used by CI from Docker Hub into GHCR, pinned by digest.
+# Builds the third-party images CI needs that have no usable source outside Docker Hub, and pushes them to GHCR.
 #
-# Why: anonymous pulls from Docker Hub are rate limited on shared GitHub-hosted
-# runner IPs, which made CI jobs fail. GHCR is served with the repository's own
-# GITHUB_TOKEN. `imagetools create` copies the manifest unchanged, so the digest
-# in the mirror equals the upstream digest and existing pins stay valid.
+# Why: Docker Hub answers 429 to anonymous token requests from the shared GitHub-hosted runner IPs, so these
+# images cannot be pulled from Docker Hub in CI. Every build verifies a SHA-256 taken from the upstream release
+# before it runs, and every consumer pins the pushed image by digest.
 #
-# Triggers: manual (workflow_dispatch) and weekly. Nothing else pushes here.
+# Images that have an official mirror on public.ecr.aws (postgres, eclipse-mosquitto, nats, ubuntu, alpine,
+# nginx-unprivileged) are pinned there directly and are not built here.
+#
+# Triggers: manual, weekly, and on changes to this workflow or infra/images/**. Digests are written to the job summary.
 name: image-mirror
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
   push:
     paths:
       - .github/workflows/image-mirror.yml
-  schedule:
-    - cron: "17 4 * * 1"
+      - infra/images/**
 
 permissions:
   contents: read
@@ -25,33 +28,69 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mirror:
+  bun-base:
+    name: Build bun 1.4.5 base
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Log in to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Copy pinned images to GHCR by digest
+      - name: Fetch and verify bun 1.4.5 (musl x64)
         env:
-          # Format: <upstream repo>:<tag>@<digest> -> ghcr.io/<owner>/gestiaph-mirror/<name>:<digest-hex>
-          IMAGES: |
-            chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168 seaweedfs
-            nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 nats
-            oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b bun
-            nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 nginx-unprivileged
-            ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b ubuntu
+          BUN_ZIP_SHA256: 9b6bdba1fa0914b6adfe48e4438212e2c106d9199b77ba642a9b8a3968a49a59
         run: |
           set -euo pipefail
-          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          while read -r src name; do
-            [ -z "$src" ] && continue
-            digest="${src##*@}"
-            dst="ghcr.io/${owner}/gestiaph-mirror/${name}:${digest#sha256:}"
-            for attempt in 1 2 3; do
-              docker buildx imagetools create --tag "$dst" "docker.io/${src}" && break
-              [ "$attempt" -eq 3 ] && { echo "::error::copy failed for ${src}"; exit 1; }
-              sleep $((attempt * 20))
-            done
-            echo "mirrored ${src} -> ${dst}"
-          done <<< "$IMAGES"
+          curl -fsSL -o bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-x64-musl.zip
+          echo "${BUN_ZIP_SHA256}  bun.zip" | sha256sum -c -
+          mkdir -p infra/images/bun/ctx
+          unzip -j -o bun.zip '*/bun' -d infra/images/bun/ctx
+          chmod 0755 infra/images/bun/ctx/bun
+
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push bun base
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          docker buildx build --push --provenance=false \
+            --file infra/images/bun/Dockerfile \
+            --tag "ghcr.io/${owner}/gestiaph-mirror/bun:1.4.5-alpine" \
+            --metadata-file bun-meta.json \
+            infra/images/bun
+          digest="$(python3 -c 'import json;print(json.load(open("bun-meta.json"))["containerimage.digest"])')"
+          echo "bun base digest: ${digest}" >> "$GITHUB_STEP_SUMMARY"
+
+  seaweedfs:
+    name: Build SeaweedFS 4.58
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch and verify SeaweedFS 4.58 (linux_amd64)
+        env:
+          SEAWEEDFS_SHA256: 3cb3b788cd8fee3405599af32ac06a47f19d9087b4beed57239befe765f2b7d7
+        run: |
+          set -euo pipefail
+          curl -fsSL -o infra/images/seaweedfs/seaweedfs.tar.gz https://github.com/seaweedfs/seaweedfs/releases/download/4.58/linux_amd64.tar.gz
+          echo "${SEAWEEDFS_SHA256}  infra/images/seaweedfs/seaweedfs.tar.gz" | sha256sum -c -
+
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push SeaweedFS
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          docker buildx build --push --provenance=false \
+            --file infra/images/seaweedfs/Dockerfile \
+            --tag "ghcr.io/${owner}/gestiaph-mirror/seaweedfs:4.58" \
+            --metadata-file sw-meta.json \
+            infra/images/seaweedfs
+          digest="$(python3 -c 'import json;print(json.load(open("sw-meta.json"))["containerimage.digest"])')"
+          echo "seaweedfs digest: ${digest}" >> "$GITHUB_STEP_SUMMARY"
