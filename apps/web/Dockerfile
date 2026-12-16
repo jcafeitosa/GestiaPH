@@ -23,10 +23,11 @@ FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb
 # Alpine v3.24 index; nginx and its modules come from nginx.org's Alpine repo below, the same source
 # the base image installs them from. nginx.org's signing key is already in /etc/apk/keys in that base
 # (upstream alpine-slim installs it there), so -X needs no key import.
-# TEMPORARY: these exact pins (=x-rN) must go once a base digest ships the fixed packages; they break
-# when Alpine replaces a revision.
+# Alpine library packages are unpinned: --upgrade takes the current revision in the v3.24 index. Exact
+# =x-rN pins broke the build when Alpine replaced a revision (CI run 49870698024, "breaks: world[ssl_client=1.37.0-r32]").
+# nginx and its modules stay pinned to nginx.org's build.
 USER root
-RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 brotli-libs=1.2.1-r0 curl=8.23.0-r0 libcurl=8.23.0-r0 libexpat=2.11.0-r0 libxml2=2.13.9-r5 libxslt=1.1.43-r4 musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0
+RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib
 RUN apk add --no-cache --upgrade -X https://nginx.org/packages/alpine/v3.24/main nginx=1.30.9-r1 nginx-module-xslt=1.30.9-r1 nginx-module-geoip=1.30.9-r1 nginx-module-image-filter=1.30.9-r1 nginx-module-njs=1.30.9.1.0.2-r1
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
