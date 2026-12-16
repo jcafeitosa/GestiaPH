@@ -25,7 +25,7 @@ describe("event composition root", () => {
         passes += 1; concurrent += 1; maxConcurrent = Math.max(maxConcurrent, concurrent);
         await new Promise((r) => setTimeout(r, 5));
         concurrent -= 1;
-        return { published: 1, failed: [], heldBack: 0, tenants: 1 };
+        return { published: 1, failed: [], heldBack: 0, unhandledTypes: [], tenants: 1 };
       },
     });
     timers.shift()?.(); // first tick
