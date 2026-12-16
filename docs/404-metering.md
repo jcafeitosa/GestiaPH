@@ -1,7 +1,7 @@
 # Metering — Issue #404 (RF-132)
 
 ## Contexto
-Issue #404 solicita metering para `saas_plan`, `saas_subscription` e `contadores`. O modelo deve incluir: definição das 3 entidades, contadores de uso, pontos de incremento, RLS (Row Level Security), eventos emitidos e slot de migração (próximo livre 0155, já pedido no #342).
+Issue #404 solicita metering para `saas_plan`, `saas_subscription` e `contadores`. O modelo deve incluir: definição das 3 entidades, contadores de uso, pontos de incremento, RLS (Row Level Security), eventos emitidos e slot de migração (próximo livre 0156, já pedido no #342).
 
 ## Modelo de Dados Proposto
 
@@ -13,9 +13,9 @@ Issue #404 solicita metering para `saas_plan`, `saas_subscription` e `contadores
 | `saas_subscription` | `id`, `plan_id`, `coproperty_id`, `status`, `data_inicio`, `data_fim` | Por `(coproperty_id, plan_id)` | `saas.subscription.activated.v1`, `saas.subscription.deactivated.v1` |
 | `counter` | `id`, `nome`, `tipo`, `valor_atual`, `ultimo_incremento`, `coproperty_id` | Por `coproperty_id` | `counter.incrementado.v1` |
 
-### Migração (slot 0155)
+### Migração (slot 0156)
 
-Migration 0155 já solicitada no #342 — cria tabelas `saas_plan`, `saas_subscription`, `counter` com RLS policies e campos de versionamento.
+Migration 0156 já solicitada no #342 — cria tabelas `saas_plan`, `saas_subscription`, `counter` com RLS policies e campos de versionamento.
 
 ## Eventos de Incremento
 
@@ -46,7 +46,7 @@ CREATE POLICY "counter_coproperty_select" ON "counter" FOR SELECT TO gestiaph_ap
 3. `git commit -m "Metering #404: modelo de dados para saas_plan, saas_subscription, counters"`; `git push -u origin docs/404-metering`
 4. `gh pr create --title "Metering #404" --body "Refs #404
 
-Adiciona modelo de dados para metering de saas_plan, saas_subscription e contadores. Includes: definição de 3 entidades, contadores de uso, pontos de incremento, RLS policies, eventos emitidos, slot de migração 0155. Ver docs/404-metering.md"` → captura URL + SHA
+Adiciona modelo de dados para metering de saas_plan, saas_subscription e contadores. Includes: definição de 3 entidades, contadores de uso, pontos de incremento, RLS policies, eventos emitidos, slot de migração 0156. Ver docs/404-metering.md"` → captura URL + SHA
 5. `taskctl comment add 165b8480-4876-4479-a892-452c06ec9b64 --body "PR <url> head <sha> docs:check -> verde"`; mover card para `in_review`
 
 ## Evidência (paths:linha)
@@ -54,5 +54,5 @@ Adiciona modelo de dados para metering de saas_plan, saas_subscription e contado
 - `docs/programa/backlog-revisoes-2026-12-10.md:RF-132` — metering inexistente no backlog
 - `docs/specs/propostas/M68-catalogo-sensores-fijos.md:314` — counter de ocupação por feixe (agregado, nunca identificação)
 - `docs/specs/propostas/M68-catalogo-sensores-fijos.md:348` — schema_version, seq (contador monotônico por dispositivo), ts (UTC), metric, value, unit, quality
-- Slot migração 0155 — já pedido no #342, confirmado com Banco
+- Slot migração 0156 — já pedido no #342, confirmado com Banco
 - Comentário taskctl em GES-50 — análise inicial
