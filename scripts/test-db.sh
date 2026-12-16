@@ -13,10 +13,11 @@ fi
 [ -f "$ENV_FILE" ] || { echo "Compose env file not found (.env)" >&2; exit 1; }
 
 envval() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2- || true; }
-OWNER_PW="${POSTGRES_OWNER_PASSWORD:-$(envval POSTGRES_OWNER_PASSWORD)}"
+# The disposable cluster gets random superuser and owner passwords: never the real ones from .env, because this
+# db container now has egress (see the override below).
+OWNER_PW="$(openssl rand -hex 24)"
 SUPER="${POSTGRES_USER:-$(envval POSTGRES_USER)}"; SUPER="${SUPER:-gestiaph}"
 DEVDB="${POSTGRES_DB:-$(envval POSTGRES_DB)}"; DEVDB="${DEVDB:-gestiaph}"
-[ -n "$OWNER_PW" ] || { echo "POSTGRES_OWNER_PASSWORD is not set (.env or environment)" >&2; exit 1; }
 
 free_port() {
   bun -e 'import { createServer } from "node:net"; const server = createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });'
@@ -25,6 +26,9 @@ free_port() {
 PROJECT_DIR="$PWD"
 export COMPOSE_PROJECT_NAME="gestiaph-test-$$"
 export POSTGRES_PORT="${TEST_POSTGRES_PORT:-$(free_port)}"
+SUPER_PW="$(openssl rand -hex 24)"
+export POSTGRES_PASSWORD="$SUPER_PW"
+export POSTGRES_OWNER_PASSWORD="$OWNER_PW"
 RELAY_PW="$(openssl rand -hex 24)"
 export POSTGRES_RELAY_PASSWORD="$RELAY_PW"
 AUTH_PW="$(openssl rand -hex 24)"

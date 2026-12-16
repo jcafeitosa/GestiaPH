@@ -39,7 +39,9 @@ bun run test:api:db src/tenant src/modules/spatial
 `scripts/test-db.sh` (paso 2/3) levanta un proyecto compose desechable
 (`gestiaph-test-<pid>`) con el mismo `db` del compose y publica el puerto solo en
 `127.0.0.1`; no toca la base `gestiaph` de desarrollo ni crea un Postgres paralelo
-en el host. Requiere `.env` con `POSTGRES_OWNER_PASSWORD` (ver `.env.example`).
+en el host. Requiere `.env` solo para que compose interpole sus variables; las
+contraseñas de superusuario y owner del cluster desechable son aleatorias y nunca se
+leen de `.env` (ver `.env.example`).
 
 **Red del `db` de prueba.** En `compose.yaml` el servicio `db` vive solo en la red
 `backend`, que es `internal: true` (#365, separación de redes; #976, merge). Una red
