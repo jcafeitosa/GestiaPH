@@ -219,6 +219,7 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
  * (coproperty.switch) in the target coproperty's tenant transaction. A non-member gets 403 and no row.
  * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request, except on this
  * switch route, which takes the target from the body and needs only the session (#1043).
+ * Spec: docs/specs/modulos/M2-acceso-roles.md, US-3 (switch the active coproperty), RN-3 (403 without membership), T-6 (membership and coproperty.switch audit row).
  */
 async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
   // The target coproperty comes from the body, so this route must not require X-Coproperty-Id: at selection

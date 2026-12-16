@@ -107,7 +107,7 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **US-5** Como operador de plataforma, quiero acceder a la vista global con sesión de soporte auditada (planeado, G-PLATFORM-ADMIN).
 
 **RN-1** Toda ruta de dominio exige sesión válida; sin sesión responde 401 `unauthenticated` (`apps/api/src/tenant/errors.ts:13-17`; `guard.ts:35`).
-**RN-2** Toda ruta de dominio exige header de copropiedad; ausente responde 400 `missing_coproperty_id` (`errors.ts:2-7`; `guard.ts:38-40`). Inválido: `invalid_coproperty_id` 400 (`errors.ts:8-12`).
+**RN-2** Toda ruta de dominio exige header de copropiedad; ausente responde 400 `missing_coproperty_id` (`errors.ts:2-7`; `guard.ts:38-40`). Inválido: `invalid_coproperty_id` 400 (`errors.ts:8-12`). Exceção: `POST /v1/session/active-coproperty` recebe o alvo no body e exige só a sessão; a barreira é a membership do alvo (RN-3, #1043).
 **RN-3** Sin membership en la copropiedad solicitada responde 403 `forbidden_coproperty` (`errors.ts:18-23`; `guard.ts:43-52`). No revela si la copropiedad existe.
 **RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:20-46`; ADR-001 "Tenant context").
 **RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
@@ -292,6 +292,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - [ ] Cross-tenant (US-2/RN-4/RN-5/T-1): contexto A não lê linhas de B, insert em B falha; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas (GUCs `app.user_id`/`app.coproperty_id`/`app.management_company_id`).
 - [ ] Cross-role 403 (RN-6/T-4): cada handler de domínio tem teste de papel sem permissão → 403 `forbidden_role`; membership sem o papel não concede acesso.
 - [ ] US-1/RN-1/RN-2: sem sessão → 401 `unauthenticated`; sem header de copropiedad → 400 `missing_coproperty_id`; header inválido → 400 `invalid_coproperty_id`.
+- [ ] US-3/RN-3/T-6 (#1043): `POST /v1/session/active-coproperty` sem sessão → 401; sem header e com membership do alvo no body → 200 e `coproperty.switch`; sem membership → 403 `forbidden_coproperty`.
 - [ ] RN-3/T-2: header de copropiedad sem membership → 403 `forbidden_coproperty` sem revelar se a copropiedad existe.
 - [ ] US-3/T-6: trocar copropiedad ativa exige membership e grava `coproperty.switch` em `access_audit_log` append-only.
 - [ ] US-4/T-7: convite expirado/usado/de outro e-mail/sem e-mail verificado não cria membership; criação só por `admin_ph`; token guardado só como hash SHA-256 (RN-7/T-3: login sem e-mail verificado é recusado).
