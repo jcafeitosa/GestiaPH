@@ -30,6 +30,7 @@ que quedó obsoleta cuando Wompi, LiveKit, push y RADIUS ganaron código.
 | RADIUS / Wi-Fi NAS | ✅ Real | [radius-wifi.md](radius-wifi.md) | `apps/api/src/modules/wifi/`, contrato `wifi-nas.ts` |
 | Better Auth | ✅ Real | — (ver [docs/api](../api/README.md)) | catch-all `/api/auth/*` en OpenAPI |
 | Email (SMTP) | ⚠️ Parcial: solo auth | [email.md](email.md) | `apps/api/src/auth/email-sender.ts` |
+| SMS (proveedor) | ❌ Solo documento: decisión propuesta (Twilio), sin código | [email-sms-proveedor.md](email-sms-proveedor.md) | 0 código; gate G-COMMS-EMAIL-SMS abierto |
 | DIAN (fiscal) | ⚠️ Parcial: provider manual, sin API | [dian.md](dian.md) | `apps/api/src/modules/fiscal/providers/` |
 | OpenBot / MCP | ⚠️ Parcial: servidor MCP sí, OAuth del plugin no | [openbot-mcp.md](openbot-mcp.md) | `apps/api/src/integrations/`, `packages/openbot-plugin` |
 | MQTT / IoT | ❌ No conectado | — | broker en compose; health reporta `mqtt: "not_configured"`, sin cliente MQTT en la API |
