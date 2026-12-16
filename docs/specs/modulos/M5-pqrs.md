@@ -107,6 +107,7 @@ Regras:
 - RN-8: nenhuma resposta de fundo é gerada por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 - RN-9: a UI não promete prazo legal. Texto fixo: "GestiaPH registra y traza PQRS. Los plazos de respuesta los define la administración de la copropiedad conforme a la normativa y al reglamento interno." (fonte: matriz, seção "Texto UI fijo"). Uso de "Ley 675" ou "PQRS" sem certificação: [PENDENTE-ASESOR].
 - RN-10: radicado `#n` é único por copropiedad e não é reutilizado após fechamento.
+- RN-11: as flags `requires_board_notification` e `public_transparency_m32` do caso são copiadas do tipo na criação (snapshot, como RN-7 com `response_days_business`). Mudar a regra do tipo não altera casos já radicados (D-13).
 
 ## 5. Modelo de dados
 
@@ -118,12 +119,12 @@ Tabelas planejadas (proposta de engenharia, D-8). Nomes ainda não existem no re
 
 | Tabela | Colunas principais | Tenant | Índice / unicidade |
 | --- | --- | --- | --- |
-| `pqrs` | `id` uuid; `coproperty_id` uuid not null; `country_code` char(2) not null (ISO 3166-1 alpha-2, define pacote de país; ver [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)); `radicado_number` int not null; `requester_membership_id` uuid not null (PII indireta); `type_code` text not null (check contra `pqrs_type_rules`); `subject` text not null, min 3 (PII: sim, texto livre); `routed_to` text not null (`M5`, `M11`, `M21`, `M25`, `M33`); `source_pqrs_id` uuid null (OT/incidente de origem); `status` (`open`, `in_progress`, `closed`); `response_days_business` int not null (snapshot, ≥1, do pacote do país); `due_date` date null (fuso do pacote do país); `created_at`, `closed_at` null; `idempotency_key` text null | `coproperty_id` com RLS (ADR-001) | único `(coproperty_id, radicado_number)`; único `(coproperty_id, idempotency_key)` quando não nulo; índice `(coproperty_id, status, due_date)` |
+| `pqrs` | `id` uuid; `coproperty_id` uuid not null; `country_code` char(2) not null (ISO 3166-1 alpha-2, define pacote de país; ver [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)); `radicado_number` int not null; `requester_membership_id` uuid not null (PII indireta); `type_code` text not null (check contra `pqrs_type_rules`); `subject` text not null, min 3 (PII: sim, texto livre); `routed_to` text not null (`M5`, `M11`, `M21`, `M25`, `M33`); `source_pqrs_id` uuid null (OT/incidente de origem); `status` (`open`, `in_progress`, `closed`); `response_days_business` int not null (snapshot, ≥1, do pacote do país); `requires_board_notification` bool not null default false (snapshot do tipo, RN-11); `public_transparency_m32` bool not null default false (snapshot do tipo, RN-11); `due_date` date null (fuso do pacote do país); `created_at`, `closed_at` null; `idempotency_key` text null | `coproperty_id` com RLS (ADR-001) | único `(coproperty_id, radicado_number)`; único `(coproperty_id, idempotency_key)` quando não nulo; índice `(coproperty_id, status, due_date)` |
 | `pqrs_type_rules` (planejado, M5-2) | `coproperty_id`, `country_code`, `type_code` (PQRS-PET … PQRS-DAT), `response_days_business` int ≥1, `requires_board_notification` bool not null default false, `public_transparency_m32` bool not null default false (D-13, produto aceita em 16/12; quais tipos ligam cada flag: asesor), `legal_basis_hint` text (editável só por legal tenant), `version`, `approved_by`, `approved_at` | `coproperty_id` | único `(coproperty_id, country_code, type_code, version)` |
 | `pqrs_event` (planejado, M5-3) | `id`, `coproperty_id`, `country_code`, `pqrs_id`, `from_status`, `to_status`, `actor_user_id`, `note` text (PII: sim), `created_at`; append-only | `coproperty_id` | índice `(pqrs_id, created_at)`; sem UPDATE/DELETE por grant |
 | `domain_event` (outbox, ADR-020) | conforme ADR-020; consumido por M11 e comunicações | `coproperty_id` | ver seção 7 |
 
-Campos ainda não existentes: `response_days_business`, `legal_basis_hint`, `requires_board_notification` e `public_transparency_m32` aparecem na matriz de produto, mas não existem em `PqrsRecord` nem em `packages/contracts/src/operations.ts:16-28`. Os dois últimos foram decididos em D-13 (16/12) e entram em `pqrs_type_rules`; a regra de cópia por caso na criação (snapshot ou leitura viva da regra do tipo) não foi definida: pendente de decisão do Carlos (ver §12).
+Campos ainda não existentes: `response_days_business`, `legal_basis_hint`, `requires_board_notification` e `public_transparency_m32` aparecem na matriz de produto, mas não existem em `PqrsRecord` nem em `packages/contracts/src/operations.ts:16-28`. Os dois últimos foram decididos em D-13 (16/12): entram em `pqrs_type_rules` e, como snapshot, na tabela `pqrs` (RN-11, T-11).
 
 PII: `subject`, `note` e vínculo ao requerente. Telefone e e-mail não entram na tabela (eventos e payload, seção 7).
 
@@ -216,6 +217,7 @@ Mapeamento a RN/US. Cada teste deve falhar com um defeito plausível de consumid
 - T-8 (RN-8): resposta gerada por IA não é enviada sem aprovação humana registrada (G-IA).
 - T-9 (D-9): `POST` repetido com mesma `Idempotency-Key` não cria segundo radicado; corpo diferente retorna 409.
 - T-10 (RN-10): `radicado_number` é único por copropiedad sob concorrência (dois `POST` simultâneos geram números distintos).
+- T-11 (RN-11, D-13): mudar a flag do tipo em `pqrs_type_rules` depois de radicar não muda a flag do caso já criado.
 
 ## 11. Debate e decisões
 
@@ -255,7 +257,7 @@ Decisões:
 | D-10 | Tipo desconhecido: 422 `unknown_type_code`; a UI oferece "Otro" (PQRS-PET explícito). Sem fallback silencioso. | `routing.ts:17-20`; R-7 CPO | `aceita (Carlos 16/12, decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md)` |
 | D-11 | Padronizar contrato em snake_case (`copropertyId` → `coproperty_id`). | `packages/contracts/src/operations.ts:16-28` | `aceita` (engenharia), na migração do contrato |
 | D-12 | Resposta de fundo sempre humana; agente só recebe, classifica e roteia. | [ADR-019 `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); matriz "Operación por agente" | `aceita` (delegada pelo dono ao coordenador, 2026-12-10; confirmada 16/12): alinhado ao HUMAN_ONLY do ADR-019 para respostas formais |
-| D-13 | Produto: campos `requires_board_notification` e `public_transparency_m32` (boolean not null, default false) no modelo (§5) e no contrato, sem texto jurídico. Quais tipos ligam cada flag: asesor. | matriz PQRS (`matriz-pqrs-tipos-plazos.md`); campos ausentes em `PqrsRecord` (seção 5) | `aceita` (produto, Carlos 16/12); parte jurídica `[PENDENTE-ASESOR]` |
+| D-13 | Produto: campos `requires_board_notification` e `public_transparency_m32` (boolean not null, default false) no modelo (§5) e no contrato, sem texto jurídico. Quais tipos ligam cada flag: asesor. Cópia por caso: snapshot na criação (RN-11, T-11; Carlos 16/12). | matriz PQRS (`matriz-pqrs-tipos-plazos.md`); campos ausentes em `PqrsRecord` (seção 5) | `aceita` (produto, Carlos 16/12); parte jurídica `[PENDENTE-ASESOR]` |
 | D-14 | Produto: exportação self-service em ZIP (JSON de casos e eventos, CSV da lista, anexos originais), por copropiedad, iniciada pelo admin_ph. Pré-condição de GA. Prazo de disponibilidade após o término do contrato: asesor + operação (Q-6). | [cluster-operacao-soporte.md:283](../../archive/2026-12/programa/gates/cluster-operacao-soporte.md) (OPS-02); [debate-ccs.md:105](../../archive/2026-12/programa/debates/debate-ccs.md) | `aceita` (formato, Carlos 16/12); prazo e parte jurídica `[PENDENTE-ASESOR]` (Q-6); prazos de consulta e reclamo em [resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m5-d-14-prazo-de-resposta-ao-titular-e-exportação) `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
 | D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
@@ -285,7 +287,6 @@ Pendências abertas após 16/12/2026 (são as únicas que mantêm a spec `bloque
 - **Operação + asesor:** Q-6 (prazo de portabilidade pós-contrato).
 - **CTO:** co-dono de Q-3 (G-COMMS-RETENCION), junto com o asesor.
 - **Julio:** Q-7 (app de residente nativa ou PWA para M5).
-- **Carlos (pergunta nova, 16/12):** regra de cópia por caso das flags de D-13 (`requires_board_notification`, `public_transparency_m32`). Proposta do Crítico: snapshot na criação, como T-7 (`response_days_business`). Até a decisão, a flag do caso não tem regra e não entra em código.
 
 ## 13. Riscos e dependências
 
@@ -309,6 +310,7 @@ Pendências abertas após 16/12/2026 (são as únicas que mantêm a spec `bloque
 - [ ] RN-4/T-3: assunto de manutenção (ascensor/filtración/fuga…) gera vínculo a M11 sem perder o radicado M5 nem sobrescrever denúncia M25.
 - [ ] US-3/RN-6/T-6: atribuir/mudar estado grava `pqrs_event` + evento na mesma transação; transição inválida (`closed → open` sem motivo) → 409; reroteamento preserva histórico.
 - [ ] US-6/RN-7/T-7: `response_days_business` vem da matriz do tenant com snapshot na criação (alterar a regra não muda casos radicados), nunca hardcoded; RN-9: UI não promete prazo legal e usa o texto fixo aprovado.
+- [ ] RN-11/T-11 (D-13): as flags de notificação e transparência são snapshot na criação; mudar o tipo depois não altera o caso radicado.
 - [ ] RN-8/T-8 + T-9: nenhuma resposta de fundo gerada por IA sai sem aprovação humana registrada; `POST` repetido com mesma `Idempotency-Key` não cria segundo radicado (corpo diferente → 409).
 - [ ] D21: PQRS/SAC é o canal único residente↔condomínio e condomínio↔administradora — contato iniciado pelo condomínio gera registro no SAC e diálogo de voz fica transcrito com áudio vinculado; D6: WhatsApp, se houver, só Baileys não oficial via M74, nunca API oficial.
 - [ ] Seed demo es-CO: radicados de «petición», «queja por ruido», «reclamo de cartera» e denúncia de convivencia em conjunto bogotano fictício, com prazos da matriz, um caso roteado a M11 e outro a M25; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
