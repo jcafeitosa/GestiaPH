@@ -38396,6 +38396,304 @@
         "x-roles": []
       }
     },
+    "/v1/me/preferences": {
+      "get": {
+        "operationId": "getV1MePreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "atajoEnvio": {
+                      "default": "enter",
+                      "enum": [
+                        "enter",
+                        "ctrl-enter"
+                      ],
+                      "type": "string"
+                    },
+                    "idioma": {
+                      "default": "es-CO",
+                      "enum": [
+                        "es-CO"
+                      ],
+                      "type": "string"
+                    },
+                    "notificaciones": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "sonido": {
+                      "default": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "idioma",
+                    "atajoEnvio",
+                    "sonido",
+                    "notificaciones"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Read the personal preferences of the signed-in account (defaults when none saved)",
+        "tags": [
+          "tenant"
+        ],
+        "x-access": "session",
+        "x-roles": []
+      },
+      "put": {
+        "operationId": "putV1MePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "atajoEnvio": {
+                    "default": "enter",
+                    "enum": [
+                      "enter",
+                      "ctrl-enter"
+                    ],
+                    "type": "string"
+                  },
+                  "idioma": {
+                    "default": "es-CO",
+                    "enum": [
+                      "es-CO"
+                    ],
+                    "type": "string"
+                  },
+                  "notificaciones": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "sonido": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "atajoEnvio": {
+                      "default": "enter",
+                      "enum": [
+                        "enter",
+                        "ctrl-enter"
+                      ],
+                      "type": "string"
+                    },
+                    "idioma": {
+                      "default": "es-CO",
+                      "enum": [
+                        "es-CO"
+                      ],
+                      "type": "string"
+                    },
+                    "notificaciones": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "sonido": {
+                      "default": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "idioma",
+                    "atajoEnvio",
+                    "sonido",
+                    "notificaciones"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Replace the personal preferences of the signed-in account",
+        "tags": [
+          "tenant"
+        ],
+        "x-access": "session",
+        "x-roles": []
+      }
+    },
     "/v1/memberships/invitations": {
       "post": {
         "operationId": "postV1MembershipsInvitations",
