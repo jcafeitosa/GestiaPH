@@ -111,14 +111,17 @@ export async function handleMcpJsonRpc(
     const ctxOrErr = await requireTenantContext(request);
     if (ctxOrErr instanceof Response) {
       if (ctxOrErr.status === 401) return mcpUnauthorizedResponse(apiOrigin);
-      const errBody = await ctxOrErr.clone().json().catch(() => ({}));
+      const errBody: unknown = await ctxOrErr.clone().json().catch(() => ({}));
+      const record: { error?: unknown; code?: unknown } =
+        typeof errBody === "object" && errBody !== null
+          ? (errBody as { error?: unknown; code?: unknown })
+          : {};
       const message =
-        typeof errBody === "object" &&
-        errBody !== null &&
-        "code" in errBody &&
-        typeof errBody.code === "string"
-          ? errBody.code
-          : "tenant_context_required";
+        typeof record.error === "string"
+          ? record.error
+          : typeof record.code === "string"
+            ? record.code
+            : "tenant_context_required";
       return jsonRpcError(
         id,
         -32002,

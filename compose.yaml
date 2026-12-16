@@ -113,7 +113,7 @@ services:
       - "127.0.0.1:1813:1813/udp"
     # Checagem de configuração: radiusd -C sai 0 quando a configuração carrega. Não toca a rede.
     healthcheck:
-      test: ["CMD", "radiusd", "-C"]
+      test: ["CMD", "/opt/sbin/radiusd", "-C"]
       interval: 15s
       timeout: 5s
       retries: 5

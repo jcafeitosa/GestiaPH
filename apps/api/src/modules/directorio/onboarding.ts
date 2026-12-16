@@ -68,7 +68,7 @@ export type ParsedUnitRow = CreateUnitInput & {
 };
 
 export type ParseResult =
-  | { ok: true; rows: ParsedUnitRow[] }
+  | { ok: true; rows: ParsedUnitRow[]; errors: RowError[] }
   | { ok: false; kind: "format"; message: string }
   | { ok: false; kind: "rows"; errors: RowError[] };
 
@@ -256,17 +256,20 @@ export function parseUnitImport(text: string): ParseResult {
     }
   });
 
-  if (errors.length > 0) return { ok: false, kind: "rows", errors };
-  // A file either carries coefficients for every unit or for none: a partial file cannot build one version.
+  // A file either carries coefficients for every unit or for none: rows missing it are
+  // reported and excluded (#355); the remaining rows import in batches.
   const withCoefficient = rows.filter((r) => r.coefficient !== null).length;
-  if (withCoefficient > 0 && withCoefficient !== rows.length) {
-    return {
-      ok: false,
-      kind: "rows",
-      errors: rows
-        .filter((r) => r.coefficient === null)
-        .map((r) => fieldError(r.row, "coefficient", "Falta el coeficiente: si una fila lo trae, todas deben traerlo")),
-    };
-  }
-  return { ok: true, rows };
+  const keptRows = rows.filter((r) => {
+    if (withCoefficient > 0 && r.coefficient === null) {
+      errors.push(
+        fieldError(r.row, "coefficient", "Falta el coeficiente: si una fila lo trae, todas deben traerlo"),
+      );
+      return false;
+    }
+    return true;
+  });
+  // Nothing valid left: keep the rows error response. Otherwise valid rows import and the
+  // rejected lines ride along for the import summary.
+  if (errors.length > 0 && keptRows.length === 0) return { ok: false, kind: "rows", errors };
+  return { ok: true, rows: keptRows, errors };
 }
