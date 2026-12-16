@@ -22,17 +22,26 @@ import {
 import type { RequestId } from "../src/backend/protocol";
 
 const OUT = resolve(import.meta.dirname, "../.gestiaph-build/gmail-send-draft-e2e");
+
+// E2E tokens come from the environment, never from source. The mock Gmail server only compares them
+// for equality, so any non-empty value works; a missing one fails fast without echoing a value.
+const e2eToken = (name: string): string => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} must be set for the Gmail send draft E2E test`);
+  return value;
+};
+
 const AGENT = "agent-1";
 const THREAD = "thread-1";
-const FIRST: GmailAccountToken = { name: "gmail", token: "ya29.e2e-first-account-3b1f" };
-const SECOND: GmailAccountToken = { name: "gmail work", token: "ya29.e2e-second-account-9c4d" };
+const FIRST: GmailAccountToken = { name: "gmail", token: e2eToken("GMAIL_E2E_TOKEN_FIRST") };
+const SECOND: GmailAccountToken = { name: "gmail work", token: e2eToken("GMAIL_E2E_TOKEN_SECOND") };
 const DRAFT = "r-e2e-draft-1";
 const HTML_DRAFT = "r-e2e-draft-html";
 const REFUSED_DRAFT = "r-e2e-draft-refused";
 const AUTO_DRAFT = "r-e2e-draft-auto";
 const SAME_DRAFT = "r-e2e-draft-same";
 const HIDDEN_DRAFT = "r-e2e-draft-hidden";
-const RENEWED_TOKEN = "ya29.e2e-second-account-renewed-7e2a";
+const RENEWED_TOKEN = e2eToken("GMAIL_E2E_TOKEN_RENEWED");
 const MEMBER: PromptResponder = { sender: { id: "member-1", name: "Mia" }, privileged: false };
 const ADMIN: PromptResponder = { sender: { id: "admin-1", name: "Ada" }, privileged: true };
 
@@ -455,7 +464,7 @@ try {
       Effect.runPromise(
         sendGmailDraft(
           card.draft,
-          Effect.succeed([{ name: SECOND.name, token: "ya29.e2e-second-account-revoked-0000" }]),
+          Effect.succeed([{ name: SECOND.name, token: e2eToken("GMAIL_E2E_TOKEN_REJECTED") }]),
           api,
         ),
       ),
