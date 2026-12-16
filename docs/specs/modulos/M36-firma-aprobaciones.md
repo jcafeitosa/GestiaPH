@@ -168,13 +168,15 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 | `governance.approval.voted.v1` | M36 | M36 (fluxo), M37 (uso) | `approval_id`, `voter`, `vote`, `new_status`, `module_ref`, `subject_type`, `subject_id`; nome anterior `approval.voted` (inválido no padrão de 3 segmentos do event store) | outbox |
 | `governance.approval.completed.v1` | M36 | M32, M45, M51, M39, M53 | `approval_flow_id`, `module_ref`, `decision` (approved ou rejected; sem nomes de votantes); nome anterior `approval.completed` | outbox |
 | `governance.approval.decided.v1` | M36 | M35, M45, M51, M53 | `approval_id`, `module_ref`, `decision`, `subject_type`, `subject_id` — a decisão ancorada no objeto aprovado (RF-174 #446), emitida na mesma transação do fechamento | outbox |
-| `sign.envelope.created` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
-| `sign.envelope.completed` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
-| `sign.envelope.declined` | M36 | M36 (fluxo), M37 | `sign_envelope_id`, `reason` (sem PII) | outbox |
-| `sign.envelope.expired` | M36 | M36 (fluxo), M6 (alerta ao criador) | `sign_envelope_id`, `expires_at` | outbox |
+| `sign.envelope.created.v1` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
+| `sign.envelope.completed.v1` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
+| `sign.envelope.declined.v1` | M36 | M36 (fluxo), M37 | `sign_envelope_id`, `reason` (sem PII) | outbox |
+| `sign.envelope.expired.v1` | M36 | M36 (fluxo), M6 (alerta ao criador) | `sign_envelope_id`, `expires_at` | outbox |
 | `document.signing.completed` | M36 | M51 (RN-4) | `document_id`, `sign_envelope_id` | outbox |
 
 Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
+
+Nome de evento sempre com sufixo `.v1` (catálogo e outbox). O `audit_log` grava a ação sem versão (ex.: `approval.voted`, `sign.envelope.created`); isso não é nome de evento.
 
 Implementado (2026-12-14, sufixo `.v1` exigido pelo event store): `sign.envelope.created.v1`, `sign.envelope.sent.v1`, `sign.envelope.signed.v1`, `sign.envelope.completed.v1`, `sign.envelope.declined.v1` e `sign.envelope.expired.v1`, no stream `sign:<coproperty_id>`. Nenhum payload leva OTP, IP, user agent ou identificador de pessoa.
 

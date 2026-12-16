@@ -125,6 +125,18 @@ consumidor `platform.*` existe ainda, então o loop não drena essa outbox e,
 quando drenar, deve usar `{ unhandled: "hold" }` (o default marcaria publicado o
 que ninguém consumiu).
 
+**Delta backlog (2026-12-16, Bloco 1 fatia 2):** ligar o relay deixou de
+descartar o backlog. `parseUnhandledMode` só aceita o valor exato
+`OUTBOX_RELAY_UNHANDLED=publish` para marcar evento sem consumidor como
+publicado; sem a variável (ou com typo) o modo é `hold` — o evento fica
+`published_at NULL`, os consumidores registrados recebem normalmente e os
+tipos retidos são logados a cada passada (`unhandled_types`). Trade-off
+registrado: evento retido segura os seguintes da mesma stream até o
+consumidor existir ou o operador optar por `publish`; DLQ/backoff segue
+backlog (T-M73-2). O relay continua desligado por padrão no deploy
+(`OUTBOX_RELAY_ENABLED`), agora por decisão de operação, não por risco de
+perda silenciosa.
+
 ## 10. Testes
 
 Aceite (temático 11): todo produtor com envelope versionado e contrato no CI; consumidor idempotente com DLQ reprocessável; evento sem PII desnecessária. Testes numerados:
