@@ -22,6 +22,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 ## Módulos e specs
 
 - [Índice único de módulos M1–M75 — estado e completude (auditoria 2026-12)](modulos/README.md)
+ - [KPIs operativos #312](312-kpis-operativos.md)
 - [Desenhos transversais 2026-12 — blueprint, SAC, cobrança, pessoas, operação e mercado (D6/D19/D20/D21/D22–D25)](desenhos/README.md)
 
 - [propostas de spec M54 a M58](specs/propostas/README.md)
