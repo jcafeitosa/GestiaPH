@@ -123,7 +123,7 @@ Tabelas planejadas (proposta de engenharia, D-8). Nomes ainda não existem no re
 | `pqrs_event` (planejado, M5-3) | `id`, `coproperty_id`, `country_code`, `pqrs_id`, `from_status`, `to_status`, `actor_user_id`, `note` text (PII: sim), `created_at`; append-only | `coproperty_id` | índice `(pqrs_id, created_at)`; sem UPDATE/DELETE por grant |
 | `domain_event` (outbox, ADR-020) | conforme ADR-020; consumido por M11 e comunicações | `coproperty_id` | ver seção 7 |
 
-Campos ainda não existentes: `response_days_business`, `legal_basis_hint`, `requires_board_notification` e `public_transparency_m32` aparecem na matriz de produto, mas não existem em `PqrsRecord` nem em `packages/contracts/src/operations.ts:16-28`. Os dois últimos foram decididos em D-13 (16/12) e entram em `pqrs_type_rules`; a cópia por caso na criação não foi definida e fica como pergunta ao Carlos.
+Campos ainda não existentes: `response_days_business`, `legal_basis_hint`, `requires_board_notification` e `public_transparency_m32` aparecem na matriz de produto, mas não existem em `PqrsRecord` nem em `packages/contracts/src/operations.ts:16-28`. Os dois últimos foram decididos em D-13 (16/12) e entram em `pqrs_type_rules`; a regra de cópia por caso na criação (snapshot ou leitura viva da regra do tipo) não foi definida: pendente de decisão do Carlos (ver §12).
 
 PII: `subject`, `note` e vínculo ao requerente. Telefone e e-mail não entram na tabela (eventos e payload, seção 7).
 
@@ -275,7 +275,7 @@ Objeções do Crítico (C-n):
 | Q-4 | ¿Un residente puede ver PQRS de otros residentes de la misma copropiedad, o solo las propias? (D-4) | **Fechada 16/12:** só as próprias (D-4, `aceita`). Consejero lê para supervisão. |
 | Q-5 | ¿Cuál es la lista de feriados y horario hábil para contar días? | asesor legal CO |
 | Q-6 | ¿Cuál es el formato de exportación de PQRS y el plazo de portabilidad al terminar contrato? | operación (OPS-02) + asesor |
-| Q-7 | ¿La app de residente es nativa o PWA para M5? (catálogo `:31` vs `:37`) | CPO + CEO |
+| Q-7 | ¿La app de residente es nativa o PWA para M5? (catálogo `:31` vs `:37`) | Julio (reservada, 16/12) |
 | Q-8 | ¿Qué estado de G-LEGAL-PQRS vale: `abierto` o `en progreso`? (D-6) | **Fechada 16/12:** `abierto` até parecer do asesor (D-6, `aceita`). |
 | Q-9 | ¿Qué pasa con un `type_code` no reconocido: fallback o rechazo? (D-10). Recomendación CPO: rechazo 422 con opción "otro" ([R-7](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)). | **Fechada 16/12:** 422 `unknown_type_code` com opção "Otro" (D-10, `aceita`). |
 
@@ -283,7 +283,9 @@ Pendências abertas após 16/12/2026 (são as únicas que mantêm a spec `bloque
 
 - **Asesor legal CO:** D-5 (plazos por tipo), Q-1, Q-2, Q-3, Q-5; parte jurídica de D-13 (quais tipos ligam `requires_board_notification` e `public_transparency_m32`); parte jurídica de D-14 (prazo de disponibilidade da exportação, junto com Q-6).
 - **Operação + asesor:** Q-6 (prazo de portabilidade pós-contrato).
+- **CTO:** co-dono de Q-3 (G-COMMS-RETENCION), junto com o asesor.
 - **Julio:** Q-7 (app de residente nativa ou PWA para M5).
+- **Carlos (pergunta nova, 16/12):** regra de cópia por caso das flags de D-13 (`requires_board_notification`, `public_transparency_m32`). Proposta do Crítico: snapshot na criação, como T-7 (`response_days_business`). Até a decisão, a flag do caso não tem regra e não entra em código.
 
 ## 13. Riscos e dependências
 
