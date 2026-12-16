@@ -541,6 +541,33 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
 		expect(readEvents[0]?.actor).toBe(DEV_USER_ZETA);
 	});
 
+	test("POST /:id/read: concurrent marks race on one stream; each reader gets exactly one read event and all answer 204", async () => {
+		const made = await create({ body: announcementBody({ title: "Carrera de lectura" }) });
+		const { announcement: row } = (await made.json()) as {
+			announcement: { id: string };
+		};
+
+		// Two readers, several marks each, fired together: the stream version moves under every writer, so the
+		// loser of each race retries and sees the winner's read event instead of writing a second one.
+		const marks = [DEV_USER_ZETA, DEV_USER_ZETA, DEV_USER_ZETA, DEV_USER_ALPHA, DEV_USER_ALPHA];
+		const responses = await Promise.all(
+			marks.map((userId) => call("POST", `/v1/communications/announcements/${row.id}/read`, userId)),
+		);
+		expect(responses.map((r) => r.status)).toEqual([204, 204, 204, 204, 204]);
+
+		const reads = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+			tx
+				.select({ type: eventStore.type, actor: eventStore.actorUserId })
+				.from(eventStore)
+				.where(eq(eventStore.streamId, `announcement:${row.id}`)),
+		);
+		const readActors = reads
+			.filter((r) => r.type === NOTICE_READ_EVENT)
+			.map((r) => r.actor)
+			.sort();
+		expect(readActors).toEqual([DEV_USER_ALPHA, DEV_USER_ZETA].sort());
+	});
+
 	test("GET /:id/deliveries: admin sees the in-app read receipt; a resident gets 403; unknown id 404", async () => {
 		const made = await create({ body: announcementBody({ title: "Recibos" }) });
 		const { announcement: row } = (await made.json()) as {
