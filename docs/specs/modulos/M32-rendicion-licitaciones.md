@@ -114,7 +114,7 @@ Regras:
   - `estandar`: `minimo` + presupuesto do ano em curso + actas de asamblea (M16).
   - `ampliado`: `estandar` + metadados de licitação adjudicada + extrato enmascarado de contratos marco (sem cláusulas confidenciais). Nome de adjudicatário: D-12.
 - RN-12: Sempre proibido: nómina por pessoa, documento de identidade de morosos, saldo de terceiros, expedientes M22 ativos, comparendos M25 com PII, borradores NIIF não aprovados, comentários internos de consejo ou contador.
-- RN-13: Parte C só existe com `management_company_id` ativo ([plantillas](../../product/plantillas-rendicion-m32.md), seção Parte C).
+- RN-13: Parte C só existe com `management_company_id` ativo ([plantillas](../../product/plantillas-rendicion-m32.md), seção Parte C); criação de período sem administradora ativa responde 422 `management_company_required`.
 - RN-14: Umbrales, regras de aprovação e referências legais são dado por jurisdição (`jurisdiction_rule` com `source_ref` e `version`). O código lê a regra; não contém constante de país.
 
 Regras jurídicas (sem fonte validada; não são parecer):
@@ -131,7 +131,7 @@ Fonte: [analise-receitas-condominio](../../archive/2026-12/programa/analise-rece
 - R3 (locação de bens comuns a terceiros: locais, antenas, terraço, depósitos) é só menção hoje: M32 deve «anexar ingresos arriendo locales comunes» ([modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 40). O contrato é de M22/M16; GestiaPH não substitui o contrato ([mesma fonte](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 49).
 - RN-R1: receita de locação de terceiro entra no paquete (T-A-MEN e T-A-TRI, bloco «ingresos por locación de bienes comunes») só com `contract_id` de contrato vigente. Lançamento sem contrato vigente responde 422.
 - RN-R2: valor, reajuste e cobrança do aluguel ficam fora de M32 (ledger de M8 e M13). M32 não duplica o lançamento.
-- RN-R3: destino da receita extra (D24, 2026-12-13; fecha a parte de destino de D-10): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos; split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado); o paquete mostra esse destino por `destination_rule_key`. Limites de multas e juros seguem Q-7/Q-8 `[PENDENTE-ASESOR]`; multas/juros não são receita extra orçada.
+- RN-R3: destino da receita extra (D24, 2026-12-13; fecha a parte de destino de D-10): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos; split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado); o paquete mostra esse destino por `destination_rule_key`. Registro de `common_area_income` com `destination_rule_key` diferente de FINV sem ata de assembleia (M16) referenciada não é gravado; com a ata, é gravado (sem endpoint novo nesta spec; o lançamento segue o modelo da §4, campo `destination_rule_key`). Limites de multas e juros seguem Q-7/Q-8 `[PENDENTE-ASESOR]`; multas/juros não são receita extra orçada.
 - RN-R4: comissão de marketplace e de mídia (D-11) não aparece na prestação de contas nem no portal até D-11 aceita. Quando aparecer, tem bloco próprio com origem (condomínio ou GestiaPH) e, por D22/D23 (2026-12-13), só como fatura declarada plataforma→fornecedor (B2B): nunca retenção oculta sobre pagamento/CxP do condomínio nem sobre serviço ao residente; rebate de fornecedor, se houver, é declarado no mesmo bloco, nunca retenção oculta.
 - Contrato de locação de bem comum (forma, registro, prazos): Q-9.
 - Fora deste anexo: R2 (vagas, sem módulo), R5 (rendimentos de fundos, D-R5), R6 e R7 (multas e juros, cobertos por D-10 e Q-7), R8 (fundos).
@@ -216,7 +216,7 @@ Planejada. Nenhuma rota de M32 existe (seção 9). Prefixo: `/v1/coproperties/:c
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/v1/coproperties/:coproperty_id/accountability/periods` | `admin_ph` | `kind`, `period_start`, `period_end`, `management_company_id?` | 201 `borrador` | 400 sem `coproperty_id`; 409 período sobreposto |
+| POST | `/v1/coproperties/:coproperty_id/accountability/periods` | `admin_ph` | `kind`, `period_start`, `period_end`, `management_company_id?` | 201 `borrador` | 400 sem `coproperty_id`; 409 período sobreposto; 422 `management_company_required` (RN-13) |
 | POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/versions` | `admin_ph`, `accountant` (blocos financeiros) | `template_code` | 201 versão | 422 template fora do `country_pack`; 409 período `aprobada` |
 | POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/submit` | `admin_ph` | — | 200 `pendiente_consejo` | 422 checklist incompleto (RN-3) |
 | POST | `/v1/coproperties/:coproperty_id/accountability/periods/:id/publish` | `admin_ph` | `Idempotency-Key` | 200 `aprobada` publicada | 409 `signature_not_completed` (M36); 422 checklist incompleto |
@@ -308,8 +308,8 @@ Planejados (nenhum existe). Mapeados aos critérios de aceite originais (CA1–C
 - T-18 (RN-1): observação do consejo devolve o período a `borrador` como nova versão, com a versão anterior preservada e o hash da versão observada não reaproveitado. Defeito: observação apagando histórico ou reaproveitando versão reprovada.
 - T-19 (RN-10): `POST /procurement/processes/:id/award` sem M36 `completado` → 409 `signature_not_completed`; nenhuma adjudicação é gravada. Defeito: adjudicação sem firma (T-1 cobre só `publish` de rendición).
 - T-20 (RN-12): nenhum item da lista sempre proibida (nómina por pessoa, documento de identidade de morosos, saldo de terceiros, expedientes M22 ativos, comparendos M25 com PII, borradores NIIF não aprovados, comentários internos) aparece em `portal/*` em nenhum dos três níveis, nem com `ampliado`. Defeito: vazamento de dado proibido por nível do portal.
-- T-21 (RN-13): criação de período Parte C (`T-C-TRI`/`T-C-ANU`) sem `management_company_id` ativo → 422. Defeito: Parte C sem administradora ativa.
-- T-22 (RN-R3): lançamento de receita extra com `destination_rule_key` diferente de FINV sem ata de assembleia (M16) referenciada → 422; com ata, aceito e registrado. Defeito: destino de receita extra alterado sem decisão de assembleia.
+- T-21 (RN-13): criação de período Parte C (`T-C-TRI`/`T-C-ANU`) sem `management_company_id` ativo → 422 `management_company_required`. Defeito: Parte C sem administradora ativa.
+- T-22 (RN-R3): registro de `common_area_income` com `destination_rule_key` diferente de FINV sem ata de assembleia (M16) referenciada não é gravado; com a ata, é gravado. Defeito: destino de receita extra alterado sem decisão de assembleia.
 
 > Nota: T-18 a T-22 acrescentados pelo card GES-164 (FDE, 2026-12-16), um teste por RN sem cobertura (RN-1, RN-10, RN-12, RN-13, RN-R3).
 
