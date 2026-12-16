@@ -32,7 +32,7 @@ locale: pt-BR
 9. **Agentes de voz (LiveKit Agents)** se integran como participante de la sala con un token de agente emitido por la API para la misma organización. No cruzan organizaciones (decisión M64). Su implementación queda para una spec propia.
 10. **Telefonía SIP** para residentes sin app: diferida. Requiere proveedor SIP y decisión de costo; no entra en el primer slice.
 
-**Confirmación del propietario (2026-12-14):** DECIDIDO-DONO — despliegue self-hosted como default; razón: residencia de datos (Ley 1581 de 2012, Ley 675 de 2001: grabaciones de asambleas e intercom de seguridad bajo control del conjunto). LiveKit Cloud se mantiene solo como contingencia, no como default. El análisis de costo del ADR se mantiene: un nodo con TLS, TURN y backups, costo previsible por minuto en escala de conjuntos; precio de Cloud y costo mensual del nodo siguen pendientes (SRE/CFO). Véase [docs/decisoes/456-livekit-self-hosted-vs-cloud.md](../decisoes/456-livekit-self-hosted-vs-cloud.md).
+**Confirmación del propietario (2026-12-14):** DECIDIDO-DONO — despliegue self-hosted como default; razón: residencia de datos (Ley 1581 de 2012, Ley 675 de 2001: grabaciones de asambleas e intercom de seguridad bajo control del conjunto). LiveKit Cloud se mantiene solo como contingencia, no como default. El análisis de costo del ADR se mantiene: un nodo con TLS, TURN y backups, costo previsible por minuto en escala de conjuntos; precio de Cloud y costo mensual del nodo siguen pendientes (SRE/CFO). Véase [docs/decisoes/456-livekit-self-hosted-vs-cloud.md](../../decisoes/456-livekit-self-hosted-vs-cloud.md).
 
 ## Alternativas consideradas
 

@@ -70,6 +70,7 @@ import {
   reservationBlackoutRemoveResponseSchema,
   reservationBlackoutsListSchema,
   reservationRemindersResponseSchema,
+  reservationsListQuerySchema,
   reservationsListSchema,
 } from "@gestiaph/contracts/reservations";
 import {
@@ -1543,6 +1544,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "List common-area reservations",
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
+    query: reservationsListQuerySchema,
     response: reservationsListSchema,
   },
   "GET /v1/reservations/mine": {
@@ -1550,6 +1552,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "List the reservations of the units the resident holds",
     roles: [...RESIDENT_ROLES],
+    query: reservationsListQuerySchema,
     response: reservationsListSchema,
   },
   "POST /v1/porteria/visits": {

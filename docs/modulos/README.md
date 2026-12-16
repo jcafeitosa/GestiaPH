@@ -1,4 +1,4 @@
-# GestiaPH — Índice único de módulos M1–M75 (74 canônicos)
+# GestiaPH — Índice único de módulos M1–M79
 
 > **Fonte única de estado dos módulos.** Onde cada módulo mora (spec × API × contrato ×
 > web) é o [registro de fronteiras](../specs/modulos/README.md); estado/completude é
@@ -14,18 +14,21 @@ Auditoria completa (snapshot imutável): [relatório-mestre + 5 grupos](auditori
 ## Números crus
 
 ```
-Módulos  ██████░░░░░░░░░░░░░░ 27% completude média · 0/74 completos
+Módulos  ██████░░░░░░░░░░░░░░ 26% completude média · 0/78 completos
 M1–M14   ████████░░░░░░░░░░░░ 39%   (SD)
 M15–M30  ███░░░░░░░░░░░░░░░░░ 16%   (INT)
-M31–M45  █████░░░░░░░░░░░░░░░ 25%   (SEG)
+M31–M45  █████░░░░░░░░░░░░░░░ 26%   (SEG)
 M46–M58  ██░░░░░░░░░░░░░░░░░░ 12%   (DB)
-M59–M75  ████████░░░░░░░░░░░░ 40%   (ARQ)
+M59–M75  ████████░░░░░░░░░░░░ 41%   (ARQ)
 ```
 
-- **74 módulos canônicos** (M1–M75, **sem M41** — lacuna deliberada, não reusar). Lista canônica: [catálogo master](../archive/2026-12/programa/catalogo-modulos.md), contagem proposta pelo PM em 2026-12-16. Contagens, barras e régua somam só esses 74.
-  M76 SG-SST, M77 cumplimiento registral, M78 gestão ambiental e M79 ocupação/vínculos têm spec própria, mas ficam fora dos 74 até entrarem no catálogo (seção própria abaixo). M80 não é módulo: é o próximo ID livre (a cobrança integral é o M8 promovido, absorvendo M54/M58, sem ID novo).
+- **78 módulos** (M1–M79, **sem M41** — lacuna deliberada, não reusar; próximo livre **M80**).
+  Catálogo reconciliado em 2026-12-12 (verificação pedida por Julio): M76 SG-SST,
+  M77 cumplimiento registral e M78 gestão ambiental (blueprint, catálogo final 77)
+  e M79 ocupação/vínculos ganharam spec própria; M80 não é módulo — é o próximo
+  ID livre (a cobrança integral é o M8 promovido, absorvendo M54/M58, sem ID novo).
 - **0 completos.** Régua da auditoria: **39 parciais com código próprio na main ·
-  10 só domínio/fundação (sem tabela/rota própria) · 25 planejados** (spec/proposta,
+  10 só domínio/fundação (sem tabela/rota própria) · 29 planejados** (spec/proposta,
   zero código próprio).
 - **Gargalo:** M74 notificações (WhatsApp/FCM/APNs zerados) bloqueia M6, M65, M71, M75.
   Apps nativas: zero código (bloqueia M15/M66/M74-push).
@@ -144,7 +147,7 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M74 | Notificaciones | parcial | 25 | P0 | ARQ | [nova — gargalo](../specs/modulos/M74-notificaciones.md) |
 | M75 | Analytics visão 360 | parcial | 30 | P1 | ARQ | [proposta, núcleo mergeado (0103)](../specs/propostas/M75-vision-360-analytics-prediccion.md) |
 
-## Fora dos 74 canônicos: M76–M79 (specs 2026-12-12, não entram em contagens)
+## M76–M79 — módulos novos do blueprint e ocupação (specs 2026-12-12)
 
 | ID | Módulo | Estado | % | Pri | Dono | Spec |
 |---|---|---|---|---|---|---|

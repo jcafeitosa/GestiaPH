@@ -84,7 +84,7 @@ Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 | Features web | 15 | `apps/web/src/features/` |
 
 Lacunas de numeração: **M41 não existe** (número aposentado, não reutilizar);
-M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganharam spec na publicação da auditoria 2026-12 (M74 é o gargalo) e M76–M79 na verificação de specs de 2026-12-12. Catálogo vigente: M1–M75 sem M41 = 74 módulos canônicos; M76–M79 têm spec, mas ficam fora dos 74 até entrarem no catálogo; próximo ID livre M80.
+M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganharam spec na publicação da auditoria 2026-12 (M74 é o gargalo) e M76–M79 na verificação de specs de 2026-12-12. Catálogo vigente: M1–M79 sem M41 = 78 módulos; próximo ID livre M80.
 
 ### Specs vigentes
 
