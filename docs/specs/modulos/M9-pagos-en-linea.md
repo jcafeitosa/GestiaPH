@@ -14,10 +14,10 @@ Estado de preparación: `bloqueado` por asesor legal (Q-4, Q-5, Q-10, RN-9, RN-1
 Estado de evidencia: `parcial`. Existen rutas reales de configuración de merchant Wompi, firma de checkout y verificación de checksum de webhook. `payment_intents` persiste y el webhook ya liquida en el ledger M8 de forma idempotente (`apps/api/src/payments/settlement.ts`, #293). Falta crear intent por API desde cargos y credencial por copropiedad.
 
 Gates:
-- G-PAY: `en progreso` (`docs/programa/critico-consolidado.md:28`). Carlos decidiu `abierto` (D-8); a declaración fica pendiente de que el dono del Crítico cambie la línea :28. Bloquea GA de pagos E4/E6. Falta contrato/KYC piloto Wompi y titular NIT (Judge D1). Criterios de cierre (D-8, Carlos 16/12): (1) contrato Wompi firmado por el titular correcto de la copropiedad piloto; (2) tipo SAQ definido (Q-10, asesor + CSO); (3) UI y PDF dicen «comprobante, no factura electrónica» (RN-9). El gate sigue abierto hasta tener evidencia de los tres.
-- G-TENANT: `abierto` (`docs/programa/critico-consolidado.md:21`). Bloquea GA E3 (mapa `critico-consolidado.md:151`: E3 M8, M9 = GO mock / NO-GO cobro real).
-- G-FISC: `en progreso` (`docs/programa/critico-consolidado.md:31`). Recibo ≠ factura electrónica. Bloquea GA E4.
-- G-LEGAL-MKT: `en progreso` (`docs/programa/critico-consolidado.md:27`). Copy de pagos, recibo y límites de comisión.
+- G-PAY: `en progreso` (`docs/archive/2026-12/programa/critico-consolidado.md:28`). Carlos decidiu `abierto` (D-8); a declaración fica pendiente de que el dono del Crítico cambie la línea :28. Bloquea GA de pagos E4/E6. Falta contrato/KYC piloto Wompi y titular NIT (Judge D1). Criterios de cierre (D-8, Carlos 16/12): (1) contrato Wompi firmado por el titular correcto de la copropiedad piloto; (2) tipo SAQ definido (Q-10, asesor + CSO); (3) UI y PDF dicen «comprobante, no factura electrónica» (RN-9). El gate sigue abierto hasta tener evidencia de los tres.
+- G-TENANT: `cumplido` (`docs/archive/2026-12/programa/critico-consolidado.md:21`). Bloquea GA E3 (mapa `docs/archive/2026-12/programa/critico-consolidado.md:102`: E3 M8, M9 = GO mock / NO-GO cobro real).
+- G-FISC: `en progreso` (`docs/archive/2026-12/programa/critico-consolidado.md:27`). Recibo ≠ factura electrónica. Bloquea GA E4.
+- G-LEGAL-MKT: `en progreso` (`docs/archive/2026-12/programa/critico-consolidado.md:23`). Copy de pagos, recibo y límites de comisión.
 
 Fuentes:
 - [../../product/modulo-pagos-residente.md](../../product/modulo-pagos-residente.md)
@@ -59,10 +59,10 @@ Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D
 
 | Gate / ADR | Estado | Qué bloquea | Fuente |
 | --- | --- | --- | --- |
-| G-PAY | `en progreso` | GA de pagos E4/E6; contrato Wompi, KYC piloto, titular NIT, SAQ y rótulo de comprobante (D-8) | `docs/programa/critico-consolidado.md:28` |
-| G-TENANT | `en progreso` | Cualquier cobro real E3 (RLS de dominio no existe) | `docs/programa/critico-consolidado.md:21` |
-| G-FISC | `en progreso` | Comprobante y reversos en E4 | `docs/programa/critico-consolidado.md:31` |
-| G-LEGAL-MKT | `en progreso` | Copy de pagos, límites y comisiones | `docs/programa/critico-consolidado.md:27` |
+| G-PAY | `en progreso` | GA de pagos E4/E6; contrato Wompi, KYC piloto, titular NIT, SAQ y rótulo de comprobante (D-8) | `docs/archive/2026-12/programa/critico-consolidado.md:28` |
+| G-TENANT | `cumplido` | Cualquier cobro real E3 (RLS de dominio no existe) | `docs/archive/2026-12/programa/critico-consolidado.md:21` |
+| G-FISC | `en progreso` | Comprobante y reversos en E4 | `docs/archive/2026-12/programa/critico-consolidado.md:27` |
+| G-LEGAL-MKT | `en progreso` | Copy de pagos, límites y comisiones | `docs/archive/2026-12/programa/critico-consolidado.md:23` |
 | ADR-002 | `accepted` | Flujo de pago: webhook persistente antes de 200, idempotencia en dos capas | `docs/architecture/adr/ADR-002-wompi-payment-flow.md:36-38` |
 | ADR-001 | `accepted` | RLS por tenant en tablas nuevas | `docs/architecture/adr/ADR-001-multi-tenant-rls.md` |
 | Judge D1 | aceptada por Judge, pendiente CEO | Titular NIT de la copropiedad | `docs/programa/judge-avaliacao-decisoes.md:38-62` |
@@ -336,13 +336,13 @@ Decisiones (`D-n`):
 | D-5 | Nombre de interfaz (`PaymentGateway` / `payment_provider` / `WompiAdapter`) y de tabla de idempotencia de consumidor (`processed_event`, `payment_webhook_events`) | `debate-dp.md:31`; `debate-cto.md:91`; `critico-consolidado` | `[DECIDIDO-CEO 2026-12-10, revogável]`: interfaz `PaymentProvider` (Wompi primer adaptador); la deduplicación PSP mantiene la tabla existente `wompi_webhook_events`; el nombre de la tabla de idempotencia del consumidor queda para la fatia M8 (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CTO |
 | D-6 | Fase de Apple Pay / Google Pay | `modulo-pagos-residente.md:124`; `debate-cto.md:159`; `debate-critic.md:179` | `decidida Carlos 16/12`: (b) condicionado a certificación del PSP. Fuera del alcance inicial de M9; backlog E2, liberado solo con evidencia de soporte certificado por Wompi en el checkout alojado. Sin integración directa con wallets | Carlos (delegado) |
 | D-7 | `checkout-signature` acepta monto del cliente | `apps/api/src/payments/wompi-routes.ts:108-150`; `integracion-wompi.md:71` | `aceptada`, ya implementada: firma solo intents `pending` existentes en la base, con el monto del intent; el monto del cliente es solo una pista y da 422 `amount_mismatch` si diverge. C-7 y riesgo 2 cerrados en código; cierre formal lo registra el Crítico | Carlos (delegado) |
-| D-8 | Estado canónico de G-PAY | `critico-consolidado.md:28`; `ADR-002:3` | `decidida Carlos 16/12`: un solo gate G-PAY con 3 criterios: (1) contrato Wompi firmado por el titular correcto de la copropiedad piloto; (2) tipo SAQ definido (Q-10); (3) UI y PDF dicen «comprobante, no factura electrónica». Estado `abierto` hasta evidencia de los tres. La parte técnica no cierra el gate | Carlos + CFO (delegado) |
+| D-8 | Estado canónico de G-PAY | `docs/archive/2026-12/programa/critico-consolidado.md:28`; `ADR-002:3` | `decidida Carlos 16/12`: un solo gate G-PAY con 3 criterios: (1) contrato Wompi firmado por el titular correcto de la copropiedad piloto; (2) tipo SAQ definido (Q-10); (3) UI y PDF dicen «comprobante, no factura electrónica». Estado `abierto` hasta evidencia de los tres. La parte técnica no cierra el gate | Carlos + CFO (delegado) |
 | D-9 | Nombre del evento de salida: `payment.intent.approved` (M9 previo) vs `payment.settled` (ADR-002) | `ADR-002`; M9 previo; `debate-critic` | `[DECIDIDO-CEO 2026-12-10, revogável]`: se mantiene `payment.settled` del ADR-002; renombrar el evento exige enmienda del ADR, no decisión del módulo (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
 | D-10 | Métodos Nequi y Bancolombia dentro de M9 | `modulo-pagos-residente.md:124-125` | `decidida Carlos 16/12`: (a) dentro de M9 solo como métodos del checkout alojado de Wompi, habilitados en la cuenta del titular; sin integración directa con Nequi ni Bancolombia. Disponibilidad a confirmar en `integracion-wompi.md` con fuente de Wompi | Carlos (delegado) |
 | D-11 | Pago parcial de cargos en M9 (monto ≤ saldo; aplicación en M8, D-3 de M8). | `modulo-pagos-residente.md:125`; `M8-cartera.md` D-3 | `[DECIDIDO-CEO 2026-12-10, revogável]`: M9 acepta pago parcial entero >0 y ≤ saldo; la imputación entre cargos depende de M8 D-1 (contador) (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
 | D-12 | Pagos salientes fuera del sistema (G-BANK-MCP) | M9 §1 ("excluidos por G-BANK-MCP") | `decidida Carlos 16/12`: fuera de M9, ya es el escopo escrito | Carlos (delegado) |
 | D-13 | Reembolsos automáticos fuera del sistema; responsabilidad en RN-10 | M9 §1; RN-10 | Parte de producto `decidida Carlos 16/12`: M9 no hace reembolso automático. El reembolso es manual en el panel Wompi por el titular; M9 registra `voided`; M8 hace el reverso con motivo y auditoría. Responsabilidad y plazos: `[PENDENTE-ASESOR]` | Carlos (producto); asesor (responsabilidad) |
-| D-14 | Bre-B fora de escopo até haver evidência de API Wompi. | `critico-consolidado.md:187` (R49) | `[DECIDIDO-CEO 2026-12-10, revogável]`: Bre-B fuera de alcance hasta que exista API documentada en Wompi o bancos; reevaluar con evidencia en `integracion-wompi.md` (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
+| D-14 | Bre-B fora de escopo até haver evidência de API Wompi. | `docs/archive/2026-12/programa/critico-consolidado.md:138` (R49) | `[DECIDIDO-CEO 2026-12-10, revogável]`: Bre-B fuera de alcance hasta que exista API documentada en Wompi o bancos; reevaluar con evidencia en `integracion-wompi.md` (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
 | D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) | CEO |
 
 Pendiente asesor legal (sin decisión en este documento): retención de pagos, reembolsos y chargebacks, responsabilidad, Habeas Data del pagador, tipo de cuestionario PCI, tratamiento de reversos con DIAN (ver Q-4, Q-5, Q-10).
@@ -381,7 +381,7 @@ Objeciones del Crítico (`C-n`):
 
 - Pagos salientes (G-BANK-MCP): dueño CEO. Estado: `pendente CEO` (D-12).
 - Reembolsos automáticos: dueño CEO + asesor legal. Estado: `pendente CEO` (D-13; Q-4, Q-5).
-- Bre-B (R49, sin evidencia de API Wompi en `critico-consolidado.md:187`): dueño CEO. Estado: fuera de alcance `[DECIDIDO-CEO 2026-12-10, revogável]` (D-14).
+- Bre-B (R49, sin evidencia de API Wompi en `docs/archive/2026-12/programa/critico-consolidado.md:138`): dueño CEO. Estado: fuera de alcance `[DECIDIDO-CEO 2026-12-10, revogável]` (D-14).
 - Brasil (`BR`) fuera del sistema (D-O1). Dueño: CEO. Estado: `aceita` (D-15).
 
 ## 15. Backlog
