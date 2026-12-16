@@ -58,3 +58,29 @@ describe("edge hardening (#453)", () => {
     expect(CONF).not.toMatch(/^\s*listen\s+80\s*;/m);
   });
 });
+
+// #980 / GES-97: the ranges trusted for X-Forwarded-For must be the DOKS pod subnet only.
+const REPO_ROOT = join(import.meta.dir, "../../../../../");
+const CLUSTER_VARIABLES = readFileSync(join(REPO_ROOT, "infra/tofu/modules/cluster/variables.tf"), "utf8");
+const NGINX_CONF = readFileSync(join(REPO_ROOT, "apps/web/nginx.conf"), "utf8");
+
+function trustedRanges(text: string): string[] {
+  return [...text.matchAll(/^\s*set_real_ip_from\s+([^;\s]+)\s*;/gm)].map((m) => m[1] ?? "");
+}
+
+describe("real client IP trust (#980)", () => {
+  const podSubnet = CLUSTER_VARIABLES.match(/variable "cluster_subnet"[\s\S]*?default\s*=\s*"([^"]+)"/)?.[1];
+
+  test("the cluster module pins the DOKS pod subnet to a range outside the VPC", () => {
+    expect(podSubnet).toBe("10.244.0.0/16");
+    expect(CLUSTER_VARIABLES).toMatch(/variable "service_subnet"[\s\S]*?default\s*=\s*"10\.245\.0\.0\/16"/);
+  });
+
+  test("the template trusts only the pod subnet, not 10.0.0.0/8 or the other private ranges", () => {
+    expect(trustedRanges(CONF)).toEqual([podSubnet]);
+  });
+
+  test("apps/web/nginx.conf trusts the same ranges as the shipped template", () => {
+    expect(trustedRanges(NGINX_CONF)).toEqual(trustedRanges(CONF));
+  });
+});
