@@ -200,6 +200,11 @@ Eventos não carregam NIT, nome nem valor. Apenas identificadores e hash.
 | T-8 | integração | Tenant A não lê factura do tenant B (RLS) | G-TENANT, RN-9 |
 | T-9 | unidade | Payload de `revisor_fiscal` e de agente não contém arquivo original nem NIT de pessoa natural | RN-13 |
 | T-10 | integração | CxP criada não tem aprovação de pagamento; quem confirmou não aprova (M53 RN-1) | RN-10 |
+| T-11 | unidade | Campo extraído com confiança abaixo do limite D-4 deixa a ingestão em `needs_review`. Defeito: campo de baixa confiança aceito sem revisão | RN-3, RN-4 |
+| T-12 | integração | Confirmação sem `confirmed_by` e `confirmed_at` é recusada; a confirmação válida registra os dois. Defeito: CxP sem autor da confirmação | RN-7 |
+| T-13 | integração | CxP criada aponta para o `invoice_ingest_id` de origem. Defeito: CxP órfã da factura | RN-9 |
+| T-14 | integração | Ingestão sem `country_code` é recusada. Defeito: factura sem país, contra M52 RN-12 | RN-11 |
+| T-15 | unidade | Sem pacote de país CO carregado, a extração não calcula IVA e marca `needs_review`. Defeito: alíquota fixada no código | RN-12 |
 
 Todos os testes usam fixtures marcadas. Nenhum usa factura real de terceiros nem NIT real.
 
