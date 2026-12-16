@@ -2,8 +2,9 @@
 // Prova: sem sessão 401; sem linha = padrões; PUT e GET ida e volta; 400 em valor ruim e chave desconhecida;
 // usuário B não lê nem grava a linha de A, e o banco recusa insert com user_id de outro usuário. Gated em TEST_DATABASE_URL.
 import { beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { createApp } from "../app.ts";
+import { db } from "../db/client.ts";
 import { userPreferences } from "../db/schema.ts";
 import { DEV_USER_ALPHA, DEV_USER_THETA } from "../tenant/dev-store.ts";
 import { ensureDevMemberships } from "../tenant/owner-write.ts";
@@ -19,12 +20,13 @@ describe.skipIf(!enabled)(
 
 		beforeAll(async () => {
 			await ensureDevMemberships();
-			// Estado limpo para os dois usuários do teste.
-			for (const id of [DEV_USER_ALPHA, DEV_USER_THETA]) {
-				await withUserContext(id, (tx) =>
-					tx.delete(userPreferences).where(eq(userPreferences.userId, id)),
+			// Estado limpo para os dois usuários do teste. gestiaph_app não tem DELETE em user_preferences (migration 0153:
+			// a linha sai pelo cascade do usuário), então a limpeza usa a conexão de teste (dona da tabela), não withUserContext.
+			await db
+				.delete(userPreferences)
+				.where(
+					inArray(userPreferences.userId, [DEV_USER_ALPHA, DEV_USER_THETA]),
 				);
-			}
 		});
 
 		function chamar(
@@ -127,15 +129,13 @@ describe.skipIf(!enabled)(
 		test("o banco recusa insert com user_id de outro usuário (FORCE RLS)", async () => {
 			await expect(
 				withUserContext(DEV_USER_THETA, (tx) =>
-					tx
-						.insert(userPreferences)
-						.values({
-							userId: DEV_USER_ALPHA,
-							idioma: "es-CO",
-							atajoEnvio: "enter",
-							sonido: true,
-							notificaciones: true,
-						}),
+					tx.insert(userPreferences).values({
+						userId: DEV_USER_ALPHA,
+						idioma: "es-CO",
+						atajoEnvio: "enter",
+						sonido: true,
+						notificaciones: true,
+					}),
 				),
 			).rejects.toThrow();
 		});
