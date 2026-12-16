@@ -30,7 +30,7 @@ export const reservationsListSchema = z.object({
 
 /** GET /v1/reservations query (#351): keyset pagination, limit 1..100 (default 50 in the handler). */
 export const reservationsListQuerySchema = z.object({
-  limit: z.string().regex(/^\d{1,3}$/).optional(),
+  limit: z.string().regex(/^(?:[1-9]\d?|100)$/).optional(),
   cursor: z.string().min(1).optional(),
 });
 

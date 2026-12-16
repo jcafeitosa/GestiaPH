@@ -77,8 +77,8 @@ export async function handleListApprovals(request: Request): Promise<Response> {
   }
 
   const limitRaw = params.get("limit");
-  const limit = limitRaw === null ? 50 : /^\d{1,3}$/.test(limitRaw) ? Number(limitRaw) : Number.NaN;
-  if (!Number.isInteger(limit) || limit === 0 || limit > 100) {
+  const limit = limitRaw === null ? 50 : /^(?:[1-9]\d?|100)$/.test(limitRaw) ? Number(limitRaw) : Number.NaN;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     return errorResponse("validationFailed");
   }
   try {
