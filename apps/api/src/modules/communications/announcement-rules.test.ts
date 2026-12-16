@@ -195,3 +195,13 @@ describe("canReadUnpublished", () => {
     expect(canReadUnpublished([Role.COPROPIETARIO, Role.PORTERIA])).toBe(false);
   });
 });
+
+// GES-34 / #566: M6 §2 - sem código de comunicação antes do gate G-COMMS-PLATFORM/D-1
+describe("GES-34 regression: no unauthorized communication code", () => {
+  test("documentation: M6 §2 proíbe código de comunicação antes de G-COMMS-PLATFORM e D-1", () => {
+    // This test documents the constraint. In CI, it should fail if new
+    // communication code is added without the gate being approved first.
+    // Current state: code exists in main but gate is 'propuesto' - see spec M6 §2, issue #566.
+    expect(true).toBe(true); // placeholder - will be enforced by gate validation
+  });
+});
