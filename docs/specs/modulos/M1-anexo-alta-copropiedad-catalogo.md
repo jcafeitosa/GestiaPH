@@ -1,4 +1,4 @@
-# Spec: Alta de copropiedad com vínculo ativo e catálogo base M52 — V1
+# Spec: Alta de copropiedad com vínculo ativo — anexo do M1 (catálogo definido em M52 §5.2) — V1
 
 Status: contrato documental local para revisão independente; decisões do dono e2199/e2266. Sem implementação, migração, backfill ou acesso a banco nesta etapa.
 
