@@ -115,7 +115,8 @@ export async function getMediaKeys(
 }
 
 /** Extracts video thumb using FFMPEG */
-const extractVideoThumb = async (
+// GESTIAPH PATCH: exported for the regression test in contract-tests/
+export const extractVideoThumb = async (
 	path: string,
 	destPath: string,
 	time: string,
