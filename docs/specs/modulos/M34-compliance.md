@@ -263,6 +263,24 @@ Objeções do Crítico (C-n):
 | Q-6 | Conflito bloqueia pontuação (hard) ou só registra abstenção (soft)? | CEO | antes de M34-4 |
 | Q-7 | Atualizar referências de M53 (RN-16, RN-17: `M34-compliance.md:24` e `:50`). Conflito de status de G-TENANT (critico L25/L327) e G-LEGAL-ASM (L29/L84). | engenharia (M53) e operação | antes de M34-1 |
 
+## 12.1 Registro de decisões pendentes (passo 1, GES-179)
+
+Levantamento feito contra `origin/main` (ff72feced). Cada decisão tem o arquivo:linha de origem e o destino. Nada aqui muda estado; o estado segue `bloqueado` até as decisões de destino `asesor` e `Carlos` fecharem.
+
+| Decisão | Tipo | Destino | Evidência (arquivo:linha) | Estado no repo |
+| --- | --- | --- | --- | --- |
+| D-1 / Q-1 (programas e itens críticos) | jurídica | asesor legal | docs/specs/modulos/M34-compliance.md:235, :258, :108 (RN-3) | aberta |
+| D-2 / Q-2 (prazos e base legal de retenção) | jurídica | asesor legal | M34-compliance.md:236, :259, :112 (RN-7) | aberta; valores 10/5 anos são referência |
+| Q-3 (base legal de `actor_id`, IP e `consent_record`) | jurídica | asesor legal | M34-compliance.md:260 | aberta |
+| Q-5 e RN-11 (copy de "cumplido" sem certificação) | jurídica + CPO | asesor legal + CPO | M34-compliance.md:116, :262 | aberta |
+| D-3 / Q-4 (hash encadeado vs WORM para GA) | técnica | Carlos (decisão CTO) | M34-compliance.md:237, :261; mapa §2.12 | aberta |
+| D-5 / Q-6 (conflito hard ou soft) | produto | Carlos (decisão CEO) | M34-compliance.md:239, :263; RN-4 linha 109 | aberta |
+| D-9, D-10, D-11 | produto | Carlos | M34-compliance.md:243-245 dizem `aceita`; :276-278 dizem `pendente CEO` | contradição, a resolver |
+| Q-7 (refs de M53 e status de G-TENANT, G-LEGAL-ASM) | documentação | Carlos (com M53) | M34-compliance.md:264; critico L25, L27-29, L327, L84 | aberta |
+| Estado da spec | documentação | Carlos | M34-compliance.md:4 (`dominio`) vs :14 (`bloqueado`); docs/modulos/README.md (linha M34: `defasada (diz spec-only)`) | contradição, a resolver |
+| RN-5 (append-only) | segurança | Segurança (fechado) | apps/api/db/migrations/0109_m34_audit_log.sql:10-15, :73; audit-log-db.test.ts (T-1, T-2) | implementado em main |
+| RN-9 (sem PII no `audit_log`, só `payload_ref` e hash) | segurança | Segurança | 0109_m34_audit_log.sql:35, :46-47 | constraint presente; export sem PII (T-5) ainda não verificado |
+
 ## 13. Riscos e dependências
 
 1. Checklist lido como certificado (C-1). Mitigação: RN-11, T-6.
