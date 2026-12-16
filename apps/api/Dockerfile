@@ -1,9 +1,9 @@
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:0326a329db2c2dd40bd572f7a4c1764c1a18cb013b589d6511c08aec0b357741
 RUN apk upgrade --no-cache && \
     apk add --no-cache --upgrade \
-    busybox=1.37.0-r32 \
-    busybox-binsh=1.37.0-r32 \
-    ssl_client=1.37.0-r32 \
+    busybox \
+    busybox-binsh \
+    ssl_client \
     brotli-libs \
     curl \
     libcurl \
