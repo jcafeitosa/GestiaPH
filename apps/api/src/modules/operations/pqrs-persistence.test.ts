@@ -383,6 +383,33 @@ describe("M5 cross-tenant: history, assign, answer and escalate (G-TENANT)", () 
 		const res = await call("GET", `/v1/pqrs/${inB.id}`, DEV_USER_THETA, undefined, DEV_COPROPERTY_A);
 		expect(res.status).toBe(404);
 	});
+
+	test("coproperty A cannot read or change the status of a case of B: no row, not_found, no event written", async () => {
+		const made = await call("POST", "/v1/pqrs", DEV_USER_BETA, { subject: "Caso de B que A intenta cambiar de estado", type_code: "PQRS-PET" }, DEV_COPROPERTY_B);
+		expect(made.status).toBe(201);
+		const inB = ((await made.json()) as { pqrs: PqrsBody }).pqrs;
+		const streamOfB = () =>
+			ownerTx(DEV_COPROPERTY_B, (tx) => tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${inB.id}`)));
+		const streamBefore = await streamOfB();
+
+		// read through A's tenant context: RLS and the coproperty filter hide B's case
+		const visibleToA = await withTenantContext(scopeA, (tx) => tx.select().from(pqrs).where(eq(pqrs.id, inB.id)));
+		expect(visibleToA).toHaveLength(0);
+
+		// change through A's tenant context (the store path behind PATCH /v1/pqrs/:id/status)
+		expect(await changePqrsStatus(ctxA, inB.id, "in_progress")).toEqual({ ok: false, code: "not_found" });
+		const httpPatch = await call("PATCH", `/v1/pqrs/${inB.id}/status`, DEV_USER_ALPHA, { to_status: "in_progress" }, DEV_COPROPERTY_A);
+		expect(httpPatch.status).toBe(404);
+
+		// B's case is untouched: same status, no status_changed history row, no new event
+		const [caseB] = await ownerTx(DEV_COPROPERTY_B, (tx) => tx.select({ status: pqrs.status }).from(pqrs).where(eq(pqrs.id, inB.id)));
+		expect(caseB?.status).toBe("open");
+		const historyB = await ownerTx(DEV_COPROPERTY_B, (tx) =>
+			tx.select().from(pqrsEvent).where(and(eq(pqrsEvent.pqrsId, inB.id), eq(pqrsEvent.kind, "status_changed"))),
+		);
+		expect(historyB).toHaveLength(0);
+		expect(await streamOfB()).toHaveLength(streamBefore.length);
+	});
 });
 
 describe("M5 role gates for assign, answer and escalate (spec section 3, D-12)", () => {
