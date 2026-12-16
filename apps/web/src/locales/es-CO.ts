@@ -1,4 +1,4 @@
-const sessionExpired = "Tu sesión venció. Vuelve a entrar.";
+const sessionExpired = "Su sesión venció. Vuelve a entrar.";
 const serverError = "El servicio tuvo un problema. Intenta de nuevo en unos minutos.";
 
 export const esCO = {
@@ -16,18 +16,18 @@ export const esCO = {
     retry: "Reintentar",
   },
   auth: {
-    sessionLoading: "Verificando tu sesión…",
+    sessionLoading: "Verificando su sesión…",
     signIn: "Iniciar sesión",
     email: "Correo electrónico",
     password: "Contraseña",
     signInSubmit: "Ingresar",
     signInError:
-      "No pudimos iniciar sesión. Revisa tus datos; si acabas de registrarte, confirma tu correo.",
+      "No pudimos iniciar sesión. Revisa sus datos; si acabas de registrarte, confirma su correo.",
     signOut: "Cerrar sesión",
     changeCoproperty: "Cambiar copropiedad",
-    copropertyTitle: "Elige tu copropiedad",
+    copropertyTitle: "Elige su copropiedad",
     copropertyLabel: "Identificador de la copropiedad",
-    copropertyHint: "Pídele a la administración el identificador de tu copropiedad.",
+    copropertyHint: "Pídele a la administración el identificador de su copropiedad.",
     copropertyInvalid: "Escribe un identificador válido, con formato UUID.",
     copropertySubmit: "Entrar a la copropiedad",
     goSignUp: "¿No tienes cuenta? Crear una",
@@ -35,10 +35,10 @@ export const esCO = {
     signUp: "Crear cuenta",
     name: "Nombre completo",
     signUpSubmit: "Crear cuenta",
-    signUpError: "No pudimos crear tu cuenta. Revisa los datos e intenta de nuevo.",
-    signUpDone: "Te enviamos un correo para confirmar tu cuenta. Confírmala antes de entrar.",
-    passwordHint: "Usa al menos 12 caracteres.",
-    signInUnverified: "Tu correo aún no está confirmado. Revisa tu bandeja y confirma tu cuenta antes de entrar.",
+    signUpError: "No pudimos crear su cuenta. Revisa los datos e intenta de nuevo.",
+    signUpDone: "Te enviamos un correo para confirmar su cuenta. Confírmala antes de entrar.",
+    passwordHint: "Usa al menos 8 caracteres.",
+    signInUnverified: "Tu correo aún no está confirmado. Revisa su bandeja y confirma su cuenta antes de entrar.",
   },
   errorBoundary: {
     title: "Algo salió mal",
@@ -69,7 +69,7 @@ export const esCO = {
       finanzas: "Cierre de mes",
     },
     loading: "Cargando resumen…",
-    error: "No pudimos cargar el tablero. Verifica tu sesión y la copropiedad.",
+    error: "No pudimos cargar el tablero. Verifica su sesión y la copropiedad.",
     devTitle: "Sesión de desarrollo",
     devUser: "Usuario de prueba",
     devCoproperty: "Copropiedad de prueba",
@@ -199,7 +199,6 @@ export const esCO = {
       platform_finance: "Finanzas de plataforma",
       platform_compliance: "Cumplimiento de plataforma",
       platform_sales: "Ventas de plataforma",
-      support_break_glass: "Soporte break-glass",
       director: "Director",
       admin_ph: "Administrador PH",
       accountant: "Contador",
@@ -215,28 +214,20 @@ export const esCO = {
       copropietario: "Copropietario",
     },
     workspaceSwitch: "Cambiar de copropiedad",
-    noMemberships: "Tu cuenta no pertenece a ninguna copropiedad. Pide a tu administrador que te invite.",
-    noMembershipsHint:
-      "Si ya recibiste una invitación, inicia sesión con el correo invitado y acéptala desde el enlace del correo. También puedes abrir la invitación directamente aquí.",
-    haveInvitation: "Tengo una invitación",
-    accountBlocked: {
-      suspended: "Cuenta suspendida: contacta a tu administrador.",
-      closing: "Cuenta en cierre: contacta a tu administrador.",
-      closed: "Cuenta cerrada: contacta a tu administrador.",
-    },
-    noDashboard: "Tu rol no tiene un panel disponible. Pide a tu administrador que revise tus permisos.",
+    noMemberships: "Tu cuenta no pertenece a ninguna copropiedad. Pide a su administrador que te invite.",
+    noDashboard: "Tu rol no tiene un panel disponible. Pide a su administrador que revise tus permisos.",
     noAccessTitle: "Sin acceso",
-    noAccessMessage: "Tu rol actual no incluye esta sección. Si crees que es un error, pide a tu administrador que revise tus permisos.",
+    noAccessMessage: "Tu rol actual no incluye esta sección. Si crees que es un error, pide a su administrador que revise tus permisos.",
     goToMyHome: "Ir a mi inicio",
-    copropertyNotMember: "La copropiedad activa ya no está disponible para tu cuenta. Elige otra.",
+    copropertyNotMember: "La copropiedad activa ya no está disponible para su cuenta. Elige otra.",
     copropertyFallback: "Copropiedad",
     membershipsError: "No pudimos cargar tus copropiedades. Recarga la página para intentarlo de nuevo.",
     platformGroup: "Plataforma",
-    authTagline: "Gestión inteligente para tu copropiedad.",
+    authTagline: "Gestión inteligente para su copropiedad.",
     authPoints: [
       "Aprobaciones del consejo en un solo lugar.",
       "Obligaciones y cierre de mes con seguimiento.",
-      "Reservas, tareas y portería de tu copropiedad.",
+      "Reservas, tareas y portería de su copropiedad.",
     ],
     items: {
       home: "Inicio",
@@ -284,7 +275,7 @@ export const esCO = {
     /** Messages keyed by the `error` code the API returns in its JSON body. */
     codes: {
       unauthenticated: sessionExpired,
-      email_not_verified: "Verifica tu correo para continuar.",
+      email_not_verified: "Verifica su correo para continuar.",
       forbidden_role: "No tienes permiso para esta acción.",
       forbidden_coproperty: "No tienes permiso para esta copropiedad.",
       invalid_json: "Revisa los datos e intenta de nuevo.",
@@ -305,7 +296,7 @@ export const esCO = {
       approval_not_found: "Esta aprobación ya no está disponible.",
       bid_not_found: "Esta licitación ya no está disponible.",
       bid_closed: "Esta licitación ya cerró.",
-      already_voted: "Ya registraste tu voto en esta aprobación.",
+      already_voted: "Ya registraste su voto en esta aprobación.",
       capacity: "No hay cupo disponible para esta reserva.",
       invitation_expired: "La invitación venció. Pide una nueva.",
       invitation_pending: "Ya hay una invitación pendiente para este correo.",
@@ -332,7 +323,7 @@ export const esCO = {
       link_not_found: "El vínculo ya no está disponible.",
       idempotency_conflict: "Este envío ya se usó con otro contenido. Vuelve a subir el documento.",
       quorum_not_met: "La aprobación del consejo no alcanzó el quórum o no corresponde a este documento.",
-      signature_gate_closed: "La firma electrónica aún no está habilitada para tu copropiedad.",
+      signature_gate_closed: "La firma electrónica aún no está habilitada para su copropiedad.",
       google_not_connected: "La copropiedad no tiene Google Workspace conectado.",
       not_implemented: "Esta función aún no está disponible.",
       not_implemented_persistence: "Esta función aún no está disponible.",
@@ -340,7 +331,7 @@ export const esCO = {
       internal: serverError,
     },
     server: serverError,
-    network: "No pudimos conectarnos al servicio. Revisa tu conexión e intenta de nuevo.",
+    network: "No pudimos conectarnos al servicio. Revisa su conexión e intenta de nuevo.",
     offline: "Estás sin conexión a internet. Conéctate e intenta de nuevo.",
     /** Fallback when the response has no known `error` code. */
     status: {
