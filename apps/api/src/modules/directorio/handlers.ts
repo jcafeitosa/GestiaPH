@@ -304,7 +304,11 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
   }
 }
 
-/** POST /v1/onboarding/imports?dry_run=true: text/csv body; all rows validated and written in one transaction (RN-5). */
+/**
+ * POST /v1/onboarding/imports?dry_run=true: text/csv body. Written in per-batch transactions (#355):
+ * the route must NOT join the request transaction, or partial commits become savepoints of one tx.
+ * Rows the parser rejected ride along in `failed`; valid rows still import.
+ */
 export async function handleImportUnits(request: Request): Promise<Response> {
   const ctxOrErr = await unitWriteContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
@@ -317,23 +321,19 @@ export async function handleImportUnits(request: Request): Promise<Response> {
   }
   const dryRun = ["1", "true"].includes(new URL(request.url).searchParams.get("dry_run") ?? "");
   try {
-    const result = await importUnits(ctxOrErr, parsed.rows, { dryRun });
+    const result = await importUnits(ctxOrErr, parsed.rows, {
+      dryRun,
+      failed: parsed.errors.map((e) => ({ line: e.row, reason: `${e.field}: ${e.message}` })),
+    });
     if (!result.ok) {
-      if (result.code === "coefficient_sum") {
-        return errorResponse("coefficientSumInvalid", { sum: result.sum });
-      }
-      return errorResponse("importRowsInvalid", {
-        errors: result.existingCodes.map((c) => ({
-          row: c.row,
-          field: "unit_code",
-          message: "Código ya existe en esta copropiedad",
-        })),
-      });
+      return errorResponse("coefficientSumInvalid", { sum: result.sum });
     }
     if (dryRun) return Response.json({ dry_run: true, ...result.plan });
     return Response.json(
       {
-        inserted: result.plan.units,
+        inserted: result.inserted,
+        updated: result.updated,
+        failed: result.failed,
         persons: result.plan.persons,
         memberships: result.plan.memberships,
         coefficient_version_id: result.coefficientVersionId,
