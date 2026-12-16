@@ -506,6 +506,11 @@ export function listPqrs(ctx: TenantContext, options: ListPqrsOptions = {}): Pro
 export type CreatePqrsOptions = {
   requesterUserId?: string | null;
   unitId?: string | null;
+  /**
+   * #347: the creator may already create maintenance tasks (workTaskScope). Only then does a case routed to M11 create its
+   * task in the same transaction. Other creators keep the manual route (POST /v1/pqrs/:id/work-task).
+   */
+  autoWorkTask?: boolean;
   /** Instant of radicado. Injected by tests; production passes the request time. */
   receivedAt?: Date;
 };
@@ -558,6 +563,15 @@ export function createPqrs(
       toStatus: "open",
       detail: { routed_to: routedTo, type_code: typeCode },
     });
+    if (routedTo === "M11" && options.autoWorkTask) {
+      // #347: the task inherits the default priority (PQRS has no priority field on main) and is written in this
+      // transaction: a case routed to M11 never exists without its task. The actor is the human who routes (ctx.userId).
+      // Automatic routing, when it exists, must pass a system actor, never the resident.
+      // Invariant: routed_to is M11 here, so insertPqrsWorkTask cannot answer not_maintenance; a failure rolls back the
+      // case (throw), it never leaves a case without its task.
+      const created = await insertPqrsWorkTask(tx, ctx, row, { priority: "routine" });
+      if (!created.ok) throw new Error(`pqrs work task not created: ${created.code}`);
+    }
     return toPqrs(row);
   });
 }
@@ -1490,6 +1504,67 @@ export type PqrsTaskResult =
     };
 
 /**
+ * Inserts the maintenance task of a case in an open transaction that already holds the coproperty lock (#347). Shared by
+ * the manual route (createTaskFromPqrs) and the automatic creation when a case is routed to M11 (createPqrs).
+ */
+async function insertPqrsWorkTask(
+  tx: DbTx,
+  ctx: TenantContext,
+  caseRow: typeof pqrs.$inferSelect,
+  options: { priority: WorkTaskPriority; areaId?: string | null; startsAt?: Date | null; endsAt?: Date | null },
+): Promise<PqrsTaskResult> {
+  const pqrsId = caseRow.id;
+  const source = pqrsTaskSource(toPqrs(caseRow));
+  if (!source.ok) return { ok: false, code: "not_maintenance" };
+  // #867: the optional triple must be atomic and name a known area of this copropiedad.
+  const checkedWindow = checkWorkOrderWindow({
+    areaId: options.areaId ?? null,
+    startsAt: options.startsAt ?? null,
+    endsAt: options.endsAt ?? null,
+  });
+  if (!checkedWindow.ok) return { ok: false, code: "invalid_window" };
+  if (checkedWindow.window) {
+    const [area] = await tx
+      .select({ id: commonArea.id })
+      .from(commonArea)
+      .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, checkedWindow.window.areaId)));
+    if (!area) return { ok: false, code: "unknown_area" };
+  }
+
+  // D-6: an emergency task's response deadline runs from the moment the case was reported.
+  const [row] = await tx
+    .insert(workTask)
+    .values({
+      id: crypto.randomUUID(),
+      copropertyId: ctx.copropertyId,
+      title: `Atender PQRS radicado ${caseRow.radicadoNumber}`,
+      status: "todo",
+      priority: options.priority,
+      sourceType: source.source_type,
+      sourceId: source.source_id,
+      pqrsId,
+      dueAt: slaDueAt(options.priority, caseRow.createdAt),
+      areaId: checkedWindow.window?.areaId ?? null,
+      startsAt: checkedWindow.window?.startsAt ?? null,
+      endsAt: checkedWindow.window?.endsAt ?? null,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (!row) return { ok: false, code: "conflict" };
+  await tx.insert(workTaskEvent).values({
+    copropertyId: ctx.copropertyId,
+    workTaskId: row.id,
+    eventType: "created",
+    toStatus: row.status,
+    toAssigneeUserId: null,
+    actorUserId: ctx.userId,
+  });
+  // #867: the new open order writes its work_order blackout in the same transaction, if it has a window.
+  await syncWorkOrderBlackout(tx, ctx, row);
+  return { ok: true, task: toWorkTask(row), created: true };
+}
+
+/**
  * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. The coproperty lock serializes creation,
  * and lookup plus the unique index use `pqrs_id` so a case never yields two linked tasks. The task id is a UUID to
  * avoid collisions with manual tasks. Title carries the radicado number only, never the subject (it may hold personal
@@ -1521,52 +1596,7 @@ export function createTaskFromPqrs(
     // A closed case is terminal (M5 RN-6): it cannot start new maintenance work. An existing task is still returned above.
     if (caseRow.status === "closed") return { ok: false, code: "pqrs_closed" };
 
-    // #867: the optional triple must be atomic and name a known area of this copropiedad.
-    const checkedWindow = checkWorkOrderWindow({
-      areaId: options.areaId ?? null,
-      startsAt: options.startsAt ?? null,
-      endsAt: options.endsAt ?? null,
-    });
-    if (!checkedWindow.ok) return { ok: false, code: "invalid_window" };
-    if (checkedWindow.window) {
-      const [area] = await tx
-        .select({ id: commonArea.id })
-        .from(commonArea)
-        .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, checkedWindow.window.areaId)));
-      if (!area) return { ok: false, code: "unknown_area" };
-    }
-
-    // D-6: an emergency task's response deadline runs from the moment the case was reported.
-    const [row] = await tx
-      .insert(workTask)
-      .values({
-        id: crypto.randomUUID(),
-        copropertyId: ctx.copropertyId,
-        title: `Atender PQRS radicado ${caseRow.radicadoNumber}`,
-        status: "todo",
-        priority: options.priority,
-        sourceType: source.source_type,
-        sourceId: source.source_id,
-        pqrsId,
-        dueAt: slaDueAt(options.priority, caseRow.createdAt),
-        areaId: checkedWindow.window?.areaId ?? null,
-        startsAt: checkedWindow.window?.startsAt ?? null,
-        endsAt: checkedWindow.window?.endsAt ?? null,
-      })
-      .onConflictDoNothing()
-      .returning();
-    if (!row) return { ok: false, code: "conflict" };
-    await tx.insert(workTaskEvent).values({
-      copropertyId: ctx.copropertyId,
-      workTaskId: row.id,
-      eventType: "created",
-      toStatus: row.status,
-      toAssigneeUserId: null,
-      actorUserId: ctx.userId,
-    });
-    // #867: the new open order writes its work_order blackout in the same transaction, if it has a window.
-    await syncWorkOrderBlackout(tx, ctx, row);
-    return { ok: true, task: toWorkTask(row), created: true };
+    return insertPqrsWorkTask(tx, ctx, caseRow, options);
   });
 }
 
