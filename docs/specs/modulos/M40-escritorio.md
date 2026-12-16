@@ -280,7 +280,7 @@ Aceite do GA desktop só com evidência automatizada dos itens abaixo; Asistente
 | Aspecto | Requisito | Fonte | Observação |
 | --- | --- | --- | --- |
 | Build signed por SO | Windows: Microsoft Authenticode/MSIX; macOS: `codesign --sign` assinado por Apple; Linux: assinatura de pacote (OpenSpec) com chave RSA/ECDSA | RN-5; G-DESKTOP-CLIENT; Apple Developer Program; Microsoft Authenticode; OpenSpec Linux signing | Build sem assinatura válida não publica (RN-5). Apple notarization requerida para macOS App Store/distribuição. Microsoft Authenticode/MSIX para Windows installer. OpenSpec signing de pacotes AppImage/Flatpak assinados. |
-| Canal de auto-update | Declarado no manifest como `channel: "stable"|"beta"|"dev"` | RN-10; G-DESKTOP-CLIENT | Canal deve ser declarado antes de qualquer atualização automática. Rollback via mudança de canal. |
+| Canal de auto-update | Declarado no manifest como `channel: "stable"|"beta"|"dev"` | RN-10 | Canal deve ser declarado antes de qualquer atualização automática. Rollback via mudança de canal. |
 | Rollback documentado | Rollback documentado como requisito RN-/T-: mudança de canal no manifest (`channel: "stable"|"beta"|"dev"`) e re-deploy. Execução depende da existência de `apps/desktop/`. | RN-10; D-5 | Rollback descrito como requisito RN-/T-, não como comando inventado. A execução real depende da existência de `apps/desktop/`. |
 | Manifest assinado | SHA-256 e hash da imagem; contém versão, canal e hash assinado | RN-5; G-DESKTOP-CLIENT | Manifest deve conter versão, SHA-256 e hash da imagem. Assinatura verificada antes de instalar atualização. |
 | RN-/T- testáveis | Via `bun run docs:check` com `DOCS_CHECK_STRICT_REFS=1` emitindo 0 avisos | RN-5/T-5; docs:check | — |
