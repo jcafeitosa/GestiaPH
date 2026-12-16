@@ -248,10 +248,10 @@ Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por pa�
 | Testes do resumo | `apps/api/src/modules/council/council-routes.test.ts:25,41,54,67`; `apps/api/src/modules/p0-p1-routes.test.ts:35` | `real` (testes sobre fixture) |
 | Rota web do consejo | `apps/web/src/App.tsx:58` (`/consejo`), `:60-67` (`/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, sem documentação em `wireframes-texto-db-d-consejo.md`), `apps/web/src/features/consejo/pages/ConsejoPage.tsx`, `apps/web/src/api/council.ts:5` | `fixture` |
 | Rotas `/admin` e `/porteria` | `apps/web/src/App.tsx:68,71` | `parcial` |
-| Rotas `/director`, `/platform`, `/contador` | não existem em `apps/web/src/App.tsx` | `spec-only` |
+| Rotas `/director`, `/platform`, `/contador` | `/director` em `apps/web/src/features/administracion/routes.ts:17`; `/contador` em `apps/web/src/features/consejo/routes.ts:24`; `/platform` não existe (rota de plataforma: `/plataforma/sistema`, `apps/web/src/features/plataforma/areas.ts:29`) | `parcial` |
 | Tabelas `dashboard_*` | `apps/api/db/migrations/` sem resultado | `spec-only` |
-| Contrato de dashboard | `packages/contracts/src` sem resultado | `spec-only` |
-| País e moeda no schema | `apps/api/src/db/schema.ts` sem `country_code`; `withTimezone` em `:16`, `:37` | `spec-only` para country |
+| Contrato de dashboard | `packages/contracts/src/council.ts:3` (`councilDashboardSummarySchema`, resumo do conselho); contrato do M14 não encontrado | `parcial` (só conselho) |
+| País e moeda no schema | `apps/api/src/db/schema.ts:104`, `:277`, `:321` (`country_code`); `withTimezone` em `:16`, `:37` | `parcial` para country; moeda não verificada |
 | Contexto RLS | `apps/api/src/tenant/rls.ts:18,25,31-36` | `real` |
 
 Nota: o resumo DB-D não consulta tabela; lê dados de fixture em memória. Não tem RLS real até G-TENANT.

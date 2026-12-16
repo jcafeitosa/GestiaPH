@@ -10,7 +10,7 @@ prioridade: P2
 
 > **Estado auditado (2026-12-12):** `dominio` · 15% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio de quórum/voto + LiveKit; sem tabela/rota/tela de assembleia (G-LEGAL-ASM). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-Status: `spec-only`. Preparação: `bloqueado` (G-LEGAL-ASM sem dictamen; M1 coeficiente não implementado; M16 poderes não implementado; M34 e M36 dependem deste módulo). Dono: CEO (D-1, D-2, D-3, D-5, D-7, D-8, D-10); asesor e Legal ext. (D-4, D-6, D-11).
+Status: `dominio` (`apps/api/src/modules/assembly/domain.ts`, testes em `domain.test.ts` e `assembly-vote-db.test.ts`; sem rota de assembleia). Preparação: `bloqueado` (G-LEGAL-ASM sem dictamen; M1 coeficiente não implementado; M16 poderes não implementado; M34 e M36 dependem deste módulo). Dono: CEO (D-1, D-2, D-3, D-5, D-7, D-8, D-10); asesor e Legal ext. (D-4, D-6, D-11).
 Evidência: nenhuma tabela, rota ou teste de assembleia existe. Só há fixtures de aprovação em memória, rotuladas como fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `:321-331`).
 Jurisdição: `CO` (Colombia). Não é parecer jurídico. Toda regra de Ley 675, decretos de asamblea virtual, quórum, mayorías, plazos e identificação do votante fica `[PENDENTE-ASESOR]` até fonte verificada.
 Fontes principais: [modulo-asambleas-copropiedad](../../product/modulo-asambleas-copropiedad.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [departamento-gobierno-asambleas](../../product/departamento-gobierno-asambleas.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
