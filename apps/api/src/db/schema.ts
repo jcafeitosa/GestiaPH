@@ -5168,6 +5168,17 @@ export const approvalRequests = pgTable(
   ],
 ).enableRLS();
 
+// Singleton row that the global AI kill-switch guards lock (#286). No RLS by design: it holds one fixed key and no
+// tenant data. PUBLIC and the app roles have no privilege on it; only the SECURITY DEFINER function
+// lock_ai_kill_global (migration 0155) touches it, so a tenant session can neither read nor lock it.
+export const aiKillGlobalLock = pgTable(
+	"ai_kill_global_lock",
+	{
+		scope: text().primaryKey().notNull(),
+	},
+	(table) => [check("ai_kill_global_lock_singleton", sql`${table.scope} = 'global'`)],
+);
+
 // Kill switch. Vocabulary: state 'active' (M53 "on") or 'released' (M53 "off"). Scope is global (coproperty_id null),
 // tenant, module or agent. Only active -> released is allowed (trigger kill_switch_guard), and it needs an approved
 // ApprovalRequest of the same coproperty (composite FK). Global rows are readable by every tenant and written only by
