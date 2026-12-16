@@ -10,8 +10,8 @@ prioridade: P0
 
 > **Estado auditado (2026-12-12):** `dominio` · 25% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio hash-chain + logs parciais; `audit_log` append-only entrou na migration 0109 (merge do #597); programas/exportação seguem spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-- **Estado de evidencia:** `spec-only` (nenhum `audit_log`, nenhuma rota `/v1/compliance*` ou `/v1/audit*`; ver seção 9).
-- **Estado de preparação:** `bloqueado` (G-COMPLIANCE-AUDIT `en progreso`; G-DPA-BIO `abierto`; D-1 a D-3 e D-5 a D-11 pendentes).
+- **Estado de evidencia:** `dominio` (`audit_log` e cadeia HMAC na migração `0109_m34_audit_log.sql`, testes em `audit-log-db.test.ts`; rotas `/v1/compliance*` ainda não existem; ver seção 9).
+- **Estado de preparação:** `bloqueado` (G-COMPLIANCE-AUDIT `en progreso`; G-DPA-BIO `abierto`; pendentes só de asesor: D-1/Q-1, D-2/Q-2, Q-3, Q-5; e aceite do ADR-054 pelo Julio para produção).
 - **Épica:** Transversal, P2 (catálogo L71). Dono operativo: DPT-20 Control interno y auditoría.
 - **Fontes:** [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md) (nome real do documento de produto; não existe `modulo-gestion-compliance*`); [disclaimers-compliance-m34-ui.md](../../product/disclaimers-compliance-m34-ui.md) (borrador R34); [mapa de superfícies de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md) §2.12.
 - **Controles de fraude:** M34 é a trilha de auditoria de M53. Regras de bloqueio, cruzamento e alerta ficam em [M53](M53-anti-fraude.md); esta spec define o registro, os programas e a declaração de conflito que M53 consome.
@@ -28,7 +28,7 @@ Entra:
 
 Não entra:
 - Parecer jurídico, interpretação de norma ou certificação (ISO ou outra; D-9).
-- Armazenamento WORM: decisão de CTO (D-3).
+- Armazenamento WORM do log inteiro (D-3, aceita em 2026-12-16). Fora de escopo para GA; o checkpoint WORM externo é obrigatório (ADR-054).
 - Captura de tela ou gravação de sessão (D-11).
 - Pagamentos, aprovações de ato (M36) e cadastro de equipe (M52).
 
@@ -54,7 +54,7 @@ Público:
 | G-COMPLIANCE-AUDIT | Checklists sem certificação ISO; `audit` append-only; retenção 1581 | Bloqueia GA de M34 e de M37-7 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L79 | `en progreso` |
 | G-DPA-BIO | Dados de visitantes, avisos e retenção (programa HABEAS-1581, P5) | Bloqueia P5 em produção | critico L71 | `abierto` (regra D-O3 3; L133 `en progreso` sem dossiê datado) |
 | G-PLATFORM-ADMIN | Console L0 separado; sessão de suporte auditada | Bloqueia acesso L0 a dados de tenant | critico L63 | `abierto` |
-| G-TENANT | RLS nas tabelas de compliance; teste de fuga cruzada | Bloqueia qualquer tabela nova | critico L25 `en progreso`; L80 `en progreso`; L327 `abierto` (conflito, ver Q-7) | `abierto` (regra D-O3 3) |
+| G-TENANT | RLS nas tabelas de compliance; teste de fuga cruzada | Bloqueia qualquer tabela nova | critico L21 `cumplido` (CEO, 2026-12-10; decisão do dono vence, D-O3 1); conflito com L25/L327 resolvido em Q-7 | `cumplido (plataforma); por tabela via T-n` |
 | G-LEGAL-ASM | Disclaimers de assembleia para LEY675-GOV | Bloqueia itens de assembleia | critico L29 `en progreso`; L84 `abierto` (conflito) | `abierto` (regra D-O3 3) |
 | G-AGENT-OPS | Mandato e kill switch para agentes (ADR-019) | Bloqueia agentes de compliance | critico L74; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) | `en progreso` |
 | G-OBS-DASHBOARD | Retenção e mascaramento de uso (compartilhado com M37) | Bloqueia retenção de `dashboard_event` | critico L54 | `abierto` |
@@ -106,8 +106,8 @@ Regras de negócio:
 - RN-1: todo programa e item tem fonte (norma ou documento) e dono por papel. Item sem fonte jurídica fica `[PENDENTE-ASESOR]`. Fonte: modulo-compliance P1 (L19–32).
 - RN-2: estados `pendiente`, `cumplido`, `no_aplica`, `vencido`. `vencido` é calculado quando `due_date` passa, no fuso `America/Bogota`. Fonte: modulo-compliance L32 e P4.
 - RN-3: item marcado como crítico exige evidência anexada antes de `cumplido`. Lista de itens críticos: `[PENDENTE-ASESOR]` (Q-1). Agente não marca crítico (seção 3).
-- RN-4: declaração de conflito é anual e por evento (voto de licitação M32, adjudicação M24). Quem declara fica sem pontuação na matriz comparativa; registra abstenção. Bloqueio hard ou soft: D-5. Fonte: modulo-compliance P2 (L36–38); mapa C-7 (M32).
-- RN-5: `audit_log` é append-only: o papel de aplicação não tem UPDATE nem DELETE. Cada registro carrega `prev_hash` e `row_hash` por `coproperty_id`. Fonte: modulo-compliance P3 (L45 e L47); M53 RN-16 e RN-17.
+- RN-4: declaração de conflito é anual e por evento (voto de licitação M32, adjudicação M24). Quem declara fica sem pontuação na matriz comparativa; registra abstenção. Regra (D-5, aceita em 2026-12-16): hard na pontuação, soft na participação. Quem declara conflito não pontua (score nulo; tentativa de pontuar → 422) e a abstenção fica registrada em M34. A pessoa não é removida da comissão nem do processo. Igual a M32 RN-9 e T-3. Fonte: modulo-compliance P2 (L36–38); mapa C-7 (M32).
+- RN-5: `audit_log` é append-only: o papel de aplicação não tem UPDATE nem DELETE. Cada registro carrega `prev_hash` e `row_hash` por `coproperty_id`. A cabeça da cadeia é publicada como checkpoint assinado em destino WORM externo (ADR-054; D-3, aceita em 2026-12-16). Fonte: modulo-compliance P3 (L45 e L47); M53 RN-16 e RN-17.
 - RN-6: purga por retenção gera registro `purge.executed` no próprio `audit_log`, com contagem e categoria, sem conteúdo. Fonte: modulo-compliance P5 (L60). **[Resolução #314, 2026-12-14]** o conflito com D-3 (sem DELETE) se resolve por anonimização/crypto-shredding dos campos pessoais + esse evento; nenhuma tabela transacional sofre DELETE físico. Ver [política única de retenção](../../seguranca/retencao-politica-unica.md).
 - RN-7: retenção padrão: 10 anos financeiro e governança; 5 anos operativo (configurável). Confirmação legal: `[PENDENTE-ASESOR]` (Q-2; D-2). Fonte: modulo-compliance L43. **[Superado como número em código por #314]** nenhum prazo vive mais em constante: a política única `retention_policy` (migração 0152) nasce com `period_months` NULL (não purga) e purga automática desligada; os números finais entram por parecer como linhas da tabela, nunca como constantes. A categoria `security_audit` fica com ação `none` até M34-7.
 - RN-8: alerta M6 quando um item vence em menos de 7 dias. Fonte: modulo-compliance L50–52.
@@ -119,7 +119,7 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Só nomes planejados. Nenhuma tabela existe hoje. Evidência de existência: `apps/api/src/db/schema.ts`, `:29`, `:50` (managementCompanies, coproperties, memberships); nenhuma tabela de compliance ou auditoria.
+Nomes planejados, exceto `audit_log` e `audit_log_head` (migração `0109_m34_audit_log.sql`, M34-1, em main). Evidência de existência: `apps/api/src/db/schema.ts`, `:29`, `:50` (managementCompanies, coproperties, memberships); nenhuma tabela de compliance nessa lista.
 
 Chave de tenant em toda tabela de tenant: `coproperty_id` ou `management_company_id`. Tabelas globais declaram "global".
 
@@ -135,7 +135,7 @@ Chave de tenant em toda tabela de tenant: `coproperty_id` ou `management_company
 
 Idempotência: escrita de evidência e de declaração usa `sha256` e chave única para não duplicar.
 
-Nota: M53 cita `M34-compliance.md:24` e `:50` para RN-16 e RN-17. Ao reescrever, essas linhas mudaram. Atualização da referência em M53 é Q-7.
+Nota: M53 RN-16 e RN-17 citam `M34 RN-5` por ID (Q-7, resolvida em 2026-12-16).
 
 ## 6. API
 
@@ -178,21 +178,21 @@ Não usa MQTT. Eventos com dado pessoal carregam referência, não o dado.
 
 ## 9. Estado real no repo
 
-- `apps/api/src/db/schema.ts`: tabelas de tenant, directorio, coeficientes y eventos; sem tabela de auditoria ni compliance.
+- `apps/api/src/db/schema.ts`: tabelas de tenant, directorio, coeficientes y eventos; sem tabela `audit_log` nem de compliance (`access_audit_log` é de acesso, não de M34). `audit_log` fica na migração 0109.
 - `apps/api/src/db/schema.ts`, `:40`, `:67`, `:73`: políticas RLS (`pgPolicy`) só nas tabelas de tenant e membership.
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES` (`revisor_fiscal`, `accountant`).
-- `apps/api/src/tenant/rls.ts` e `apps/api/src/tenant/tenant-rls.test.ts`: isolamento de tenant em geral. Nenhum teste cobre tabela de compliance ou `audit_log` (ausência confirmada por busca).
+- `apps/api/src/tenant/rls.ts` e `apps/api/src/tenant/tenant-rls.test.ts`: isolamento de tenant em geral. `audit_log`: T-1, T-2, isolamento e checkpoints em `apps/api/src/modules/compliance/audit-log-db.test.ts`; precisam de `TEST_DATABASE_URL` (sem ele, são pulados). Nenhum teste de outra tabela de compliance.
 - `apps/api/src/app.ts`: sem rota `/v1/compliance*` nem `/v1/audit*`. `apps/api/src/app.ts:60` tem `/health`.
 - `apps/api/src/health.ts:1-9`: resposta `{status, service, version}`, sem dado de tenant.
-- Busca por `audit_log`, `prev_hash` e `auditLog` em `apps` e `packages`: zero resultados.
+- `audit_log` implementado: `apps/api/db/migrations/0109_m34_audit_log.sql` (append-only; FORCE RLS em `:71-72`; chave HMAC fora do banco em `:7-9`).
 - `docs/product/disclaimers-compliance-m34-ui.md`: borrador R34 (documento, não código).
 - Fixture: nenhuma.
 
-Estado de evidência: `spec-only`.
+Estado de evidência: `dominio` (M34-1 em main).
 
 ## 10. Testes
 
-Os testes abaixo são a especificação de aceite. Nenhum existe hoje.
+Os testes abaixo são a especificação de aceite. T-1 e T-2 existem (M34-1); T-3 a T-9 não.
 
 Estado M34-1 (2026-12-11, revisado após o parecer do QA): T-1 e T-2 implementados em `apps/api/src/modules/compliance/audit-log-db.test.ts`, com a tabela `audit_log` na migração `0109_m34_audit_log` (slot 0109 da fila viva, recorte do #597 sobre a main). Os demais testes (T-3 a T-9) seguem pendentes em M34-2 em diante.
 
@@ -234,9 +234,9 @@ Decisões (D-n):
 | --- | --- | --- | --- |
 | D-1 | Conteúdo dos programas LEY675-GOV, LEY675-FIN, HABEAS-1581, DIAN-OPS, SST-REF e CONTRATACION (itens e fontes) | modulo-compliance P1 (L19–32); critico L101 | pendente asesor |
 | D-2 | Prazos de retenção e base legal por categoria | modulo-compliance L43; critico L79 | `[PENDENTE-ASESOR]`: os valores 10 anos financeiro/governança e 5 anos operativo do produto ficam como proposta referencial, não como prazo em código/tabela; o período final entra por parecer como linha de `retention_policy` (`period_months`), conforme a [política única de retenção](../../seguranca/retencao-politica-unica.md) (#392; resolução provisória anterior superada como número fixo) |
-| D-3 | Imutabilidade: hash encadeado em Postgres com papel sem UPDATE/DELETE (E2), ou WORM (E5) | modulo-compliance L59–63 (`WORM`); mapa §2.12 | pendente CEO (decisão CTO) |
+| D-3 | Imutabilidade: hash encadeado em Postgres com papel sem UPDATE/DELETE (E2), ou WORM (E5) | modulo-compliance L59–63 (`WORM`); mapa §2.12 | `aceita` (Carlos, 2026-12-16): GA = cadeia HMAC em Postgres (0109) + checkpoint assinado em WORM externo (ADR-054); WORM do log inteiro fora de escopo. Produção depende do aceite do ADR-054 pelo Julio |
 | D-4 | Contexto `compliance` separado de `governance`; consome eventos pelo bus | modulo-compliance L595 | aceita (rodada CEO M34) |
-| D-5 | Bloqueio de pontuação por conflito: hard (não participa) ou soft (abstenção registrada) | modulo-compliance L36–38 | pendente CEO |
+| D-5 | Bloqueio de pontuação por conflito: hard (não participa) ou soft (abstenção registrada) | modulo-compliance L36–38 | `aceita` (Carlos, 2026-12-16): hard na pontuação, soft na participação (igual a M32 RN-9 e T-3) |
 | D-6 | Pacote de país (programas por jurisdição) em vez de programas fixos no código | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) D-J1 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): programas por jurisdição via pacote de país, não no código: regra multi-país |
 | D-7 | Agente `agente-compliance` (proposta): mandato e limites da seção 3 | ADR-019 §2–§4; M52 §4.4 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): agente-compliance só lê e monta checklist; não aprova nada: humano decide |
 | D-8 | Limite de export P6 (1 por tenant por hora) | proposta de engenharia (seção 8) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): limite de export P6 de 1 por tenant por hora: proposta com proteção contra vazamento |
@@ -258,10 +258,10 @@ Objeções do Crítico (C-n):
 | Q-1 | Quais itens de LEY675-GOV, LEY675-FIN e HABEAS-1581 são críticos (exigem evidência e aprovação)? `[PENDENTE-ASESOR]` | asesor legal | antes de M34-3 |
 | Q-2 | Qual norma fixa os 10 anos financeiros e governança e os 5 anos operativos? Retenção de dados de consentimento segue o mesmo prazo? `[PENDENTE-ASESOR]` | asesor legal | antes de M34-1 |
 | Q-3 | Qual base legal e finalidade para guardar `actor_id` e IP no `audit_log`? Qual prazo para `consent_record`? `[PENDENTE-ASESOR]` | asesor legal | antes de M34-5 |
-| Q-4 | WORM é exigido para GA ou basta hash encadeado com papel sem escrita (D-3)? | CTO | antes de M34-7 |
+| Q-4 | WORM é exigido para GA ou basta hash encadeado com papel sem escrita (D-3)? **Aceita (Carlos, 2026-12-16):** GA = cadeia HMAC em Postgres + checkpoint assinado em WORM externo (ADR-054); WORM do log inteiro fora de escopo. | CTO | antes de M34-7 |
 | Q-5 | Qual copy aprovada para checklist "cumplido" sem certificação ISO? `[PENDENTE-ASESOR]` | asesor legal + CPO | antes de GA |
-| Q-6 | Conflito bloqueia pontuação (hard) ou só registra abstenção (soft)? | CEO | antes de M34-4 |
-| Q-7 | Atualizar referências de M53 (RN-16, RN-17: `M34-compliance.md:24` e `:50`). Conflito de status de G-TENANT (critico L25/L327) e G-LEGAL-ASM (L29/L84). | engenharia (M53) e operação | antes de M34-1 |
+| Q-6 | Conflito bloqueia pontuação (hard) ou só registra abstenção (soft)? **Aceita (Carlos, 2026-12-16):** hard na pontuação, soft na participação (RN-4). | CEO | antes de M34-4 |
+| Q-7 | **Resolvida (2026-12-16):** M53 RN-16 e RN-17 citam `M34 RN-5` por ID; G-TENANT `cumplido` na plataforma (critico L21), por tabela via T-n; G-LEGAL-ASM segue `abierto` (§2). | engenharia (M53) e operação | — |
 
 ## 12.1 Registro de decisões pendentes (passo 1, GES-179)
 
@@ -273,11 +273,11 @@ Levantamento feito contra `origin/main` (ff72feced). Cada decisão tem o arquivo
 | D-2 / Q-2 (prazos e base legal de retenção) | jurídica | asesor legal | M34-compliance.md:236, :259, :112 (RN-7) | aberta; valores 10/5 anos são referência |
 | Q-3 (base legal de `actor_id`, IP e `consent_record`) | jurídica | asesor legal | M34-compliance.md:260 | aberta |
 | Q-5 e RN-11 (copy de "cumplido" sem certificação) | jurídica + CPO | asesor legal + CPO | M34-compliance.md:116, :262 | aberta |
-| D-3 / Q-4 (hash encadeado vs WORM para GA) | técnica | Carlos (decisão CTO) | M34-compliance.md:237, :261; mapa §2.12 | aberta |
-| D-5 / Q-6 (conflito hard ou soft) | produto | Carlos (decisão CEO) | M34-compliance.md:239, :263; RN-4 linha 109 | aberta |
-| D-9, D-10, D-11 | produto | Carlos | M34-compliance.md:243-245 dizem `aceita`; :276-278 dizem `pendente CEO` | contradição, a resolver |
-| Q-7 (refs de M53 e status de G-TENANT, G-LEGAL-ASM) | documentação | Carlos (com M53) | M34-compliance.md:264; critico L25, L29, L84, L327 (spec :57-58) | aberta |
-| Estado da spec | documentação | Carlos | M34-compliance.md:4 (`dominio`) vs :14 (`bloqueado`); docs/modulos/README.md (linha M34: `defasada (diz spec-only)`) | contradição, a resolver |
+| D-3 / Q-4 (hash encadeado vs WORM para GA) | técnica | Carlos (decisão CTO) | M34-compliance.md:237, :261; mapa §2.12 | resolvida (Carlos, 2026-12-16); aceite do ADR-054 pelo Julio segue |
+| D-5 / Q-6 (conflito hard ou soft) | produto | Carlos (decisão CEO) | M34-compliance.md:239, :263; RN-4 linha 109 | resolvida (Carlos, 2026-12-16) |
+| D-9, D-10, D-11 | produto | Carlos | M34-compliance.md:243-245 dizem `aceita`; §14 dizia `pendente CEO` | resolvida: §14 corrigida para `aceita` |
+| Q-7 (refs de M53 e status de G-TENANT, G-LEGAL-ASM) | documentação | Carlos (com M53) | M34-compliance.md:264; critico L25, L29, L84, L327 (spec :57-58) | resolvida (Carlos, 2026-12-16); G-LEGAL-ASM segue `abierto` |
+| Estado da spec | documentação | Carlos | M34-compliance.md:4 (`dominio`) vs :14 (`bloqueado`); docs/modulos/README.md (linha M34: `defasada (diz spec-only)`) | resolvida na spec (§9, §10 e linha 13 em `dominio`) |
 | RN-5 (append-only) | segurança | Segurança (fechado) | apps/api/db/migrations/0109_m34_audit_log.sql:10-15, :73; audit-log-db.test.ts (T-1, T-2) | implementado em main |
 | RN-9 (sem PII no `audit_log`, só `payload_ref` e hash) | segurança | Segurança | 0109_m34_audit_log.sql:35, :46-47 | constraint presente; export sem PII (T-5) ainda não verificado |
 
@@ -291,11 +291,11 @@ Levantamento feito contra `origin/main` (ff72feced). Cada decisão tem o arquivo
 
 ## 14. Fora de escopo
 
-- Parecer jurídico, certificação ISO ou selo de conformidade (D-9; dono CEO + Legal; `pendente CEO`).
-- WORM como requisito de E2 (D-3; dono CTO; `pendente CEO`; fica em M34-7).
-- SIEM enterprise e APM comercial (D-10; dono CSO + CTO; `pendente CEO`).
-- Captura de tela ou gravação de sessão (D-11; dono CSO + DP; `pendente CEO`).
-- Programas de outros países (D-6; dono CEO; `pendente CEO`; pacote futuro, ADR própria).
+- Parecer jurídico, certificação ISO ou selo de conformidade (D-9; dono CEO + Legal; `aceita`).
+- WORM do log inteiro como requisito de GA (D-3; `aceita`). Checkpoint WORM externo é obrigatório (ADR-054; M34-7).
+- SIEM enterprise e APM comercial (D-10; dono CSO + CTO; `aceita`).
+- Captura de tela ou gravação de sessão (D-11; dono CSO + DP; `aceita`).
+- Programas de outros países (D-6; dono CEO; `aceita`; pacote futuro, ADR própria).
 
 ## 15. Backlog
 
@@ -304,7 +304,7 @@ Levantamento feito contra `origin/main` (ff72feced). Cada decisão tem o arquivo
 | M34-1 | E0/E2 | `audit_log` append-only com `prev_hash`, papel sem UPDATE/DELETE, T-1 e T-2 | G-COMPLIANCE-AUDIT; G-TENANT; D-3 |
 | M34-2 | E2 | Contexto `compliance` e contrato de eventos (seção 7) | M34-1 |
 | M34-3 | E5 ext. | Programas, itens, estados, alertas M6 (RN-1, RN-2, RN-8) | G-COMPLIANCE-AUDIT; G-LEGAL-ASM; D-1 |
-| M34-4 | E4 ext. | Declaração de conflito e bloqueio de pontuação (RN-4, T-3) | D-5; M32 |
+| M34-4 | E4 ext. | Declaração de conflito e bloqueio de pontuação (RN-4, T-3) | M32 (D-5 aceita) |
 | M34-5 | E5 ext. | HABEAS-1581: ROPA, consentimentos, derechos, retenção (P5) | G-DPA-BIO; D-2; Q-3 |
 | M34-6 | E5 ext. | Export P6 (RN-10, T-5) | M34-1; M37-7 |
-| M34-7 | E5 | WORM e prova de restauração de backup | D-3; Q-4 |
+| M34-7 | E5 | Prova de restauração de backup + checkpoint WORM externo (ADR-054) | D-3 e Q-4 aceitas; aceite do ADR-054 pelo Julio |

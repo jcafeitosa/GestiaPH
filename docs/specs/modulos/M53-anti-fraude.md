@@ -167,8 +167,8 @@ Cada regra tem fonte. Regra jurídica fica `[PENDENTE-ASESOR]`. Limiar sem fonte
 
 | ID | Regra | Fonte |
 | --- | --- | --- |
-| RN-16 | Toda alteração de regra, alerta, retenção, liberação e kill switch gera linha em `audit_log` com `prev_hash`. | `M34-compliance.md:24`; ver também `M34-compliance.md:50` |
-| RN-17 | `audit_log` é append-only: `UPDATE` e `DELETE` negados pelo banco. | `M34-compliance.md:50` |
+| RN-16 | Toda alteração de regra, alerta, retenção, liberação e kill switch gera linha em `audit_log` com `prev_hash`. | `M34 RN-5` (`M34-compliance.md`, §4) |
+| RN-17 | `audit_log` é append-only: `UPDATE` e `DELETE` negados pelo banco. | `M34 RN-5` (`M34-compliance.md`, §4) |
 | RN-18 | Painel do proprietário mostra estado dos controles, contagem e tipologia, sem nome de fornecedor, residente, funcionário nem valor de caso. | `pesquisa §6` (`:300–311`) |
 | RN-19 | Resumo para assembleia sai só com disclaimer aprovado por Legal. | `critico-consolidado.md:29` (G-LEGAL-ASM); `[PENDENTE-ASESOR]` Q-8 |
 
