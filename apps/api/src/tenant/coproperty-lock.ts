@@ -17,6 +17,6 @@ export async function lockCoproperty(
 		.select({ id: coproperties.id })
 		.from(coproperties)
 		.where(eq(coproperties.id, copropertyId))
-		.for("update");
+		.for("no key update");
 	if (!row) throw new CopropertyNotFoundError();
 }
