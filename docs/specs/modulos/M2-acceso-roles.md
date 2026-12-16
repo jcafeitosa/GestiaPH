@@ -255,6 +255,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | D-5 | Mapeo P-* → roles. | personas-consejo-roles-rbac.md | decidido (CPO): [DC-1](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) |
 | D-6 | Brasil (`BR`) fora do sistema (D-O1). Nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-7 | SSO corporativo (SAML/OIDC) para administradoras e consejos: não há requisito nas fontes; corte explícito deste módulo. | sem fonte nas fontes do programa [INFERÊNCIA] | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): SSO em duas fatias, OIDC primeiro e SAML depois |
+| D-8 | Seletor de contexto para usuário com múltiplos papéis: após o login, o usuário escolhe o papel ou a copropiedad em vez de cair no primeiro shell. | #462 (RF-190; revisão CPO 2026-12-10, P2) | `aceita` (Julio, via CPO, #462) |
 
 **Objeciones del Crítico (C-n):**
 
