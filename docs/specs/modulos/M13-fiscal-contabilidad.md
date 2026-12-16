@@ -432,6 +432,19 @@ Estado de evidência: `spec-only` para o M13 inteiro. `month-close` é fixture, 
 | T-14 | Rascunho NIIF sai com a marca "BORRADOR — NO CERTIFICADO". | RN-11 |
 | T-15 | Exógena é gerada pré-validada sem chamada de apresentação. | RN-12 |
 | T-16 | Testes de FE rodam sem rede (provedor simulado). | dian-facturacion-electronica |
+| T-17 | Sugestão gerada pelo mapeamento PUC nasce como `draft` e não tem campo de certificação na API. Defeito: sistema apresentado como contabilidade certificada. | RN-8 |
+| T-18 | XML, PDF e CUFE ficam retidos por 10 anos; exclusão antes desse prazo é recusada. Defeito: purga antes da retenção. | RN-13 |
+| T-19 | Emissor A não usa faixa, provedor nem fila do emissor B; numeração é por emissor. Defeito: faixa ou fila compartilhada. | RN-17, RN-3 |
+| T-20 | Provedor `manual-dian` gera pré-fatura em `a_emitir`; sem prefixo, consecutivo e CUFE registrados, o item não sai de `a_emitir`. Defeito: cobrança tratada como emitida sem registro. | RN-18 |
+| T-21 | Cobrança só vira `faturada` a partir de `registrada` e com flag ligada; rejeição volta a `a_emitir` com motivo. Defeito: faturada sem registro válido. | RN-19 |
+| T-22 | Número fora da faixa do emissor (consecutivo fora de [from, to], prefixo acima de 4 caracteres ou data após `validUntil`) é recusado. Defeito: número fora da faixa autorizada. | RN-20 |
+| T-23 | Contingência sem motivo é recusada (`validation`); com motivo, fica em estado próprio. Defeito: contingência sem rastro. | RN-21 |
+| T-24 | Limite de documentos e prazo de transmissão vêm da configuração do emissor; trocar a configuração muda o comportamento sem deploy. Defeito: valor fixo no código. | RN-22 |
+| T-25 | Cuota de administración gera cuenta de cobro e nenhum documento fiscal eletrônico. Defeito: cuota emitida como FE. | RN-23 |
+| T-26 | Emissor sem status habilitado (portal `Aceptado` ou `Habilitado` registrado) não emite em produção. Defeito: produção antes da habilitação. | RN-24 |
+| T-27 | Nota crédito ou débito sem factura de origem (prefixo, número, CUFE) é recusada. Defeito: nota órfã. | RN-25 |
+| T-28 | Contingência tipo 03 sem referência à factura de talonário (prefixo, número, data) é recusada. Defeito: contingência sem origem. | RN-26 |
+| T-29 | Receita extra do conjunto é lançada 100% no FINV; nenhum lançamento vai ao fundo de imprevistos sem ata de assembleia. Defeito: mistura de fundos. | RN-27 |
 
 ---
 
@@ -461,21 +474,21 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 
 | ID | Decisão | Estado | Dono | Fonte |
 | --- | --- | --- | --- | --- |
-| D-1 | Modelo de país: pacote + adaptador (D-J1, pendente; referência a ADR-022 removida: ADR-022 não existe no repo) | pendente CEO | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | pendente CTO | CTO + CEO | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
-| D-3 | Guarda de país no suite de contrato para pacote de outro país sem pacote completo | pendente CEO | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-1 | Modelo de país: pacote + adaptador (D-J1; referência a ADR-022 removida: ADR-022 não existe no repo) | resolvido: pacote + adaptador, sem ramo de país no núcleo (RN-16, RN-22); decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | resolvido: `FiscalDocumentProvider`, nome já usado em `apps/api/src/modules/fiscal/providers/provider.ts`; docs com `ElectronicInvoiceProvider` alinhadas em M13-9; decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CTO + CEO | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
+| D-3 | Guarda de país no suite de contrato para pacote de outro país sem pacote completo | resolvido: ativação de pacote sem `source`, `valid_from` e `asesor_legal` é recusada (T-10, T-11); decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | D-4 | Moeda, arredondamento e formatos fiscais | resolvido em parte: dinheiro em unidade menor inteira (`bigint`, `amount_minor`) por decisão do CEO de 2026-12-10 (#294); arredondamento do IVA em unidade menor é half-up provisório (P27, 2026-12-11: manter 19% half-up até validação tributária/do contador), aplicado em `taxMinorOf` (manual-dian) e no billing SaaS (#297); formatos e demais regras fiscais seguem pendentes do asesor + CFO | CFO | [multi-país §9 D-J4](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | D-5 | Estado do ADR-003: `accepted` (ADR, 2026-12-08) vs `proposed` (registro do debate CFO, 2026-12-07) | resolvido: `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
 | D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | resolvido: `abierto` (D-O3 §3, sem dossiê datado) | CEO + CFO | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) |
 | D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.92 "Contabilidad, DIAN, NIIF"; nota do catálogo cita l.87) | resolvido: l.50 é canônica (D-O3 §5); l.92 é defeito de catálogo (LotFontes) | CEO | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) |
 | D-8 | Emissor FE: NIT copropiedad default vs NIT administradora | pendente asesor (validação) | asesor + CEO | [acta CEO](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) H3 |
-| D-9 | Folha eletrônica DIAN fora do sistema (apenas export de M39). | pendente CEO | CEO + CHRO | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) |
-| D-10 | PT certificado próprio fora do sistema até reavaliação em C4+. | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| D-9 | Folha eletrônica DIAN fora do sistema (apenas export de M39). | resolvido: fora do sistema, só export de M39; decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CEO + CHRO | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) |
+| D-10 | PT certificado próprio fora do sistema até reavaliação em C4+. | resolvido: fora até reavaliação em C4+ (B-2 contrata PT); decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | D-11 | Apresentação automática à DIAN (exógena e impostos) fora do sistema. | pendente CEO | CEO + asesor | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4; RN-12 |
 | D-12 | Assessoria tributária automática fora do sistema. | pendente asesor | asesor + CEO | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
-| D-13 | Integração Siigo como fonte de dados (M47, spec separada). | pendente CEO | CEO + CMO | [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) |
-| D-14 | OCR de faturas de fornecedor (M48, spec separada). | pendente CEO | CEO | Sección 14 de esta spec |
-| D-15 | POS (OUT-6) fora do sistema. | pendente CEO | CEO | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
+| D-13 | Integração Siigo como fonte de dados (M47, spec separada). | resolvido: sem integração viva; só export em arquivo validado pelo contador (igual a M47 D-2); decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CEO + CMO | [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) |
+| D-14 | OCR de faturas de fornecedor (M48, spec separada). | resolvido: OCR interno, sem provedor externo (igual a M48 D-2); decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CEO | Sección 14 de esta spec |
+| D-15 | POS (OUT-6) fora do sistema. | resolvido: fora do sistema; decidido (Carlos, DEC-2026-12-16-M13-fiscal, GES-151) | CEO | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
 
 ### Objeções (C-n)
 
@@ -549,3 +562,4 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 | M13-6 | Nota de crédito e reversão (T-7) | M13-5 | C2 |
 | M13-7 | Ingestão de fornecedor e RADIAN (C5a, C5b) | M24, M13-5 | C5 |
 | M13-8 | Exógena pré-validada (T-15) e rascunho NIIF (T-14) | Q-4, Q-8, M13-3 | C5 |
+| M13-9 | Alinhar docs que citam `ElectronicInvoiceProvider` ao nome `FiscalDocumentProvider` (D-2) | — | C2 |
