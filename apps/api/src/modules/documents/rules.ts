@@ -138,6 +138,23 @@ export function canDo(
 	return roles.some((r) => ACTION_ROLES[capability].includes(r));
 }
 
+/**
+ * Approval by category (§3 "A em FIN"): `presidente_consejo` and `consejero` approve any category;
+ * `tesorero_consejo` approves FIN only. Other roles cannot approve at all.
+ */
+export function canApproveCategory(
+	roles: readonly string[],
+	category: DocumentCategory,
+): boolean {
+	if (
+		roles.some(
+			(r) => r === Role.CONSEJERO || r === Role.PRESIDENTE_CONSEJO,
+		)
+	)
+		return true;
+	return roles.includes(Role.TESORERO_CONSEJO) && category === "FIN";
+}
+
 /** Upload, new version and submit-review: `admin_ph` and `secretario_consejo`, plus `accountant` for FIN (§3 "E em FIN"). */
 export function canEditCategory(
 	roles: readonly string[],
