@@ -8,7 +8,7 @@ prioridade: P0
 
 # M9 Pagos en línea: spec técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Wompi merchant/checkout/webhook + `payment_intents`; sem criar intent por API, settlement ou credencial por copropiedad. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Wompi merchant/checkout/webhook, `payment_intents` (migración 0100) y liquidación M8 del webhook (#293); sin ruta para crear intent por API ni credencial por copropiedad. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparación: `bloqueado` (decisiones `D-5`, `D-9`, `D-11` y `D-14` decididas por el CEO el 2026-12-10, ver sección 11 con marca `[DECIDIDO-CEO]`; las demás `D-1` a `D-4`, `D-6` a `D-8`, `D-10`, `D-12` y `D-13` siguen pendientes de CEO o asesor legal; `D-15` aceita; ver sección 11).
 Estado de evidencia: `parcial`. Existen rutas reales de configuración de merchant Wompi, firma de checkout y verificación de checksum de webhook. `payment_intents` persiste y el webhook ya liquida en el ledger M8 de forma idempotente (`apps/api/src/payments/settlement.ts`, #293). Falta crear intent por API desde cargos y credencial por copropiedad.
@@ -76,7 +76,7 @@ Matriz planeada. `✔` = permitido, `✖` = no permitido, `✔ propia unidad` = 
 | Ver merchant-config (`GET /v1/payments/wompi/merchant-config`) | ✔ | ✔ | ✖ | ✖ | ✖ | Sin RBAC (`apps/api/src/app.ts:179-181`) |
 | Crear intent de pago (`POST /v1/payments/intents`) | ✔ propia unidad | ✖ | ✖ | ✖ | ✖ | No existe |
 | Ver estado de su intent (`GET /v1/payments/intents/:id`) | ✔ propia unidad | ✔ coproperty | ✔ coproperty | ✔ consolidado sin detalle PII | ✖ | No existe |
-| Firmar checkout (`POST /v1/payments/wompi/checkout-signature`) | ✖ (solo vía intent, D-7) | ✖ | ✖ | ✖ | ✖ | Sin RBAC; acepta `amountInCents` del cuerpo (`apps/api/src/payments/wompi-routes.ts`) |
+| Firmar checkout (`POST /v1/payments/wompi/checkout-signature`) | ✖ (solo vía intent, D-7) | ✖ | ✖ | ✖ | ✖ | Exige sesión y tenant (`requireTenantContext`); monto y moneda del intent; 422 si el cuerpo no coincide; solo intent `pending` (`apps/api/src/payments/wompi-routes.ts:86-137`) |
 | Recibir evento (`POST /v1/webhooks/wompi`) | ✖ | ✖ | ✖ | ✖ | ✔ con checksum | Valida checksum; persiste idempotente y liquida el ledger M8 (`apps/api/src/payments/wompi-routes.ts`, `settlement.ts`); referencia con copropiedad embebida |
 | Reverso con motivo | ✖ | ✖ | ✔ con motivo y auditoría | ✖ | ✖ | No existe; `[PENDENTE-ASESOR]` (RN-10) |
 | Configurar credenciales por copropiedad | ✖ | ✔ (solo cuenta NIT del conjunto) | ✖ | ✖ | ✖ | No existe (`coproperty_wompi_credentials` planeado) |
@@ -104,7 +104,7 @@ Roles existentes: `TESORERO_CONSEJO` (`apps/api/src/auth/roles.ts:13`), `ACCOUNT
 - **US-4** Como contador quiero rastrear cada transición de estado de un pago con motivo para cerrar el mes.
 
 Reglas:
-- **RN-1** Monto y referencia se generan en la API a partir de cargos de M8, nunca desde el cliente. Fuente: `docs/engineering/integracion-wompi.md:71` ("Monto y referencia siempre generados en API"). Hoy el endpoint de firma acepta `amountInCents` y `reference` del cuerpo (`apps/api/src/payments/wompi-routes.ts`): **brecha**, ver C-7.
+- **RN-1** Monto y referencia se generan en la API a partir de cargos de M8, nunca desde el cliente. Fuente: `docs/engineering/integracion-wompi.md:71` ("Monto y referencia siempre generados en API"). Hoy la firma toma monto y moneda del intent y responde 422 ante divergencia (`apps/api/src/payments/wompi-routes.ts:86-137`). Falta la ruta que crea el intent desde cargos (`POST /v1/payments/intents`, no existe en `origin/main`): **brecha**, ver C-7 y M9-3.
 - **RN-2** Estados internos planeados: `pending`, `approved`, `declined`, `voided`, `error`. Estado crudo de Wompi guardado en `wompi_status` en mayúsculas (`APPROVED`, `DECLINED`, `VOIDED`, `ERROR`, y `PENDING` en ADR-002). Casing interno pendiente: `D-4`.
 - **RN-3** El webhook no escribe cartera por fuera del ledger. Desde #293 el consumidor idempotente corre en la misma transacción del evento verificado: `payment_settlement.wompi_transaction_id` es único, así que una reentrega aplica una sola vez, y `finance.payment.confirmed.v1` se publica por el event store/outbox para los consumidores posteriores. Desviación registrada del diseño asíncrono original (`payment_webhook_events` + relay): el consumidor síncrono elimina la ventana de evento aceptado sin aplicar; el relay sigue siendo la alternativa si se exige desacoplar (`docs/architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md:19-21`; `docs/programa/debates/debate-sd.md:34-36`).
 - **RN-4** Checksum inválido: `403 invalid_checksum` sin cambios en base (`apps/api/src/payments/wompi-routes.ts`). Se persiste el evento y se responde `200` solo después del commit; si falla la persistencia, la respuesta no es `200` para que Wompi reintente (`docs/architecture/adr/ADR-002-wompi-payment-flow.md:38`; Wompi reintenta si la respuesta no es `200`, máximo 3 veces en 24 horas, [Wompi, Eventos](https://docs.wompi.co/docs/colombia/eventos/)). Hoy persiste idempotente antes de responder (LF-41 `2392002`); el fallo de persistencia responde `500 persist_failed` (`wompi-routes.ts:137-138`). Mapeo a PaymentIntent/ledger pendiente (C-1).
@@ -121,9 +121,12 @@ Reglas:
 
 ## 5. Modelo de datos
 
-Todas las tablas son planeadas. Hoy no existe ninguna (`apps/api/src/db/schema.ts`; migraciones `0000`–`0009` sin tablas de pagos de cartera; sólo `wompi_webhook_events`).
+Estado por tabla (verificado en `origin/main` ff72feced):
+- `payment_intents`: implementada en `apps/api/db/migrations/0100_payment_intents.sql` con RLS `FORCE`. Las columnas difieren del modelo de abajo (`amount_in_cents` en vez de `amount_minor`; `created_by_user_id` en vez de `payer_user_id`; sin `unit_id`). Alinear en M9-1.
+- `payment_allocation` y `payment_settlement`: implementadas en `apps/api/db/migrations/0135_dinheiro_convencao_e_ledger.sql` (nombre singular; la spec usa `payment_settlements`).
+- `payment_webhook_events` y `coproperty_wompi_credentials`: siguen planeadas. La deduplicación real usa `wompi_webhook_events` (`apps/api/src/db/schema.ts:862`).
 
-`payment_intents` (planeado)
+`payment_intents` (implementada en 0100; columnas a alinear con el código)
 | Columna | Tipo | Nulo | PII | Notas |
 | --- | --- | --- | --- | --- |
 | id | uuid | no | no | PK |
@@ -253,8 +256,8 @@ Fuera de la tabla: M24 no emite ni consume evento de pago; los pagos salientes y
 Evidencia (`real` o `parcial` con path:line):
 - `apps/api/src/app.ts:98-101`: discovery lista las 3 rutas de pagos.
 - `apps/api/src/app.ts:179-181`: `GET /v1/payments/wompi/merchant-config` (parcial; sin RBAC).
-- `apps/api/src/app.ts:182-184`: `POST /v1/payments/wompi/checkout-signature` (parcial; sin RBAC).
-- `apps/api/src/app.ts:185-187`: `POST /v1/webhooks/wompi` (parcial; valida, no persiste).
+- `apps/api/src/app.ts:1267-1268`: `POST /v1/payments/wompi/checkout-signature` (sesión y tenant; monto del intent).
+- `apps/api/src/app.ts:1273-1274`: `POST /v1/webhooks/wompi` (valida, persiste idempotente y liquida con `settleWompiTransaction`, #293).
 - `apps/api/src/payments/wompi-routes.ts`: `wompi_not_configured` 503.
 - `apps/api/src/payments/wompi-routes.ts`: merchant-config.
 - `apps/api/src/payments/wompi-routes.ts`: checkout-signature; 503 `wompi_not_configured` en `:59`; `:67-80` valida JSON, `reference`, `amountInCents` entero positivo y `currency`.
@@ -262,8 +265,8 @@ Evidencia (`real` o `parcial` con path:line):
 - `apps/api/src/payments/wompi-routes.ts`: `invalid_json`; `:108`: `invalid_event_shape`.
 - `apps/api/src/payments/wompi-routes.ts`: header `X-Event-Checksum` y verificación.
 - `apps/api/src/payments/wompi-routes.ts`: `403 invalid_checksum`.
-- `apps/api/src/payments/wompi-routes.ts`: fallo de persistencia de `wompi_webhook_events` → `500 persist_failed`. Mapeo a PaymentIntent/ledger no implementado (sin código).
-- `apps/api/src/payments/wompi-routes.ts`: `200 { received, event, status }` sin escritura.
+- `apps/api/src/payments/wompi-routes.ts`: fallo de persistencia de `wompi_webhook_events` → `500 persist_failed` (`:250-251`).
+- `apps/api/src/payments/wompi-routes.ts:257-268` y `apps/api/src/payments/settlement.ts`: liquidación en el ledger M8, idempotente por `wompi_transaction_id`.
 - `apps/api/src/wompi/webhook.ts:4-13`: `readPath` (propiedades variables del evento).
 - `apps/api/src/wompi/webhook.ts:29-42`: checksum SHA-256 de propiedades + `timestamp` + secreto de eventos.
 - `apps/api/src/wompi/webhook.ts:44-59`: `verifyWompiEventChecksum`; acepta `signature.checksum` o el header.
@@ -275,8 +278,8 @@ Evidencia (`real` o `parcial` con path:line):
 - `apps/api/src/wompi/webhook.test.ts:5-48`: checksum con ejemplo de docs Wompi y rechazo de firma inválida.
 - `apps/api/src/wompi/integrity.test.ts`: determinismo de la firma.
 - `apps/api/src/payments/`: tests de rutas en `wompi-routes.test.ts` y `wompi-webhook.test.ts`. No hay test de `POST /v1/payments/intents` porque la ruta no existe.
-- `apps/api/src/db/schema.ts`: `wompi_webhook_events` (`:355`) guarda eventos; no hay tabla de PaymentIntent ni de ledger de pagos.
-- `apps/api/db/migrations`: `0000`–`0018`; ninguna migración crea PaymentIntent ni ledger.
+- `apps/api/src/db/schema.ts:862`: `wompi_webhook_events` guarda eventos; `paymentIntents` y el ledger M8 (`payment_allocation`, `payment_settlement`) están en el esquema.
+- `apps/api/db/migrations`: `0000`–`0154`; `0100_payment_intents.sql` crea `payment_intents` y `0135_dinheiro_convencao_e_ledger.sql` crea `payment_allocation` y `payment_settlement`.
 - `packages/contracts/src/finance.ts:3`: solo `monthCloseSchema`; sin contrato de pagos.
 - `apps/api/src/modules/finance/handlers.ts`: `handleMonthClose` responde 200 com checklist real do período (#402): `wompi_matched` derivado de `payment_intents`; `bank_reconciled`/`ledger_closed` falsos até persistir essas fontes; período inválido 422. Testes: `month-close.test.ts` (puro) e `month-close-db.test.ts` (Postgres).
 - Conciliación Wompi (`wompi_matched`): sin implementación; no hay fixture en `apps/api/src/modules/domain/dev-fixtures.ts`.
@@ -290,7 +293,7 @@ Evidencia (`real` o `parcial` con path:line):
 | T-2 | RN-4 | respuesta 200 antes del commit; falla de base devuelve 200 (pérdida silenciosa) |
 | T-3 | RN-5 | mismo `dedupe_key` dos veces produce dos filas o dos settlements |
 | T-4 | RN-5 capa 2 | dos transacciones APPROVED distintas para mismo intent: un único settlement por `wompi_transaction_id` |
-| T-5 | RN-1 | (planeado) un intent de pago ignorará el monto del cliente y usará la suma de cargos; la ruta no existe. Hoy `checkout-signature` valida `amountInCents` en `wompi-routes.ts:67-80` |
+| T-5 | RN-1 | (planeado) un intent de pago ignorará el monto del cliente y usará la suma de cargos; la ruta de creación no existe. Hoy `checkout-signature` toma el monto del intent y responde 422 ante divergencia (`wompi-routes.ts:86-137`) |
 | T-6 | RN-6 | `DECLINED`, `VOIDED`, `ERROR` no crean settlement ni tocan cartera |
 | T-7 | RN-7 | arranque en producción sin `WOMPI_ENV` debe fallar (unitario cubierto en `config.test.ts`; prueba de arranque pendiente) |
 | T-8 | US-1, ADR-001 | residente de copropiedad A no crea intent sobre unidad de B (requiere G-TENANT) |
@@ -331,7 +334,7 @@ Decisiones (`D-n`):
 | D-4 | Casing de `status`: minúsculas internas + `wompi_status` crudo (propuesta) vs mayúsculas (ADR-002) | `ADR-002`; `integracion-wompi.md:53`; criterios M9 previos | pendente CEO | CTO |
 | D-5 | Nombre de interfaz (`PaymentGateway` / `payment_provider` / `WompiAdapter`) y de tabla de idempotencia de consumidor (`processed_event`, `payment_webhook_events`) | `debate-dp.md:31`; `debate-cto.md:91`; `critico-consolidado` | `[DECIDIDO-CEO 2026-12-10, revogável]`: interfaz `PaymentProvider` (Wompi primer adaptador); la deduplicación PSP mantiene la tabla existente `wompi_webhook_events`; el nombre de la tabla de idempotencia del consumidor queda para la fatia M8 (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CTO |
 | D-6 | Fase de Apple Pay / Google Pay: P1 (producto) o condicionado a certificación PSP (`debate-cto.md:159`; `debate-critic.md:179`) | `modulo-pagos-residente.md:124`; `debate-cto.md:159`; `debate-critic.md:179` | pendente CEO | CEO + CPO + CTO |
-| D-7 | `checkout-signature` acepta monto del cliente hoy; propuesta de que solo firme intents creados por API | `wompi-routes.ts:55-83`; `integracion-wompi.md:71` | pendente CEO | CTO |
+| D-7 | `checkout-signature` acepta monto del cliente hoy; propuesta de que solo firme intents creados por API. Nota: el código ya firma solo intents `pending` con monto del intent (`wompi-routes.ts:86-137`); la decisión sobre la ruta de creación sigue abierta | `wompi-routes.ts:86-137`; `integracion-wompi.md:71` | pendente CEO | CTO |
 | D-8 | Estado canónico de G-PAY (3 criterios: "recibo ≠ FE"; "API agnóstica, tokenización"; "contrato Wompi + PCI") | `critico-consolidado.md:32,87,135`; `cluster-financeiro-fiscal-pagos.md:12` | pendente CEO | CEO + CFO |
 | D-9 | Nombre del evento de salida: `payment.intent.approved` (M9 previo) vs `payment.settled` (ADR-002) | `ADR-002`; M9 previo; `debate-critic` | `[DECIDIDO-CEO 2026-12-10, revogável]`: se mantiene `payment.settled` del ADR-002; renombrar el evento exige enmienda del ADR, no decisión del módulo (registro canônico `decisoes-ceo-2026-12-10.tsv`) | CEO + CTO |
 | D-10 | Métodos Nequi y Bancolombia dentro de M9 (rótulo "P2" na fonte). | `modulo-pagos-residente.md:124-125` | pendente CEO | CEO + CPO |
@@ -350,7 +353,7 @@ Objeciones del Crítico (`C-n`):
 - C-4 Titular D1 vs conta administradora (`modulo-cambio-administradora.md:306`). Ver D-2.
 - C-5 G-PAY con 3 criterios y 2 estados en el cluster. Ver D-8.
 - C-6 Checklist Wompi duplicado: `docs/programa/checklist-onboarding-wompi-copropiedad.md` y `docs/integrations/checklist-onboarding-wompi-coproperty.md` (misma pauta). Consolidación pendiente (FIN-23).
-- C-7 `checkout-signature` acepta `amountInCents` y `reference` del cliente (`wompi-routes.ts:67-80`), contra RN-1.
+- C-7 `checkout-signature` aceptaba `amountInCents` y `reference` del cliente (`wompi-routes.ts:67-80` en la versión anterior). Estado en `origin/main` ff72feced: la firma toma monto y moneda del intent (`wompi-routes.ts:86-137`). Cierre formal de la objeción lo decide el Crítico; la ruta de creación de intent sigue pendiente (M9-3).
 
 ## 12. Perguntas abertas
 
@@ -367,8 +370,8 @@ Objeciones del Crítico (`C-n`):
 
 ## 13. Riscos e dependências (máx 5)
 
-1. Webhook sin mapeo a cartera: pago aprobado en Wompi no se refleja en cartera (persistido en `wompi_webhook_events`; falta mapeo, `wompi-routes.ts:136-138`). Depende de D-3.
-2. Monto y referencia aceptados del cliente (`wompi-routes.ts:67-80`): permite firmar montos arbitrarios. Depende de D-7.
+1. Liquidación a cartera conectada (#293, `settlement.ts`). Riesgo residual: cobertura de fallo de base (T-2) y la decisión D-3 sobre persistir antes de 200.
+2. Monto y referencia: la firma ya usa el monto del intent (`wompi-routes.ts:86-137`). Riesgo residual: la ruta de creación de intent aún no existe (M9-3); depende de D-7.
 3. Credenciales globales por entorno (`config.ts:12-16`, `:18-38`) y `WOMPI_ENV` obligatorio (`config.ts:40-41`): sin separación por copropiedad (G-PAY, D1).
 4. Sin RLS real ni RBAC en rutas de pago (G-TENANT; `app.ts:179-184`).
 5. Recibo confundido con factura DIAN (G-FISC) y evento sin id en el cuerpo de Wompi que exige dedupe compuesto (RN-5).
@@ -384,7 +387,7 @@ Objeciones del Crítico (`C-n`):
 
 - M9-1: migración de `payment_intents`, `payment_webhook_events`, `payment_settlements` con `coproperty_id`, RLS y restricciones de unicidad (RN-5). Épica E3. Depende de G-TENANT, ADR-001.
 - M9-2: persistencia del webhook antes de 200, con outbox y reintento de Wompi si falla (RN-4, T-2). Épica E3. Depende de D-3 y G-PAY.
-- M9-3: `POST /v1/payments/intents` con monto desde cargos de M8 y `Idempotency-Key` (RN-1, T-5). Épica E3. Depende de D-7 y M8.
+- M9-3: `POST /v1/payments/intents` con monto desde cargos de M8 y `Idempotency-Key` (RN-1, T-5). Épica E3. Depende de D-7 y M8. Estado: pendiente, la ruta no existe en `origin/main` ff72feced.
 - M9-4: `coproperty_wompi_credentials` por `coproperty_id` y `WOMPI_ENV` obligatorio (RN-7, D-2). Épica E3. Depende de G-PAY (D1).
 - M9-5: `createTransaction` desde el flujo de intent con `acceptance_token` vigente. No existe en `apps/api/src/wompi/client.ts` (solo `getMerchantAcceptance`). Épica E3. Depende de G-PAY.
 - M9-6: tests T-1 a T-10 en CI con Postgres real. Épica E3. Depende de G-TENANT.
