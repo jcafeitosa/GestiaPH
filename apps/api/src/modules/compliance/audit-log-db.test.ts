@@ -4,6 +4,9 @@
 // trail; concurrent appends both commit. Needs TEST_DATABASE_URL.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../../tenant/dev-store.ts";
@@ -108,6 +111,79 @@ describe("M34-1 key handling and checkpoints (no database)", () => {
     expect(() => loadAuditChainKey({ AUDIT_CHAIN_HMAC_KEY: Buffer.from("short").toString("base64") })).toThrow(/audit_chain_key_short/);
     const ok = loadAuditChainKey({ AUDIT_CHAIN_HMAC_KEY: randomBytes(32).toString("base64") });
     expect(ok.bytes.length).toBeGreaterThanOrEqual(32);
+  });
+
+  describe("CISO #633: key custody in production", () => {
+    const b64 = randomBytes(32).toString("base64");
+    const withKeyFile = (content: string, fn: (path: string) => void) => {
+      const dir = mkdtempSync(join(tmpdir(), "audit-key-"));
+      const path = join(dir, "key");
+      writeFileSync(path, `${content}\n`);
+      try {
+        fn(path);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+
+    test("production refuses the key from the environment and never echoes the value", () => {
+      let message = "";
+      try {
+        loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY: b64 });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).toMatch(/audit_chain_key_env_forbidden/);
+      expect(message).not.toContain(b64);
+    });
+
+    test("production without a key file fails; NODE_ENV=production behaves the same", () => {
+      expect(() => loadAuditChainKey({ APP_ENV: "production" })).toThrow(/audit_chain_key_missing/);
+      expect(() => loadAuditChainKey({ NODE_ENV: "production", AUDIT_CHAIN_HMAC_KEY: b64 })).toThrow(/audit_chain_key_env_forbidden/);
+    });
+
+    test("production with the key file passes", () => {
+      withKeyFile(b64, (path) => {
+        const key = loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY_FILE: path });
+        expect(key.bytes.equals(Buffer.from(b64, "base64"))).toBe(true);
+      });
+    });
+
+    test("production refuses a leftover env key even when the file is set, without leaking either value", () => {
+      withKeyFile(b64, (path) => {
+        const other = randomBytes(32).toString("base64");
+        let message = "";
+        try {
+          loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY_FILE: path, AUDIT_CHAIN_HMAC_KEY: other });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message).toMatch(/audit_chain_key_env_forbidden/);
+        expect(message).not.toContain(other);
+        expect(message).not.toContain(b64);
+      });
+    });
+
+    test("a short key in a production file fails without leaking it", () => {
+      const short = Buffer.from("short").toString("base64");
+      withKeyFile(short, (path) => {
+        let message = "";
+        try {
+          loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY_FILE: path });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message).toMatch(/audit_chain_key_short/);
+        expect(message).not.toContain(short);
+      });
+    });
+
+    test("development and test keep accepting the environment variable", () => {
+      for (const APP_ENV of ["development", "test"]) {
+        expect(loadAuditChainKey({ APP_ENV, AUDIT_CHAIN_HMAC_KEY: b64 }).bytes.length).toBe(32);
+      }
+      expect(loadAuditChainKey({ NODE_ENV: "development", AUDIT_CHAIN_HMAC_KEY: b64 }).bytes.length).toBe(32);
+    });
   });
 
   test("signed checkpoints verify with the key and fail with another key or a changed head", () => {

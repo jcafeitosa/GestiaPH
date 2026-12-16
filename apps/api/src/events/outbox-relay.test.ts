@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { HandlerRegistry, type OutboxEvent, type OutboxStore, relayOnce } from "./outbox-relay.ts";
+import { HandlerRegistry, parseUnhandledMode, type OutboxEvent, type OutboxStore, relayOnce } from "./outbox-relay.ts";
 
 function ev(seq: number, type: string, streamId = "s1", copropertyId = "c1"): OutboxEvent {
   return {
@@ -28,6 +28,16 @@ function memoryStore(events: OutboxEvent[]): OutboxStore & { published: Set<bigi
     },
   };
 }
+
+describe("parseUnhandledMode (backlog decision)", () => {
+  test("only the exact value publish discards; unset, hold and typos hold", () => {
+    expect(parseUnhandledMode("publish")).toBe("publish");
+    expect(parseUnhandledMode("hold")).toBe("hold");
+    expect(parseUnhandledMode(undefined)).toBe("hold");
+    expect(parseUnhandledMode("Publish")).toBe("hold");
+    expect(parseUnhandledMode("")).toBe("hold");
+  });
+});
 
 describe("HandlerRegistry", () => {
   test("prefix match on segment boundary", () => {
@@ -108,10 +118,13 @@ describe("relayOnce", () => {
   test("unhandled events are published by default and held when asked", async () => {
     const r = new HandlerRegistry();
     const s1 = memoryStore([ev(1, "x.y.z.v1")]);
-    expect((await relayOnce(s1, r)).published).toBe(1);
-    const s2 = memoryStore([ev(1, "x.y.z.v1")]);
+    const published = await relayOnce(s1, r);
+    expect(published.published).toBe(1);
+    expect(published.unhandledTypes).toEqual(["x.y.z.v1"]);
+    const s2 = memoryStore([ev(1, "x.y.z.v1"), ev(2, "x.y.z.v1", "s2")]);
     const res = await relayOnce(s2, r, { unhandled: "hold" });
     expect(res.published).toBe(0);
+    expect(res.unhandledTypes).toEqual(["x.y.z.v1"]);
     expect(s2.published.size).toBe(0);
   });
 
