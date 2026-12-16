@@ -1,4 +1,4 @@
-// #286: the global AI kill-switch lock is the singleton row of ai_kill_global_lock (migration 0156), taken through
+// #286: the global AI kill-switch lock is the singleton row of ai_kill_global_lock (migration 0155), taken through
 // lock_ai_kill_global. Shared holders (AI guards) run together; an exclusive locker (engage or release) waits for them.
 // Needs TEST_DATABASE_URL (Postgres). Waits are bounded by database round trips, not timers.
 import { describe, expect, test } from "bun:test";

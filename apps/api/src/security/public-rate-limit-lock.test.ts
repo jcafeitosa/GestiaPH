@@ -1,4 +1,4 @@
-// #286: the public quota's lock is one of 1024 owner-only buckets (migration 0156), not an advisory key. Two quota
+// #286: the public quota's lock is one of 1024 owner-only buckets (migration 0155), not an advisory key. Two quota
 // updates on one bucket serialize; another bucket is not blocked. Needs TEST_DATABASE_URL (Postgres). Waits are bounded
 // by database round trips, not timers.
 import { describe, expect, test } from "bun:test";

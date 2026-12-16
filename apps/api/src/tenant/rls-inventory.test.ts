@@ -702,9 +702,9 @@ const NO_FORCE_EXCEPTIONS: Record<string, string> = {
 const NO_RLS_EXCEPTIONS: Record<string, string> = {
 	...NO_RLS_TENANT_TABLES,
 	rate_limit_lock_bucket:
-		"public quota lock buckets (0156, #286): 1024 fixed rows, no tenant data; no privilege for PUBLIC or the app roles, locked only by the SECURITY DEFINER lock_rate_limit_bucket.",
+		"public quota lock buckets (0155, #286): 1024 fixed rows, no tenant data; no privilege for PUBLIC or the app roles, locked only by the SECURITY DEFINER lock_rate_limit_bucket.",
 	ai_kill_global_lock:
-		"global AI kill-switch lock (0156, #286): one fixed row, no tenant data; no privilege for PUBLIC or the app roles, read and locked only by the SECURITY DEFINER lock_ai_kill_global.",
+		"global AI kill-switch lock (0155, #286): one fixed row, no tenant data; no privilege for PUBLIC or the app roles, read and locked only by the SECURITY DEFINER lock_ai_kill_global.",
 	two_factor:
 		"auth domain (0116): no RLS by design; column grants to gestiaph_auth only, no grant to gestiaph_app/api.",
 	rate_limit:

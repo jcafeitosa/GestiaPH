@@ -6596,7 +6596,7 @@ export const approvalRequests = pgTable(
 ).enableRLS();
 
 // Fixed set of buckets that the public quota (rate_limit, auth domain) locks, instead of one advisory key per request key
-// (#286). No RLS by design: 1024 fixed rows, no tenant data. Only lock_rate_limit_bucket (migration 0156) touches it.
+// (#286). No RLS by design: 1024 fixed rows, no tenant data. Only lock_rate_limit_bucket (migration 0155) touches it.
 export const rateLimitLockBucket = pgTable(
 	"rate_limit_lock_bucket",
 	{
@@ -6612,7 +6612,7 @@ export const rateLimitLockBucket = pgTable(
 
 // Singleton row that the global AI kill-switch guards lock (#286). No RLS by design: it holds one fixed key and no
 // tenant data. PUBLIC and the app roles have no privilege on it; only the SECURITY DEFINER function
-// lock_ai_kill_global (migration 0156) touches it, so a tenant session can neither read nor lock it.
+// lock_ai_kill_global (migration 0155) touches it, so a tenant session can neither read nor lock it.
 export const aiKillGlobalLock = pgTable(
 	"ai_kill_global_lock",
 	{
