@@ -67,9 +67,9 @@ FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb
 USER root
 RUN apk upgrade --no-cache && \
     apk add --no-cache --upgrade \
-    busybox=1.37.0-r32 \
-    busybox-binsh=1.37.0-r32 \
-    ssl_client=1.37.0-r32 \
+    'busybox>=1.37.0-r32' \
+    'busybox-binsh>=1.37.0-r32' \
+    'ssl_client>=1.37.0-r32' \
     brotli-libs \
     curl \
     libcurl \

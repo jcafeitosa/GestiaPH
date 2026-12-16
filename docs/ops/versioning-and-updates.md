@@ -19,7 +19,7 @@
 
 - **Gatilhos:** `workflow_call` (chamado pelo Release Please) e `workflow_dispatch` (input `tag`, para re-execução ou backfill de uma tag existente). **Não há mais gatilho `release: published`**: com token de App/PAT ele dispararia em paralelo e publicaria duas vezes; com `GITHUB_TOKEN` nunca disparava.
 - **Ordem por imagem (`api`, `web`, `marketing`):** build + push de um candidato `candidate-<sha>` com `provenance: mode=max` e `sbom: true` → scan **Trivy** do candidato (falha em CRITICAL/HIGH com correção disponível, `ignore-unfixed`) → só então promove o mesmo manifest para as tags de release com `docker buildx imagetools create` (sem rebuild).
-- **Base runtime:** as três imagens usam `apk add --no-cache --upgrade` com versões explícitas `1.37.0-r32` de `busybox`, `busybox-binsh` e `ssl_client`; a API também exclui os binários de desenvolvimento TypeScript/esbuild do runtime.
+- **Base runtime:** as três imagens usam `apk add --no-cache --upgrade` com piso de versão `>=1.37.0-r32` (o Alpine publica revisões novas e remove as antigas; pin exato quebra o build) para `busybox`, `busybox-binsh` e `ssl_client`; a API também exclui os binários de desenvolvimento TypeScript/esbuild do runtime.
 - **Tags:** `vX.Y.Z` e `X.Y` apenas para releases estáveis; `latest` apenas para releases estáveis. Tags de pré-release (com `-`) não movem `latest`.
 - O candidato `candidate-<sha>` permanece no GHCR; não é tag de release.
 
