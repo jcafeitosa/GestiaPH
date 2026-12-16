@@ -27,6 +27,7 @@ M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
 | Fiscal (emissão) | `FiscalDocumentProvider`: emitir, anular (nota de crédito), consultar estado; numeração por NIT emissor | C2 ([ADR-003](../../architecture/adr/ADR-003-dian-strategy.md)) |
 | Fiscal (recepção) | Ingestão de fatura de fornecedor em XML, eventos RADIAN, documento soporte | C2b / C5a / C5b ([dian-radian-recepcion-fe.md](../../engineering/dian-radian-recepcion-fe.md)) |
 | Relatórios | Exógena (export pré-validado, sem apresentação automática), pacote NIIF como rascunho não certificado | C5 / C5c |
+| Retenções | Motor de retenção por conceito (retención en la fuente, ReteIVA, ReteICA): base, tarifa em bps, fonte obrigatória e registro de cada retenção aplicada | RF-126 (#398); motor em `apps/api/src/modules/fiscal/retention.ts` (#969); migration 0153 |
 
 **Dentro do escopo:** contabilidade da copropriedade por tenant; pipeline de FE de venda via PT (OUT-1 e OUT-2 P0, OUT-3 e OUT-4 P1 em [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md)); exports para M39 e para contador externo.
 
@@ -133,6 +134,10 @@ Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant
 | RN-25 | Notas crédito e débito seguem o mesmo fluxo manual e exigem a factura de origem (prefixo, número, CUFE). O código fiscal da nota é CUDE `[não verificado: Anexo 1.9 §11.4 não lido]`. | F5 §5.2.2; F3 art. 22 n.º 3 |
 | RN-26 | Contingência: a factura é tipo 03 e referencia a factura de talonário (prefixo, número, data). O prazo de transmissão é 48 h, citado a partir do ET art. 616-1 nos considerandos da Res. 165. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F5 FAI01, FAI02, FAI05; F3 considerandos |
 | RN-27 | Contabilização por fundo de destino (D24, 2026-12-13): receita extra do conjunto é lançada 100% líquida no Fondo de inversión y mejoras (FINV/`inversion`), em conta/centro separado do fundo legal de imprevistos — nunca misturada nem compensada com imprevistos/operativo por padrão; split só com ata de assembleia vinculada ao lançamento; não reduz a cuota direto (só via presupuesto aprovado); multas/juros fora do orçamento de receita extra. Lançamento de receita extra sem fundo de destino é rejeitado. O destino usa o vocabulário único `FUND_KIND` (`packages/contracts/src/funds.ts`, #299) e o mapeamento PUC por fundo é configurável (`jurisdiction_rule`/`chart_of_accounts`), nunca constante no código. | D24 (2026-12-13); M45 RN-9 |
+| RN-28 | Cada retenção é um conceito (`type`) com `rateBps` entre 0 e 10000 e `sourceRef` não vazio. Regra sem fonte é recusada. Nenhuma tarifa ou base legal é constante no código. | `apps/api/src/modules/fiscal/retention.ts:63` (`normalizeRetentionRule`); `apps/api/src/modules/fiscal/domain/journal.ts:533` (`applyWithholding`); RN-16 |
+| RN-29 | Tarifas, bases e umbrales de cada conceito vêm de `jurisdiction_rule` com `source`, `valid_from` e `asesor_legal` (RN-16). Hoje a tarifa entra por configuração injetada na tabela `saas_retention_rule`; a migração para `jurisdiction_rule` está no backlog M13-9. `[PENDENTE-ASESOR]` (Q-15). | RN-16; `apps/api/db/migrations/0153_saas_metering_retencao.sql` |
+| RN-30 | ReteICA é municipal: o cálculo exige município e atividade mapeados no catálogo ICA da copropriedade. Sem mapeamento o cálculo é bloqueado; não existe tarifa padrão. `[PENDENTE-ASESOR]` (Q-16). | Issue #398 (critério: catálogo ICA); RN-16 |
+| RN-31 | Cada retenção aplicada grava base, tarifa, valor retido, regra e `sourceRef` em `saas_retention_applied`, com RLS FORCE por `coproperty_id`. O app recebe só SELECT e INSERT, então o registro não é alterado depois de gravado; correção gera novo registro. | `apps/api/db/migrations/0153_saas_metering_retencao.sql`; RN-4 |
 
 ---
 
@@ -408,6 +413,8 @@ Atualização 2026-12-14 (#297): o emissor plataforma agora tem um adaptador de 
 
 **Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
 
+Atualização 2026-12-16 (RF-126 / #398): motor de retenção puro em `apps/api/src/modules/fiscal/retention.ts` (testes em `retention.test.ts`) e `applyWithholding` em `domain/journal.ts:533`. Migration 0153 cria `saas_retention_rule` e `saas_retention_applied` com FORCE RLS. Ainda não existe: catálogo ICA por município, consumidor do motor fora do módulo fiscal (grep: nenhuma importação em factura ou cartera), tarifa em `jurisdiction_rule`. Os nomes das tabelas ainda têm prefixo `saas_`; rever ao migrar para M13.
+
 Estado de evidência: `spec-only` para o M13 inteiro. `month-close` é fixture, não contabilidade.
 
 ---
@@ -432,6 +439,10 @@ Estado de evidência: `spec-only` para o M13 inteiro. `month-close` é fixture, 
 | T-14 | Rascunho NIIF sai com a marca "BORRADOR — NO CERTIFICADO". | RN-11 |
 | T-15 | Exógena é gerada pré-validada sem chamada de apresentação. | RN-12 |
 | T-16 | Testes de FE rodam sem rede (provedor simulado). | dian-facturacion-electronica |
+| T-17 | Regra sem `sourceRef` ou com `rateBps` fora de 0..10000 é recusada; não há tarifa padrão. Já coberto em `retention.test.ts`. | RN-28 |
+| T-18 | Retenção aplicada grava base, tarifa, valor e `sourceRef`; o app não tem UPDATE nem DELETE em `saas_retention_applied`. A implementar. | RN-31 |
+| T-19 | ReteICA sem município ou atividade mapeados bloqueia o cálculo. A implementar com M13-9. | RN-30 |
+| T-20 | Guarda de código: nenhuma tarifa de retenção é constante em `apps/api/src` fora de teste. A implementar com M13-9. | RN-28, RN-29 |
 
 ---
 
@@ -509,6 +520,8 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 | Q-12 | PUC: mapeamento por copropiedade ou plano único por país. | CFO + contador | antes de C1 |
 | Q-13 | Regra de fechamento e bloqueio diante da conciliação M35. | CFO | antes de C1 |
 | Q-14 | Contingência DIAN e fila de retentativas. | PT + CTO | antes de C2 |
+| Q-15 | Tarifa, base e `valid_from` de cada conceito de retenção (retención en la fuente, ReteIVA, ReteICA) com fonte legal. Hoje o repo não tem valor oficial; a tarifa é injetada por configuração. | asesor + contador `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-16 | Catálogo ICA: municípios atendidos, atividades e tarifa por município para cada copropriedade. | asesor + contador `[PENDENTE-ASESOR]` | antes de C2 |
 
 ---
 
@@ -549,3 +562,4 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 | M13-6 | Nota de crédito e reversão (T-7) | M13-5 | C2 |
 | M13-7 | Ingestão de fornecedor e RADIAN (C5a, C5b) | M24, M13-5 | C5 |
 | M13-8 | Exógena pré-validada (T-15) e rascunho NIIF (T-14) | Q-4, Q-8, M13-3 | C5 |
+| M13-9 | Catálogo de retenções: conceitos e tarifas em `jurisdiction_rule` com `source` (RN-28 a RN-30), catálogo ICA por município e consumo do motor em factura e cartera (T-17 a T-20) | Q-15, Q-16, M13-1 | C2 |
