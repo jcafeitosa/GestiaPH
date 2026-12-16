@@ -207,7 +207,7 @@ Específico da Colômbia (dado de `jurisdiction_rule` com `country_code = 'CO'`)
 Reaproveitável em outro país: modos A/B/C/D; estrutura de `call_policy`; `call_event` append-only; outbox e envelope (ADR-020); RLS; adaptador de voz por capacidade. O provedor de voz entra como adaptador, nunca como ramo de código por país. Integração de provedor de voz e tarifa devem seguir [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5; a capacidade `TelephonyProvider` ainda não está no catálogo (D-9). Não há integração de pagamento neste módulo; o custo por minuto segue a regra de M9/M8 para valores monetários.
 
 Outros requisitos:
-- Retenção de metadados: 12–24 meses configurável por copropiedad, dentro do limite de `jurisdiction_rule` (`[PENDENTE-ASESOR]`, Q-4).
+- Retenção de metadados: 12–24 meses configurável por copropiedad, dentro do limite de `jurisdiction_rule` (`[PENDENTE-ASESOR]`, Q-4). **Política única (#392):** o intervalo 12–24 meses é proposta deste módulo, não prazo legal; vale [retencao-politica-unica.md](../../seguranca/retencao-politica-unica.md) (sem linha/período em `retention_policy`, não purga) até o parecer `[PENDENTE-ASESOR]`.
 - Gravação: `off` por padrão; se ligada, retenção `[PENDENTE-ASESOR]`.
 - Auditoria: toda transição em `call_event`; eventos em M34 (P3).
 - Latência: KPI-CT-B01 (contestação < 60 s) é meta de produto, não SLA. Medição: `[NÃO VERIFICADO]` (sem baseline no repo).

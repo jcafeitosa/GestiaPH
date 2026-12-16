@@ -1,10 +1,22 @@
+# Exceções ao Semgrep (#943) — cada entrada exige dono e motivo.
+# Dono padrão destas exceções: CISO / time de agent-runtime (issue #943).
+# Reavaliar a cada bump do fork vendorizado apps/agent-runtime/upstream.
+
 # Ignore TRIAGE.md which documents semgrep findings
+# Dono: CISO / time de agent-runtime. Motivo: documento de triagem cita os
+# achados (inclusive literais de teste) como evidência; não é código executável.
 apps/agent-runtime/TRIAGE.md
 
 # Ignore vendor code (not our code)
+# Dono: CISO / time de agent-runtime. Motivo: código vendorizado de terceiros
+# no fork; correções entram via bump do upstream, não por edição local.
 apps/agent-runtime/upstream/packages/whatsapp/vendor/
 
 # Fixtures de teste E2E: tokens ya29 fictícios gerados para mock (issue #943). Não são credenciais.
+# Dono: CISO / time de agent-runtime. Motivo: scripts E2E com tokens OAuth
+# fictícios para mock; o gitleaks bloqueante não os acusa. Verificação de que
+# não são credenciais reais segue em #943 — se algum for real, revogar e
+# remover o literal em vez de manter esta exceção.
 apps/agent-runtime/upstream/scripts/gmail-send-draft-e2e.ts
 apps/agent-runtime/upstream/scripts/mcp-google-broker-e2e.ts
 apps/agent-runtime/upstream/scripts/signal-security-e2e.ts
