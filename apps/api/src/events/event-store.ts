@@ -69,12 +69,37 @@ function assertValidInput(input: AppendInput): void {
  * coproperty explicitly: the query filters on it, so it does not depend on RLS being set.
  * Use it as `expectedVersion` in appendEvents, inside the same transaction.
  */
-export async function currentStreamVersion(tx: DbTx, copropertyId: string, streamId: string): Promise<number> {
+export async function currentStreamVersion(tx: DbTx, copropertyId: string, streamId: string) {
   const [row] = await tx
-    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
+    .select({ max: sql`coalesce(max(${eventStore.streamVersion}), 0)` })
     .from(eventStore)
     .where(and(eq(eventStore.copropertyId, copropertyId), eq(eventStore.streamId, streamId)));
   return Number(row?.max ?? 0);
+}
+
+/**
+ * Whether one stream in one coproperty already has an event whose JSON payload carries `value`
+ * under `key`. Scoped to the coproperty explicitly, like currentStreamVersion.
+ */
+export async function hasStreamEventWithPayload(
+  tx: DbTx,
+  copropertyId: string,
+  streamId: string,
+  key: string,
+  value: string,
+) {
+  const rows = await tx
+    .select({ one: sql`1` })
+    .from(eventStore)
+    .where(
+      and(
+        eq(eventStore.copropertyId, copropertyId),
+        eq(eventStore.streamId, streamId),
+        sql`${eventStore.payload}->>${key} = ${value}`,
+      ),
+    )
+    .limit(1);
+  return rows.length !== 0;
 }
 
 export type AppendAtCurrentVersionInput = {
