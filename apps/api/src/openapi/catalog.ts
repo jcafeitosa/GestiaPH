@@ -1,3 +1,4 @@
+import { preferenciasSchema } from "@gestiaph/contracts/preferences";
 import { unitKindsResponseSchema } from "../modules/catalog/unit-kinds.ts";
 import {
   announcementCreateBodySchema,
@@ -753,6 +754,19 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Set the active coproperty for the session",
     body: activeCopropertyBodySchema,
     response: activeCopropertyResponseSchema,
+  },
+  "GET /v1/me/preferences": {
+    access: "session",
+    tag: "tenant",
+    summary: "Read the personal preferences of the signed-in account (defaults when none saved)",
+    response: preferenciasSchema,
+  },
+  "PUT /v1/me/preferences": {
+    access: "session",
+    tag: "tenant",
+    summary: "Replace the personal preferences of the signed-in account",
+    body: preferenciasSchema,
+    response: preferenciasSchema,
   },
   "POST /v1/memberships/invitations": {
     access: "tenant",
