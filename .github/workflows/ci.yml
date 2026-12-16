@@ -142,8 +142,14 @@ jobs:
           echo "::add-mask::$api_pass"
           auth_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$auth_pass"
-          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          # Passwords go through stdin, never argv: psql -v would expose them in ps.
+          {
+            printf "\\set owner_password '%s'\n" "$owner_pass"
+            printf "\\set api_password '%s'\n" "$api_pass"
+            printf "\\set relay_password '%s'\n" "$relay_pass"
+            printf "\\set auth_password '%s'\n" "$auth_pass"
+            cat infra/postgres/sql/owner-bootstrap.sql
+          } | psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
@@ -608,8 +614,14 @@ jobs:
           echo "::add-mask::$api_pass"
           auth_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$auth_pass"
-          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          # Passwords go through stdin, never argv: psql -v would expose them in ps.
+          {
+            printf "\\set owner_password '%s'\n" "$owner_pass"
+            printf "\\set api_password '%s'\n" "$api_pass"
+            printf "\\set relay_password '%s'\n" "$relay_pass"
+            printf "\\set auth_password '%s'\n" "$auth_pass"
+            cat infra/postgres/sql/owner-bootstrap.sql
+          } | psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
@@ -845,8 +857,14 @@ jobs:
           echo "::add-mask::$api_pass"
           auth_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$auth_pass"
-          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          # Passwords go through stdin, never argv: psql -v would expose them in ps.
+          {
+            printf "\\set owner_password '%s'\n" "$owner_pass"
+            printf "\\set api_password '%s'\n" "$api_pass"
+            printf "\\set relay_password '%s'\n" "$relay_pass"
+            printf "\\set auth_password '%s'\n" "$auth_pass"
+            cat infra/postgres/sql/owner-bootstrap.sql
+          } | psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
@@ -924,8 +942,14 @@ jobs:
           echo "::add-mask::$api_pass"
           auth_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$auth_pass"
-          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          # Passwords go through stdin, never argv: psql -v would expose them in ps.
+          {
+            printf "\\set owner_password '%s'\n" "$owner_pass"
+            printf "\\set api_password '%s'\n" "$api_pass"
+            printf "\\set relay_password '%s'\n" "$relay_pass"
+            printf "\\set auth_password '%s'\n" "$auth_pass"
+            cat infra/postgres/sql/owner-bootstrap.sql
+          } | psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"

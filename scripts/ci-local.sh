@@ -64,10 +64,13 @@ owner_pass="$(openssl rand -hex 24)"
 api_pass="$(openssl rand -hex 24)"
 relay_pass="$(openssl rand -hex 24)"
 auth_pass="$(openssl rand -hex 24)"
-docker exec -i "$PG_CONTAINER" psql -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-  -v owner_password="$owner_pass" -v api_password="$api_pass" \
-  -v relay_password="$relay_pass" -v auth_password="$auth_pass" \
-  < infra/postgres/sql/owner-bootstrap.sql >/dev/null
+{
+  printf "\\set owner_password '%s'\n" "$owner_pass"
+  printf "\\set api_password '%s'\n" "$api_pass"
+  printf "\\set relay_password '%s'\n" "$relay_pass"
+  printf "\\set auth_password '%s'\n" "$auth_pass"
+  cat infra/postgres/sql/owner-bootstrap.sql
+} | docker exec -i "$PG_CONTAINER" psql -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 >/dev/null
 DATABASE_URL="postgres://gestiaph_owner:${owner_pass}@127.0.0.1:${PG_PORT}/gestiaph"
 TEST_DATABASE_URL="$DATABASE_URL"
 TEST_RELAY_DATABASE_URL="postgres://gestiaph_relay:${relay_pass}@127.0.0.1:${PG_PORT}/gestiaph"
