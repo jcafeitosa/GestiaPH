@@ -19,7 +19,10 @@ const VOSEO = palavra(
 // Tú sem acento: presente, imperativo e pretérito de segunda pessoa.
 const TU_VERBOS = palavra(
   "tienes|puedes|eres|estás|buscas|crees|registraste|recibiste|acabas|quieres|sabes|necesitas|revisa|intenta|verifica|escribe|elige|pide|pídele|usa|recarga|vuelve|conéctate|confírmala|acéptala|contacta|inicia|confirma|ábrelo|ingresa|cierra|entra|sigue|guarda|carga|envía|escoge|llena|" +
-    "regístrate|regístrese|contáctanos|llámame|llámanos|ponte|selecciona|selecciónalo|dices|haces|vas|debes|necesites|puedas|tengas|quieras|hagas|digas|vayas|sigas|mira|observa|lee|escoge|pon|ten|ve|di|haz",
+    "regístrate|regístrese|contáctanos|llámame|llámanos|ponte|selecciona|selecciónalo|dices|haces|vas|debes|necesites|puedas|tengas|quieras|hagas|digas|vayas|sigas|mira|observa|lee|escoge|pon|ten|ve|di|haz|" +
+    "verifícalo|verifícala|llámalo|llámala|dime|dile|dímelo|dinos|cuéntanos|avísanos|escríbenos|completa|pulsa|toca|descarga|crea|abre|marca|agrega|comprueba|espera|continúa|sube|" +
+    "reintenta|reinicia|actualiza|elimina|borra|quita|pega|copia|edita|desactiva|configura|habilita|deja|cambia|toma|sal|ven|mantén|recuerda|olvida|ayúdame|ayúdanos|reenvía|" +
+    "ingresa|entra|sigue|guarda|cierra|inicia|envía|carga|escoge|llena|vuelve|usa|confirma|contacta|revisa|intenta|escribe|elige|pide|verifica",
 );
 
 const FORMAS_PROHIBIDAS = [PRONOMES_TU, VOSEO, TU_VERBOS];
