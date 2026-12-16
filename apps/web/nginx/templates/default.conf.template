@@ -14,14 +14,18 @@ server {
   listen 8080;
   server_name _;
 
-  # Real client IP (RF-055, #980 / GES-97): X-Forwarded-For is trusted only from the DOKS pod subnet, where the
-  # ingress-nginx pod runs (infra/tofu/modules/cluster/variables.tf:11, cluster_subnet default). The network policy
-  # (infra/deploy/base/network-policy.yaml, allow-ingress-to-web) lets only kube-system and ingress-nginx reach this pod.
-  # The old 10.0.0.0/8 covered the whole VPC (10.20.0.0/16, infra/tofu/terraform.tfvars.example:5) and any other 10.x peer.
-  # 172.16.0.0/12 and 192.168.0.0/16 are not trusted: nothing in the target or in compose.yaml sits in front of this pod.
+  # Real client IP (RF-055, #980 / GES-97): X-Forwarded-For is trusted only from the two internal ranges of the DOKS
+  # cluster. The pod subnet (infra/tofu/modules/cluster/variables.tf:11, cluster_subnet) is where the ingress-nginx pod runs.
+  # The VPC (infra/tofu/modules/network/main.tf:5, vpc_cidr = infra/tofu/terraform.tfvars.example:5) is where the load
+  # balancer and the nodes sit. The network policy (infra/deploy/base/network-policy.yaml, allow-ingress-to-web) lets only
+  # kube-system and ingress-nginx reach this pod, and both ranges are internal, so no outside client can present an address
+  # from them. With real_ip_recursive on, nginx skips trusted hops from right to left until the first untrusted address,
+  # the real client; a load balancer IP appended to X-Forwarded-For is skipped, not used. The old 10.0.0.0/8 trusted every
+  # 10.x peer. 172.16.0.0/12 and 192.168.0.0/16 are not trusted: nothing in the target or in compose.yaml sits in front of this pod.
   # Recursive handling restores the client address seen by the ingress, for both the limit_req zone key and the
   # X-Real-IP forwarded to the API.
   set_real_ip_from 10.244.0.0/16;
+  set_real_ip_from 10.20.0.0/16;
   real_ip_header X-Forwarded-For;
   real_ip_recursive on;
 
