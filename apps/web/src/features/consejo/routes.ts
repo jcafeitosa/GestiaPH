@@ -21,6 +21,12 @@ export const routes: FeatureRoute[] = [
     nav: { group: "consejo", label: esCO.shell.items.consejoSummary, icon: LayoutDashboard, roles: CONSEJO, end: true, order: 0 },
   },
   {
+    path: "/contador",
+    load: () => import("./pages/ConsejoPage.tsx"),
+    access: "app",
+    nav: { group: "consejo", label: esCO.shell.roles.accountant, icon: Wallet, roles: ["accountant"], end: true, order: 5 },
+  },
+  {
     path: "/consejo/aprobaciones",
     load: () => import("./pages/ConsejoAprobacionesPage.tsx"),
     access: "app",
