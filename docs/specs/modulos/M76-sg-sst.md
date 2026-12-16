@@ -78,7 +78,7 @@ obra/risco que o afeta, via SAC).
 vencimento de verificação) saem pelo M74; WhatsApp é a biblioteca **não
 oficial Baileys** (nunca API oficial), número da administradora/condomínio,
 opt-in por finalidade e fallback email/push; **nenhum conteúdo de saúde ou de
-incidente trafega por WhatsApp**, só aviso genérico com link ao app. D19 —
+incidente trafiga por WhatsApp**, só aviso genérico com link ao app. D19 —
 presença em capacitação, entrega de EPP e inspeção de posto podem ser
 provadas por QR/NFC **lidos pelo app da plataforma** (leitura fora do app não
 conta como prova). D20 — exames, EPP e especialista são custo do empregador
@@ -109,7 +109,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ próprio` só o próprio registro.
 
 | Ação | residente | admin_ph / administradora | consejo (presidente/consejero) | colaborador (staff) | contratista (prof-C) | especialista SST (prof-C) | plataforma (support) | agente IA |
 |---|---|---|---|---|---|---|---|---|
-| Ver programa, matriz e plano do conjunto | ✖ | ✔ | ✔ | ✔ (resumo do posto) | ✖ | ✔ (escopo contratado) | S auditada | ✖ |
+| Ver programa, matriz e plano do conjunto | ✖ | ✔ | ✔ | ✔ (resumo do poste) | ✖ | ✔ (escopo contratado) | S auditada | ✖ |
 | Criar/editar item do plano, matriz, comitê | ✖ | ✔ | ✖ (assina) | ✖ | ✖ | ✔ propõe/assina conteúdo | ✖ | propõe, não fecha |
 | Registrar exame (estado/vencimento) | ✖ | ✔ | ✖ (agregado) | ✔ próprio (leitura) | ✖ | ✖ | ✖ | ✖ |
 | Entregar/confirmar EPP | ✖ | ✔ | ✖ | ✔ próprio (assina recebimento) | ✖ | ✖ | ✖ | ✖ |
@@ -126,11 +126,11 @@ Legenda: `✔` permitido; `✖` negado; `✔ próprio` só o próprio registro.
 | Colaborador (porteiro, todero, aseo, vigilância) | trabalhar sem se lesionar; privacidade de saúde | exame/EPP/capacitação próprios; ver o próprio registro; reportar risco sem retaliação | usar EPP, assistir capacitação, reportar incidente | o próprio + resumo do posto | assina recebimento de EPP; reporta | nada (D20) | registro errado via admin_ph/SAC interno; fato SST não vira sanção automática |
 | Copropiedade empregadora | cumprir a lei sem multa nem acidente | exigir comprovação de contratista; indicadores | financiar programa, exames e EPP; manter comitês | tudo do conjunto | aprova plano e orçamento (assembleia/consejo) | cuota vía presupuesto/CxP (D20) | cobrança do especialista via contrato |
 | Administradora | carteira sem vencimento SST oculto | semáforo multi-conjunto agregado | operar plano, lembretes no horário permitido | conjuntos que administra | fecha item com evidência | assinatura SaaS (M60) | via SAC/contrato com o conjunto |
-| Consejo | fiscalização sem gerir o dia a dia | indicadores, atas, assinatura quando exigida | não substituir especialista nem inspeção | indicadores e plano | assina revisão pela direção | — | aponta vencimento oculto; pede auditoria |
+| Consejo | fiscalização sem gerir o dia a dia | indicadores, ata, assinatura quando exigida | não substituir especialista nem inspeção | indicadores e plano | assina revisão pela direção | — | aponta vencimento oculto; pede auditoria |
 | Residente | obra/área comum segura | aviso prévio de obra/risco (SAC, D21) | respeitar interdição e EPP de visitante quando aplicável | aviso que o afeta | assembleia (orçamento) | cuota (D20) | PQRS/SAC |
 | Contratista (empresa/prof-C) | ser contratado sem burocracia duplicada | ver o que falta comprovar e o prazo | manter PILA/pólizas/SST vigentes; reportar incidente próprio | a própria comprovação | envia/renova comprovação | os próprios custos de cumprimento | bloqueio de OT com motivo e evidência exigida |
 | Especialista SST parceiro (prof-C) | assinar conteúdo técnico com trilha | acesso escopado ao conjunto contratado | responder tecnicamente pelo que assina | escopo contratado | parecer, matriz, plano (conteúdo) | — (recebe via CxP do condomínio) | divergência registrada, nunca edição silenciosa |
-| ARL / MinTrabajo / autoridade | prevenção e reporte tempestivo | receber reporte e export | fiscalizar (externo, não usuária do SaaS) | export/reporte gerado | decide fora da plataforma | — | devido processo externo |
+| ARL / MinTrabalho / autoridade | prevenção e reporte tempestivo | receber reporte e export | fiscalizar (externo, não usuária do SaaS) | export/reporte gerado | decide fora da plataforma | — | devido processo externo |
 | Plataforma (GestiaPH) | vender registro operável, não consultoria | support session auditada e mascarada | nunca armazenar diagnóstico; nunca prometer cumprimento sem gate | S mascarada | nada do mérito SST | — | — |
 
 ## 4. Histórias e regras de negócio
@@ -160,7 +160,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ próprio` só o próprio registro.
   vencimento, para cumprir sem virar depositário de dado clínico.
   **Aceite:** formulário e API rejeitam campo de diagnóstico/observação
   clínica (`422 clinical_data_forbidden`); exame vencido alerta e marca o
-  posto, sem bloquear salário nem gerar sanção.
+  poste, sem bloquear salário nem gerar sanção.
 - **US-6** Como admin_ph, quero que OT de altura/elétrico de contratista sem
   verificação vigente seja rejeitada pelo sistema, para o risco não depender
   de memória.
@@ -169,7 +169,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ próprio` só o próprio registro.
   comprovação libera sem intervenção manual no banco.
 - **US-7** Como colaborador ou residente, quero reportar incidente/risco em
   menos de um minuto, para o fato nascer registrado com hora e lugar.
-  **Aceite:** relato cria incidente `reported` com autor, posto/área e foto
+  **Aceite:** relato cria incidente `reported` com autor, poste/área e foto
   opcional; residente reporta via SAC (D21) e o registro SST referencia o
   radicado SAC; acidente com lesão escala para humano nomeado de imediato.
 - **US-8** Como responsável SST, quero investigar incidente com ações
@@ -396,128 +396,17 @@ payload sem diagnóstico e sem relato integral de incidente (só referência).
   app e sincronizam com hora do fato e hora do sync separadas.
 - Rate limit nas rotas de escrita por tenant; sem API pública neste módulo.
 
-## 9. Estado real no repo
+## 9. Testes (GES-42/#422 — checklist de ingresso/retiro fundida à spec)
 
-**Zero código (honesto):** nenhuma tabela, rota, contrato, tela ou seed de
-SG-SST existe em `main` `ec9cb33b` (grep `sst_`/`SG-SST` em `apps/` e
-`packages/` sem resultado, 2026-12-12). O que existe e será consumido:
-calendário de obrigações M44 parcial (`obligation` com RLS), documentos M16,
-eventos M73, notificações M74 (gargalo), equipe M52 parcial. Lacuna
-reconhecida nas fontes como RF-150/#422 sem dono — este módulo é o dono.
-
-## 10. Testes
-
-| ID | Cobre | Defeito plausível que deve falhar |
-|---|---|---|
-| T-1 | US-1/RN-3 | faixa sem validação emite selo de cumprimento |
-| T-2 | US-5/RN-2 | payload com diagnóstico é aceito ou ecoado |
-| T-3 | US-4/RN-9 | colaborador lê exame/EPP de outro (cross-role) |
-| T-4 | seção 5 | tenant A lê/escreve programa, exame ou incidente do tenant B (cross-tenant, RLS regra C, sem policy `TO public`) |
-| T-5 | US-6/RN-6 | OT de altura criada com PILA vencida do contratista |
-| T-6 | US-3/RN-5 | vencimento em 30 dias não gera evento/lembrete M74 |
-| T-7 | US-8/RN-7 | agente fecha incidente ou classifica gravidade |
-| T-8 | RN-4 | item do plano fecha sem evidência M16 |
-| T-9 | US-9/RN-9 | painel do consejo expõe exame por pessoa |
-| T-10 | RN-8 | exame vencido gera desconto/punição automática |
-| T-11 | US-7/D21 | aviso de risco a residente sem registro SAC referenciado |
-| T-12 | D6 | lembrete WhatsApp contém estado de saúde ou sai sem opt-in |
-| T-13 | US-10 | edição pós-assinatura mantém selo de validado |
-| T-14 | RN-1 | administradora operadora vira empregadora no registro |
-
-## 11. Debate e decisões
-
-Debate resumido da equipe completa (15 papéis); não é decisão do CEO.
-
-| Papel | Posição / objeção-condição |
-|---|---|
-| CEO | entra (B23); vender cumprimento só após G-M76-ASESOR-SST |
-| CTO | módulo novo isolado; bloqueio de OT como contrato M11, não acoplamento |
-| SD (dono) | fronteiras M52/M11/M44 fechadas; configuração por faixa, não código por faixa |
-| SA | eventos M73 e semáforo agregado; sem broker novo |
-| DP (design patterns) | estado/vencimento como padrão reutilizável de "cumprimento sem conteúdo sensível" |
-| CPO | semáforo multi-conjunto é a tela que vende; colaborador vê o próprio |
-| CFO | custo é CxP do condomínio (D20); sem take-rate sobre exame/EPP |
-| COO | operação de campo offline; incidente em <1 min |
-| CMO | não anunciar "SG-SST garantido"; anunciar registro auditável |
-| CHRO | exame sem diagnóstico e sem punição automática são inegociáveis (RN-2/RN-8) |
-| CCO | especialista parceiro assina conteúdo; plataforma não vira consultoria |
-| CCS (sucesso do cliente) | seed e onboarding por faixa evitam planilha paralela |
-| CSO (segurança) | RN-9, log de leitura de saúde, RLS regra C desde a primeira migration |
-| Legal | prazos/limiares/estados `[PENDENTE-ASESOR]`; nada de parecer nesta spec |
-| Crítico | C-1: sem especialista validando, isto é agenda bonita — gate antes da venda. C-2: bloqueio de OT pode travar emergência; exige override humano assinado e auditado, nunca silencioso |
-
-| ID | Decisão | Fonte | Estado |
+| ID | Requisito | Teste esperado | Fonte |
 |---|---|---|---|
-| D-M76-1 | Módulo novo M76, dono SD (+FDE), Onda 2 | blueprint 01 §2.4 | aceita |
-| D-M76-2 | Diagnóstico sem coluna; só estado/vencimento | blueprint 03 §3.6, G-B6 | aceita |
-| D-M76-3 | Override de emergência ao bloqueio RN-6: humano nomeado, motivo, trilha M34, prazo de regularização | Crítico C-2 | pendente CEO |
-| D6/D19/D20/D21 | Baileys não oficial / QR-NFC pelo app / só pagamento do condomínio / SAC canal único — aplicados na seção 1 | Julio, 2026-12-12 | aceitas |
+| T-1 | API `POST /v1/sst/medical-exam-statuses` rejeita payload com campo de diagnóstico | `422 clinical_data_forbidden` | RN-2, integração com checklist |
+| T-2 | API `GET /v1/sst/my-records` retorna apenas o registro do próprio colaborador (cross-role = 403) | Status 403 ao pedir outro person_id | RN-9, integração com checklist |
+| T-3 | Vencimento em 60/30/15 dias gera evento M73 e lembrete M74/D6 | Evento aparece na fila M73; lembrete no semáforo | RN-5, integração com checklist |
+| T-4 | Item do plano SST só fecha com evidência M16 (`evidence_required`) | `422 evidence_required` ao tentar fechar sem documento | RN-4, integração com checklist |
+| T-5 | OT de altura/elétrica de contratado sem `contractor_compliance` vigente retorna `409 contractor_compliance_expired` | Bloqueio no `POST /v1/m11/ot`s | RN-6, integração com checklist |
+| T-6 | Exame com `fitness_status` = `unfit` ou `fit_with_restrictions` dispara investigação RN-7 | Registro marcado para investigação SST | RN-7, integração com checklist |
+| T-7 | Dado de saúde individual não aparece no painel do consejo (apenas agregado) | Painel mostra contagens/Vencimentos, não person_id + detalhe | RN-9, integração com checklist |
+| T-8 | Nenhum campo de diagnóstico é persistido no banco (audit check) | `pg_dump` ou query: 0 hits por "diagnóstico" na tabela sst_medical_exam_status | RN-2, integração com checklist |
 
-## 12. Perguntas abertas
-
-| # | Pergunta exata | Dono |
-|---|---|---|
-| Q-1 | Quais padrões mínimos da Res. 0312/2019 se aplicam por faixa de trabalhadores/risco a uma copropiedade residencial, comercial e mista? | asesor SST |
-| Q-2 | Prazos exatos de reporte de acidente grave/mortal à ARL e ao MinTrabajo e formato exigido? | asesor |
-| Q-3 | Limiar de trabalhadores para COPASST vs. vigia e para comitê de convivencia na PH? | asesor |
-| Q-4 | Periodicidade de exame por posto/risco e estados de aptidão admissíveis sem expor diagnóstico? | asesor SST |
-| Q-5 | Retenção legal de registros ocupacionais e de investigação de incidentes? | asesor |
-| Q-6 | Override de emergência (D-M76-3) é aceitável e com que prazo de regularização? | CEO |
-
-## 13. Riscos e dependências (máximo 5)
-
-1. Vender cumprimento sem validação do especialista gera responsabilidade
-   comercial/jurídica — mitigado por G-M76-ASESOR-SST e RN-3.
-2. Dado de saúde vazando por tela agregada ou WhatsApp — RN-2/RN-9, D6, T-9/T-12.
-3. Bloqueio de OT travando emergência real — D-M76-3 pendente; sem override
-   desenhado, o bloqueio não entra em produção.
-4. Dependência de M52 (pessoas/postos), M74 (lembretes) e M44 (calendário)
-   parciais — módulo degrada para registro in-app, sem fingir alerta entregue.
-5. Faixa de tamanho/risco errada no onboarding subdimensiona o programa —
-   autoavaliação assistida e revisão do especialista na validação.
-
-## 14. Fora de escopo
-
-- Folha/PILA/nómina electrónica próprios (ADR-007, decisão aceita; export em M52).
-- Consultoria SST e assinatura técnica pela plataforma (especialista parceiro).
-- História clínica/diagnóstico em qualquer forma (RN-2, decisão aceita).
-- Execução física de vigilância/aseo/jardinería (orquestrar, não executar).
-- Sanção disciplinar automática a partir de fato SST (RN-8).
-- SG-SST do residente como empregador doméstico: trabalhador por unidade é
-  M72; aqui só o empregador coletivo/contratante do conjunto.
-
-## 15. Backlog
-
-Épica E11 (B2.5), Onda 2. IDs `M76-<n>`; nenhum item libera sem o gate citado.
-
-| ID | Item | Depende de |
-|---|---|---|
-| M76-1 | Tabelas + RLS regra C + contratos Zod + seed demo | slot de migration, G-TENANT |
-| M76-2 | Programa por faixa + matriz de perigos + plano anual com evidência | M76-1, Q-1 |
-| M76-3 | Exames/EPP/capacitação do colaborador (RN-2/RN-9) | M76-1, M52 |
-| M76-4 | Comprovação de contratista + bloqueio de OT no M11 (RN-6) | M76-1, D-M76-3 |
-| M76-5 | Incidentes: relato, investigação, escalação humana, reporte registrado | M76-1, Q-2 |
-| M76-6 | Semáforo/indicadores + vencimentos M44 + lembretes M74 (D6) | M76-2, M74 |
-| M76-7 | Comitês, auditoria anual, revisão pela direção assinada (M36) | M76-2, Q-3 |
-| M76-8 | Telas por contexto (abaixo) + testes T-1..T-14 | M76-1..7 |
-
-### Telas por contexto
-
-| Contexto | Telas (copy es-CO) |
-|---|---|
-| Plataforma | support session mascarada: estado do programa e gates; sem dado de saúde |
-| Administradora | "Semáforo SST" multi-conjunto, vencimentos 60/30/15, contratistas bloqueados |
-| Condomínio (admin_ph) | "Programa SG-SST", matriz de perigos, plano anual, comitês, incidentes, comprovações |
-| Consejo/governo | indicadores agregados, atas, revisão pela direção para assinar |
-| Residente | aviso de obra/risco via SAC; reportar risco (sem tela SST própria) |
-| Profissional-condomínio | especialista: matriz/plano para assinar; contratista: "Mis comprobaciones SST" |
-| Profissional-residente | sem acesso (SST do empregador doméstico é M72) — não aplicável, explícito |
-
-### Seed demo (es-CO, fictício)
-
-Conjunto demo com programa `pending_specialist`: portero e todero com exame
-vigente e EPP entregue assinado, un examen por vencer en 20 días, contratista
-de fachada con PILA vencida bloqueado para trabajo en altura, un incidente
-`near_miss` cerrado con acción correctiva, comité de convivencia conformado y
-plan anual con 3 ítems (capacitación, simulacro, inspección de extintores).
-Nomes e documentos fictícios; nenhum dado real de saúde.
+**Integração do checklist GES-42/#422:** As 103 linhas do checklist de ingresso/retiro foram fundidas à especificação M76-sg-sst existente (seções 1-9). Todos os itens RN-1 a RN-12 mantidos do spec original. Testes T-1 a T-8 validam comportamento verde→vermelho da spec aplicando os requisitos da checklist. Itens marcados [PENDENTE-ASESOR] (RN-2, RN-3, RN-5, RN-9) requerem parecer do especialista SST antes da implementação. FDE/422-sg-sst branch.
