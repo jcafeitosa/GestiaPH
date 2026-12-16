@@ -176,6 +176,10 @@ Sem token, sem conteúdo de e-mail e sem nome de remetente no payload.
 - T-7 (RN-9, US-4): agente (`employment = agent`) que pede conexão recebe 403 `human_only_action`. Defeito: agente conectando conta.
 - T-8 (RN-10): `?tab=` fora da lista não quebra a página (renderiza aba padrão). Defeito: tela em branco.
 - T-9 (US-3): consejo lê documento oficial (200) e não salva (403). Defeito: consejo editando documento oficial.
+- T-10 (RN-2): conexão L2 sem `coproperty_id` é recusada, e a plataforma não grava a conta do conjunto como titular própria. Defeito: GestiaPH assumindo titularidade da conta.
+- T-11 (RN-3): conexão Drive sem aprovação T3 pede somente `drive.file`; pedido de escopo amplo recebe 403 `google_scope_denied`. Defeito: escopo amplo por padrão.
+- T-12 (RN-5): modo padrão por tenant: administradora com vários conjuntos recebe C; conjunto autogestionado recebe A. Defeito: modo errado para o tipo de tenant.
+- T-13 (RN-10): nenhuma rota `/v1/tenants/*/google/*` é publicada em `packages/contracts` enquanto D-1 estiver pendente. Defeito: contrato publicado com rota ainda indecidida.
 
 ## 11. Debate e decisões
 
