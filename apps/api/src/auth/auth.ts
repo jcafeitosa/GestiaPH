@@ -11,11 +11,13 @@ import { logError } from "../observability/logger.ts";
 /** TOTP issuer shown in authenticator apps (M2 D-2). */
 export const TWO_FACTOR_ISSUER = "GestiaPH";
 
-/** Rate limits (seconds, max) per path. Sign-in, sign-up, reset and 2FA codes are the brute-force surfaces. */
+/** Rate limits (seconds, max) per path. Sign-in, sign-up, reset, verification mail and 2FA codes are the brute-force surfaces. */
 export const AUTH_RATE_LIMIT_RULES = {
   "/sign-in/email": { window: 900, max: 5 },
   "/sign-up/email": { window: 900, max: 5 },
   "/request-password-reset": { window: 900, max: 3 },
+  "/send-verification-email": { window: 900, max: 3 },
+  "/reset-password": { window: 900, max: 3 },
   "/two-factor/*": { window: 300, max: 5 },
 } as const;
 
@@ -74,13 +76,19 @@ export function createAuth({
       sendOnSignUp: true,
       autoSignInAfterVerification: false,
       expiresIn: 60 * 60, // 1 hour
+      // Not awaited (RF-072): the sign-up response must not wait on the mail provider. A failed delivery is logged;
+      // the user can ask for a new verification e-mail.
       sendVerificationEmail: async ({ user, url }) => {
-        await emailSender.sendVerificationEmail({
-          to: user.email,
-          subject: "Verifique su correo electrónico — GestiaPH",
-          text: `Hola ${user.name},\n\nConfirme su correo para iniciar sesión en GestiaPH:\n${url}\n\nEl enlace vence en 1 hora. Si no creó esta cuenta, ignore este mensaje.`,
-          verificationUrl: url,
-        });
+        void emailSender
+          .sendVerificationEmail({
+            to: user.email,
+            subject: "Verifique su correo electrónico — GestiaPH",
+            text: `Hola ${user.name},\n\nConfirme su correo para iniciar sesión en GestiaPH:\n${url}\n\nEl enlace vence en 1 hora. Si no creó esta cuenta, ignore este mensaje.`,
+            verificationUrl: url,
+          })
+          .catch((error: unknown) => {
+            logError("auth_verification_email_failed", {}, error);
+          });
       },
     },
     session: {
@@ -112,6 +120,15 @@ export function createAuth({
     baseURL: env.BETTER_AUTH_URL,
     trustedOrigins: [env.BETTER_AUTH_URL, env.WEB_ORIGIN],
     advanced: {
+      // Production origins are https (assertServerEnv), so session cookies must carry Secure there; dev/test
+      // serve plain http on localhost, where a Secure cookie would never be sent back.
+      useSecureCookies: env.NODE_ENV === "production",
+      ipAddress: {
+        // Only X-Real-IP: the reverse proxy overwrites it from $remote_addr (see tenant/audit.ts), while
+        // X-Forwarded-For is appended to and its first entry is client-controlled. The library default trusts
+        // X-Forwarded-For, which would let a client rotate its rate-limit bucket at will.
+        ipAddressHeaders: ["x-real-ip"],
+      },
       cookiePrefix: "gestiaph",
       crossSubDomainCookies: {
         enabled: false,
