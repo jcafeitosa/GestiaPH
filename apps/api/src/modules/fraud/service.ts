@@ -185,10 +185,6 @@ async function holdOfAssessment(
 
 // ---- assess ------------------------------------------------------------------------------------------------------------
 
-/**
- * Evaluates one act before it takes effect. Same Idempotency-Key and same body: the stored result, no second AI call.
- * Same key with a different body: FraudIdempotencyConflictError. A new key: rules, then AI, then the decision, all persisted.
- */
 /** Lease granted to an in-flight AI evaluation: the AI timeout plus a grace period for the write-back. */
 const ASSESSMENT_LEASE_GRACE_MS = 30_000;
 
@@ -260,7 +256,7 @@ export async function assessAct(
 					eq(fraudAssessment.idempotencyKey, idempotencyKey),
 				),
 			);
-		if (stored) throw new FraudAssessmentInProgressError();
+		if (stored) return { stored: true as const };
 
 		const [last] = await tx
 			.select({
@@ -381,7 +377,8 @@ export async function assessAct(
 			(budget?.n ?? 0) + (inFlightBudget?.n ?? 0) >= deps.aiDailyBudget ||
 			(actorBudget?.n ?? 0) + (inFlightActor?.n ?? 0) >= actorBudgetLimit ||
 			(attempts?.n ?? 0) >= actorAttemptLimit;
-		if (quotaExceeded) return { facts, rules, claim: null as ClaimGrant | null };
+		if (quotaExceeded)
+			return { stored: false as const, facts, rules, claim: null as ClaimGrant | null };
 
 		const grant: ClaimGrant = {
 			attempt: (last?.attempt ?? 0) + 1,
@@ -397,8 +394,15 @@ export async function assessAct(
 			leaseUntil: grant.leaseUntil,
 			createdAt: now,
 		});
-		return { facts, rules, claim: grant };
+		return { stored: false as const, facts, rules, claim: grant };
 	});
+
+	// A result was stored under the lock by a concurrent request with the same key: replay it, as the pre-check does.
+	if (reservation.stored) {
+		const raced = await findAssessmentByKey(ctx, idempotencyKey);
+		if (raced) return replay(ctx, raced, requestHash);
+		throw new FraudAssessmentInProgressError();
+	}
 
 	// Step 2: AI call, outside any transaction. Bounded by the aiTimeoutMs; the lease covers it.
 	const ai: AiOutcome = reservation.claim
