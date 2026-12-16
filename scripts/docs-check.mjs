@@ -1,4 +1,5 @@
-// Docs hygiene gate: broken relative links, orphan docs, duplicate module IDs in the catalog.
+// Docs hygiene gate: broken relative links, orphan docs, duplicate module IDs in the catalog,
+// the module index and the spec files in docs/specs/modulos/.
 import { readdirSync, readFileSync, openSync, closeSync } from "node:fs";
 import { join, dirname, normalize } from "node:path";
 
@@ -84,6 +85,24 @@ for (const r of rows) {
 for (let n = 1; n <= 75; n++)
   if (n !== 41 && !seen.has(`M${n}`)) idxErrs.push(`module index: missing row M${n}`);
 const nextFree = Math.max(...rows.map((r) => Number(r.id.slice(1)))) + 1;
+
+// Spec files x module id (DEC-2026-12-16-m52-duplicado): one spec file per
+// module id in docs/specs/modulos/. The id is the frontmatter `modulo:`, else
+// the filename prefix `M<n>-`. Annexes (`M<n>-anexo-*.md`) belong to M<n> and
+// do not claim the id. The filename prefix must match the frontmatter.
+const specDir = "docs/specs/modulos";
+const specIds = new Map();
+for (const name of readdirSync(specDir).filter((n) => /^M\d+-.*\.md$/.test(n)).sort()) {
+  const prefix = name.match(/^(M\d+)-/)[1];
+  if (/^M\d+-anexo-/.test(name)) continue;
+  const fm = readFileSync(join(specDir, name), "utf8").match(/^---\n([\s\S]*?)\n---/);
+  const modulo = fm && (fm[1].match(/^modulo: (M\d+)\s*$/m) || [])[1];
+  if (modulo && modulo !== prefix) idxErrs.push(`spec filename/frontmatter mismatch: ${specDir}/${name} modulo=${modulo}`);
+  const id = modulo ?? prefix;
+  specIds.set(id, [...(specIds.get(id) ?? []), name]);
+}
+for (const [id, names] of specIds)
+  if (names.length > 1) idxErrs.push(`duplicate spec module id: ${id} (${names.join(", ")})`);
 
 const errs = [...idxErrs, ...broken.map((b) => `broken link: ${b}`), ...orphans.map((o) => `orphan: ${o}`), ...dups.map((d) => `duplicate catalog row: ${d}`),
   ...(process.env.DOCS_CHECK_STRICT_REFS ? staleRefs.map((r) => `stale ref: ${r}`) : [])];
