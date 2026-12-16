@@ -383,21 +383,11 @@ Nenhuma constante de país no código. Tipos, formatos e regras vivem em `jurisd
 
 ## 9. Estado real no repo
 
-Evidência de código existente (verificada por grep e leitura):
-
-| Item | Path:line | Observação |
+| Entidade | Evidência | Estado |
 | --- | --- | --- |
-| Rota month-close | `apps/api/src/app.ts:81`, `:136-138` | Existe |
-| Handler month-close | `apps/api/src/modules/finance/handlers.ts` | Valida papel `ACCOUNTANT` (l.25) e responde 501 `not_implemented` (l.31). Sem fixture |
-| Schema do contrato | `packages/contracts/src/finance.ts:3-9` | `monthCloseSchema`: `bank_reconciled`, `wompi_matched`, `ledger_closed` (booleanos) |
-| Cliente web | `apps/web/src/api/finance.ts:4-8` | Existe |
-| Tela do Consejo | `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx` | Existe; chama `fetchMonthClose` e recebe 501 hoje |
-| Papel `revisor_fiscal` | `apps/api/src/auth/roles.ts:15` | Existe |
-| `FISCAL_OVERSIGHT_ROLES` | `apps/api/src/auth/roles.ts:32-35` | Existe |
-| Uso em council/operations/governance | `apps/api/src/modules/council/handlers.ts:26`; `apps/api/src/modules/operations/handlers.ts:38` | Existe |
-| Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
-| Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts` | **Não existe**: sem `getMonthClose` nem `MonthCloseSnapshot`; o endpoint responde 501 |
-| Obrigação "Informe exógena DIAN" | `apps/api/src/modules/operations/store.ts:436` | Seed em memória; área `DIAN` |
+| Non-existent (no journal, invoice or PUC in repo) | spec-only (sem tabela de diário, fatura ou PUC no repo; ver §9). | spec-only |
+| Existente (evidência) | Entidade | Evidência |
+| fiscal_document | month-close é fixture, não contabilidade. | |
 | Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql`, `0113_fiscal_numbering.sql`, `0128_fiscal_queue_item.sql` | Tabelas de tenant, auth e diretoria (`0003`); numeração DIAN (`fiscal_numbering_range`, `fiscal_emission_number`) e fila fiscal (`fiscal_queue_item`) |
 
 Atualização 2026-12-11: o núcleo puro `apps/api/src/modules/fiscal/providers` (port, `manual-dian`, configuração por emissor e fila `a_emitir`) existe nesta branch, sem rotas e sem persistência. Fonte: `docs/fiscal/dian-facturador-gratuito.md`.

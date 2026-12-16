@@ -217,17 +217,11 @@ Outros requisitos:
 
 ## 9. Estado real no repo (evidência)
 
-- Papéis: `apps/api/src/auth/roles.ts:16` (`porteria`), `:17` (`staff`), `:18` (`residente`).
-- Única rota relacionada: `GET /v1/porteria/visitors` (`apps/api/src/app.ts:147-149`) → `handleListVisitors` (`apps/api/src/modules/operations/handlers.ts:369-379`), que lê `listVisitors` (`apps/api/src/modules/domain/dev-fixtures.ts`). **Fixture**: dados em memória, não produto. Nenhuma rota de chamada em `app.ts`.
-- Tela de portería: `apps/web/src/features/porteria/pages/PorteriaPage.tsx:16-27` lista visitantes, encomendas e incidentes. Não tem discador nem ação de chamada (`grep` por `call`, `llamar`, `citofon` em `apps/web/src` sem coincidência de chamada).
-- Schema: `apps/api/src/db/schema.ts` (`managementCompanies`, `coproperties`, `memberships`); sem tabela de chamada.
-- Migrations: `apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`; nenhuma de voz.
-- Push: `apps/api/src/integrations/agents/agent-card.ts:33` declara `push_notifications: false`. Não há FCM nem APNs no código.
-- Busca por `citofon|voip|intercom|webrtc|fcm|apns` em `apps/` e `packages/contracts/src`: sem resultado de funcionalidade.
-- Documentação de tela (`wireframes-texto-j17-j18-citofonia-documentos.md`, J17): texto, não implementação.
-
-Estado: `spec-only`.
-
+| Evidência | Estado |
+| --- | --- |
+| Não existe no repo nenhuma rota, tabela, contrato, evento, cliente WebRTC, discador ou integração de voz para citofonía. A única peça próxima é a listagem de visitantes de M3, que é fixture (ver seção 9). | spec-only |
+| Estado de preparação: bloqueado. Dono: CEO (D-1, D-2, D-3, D-7 a D-9, D-12, D-13, D-14 a D-20); asesor (D-4, D-6); gates da seção 2. | spec-only |
+| Épica: E6 ext. Prioridade P2 segundo `docs/programa/catalogo-modulos.md` (linha M15; fonte, não limite). Conflito de ID com patrimônio: ver D-1. | spec-only |
 ## 10. Testes
 
 Planejados. Cada teste deve falhar com um defeito plausível de consumidor.

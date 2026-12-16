@@ -232,22 +232,14 @@ Outros RNF:
 
 ## 9. Estado real no repo
 
-Verificado (`grep` em `/tmp/wt-gates`):
-- Núcleo de domínio existe: `apps/api/src/modules/assembly/domain.ts` (teste em `domain.test.ts`). Contém máquina de estados (`check_quorum`, `open_voting`, `suspend`), quórum por coeficiente em micro-unidades (1e-6, `bigint`; `numeric(10,6)` guardado como string), regras de voto ponderado por coeficiente e `assertNoPriorVoteByUnit` (RF-123: dois copropietarios da mesma unidade não votam duas vezes).
-- Fatia M10-1 (2026-12-14, PR deste turno): tabelas `assembly`, `assembly_item` e `assembly_vote` em `schema.ts` + migration 0135, com RLS FORCE, policy `TO gestiaph_app` (regra C), PK/FK compostas por `coproperty_id`, grants mínimos (voto só SELECT/INSERT, guarda append-only) e `unique(assembly_item_id, unit_id)` (RN-11/D-3). Teste Postgres: `apps/api/src/modules/assembly/assembly-vote-db.test.ts` (segundo dono da mesma unidade recusado 23505; outra unidade aceita; RLS; append-only).
-- `assemblyExists` (`apps/api/src/livekit/assembly-access.ts`) já lê a tabela `assembly` sob RLS (antes retornava `false` fixo); sem linha, nenhum token de assembleia.
-- Maiorias e quórum, Ley 675 arts. 45-46 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: maioria ordinária = mais da metade dos coeficientes representados, com abstenções no denominador; maioria qualificada = 70% inclusive; nenhuma maioria acima de 70%, salvo extinção da propiedad horizontal. Quórum = mais da metade dos coeficientes. Segunda convocatória (art. 41) = qualquer número plural de proprietários; o código deixa o tratamento para a fatia M10-2.
-- M1 `coefficient_version` e `jurisdiction_rule` já existem no repo (`apps/api/src/db/schema.ts`). A linha "M1 coeficiente" de §2 estava desatualizada e foi corrigida.
-- Roles de consejo existem: `apps/api/src/auth/roles.ts:6-19`. `Role.PRESIDENTE_CONSEJO`, `CONSEJERO`, `TESORERO_CONSEJO`, `SECRETARIO_CONSEJO`, `ADMIN_PH`, `COPROPIETARIO`, `RESIDENTE`.
-- Fixture de aprovação com `module_ref: "M10"` (tipo): `apps/api/src/modules/domain/dev-fixtures.ts`. Aprovações fixture: `:130` (array), `:321-331` (`castApprovalVote` incrementa `votes_cast` sem identidade, sem dedupe, sem coeficiente).
-- Contrato: `packages/contracts/src/governance.ts:3-13`. `quorum: double|triple|plenary` e `module_ref` com `M10`. Sem coeficiente, sem pessoa.
-- Rotas existentes: `GET /v1/governance/approvals`, `POST /v1/governance/approvals/:id/vote` (`apps/api/src/app.ts:127-130`). Não há `/v1/assemblies*`.
-- Shell do consejo: `apps/web/src/features/consejo/pages/ConsejoPage.tsx` (rota `/consejo`; aba "Asambleas" é planejada no RBAC, não verificada como funcional).
-- Schema: `apps/api/src/db/schema.ts` (management_companies, coproperties, memberships) + `assembly`, `assembly_item`, `assembly_vote` (fatia M10-1). RLS: migration 0135 e `apps/api/db/migrations/0001_tenant_rls.sql:1-8`.
-- Sem rota de assembleia (`/v1/assemblies*`), sem `outbox`, sem `Idempotency-Key`, sem `country_code` nas tabelas da fatia. `jurisdiction_rule` existe (ver topo de §9). Estado: `dominio` + persistência parcial, sem rota.
+## 9. Estado real no repo
 
-## 10. Testes
-
+| Item | Evidência | Estado |
+| --- | --- | --- |
+| Nenhuma rota, tabela ou teste de assembleia existe no repo (seção 9). | `git grep -l "asambleas" apps/api/src/ 2>/dev/null | wc -l` | `spec-only` |
+| Evidência: nenhuma tabela, rota ou teste de assembleia existe. Só há fixtures de aprovação em memória, rotuladas como fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `:321-331`). | `spec-only` |
+| Jurisdição: CO (Colombia). Não é parecer jurídico. Toda regra de Ley 675, decretos de asamblea virtual, quórum, maiorías, plazos e identificação do votante fica `[PENDENTE-ASESOR]` até fonte verificada. | `spec-only` |
+| Epica: E6 ext. Prioridade P2 segundo `docs/programa/catalogo-modulos.md` (linha M15; fonte, não limite). Conflito de ID com patrimônio: ver D-1. | `spec-only` |
 Planejados. Nenhum existe. Mapeados a US/RN.
 
 | ID | Tipo | Cenário | Cobre |
