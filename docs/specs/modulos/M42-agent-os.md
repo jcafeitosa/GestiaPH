@@ -251,6 +251,8 @@ Planejado (não implementado): `ai_run.created.v1`, `ai_run.paused.v1`, `ai_run.
 - T-11 (RN-13): run de tenant A não lê nem escreve dado de tenant B. Defeito: vazamento entre tenants.
 - T-12 (RN-14): tool do canal OpenBot/MCP não recebe mandato de GAOS sem D-6. Defeito: canal tratado como GAOS.
 - T-13 (RN-18, M53 RN-29): `AiRun` do agente de avaliação preventiva sem permissão de liberar recebe 403; com kill switch ativo ou cota excedida, o ato segue retido. Defeito: ato liberado por falha.
++ T-15 (RN-1): agente com perfil completo: cargo, função, supervisor, mandato (400 `agent_profile_incomplete`, M52 RN-13). Defeito: superusuário de fato (C-1).
++ T-16 (RN-2): agente tem supervisor humano. Sem supervisor, não há operação (M52 §4.4).
 
 ## 11. Debate e decisões
 
