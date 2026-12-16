@@ -282,11 +282,12 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
     );
   }
 
+  // D-10: an unknown code is rejected, never folded into PQRS-PET silently; the UI offers "Otro" for PQRS-PET.
   const type_code = normalizePqrsTypeCode(body.type_code);
   if (!type_code) {
     return Response.json(
-      { error: "invalid_type_code", message: "Tipo de PQRS inválido." },
-      { status: 400 },
+      { error: "unknown_type_code", message: "Tipo de PQRS desconocido." },
+      { status: 422 },
     );
   }
   // Optional unit. A resident may name only a unit they live in (M1 user -> unit link); admin_ph may name any unit of

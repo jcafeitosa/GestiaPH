@@ -215,7 +215,8 @@ export type EscalationPlan = {
 const LINKED_MODULES_BY_TYPE: Readonly<
 	Record<string, EscalationPlan["linkedModules"]>
 > = {
-	"PQRS-ACC": ["M3"],
+	"PQRS-DEN": ["M25"],
+	"PQRS-ACC": ["M3", "M4"],
 	"PQRS-PAG": ["M8", "M9"],
 	"PQRS-ASM": ["M10"],
 	"PQRS-DAT": ["M34"],
@@ -252,7 +253,7 @@ export function planPqrsEscalation(input: {
  * updated, a work order takes the column, as it does at HEAD.
  */
 export function storedRoutedTo(plan: EscalationPlan): RoutedModule {
-	return plan.workOrder ? plan.workOrder.module : plan.routedTo;
+	return plan.workOrder ? plan.workOrder.module : plan.radicadoModule;
 }
 
 // ---------------------------------------------------------------------------------------------------------

@@ -93,9 +93,9 @@ describe.skipIf(!DB_TESTS)("M5 radicar: subject and type_code", () => {
     expect((await listPqrs(ctxA)).length).toBe(before);
   });
 
-  test("T-2: PQRS-DEN routes to M25, PQRS-PET to M5, and the stored type is upper-cased", async () => {
+  test("T-2: PQRS-DEN keeps its radicado in M5 (D-1), PQRS-PET stays in M5, and the stored type is upper-cased", async () => {
     const den = await radicar("Ruido constante del vecino", "pqrs-den");
-    expect(den).toMatchObject({ type_code: "PQRS-DEN", routed_to: "M25", status: "open" });
+    expect(den).toMatchObject({ type_code: "PQRS-DEN", routed_to: "M5", status: "open" });
     const pet = await radicar("Solicitud de paz y salvo", "PQRS-PET");
     expect(pet).toMatchObject({ type_code: "PQRS-PET", routed_to: "M5", status: "open" });
   });
