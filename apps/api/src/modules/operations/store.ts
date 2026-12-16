@@ -37,6 +37,7 @@ import {
   dueDateForCase,
   type EscalationTarget,
   pqrsCaseEscalatedPayload,
+  pqrsStatusChangedPayload,
   provisionalResponseDays,
 } from "./pqrs-policy.ts";
 import {
@@ -618,11 +619,17 @@ export type PqrsStatusChangeResult =
   | { ok: false; code: "not_found" }
   | { ok: false; code: "invalid_transition"; from: PqrsStatus };
 
+export type PqrsStatusChangeOptions = {
+  /** Test seam: runs in the same transaction, right before appendEvents. A throw rolls back the status change and the history row. */
+  beforeEventAppend?: (tx: DbTx) => Promise<void>;
+};
+
 /** Locks the case row, checks the transition rule, then updates the status and writes the history row. */
 export function changePqrsStatus(
   ctx: TenantContext,
   id: string,
   toStatus: PqrsStatus,
+  options: PqrsStatusChangeOptions = {},
 ): Promise<PqrsStatusChangeResult> {
   return withTenantContext(ctx, async (tx): Promise<PqrsStatusChangeResult> => {
     const [current] = await tx
@@ -639,6 +646,7 @@ export function changePqrsStatus(
       .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
       .returning();
     if (!row) throw new Error("update returned no row");
+    await options.beforeEventAppend?.(tx);
     await appendPqrsEvent(tx, {
       copropertyId: ctx.copropertyId,
       pqrsId: id,
@@ -647,7 +655,42 @@ export function changePqrsStatus(
       fromStatus: from,
       toStatus,
     });
+    await appendPqrsStatusChangedEvent(tx, ctx, id, from, toStatus);
     return { ok: true, pqrs: toPqrs(row) };
+  });
+}
+
+/**
+ * Writes pqrs.case.status_changed.v1 to the case stream in the caller's transaction (T-6). Used by every path that
+ * changes status, so a status change never reaches the database without its event.
+ */
+async function appendPqrsStatusChangedEvent(
+  tx: DbTx,
+  ctx: TenantContext,
+  pqrsId: string,
+  fromStatus: PqrsStatus,
+  toStatus: PqrsStatus,
+): Promise<void> {
+  const streamId = `pqrs:${pqrsId}`;
+  await appendEvents(tx, {
+    copropertyId: ctx.copropertyId,
+    // pqrs has no country column; the M5 rules (pqrs-policy.ts) are the Colombian package, as in escalation above.
+    countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
+    streamId,
+    expectedVersion: await currentStreamVersion(tx, ctx.copropertyId, streamId),
+    events: [
+      {
+        type: "pqrs.case.status_changed.v1",
+        payload: pqrsStatusChangedPayload({
+          pqrsId,
+          copropertyId: ctx.copropertyId,
+          fromStatus,
+          toStatus,
+          actorUserId: ctx.userId,
+        }),
+        actorUserId: ctx.userId,
+      },
+    ],
   });
 }
 
@@ -726,6 +769,7 @@ export function answerPqrs(ctx: TenantContext, id: string, answerText: string): 
       fromStatus: current.status as PqrsStatus,
       toStatus: "closed",
     });
+    await appendPqrsStatusChangedEvent(tx, ctx, id, current.status as PqrsStatus, "closed");
     return { ok: true, pqrs: toPqrs(row) };
   });
 }
