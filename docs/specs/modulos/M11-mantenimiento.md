@@ -23,7 +23,7 @@ Convenção: "fixture" = rota e persistência existem só em memória (`apps/api
 - Listar tareas de mantenimiento del conjunto (`GET /v1/workforce/tasks`).
 - Actualizar estado y asignado de una tarea (`PATCH /v1/workforce/tasks/:id`), con máquina de estados (RN-6).
 - Roteamiento de PQRS de mantenimiento a M11 (`routed_to = "M11"`).
-- Crear tarea desde PQRS de mantenimiento, explícito y no automático (`POST /v1/pqrs/:id/work-task`; D-3).
+- Crear tarea automáticamente al radicar una PQRS enrutada a M11 (prioridad `routine`, `source_type = pqrs`; D-3). `POST /v1/pqrs/:id/work-task` queda como reprocesamiento idempotente.
 - Histórico append-only de creación y de cambio de estado o asignado (`work_task_event`).
 
 **Entra (planejado, depende de D-1 y D-2):**
@@ -69,7 +69,7 @@ Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `d
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
 | Residente/copropietario | defeito reparado | criar PQRS de manutenção e acompanhar pelo SAC (D21) | descrever e permitir acesso combinado | próprio caso | — | cota que financia manutenção (D20) | reabrir PQRS/SAC |
-| Admin_ph/director | OT concluída no prazo | listar, asignar, mudar estado, criar tarefa de PQRS (explícito, D-3) | máquina de estados RN-6, sem criação automática | tarefas do conjunto/carteira | asignação e prioridade | — | — |
+| Admin_ph/director | OT concluída no prazo | listar, asignar, mudar estado, tarefa de PQRS criada ao radicar (D-3) | máquina de estados RN-6; criação automática ao radicar a PQRS M11 | tarefas do conjunto/carteira | asignação e prioridade | — | — |
 | Staff de manutenção | tarefa clara e segura | mudar estado só da tarefa asignada a si | registrar avanço; check-point QR/NFC pelo app (D19) | tarefas próprias | execução | — | via admin_ph (pontuação/faltas com devido processo) |
 | Portería | saber quem entra para reparar | leitura de tarefas | não mudar estado nem asignar | tarefas (leitura) | admitir conforme OT | — | via admin_ph |
 | Consejo/contador/revisor | gasto de manutenção fiscalizado | — sem acesso direto hoje (403) | fiscalização via M35/M14 | agregado financeiro | — | — | apontar gasto sem OT |
@@ -84,7 +84,7 @@ Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `d
 |----|----------|--------|--------|
 | US-1 | Como staff, quiero ver las tareas de mi conjunto para ejecutarlas. | `apps/api/src/modules/operations/handlers.ts:420-432` | implementado (Postgres) |
 | US-2 | Como staff o admin, quiero cambiar el estado de una tarea para reflejar el avance. | `handlers.ts:434-512`; `store.ts:576` | implementado (Postgres) |
-| US-3 | Como admin, quiero que una PQRS de mantenimiento aparezca como tarea en M11. | `handlers.ts:514-562`; `store.ts:635`; `routing.ts:32-34` | implementado (`POST /v1/pqrs/:id/work-task`; creación explícita, no automática; D-3) |
+| US-3 | Como admin, quiero que una PQRS de mantenimiento aparezca como tarea en M11 sin pasos manuales. | `store.ts` (`createPqrs`, `insertTaskFromPqrsRow`); `routing.ts:32-34` | implementado en PR #979 (creación automática al radicar; D-3). Pendiente: prioridad de emergencia (D-14) |
 | US-4 | Como admin, quiero crear una OT con activo, proveedor y contrato opcionales. | `debate-coo.md` Rodada 3 (`:91-111`) | planeado (D-1, D-2; `work_order` ausente) |
 | US-5 | Como admin, quiero que cada cambio de estado quede registrado con actor y fecha. | `store.ts:576-623`; migration `0105` (`work_task_event`) | implementado (`work_task_event`, ver 5.3) |
 
@@ -101,7 +101,7 @@ Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `d
 | RN-7 | Debounce de eventos MQTT de 15 minutos antes de crear OT. | `debate-coo.md` Rodada 3 (`:109`) | planeado, D-7 |
 | RN-8 | Asignación de emergencia en menos de 2 horas. | `debate-coo.md` Rodada 3 (`:91-111`) | proposta operacional, D-6 (no es regla legal) |
 | RN-9 | Plazo legal de respuesta a PQRS: no se codifica en M11. | [matriz-pqrs-tipos-plazos.md](../../product/matriz-pqrs-tipos-plazos.md) (`:42`, `:50`, `:57`) | `[PENDENTE-ASESOR]` (Q-3) |
-| RN-10 | Una PQRS genera como máximo una tarea (`source_type = pqrs`, `source_id` = id de la PQRS). Respuesta 201 con `created: true` la primera vez; 200 con `created: false` si ya existe. Una segunda llamada con prioridad distinta devuelve la prioridad original; no modifica la tarea existente. | Anti-patrón de duplicidad sin `linked_id`: [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`:39`); `store.ts` (advisory lock por caso, búsqueda y unicidad por `pqrs_id` mediante `work_task_pqrs_unique`) | implementado; tests T-5 |
+| RN-10 | Una PQRS enrutada a M11 genera como máximo una tarea (`source_type = pqrs`, `source_id` = id de la PQRS), creada en la misma transacción que el radicado con prioridad `routine` y sin ventana. `POST /v1/pqrs/:id/work-task` es idempotente: si la tarea ya existe responde 200 con `created: false` y devuelve la tarea sin modificarla (prioridad y ventana no cambian); 201 con `created: true` solo si la PQRS no tiene tarea (p. ej. radicadas antes de este cambio). Una PQRS cerrada no genera tarea nueva. | Una PQRS genera como máximo una tarea (`source_type = pqrs`, `source_id` = id de la PQRS). Respuesta 201 con `created: true` la primera vez; 200 con `created: false` si ya existe. Una segunda llamada con prioridad distinta devuelve la prioridad original; no modifica la tarea existente. | Anti-patrón de duplicidad sin `linked_id`: [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`:39`); `store.ts` (advisory lock por caso, búsqueda y unicidad por `pqrs_id` mediante `work_task_pqrs_unique`) | implementado (creación en `createPqrs`); tests T-5 |
 | RN-11 | Una tarea puede llevar la ventana de área que bloquea en M7 (triplo atómico `area_id`/`starts_at`/`ends_at`, migración 0141): todo nulo = la OT no bloquea reservas; completo y válido = mientras la tarea no esté `done`, existe su fila `reservation_blackout source='work_order'` (vínculo `work_task_id`, una por tarea) creada/actualizada al crear o activar (`POST /v1/pqrs/:id/work-task`, `PATCH`) y borrada al concluir (`done`) o al limpiar el triplo. Triplo parcial, rango invertido o fecha inválida → 400 `invalid_window`; área inexistente en el conjunto → 404 `unknown_area`. En una llamada repetida a `POST /v1/pqrs/:id/work-task` (RN-10) la ventana tampoco se modifica. | `work-order-policy.ts` (`checkWorkOrderWindow`, `workOrderBlackout`); `store.ts` (`syncWorkOrderBlackout`); decisión D-12 cerrada para #867 | implementado; tests `work-order-blackout-db.test.ts` y unitarios en `work-order-policy.test.ts` |
 
 ---
@@ -197,7 +197,7 @@ Estado real: rutas en `apps/api/src/app.ts:384-386` (POST work-task) y `app.ts:4
 |---|---|---|---|---|---|---|
 | GET | `/v1/workforce/tasks` | admin_ph, director, staff, porteria | Contexto de sesión (`coproperty_id`) | 200 `{ items }` (`workTasksListSchema`, `packages/contracts/src/workforce.ts:17-22`) | 401; 403 `forbidden_role` (resto de roles, `handlers.ts:420-432`) | implementado (Postgres) |
 | PATCH | `/v1/workforce/tasks/:id` | admin_ph, director (cualquier tarea); staff (solo asignadas a sí mismo, sin asignar) | `{ status, assignee_user_id?, area_id?, starts_at?, ends_at? }` (`workTaskPatchBodySchema`; ventana atómica RN-11: los tres para fijarla, los tres `null` para limpiarla, ausente conserva) | 200 `{ task }` | 400 `invalid_json`, `invalid_payload` (cuerpo no objeto o `assignee_user_id` no string/null), `invalid_status`, `invalid_assignee` (el responsable no es miembro activo de la copropiedad), `invalid_window` (ventana parcial, invertida o fecha inválida, RN-11); 401; 403 `forbidden_role` (porteria, accountant, residente, y staff que envía `assignee_user_id`); 404 `not_found` (tarea inexistente, de otro conjunto, o no asignada a staff), `unknown_area` (área inexistente en el conjunto, RN-11); 409 `invalid_transition` (transición no permitida o mismo estado sin cambio de asignado ni de ventana); 409 `conflict` (cambio concurrente) | implementado (Postgres); tests T-1, T-2, T-6, T-8, T-9, RN-11 en `work-order-blackout-db.test.ts` |
-| POST | `/v1/pqrs/:id/work-task` | admin_ph, director | `{ priority, area_id?, starts_at?, ends_at? }` (`routine`, `high`, `emergency`; `workTaskFromPqrsBodySchema`; ventana atómica opcional RN-11) | 201 `{ task, created: true }` si es nueva; 200 `{ task, created: false }` si ya existía (RN-10; conserva la prioridad original aunque la nueva llamada envíe otra) | 400 `invalid_json`, `invalid_payload`, `invalid_priority`, `invalid_window` (RN-11); 401; 403 `forbidden_role` (staff, porteria, accountant, residente); 404 `pqrs_not_found` (id inexistente o de otro conjunto, mismo cuerpo), `unknown_area` (RN-11); 409 `conflict`; 409 `pqrs_closed` (PQRS cerrada: no genera tarea nueva; una tarea existente se devuelve con 200); 422 `not_maintenance` (PQRS no enrutada a M11) | implementado (Postgres); tests T-4, T-5, RN-11 en `work-order-blackout-db.test.ts` |
+| POST | `/v1/pqrs/:id/work-task` | admin_ph, director | `{ priority, area_id?, starts_at?, ends_at? }` (`routine`, `high`, `emergency`; `workTaskFromPqrsBodySchema`; ventana atómica opcional RN-11) | 201 `{ task, created: true }` solo si la PQRS no tiene tarea; 200 `{ task, created: false }` si ya existe, sin modificarla (RN-10; la tarea automática ya existe al radicar, así que la respuesta normal es 200) | 400 `invalid_json`, `invalid_payload`, `invalid_priority`, `invalid_window` (RN-11); 401; 403 `forbidden_role` (staff, porteria, accountant, residente); 404 `pqrs_not_found` (id inexistente o de otro conjunto, mismo cuerpo), `unknown_area` (RN-11); 409 `conflict`; 409 `pqrs_closed` (PQRS cerrada: no genera tarea nueva; una tarea existente se devuelve con 200); 422 `not_maintenance` (PQRS no enrutada a M11) | implementado (Postgres); tests T-4, T-5, RN-11 en `work-order-blackout-db.test.ts` |
 | POST | `/v1/work-orders` | admin_ph, staff (D-1) | `{ title, priority, asset_id?, vendor_id?, contract_id?, task_id? }` | 201 OT | 400 validación; 409 transición inválida (RN-6); 403 | planeado; **fuera de este PR** (T-7) |
 | PATCH | `/v1/work-orders/:id` | admin_ph, staff (D-1) | `{ status }` | 200 OT | 400 `invalid_status`; 404; 409 transición; 403 | planeado |
 
@@ -284,8 +284,8 @@ Rutas de test: `apps/api/src/modules/operations/`. Los tests marcados `TEST_DATA
 | T-1 | PATCH con status fuera del enum → 400 `invalid_status` | RN-1 | `work-task-lifecycle.test.ts:74-85` (sin base de datos) |
 | T-2 | PATCH con id inexistente → 404 `not_found` | US-2 | `work-task-lifecycle.test.ts:133` (con base de datos) |
 | T-3 | PQRS con asunto de mantenimiento → `routed_to = "M11"` | RN-4 | `apps/api/src/modules/e2-operations-slice.test.ts:33` (con base de datos) |
-| T-4 | PQRS de mantenimiento crea tarea con `source_type = pqrs` (201) | US-3, RN-10 | `work-task-pqrs-source.test.ts:33` (con base de datos) |
-| T-5 | PQRS duplicada no crea segunda tarea (200 con `created: false`; también en concurrencia) | RN-10 | `work-task-pqrs-source.test.ts:49`, `:58` (con base de datos) |
+| T-4 | PQRS de mantenimiento crea tarea automática con `source_type = pqrs` al radicar (sin llamada manual) | US-3, RN-10 | `work-task-pqrs-source.test.ts:33` (con base de datos) |
+| T-5 | Repetir `POST /v1/pqrs/:id/work-task` no crea segunda tarea (200 con `created: false`, prioridad original; también en concurrencia) | RN-10 | `work-task-pqrs-source.test.ts:49`, `:58` (con base de datos) |
 | T-6 | Transición inválida de tarea (`todo` → `done`; `done` → `todo`; `in_review` → `in_progress`) → 409 `invalid_transition`, sin cambio de fila ni de histórico | RN-6 | `work-task-lifecycle.test.ts` (con base de datos) |
 | T-7 | `POST /v1/work-orders`: OT sin `title` → 400; `asset_id` nulo aceptado | US-4 | **Fuera de este PR, pendente**: la ruta `POST /v1/work-orders` y la tabla `work_order` no existen (D-1, D-2). No hay archivo de test. |
 | T-8 | Lectura y escritura de tareas de otro `coproperty_id` → vacío o 404, sin fuga de estado | RN-5, G-TENANT | `work-task-lifecycle.test.ts:228`, `:234` (con base de datos); `work-task-persistence.test.ts:662`, `:691` (con base de datos); test de fuga general `debate-cto.md` `:205` |
@@ -323,7 +323,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 |----|----------|-----------|--------|
 | D-1 | Modelo de estados de tarea y OT: 5 estados kanban de producto (`submodulo-enrutamiento-novedades-m5-m21-m11.md:44`: Por hacer · En curso · En revisión · Hecho · Bloqueado), que prevalecen sobre 3 estados (debate-cpo) e OT de 6 estados (spec antigua, sem fonte) (D-O3 §4). `workforce.ts:7-13`: conferir nomes; divergência = defeito-código (D-O4, CTO). | `submodulo…md:44`; `workforce.ts:7-13`; `debate-cpo.md:232` | resolvido (produto) para os 5 estados, que coincidem com o código; matriz de transições (5.4) pendente revisão CEO (revogável); defeito-código se o código divergir |
 | D-2 | ¿Tarea y OT son entidades separadas o una sola? | `modulo-personal-colaboradores.md` (WorkTask, `:193`); `debate-coo.md` (`:91-111`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): entidade única work_task com tipo (tarefa ou OT): a migração já tem work_task; evita duas entidades para o mesmo fluxo |
-| D-3 | ¿PQRS de mantenimiento crea WorkTask (OT, `source_type: pqrs`) o solo `routed_to = "M11"`? | `submodulo…md:35` (produto: filtración/ascensor/SST → OT M11); fonte de código anterior: enrutamento sem WorkTask (`handlers.ts:197-200`) | resolvido (produto, D-O3 §4); implementado: tarea criada só por `POST /v1/pqrs/:id/work-task` (não automática), com `source_type = pqrs` (RN-10) |
+| D-3 | ¿PQRS de mantenimiento crea WorkTask (OT, `source_type: pqrs`) o solo `routed_to = "M11"`? (revisada: crea la tarea automáticamente al radicar) | `submodulo…md:35` (produto: filtración/ascensor/SST → OT M11); fonte de código anterior: enrutamento sem WorkTask (`handlers.ts:197-200`) | resolvido (produto, D-O3 §4); implementado: tarea criada só por `POST /v1/pqrs/:id/work-task` (não automática), com `source_type = pqrs` (RN-10) |
 | D-4 | ID de patrimonio: M23 (`catalogo-modulos.md:60`, D-O3 §5); M15 (`debate-coo.md:103`) perde o ID; novo ID livre por LotFontes. | `catalogo-modulos.md:60`; `debate-coo.md:103`; `debate-coo-detalle-es-co.md:120` | resolvido (catálogo) |
 | D-5 | IDs duplicados em catálogo: M15 (citofonía `:52` vs patrimonio `:267`), M16 (documentos `:53` vs proveedores `:268`), M24 (`:61`), M26 (seguros `:63` vs MQTT `:256`). Catálogo prevalece; perdedores recebem ID livre (D-O3 §5). | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) | resolvido (catálogo); IDs novos por LotFontes |
 | D-6 | SLA de emergencia < 2 h: propuesta operacional, sin fuente legal. | `debate-coo.md` (`:91-111`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): 2 h como padrão operacional, configurável por conjunto: proposta operacional sem fonte legal, marcada como configurável |
@@ -334,11 +334,12 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | D-11 | Costo, compras, facturas y pagos fuera de M11 (M24, M16). | Sección 14; `debate-cfo` | pendente CEO + CFO |
 | D-12 | Calendario preventivo y bloqueo de M7 por OT fuera de M11. | [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) | bloqueo de M7 decidido e implementado para #867 (2026-12-14): el feed es la tabla — M11 escribe/borra su fila `reservation_blackout source='work_order'` (RN-11, migración 0141); el calendario preventivo sigue fuera de M11 |
 | D-13 | Cálculo de cumplimiento legal de plazos PQRS (`[PENDENTE-ASESOR]`, Q-3). | [matriz-pqrs-tipos-plazos.md](../../product/matriz-pqrs-tipos-plazos.md) | pendente asesor |
+| D-14 | Prioridad de la tarea automática de PQRS: se crea `routine` y RN-10 impide cambiarla por `POST`; no existe `PATCH` de prioridad. ¿Cómo se eleva a `emergency` (y se aplica el plazo de D-6) cuando la PQRS es urgente? Opciones: (a) endpoint de prioridad en `PATCH /v1/workforce/tasks/:id` con recálculo de `due_at` desde `created_at` de la PQRS; (b) clasificación de prioridad por tipo de PQRS al radicar. | Spec revisada con D-3 (PR #979). Sin decisión; bloquea el cumplimiento de D-6 para emergencias. | pendente dono de produto + COO |
 
 ### 11.3 Conflictos de fuente
 
 - **Estados:** código `todo|in_progress|in_review|done|blocked` vs kanban "Por hacer · En curso · En revisión · Hecho · Bloqueado" (coincide en sentido) vs debate-cpo (3 estados) vs spec antigua de OT (6 estados). Registrado en D-1; no se escoge.
-- **PQRS → tarea:** [submodulo…md:35](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) pide tarea; el código enruta a M11 y crea la tarea por `POST /v1/pqrs/:id/work-task` (explícito, no automático). Registrado en D-3.
+- **PQRS → tarea:** [submodulo…md:35](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) pide tarea; el código enruta a M11 y crea la tarea automáticamente al radicar; `POST /v1/pqrs/:id/work-task` solo reprocesa. Registrado en D-3 (revisada).
 - **IDs:** D-4 y D-5.
 
 ### 11.4 Crítico (C-n)
@@ -347,7 +348,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 |----|----------|--------|--------|
 | C-1 | E5 "GO condicionado G-TENANT"; sin RLS real, M11 no pasa a GA. | [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) (`:329`) | Bloqueo de GA |
 | C-2 | Resuelto en parte: `work_task` y `work_task_event` persisten en Postgres (0013, 0030, 0105), con validación de transición (RN-6) e histórico. Pendiente: tabla de OT (`work_order`), que no existe; la matriz de transiciones espera revisión CEO. | `apps/api/src/db/schema.ts:1028`, `:1226`; `store.ts:576-623`; `work-order-policy.ts:21-30` | Crear OT tras D-1/D-2; revisión CEO de la matriz (5.4) |
-| C-3 | Resuelto: `POST /v1/pqrs/:id/work-task` crea la tarea de una PQRS enrutada a M11 (`source_type = pqrs`, RN-10). La creación no es automática al registrar la PQRS. | `handlers.ts:514-562`; `store.ts:635-690` | Cerrado con D-3; cubierto por T-4 y T-5 |
+| C-3 | Resuelto: la tarea de una PQRS enrutada a M11 se crea al radicar (`source_type = pqrs`, RN-10); `POST /v1/pqrs/:id/work-task` es reprocesamiento idempotente. | `handlers.ts:514-562`; `store.ts:635-690` | Cerrado con D-3; cubierto por T-4 y T-5 |
 | C-4 | MQTT y debounce dependen de G-OPS y G-HW-OEM. | `critico-consolidado.md` (`:33-34`, `:186`) | Fuera de E5 |
 | C-5 | Duplicidad de IDs en catálogo (D-4, D-5). | `catalogo-modulos.md` | Resolver antes de cerrar IDs de backlog |
 
@@ -372,7 +373,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 |----|--------|------------|
 | R-1 | Divergencia de estados entre código, kanban y debate-cpo (D-1). | Decidir D-1 antes de migrar tabla. |
 | R-2 | PATCH sin máquina de estados permite saltos inválidos (RN-6). | Mitigado: validación de transición (`work-order-policy.ts`) y test T-6. Matriz pendiente de revisión CEO. |
-| R-3 | PQRS → M11 sin tarea deja la queja sin seguimiento operativo (D-3). | Mitigado: `POST /v1/pqrs/:id/work-task` y test T-4. El paso es manual; no hay creación automática. |
+| R-3 | PQRS → M11 sin tarea deja la queja sin seguimiento operativo (D-3). | Mitigado: creación automática al radicar (`createPqrs`) y test T-4. Riesgo residual: emergencias quedan con prioridad `routine` hasta D-14. |
 | R-4 | Sin RLS real, fuga entre conjuntos (G-TENANT). | Test de fuga T-8 en CI. |
 | R-5 | MQTT y debounce dependen de hardware y operación (G-OPS, G-HW-OEM). | Fuera de E5. |
 
@@ -395,7 +396,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 - [ ] Cross-role 403 (RN-2/RN-3/T-9): `porteria`/`accountant`/residente não fazem `PATCH` (403 `forbidden_role`); `staff` só muda tarefa asignada a si, tarefa alheia → 404.
 - [ ] US-1/US-2/RN-1/T-1,T-2: listar tarefas do conjunto e mudar estado só com enum válido (`todo|in_progress|in_review|done|blocked`); status inválido → 400 `invalid_status`, id inexistente → 404.
 - [ ] RN-6/T-6: transição fora da matriz `TRANSITIONS` → 409 `invalid_transition` sem mudar linha nem histórico.
-- [ ] US-3/RN-4/RN-10/T-3,T-4,T-5: PQRS de manutenção roteia a M11 e gera no máximo uma tarefa por `POST` explícito (201 `created:true`; repetição/concorrência 200 `created:false`, sem duplicar).
+- [ ] US-3/RN-4/RN-10/T-3,T-4,T-5: PQRS de manutenção roteia a M11 e gera automaticamente no máximo uma tarefa ao radicar; `POST` de reprocesso não duplica (200 `created:false`, também em concorrência).
 - [ ] US-5: toda mudança de estado/asignado grava `work_task_event` append-only com ator e instante; rejeição não escreve histórico.
 - [ ] US-4: OT planejada aceita ativo/proveedor/contrato opcionais sem `title` → 400 (T-7); custo/pago de proveedor fica fora de M11 (M24/M16) e nunca é pago a terceiro no app (D20).
 - [ ] D19: QR do ativo é a mesma placa do check-point (NFC também vale), lida só pelo app da plataforma — inclusive offline — abrindo o checklist de manutenção do ativo, sem código paralelo nem app externo de leitura.
@@ -412,7 +413,7 @@ Formato `<ID>-<n>`. Épica E5 según [catalogo-modulos.md](../../archive/2026-12
 | M11-2 | Test PATCH 404 (T-2) | E5 | G-TENANT. Hecho: `work-task-lifecycle.test.ts` (con base de datos) |
 | M11-3 | Decidir D-1 y D-2 (modelo de estados y entidades) | E5 | Decisión CEO. D-2 aceita; D-1 resolvido, matriz (5.4) pendiente CEO |
 | M11-4 | Migración `work_task` y `work_task_event` con RLS (sección 5). Hecho en 0105 para histórico y PQRS | E5 | G-TENANT |
-| M11-5 | Decidir D-3 y crear tarea desde PQRS (RN-10, T-4, T-5). Hecho: `POST /v1/pqrs/:id/work-task` | E5 | G-LEGAL-PQRS (plazos) |
+| M11-5 | Decidir D-3 (revisada: tarea automática al radicar) y cubrir RN-10, T-4, T-5. Hecho: creación en `createPqrs`; reprocesso `POST /v1/pqrs/:id/work-task` | E5 | G-LEGAL-PQRS (plazos) |
 | M11-6 | `POST /v1/work-orders` con validación de transición (T-6, T-7). Pendiente; T-6 ya cubre tareas | E5 | D-1, D-2 |
 | M11-7 | Test de fuga cross-tenant para M11 (T-8). Hecho para tareas: `work-task-lifecycle.test.ts`, `work-task-persistence.test.ts` | E5 | G-TENANT |
 | M11-8 | RBAC de vendor y colaborador (T-9 y D-8). Hecho para staff y roles de tablero; vendor pendiente | E5 | D-8 + G-TENANT |
