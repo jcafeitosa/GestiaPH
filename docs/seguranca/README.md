@@ -38,13 +38,16 @@ Pareceres datados em `docs/revisao/` são histórico, não norma viva.
 
 ## Scanner de segredos
 
-[`.gitleaks.toml`](../../.gitleaks.toml) está versionado e pronto (regras
-default do gitleaks + allowlist só dos templates `.env.example`). O job no
-`security.yml` ainda não existe: o GitHub App atual não escreve em
-`.github/workflows/`, então o job entra quando houver escrita com permissão
-`workflows` — junto do pin por SHA das actions de `ci.yml`/`security.yml`.
-Cobertura atual: Semgrep `p/secrets` no `security.yml` + secret scanning do
-GitHub (estado nas settings do repo, não verificável pelo clone).
+Scanners no `security.yml` (toda PR e push em `main`): CodeQL
+`security-and-quality` (gate em findings `error`; upstream vendorizado fora
+do escopo bloqueante, scan separado não-bloqueante), Semgrep oficial
+(`p/typescript`, `p/security-audit`, `p/secrets`; gate em `ERROR`, exceções
+com dono/motivo em `.semgrepignore`) e dois jobs Gitleaks bloqueantes
+(subtree `apps/agent-runtime` e arquivos alterados do fork, fingerprints
+triados em `apps/agent-runtime/TRIAGE.md`). SARIF de CodeQL/Semgrep sobe
+para a aba Security → Code scanning. Alertas abertos se conferem nessa aba
+(ou via API com permissão `security_events: read`); job verde em PR prova
+zero finding bloqueante naquele head, não zero alerta abaixo do gate.
 
 Rodar localmente: `gitleaks detect --config .gitleaks.toml --redact`.
 Nunca cole valor de segredo em issue, PR ou chat; se um segredo vazar,
