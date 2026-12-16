@@ -651,6 +651,7 @@ const SUPPORT_READ_EXCLUSION_PREFIXES: Record<string, string> = {
   analytics_: "analytics aggregates (0103): portfolio_read policies govern cross-tenant reads; support sessions read tenant operations, not aggregates.",
   gaos_: "platform agent runtime (0117): operator policies govern; run/tool payloads can carry tenant PII.",
   ai_: "platform AI usage (0115): operator policies govern, same reason as gaos_*.",
+  saas_: "platform SaaS metering and fiscal retention (0153): platform commercial terms and withholding audit; support sessions read tenant operations, not platform billing (same reason as analytics_/gaos_).",
 };
 
 function supportReadExclusion(table: string, isPartition: boolean): string | null {

@@ -1,4 +1,4 @@
--- 0153 user_preferences (ADR-055 seção 9.1, fatia 1; issue #962).
+-- 0154 user_preferences (ADR-055 seção 9.1, fatia 1; issue #962).
 -- Preferências pessoais da conta: pertencem ao usuário, não ao condomínio, por isso não têm coproperty_id
 -- (mesmo modelo de vendor_accounts, 0092). Self-only: a linha é do próprio auth user (app.user_id).
 -- Regra C (#634): policy nasce TO gestiaph_app. RF-161: FORCE RLS (tabela pública sem exceção documentada).

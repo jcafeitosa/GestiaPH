@@ -21,6 +21,16 @@ export interface EmailSender {
   sendInvitationEmail(message: InvitationEmail): Promise<void>;
 }
 
+/** Upper bound for one SMTP delivery. Past it the send fails, so a slow provider never holds a request for long. */
+export const EMAIL_SEND_TIMEOUT_MS = 10_000;
+
+export class EmailTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EmailTimeoutError";
+  }
+}
+
 export class EmailProviderNotConfiguredError extends Error {
   constructor(message: string) {
     super(message);
@@ -50,9 +60,18 @@ export type MailTransport = {
   sendMail(message: { from: string; to: string; subject: string; text: string }): Promise<unknown>;
 };
 
-export function createSmtpSender(transport: MailTransport, from: string): EmailSender {
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new EmailTimeoutError(`El envío de correo superó ${ms} ms`)), ms);
+  });
+  return Promise.race([work, expired]).finally(() => clearTimeout(timer));
+}
+
+export function createSmtpSender(transport: MailTransport, from: string, options: { timeoutMs?: number } = {}): EmailSender {
+  const timeoutMs = options.timeoutMs ?? EMAIL_SEND_TIMEOUT_MS;
   const send = (message: { to: string; subject: string; text: string }) =>
-    transport.sendMail({ from, to: message.to, subject: message.subject, text: message.text });
+    withTimeout(transport.sendMail({ from, to: message.to, subject: message.subject, text: message.text }), timeoutMs);
   return {
     async sendVerificationEmail(message) {
       await send(message);
@@ -75,6 +94,10 @@ export function createGmailSender(config: GmailConfig): EmailSender {
     port: 465,
     secure: true,
     auth: { user: config.user, pass: config.appPassword },
+    // Socket-level limits too, so a stalled connection is closed rather than left open after the send times out.
+    connectionTimeout: EMAIL_SEND_TIMEOUT_MS,
+    greetingTimeout: EMAIL_SEND_TIMEOUT_MS,
+    socketTimeout: EMAIL_SEND_TIMEOUT_MS * 2,
   });
   return createSmtpSender(transport, config.from);
 }

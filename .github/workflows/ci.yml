@@ -74,6 +74,9 @@ jobs:
 
   api:
     name: API tests
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres. It runs as the
@@ -81,6 +84,8 @@ jobs:
     env:
       NODE_ENV: test
     steps:
+      - name: Log in to GHCR for mirrored CI images
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore Postgres image cache
@@ -177,13 +182,18 @@ jobs:
           s3_conf_dir="$RUNNER_TEMP/gestiaph-s3-ci"
           mkdir -p "$s3_conf_dir"
           printf '{"identities":[{"name":"ci-documents","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$access_key" "$secret_key" > "$s3_conf_dir/s3.json"
+          for attempt in 1 2 3 4; do
+            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c && break
+            [ "$attempt" -eq 4 ] && { echo "::error::SeaweedFS image pull failed after 4 attempts"; exit 1; }
+            sleep $((attempt * 15))
+          done
           docker run -d --name s3-ci -p 127.0.0.1:8333:8333 \
             -e AWS_ACCESS_KEY_ID="$access_key" -e AWS_SECRET_ACCESS_KEY="$secret_key" \
             -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
             -v gestiaph-s3-ci-data:/data \
-            chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168 \
+            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c \
             server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=0
-          for _ in $(seq 60); do
+          for _ in $(seq 120); do
             if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
               docker logs s3-ci || true
               echo "::error::SeaweedFS container exited before listening on 8333"
@@ -194,7 +204,7 @@ jobs:
             fi
             sleep 1
           done
-          (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null
+          (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null || { docker logs s3-ci || true; echo "::error::SeaweedFS not listening on 8333 after 120s"; exit 1; }
           # Create the bucket (retry: the S3 port opens before the filer and volume servers can take writes, so TCP alone is not readiness).
           for _ in $(seq 30); do
             if AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3 mb s3://gestiaph-documents; then
@@ -252,7 +262,7 @@ jobs:
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
             --entrypoint sh \
-            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
             -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
           # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
           for _ in $(seq 60); do
@@ -301,7 +311,7 @@ jobs:
           docker run -d --name nats-prov-ci -p 127.0.0.1:4222:4222 -p 127.0.0.1:8222:8222 \
             -v "$conf_dir/nats.conf:/etc/nats/nats.conf:ro" \
             -v gestiaph-nats-prov-data:/data \
-            nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
+            public.ecr.aws/docker/library/nats@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
             -c /etc/nats/nats.conf -js -m 8222
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' nats-prov-ci)" != "true" ]; then
@@ -368,9 +378,14 @@ jobs:
 
   agent-runtime:
     name: Agent runtime
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Log in to GHCR for mirrored CI images
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -403,7 +418,7 @@ jobs:
           set -euo pipefail
           docker run -d --name nats-rt-ci -p 127.0.0.1:4222:4222 -p 127.0.0.1:8222:8222 \
             -v gestiaph-nats-rt-data:/data \
-            nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
+            public.ecr.aws/docker/library/nats@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
             -js -sd /data -m 8222
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' nats-rt-ci)" != "true" ]; then
@@ -497,6 +512,9 @@ jobs:
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
+      - name: Fix expired Microsoft apt key
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium
 
@@ -542,6 +560,9 @@ jobs:
           PUBLIC_API_URL: http://127.0.0.1:8081
         run: bun run build:marketing
 
+      - name: Fix expired Microsoft apt key
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium
 
@@ -562,11 +583,16 @@ jobs:
 
   tenant-rls:
     name: Tenant RLS (Postgres)
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       NODE_ENV: test
     steps:
+      - name: Log in to GHCR for mirrored CI images
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore Postgres image cache
@@ -643,13 +669,18 @@ jobs:
           s3_conf_dir="$RUNNER_TEMP/gestiaph-s3-ci"
           mkdir -p "$s3_conf_dir"
           printf '{"identities":[{"name":"ci-documents","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$access_key" "$secret_key" > "$s3_conf_dir/s3.json"
+          for attempt in 1 2 3 4; do
+            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c && break
+            [ "$attempt" -eq 4 ] && { echo "::error::SeaweedFS image pull failed after 4 attempts"; exit 1; }
+            sleep $((attempt * 15))
+          done
           docker run -d --name s3-ci -p 127.0.0.1:8333:8333 \
             -e AWS_ACCESS_KEY_ID="$access_key" -e AWS_SECRET_ACCESS_KEY="$secret_key" \
             -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
             -v gestiaph-s3-ci-data:/data \
-            chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168 \
+            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c \
             server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=0
-          for _ in $(seq 60); do
+          for _ in $(seq 120); do
             if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
               docker logs s3-ci || true
               echo "::error::SeaweedFS container exited before listening on 8333"
@@ -660,7 +691,7 @@ jobs:
             fi
             sleep 1
           done
-          (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null
+          (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null || { docker logs s3-ci || true; echo "::error::SeaweedFS not listening on 8333 after 120s"; exit 1; }
           # Create the bucket (retry: the S3 port opens before the filer and volume servers can take writes, so TCP alone is not readiness).
           for _ in $(seq 30); do
             if AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3 mb s3://gestiaph-documents; then
@@ -718,7 +749,7 @@ jobs:
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
             --entrypoint sh \
-            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
             -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
           # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
           for _ in $(seq 60); do
@@ -767,7 +798,7 @@ jobs:
           docker run -d --name nats-prov-ci -p 127.0.0.1:4222:4222 -p 127.0.0.1:8222:8222 \
             -v "$conf_dir/nats.conf:/etc/nats/nats.conf:ro" \
             -v gestiaph-nats-prov-data:/data \
-            nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
+            public.ecr.aws/docker/library/nats@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
             -c /etc/nats/nats.conf -js -m 8222
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' nats-prov-ci)" != "true" ]; then
@@ -1024,7 +1055,7 @@ jobs:
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
             --entrypoint sh \
-            eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
             -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
           # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
           for _ in $(seq 60); do
@@ -1071,11 +1102,16 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      packages: read
     env:
       WOMPI_ENV: sandbox
       APP_ENV: production
       COMPOSE_PROJECT_NAME: gestiaph
     steps:
+      - name: Log in to GHCR for mirrored base images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -1084,7 +1120,7 @@ jobs:
       - name: Generate build-only interpolation values
         run: |
           set -euo pipefail
-          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD POSTGRES_AUTH_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET; do
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD POSTGRES_AUTH_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET REDIS_PASSWORD; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             echo "$var=$value" >> "$GITHUB_ENV"
