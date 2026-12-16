@@ -33,15 +33,15 @@ const e2eToken = (name: string): string => {
 
 const AGENT = "agent-1";
 const THREAD = "thread-1";
-const FIRST: GmailAccountToken = { name: "gmail", token: e2eToken("GMAIL_E2E_TOKEN_FIRST") };
-const SECOND: GmailAccountToken = { name: "gmail work", token: e2eToken("GMAIL_E2E_TOKEN_SECOND") };
+const FIRST: GmailAccountToken = { name: "gmail", token: e2eToken("GMAIL_E2E_FIXTURE_FIRST") };
+const SECOND: GmailAccountToken = { name: "gmail work", token: e2eToken("GMAIL_E2E_FIXTURE_SECOND") };
 const DRAFT = "r-e2e-draft-1";
 const HTML_DRAFT = "r-e2e-draft-html";
 const REFUSED_DRAFT = "r-e2e-draft-refused";
 const AUTO_DRAFT = "r-e2e-draft-auto";
 const SAME_DRAFT = "r-e2e-draft-same";
 const HIDDEN_DRAFT = "r-e2e-draft-hidden";
-const RENEWED_TOKEN = e2eToken("GMAIL_E2E_TOKEN_RENEWED");
+const RENEWED_TOKEN = e2eToken("GMAIL_E2E_FIXTURE_RENEWED");
 const MEMBER: PromptResponder = { sender: { id: "member-1", name: "Mia" }, privileged: false };
 const ADMIN: PromptResponder = { sender: { id: "admin-1", name: "Ada" }, privileged: true };
 
@@ -464,7 +464,7 @@ try {
       Effect.runPromise(
         sendGmailDraft(
           card.draft,
-          Effect.succeed([{ name: SECOND.name, token: e2eToken("GMAIL_E2E_TOKEN_REJECTED") }]),
+          Effect.succeed([{ name: SECOND.name, token: e2eToken("GMAIL_E2E_FIXTURE_REJECTED") }]),
           api,
         ),
       ),
