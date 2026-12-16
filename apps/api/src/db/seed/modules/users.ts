@@ -4,104 +4,14 @@ import { eq } from "drizzle-orm";
 import { auth } from "../../../auth/auth.ts";
 import { db } from "../../client.ts";
 import { platformRoleGrants, user } from "../../schema.ts";
-import {
-	CO_A,
-	CO_B,
-	CO_C,
-	CO_D,
-	DEMO_PASSWORD,
-	MC_A,
-	MC_B,
-	PLATFORM_OWNER,
-} from "../context.ts";
+import { DEMO_PASSWORD, PLATFORM_OWNER } from "../context.ts";
+import type { DemoUserKey } from "../roster.ts";
 import { PLATFORM_OWNER_NAME } from "../platform-owner-config.ts";
 
-export type DemoUserKey =
-	| "copropietarioA"
-	| "copropietarioB"
-	| "staffA"
-	| "accountantA"
-	| "adminA"
-	| "porteriaA"
-	| "residenteA"
-	| "adminC"
-	| "copropietarioC"
-	| "copropietarioSuspendido"
-	| "owner";
+export type { DemoMembership, DemoUserKey } from "../roster.ts";
+export { DEMO_MEMBERSHIPS } from "../roster.ts";
 
 export type DemoUsers = Record<DemoUserKey, string>;
-
-/** Membership a demo user holds: the role list and the coproperty and administradora it belongs to. */
-export type DemoMembership = {
-	key: DemoUserKey;
-	copropertyId: string;
-	managementCompanyId: string;
-	roles: string[];
-};
-
-export const DEMO_MEMBERSHIPS: DemoMembership[] = [
-	{
-		key: "copropietarioA",
-		copropertyId: CO_A,
-		managementCompanyId: MC_A,
-		roles: ["copropietario"],
-	},
-	{
-		key: "copropietarioB",
-		copropertyId: CO_B,
-		managementCompanyId: MC_A,
-		roles: ["copropietario"],
-	},
-	{
-		key: "staffA",
-		copropertyId: CO_A,
-		managementCompanyId: MC_A,
-		roles: ["staff"],
-	},
-	{
-		key: "accountantA",
-		copropertyId: CO_A,
-		managementCompanyId: MC_A,
-		roles: ["accountant"],
-	},
-	{
-		key: "adminA",
-		copropertyId: CO_A,
-		managementCompanyId: MC_A,
-		roles: ["admin_ph"],
-	},
-	{
-		key: "porteriaA",
-		copropertyId: CO_A,
-		managementCompanyId: MC_A,
-		roles: ["porteria"],
-	},
-	{
-		key: "residenteA",
-		copropertyId: CO_A,
-		managementCompanyId: MC_A,
-		roles: ["residente"],
-	},
-	{
-		key: "adminC",
-		copropertyId: CO_C,
-		managementCompanyId: MC_B,
-		roles: ["admin_ph"],
-	},
-	{
-		key: "copropietarioC",
-		copropertyId: CO_C,
-		managementCompanyId: MC_B,
-		roles: ["copropietario"],
-	},
-	{
-		// Único vínculo de este usuario: la copropiedad tiene el vínculo SUSPENDIDO (memberships.ts).
-		key: "copropietarioSuspendido",
-		copropertyId: CO_D,
-		managementCompanyId: MC_A,
-		roles: ["copropietario"],
-	},
-];
 
 // Email per key. The .local domain never delivers mail; the seed verifies these accounts itself.
 const EMAILS: Record<
