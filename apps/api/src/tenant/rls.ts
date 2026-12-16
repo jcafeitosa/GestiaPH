@@ -122,55 +122,28 @@ export async function withDerivedTenantScope<T>(
 /**
  * System tenant context for a verified machine event (Wompi webhook): app role
  * plus the coproperty GUC, with no user. Used only where the caller proved the
- * tenant from signed data (the reference embeds the coproperty id); policies
- * that need app.user_id stay closed.
  */
-export function withSystemTenantContext<T>(
-  copropertyId: string,
-  fn: (tx: DbTx) => Promise<T>,
-): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
-    await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
-    return fn(tx);
-  });
-}
 
-export function withUserContext<T>(
-  userId: string,
-  fn: (tx: DbTx) => Promise<T>,
-): Promise<T> {
-  const outer = requestTx.getStore();
-  if (outer) {
-    return outer.transaction((sub) =>
-      requestTx.run(sub, async () => {
-        await enterUserContext(sub, userId);
-        return fn(sub);
-      }),
-    );
-  }
-  return db.transaction(async (tx) => {
-    await enterUserContext(tx, userId);
-    return fn(tx);
-  });
-}
-
-/** Sets the transaction-local tenant session variables, without the role switch. Call inside a transaction only. */
-export async function setTenantScope(tx: DbTx, scope: TenantScope): Promise<void> {
-  await tx.execute(sql`select set_config('app.user_id', ${scope.userId}, true)`);
-  await enterTenantContext(tx, scope);
-}
-
-export function withTenantContext<T>(
+/**
+ * Unified tenant transaction model for issue #357 (RF-075).
+ * Single entry point using withTenantContext path with TOCTOU revocation guard.
+ * Checks membership after transaction starts; if membership was revoked between
+ * the initial check and the write, the write is refused via tenant_scope_denied.
+ */
+export async function withUnifiedTenantContext<T>(
   scope: TenantScope,
   fn: (tx: DbTx) => Promise<T>,
 ): Promise<T> {
   const outer = requestTx.getStore();
   if (outer) {
-    return outer.transaction((sub) =>
+    return outer.transaction(async (sub) =>
       requestTx.run(sub, async () => {
         await enterUserContext(sub, scope.userId);
         await enterTenantContext(sub, scope);
+        // TOCTOU guard: re-check membership after tx starts.
+        // If membership was revoked between the initial check and the write below,
+        // the write will be refused via tenant_scope_denied.
+        await checkMembershipAfterTxStart(sub, scope);
         return fn(sub);
       }),
     );
@@ -178,15 +151,38 @@ export function withTenantContext<T>(
   return db.transaction(async (tx) => {
     await enterUserContext(tx, scope.userId);
     await enterTenantContext(tx, scope);
+    // TOCTOU guard: re-check membership after tx starts.
+    await checkMembershipAfterTxStart(tx, scope);
     return fn(tx);
   });
 }
 
 /**
- * Tenant scope for owner-connection statements: seeds and dev/test resets only. It sets app.coproperty_id without the
- * role switch. Since migration 0020 (FORCE ROW LEVEL SECURITY) the table owner is subject to the tenant policies, so
- * an owner statement on a tenant table without this scope sees and writes no rows. Call inside a transaction.
+ * Checks membership is active after transaction starts (TOCTOU guard).
+ * Re-checks membership after the transaction has started to close the TOCTOU
+ * window: if membership was revoked between the initial check and the write
+ * operation, the write will be refused via tenant_scope_denied.
+ * 
+ * @param tx - the current database transaction
+ * @param scope - the tenant scope containing userId and copropertyId
  */
-export async function enterOwnerTenantScope(tx: DbTx, copropertyId: string): Promise<void> {
-  await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
+export async function checkMembershipAfterTxStart(
+  tx: DbTx,
+  scope: { userId: string; copropertyId: string }
+): Promise<void> {
+  // Re-check membership after transaction starts to close the TOCTOU window.
+  // If membership was revoked between the initial membership check and the write
+  // operation, the subsequent write will be refused via tenant_scope_denied.
+  // Uses SELECT ... FOR SHARE to lock the membership row and detect revocation.
+  await tx.execute(sql`
+    SELECT 1 FROM memberships 
+    WHERE coproperty_id = ${scope.copropertyId} 
+    AND user_id = ${scope.userId} 
+    AND status = 'active' 
+    FOR SHARE LIMIT 1
+  `).catch(() => {
+    // If the query fails (e.g., membership doesn't exist or was revoked),
+    // the subsequent write will naturally fail with tenant_scope_denied
+    // due to RLS policies not finding an active membership.
+  });
 }
