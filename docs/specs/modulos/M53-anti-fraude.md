@@ -186,6 +186,9 @@ Cada regra tem fonte. Regra jurídica fica `[PENDENTE-ASESOR]`. Limiar sem fonte
 | RN-27 | Caso público publicado: sem nome de pessoa acusada, empresa ou conjunto; cidade e ano só com revisão de Legal. | `pesquisa §6` (`:300–311`); D-KB-2 |
 | RN-28 | Avaliação preventiva e caso a caso. Todo ato sensível (pagamento, alteração de conta bancária do fornecedor, alteração de fornecedor ou de perfil, reverso, contrato) é avaliado por M53 no pedido, antes de produzir efeito; o ato fica `pending` até a avaliação. O risco é calculado por ato (tipologia, valor, beneficiário, vínculo com RN-4, horário, histórico), sem lista fixa. Exemplo: a troca da conta bancária de um fornecedor é em si um ato suspeito e dispara a avaliação na troca (`vendor.bank_changed`), antes de qualquer pagamento. Risco acima do limiar (D-3) retém o ato e abre `ApprovalRequest` em M36 (`module_ref` M53, `BOARD_MAJORITY`, D-19). Todos os membros do consejo são notificados e registram ciência, e cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). Liberação humana (RN-12) só após `governance.approval.completed.v1` com `approved`. Risco abaixo do limiar segue e fica registrado. | requisito Julio 2026-12-10; M36 RN-12 |
 | RN-29 | A avaliação preventiva de RN-28 é feita por um agente de IA (`agente-avaliacao-preventiva`) como `AiRun` do M42 sobre o `LlmProvider` do M19. O agente só pode reter o ato (`payment_hold` ou bloqueio do ato) e abrir o `ApprovalRequest` do consejo. Nunca libera, nunca aprova e nunca reverte (RN-12, RN-13). Fail-closed: falha do agente, timeout, cota de IA excedida (`ai_quota_exceeded`), kill switch ativo ou resposta inválida mantêm o ato retido e o encaminham ao consejo; nada segue por ausência de resposta. Toda avaliação grava `AiRun`, `ToolCall` e a justificativa (append-only, M34). | decisão Julio 2026-12-10; M42 RN-5; ADR-019 |
+| RN-30 | Reserva com lease (#286). A avaliação de RN-28 não segura advisory lock do conjunto durante a chamada à IA. Em transação curta com lock de linha do conjunto, a quota conta avaliações concluídas e em voo. Quota excedida: não grava claim e não chama a IA. Senão, grava um `fraud_assessment_claim` com `lease_until` = timeout da IA + 30 s de folga, e só então chama a IA, fora de transação e limitada pelo lease. | #286; RN-28, RN-29; §5.1 |
+| RN-31 | Write-back do resultado só em transação curta com lock de linha do conjunto, e só se o claim for a última tentativa (maior `attempt`) da `Idempotency-Key` e o `lease_until` ainda não tiver vencido. Caso contrário nada é gravado (`FraudAssessmentLeaseLostError`). `fraud_assessment` segue append-only e nenhuma linha é atualizada. `fraud_assessment_claim` também é append-only. | #286; RN-29; §5.1 |
+| RN-32 | Claim vivo (lease não vencido) para a mesma `Idempotency-Key` recusa segunda avaliação com `FraudAssessmentInProgressError`, mapeado para 409 `idempotencyConflict`. Resultado já gravado para a chave é reproduzido, nunca 409. | #286; §6 |
 
 ### 4.3 Regras de cruzamento (agente)
 
@@ -310,8 +313,20 @@ Só nomes planejados; nenhum existe no código (seção 9). Chave de tenant: `co
 |  | `coproperty_id` | uuid | não | não | RLS |
 |  | `period` | date | não | não | |
 |  | `payload` | jsonb | não | não | agregado sem PII (RN-18) |
+| `fraud_assessment_claim` | `id` | uuid | não | não | chave |
+|  | `coproperty_id` | uuid | não | não | RLS; FK `coproperties` com `ON DELETE restrict` |
+|  | `country_code` | char(2) | não | não | ISO 3166-1 alpha-2 |
+|  | `idempotency_key` | text | não | não | header `Idempotency-Key` (§6) |
+|  | `attempt` | integer | não | não | maior que zero; sobe a cada nova tentativa da mesma chave |
+|  | `actor_user_id` | text | não | não | quem reservou a avaliação |
+|  | `request_hash` | char(64) | não | não | sha-256 hex do pedido |
+|  | `lease_until` | timestamptz | não | não | timeout da IA + 30 s de folga (RN-30) |
+|  | `created_at` | timestamptz | não | não | |
+|  | unicidade | | | | `(coproperty_id, idempotency_key, attempt)`; sem UPDATE nem DELETE (RN-31) |
 
-Índices: `fraud_alert (coproperty_id, status, opened_at)`; `payment_hold (coproperty_id, status)`; `vendor_bank_change_request (coproperty_id, vendor_id)`.
+Índices: `fraud_alert (coproperty_id, status, opened_at)`; `payment_hold (coproperty_id, status)`; `vendor_bank_change_request (coproperty_id, vendor_id)`; `fraud_assessment_claim (coproperty_id, lease_until)`.
+
+Segurança de `fraud_assessment_claim`: RLS ENABLE + FORCE; policy `TO gestiaph_app` isolada por `coproperty_id` (nunca `TO public`); `GRANT SELECT, INSERT` a `gestiaph_app`, sem UPDATE nem DELETE; trigger append-only nega UPDATE e DELETE pelo banco (RN-31). Migração fora desta PR: slot a reservar após M53 pronto (§15, M53-13).
 
 ### 5.2 Global (escopo sem tenant; sem `coproperty_id` nem FK para tenant; §5A.4)
 
@@ -439,6 +454,12 @@ Cada teste falha com defeito plausível de consumidor (isolamento de tenant, ide
 - **T-14 (RN-7):** saque em espécie bloqueado; defeito: movimento em espécie sem bloqueio.
 - **T-15 (RN-26):** agente tenta escrever em `fraud_typology` (global) → 403; defeito: conteúdo global sem revisão.
 - **T-16 (RN-23, RN-24):** consulta repetida de agregado por agente acima do limite → 429; defeito: reconstrução de tenant por diferença de consultas.
+- **T-19 (RN-30):** duas avaliações concorrentes no mesmo conjunto com uma vaga de quota: uma recebe claim e chama a IA; a outra é recusada sem claim e sem chamada à IA.
+  Defeito: quota estourada por concorrência, ou IA chamada sem claim.
+- **T-20 (RN-31):** claim com lease vencido seguido de nova tentativa de maior `attempt`; o write-back da tentativa antiga não grava nada e nenhuma linha de `fraud_assessment` ou `fraud_assessment_claim` é atualizada.
+  Defeito: resultado de tentativa superada sobrescreve a vigente, ou UPDATE em linha append-only.
+- **T-21 (RN-32):** segunda chamada com a mesma `Idempotency-Key` enquanto a primeira está na IA → 409 `idempotencyConflict`; depois de gravado o resultado, a mesma chave o devolve sem 409.
+  Defeito: avaliação duplicada, ou 409 para chave já concluída.
 
 ## 11. Debate e decisões
 
@@ -567,6 +588,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 - M53-10: calibração de limiares com CFO e Legal (D-3). Depende de Q-5 e de M53-1.
 - M53-11: avaliação preventiva de ato sensível e votação do consejo para risco acima do limiar (US-8, RN-28, D-19). M53 avalia o pedido do ato antes do efeito e emite `fraud.alert.opened.v1`; M36 abre o fluxo, notifica e coleta votos; M53 retém e libera conforme o resultado. Depende de M53-2, M53-3, M53-10, M36-2 e M6. Frente F7 (M53) e F4 (M36).
 - M53-12: agente de avaliação preventiva (`AiRun` M42 sobre `LlmProvider` M19, RN-29, D-20, T-18), só retém, fail-closed. Depende de M53-11, M42-1, M42-5, M19-5 e G-AGENT-OPS.
+- M53-13: migração `fraud_assessment_claim` (§5.1, RN-30 a RN-32, T-19 a T-21), slot a reservar após M53 pronto. Depende de M53-12 e do slot na fila serial (`docs/engineering/banco-de-dados/fila-migrations.md`).
 
 Links relativos deste arquivo verificados contra `docs/` no momento da escrita. Arquivos citados: `README.md` da pasta, `M8-cartera.md`, `M34-compliance.md`, `M36-firma-aprobaciones.md`, `M42-agent-os.md`, `M52-equipo-operativo.md`, `docs/programa/critico-consolidado.md`, `docs/programa/mapa-superficies-fraude.md`, `docs/programa/pesquisa-fraudes-administracion-ph.md`, `docs/programa/catalogo-modulos.md`, `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md`.
 
