@@ -287,7 +287,7 @@ Todas planeadas. Las marcadas "falla hoy" deben fallar con la configuración act
 
 | ID | Mapeo | Prueba | Defecto que detecta | Estado |
 | --- | --- | --- | --- | --- |
-| T-1 | US-5, RN-1 | Agente de tenant A publica o se suscribe en `gestiaph/B/#` | Fuga cross-tenant por ACL ausente | Cubierto en CI con agentes `legacy` (`mqtt-cross-tenant.test.ts`); casos de papel solo en local |
+| T-1 | US-5, RN-1 | Agente de tenant A publica o se suscribe en `gestiaph/B/#` | Fuga cross-tenant por ACL ausente | Cubierto en CI con devices A/B (papel `device`) y agentes de papel (`mqtt-cross-tenant.test.ts`), incluidos los casos de papel |
 | T-2 | RN-2 | Conexión anónima a staging/prod es rechazada | Listener anónimo en producción | Cubierto en CI (CONNECT anónimo por TLS en `mqtt-cross-tenant.test.ts`) |
 | T-3 | US-2, RN-3 | `POST .../unlock` sin `reason` → 400 y ningún comando publicado | Apertura sin motivo | Cubierto (`door-unlock-http.test.ts`); "ningún comando publicado" aún no aplica (sin MQTT) |
 | T-4 | RN-4 | Mismo `(device_id, vendor_event_id)` dos veces → un solo `access_event` | Doble registro de evento | Pendiente |
