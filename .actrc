@@ -1,0 +1,6 @@
+# nektos/act: defaults para rodar .github/workflows localmente. Ver docs/ops/gha-local.md.
+# O runner hospedado ubuntu-latest é x86_64; no Mac arm64 a imagem roda em amd64 por emulação.
+-P ubuntu-latest=catthehacker/ubuntu:act-latest
+--container-architecture linux/amd64
+--artifact-server-path .act/artifacts
+--cache-server-path .act/cache

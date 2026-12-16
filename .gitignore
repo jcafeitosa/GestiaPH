@@ -61,3 +61,7 @@ test-results/
 
 # Local Postgres backups (scripts/backup/pg-backup.sh). Dumps contain personal data.
 /backups/
+
+# act (scripts/gh-local.sh): segredos locais e saídas de runs. Nunca commitar.
+/.secrets
+/.act/
