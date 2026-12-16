@@ -117,7 +117,7 @@ describe.skipIf(!DB_TESTS)("sensitive routes: 403 per role + no write", () => {
     for (const [role, headers] of Object.entries(roleHeaders)) {
       const res = await call("POST", "/v1/calls/recording/start", headers, { room });
       expect(res.status, `/calls/recording/start ${role}`).toBe(403);
-      expect(await res.json()).toMatchObject({ error: "role_not_allowed" });
+      expect(await res.json()).toMatchObject({ error: "forbidden_role" });
     }
   });
 

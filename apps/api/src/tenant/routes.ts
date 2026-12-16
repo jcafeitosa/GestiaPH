@@ -1,9 +1,9 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { copropertyManagements, coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
+import { coproperties, platformRoleGrants, user } from "../db/schema.ts";
 import { authDb } from "../db/client.ts";
-import { withTenantContext, withUserContext } from "./rls.ts";
-import { findDbMembership, platformAccountStatus, requireTenantContext, resolveSessionCaller } from "./guard.ts";
+import { enterTenantContext, withTenantContext, withUserContext } from "./rls.ts";
+import { findDbMembership, requireTenantContext, resolveSessionCaller } from "./guard.ts";
 import { getSessionForRequest } from "../auth/session.ts";
 import { withTenantRequest } from "./request-tx.ts";
 import { errorResponse } from "./errors.ts";
@@ -66,8 +66,8 @@ async function devTwoFactorEnabled(userId: string): Promise<boolean> {
 /**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
  * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
- * Each coproperty name + management-link status is read inside ONE per-membership withTenantContext (not two),
- * using the memoized session from auth/session.ts.
+ * Production reads everything inside ONE user-context transaction (#352), using the memoized session from
+ * auth/session.ts.
  */
 export async function handleListMemberships(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) {
@@ -93,76 +93,101 @@ export async function handleListMemberships(req: Request): Promise<Response> {
   const userId = session.user.id;
   const twoFactorEnabled = session.user.twoFactorEnabled === true;
 
-  // Read all memberships for this user under user context (RLS self-select).
-  const rows = await withUserContext(userId, (tx) =>
-    tx
-      .select({
-        managementCompanyId: memberships.managementCompanyId,
-        copropertyId: memberships.copropertyId,
-        roles: memberships.roles,
-      })
-      .from(memberships)
-      .where(eq(memberships.userId, userId)),
-  );
-
-  const result: {
+  // One user-context transaction for the whole response (#352): the old code opened a tenant transaction
+  // per membership, plus a separate account-status statement per membership and a separate transaction
+  // for platform roles. Statement 1 reads memberships + platform roles (both self-select under the user
+  // context; driving FROM the roles aggregate keeps one row for a user with no memberships, as before).
+  // Each coproperty read then sets that membership's tenant GUCs inside the SAME transaction — sequential
+  // statements, so coproperties_tenant_isolation and coproperty_management_tenant_read still admit only
+  // that row's coproperty at a time, exactly as the per-membership withTenantContext did — and folds
+  // app_platform_account_status into the same statement. Statements still grow by 3 per membership
+  // (2 set_config + 1 detail select) inside that one transaction. One statement total would need those
+  // policies (keyed on the single app.coproperty_id GUC) to change or a SECURITY DEFINER memberships
+  // function; see the migration proposal reported with this change.
+  type MembershipRow = {
+    management_company_id: string | null;
+    coproperty_id: string | null;
+    roles: string[] | null;
+    platform_roles: string[] | null;
+  };
+  type CopropertyRow = {
+    display_name: string | null;
+    link_status: string | null;
+    account_status: string | null;
+  };
+  type MembershipResult = {
     management_company_id: string;
     coproperty_id: string;
     coproperty_name: string;
     status: MembershipStatus;
     account_status?: string;
     roles: CopropertyRole[];
-  }[] = [];
+  };
 
-  // Per membership: ONE withTenantContext that reads BOTH coproperty name and management link status.
-  // This avoids N transactions and respects RLS — each call sets app.coproperty_id for that membership's coproperty.
-  for (const m of rows) {
-    const tenant = { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId };
-    const [copropertyAndLink] = await withTenantContext(tenant, async (tx) => {
-      const found = await tx
-        .select({
-          displayName: coproperties.displayName,
-          linkStatus: copropertyManagements.status,
-        })
-        .from(coproperties)
-        .leftJoin(
-          copropertyManagements,
-          and(
-            eq(copropertyManagements.copropertyId, coproperties.id),
-            eq(copropertyManagements.managementCompanyId, m.managementCompanyId),
-            isNull(copropertyManagements.endedAt),
-          ),
-        )
-        .where(eq(coproperties.id, m.copropertyId))
-        .limit(1);
-      // RF-114 (#386): the platform account status rides along so the picker can show a suspended/closing/
-      // closed coproperty as blocked instead of offering a choice the tenant guard will refuse.
-      const accountStatus = await platformAccountStatus(tx, m.copropertyId, m.managementCompanyId);
-      return found.map((row) => ({ ...row, accountStatus }));
-    });
+  const { membershipRows, result } = await withUserContext(userId, async (tx) => {
+    const membershipRows = (await tx.execute(sql`
+      select
+        m.management_company_id as management_company_id,
+        m.coproperty_id as coproperty_id,
+        m.roles as roles,
+        pr.platform_roles as platform_roles
+      from (
+        select coalesce(array_agg(g.role), '{}'::text[]) as platform_roles
+        from platform_role_grant g
+        where g.user_id = ${userId}
+      ) pr
+      left join memberships m on m.user_id = ${userId}
+    `)) as unknown as MembershipRow[];
 
-    const copropertyName = copropertyAndLink?.displayName ?? "Unknown";
-    const linkStatus = copropertyAndLink?.linkStatus ?? null;
-    // Deleted coproperty after the membership read: the FK cascade removes its membership too.
-    if (!copropertyAndLink) continue;
+    const result: MembershipResult[] = [];
+    for (const m of membershipRows) {
+      if (!m.management_company_id || !m.coproperty_id) continue;
+      await enterTenantContext(tx, {
+        userId,
+        copropertyId: m.coproperty_id,
+        managementCompanyId: m.management_company_id,
+      });
+      const detail = (await tx.execute(sql`
+        select
+          c.display_name as display_name,
+          cm.status as link_status,
+          app_platform_account_status(${m.coproperty_id}, ${m.management_company_id}) as account_status
+        from coproperties c
+        left join coproperty_management cm
+          on cm.coproperty_id = c.id
+         and cm.management_company_id = ${m.management_company_id}
+         and cm.ended_at is null
+        where c.id = ${m.coproperty_id}
+        limit 1
+      `)) as unknown as CopropertyRow[];
+      const coproperty = detail[0];
+      // No coproperty row admitted for this membership: skipped, as the per-membership read skipped it
+      // when the coproperty row was gone.
+      if (!coproperty?.display_name) continue;
 
-    // The open link between this management company and the coproperty decides the status.
-    // No open link means the membership is still listed but reported as UNLINKED.
-    const status: MembershipStatus = (linkStatus as MembershipStatus | undefined) ?? "UNLINKED";
+      // The open link between this management company and the coproperty decides the status.
+      // No open link means the membership is still listed but reported as UNLINKED.
+      const status: MembershipStatus = (coproperty.link_status as MembershipStatus | null) ?? "UNLINKED";
 
-    result.push({
-      management_company_id: m.managementCompanyId,
-      coproperty_id: m.copropertyId,
-      coproperty_name: copropertyName,
-      status,
-      ...(copropertyAndLink.accountStatus ? { account_status: copropertyAndLink.accountStatus } : {}),
-      roles: m.roles as CopropertyRole[],
-    });
-  }
+      result.push({
+        management_company_id: m.management_company_id,
+        coproperty_id: m.coproperty_id,
+        coproperty_name: coproperty.display_name,
+        status,
+        // RF-114 (#386): the platform account status rides along so the picker can show a suspended/closing/
+        // closed coproperty as blocked instead of offering a choice the tenant guard will refuse.
+        ...(coproperty.account_status ? { account_status: coproperty.account_status } : {}),
+        roles: (m.roles ?? []) as CopropertyRole[],
+      });
+    }
+    return { membershipRows, result };
+  });
+  const platformRoles = membershipRows[0]?.platform_roles ?? [];
 
   return Response.json({
     memberships: result,
-    ...(await readPlatformSession(userId, twoFactorEnabled)),
+    platform_roles: platformRoles,
+    two_factor_enabled: twoFactorEnabled,
   });
 }
 
