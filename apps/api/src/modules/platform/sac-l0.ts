@@ -52,10 +52,11 @@ function maskId(id: string | null): string | null {
   return `${"*".repeat(Math.min(id.length - 4, 8))}${id.slice(-4)}`;
 }
 
-type TicketRow = typeof sacTicket.$inferSelect;
+export type TicketRow = typeof sacTicket.$inferSelect;
 
-/** The L0 view of a ticket: fields of the desk, with PII masked unless the break-glass session allows it. */
-function l0Ticket(row: TicketRow, fullPii: boolean) {
+/** The L0 view of a ticket: fields of the desk, with PII masked unless the break-glass session allows it.
+ * Exported so the masked-vs-full behavior can be asserted without a database (RF-143 / #415). */
+export function l0Ticket(row: TicketRow, fullPii: boolean) {
   return {
     id: row.id,
     coproperty_id: row.copropertyId,
