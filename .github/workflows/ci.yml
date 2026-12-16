@@ -192,7 +192,7 @@ jobs:
             -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
             -v gestiaph-s3-ci-data:/data \
             ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c \
-            server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=0
+            server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=8
           for _ in $(seq 120); do
             if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
               docker logs s3-ci || true
@@ -679,7 +679,7 @@ jobs:
             -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
             -v gestiaph-s3-ci-data:/data \
             ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c \
-            server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=0
+            server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=8
           for _ in $(seq 120); do
             if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
               docker logs s3-ci || true
