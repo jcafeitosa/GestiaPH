@@ -1,9 +1,9 @@
 FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:3609b503dcc79b22c43a8d8e0cd335763e90eb3f9fd150203a92bd90f7cd8f7d
 RUN apk upgrade --no-cache && \
     apk add --no-cache --upgrade \
-    busybox=1.37.0-r32 \
-    busybox-binsh=1.37.0-r32 \
-    ssl_client=1.37.0-r32 \
+    busybox \
+    busybox-binsh \
+    ssl_client \
     brotli-libs \
     curl \
     libcurl \
