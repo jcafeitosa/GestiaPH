@@ -2,13 +2,13 @@
 // context, and each write inserts its staff_change_log row and its staff.assignment.changed.v1 event (assignment
 // writes only) in the same transaction. Only employment = 'direct' exists (CEO decision 2026-12-10, revocable).
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import {
   normalizeStaffDocumentNumber,
   STAFF_ASSIGNMENT_CHANGED_EVENT,
   type StaffAssignmentChangedPayload,
 } from "@gestiaph/contracts/staff";
-import { appendEvents } from "../../events/event-store.ts";
+import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import {
   memberships,
@@ -196,14 +196,6 @@ async function logChange(
     before,
     after,
   });
-}
-
-async function currentStreamVersion(tx: DbTx, copropertyId: string, streamId: string): Promise<number> {
-  const rows = await tx.execute(
-    sql`select coalesce(max(stream_version), 0)::int as v from event_store where coproperty_id = ${copropertyId}::uuid and stream_id = ${streamId}`,
-  );
-  const first = (rows as unknown as Array<{ v: number }>)[0];
-  return Number(first?.v ?? 0);
 }
 
 function staffStreamId(staffId: string): string {

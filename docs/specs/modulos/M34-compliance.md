@@ -131,7 +131,7 @@ Chave de tenant em toda tabela de tenant: `coproperty_id` ou `management_company
 | `conflict_declaration` | `id uuid`; `person_id uuid`; `subject_ref text` (licitação M32, adjudicação M24); `relation text`; `declared_at timestamptz`; PII sim | `coproperty_id` | sim | unique (`person_id`, `subject_ref`, `relation`) |
 | `audit_log` | `id uuid`; `seq bigint`; `actor_type text` (user, agent, system); `actor_id text` (identificador; nunca nome); `audit_log_head` (M34-1): `coproperty_id`, `last_seq`, `last_hash`, trava de append; `action text`; `entity_ref text`; `payload_ref text`; `payload_hash char(64)`; `prev_hash char(64)`; `row_hash char(64)`; `occurred_at timestamptz`; PII sim (`actor_id`, IP quando registrado) | `coproperty_id` (NOT NULL em M34-1; eventos L0 agregados ficam fora desta migração e exigem decisão separada) | sim | unique (`coproperty_id`, `seq`); índice (`coproperty_id`, `occurred_at`); índice (`action`, `occurred_at`) |
 | `consent_record` (P5) | `id uuid`; `holder_person_id uuid`; `purpose_code text`; `channel text`; `granted_at timestamptz`; `revoked_at timestamptz` nulo; PII sim | `coproperty_id` | sim | unique (`holder_person_id`, `purpose_code`, `granted_at`) |
-| `retention_policy` | `id uuid`; `category text`; `years int`; `legal_basis_ref text`; `status text`; PII não | `coproperty_id` ou global | sim | unique (`category`, `country_code`, `scope`); compartilhada com M37 |
+| `retention_policy` | `id uuid`; `category text`; `period_months int` nulo (nulo = não purgar, fail-closed); `legal_basis_ref text`; `purge_enabled bool` (default falso); `status text`; PII não | `coproperty_id` ou global | sim | unique (`category`, `country_code`, `scope`); compartilhada com M37. Modelo canônico: [política única de retenção](../../seguranca/retencao-politica-unica.md) (#392) — nenhuma coluna de anos fixos |
 
 Idempotência: escrita de evidência e de declaração usa `sha256` e chave única para não duplicar.
 
@@ -199,7 +199,7 @@ Estado M34-1 (2026-12-11, revisado após o parecer do QA): T-1 e T-2 implementad
 - T-1 (US-5, RN-5): UPDATE e DELETE em `audit_log` negados ao papel de aplicação. Falha se o papel de API puder alterar registro.
 - T-2 (RN-5): alterar um registro no meio da cadeia faz a verificação de `prev_hash` falhar. Falha se a cadeia não detectar edição.
 - T-3 (US-3, RN-4): quem declarou conflito em uma licitação não recebe pontuação nessa licitação. Falha se o voto ou a nota entrar na matriz.
-- T-4 (RN-6, RN-7): purga por retenção com relógio controlado gera `purge.executed` e não apaga registro antes do prazo. Falha se apagar antes de 10 anos (financeiro) ou 5 (operativo).
+- T-4 (RN-6, RN-7): purga por retenção com relógio controlado gera `purge.executed` e não apaga registro antes do prazo. Falha se apagar registro com `period_months` nulo, com purga desligada ou antes do período configurado por parecer `[PENDENTE-ASESOR]` (D-2) — nenhum prazo fixo 10/5 em teste (#392).
 - T-5 (RN-9, critério 5): export P6 não contém PII fora da finalidade declarada. Falha se o export incluir nome, documento ou contato.
 - T-6 (RN-11): UI de M34 não contém "certificado" nem "certificación ISO". Falha se a copy prometer certificação.
 - T-7 (RN-2, RN-8): item vence às 00:00 de `America/Bogota`; alerta M6 dispara em 7 dias. Falha se usar UTC para o vencimento.
@@ -233,7 +233,7 @@ Decisões (D-n):
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Conteúdo dos programas LEY675-GOV, LEY675-FIN, HABEAS-1581, DIAN-OPS, SST-REF e CONTRATACION (itens e fontes) | modulo-compliance P1 (L19–32); critico L101 | pendente asesor |
-| D-2 | Prazos de retenção (10 anos financeiro e governança; 5 anos operativo) e base legal por categoria | modulo-compliance L43; critico L79 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 10 anos financeiro e governança, 5 anos operativo ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m34-d-2-retenção-de-compliance-e-auditoria)) |
+| D-2 | Prazos de retenção e base legal por categoria | modulo-compliance L43; critico L79 | `[PENDENTE-ASESOR]`: os valores 10 anos financeiro/governança e 5 anos operativo do produto ficam como proposta referencial, não como prazo em código/tabela; o período final entra por parecer como linha de `retention_policy` (`period_months`), conforme a [política única de retenção](../../seguranca/retencao-politica-unica.md) (#392; resolução provisória anterior superada como número fixo) |
 | D-3 | Imutabilidade: hash encadeado em Postgres com papel sem UPDATE/DELETE (E2), ou WORM (E5) | modulo-compliance L59–63 (`WORM`); mapa §2.12 | pendente CEO (decisão CTO) |
 | D-4 | Contexto `compliance` separado de `governance`; consome eventos pelo bus | modulo-compliance L595 | aceita (rodada CEO M34) |
 | D-5 | Bloqueio de pontuação por conflito: hard (não participa) ou soft (abstenção registrada) | modulo-compliance L36–38 | pendente CEO |
