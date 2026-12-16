@@ -20,7 +20,7 @@ describe.skipIf(!enabled)(
 
 		beforeAll(async () => {
 			await ensureDevMemberships();
-			// Estado limpo para os dois usuários do teste. gestiaph_app não tem DELETE em user_preferences (migration 0153:
+			// Estado limpo para os dois usuários do teste. gestiaph_app não tem DELETE em user_preferences (migration 0154:
 			// a linha sai pelo cascade do usuário), então a limpeza usa a conexão de teste (dona da tabela), não withUserContext.
 			await db
 				.delete(userPreferences)
