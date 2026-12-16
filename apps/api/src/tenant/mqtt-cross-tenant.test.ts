@@ -13,11 +13,10 @@
 //      MQTT_TEST_USER_A / MQTT_TEST_PASS_A, MQTT_TEST_USER_B / MQTT_TEST_PASS_B,
 //      MQTT_TEST_COPROPERTY_A / MQTT_TEST_COPROPERTY_B (UUIDs the two agents were provisioned for).
 //
-// Since #257 provision-agent.sh no longer grants readwrite on the tenant prefix: users A and B (default role) have the
-// per-device scope (read command/<user>/#, write events/<user>/# and health/<user>/#). The role cases (and the
-// cross-tenant cases, which need a reader in each coproperty) use five more users: a device and an agent in coproperty A,
-// a device and an agent in B. They need MQTT_TEST_USER_DEVICE_A, MQTT_TEST_USER_AGENT_A, MQTT_TEST_USER_DEVICE_B,
-// MQTT_TEST_USER_AGENT_B and the matching MQTT_TEST_PASS_* variables; with the host set they are required, not optional.
+// Since M12 (CTO decision) provision-agent.sh has no default role: users A and B are devices (role device, door-1) and
+// publish on access/event/<user>; each coproperty's reader is its agent (role agent). The role cases use device A,
+// device B and agent A. They need MQTT_TEST_USER_DEVICE_A/B, MQTT_TEST_USER_AGENT_A/B and the matching MQTT_TEST_PASS_*
+// variables; with the host set they are required, not optional.
 //
 // Denials are checked with QoS 1: a denied PUBLISH is still acknowledged by PUBACK in MQTT 3.1.1, and the PUBACK
 // proves the broker processed it. A later allowed message on a subscriber's own filter then has to arrive first; if
@@ -301,7 +300,7 @@ function connectWithoutClientCertificate(): Promise<string | null> {
 describe.skipIf(!LIVE)("MQTT cross-tenant ACL against a live TLS broker (G-TENANT)", () => {
   const coA = env.MQTT_TEST_COPROPERTY_A as string;
   const coB = env.MQTT_TEST_COPROPERTY_B as string;
-  // Users A and B (default role) hold only the per-device scope; the readers are the agent of each coproperty.
+  // Devices A and B (role device, door-1 each) publish events; the readers are the agent role of each coproperty.
   const userA = env.MQTT_TEST_USER_A as string;
   const userB = env.MQTT_TEST_USER_B as string;
   const passA = env.MQTT_TEST_PASS_A as string;
@@ -341,96 +340,78 @@ describe.skipIf(!LIVE)("MQTT cross-tenant ACL against a live TLS broker (G-TENAN
   });
 
   test("a wrong password is refused at CONNECT", async () => {
-    const pending = TlsMqttClient.open(userA, `${passA}-wrong`, `t-${randomUUID()}`);
-    const client = await pending;
+    const client = await TlsMqttClient.open(userA, `${passA}-wrong`, `t-${randomUUID()}`);
     clients.push(client);
     const ack = await client.next(2);
     expect(ack.body[1]).toBe(CONNACK_NOT_AUTHORIZED);
   });
 
-  test("a user can subscribe to its own command/ scope, and no longer to the whole coproperty", async () => {
-    const a = await loginOk(userA, passA);
-    expect(await a.subscribe(`gestiaph/${coA}/command/${userA}/#`)).not.toBe(SUBACK_FAILURE);
-    // Delivery is the real proof (see the note below): a tenant-wide filter yields nothing even for its own tenant.
-    await a.subscribe(`gestiaph/${coA}/#`);
-    const agent = await agentA();
-    const mine = `gestiaph/${coA}/command/${userA}/ok-${randomUUID()}`;
-    agent.publish(`gestiaph/${coA}/command/other-${randomUUID()}`, "not-for-a");
-    agent.publish(mine, "for-a");
-    const first = await a.nextPublish();
-    expect(first.topic).toBe(mine);
-  });
-
   // The broker may answer a denied filter with 0x80 or with a granted SUBACK that delivers nothing (Mosquitto 2.0.18
   // does the second). So the SUBACK code is not asserted for denied filters: delivery is what matters, and the cases
-  // below prove it with a positive control in the same coproperty that must arrive first.
-  test("an agent that subscribes to another coproperty receives none of its messages", async () => {
-    const a = await agentA();
-    const b = await loginOk(userB, passB);
-    const devA = await loginOk(userA, passA);
-    await a.subscribe(`gestiaph/${coB}/events/#`);
-    expect(await a.subscribe(`gestiaph/${coA}/events/#`)).not.toBe(SUBACK_FAILURE);
-
-    const secret = `gestiaph/${coB}/events/${userB}/secret-${randomUUID()}`;
-    b.publish(secret, "B-only");
-    const sync = `gestiaph/${coA}/events/${userA}/sync-${randomUUID()}`;
-    devA.publish(sync, "sync");
-    // A's sync is delivered after B's publish was processed. A must see the sync first, never the secret.
-    const first = await a.nextPublish();
-    expect(first.topic).toBe(sync);
+  // below prove it with a positive control that must arrive first. Payloads are compared, since the topic of an
+  // event is the device's own id and does not change between messages.
+  test("a device subscribes to its provisioned door only, never to the whole coproperty", async () => {
+    const device = await loginOk(userA, passA);
+    expect(await device.subscribe(`gestiaph/${coA}/access/command/door-1`)).not.toBe(SUBACK_FAILURE);
+    await device.subscribe(`gestiaph/${coA}/#`);
+    const agent = await agentA();
+    agent.publish(`gestiaph/${coA}/access/command/door-2`, "not-for-a");
+    agent.publish(`gestiaph/${coA}/access/command/door-1`, "for-a");
+    expect((await device.nextPublish()).payload).toBe("for-a");
   });
 
-  test("a wildcard subscription across coproperties delivers no foreign messages", async () => {
-    const a = await agentA();
-    const b = await loginOk(userB, passB);
-    const devA = await loginOk(userA, passA);
-    await a.subscribe("gestiaph/#");
-    expect(await a.subscribe(`gestiaph/${coA}/events/#`)).not.toBe(SUBACK_FAILURE);
+  test("an agent of coproperty A receives none of the events of B", async () => {
+    const reader = await agentA();
+    const deviceA = await loginOk(userA, passA);
+    const deviceB = await loginOk(userB, passB);
+    await reader.subscribe(`gestiaph/${coB}/access/event/#`);
+    expect(await reader.subscribe(`gestiaph/${coA}/access/event/#`)).not.toBe(SUBACK_FAILURE);
 
-    b.publish(`gestiaph/${coB}/events/${userB}/wild-${randomUUID()}`, "B-only");
-    const sync = `gestiaph/${coA}/events/${userA}/sync-w-${randomUUID()}`;
-    devA.publish(sync, "sync");
-    const first = await a.nextPublish();
-    expect(first.topic).toBe(sync);
+    deviceB.publish(`gestiaph/${coB}/access/event/${userB}`, "B-only");
+    deviceA.publish(`gestiaph/${coA}/access/event/${userA}`, "sync");
+    // A's sync is delivered after B's publish was processed. A must see the sync first, never B's payload.
+    expect((await reader.nextPublish()).payload).toBe("sync");
+  });
+
+  test("a wildcard subscription across coproperties delivers no foreign events", async () => {
+    const reader = await agentA();
+    const deviceA = await loginOk(userA, passA);
+    const deviceB = await loginOk(userB, passB);
+    await reader.subscribe("gestiaph/#");
+    expect(await reader.subscribe(`gestiaph/${coA}/access/event/#`)).not.toBe(SUBACK_FAILURE);
+
+    deviceB.publish(`gestiaph/${coB}/access/event/${userB}`, "B-only");
+    deviceA.publish(`gestiaph/${coA}/access/event/${userA}`, "sync-wild");
+    expect((await reader.nextPublish()).payload).toBe("sync-wild");
   });
 
   test("a publish into another coproperty never reaches its subscribers", async () => {
-    const a = await agentA();
-    const b = await agentB();
-    const devA = await loginOk(userA, passA);
-    const devB = await loginOk(userB, passB);
-    expect(await b.subscribe(`gestiaph/${coB}/events/#`)).not.toBe(SUBACK_FAILURE);
-    expect(await a.subscribe(`gestiaph/${coA}/events/#`)).not.toBe(SUBACK_FAILURE);
+    const readerA = await agentA();
+    const readerB = await agentB();
+    const deviceA = await loginOk(userA, passA);
+    const deviceB = await loginOk(userB, passB);
+    expect(await readerB.subscribe(`gestiaph/${coB}/access/event/#`)).not.toBe(SUBACK_FAILURE);
+    expect(await readerA.subscribe(`gestiaph/${coA}/access/event/#`)).not.toBe(SUBACK_FAILURE);
 
-    const probe = `gestiaph/${coB}/events/${userA}/probe-${randomUUID()}`;
-    devA.publish(probe, "from-A-into-B");
-    // A's own events topic is delivered to A's reader only after the broker has processed A's publish above, in order.
-    const sync = `gestiaph/${coA}/events/${userA}/sync-${randomUUID()}`;
-    devA.publish(sync, "sync");
-    expect((await a.nextPublish()).topic).toBe(sync);
+    deviceA.publish(`gestiaph/${coB}/access/event/${userA}`, "from-A-into-B");
+    deviceA.publish(`gestiaph/${coA}/access/event/${userA}`, "sync");
+    expect((await readerA.nextPublish()).payload).toBe("sync");
 
-    const control = `gestiaph/${coB}/events/${userB}/control-${randomUUID()}`;
-    devB.publish(control, "from-B");
-    // B's reader receives B's own control. Any probe the broker had delivered to B would have arrived before it.
-    const first = await b.nextPublish();
-    expect(first.topic).toBe(control);
-    expect(first.topic).not.toBe(probe);
+    deviceB.publish(`gestiaph/${coB}/access/event/${userB}`, "from-B");
+    // B's reader receives B's own event. A probe the broker had delivered to B would have arrived before it.
+    expect((await readerB.nextPublish()).payload).toBe("from-B");
   });
 
   test("a QoS 1 publish from B into A is acknowledged (PUBACK) and never reaches A's subscribers", async () => {
-    const a = await agentA();
-    const devA = await loginOk(userA, passA);
-    const devB = await loginOk(userB, passB);
-    expect(await a.subscribe(`gestiaph/${coA}/events/#`)).not.toBe(SUBACK_FAILURE);
+    const reader = await agentA();
+    const deviceA = await loginOk(userA, passA);
+    const deviceB = await loginOk(userB, passB);
+    expect(await reader.subscribe(`gestiaph/${coA}/access/event/#`)).not.toBe(SUBACK_FAILURE);
 
-    const probe = `gestiaph/${coA}/events/${userB}/xtenant-${randomUUID()}`;
-    await devB.publishAcked(probe, "from-B-into-A");
-    // The PUBACK above means the broker processed B's publish. A's own allowed message comes next, in order.
-    const ok = `gestiaph/${coA}/events/${userA}/own-${randomUUID()}`;
-    devA.publish(ok, "own");
-    const first = await a.nextPublish();
-    expect(first.topic).toBe(ok);
-    expect(first.topic).not.toBe(probe);
+    await deviceB.publishAcked(`gestiaph/${coA}/access/event/${userB}`, "from-B-into-A");
+    // The PUBACK above means the broker processed B's publish. A's own allowed event comes next, in order.
+    deviceA.publish(`gestiaph/${coA}/access/event/${userA}`, "own");
+    expect((await reader.nextPublish()).payload).toBe("own");
   });
 });
 
@@ -452,53 +433,48 @@ describe.skipIf(!ROLE_LIVE)("MQTT device and agent grants against a live TLS bro
     for (const c of clients) c.close();
   });
 
-  test("a device's QoS 1 publish on command/ is acknowledged but never delivered", async () => {
+  test("a device's QoS 1 publish on access/command/ is acknowledged but never delivered", async () => {
     const device = await login(deviceAUser, env.MQTT_TEST_PASS_DEVICE_A as string);
     const api = await login(env.MQTT_TEST_USER_AGENT_A as string, env.MQTT_TEST_PASS_AGENT_A as string);
-    // The device may read command/<its id>/#, so it is a valid sink for anything published there.
-    expect(await device.subscribe(`gestiaph/${coA}/command/${deviceAUser}/#`)).not.toBe(SUBACK_FAILURE);
+    // The device may read its provisioned door, so it is a valid sink for that door.
+    expect(await device.subscribe(`gestiaph/${coA}/access/command/door-1`)).not.toBe(SUBACK_FAILURE);
 
-    await device.publishAcked(`gestiaph/${coA}/command/${deviceAUser}/forged-${randomUUID()}`, "device-forged");
-    const barrier = `gestiaph/${coA}/command/${deviceAUser}/barrier-${randomUUID()}`;
-    api.publish(barrier, "from-api");
-    expect((await device.nextPublish()).topic).toBe(barrier);
+    await device.publishAcked(`gestiaph/${coA}/access/command/door-1`, "device-forged");
+    api.publish(`gestiaph/${coA}/access/command/door-1`, "from-api");
+    expect((await device.nextPublish()).payload).toBe("from-api");
   });
 
-  test("an agent's QoS 1 publish on event/ or events/ is acknowledged but never delivered; the device's event still is", async () => {
+  test("an agent's QoS 1 publish on access/event/ or access/health/ is acknowledged but never delivered; the device's event still is", async () => {
     const device = await login(deviceAUser, env.MQTT_TEST_PASS_DEVICE_A as string);
     const api = await login(env.MQTT_TEST_USER_AGENT_A as string, env.MQTT_TEST_PASS_AGENT_A as string);
-    expect(await api.subscribe(`gestiaph/${coA}/events/#`)).not.toBe(SUBACK_FAILURE);
-    expect(await api.subscribe(`gestiaph/${coA}/event/#`)).not.toBe(SUBACK_FAILURE);
+    expect(await api.subscribe(`gestiaph/${coA}/access/event/#`)).not.toBe(SUBACK_FAILURE);
 
-    await api.publishAcked(`gestiaph/${coA}/events/${deviceAUser}/forged-${randomUUID()}`, "api-forged");
-    await api.publishAcked(`gestiaph/${coA}/event/forged-${randomUUID()}`, "api-forged");
+    await api.publishAcked(`gestiaph/${coA}/access/event/${deviceAUser}`, "api-forged");
+    await api.publishAcked(`gestiaph/${coA}/access/health/${deviceAUser}`, "api-forged-health");
     // Positive control: the device's own allowed publish is delivered, so the subscriber is not simply deaf.
-    const genuine = `gestiaph/${coA}/events/${deviceAUser}/door-${randomUUID()}`;
-    device.publish(genuine, "from-device");
-    expect((await api.nextPublish()).topic).toBe(genuine);
+    device.publish(`gestiaph/${coA}/access/event/${deviceAUser}`, "from-device");
+    expect((await api.nextPublish()).payload).toBe("from-device");
   });
 
-  test("a device's QoS 1 publish into another device's events/ namespace is acknowledged but never delivered", async () => {
+  test("a device's QoS 1 publish into another device's id, or below its own id, is acknowledged but never delivered", async () => {
     const device = await login(deviceAUser, env.MQTT_TEST_PASS_DEVICE_A as string);
     const api = await login(env.MQTT_TEST_USER_AGENT_A as string, env.MQTT_TEST_PASS_AGENT_A as string);
-    expect(await api.subscribe(`gestiaph/${coA}/events/#`)).not.toBe(SUBACK_FAILURE);
+    expect(await api.subscribe(`gestiaph/${coA}/access/event/#`)).not.toBe(SUBACK_FAILURE);
 
-    await device.publishAcked(`gestiaph/${coA}/events/not-${deviceAUser}/spoof-${randomUUID()}`, "spoofed");
-    await device.publishAcked(`gestiaph/${coA}/events/spoof-${randomUUID()}`, "spoofed-flat");
-    const genuine = `gestiaph/${coA}/events/${deviceAUser}/ok-${randomUUID()}`;
-    device.publish(genuine, "from-device");
-    expect((await api.nextPublish()).topic).toBe(genuine);
+    await device.publishAcked(`gestiaph/${coA}/access/event/not-${deviceAUser}`, "spoofed");
+    await device.publishAcked(`gestiaph/${coA}/access/event/${deviceAUser}/sub`, "spoofed-sub");
+    device.publish(`gestiaph/${coA}/access/event/${deviceAUser}`, "ok");
+    expect((await api.nextPublish()).payload).toBe("ok");
   });
 
-  test("a device of coproperty B's QoS 1 publish into A's events/ is acknowledged but never delivered", async () => {
+  test("a device of coproperty B's QoS 1 publish into A's events is acknowledged but never delivered", async () => {
     const deviceB = await login(deviceBUser, env.MQTT_TEST_PASS_DEVICE_B as string);
     const api = await login(env.MQTT_TEST_USER_AGENT_A as string, env.MQTT_TEST_PASS_AGENT_A as string);
-    expect(await api.subscribe(`gestiaph/${coA}/events/#`)).not.toBe(SUBACK_FAILURE);
+    expect(await api.subscribe(`gestiaph/${coA}/access/event/#`)).not.toBe(SUBACK_FAILURE);
 
-    await deviceB.publishAcked(`gestiaph/${coA}/events/${deviceBUser}/xtenant-${randomUUID()}`, "B-into-A");
+    await deviceB.publishAcked(`gestiaph/${coA}/access/event/${deviceBUser}`, "B-into-A");
     const device = await login(deviceAUser, env.MQTT_TEST_PASS_DEVICE_A as string);
-    const ok = `gestiaph/${coA}/events/${deviceAUser}/ok-${randomUUID()}`;
-    device.publish(ok, "from-A-device");
-    expect((await api.nextPublish()).topic).toBe(ok);
+    device.publish(`gestiaph/${coA}/access/event/${deviceAUser}`, "from-A-device");
+    expect((await api.nextPublish()).payload).toBe("from-A-device");
   });
 });

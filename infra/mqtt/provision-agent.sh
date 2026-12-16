@@ -1,30 +1,28 @@
 #!/usr/bin/env bash
-# Cria credencial MQTT para um agente/device com acesso só a gestiaph/<coproperty_id>/ (ADR-004, M12 RN-1).
-# Uso: infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> [role]
+# Cria credencial MQTT para um device ou agente, com acesso só a gestiaph/<coproperty_id>/access/ (ADR-004, M12 RN-1/RN-2).
+# Uso: infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> <device|agent> [door_id ...]
 #
-# role (opcional, default "legacy"):
-#   legacy  (#257) Sem readwrite no prefixo do tenant: mesmo escopo por device do papel
-#           device (o agent_name e o id do device), mantido como nome para os chamadores
-#           atuais (job CI mqtt-tenant e runbook).
-#   device  edge device (lector/Frigate). Assina somente command/AGENT_NAME/# (leitura);
-#           publica somente events/AGENT_NAME/# e health/AGENT_NAME/# (escrita), onde
-#           AGENT_NAME e o id do device. Nao publica em command/ e nao le events/ nem health/.
-#   agent   agente de servico / API. Publica command/#; le event/#, events/# e health/#
-#           do proprio tenant. Nao publica em event/, events/ nem health/.
+# Papel obrigatório, sem default e sem legacy (#257, decisão do CTO): cada chamador informa device ou agent.
+#   device  edge device (lector/Frigate); o agent_name é o device_id. Lê access/command/<door_id> só para as portas
+#           passadas no provisionamento (ao menos uma; sem wildcard). Publica somente access/event/<device_id> e
+#           access/health/<device_id>, tópicos exatos. Não publica em command/ e não lê event/ nem health/.
+#   agent   agente de serviço / API. Publica access/command/# dentro do prefixo do tenant; lê access/event/# e
+#           access/health/#. Não recebe door_id. Não publica em event/ nem health/.
 #
 # Todas as roles: sem wildcard fora do prefixo, sem anônimo (mosquitto.conf: allow_anonymous false, password_file).
 # A senha é gerada aleatoriamente e impressa uma única vez no stdout; não é gravada em texto claro.
 # Segredos ficam em infra/mqtt/secrets/ (ignorado pelo git).
 set -euo pipefail
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then
-  echo "uso: $0 <agent_name> <coproperty_id> [legacy|device|agent]" >&2
+if [[ $# -lt 3 ]]; then
+  echo "uso: $0 <agent_name> <coproperty_id> <device|agent> [door_id ...]" >&2
   exit 2
 fi
 
 agent="$1"
 coproperty="$2"
-role="${3-legacy}"  # unset -> legacy; an empty argument stays empty and is refused below
+role="$3"
+shift 3
 
 if [[ ! "$agent" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
   echo "agent_name inválido (use [A-Za-z0-9._-], até 64 caracteres)" >&2
@@ -35,36 +33,45 @@ if [[ ! "$coproperty" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-
   exit 2
 fi
 case "$role" in
-  legacy|device|agent) ;;
+  device|agent) ;;
   *)
-    echo "role inválida: $role (use legacy, device ou agent)" >&2
+    echo "role inválida: $role (use device ou agent)" >&2
     exit 2
     ;;
 esac
+if [[ "$role" == "device" && $# -eq 0 ]]; then
+  echo "device exige ao menos um door_id" >&2
+  exit 2
+fi
+if [[ "$role" == "agent" && $# -gt 0 ]]; then
+  echo "agent não recebe door_id" >&2
+  exit 2
+fi
+for door in "$@"; do
+  if [[ ! "$door" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
+    echo "door_id inválido (use [A-Za-z0-9._-], até 64 caracteres; sem wildcard)" >&2
+    exit 2
+  fi
+done
 
 # Linhas de ACL por papel. Cada linha é uma grant dentro do prefixo do tenant; nada fora dele.
 prefix="gestiaph/$coproperty"
 case "$role" in
-  legacy)
-    acl_lines=(
-      "topic read $prefix/command/$agent/#"
-      "topic write $prefix/events/$agent/#"
-      "topic write $prefix/health/$agent/#"
-    )
-    ;;
   device)
-    acl_lines=(
-      "topic read $prefix/command/$agent/#"
-      "topic write $prefix/events/$agent/#"
-      "topic write $prefix/health/$agent/#"
+    acl_lines=()
+    for door in "$@"; do
+      acl_lines+=("topic read $prefix/access/command/$door")
+    done
+    acl_lines+=(
+      "topic write $prefix/access/event/$agent"
+      "topic write $prefix/access/health/$agent"
     )
     ;;
   agent)
     acl_lines=(
-      "topic write $prefix/command/#"
-      "topic read $prefix/event/#"
-      "topic read $prefix/events/#"
-      "topic read $prefix/health/#"
+      "topic write $prefix/access/command/#"
+      "topic read $prefix/access/event/#"
+      "topic read $prefix/access/health/#"
     )
     ;;
 esac

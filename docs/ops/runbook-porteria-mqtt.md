@@ -41,23 +41,22 @@ gate: G-OPS
 
 ## Credenciales MQTT y ACL por papel (CTO / Ops)
 
-Gerador: `infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> [legacy|device|agent]` (ADR-004, M12 RN-1). Segredos em `infra/mqtt/secrets/` (fora do git). A senha sai uma vez no stdout.
+Gerador: `infra/mqtt/provision-agent.sh <agent_name> <coproperty_id> <device|agent> [door_id ...]` (ADR-004, M12 RN-1). O papel é obrigatório; `device` exige ao menos uma porta. Segredos em `infra/mqtt/secrets/` (fora do git). A senha sai uma vez no stdout.
 
 | Papel | Quem usa | Grants (todas dentro de `gestiaph/<coproperty_id>/`) |
 | --- | --- | --- |
-| `device` | Edge (lector, Frigate) | lê `command/#`; publica `event/#` e `health/#` |
-| `agent` | API / serviço backend | publica `command/#`; lê `event/#` e `health/#` |
-| `legacy` (default) | Chamadores atuais (job CI `mqtt-tenant`) | `readwrite` em `#` do tenant. Mais amplo que os outros papéis; migrar quando o edge estiver ligado |
+| `device` | Edge (lector) | lê `access/command/<door_id>` (uma por porta provisionada); publica `access/event/<device_id>` e `access/health/<device_id>` (tópicos exatos) |
+| `agent` | API / serviço backend | publica `access/command/#`; lê `access/event/#` e `access/health/#` |
 
-Regras: sem anônimo (`allow_anonymous false`), sem `#` na raiz, sem grant fora do prefixo do tenant. Um device nunca publica em `command/`. Um agent nunca publica em `event/` nem em `health/`.
+Regras: sem anônimo (`allow_anonymous false`), sem `#` na raiz, sem grant fora do prefixo do tenant, sem papel `legacy`. Um device nunca publica em `access/command/`. Um agent nunca publica em `access/event/` nem em `access/health/`.
 
 Verificação após provisionar ou trocar o ACL:
 
 1. Recarregar o broker com o ACL novo (`docker kill -s HUP mqtt`, ou reiniciar o container).
 2. Rodar `bun test src/tenant/mqtt-isolation.test.ts` em `apps/api` (estático).
-3. Com os usuários de papel em mãos, rodar `mqtt-cross-tenant.test.ts` com `MQTT_TEST_USER_DEVICE_A`, `MQTT_TEST_PASS_DEVICE_A`, `MQTT_TEST_USER_AGENT_A`, `MQTT_TEST_PASS_AGENT_A`, `MQTT_TEST_USER_DEVICE_B` e `MQTT_TEST_PASS_DEVICE_B` definidos. Sem eles, os casos de papel são pulados (o CI hoje não os provisiona).
+3. Com os usuários de papel em mãos, rodar `mqtt-cross-tenant.test.ts` com `MQTT_TEST_USER_DEVICE_A`, `MQTT_TEST_PASS_DEVICE_A`, `MQTT_TEST_USER_AGENT_A`, `MQTT_TEST_PASS_AGENT_A`, `MQTT_TEST_USER_DEVICE_B` e `MQTT_TEST_PASS_DEVICE_B` definidos. Sem eles, os casos de papel são pulados (o job CI `mqtt-tenant` os provisiona).
 
-Topics: a forma `gestiaph/<coproperty_id>/command|event|health/...` vale para o ACL, mas M12 §7 ainda lista `.../access/...`. Não ligar um edge real antes de o CTO fixar a forma.
+Tópicos: `gestiaph/<coproperty_id>/access/command|event|health/...`, forma fixada pelo CTO (M12). Não ligar um edge real antes de existir o produtor do device no repo.
 
 ## Hardening del broker y rotación de la CA (RF-176, #448)
 

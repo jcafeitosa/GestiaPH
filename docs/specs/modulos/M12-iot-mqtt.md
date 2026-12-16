@@ -260,11 +260,13 @@ Evidencia: `parcial` (PR 1, sin migración). Broker, ACL y una ruta de apertura 
 
 **ACL (`infra/mqtt/provision-agent.sh`):**
 
-- Papeles: `device` (lector/edge: lee `command/#`; publica `event/#` y `health/#`), `agent` (API/servicio: publica `command/#`; lee `event/#` y `health/#`) y `legacy` (default: `readwrite` sobre `gestiaph/{coproperty_id}/#`, comportamiento anterior).
+- Papeles: `device` (lector/edge: lee `access/command/{door_id}` solo de las puertas provisionadas, sin `#` ni `+`; publica solo `access/event/{device_id}` y `access/health/{device_id}`, tópicos exactos) y `agent` (API/servicio: publica `access/command/#` dentro del tenant; lee `access/event/#` y `access/health/#`). No hay papel `legacy` ni valor por defecto: un `readwrite` sobre el prefijo permitiría publicar un comando de apertura en `access/command` y viola RN-2 (decisión del CTO, #974).
 - Todas las grants quedan dentro de `gestiaph/{coproperty_id}/`. No hay `#` en raíz ni patrón entre tenants. Denegado por defecto.
-- Los llamadores actuales (job CI `mqtt-tenant`, dos argumentos) siguen en `legacy`. Migrarlos a `device`/`agent` exige cambiar `.github/`, fuera de esta PR.
-- Tests estáticos (`mqtt-isolation.test.ts`, sin broker): la salida del generador por papel, que un device no publica en `command/`, que un agent no publica en `event/` ni `health/`, y que no hay wildcard fuera del prefijo.
-- Tests vivos (`mqtt-cross-tenant.test.ts`, con PUBACK): en CI corren con agentes `legacy` (CONNECT anónimo y con clave errada refusados; publicación cross-tenant QoS 1 reconocida por PUBACK y no entregada). Los casos de papel (device publica en `command/`, agent publica en `event/`, device de B publica en A) necesitan usuarios de papel que CI no provisiona hoy: se saltan en CI y se ejecutaron en local contra Mosquitto 2.0.18 con esos usuarios. Un ACL ensanchado a mano hace fallar esos casos.
+- Cada llamador de CI informa el papel explícito (`device` con sus puertas, o `agent`). `security/alarm` queda fuera de la ACL hasta que M21 tenga consumidor.
+
+- Tests estáticos (`mqtt-isolation.test.ts`, sin broker): la salida del generador por papel, que un device no publica en `access/command/`, que un agent no publica en `access/event/` ni `access/health/`, que no hay papel por defecto y que no hay wildcard fuera del prefijo.
+- Tests vivos (`mqtt-cross-tenant.test.ts`, con PUBACK): en CI corren con los devices A y B (papel `device`, puerta `door-1`) y los agentes de papel. CONNECT anónimo y con clave errada refusados; publicación cross-tenant QoS 1 reconocida por PUBACK y no entregada; un device no suscribe la coproperty entera. Los casos de papel (device publica en `access/command/`, agent publica en `access/event/`, device de B publica en A) corren en CI con los usuarios de papel provisionados. Un ACL ensanchado a mano hace fallar esos casos.
+
 
 **API y dominio:**
 
