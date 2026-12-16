@@ -11,7 +11,7 @@ prioridade: P0
 > **Estado auditado (2026-12-12):** `parcial` · 45% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Radicar/listar/detalhe/status com radicado; sem solicitante, prazo/SLA, histórico ou resposta ao residente (draft #231). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem e radicação persistidas em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `pqrs` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
-Status de preparação: `bloqueado` (gates G-LEGAL-PQRS, G-TENANT, G-IA; decisões pendentes CEO: D-1, D-2, D-3, D-4, D-6, D-10, D-12, D-13, D-14; pendente asesor: D-5).
+Status de preparação: `bloqueado` (gates G-LEGAL-PQRS, G-TENANT, G-IA). Decisões de produto e técnica fechadas em 16/12/2026 (Carlos, registro `Shared/GestiaPH/decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md`). Ainda abertos, com dono: asesor legal CO (D-5, Q-1 a Q-5, parte jurídica de D-13 e D-14, Q-3), operação (Q-6), Julio (Q-7). Lista completa em §12.
 
 Fonte de produto: [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`status: draft_pending_counsel`), [enrutamiento M5/M11/M21/M25/M33](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`status: accepted`), [catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (linha M5, `:31` e `:37`).
 
@@ -39,20 +39,20 @@ Não entra (módulo dono ou decisão registrada):
 
 Público: residente e copropietário (criar; listar, conforme D-4), administrador PH e staff (listar, tratar), consejo (listar).
 
-Épica: E1 no catálogo (`catalogo-modulos.md:99`). GA de PQRS depende de G-LEGAL-PQRS, que o catálogo e o crítico situam em E1 e em E2 (ver Bloqueios e D-6).
+Épica: E1 no catálogo (`catalogo-modulos.md:99`). GA de PQRS depende de G-LEGAL-PQRS, que segue `abierto` (ver Bloqueios e D-6).
 
 ## 2. Bloqueios
 
 | Gate | Estado | Efeito em M5 | Evidência |
 | --- | --- | --- | --- |
-| G-LEGAL-PQRS | `en progreso` / `abierto` (divergente entre tabelas) | Matriz de tipos e plazos sem dictamen do asesor; bloqueia GA E2 | `docs/programa/critico-consolidado.md:30`, `:85`, `:112`, `:131`, `:332`; `matriz-pqrs-tipos-plazos.md` (checklist L2 `⬜ Humano`) |
+| G-LEGAL-PQRS | `abierto` (decidido 16/12, D-6) | Matriz de tipos e plazos sem dictamen do asesor; bloqueia GA | `docs/programa/critico-consolidado.md:30`, `:85`, `:112`, `:131`, `:332`; `matriz-pqrs-tipos-plazos.md` (checklist L2 `⬜ Humano`) |
 | G-TENANT | `en progreso` / `abierto` | Sem RLS real em `pqrs`; bloqueia GA E1–E6 | `critico-consolidado.md:21`, `:80`, `:109`, `:127`, `:327`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-OPS | `en progreso` | Runbook P1 e SLA de atendimento; condiciona E1 | `critico-consolidado.md:33`, `:114`, `:335`; `docs/programa/gates/cluster-operacao-soporte.md:283` (OPS-02, export/offboarding de PQRS) |
 | G-IA | `en progreso` / `abierto` | Human-in-the-loop obrigatório para qualquer resposta assistida | `critico-consolidado.md:35`, `:90`, `:337`; `docs/programa/debates/debate-critic.md:230` |
 | G-AGENT-OPS | `en progreso` | Mandato por agente, `ApprovalRequest`, kill switch antes de GA de PQRS | `critico-consolidado.md:74`; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) |
 | G-COMMS-RETENCION | `abierto` | `max_age` do stream `PQRS` depende deste gate | `docs/programa/gates/cluster-juridico-privacidade.md:31`; `docs/engineering/plataforma-comunicaciones-notificaciones-eventos.md:58` |
 
-Conflito de gate: E1 aparece como `GO condicionado` com G-LEGAL-PQRS (`critico-consolidado.md:149`) e sem G-LEGAL-PQRS (`:305`). E2 é `NO-GO` GA por G-LEGAL-PQRS (`:306`). Registrado em D-6.
+Conflito de gate (resolvido em 16/12, D-6): o backlog M5-1 a M5-9 fica na épica E1; G-LEGAL-PQRS segue `abierto` e bloqueia o GA de PQRS, sem `en progreso` sem evidência. Fonte do conflito: E1 aparece como `GO condicionado` com G-LEGAL-PQRS (`critico-consolidado.md:149`) e sem G-LEGAL-PQRS (`:305`); E2 é `NO-GO` GA por G-LEGAL-PQRS (`:306`).
 
 Liberação: nenhuma linha de PQRS de produção antes de G-TENANT e G-LEGAL-PQRS (E2). Desenvolvimento com dados sintéticos e fixtures pode continuar após D-1 a D-4 terem estado definido.
 
@@ -119,11 +119,11 @@ Tabelas planejadas (proposta de engenharia, D-8). Nomes ainda não existem no re
 | Tabela | Colunas principais | Tenant | Índice / unicidade |
 | --- | --- | --- | --- |
 | `pqrs` | `id` uuid; `coproperty_id` uuid not null; `country_code` char(2) not null (ISO 3166-1 alpha-2, define pacote de país; ver [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)); `radicado_number` int not null; `requester_membership_id` uuid not null (PII indireta); `type_code` text not null (check contra `pqrs_type_rules`); `subject` text not null, min 3 (PII: sim, texto livre); `routed_to` text not null (`M5`, `M11`, `M21`, `M25`, `M33`); `source_pqrs_id` uuid null (OT/incidente de origem); `status` (`open`, `in_progress`, `closed`); `response_days_business` int not null (snapshot, ≥1, do pacote do país); `due_date` date null (fuso do pacote do país); `created_at`, `closed_at` null; `idempotency_key` text null | `coproperty_id` com RLS (ADR-001) | único `(coproperty_id, radicado_number)`; único `(coproperty_id, idempotency_key)` quando não nulo; índice `(coproperty_id, status, due_date)` |
-| `pqrs_type_rules` (planejado, M5-2) | `coproperty_id`, `country_code`, `type_code` (PQRS-PET … PQRS-DAT), `response_days_business` int ≥1, `requires_board_notification` bool null, `public_transparency_m32` bool null, `legal_basis_hint` text (editável só por legal tenant), `version`, `approved_by`, `approved_at` | `coproperty_id` | único `(coproperty_id, country_code, type_code, version)` |
+| `pqrs_type_rules` (planejado, M5-2) | `coproperty_id`, `country_code`, `type_code` (PQRS-PET … PQRS-DAT), `response_days_business` int ≥1, `requires_board_notification` bool not null default false, `public_transparency_m32` bool not null default false (D-13, produto aceita em 16/12; quais tipos ligam cada flag: asesor), `legal_basis_hint` text (editável só por legal tenant), `version`, `approved_by`, `approved_at` | `coproperty_id` | único `(coproperty_id, country_code, type_code, version)` |
 | `pqrs_event` (planejado, M5-3) | `id`, `coproperty_id`, `country_code`, `pqrs_id`, `from_status`, `to_status`, `actor_user_id`, `note` text (PII: sim), `created_at`; append-only | `coproperty_id` | índice `(pqrs_id, created_at)`; sem UPDATE/DELETE por grant |
 | `domain_event` (outbox, ADR-020) | conforme ADR-020; consumido por M11 e comunicações | `coproperty_id` | ver seção 7 |
 
-Campos explicitamente não previstos hoje: `response_days_business`, `legal_basis_hint`, `requires_board_notification` aparecem na matriz de produto, mas não existem em `PqrsRecord` nem em `packages/contracts/src/operations.ts:16-28`.
+Campos ainda não existentes: `response_days_business`, `legal_basis_hint`, `requires_board_notification` e `public_transparency_m32` aparecem na matriz de produto, mas não existem em `PqrsRecord` nem em `packages/contracts/src/operations.ts:16-28`. Os dois últimos foram decididos em D-13 (16/12) e entram em `pqrs_type_rules`; a cópia por caso na criação não foi definida e fica como pergunta ao Carlos.
 
 PII: `subject`, `note` e vínculo ao requerente. Telefone e e-mail não entram na tabela (eventos e payload, seção 7).
 
@@ -243,20 +243,20 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | `PQRS-DEN`: só M25 (código, `routing.ts:24-25`) ou M25 + copia de radicado em M5 (enrutamiento `:30`). | conflito entre fontes | `pendente CEO` + CPO |
-| D-2 | Assunto de manutenção sobrescreve tipo e manda para M11 sem radicado M5 (código, `handlers.ts:97-100`) vs. OT com `source_pqrs_id` mantendo M5 (enrutamiento). | conflito entre fontes | `pendente CEO` + CPO |
-| D-3 | `PQRS-ACC` e `PQRS-PAG` roteiam a M5 com enlace (enrutamiento) vs. enlace a M3/M4 e M8/M9 (matriz). | conflito entre fontes | `pendente CEO` + CPO |
-| D-4 | Residente vê só suas PQRS (dono) ou todas da copropiedad (código atual, `dev-fixtures.ts:366`). | conflito código × minimização (CSO, Legal) | `pendente CEO` + asesor |
+| D-1 | `PQRS-DEN`: radicado sempre em M5 (canal único, D21); expediente em M25 vinculado por `source_pqrs_id`. Radicado M5 nunca é substituído. | conflito entre fontes; `routing.ts:24-25`, enrutamiento `:30` | `aceita (Carlos 16/12, decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md)` |
+| D-2 | Assunto de manutenção: OT em M11 com `source_pqrs_id`; radicado M5 mantido; denúncia M25 nunca sobrescrita. | conflito entre fontes; `handlers.ts:97-100` | `aceita (Carlos 16/12, decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md)` |
+| D-3 | `PQRS-ACC` e `PQRS-PAG`: radicado M5 com enlace a M3/M4 (ACC) e M8/M9 (PAG). | conflito entre fontes | `aceita (Carlos 16/12, decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md)` |
+| D-4 | Residente vê só as próprias PQRS (`requester_user_id`); consejero lê para supervisão (US-4). Já implementado (atualização 2026-12-14). | conflito código × minimização (CSO, Legal) | `aceita (Carlos 16/12, decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md)` (produto); confirma a atualização de 2026-12-14 |
 | D-5 | Valores de plazo por tipo (15, 30, 10, 5, 20 días hábiles) e base legal. | matriz `draft_pending_counsel` | `pendente asesor` |
-| D-6 | Estado de G-LEGAL-PQRS e épica de GA (E1 ou E2). | conflito entre fontes (`critico-consolidado.md:149`, `:305`, `:306`) | `pendente CEO` |
+| D-6 | G-LEGAL-PQRS segue `abierto` até o parecer do asesor (Q-1, Q-2, Q-5); backlog M5-1 a M5-9 fica em E1; GA bloqueado pelo gate. | conflito entre fontes (`critico-consolidado.md:149`, `:305`, `:306`) | `aceita (Carlos 16/12, decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md)` |
 | D-7 | Eventos por tipo versionado (`pqrs.case.*.v1`), não `domain_event` genérico. | [plataforma de eventos §3.1](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) | `aceita` (engenharia) |
 | D-8 | Tabela `pqrs` e `pqrs_event` com `coproperty_id` e RLS. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | `aceita` (engenharia) |
 | D-9 | `Idempotency-Key` recomendada em `POST /v1/pqrs`. | proposta CTO | `aceita` (engenharia) |
-| D-10 | Tipo desconhecido cai em `PQRS-PET` (código) ou retorna 422 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |
+| D-10 | Tipo desconhecido: 422 `unknown_type_code`; a UI oferece "Otro" (PQRS-PET explícito). Sem fallback silencioso. | `routing.ts:17-20`; R-7 CPO | `aceita (Carlos 16/12, decisoes-carlos/2026-12-16-M5-pqrs-decisoes.md)` |
 | D-11 | Padronizar contrato em snake_case (`copropertyId` → `coproperty_id`). | `packages/contracts/src/operations.ts:16-28` | `aceita` (engenharia), na migração do contrato |
-| D-12 | Resposta de fundo sempre humana; agente só recebe, classifica e roteia. | [ADR-019 `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); matriz "Operación por agente" | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): resposta de fundo sempre humana; agente só recebe, classifica e roteia: alinhado ao HUMAN_ONLY do ADR-019 para respostas formais |
-| D-13 | Notificação ao consejo quando o tipo exige (`requires_board_notification`) e campo `public_transparency_m32`: sem texto jurídico. | matriz PQRS (`matriz-pqrs-tipos-plazos.md`); campos ausentes em `PqrsRecord` (seção 5) | `pendente CEO` + asesor |
-| D-14 | Anexos, portabilidade e exportação self-service: formato e prazo não definidos (Q-6); pré-condição de GA. | [cluster-operacao-soporte.md:283](../../archive/2026-12/programa/gates/cluster-operacao-soporte.md) (OPS-02); [debate-ccs.md:105](../../archive/2026-12/programa/debates/debate-ccs.md) | `pendente CEO` + operação (OPS-02); parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: consulta 10 dias úteis, reclamo 15 ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m5-d-14-prazo-de-resposta-ao-titular-e-exportação)) |
+| D-12 | Resposta de fundo sempre humana; agente só recebe, classifica e roteia. | [ADR-019 `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); matriz "Operación por agente" | `aceita` (delegada pelo dono ao coordenador, 2026-12-10; confirmada 16/12): alinhado ao HUMAN_ONLY do ADR-019 para respostas formais |
+| D-13 | Produto: campos `requires_board_notification` e `public_transparency_m32` (boolean not null, default false) no modelo (§5) e no contrato, sem texto jurídico. Quais tipos ligam cada flag: asesor. | matriz PQRS (`matriz-pqrs-tipos-plazos.md`); campos ausentes em `PqrsRecord` (seção 5) | `aceita` (produto, Carlos 16/12); parte jurídica `[PENDENTE-ASESOR]` |
+| D-14 | Produto: exportação self-service em ZIP (JSON de casos e eventos, CSV da lista, anexos originais), por copropiedad, iniciada pelo admin_ph. Pré-condição de GA. Prazo de disponibilidade após o término do contrato: asesor + operação (Q-6). | [cluster-operacao-soporte.md:283](../../archive/2026-12/programa/gates/cluster-operacao-soporte.md) (OPS-02); [debate-ccs.md:105](../../archive/2026-12/programa/debates/debate-ccs.md) | `aceita` (formato, Carlos 16/12); prazo e parte jurídica `[PENDENTE-ASESOR]` (Q-6); prazos de consulta e reclamo em [resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m5-d-14-prazo-de-resposta-ao-titular-e-exportação) `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
 | D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
 Objeções do Crítico (C-n):
@@ -272,12 +272,18 @@ Objeções do Crítico (C-n):
 | Q-1 | ¿Cuál es el plazo de respuesta en días hábiles para cada tipo PQRS-PET, QUE, REC, SUG, DEN, ACC, PAG, ASM y DAT, y en qué norma se funda? (D-5) | asesor legal CO |
 | Q-2 | ¿Qué texto de `legal_basis_hint` por tipo puede mostrarse al residente, sin garantía de validez? | asesor legal CO |
 | Q-3 | ¿Cuál es el plazo de retención de PQRS, historial y exportaciones? | asesor legal CO + CTO (G-COMMS-RETENCION) |
-| Q-4 | ¿Un residente puede ver PQRS de otros residentes de la misma copropiedad, o solo las propias? (D-4) | CEO + asesor legal |
+| Q-4 | ¿Un residente puede ver PQRS de otros residentes de la misma copropiedad, o solo las propias? (D-4) | **Fechada 16/12:** só as próprias (D-4, `aceita`). Consejero lê para supervisão. |
 | Q-5 | ¿Cuál es la lista de feriados y horario hábil para contar días? | asesor legal CO |
 | Q-6 | ¿Cuál es el formato de exportación de PQRS y el plazo de portabilidad al terminar contrato? | operación (OPS-02) + asesor |
 | Q-7 | ¿La app de residente es nativa o PWA para M5? (catálogo `:31` vs `:37`) | CPO + CEO |
-| Q-8 | ¿Qué estado de G-LEGAL-PQRS vale: `abierto` o `en progreso`? (D-6) | CEO |
-| Q-9 | ¿Qué pasa con un `type_code` no reconocido: fallback o rechazo? (D-10). Recomendación CPO: rechazo 422 con opción "otro" ([R-7](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)). | CPO + CEO |
+| Q-8 | ¿Qué estado de G-LEGAL-PQRS vale: `abierto` o `en progreso`? (D-6) | **Fechada 16/12:** `abierto` até parecer do asesor (D-6, `aceita`). |
+| Q-9 | ¿Qué pasa con un `type_code` no reconocido: fallback o rechazo? (D-10). Recomendación CPO: rechazo 422 con opción "otro" ([R-7](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)). | **Fechada 16/12:** 422 `unknown_type_code` com opção "Otro" (D-10, `aceita`). |
+
+Pendências abertas após 16/12/2026 (são as únicas que mantêm a spec `bloqueado`, junto com os gates):
+
+- **Asesor legal CO:** D-5 (plazos por tipo), Q-1, Q-2, Q-3, Q-5; parte jurídica de D-13 (quais tipos ligam `requires_board_notification` e `public_transparency_m32`); parte jurídica de D-14 (prazo de disponibilidade da exportação, junto com Q-6).
+- **Operação + asesor:** Q-6 (prazo de portabilidade pós-contrato).
+- **Julio:** Q-7 (app de residente nativa ou PWA para M5).
 
 ## 13. Riscos e dependências
 
@@ -289,7 +295,7 @@ Objeções do Crítico (C-n):
 
 ## 14. Fora de escopo
 
-- Respostas de fundo assistidas por IA sem aprovação humana registrada. Dono: CEO. Estado: `pendente CEO` (D-12).
+- Respostas de fundo assistidas por IA sem aprovação humana registrada. Dono: CEO. Estado: `aceita` (D-12, confirmada 16/12).
 - Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-15).
 
 ## Critérios de aceite (verificação 2026-12-12)
