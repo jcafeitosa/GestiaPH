@@ -183,7 +183,7 @@ jobs:
           mkdir -p "$s3_conf_dir"
           printf '{"identities":[{"name":"ci-documents","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$access_key" "$secret_key" > "$s3_conf_dir/s3.json"
           for attempt in 1 2 3 4; do
-            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:bfa0f3c5a9e4ebe6b36b435ac0eaab898d2f5a55231202b8735fe0c4674e9181 && break
+            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:248809fb00edd93089b0e674561b5a99cd5a7212e4f0e089923f5745210eeae8 && break
             [ "$attempt" -eq 4 ] && { echo "::error::SeaweedFS image pull failed after 4 attempts"; exit 1; }
             sleep $((attempt * 15))
           done
@@ -191,7 +191,7 @@ jobs:
             -e AWS_ACCESS_KEY_ID="$access_key" -e AWS_SECRET_ACCESS_KEY="$secret_key" \
             -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
             -v gestiaph-s3-ci-data:/data \
-            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:bfa0f3c5a9e4ebe6b36b435ac0eaab898d2f5a55231202b8735fe0c4674e9181 \
+            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:248809fb00edd93089b0e674561b5a99cd5a7212e4f0e089923f5745210eeae8 \
             server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=0
           for _ in $(seq 120); do
             if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
@@ -670,7 +670,7 @@ jobs:
           mkdir -p "$s3_conf_dir"
           printf '{"identities":[{"name":"ci-documents","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$access_key" "$secret_key" > "$s3_conf_dir/s3.json"
           for attempt in 1 2 3 4; do
-            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:bfa0f3c5a9e4ebe6b36b435ac0eaab898d2f5a55231202b8735fe0c4674e9181 && break
+            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:248809fb00edd93089b0e674561b5a99cd5a7212e4f0e089923f5745210eeae8 && break
             [ "$attempt" -eq 4 ] && { echo "::error::SeaweedFS image pull failed after 4 attempts"; exit 1; }
             sleep $((attempt * 15))
           done
@@ -678,7 +678,7 @@ jobs:
             -e AWS_ACCESS_KEY_ID="$access_key" -e AWS_SECRET_ACCESS_KEY="$secret_key" \
             -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
             -v gestiaph-s3-ci-data:/data \
-            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:bfa0f3c5a9e4ebe6b36b435ac0eaab898d2f5a55231202b8735fe0c4674e9181 \
+            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:248809fb00edd93089b0e674561b5a99cd5a7212e4f0e089923f5745210eeae8 \
             server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=0
           for _ in $(seq 120); do
             if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
