@@ -1098,13 +1098,11 @@ jobs:
 
   containers:
     name: Docker build
-    permissions:
-      contents: read
-      packages: read
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
+      packages: read
     env:
       WOMPI_ENV: sandbox
       APP_ENV: production
