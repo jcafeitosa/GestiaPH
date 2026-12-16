@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { execSync, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -10,13 +10,13 @@ import {
   venvDir,
 } from "./graphify-env.mjs";
 
-function run(cmd, cwd = root) {
-  execSync(cmd, { cwd, stdio: "inherit" });
+function run(file, args, cwd = root) {
+  execFileSync(file, args, { cwd, stdio: "inherit" });
 }
 
 function currentHead() {
   if (!existsSync(join(vendorDir, ".git"))) return null;
-  return execSync("git rev-parse HEAD", { cwd: vendorDir, encoding: "utf8" }).trim();
+  return execFileSync("git", ["rev-parse", "HEAD"], { cwd: vendorDir, encoding: "utf8" }).trim();
 }
 
 function resolvePython() {
@@ -58,40 +58,54 @@ function readPinnedPypiVersion() {
   return line.split("=", 2)[1];
 }
 
-const pinned = readPinnedCommit();
+function assertSafePinned(value) {
+  if (!/^[0-9a-f]{40}$/i.test(value)) {
+    throw new Error("graphify: pinned commit must be a 40-char hex SHA");
+  }
+  return value;
+}
+
+function assertSafePypiVersion(value) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(value)) {
+    throw new Error(`graphify: invalid PyPI version: ${value}`);
+  }
+  return value;
+}
+
+const pinned = assertSafePinned(readPinnedCommit());
 const head = currentHead();
 
 if (head === pinned) {
   console.log(`graphify: vendor/graphify @ ${pinned.slice(0, 7)} (ok)`);
 } else if (head) {
   console.log(`graphify: updating vendor/graphify ${head.slice(0, 7)} → ${pinned.slice(0, 7)}`);
-  run(`git fetch --depth 1 origin ${pinned}`, vendorDir);
-  run(`git checkout --detach ${pinned}`, vendorDir);
+  run("git", ["fetch", "--depth", "1", "origin", pinned], vendorDir);
+  run("git", ["checkout", "--detach", pinned], vendorDir);
 } else {
   console.log(`graphify: cloning vendor/graphify @ ${pinned.slice(0, 7)}`);
-  run("mkdir -p vendor");
-  run("git clone --depth 1 https://github.com/Graphify-Labs/graphify.git vendor/graphify");
-  run(`git fetch --depth 1 origin ${pinned}`, vendorDir);
-  run(`git checkout --detach ${pinned}`, vendorDir);
+  run("mkdir", ["-p", "vendor"]);
+  run("git", ["clone", "--depth", "1", "https://github.com/Graphify-Labs/graphify.git", "vendor/graphify"]);
+  run("git", ["fetch", "--depth", "1", "origin", pinned], vendorDir);
+  run("git", ["checkout", "--detach", pinned], vendorDir);
 }
 
-const pypiVersion = readPinnedPypiVersion();
+const pypiVersion = assertSafePypiVersion(readPinnedPypiVersion());
 const python = resolvePython();
 pythonMinor(python);
 
 if (!existsSync(join(venvDir, "pyvenv.cfg"))) {
   console.log("graphify: creating .graphify/.venv");
-  run(`${python} -m venv .graphify/.venv`);
+  run(python, ["-m", "venv", ".graphify/.venv"]);
 }
 
 const pip = join(venvDir, process.platform === "win32" ? "Scripts" : "bin", "pip");
-run(`"${pip}" install -q --upgrade pip`);
+run(pip, ["install", "-q", "--upgrade", "pip"]);
 console.log(`graphify: installing graphifyy==${pypiVersion} from PyPI`);
-run(`"${pip}" install -q "graphifyy==${pypiVersion}"`);
+run(pip, ["install", "-q", `graphifyy==${pypiVersion}`]);
 
 if (!existsSync(graphifyBin)) {
   throw new Error(`graphify: CLI not found at ${graphifyBin} after install`);
 }
 
-const version = execSync(`"${graphifyBin}" --version`, { encoding: "utf8" }).trim();
+const version = execFileSync(graphifyBin, ["--version"], { encoding: "utf8" }).trim();
 console.log(`graphify: ${version} ready (${graphifyBin})`);
