@@ -10,6 +10,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Specs de código por módulo](specs/README.md)
 - [Índice de ADRs](architecture/adr/README.md)
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md)
+- [Docs agente→agente — padrão DOC-STD-001 + guia executável](engineering/docs-agentes-padrao.md) · [enforcement DOC-ENF-001](engineering/docs-agentes-enforcement.md) · templates: [módulo](templates/modulo-spec.md) · [PBR](templates/pbr.md)
 - [Banco de dados — fonte única, fila viva de migrations, RLS/roles, seed](engineering/banco-de-dados/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 - [Graphify](graphify/README.md)
@@ -139,6 +140,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 
 ## Produto, mercado e design
 
+- [Vigilância privada em conjuntos residenciais (Colombia): processo](product/modulo-vigilancia-privada/processo-colombiano.md)
 - [Estratégia de marketing v1 (CMO, proposta para brainstorm)](marketing/estrategia-marketing-2026-12.md)
 - [roteiro do piloto de 60 días e one-pager](marketing/roteiro-piloto-60-dias.md)
 - [plano SEO de 90 días](marketing/plano-seo-90-dias.md)
@@ -189,6 +191,9 @@ programa e revisões são registro de processo — confira a vigência antes de 
 
 ## Operação, segurança e legal
 
+- [KPIs operativos (issue #312): definição, fontes e gaps](312-kpis-operativos.md)
+- [Gate G-LEGAL-COMMS-HORARIO: horário de contato fora de cobrança (Ley 2300)](gates/G-LEGAL-COMMS-HORARIO.md)
+- [Gate G-RETEN-VISITAS-COLAB: retenção de visitantes e colaboradores](gates/G-RETEN-VISITAS-COLAB.md)
 - [runbook portería/MQTT](ops/runbook-porteria-mqtt.md)
 - [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md)
 - [runbook graceful shutdown da API](ops/runbook-graceful-shutdown.md)
@@ -430,3 +435,9 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
 - [Crítico delta — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-delta-m24.md)
 - [QA do delta — M24 proveedores, head f1711c29 (sem QA local com banco)](revisao/2026-12-11-qa-delta-m24-f1711c29.md)
+
+## Gates e KPIs operativos
+
+- [KPIs operativos (#312)](312-kpis-operativos.md)
+- [Gate G-LEGAL-COMMS-HORARIO (horário e consentimento)](gates/G-LEGAL-COMMS-HORARIO.md)
+- [Gate G-RETEN-VISITAS-COLAB (retenção de visitas e colaboradores)](gates/G-RETEN-VISITAS-COLAB.md)

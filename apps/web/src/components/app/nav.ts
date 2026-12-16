@@ -1,4 +1,4 @@
-import { Briefcase, Building2, DoorOpen, Home, Landmark, LayoutGrid, Server, Wallet, type LucideIcon } from "lucide-react";
+import { Briefcase, Building2, DoorOpen, Home, Landmark, LayoutGrid, Server, Settings2, Wallet, type LucideIcon } from "lucide-react";
 import { matchPath } from "react-router-dom";
 import { featureRoutes } from "@/features/registry.ts";
 import type { FeatureNav, FeatureRoute, NavGroupId, Role } from "@/features/types.ts";
@@ -9,6 +9,7 @@ export type NavGroup = { id: NavGroupId; label: string; icon: LucideIcon; items:
 export type Crumb = { label: string; to?: string };
 
 // Fixed sidebar order. A group is shown only when at least one route declares nav in it.
+// "ajustes" is the secondary group (dashboard-01 pattern): rendered in the sidebar footer, never a landing page.
 const GROUP_ORDER: readonly NavGroupId[] = [
   "general",
   "administracion",
@@ -18,6 +19,7 @@ const GROUP_ORDER: readonly NavGroupId[] = [
   "directorio",
   "residente",
   "plataforma",
+  "ajustes",
 ];
 
 // Each department has its own title and icon in the sidebar.
@@ -30,7 +32,11 @@ const GROUP_META: Record<NavGroupId, { label: string; icon: LucideIcon }> = {
   directorio: { label: esCO.nav.groups.directorio, icon: Building2 },
   residente: { label: esCO.nav.groups.residente, icon: Home },
   plataforma: { label: esCO.nav.groups.plataforma, icon: Server },
+  ajustes: { label: esCO.nav.groups.ajustes, icon: Settings2 },
 };
+
+/** Groups that never serve as a landing page: general (home) and ajustes (secondary, footer). */
+export const NON_LANDING_GROUPS: readonly NavGroupId[] = ["general", "ajustes"];
 
 type NavRoute = FeatureRoute & { nav: FeatureNav };
 
@@ -73,7 +79,7 @@ export function visibleGroups(roles: readonly Role[], operator: boolean): NavGro
 export function dashboardFor(roles: readonly Role[], operator: boolean): string {
   // CEO decision 2026-12-10: a platform operator lands on plataforma, whatever copropiedad roles it holds.
   if (operator) return "/plataforma";
-  const groups = visibleGroups(roles, operator).filter((group) => group.id !== "general");
+  const groups = visibleGroups(roles, operator).filter((group) => !NON_LANDING_GROUPS.includes(group.id));
   // A user whose every role has its own dashboard lands there, even when a shared page (e.g. plantón)
   // makes an earlier group visible. Anyone else lands on the first visible group in sidebar order.
   const homes = roles.map((role) => HOME_GROUP[role]);

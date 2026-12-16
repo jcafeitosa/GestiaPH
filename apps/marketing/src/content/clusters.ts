@@ -50,7 +50,7 @@ export const clusters: Cluster[] = [
       {
         heading: "Cómo empieza el piloto",
         paragraphs: [
-          "El piloto dura 60 días y no tiene costo para las copropiedades que participen. Antes de empezar se revisa el tamaño de su portafolio y las condiciones de conversión se dejan por escrito. No se instala nada: GestiaPH se usa desde el navegador.",
+          "El piloto dura 30 días y no tiene costo para las copropiedades que participen. Antes de empezar se revisa el tamaño de su portafolio y las condiciones de conversión se dejan por escrito. No se instala nada: GestiaPH se usa desde el navegador.",
         ],
       },
     ],
