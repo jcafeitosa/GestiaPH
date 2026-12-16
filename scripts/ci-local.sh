@@ -66,7 +66,7 @@ done
 # Broker for Part B of mqtt-isolation.test.ts: auth required, no anonymous access. The password
 # must differ from the one the test probes with, otherwise the wrong-credential case would pass.
 MQTT_CONFIG="$(mktemp -d)"
-docker run --rm --name "$MQTT_CONTAINER" -e PW="$MQTT_PASSWORD" -v "$MQTT_CONFIG:/mosquitto/config" eclipse-mosquitto:2 \
+docker run --rm --name "$MQTT_CONTAINER" -e PW="$MQTT_PASSWORD" -v "$MQTT_CONFIG:/mosquitto/config" public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
   sh -c 'mosquitto_passwd -c -b /mosquitto/config/passwd isolation-probe-nobody "$PW" && chmod 0644 /mosquitto/config/passwd' >/dev/null
 cat > "$MQTT_CONFIG/mosquitto.conf" <<EOF
 listener $MQTT_PORT
@@ -80,7 +80,7 @@ printf 'topic read gestiaph/#\ntopic write gestiaph/#\n' > "$MQTT_CONFIG/acl"
 docker run -d --name "$MQTT_CONTAINER" \
   -v "$MQTT_CONFIG:/mosquitto/config" \
   -p "127.0.0.1:${MQTT_PORT}:${MQTT_PORT}" \
-  eclipse-mosquitto:2 >/dev/null
+  public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 >/dev/null
 # Probe the listener itself: a rejected config exits the container, so the port never opens.
 for _ in $(seq 1 30); do
   nc -w 2 -z 127.0.0.1 "$MQTT_PORT" >/dev/null 2>&1 && break
