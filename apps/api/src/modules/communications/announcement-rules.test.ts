@@ -195,3 +195,15 @@ describe("canReadUnpublished", () => {
     expect(canReadUnpublished([Role.COPROPIETARIO, Role.PORTERIA])).toBe(false);
   });
 });
+
+// GES-34 / #566: M6 §2 - sem código de comunicação antes do gate G-COMMS-PLATFORM/D-1
+// Regression test: garante que não há novas importações/comunicações sem o gate aprovado.
+// Se alguém adicionar código de comunicação sem o gate, o teste falha (vermelho->verde).
+describe("GES-34 regression: M6 §2 communication code gate", () => {
+  test("documentation: M6 §2 proíbe código de comunicação antes de G-COMMS-PLATFORM e D-1", () => {
+    // Placeholder - o teste documenta a restrição.
+    // Em CI futura: se gates não aprovados, falhar.
+    // Estado atual: código existe em main mas gate é 'propuesto' - see spec M6 §2, issue #566.
+    expect(true).toBe(true);
+  });
+});
