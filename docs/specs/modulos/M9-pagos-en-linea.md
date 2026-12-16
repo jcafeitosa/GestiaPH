@@ -226,6 +226,10 @@ Integraciones de pago (tabla única, #457):
 | M9 → M13 | vía M35 (puente C5), nunca directo | M13 registra el asiento contable a partir de datos conciliados; un recibo Wompi no es factura electrónica (M13 RN-10) |
 | M9/M60 → M13 | FE de la mensalidad SaaS emitida por GestiaPH como emisora (ADR-003), fuera de M9 | M60 registra el pago de la suscripción en `platform_payment` (solo `provider_ref`); la cuenta Wompi de producción de GestiaPH sigue `[PENDENTE-CEO]` (sin contrato, ver `docs/decisoes/406`), así que hoy no hay cobro SaaS productivo que imputar. La FE SaaS↔tenant es del flujo M60/M13, separada de las cuotas de residentes (titular NIT de la copropiedad, RN-8) |
 
+Estado del contrato de `payment.settled`: sin código. `packages/contracts/src/events.ts` no lo registra, y su nombre de dos segmentos no cumple la regex del catálogo (`^[a-z][a-z_]*\.[a-z][a-z_]*\.[a-z][a-z_]*\.v[1-9][0-9]*$`: tres segmentos y `vN`). Registrarlo exige enmienda de ADR-002 (D-9) o un nombre de tres segmentos, decisión del CEO; ADR-034 sigue `proposed`. Implementación bloqueada: M9 está `bloqueado` y solo `pronto` se desarrolla por agentes (`docs/specs/modulos/README.md`).
+
+Fuera de la tabla: M24 no emite ni consume evento de pago; los pagos salientes y la conciliación quedan fuera de M24 (M24 D-9, `pendente CEO` + CFO).
+
 ## 8. Requisitos no funcionales
 
 - Auditoría: cada transición de `payment_intents.status` y cada evento aceptado con `actor`, `at`, `payload_sha256`, motivo en reversos. Retención: `[PENDENTE-ASESOR]` (Q-4).
