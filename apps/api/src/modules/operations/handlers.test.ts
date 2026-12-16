@@ -164,19 +164,19 @@ describe.skipIf(!DB_TESTS)("reservations: guest_count is a positive integer and 
     ["a negative number", -1],
     ["null", null],
   ])("%s answers 400 invalid_payload and inserts nothing", async (_label, guestCount) => {
-    const before = (await listReservations(ctx)).length;
+    const before = (await listReservations(ctx)).items.length;
     const res = await app.handle(reserve(guestCount));
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: "invalid_payload" });
-    expect((await listReservations(ctx)).length).toBe(before);
+    expect((await listReservations(ctx)).items.length).toBe(before);
   });
 
   test("over the area maximum keeps the store's capacity answer (409) and inserts nothing", async () => {
-    const before = (await listReservations(ctx)).length;
+    const before = (await listReservations(ctx)).items.length;
     const res = await app.handle(reserve(13));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "capacity" });
-    expect((await listReservations(ctx)).length).toBe(before);
+    expect((await listReservations(ctx)).items.length).toBe(before);
   });
 
   test("the integer 1 is accepted and inserted", async () => {

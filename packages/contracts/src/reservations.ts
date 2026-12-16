@@ -25,6 +25,13 @@ export const commonAreasListSchema = z.object({
 
 export const reservationsListSchema = z.object({
   items: z.array(reservationSchema),
+  next_cursor: z.string().nullable().optional(),
+});
+
+/** GET /v1/reservations query (#351): keyset pagination, limit 1..100 (default 50 in the handler). */
+export const reservationsListQuerySchema = z.object({
+  limit: z.string().regex(/^(?:[1-9]\d?|100)$/).optional(),
+  cursor: z.string().min(1).optional(),
 });
 
 /** POST /v1/reservations/:id/approve, reject and cancel: the reservation after the transition. */
