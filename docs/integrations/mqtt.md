@@ -10,7 +10,7 @@ Este documento describe lo que existe hoy en el repo y lo que falta para cerrar 
 
 ## Evidencia en código (origin/main)
 
-- Broker y ACL por dispositivo: `infra/mqtt/mosquitto.conf`, `infra/mqtt/provision-agent.sh`.
+- Broker y ACL por tenant: `infra/mqtt/mosquitto.conf`, `infra/mqtt/provision-agent.sh` (roles `legacy`, `device` y `agent`, sin identificador de dispositivo). La ACL por dispositivo es solo de la PR #974, abierta.
 - Pruebas de aislamiento por tenant: `apps/api/src/tenant/mqtt-isolation.test.ts`, `apps/api/src/tenant/mqtt-cross-tenant.test.ts`.
 - Ingesta de evento de borde, sin transporte MQTT: `ingestEdgeEvent` en `apps/api/src/edge/event-ingest.ts`, llamada desde `apps/api/src/edge/pairing-handlers.ts:111` (ruta HTTP).
 - Health reporta MQTT fijo: `apps/api/src/health.ts:51,59` (`mqtt: "not_configured"`).
@@ -19,7 +19,7 @@ Este documento describe lo que existe hoy en el repo y lo que falta para cerrar 
 
 ## Criterio de aceptación (issue #346)
 
-Un evento MQTT de prueba genera una fila en `edge_event` y una alerta.
+Evento MQTT de prueba genera `edge_event` y alerta. La propuesta de la issue también crea `work_task` (`source` mqtt, sin productor hoy).
 
 ## Qué falta y por qué no hay código todavía
 
@@ -34,9 +34,10 @@ Regla del time (SDD + TDD): sin spec aprobada y prueba roja, no hay código nuev
 
 1. Definir la regla de alerta de borde (decisión de producto; si toca obligación legal, aguarda asesor).
 2. Cerrar el gate G-MQTT-DISPOSITIVOS en la issue #6.
-3. Con la PR #974 mergeada, escribir el suscriptor: verifica el certificado, llama `ingestEdgeEvent` y responde ack o nack según `IngestRejectCode`.
-4. Dependencia `mqtt`: línea en `docs/engineering/stack-catalog.md` y enlace a la documentación oficial, en el mismo PR, con la última versión estable.
-5. Pruebas de M12 §10 antes de publicar comandos: T-4 (dedupe por `vendor_event_id`), T-6 (RLS), T-7, T-8 y T-9.
+3. Decidir si la alerta de borde también crea `work_task` (la issue lo propone; la spec M12 no lo define).
+4. Con la PR #974 mergeada, escribir el suscriptor: verifica el certificado, llama `ingestEdgeEvent` y responde ack o nack según `IngestRejectCode`.
+5. Dependencia `mqtt`: línea en `docs/engineering/stack-catalog.md` y enlace a la documentación oficial, en el mismo PR, con la última versión estable.
+6. Pruebas de M12 §10 antes de publicar comandos: T-4 (dedupe por `vendor_event_id`), T-6 (RLS), T-7, T-8 y T-9.
 
 ## Cuándo cambiar el estado
 
