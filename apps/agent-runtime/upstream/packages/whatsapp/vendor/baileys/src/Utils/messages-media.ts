@@ -1,5 +1,5 @@
 import { Boom } from '@hapi/boom'
-import { execFile } from 'child_process'
+import { execFile } from 'child_process' // GESTIAPH PATCH: was exec(cmd) (Segurança achado 2026-12-16, PR #989)
 import * as Crypto from 'crypto'
 import { once } from 'events'
 import { createReadStream, createWriteStream, promises as fs, WriteStream } from 'fs'
@@ -122,6 +122,7 @@ const extractVideoThumb = async (
 	size: { width: number; height: number }
 ) =>
 	new Promise<void>((resolve, reject) => {
+		// GESTIAPH PATCH: argv instead of a shell string; time and width validated (Segurança achado 2026-12-16, PR #989)
 		if (!Number.isFinite(size.width) || size.width <= 0) {
 			reject(new Error('Invalid video thumbnail width'))
 			return
