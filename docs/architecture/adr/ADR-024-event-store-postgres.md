@@ -1,7 +1,8 @@
 ---
 title: ADR-024 — Event store em PostgreSQL (fonte de verdade de eventos, outbox de ADR-020)
-status: proposed
+status: accepted
 decision_date: 2026-12-10
+decided_by: Arquiteto de Soluções (coordenação, 2026-12-15)
 locale: pt-BR
 ---
 
@@ -10,7 +11,7 @@ locale: pt-BR
 ## Contexto
 
 - O produto precisa de histórico append-only e rastreável para: trilha de acesso (M2 §5), publicação imutável de coeficientes (M1 RN-3), decisões de assembleia (M10) e fatos que disparam comunicações (ADR-020).
-- ADR-020 (`proposed`) já fixa: Postgres é a fonte de verdade; cada mudança de estado grava uma linha de evento na mesma transação; o relay publica no JetStream e marca `published_at` por linha.
+- ADR-020 (`accepted`) já fixa: Postgres é a fonte de verdade; cada mudança de estado grava uma linha de evento na mesma transação; o relay publica no JetStream e marca `published_at` por linha.
 - Toda tabela tenant tem `coproperty_id` e RLS (ADR-001). Um event store fora do Postgres ficaria sem RLS e sem transação atômica com o estado de domínio.
 - Decisão do time: usar event store. Esta ADR define qual.
 
@@ -48,13 +49,12 @@ locale: pt-BR
 ## Consequências
 
 - Positivas: um ponto de escrita de fato, RLS aplicada, imutabilidade no banco, reprocesso seguro por `event_id`.
-- Negativas: crescimento da tabela (retenção sem prazo verificado: G-COMMS-RETENCION); relay ainda não existe (ADR-020 pendente).
+- Negativas: crescimento da tabela (retenção sem prazo verificado: G-COMMS-RETENCION); o relay existe desde a migração 0091, com login próprio desde a 0145.
 
 ## Não decidido
 
 - Retenção e particionamento de `event_store`.
 - Eventos L1 (ver desvios).
-- Quando o relay for implementado (depende de ADR-020 aceito).
 - Estratégia para linhas de teste: `event_store` é imutável e `coproperty_id` é `restrict`, então os testes não apagam suas copropriedades. Cada execução usa UUIDs novos e deixa linhas no banco de dev. Opções: banco de teste descartável por execução, ou schema isolado. Escolher antes de rodar testes em CI com banco compartilhado.
 
 ## Atualização 2026-12-10: relay do outbox (migração 0091)
