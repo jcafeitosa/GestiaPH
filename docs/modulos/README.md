@@ -64,16 +64,18 @@ re-auditoria.
 - [ ] **Contratos**: schemas Zod das rotas do módulo em `packages/contracts/src/`. Fonte:
   `specs/modulos/README.md` (contratos).
 - [ ] **API sem 501**: nenhuma rota do módulo responde `501` (`not_implemented`). Fonte da
-  lacuna atual: triagem DEC-2026-12-16 da auditoria externa (M16 assinatura e OAuth de
-  agentes, `documents/handlers.ts:433`, `integrations/agents/handlers.ts:132`).
-- [ ] **Tela por contexto**: cada perfil que usa o módulo tem tela em `apps/web/src/features/`
-  no contexto dele. Fonte: `specs/modulos/README.md` (mapa de código, web).
+  lacuna atual, que já prova o critério: `apps/api/src/modules/documents/handlers.ts:433`
+  (assinatura M16) e `apps/api/src/integrations/agents/handlers.ts:132` (OAuth de agentes).
+- [ ] **Tela por perfil**: cada perfil da matriz [perfis-clientes](../archive/2026-12/programa/perfis-clientes-matriz.md)
+  que usa o módulo tem tela própria em `apps/web/src/features/<contexto>` e teste de acesso por
+  perfil (permitido e negado) verde. Fonte: `specs/modulos/README.md` (mapa de código, web).
 - [ ] **Seed demo com login do papel**: para cada papel que usa o módulo há um login demo no
   mesmo tenant dos dados. Fonte: [seed-y-usuarios](../demo/seed-y-usuarios.md) (lacuna de
   conselho, diretor e revisor fiscal, em aberto).
-- [ ] **Jornada do usuário**: a pessoa inicia, executa, acompanha e finaliza a tarefa do
-  módulo com dados persistidos, permissões e notificações. Evidência: teste E2E do fluxo.
-  Fonte: card GES-216 e triagem DEC-2026-12-16.
+- [ ] **Jornada do usuário**: o fluxo principal de cada história (`US-<n>`, com `Aceite:`
+  verificável) da spec funciona de ponta a ponta com dados persistidos e permissões verificadas.
+  Notificação entra só quando a spec a exige (`RN-<n>`). Evidência: teste E2E do fluxo.
+  Fonte: `specs/modulos/README.md` (item 4, histórias e regras de negócio).
 - [ ] **`docs:check` verde** no PR que muda o estado para `completo`.
 
 **Como marcar:** quem muda o estado para `completo` atualiza a linha da tabela no mesmo PR,
