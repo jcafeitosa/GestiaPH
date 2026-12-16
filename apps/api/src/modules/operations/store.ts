@@ -29,7 +29,7 @@ import { copropertyCountryCode } from "../../tenant/country.ts";
 import { selectMembership } from "../../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { unitIdsOfUserIn } from "../directorio/service.ts";
+import { CopropertyNotFoundError, unitIdsOfUserIn } from "../directorio/service.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 import type { ParcelStatus } from "./parcel-policy.ts";
 import {
@@ -81,6 +81,21 @@ import {
   reservationBlackoutSource,
   type ReservationBlackoutSource,
 } from "./reservation-blackouts.ts";
+
+/**
+ * Serializes the writes of one coproperty with a row lock on its own coproperties row (#286). It replaces the
+ * advisory locks, whose keys pg_locks shows to every role. RLS (coproperties_tenant_isolation) hides the rows of
+ * other coproperties, so this lock cannot block another tenant. A row that is not visible throws: a missing scope
+ * must fail rather than turn the lock into a no-op.
+ */
+export async function lockCoproperty(tx: DbTx, copropertyId: string): Promise<void> {
+  const [row] = await tx
+    .select({ id: coproperties.id })
+    .from(coproperties)
+    .where(eq(coproperties.id, copropertyId))
+    .for("update");
+  if (!row) throw new CopropertyNotFoundError();
+}
 
 export type ObligationRecord = {
   id: string;
@@ -511,7 +526,7 @@ export function createPqrs(
   const dueAt = due.ok ? due.dueDate : null;
   return withTenantContext(ctx, async (tx) => {
     // Serializes radicado assignment per coproperty; the unique (coproperty_id, radicado_number) is the backstop.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pqrs:${ctx.copropertyId}`}, 0))`);
+    await lockCoproperty(tx, ctx.copropertyId);
     const [last] = await tx
       .select({ max: max(pqrs.radicadoNumber) })
       .from(pqrs)
@@ -814,9 +829,7 @@ export function createReservationBlackout(
       .from(commonArea)
       .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, areaId)));
     if (!area) return { ok: false, code: "unknown_area" };
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-blackout:${ctx.copropertyId}:${areaId}`}, 0))`,
-    );
+    await lockCoproperty(tx, ctx.copropertyId);
     const [overlap] = await tx
       .select({ id: reservationBlackout.id })
       .from(reservationBlackout)
@@ -983,9 +996,7 @@ export function createReservation(
     const blackout = checkBlackout(window, blackouts);
     if (!blackout.ok) return { ok: false, code: "blackout" };
 
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation:${ctx.copropertyId}:${input.area_id}`}, 0))`,
-    );
+    await lockCoproperty(tx, ctx.copropertyId);
     const [conflict] = await tx
       .select({ id: reservation.id })
       .from(reservation)
@@ -1001,10 +1012,8 @@ export function createReservation(
       .limit(1);
     if (conflict) return { ok: false, code: "overlap" };
 
-    // D-2: the unit lock serialises concurrent requests of one unit across areas, before the count.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-unit:${ctx.copropertyId}:${input.unit_id}`}, 0))`,
-    );
+    // D-2: the coproperty lock serialises concurrent requests of one unit across areas, before the count.
+    await lockCoproperty(tx, ctx.copropertyId);
     const [{ active = 0 } = {}] = await tx
       .select({ active: sql<number>`count(*)::int` })
       .from(reservation)
@@ -1140,9 +1149,7 @@ export function emitDueReservationReminders(
       const streamId = "reservation:" + row.id;
       // Atomic claim: a concurrent run blocks here until this transaction commits, then its
       // dedupe read below sees the reminder and skips it instead of failing on expectedVersion.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-reminder:${ctx.copropertyId}:${row.id}`}, 0))`,
-      );
+      await lockCoproperty(tx, ctx.copropertyId);
       const [already] = await tx
         .select({ eventId: eventStore.eventId })
         .from(eventStore)
@@ -1299,9 +1306,7 @@ async function syncWorkOrderBlackout(
       .where(and(...scoped, eq(reservationBlackout.source, "work_order")));
     return;
   }
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`work-order-blackout:${ctx.copropertyId}:${task.id}`}, 0))`,
-  );
+  await lockCoproperty(tx, ctx.copropertyId);
   const [existing] = await tx
     .select({ id: reservationBlackout.id })
     .from(reservationBlackout)
@@ -1459,9 +1464,7 @@ export function createTaskFromPqrs(
     const source = pqrsTaskSource(toPqrs(caseRow));
     if (!source.ok) return { ok: false, code: "not_maintenance" };
 
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`work-task-pqrs:${ctx.copropertyId}:${pqrsId}`}, 0))`,
-    );
+    await lockCoproperty(tx, ctx.copropertyId);
     const [existing] = await tx
       .select()
       .from(workTask)
