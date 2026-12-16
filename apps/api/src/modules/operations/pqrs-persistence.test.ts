@@ -34,7 +34,7 @@ import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx 
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitsOfUser } from "../directorio/service.ts";
-import { createPqrs } from "./store.ts";
+import { changePqrsStatus, createPqrs } from "./store.ts";
 import { resetOperationsFixtures } from "./fixture-store.ts";
 
 const app = createApp();
@@ -229,6 +229,47 @@ describe("M5 status change: concurrent PATCHes write one event and no duplicate 
 		expect(after).toHaveLength(before.length + 1);
 		const versions = after.map((e) => e.streamVersion);
 		expect(new Set(versions).size).toBe(versions.length);
+	});
+});
+
+describe("M5 status change: a failed event append reverts the status, the history row and the event", () => {
+	/** Reads the case status, its status_changed history rows and its event_store stream in one owner transaction. */
+	async function caseState(pqrsId: string) {
+		return ownerTx(DEV_COPROPERTY_A, async (tx) => {
+			const [row] = await tx.select({ status: pqrs.status }).from(pqrs).where(eq(pqrs.id, pqrsId));
+			const history = await tx
+				.select()
+				.from(pqrsEvent)
+				.where(and(eq(pqrsEvent.pqrsId, pqrsId), eq(pqrsEvent.kind, "status_changed")));
+			const events = await tx.select().from(eventStore).where(eq(eventStore.streamId, `pqrs:${pqrsId}`));
+			return { status: row?.status, history: history.length, events: events.length };
+		});
+	}
+
+	test("without a forced failure, the same call writes the status, one history row and one event", async () => {
+		const created = await radicar("Control del cambio de estado sin falla forzada");
+		const before = await caseState(created.id);
+		const result = await changePqrsStatus(ctxA, created.id, "in_progress");
+		expect(result).toMatchObject({ ok: true });
+		expect(await caseState(created.id)).toEqual({
+			status: "in_progress",
+			history: before.history + 1,
+			events: before.events + 1,
+		});
+	});
+
+	test("a failure before the event is appended rolls back the status, the history row and the event", async () => {
+		const created = await radicar("Falla forzada al registrar el evento de cambio de estado");
+		const before = await caseState(created.id);
+		const forced = new Error("forced event append failure");
+		await expect(
+			changePqrsStatus(ctxA, created.id, "in_progress", {
+				beforeEventAppend: async () => {
+					throw forced;
+				},
+			}),
+		).rejects.toBe(forced);
+		expect(await caseState(created.id)).toEqual(before);
 	});
 });
 

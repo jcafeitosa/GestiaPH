@@ -604,11 +604,17 @@ export type PqrsStatusChangeResult =
   | { ok: false; code: "not_found" }
   | { ok: false; code: "invalid_transition"; from: PqrsStatus };
 
+export type PqrsStatusChangeOptions = {
+  /** Test seam: runs in the same transaction, right before appendEvents. A throw rolls back the status change and the history row. */
+  beforeEventAppend?: (tx: DbTx) => Promise<void>;
+};
+
 /** Locks the case row, checks the transition rule, then updates the status and writes the history row. */
 export function changePqrsStatus(
   ctx: TenantContext,
   id: string,
   toStatus: PqrsStatus,
+  options: PqrsStatusChangeOptions = {},
 ): Promise<PqrsStatusChangeResult> {
   return withTenantContext(ctx, async (tx): Promise<PqrsStatusChangeResult> => {
     const [current] = await tx
@@ -625,6 +631,7 @@ export function changePqrsStatus(
       .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
       .returning();
     if (!row) throw new Error("update returned no row");
+    await options.beforeEventAppend?.(tx);
     await appendPqrsEvent(tx, {
       copropertyId: ctx.copropertyId,
       pqrsId: id,
