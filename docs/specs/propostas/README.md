@@ -1,6 +1,6 @@
 # Propostas de spec (oportunidades 2026-12)
 
-Specs de oportunidade da análise de concorrência de 2026-12, com ID próprio no catálogo M1–M79 (sem M41; próximo livre M80) e linha no [índice único de módulos](../../modulos/README.md), que é a fonte de estado/completude — este README não duplica estado, só aponta. IDs M54–M58 atribuídos em 2026-12-10; M66–M71 e M75 entraram na publicação da auditoria 2026-12. Seguem o padrão de 15 seções de [docs/specs/modulos/README.md](../modulos/README.md), incluindo matriz de partes (§3).
+Specs de oportunidade da análise de concorrência de 2026-12, com ID próprio no catálogo canônico M1–M75 (74 módulos, sem M41) ou, para M76–M79, em spec fora da contagem; próximo livre M80 e linha no [índice único de módulos](../../modulos/README.md), que é a fonte de estado/completude — este README não duplica estado, só aponta. IDs M54–M58 atribuídos em 2026-12-10; M66–M71 e M75 entraram na publicação da auditoria 2026-12. Seguem o padrão de 15 seções de [docs/specs/modulos/README.md](../modulos/README.md), incluindo matriz de partes (§3).
 
 ## Estado destes documentos
 
