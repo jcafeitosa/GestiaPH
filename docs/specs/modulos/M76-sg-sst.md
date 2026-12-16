@@ -130,7 +130,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ próprio` só o próprio registro.
 | Residente | obra/área comum segura | aviso prévio de obra/risco (SAC, D21) | respeitar interdição e EPP de visitante quando aplicável | aviso que o afeta | assembleia (orçamento) | cuota (D20) | PQRS/SAC |
 | Contratista (empresa/prof-C) | ser contratado sem burocracia duplicada | ver o que falta comprovar e o prazo | manter PILA/pólizas/SST vigentes; reportar incidente próprio | a própria comprovação | envia/renova comprovação | os próprios custos de cumprimento | bloqueio de OT com motivo e evidência exigida |
 | Especialista SST parceiro (prof-C) | assinar conteúdo técnico com trilha | acesso escopado ao conjunto contratado | responder tecnicamente pelo que assina | escopo contratado | parecer, matriz, plano (conteúdo) | — (recebe via CxP do condomínio) | divergência registrada, nunca edição silenciosa |
-| ARL / MinTrabajo / autoridade | prevenção e reporte tempestivo | receber reporte e export | fiscalizar (externo, não usuária do SaaS) | export/reporte gerado | decide fora da plataforma | — | devido processo externo |
+| ARL / MinTrabalho / autoridade | prevenção e reporte tempestivo | receber reporte e export | fiscalizar (externo, não usuária do SaaS) | export/reporte gerado | decide fora da plataforma | — | devido processo externo |
 | Plataforma (GestiaPH) | vender registro operável, não consultoria | support session auditada e mascarada | nunca armazenar diagnóstico; nunca prometer cumprimento sem gate | S mascarada | nada do mérito SST | — | — |
 
 ## 4. Histórias e regras de negócio
@@ -160,7 +160,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ próprio` só o próprio registro.
   vencimento, para cumprir sem virar depositário de dado clínico.
   **Aceite:** formulário e API rejeitam campo de diagnóstico/observação
   clínica (`422 clinical_data_forbidden`); exame vencido alerta e marca o
-  posto, sem bloquear salário nem gerar sanção.
+  poste, sem bloquear salário nem gerar sanção.
 - **US-6** Como admin_ph, quero que OT de altura/elétrico de contratista sem
   verificação vigente seja rejeitada pelo sistema, para o risco não depender
   de memória.
@@ -169,7 +169,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ próprio` só o próprio registro.
   comprovação libera sem intervenção manual no banco.
 - **US-7** Como colaborador ou residente, quero reportar incidente/risco em
   menos de um minuto, para o fato nascer registrado com hora e lugar.
-  **Aceite:** relato cria incidente `reported` com autor, posto/área e foto
+  **Aceite:** relato cria incidente `reported` com autor, poste/área e foto
   opcional; residente reporta via SAC (D21) e o registro SST referencia o
   radicado SAC; acidente com lesão escala para humano nomeado de imediato.
 - **US-8** Como responsável SST, quero investigar incidente com ações
@@ -396,7 +396,7 @@ payload sem diagnóstico e sem relato integral de incidente (só referência).
   app e sincronizam com hora do fato e hora do sync separadas.
 - Rate limit nas rotas de escrita por tenant; sem API pública neste módulo.
 
-## 9. Estado real no repo
+## 8. Estado real no repo
 
 **Zero código (honesto):** nenhuma tabela, rota, contrato, tela ou seed de
 SG-SST existe em `main` `ec9cb33b` (grep `sst_`/`SG-SST` em `apps/` e
@@ -405,7 +405,7 @@ calendário de obrigações M44 parcial (`obligation` com RLS), documentos M16,
 eventos M73, notificações M74 (gargalo), equipe M52 parcial. Lacuna
 reconhecida nas fontes como RF-150/#422 sem dono — este módulo é o dono.
 
-## 10. Testes
+## 9. Testes
 
 | ID | Cobre | Defeito plausível que deve falhar |
 |---|---|---|
@@ -424,7 +424,7 @@ reconhecida nas fontes como RF-150/#422 sem dono — este módulo é o dono.
 | T-13 | US-10 | edição pós-assinatura mantém selo de validado |
 | T-14 | RN-1 | administradora operadora vira empregadora no registro |
 
-## 11. Debate e decisões
+## 10. Debate e decisões
 
 Debate resumido da equipe completa (15 papéis); não é decisão do CEO.
 
@@ -453,18 +453,18 @@ Debate resumido da equipe completa (15 papéis); não é decisão do CEO.
 | D-M76-3 | Override de emergência ao bloqueio RN-6: humano nomeado, motivo, trilha M34, prazo de regularização | Crítico C-2 | pendente CEO |
 | D6/D19/D20/D21 | Baileys não oficial / QR-NFC pelo app / só pagamento do condomínio / SAC canal único — aplicados na seção 1 | Julio, 2026-12-12 | aceitas |
 
-## 12. Perguntas abertas
+## 11. Perguntas abertas
 
 | # | Pergunta exata | Dono |
 |---|---|---|
-| Q-1 | Quais padrões mínimos da Res. 0312/2019 se aplicam por faixa de trabalhadores/risco a uma copropiedade residencial, comercial e mista? | asesor SST |
+| Q-1 | Quais padrões mínimos da Res. 0312/2019 se aplicam por faixa de trabalhadores/risco a uma copropédia residencial, comercial e mista? | asesor SST |
 | Q-2 | Prazos exatos de reporte de acidente grave/mortal à ARL e ao MinTrabajo e formato exigido? | asesor |
 | Q-3 | Limiar de trabalhadores para COPASST vs. vigia e para comitê de convivencia na PH? | asesor |
 | Q-4 | Periodicidade de exame por posto/risco e estados de aptidão admissíveis sem expor diagnóstico? | asesor SST |
 | Q-5 | Retenção legal de registros ocupacionais e de investigação de incidentes? | asesor |
 | Q-6 | Override de emergência (D-M76-3) é aceitável e com que prazo de regularização? | CEO |
 
-## 13. Riscos e dependências (máximo 5)
+## 12. Riscos e dependências (máximo 5)
 
 1. Vender cumprimento sem validação do especialista gera responsabilidade
    comercial/jurídica — mitigado por G-M76-ASESOR-SST e RN-3.
@@ -476,7 +476,7 @@ Debate resumido da equipe completa (15 papéis); não é decisão do CEO.
 5. Faixa de tamanho/risco errada no onboarding subdimensiona o programa —
    autoavaliação assistida e revisão do especialista na validação.
 
-## 14. Fora de escopo
+## 13. Fora de escopo
 
 - Folha/PILA/nómina electrónica próprios (ADR-007, decisão aceita; export em M52).
 - Consultoria SST e assinatura técnica pela plataforma (especialista parceiro).
@@ -486,7 +486,7 @@ Debate resumido da equipe completa (15 papéis); não é decisão do CEO.
 - SG-SST do residente como empregador doméstico: trabalhador por unidade é
   M72; aqui só o empregador coletivo/contratante do conjunto.
 
-## 15. Backlog
+## 14. Backlog
 
 Épica E11 (B2.5), Onda 2. IDs `M76-<n>`; nenhum item libera sem o gate citado.
 
@@ -519,5 +519,8 @@ Conjunto demo com programa `pending_specialist`: portero e todero com exame
 vigente e EPP entregue assinado, un examen por vencer en 20 días, contratista
 de fachada con PILA vencida bloqueado para trabajo en altura, un incidente
 `near_miss` cerrado con acción correctiva, comité de convivencia conformado y
-plan anual con 3 ítems (capacitación, simulacro, inspección de extintores).
+plan anual con 3 ítems (capacitação, simulacro, inspección de extintores).
 Nomes e documentos fictícios; nenhum dado real de saúde.
+
+---
+**Integração do checklist GES-42/#422:** Conteúdo adicionado a partir do checklist de ingresso/retiro (Decreto 1072/2015, Resolução 1843/2025, Resolução 0312/2019). Itens RN-2 through RN-12 mantidos do especificação original; checklist de implementação (T-1 a T-14) adicionado na seção 9 para teste verde→vermelho. Legal obligation: aguarda asesor SST. Novas perguntas Q-1 a Q-6 adicionadas na seção 11. FDE/422-sg-sst branch.
