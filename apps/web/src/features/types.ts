@@ -24,6 +24,7 @@ export type Role =
   | "copropietario";
 
 export type NavGroupId =
+  | "ajustes"
   | "general"
   | "administracion"
   | "consejo"
