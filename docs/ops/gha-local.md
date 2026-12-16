@@ -53,7 +53,7 @@ supersedes: []
 | GHA-F-05 | `port is already allocated` na 5432 | O Postgres do Homebrew escuta `127.0.0.1:5432`. Parar esse serviço é decisão de quem usa a máquina; não está automatizado. |
 | GHA-F-06 | Step que chama a API do GitHub falha | Esperado: não há `GITHUB_TOKEN` local, de propósito. Token falso quebra o clone de actions públicas no `act`. |
 | GHA-F-07 | Job `smoke` (`runner-smoke`) não roda | Esperado: exige runner self-hosted com label `gestiaph`; ver `docs/ops/runner-self-hosted.md`. |
-| GHA-F-08 | Job muito lento | Emulação amd64 em Mac arm64. Não é falha. |
+| GHA-F-08 | Job falha ao extrair tar com symlink (`Cannot create symlink ... Function not implemented`) | Imagem em amd64 emulada no Mac arm64. Usar `--container-architecture linux/arm64` (já é o padrão do `.actrc`). |
 | GHA-F-10 | `validate` sem `-w` passa de 15 min | `act` resolve actions remotas pela rede em cada workflow. Usar `-w <arquivo>`. |
 | GHA-F-09 | `bun run ci:local` cria `gestiaph-ci-local` e um MQTT próprio | Mesmo risco de duplicata: não rodar com o stack de pé. |
 
