@@ -25,7 +25,7 @@ Entra (escopo completo):
 - Calcular o vencimento a partir de `pqrs_type_rules` do tenant, com snapshot na criação (D-5; valores pendentes de asesor).
 - Notificação ao consejo quando o tipo exige (`requires_board_notification`; D-13).
 - Anexos, exportação e portabilidade, incluindo export self-service no encerramento do contrato (D-14; pré-condição de GA).
-- Emitir `pqrs.case.created.v1` e `pqrs.case.status_changed.v1` (planejado, ver seção 7).
+- Emitir `pqrs.case.created.v1` (planejado). `pqrs.case.status_changed.v1` e `pqrs.case.escalated.v1` já são gravados no repo (ver seção 7).
 
 Não entra (módulo dono ou decisão registrada):
 - Resposta de fundo por IA sem aprovação humana registrada (D-12; G-IA, ADR-019): ver seção 14.
@@ -161,11 +161,13 @@ Fonte: [plataforma de eventos](../../engineering/plataforma-comunicaciones-notif
 | --- | --- | --- | --- | --- |
 | `pqrs.case.created.v1` | M5 | M11 (roteamento), comunicações (confirmação ao residente) | `pqrs_id`, `coproperty_id`, `radicado_number`, `type_code`, `routed_to`, `requester_membership_id`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
 | `pqrs.case.status_changed.v1` | M5 | comunicações | `pqrs_id`, `coproperty_id`, `from_status`, `to_status`, `actor` | outbox |
+| `pqrs.case.escalated.v1` | M5 | M11 (OT vinculada, D-2) ou módulo alvo (M21, M25, M33) | `pqrs_id`, `coproperty_id`, `radicado_number`, `target_module`, `actor`, `occurred_at` | `event_store`, na mesma transação da mudança (`escalatePqrs`) |
 
 Regras:
 - Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
 - `coproperty_id` obrigatório no envelope.
-- Nenhum produtor existe hoje; a emissão é planejada (M5-3, M5-4). Não há evidência de outbox para PQRS em `apps/api/src`.
+- Produtores no repo: `changePqrsStatus` (`status_changed`, T-6) e `escalatePqrs` (`escalated`, T-11), em `apps/api/src/modules/operations/store.ts`. Ambos gravam em `event_store` na transação da mudança. `pqrs.case.created.v1` segue sem produtor (M5-3, M5-4); não há outbox de PQRS em `apps/api/src`.
+- Schemas de payload em `packages/contracts/src/events.ts` (`DOMAIN_EVENT_PAYLOADS`); tipo sem schema não entra no catálogo.
 - Consumo por M11: `source_pqrs_id` ligado à OT (ver D-2).
 
 ## 8. Requisitos não funcionais
@@ -216,6 +218,8 @@ Mapeamento a RN/US. Cada teste deve falhar com um defeito plausível de consumid
 - T-8 (RN-8): resposta gerada por IA não é enviada sem aprovação humana registrada (G-IA).
 - T-9 (D-9): `POST` repetido com mesma `Idempotency-Key` não cria segundo radicado; corpo diferente retorna 409.
 - T-10 (RN-10): `radicado_number` é único por copropiedad sob concorrência (dois `POST` simultâneos geram números distintos).
+- T-11 (D-1, D-2): escalar grava `pqrs.case.escalated.v1` no stream `pqrs:<id>` com exatamente as chaves `pqrs_id`, `coproperty_id`, `radicado_number`, `target_module`, `actor`, `occurred_at`; o radicado M5 se mantém; sem assunto nem texto de resposta. O schema rejeita campos extras e alvo fora de `M11`, `M21`, `M25`, `M33`. Testes: `pqrs-persistence.test.ts` (escalation) e `packages/contracts/src/events.test.ts`.
+- T-12 (RN-6, T-6): falha dentro de `appendEvents` (versão do stream diferente de `expectedVersion`, `StreamVersionConflictError`) reverte a mudança de status, a linha de `pqrs_event` e o evento; a chamada rejeita com o erro. Teste: `pqrs-persistence.test.ts`, bloco de falha de append. Cobre `changePqrsStatus`; `escalatePqrs` ainda não tem ponto de falha injetável (M5-10).
 
 ## 11. Debate e decisões
 
@@ -313,7 +317,8 @@ Objeções do Crítico (C-n):
 - M5-4: contrato completo em `packages/contracts/src/operations.ts` (plazo, vencimiento, historial, `coproperty_id`). Épica E1. Depende de D-11.
 - M5-5: testes de roteamento M5/M11/M25 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
 - M5-6: review humano antes de qualquer resposta com IA. Épica E6 ext. Depende de G-IA e D-12.
-- M5-7: outbox `pqrs.case.created.v1` e `pqrs.case.status_changed.v1` (ADR-020). Épica E1. Depende de G-COMMS-RETENCION para `max_age`.
+- M5-7: outbox `pqrs.case.created.v1` e `pqrs.case.status_changed.v1` (ADR-020). `pqrs.case.escalated.v1` já em `event_store` (T-11). Épica E1. Depende de G-COMMS-RETENCION para `max_age`.
+- M5-10: teste de rollback de `escalatePqrs` com falha dentro de `appendEvents` (T-12). Exige ponto de falha injetável no `escalatePqrs`, como `beforeEventAppend` em `changePqrsStatus`. Épica E1.
 - M5-8: visibilidade por dono no `GET /v1/pqrs` (T-5). Épica E1. Depende de D-4.
 - M5-9: `Idempotency-Key` em `POST /v1/pqrs` (T-9). Épica E1. Depende de D-9 (aceita).
 

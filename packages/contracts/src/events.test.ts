@@ -19,6 +19,32 @@ describe("#360 events in the catalog (M73 RN-6: an event without catalog does no
     ).toThrow();
   });
 
+  test("pqrs.case.escalated.v1 parses the minimal payload escalatePqrs emits (D-1, D-2)", () => {
+    const parsed = parseDomainEvent("pqrs.case.escalated.v1", {
+      pqrs_id: "pqrs-002", coproperty_id: uuid, radicado_number: 42, target_module: "M21", actor: "user-1",
+      occurred_at: "2026-12-16T15:00:00.000Z",
+    });
+    expect(parsed.known).toBe(true);
+  });
+
+  test("pqrs.case.escalated.v1 rejects extra fields, so the subject and the answer cannot leak into the event", () => {
+    expect(() =>
+      parseDomainEvent("pqrs.case.escalated.v1", {
+        pqrs_id: "pqrs-002", coproperty_id: uuid, radicado_number: 42, target_module: "M21", actor: "user-1",
+        occurred_at: "2026-12-16T15:00:00.000Z", subject: "Humedad",
+      }),
+    ).toThrow();
+  });
+
+  test("pqrs.case.escalated.v1 refuses a target outside the escalation list (M5 itself is not a target)", () => {
+    expect(() =>
+      parseDomainEvent("pqrs.case.escalated.v1", {
+        pqrs_id: "pqrs-002", coproperty_id: uuid, radicado_number: 42, target_module: "M5", actor: "user-1",
+        occurred_at: "2026-12-16T15:00:00.000Z",
+      }),
+    ).toThrow();
+  });
+
   test("governance.approval.voted.v1 parses the vote payload, including a null subject", () => {
     const parsed = parseDomainEvent("governance.approval.voted.v1", {
       approval_id: "appr-001", voter: "user-1", vote: "approve", new_status: "pending",

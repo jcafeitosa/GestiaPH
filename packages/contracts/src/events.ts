@@ -84,6 +84,19 @@ export const pqrsStatusChangedPayloadSchema = z
   })
   .strict();
 
+// Producer: operations/store.ts escalatePqrs, payload from operations/pqrs-policy.ts pqrsCaseEscalatedPayload.
+// Minimal payload (M5 spec section 7): no subject, no requester, no answer text. target_module mirrors ESCALATION_TARGETS.
+export const pqrsCaseEscalatedPayloadSchema = z
+  .object({
+    pqrs_id: z.string().min(1),
+    coproperty_id: uuid,
+    radicado_number: z.number().int().positive(),
+    target_module: z.enum(["M11", "M21", "M25", "M33"]),
+    actor: z.string().min(1),
+    occurred_at: z.string().datetime(),
+  })
+  .strict();
+
 // Producer: governance/store.ts (every vote). subject_type and subject_id are both null or both set (DB check).
 export const approvalVotedPayloadSchema = z
   .object({
@@ -110,6 +123,7 @@ export const DOMAIN_EVENT_PAYLOADS = {
   "reservation.booking.reminder_due.v1": reservationBookingPayloadSchema,
   "security.alert.raised.v1": securityAlertRaisedPayloadSchema,
   "pqrs.case.status_changed.v1": pqrsStatusChangedPayloadSchema,
+  "pqrs.case.escalated.v1": pqrsCaseEscalatedPayloadSchema,
   "governance.approval.voted.v1": approvalVotedPayloadSchema,
   "staff.assignment.changed.v1": staffAssignmentChangedPayloadSchema,
   "document.version.created.v1": documentEventPayloadSchema,
