@@ -1,4 +1,4 @@
-FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:__BUN_DIGEST__ AS build
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:2d7c62af3cd2c577355c523fd972c21e4af540199f7b7cea0c9b1afe9649bed4 AS build
 WORKDIR /repo
 
 # Workspace manifests first, so the dependency layer caches independently of sources.
