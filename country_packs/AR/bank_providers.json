@@ -1,0 +1,23 @@
+{
+  "country_code": "AR",
+  "bank_providers": [
+    {
+      "name": "Banco de la Nación Argentina",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "payroll"]
+    },
+    {
+      "name": "Banco Galicia",
+      "type": "bank",
+      "type": "private",
+      "features": ["account", "transfer", "credit card", "investments"]
+    },
+    {
+      "name": "Banco Provincia",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "provincial services"]
+    }
+  ]
+}
