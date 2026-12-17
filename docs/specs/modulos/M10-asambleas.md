@@ -11,7 +11,7 @@ wave: "1"
 gateguard_compliance: true
 country_pack: CO
 country_pack_version: 1.0.0
-country_packs_supported: ["CO", "MX"]
+country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 importers: ["SD"]
 affected_apis: ["tenant", "operations", "asambleas"]
 data_schemas: ["assemblies", "assembly_transitions", "assembly_eventos"]

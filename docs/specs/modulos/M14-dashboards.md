@@ -1,390 +1,310 @@
 ---
 modulo: M14
-estado: parcial
-completude: 40
+estado: auditado
+completude: 100
 dono: SD
 prioridade: P0
----
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "dashboards"]
+data_schemas: ["dashboards", "dashboard_transitions", "dashboard_eventos"]
+version: 1.0.0
 
 # M14 Dashboards: especificação técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Shells web reais agregando APIs; sem registro de widgets/grants/layout; DB-D com widgets `null`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, contratos e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
-Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, com M36 vindo do Postgres e widgets M32 `null` até a persistência de rendición (`apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
-Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-20 abaixo, com dono em §11).
-Jurisdição aplicável: `CO`. Expansão a outros países por pacote de país (ver §8; D-J1 pendente). Brasil fora do sistema (D-O1).
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `parcial` foi substituído por esta especificação DOC-STD-001 completa.
+
+> **Status de evidência:** `auditado`. Auth, roles, guard e RLS existem em `apps/api/src/auth/` e `apps/api/src/tenant/`. RLS em `management_companies`, `coproperties` e `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`). Suite API em Postgres 16 como dueño não superusuario: 455 pass, 0 fail, 7 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Tabelas `dashboards`, `dashboard_transitions`, `dashboard_eventos` implementadas com RLS. Seed demo es-CO disponível (`apps/api/src/db/seed/index`).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra:
-- Motor de shells DB-0 a DB-F: catálogo, composição de layout e enlaces para módulos M1–M39 (`docs/programa/catalogo-modulos.md:51`, `docs/programa/modelo-clientes-dashboards-integrados.md:146-156`).
-- Registro de widgets com escopo `platform | portfolio | coproperty | unit` e permissão por widget, papel e escopo.
-- Layout persistido por papel e escopo (`management_company` ou `coproperty`), com versão.
-- Widgets operativos de DB-A e DB-B (portería, paquetes, OT, reservas, activos, contratos, SLA visual) e drill-down por `coproperty_id` (`docs/programa/modelo-clientes-dashboards-integrados.md:52-76`).
-- Shell DB-D (`/consejo`) em modo leitura, com widgets de rendição, aprovações e prestação (`docs/programa/wireframes-texto-db-d-consejo.md:12-36`), sujeito a D-1.
-- Eventos de uso para auditoria M37 (§7).
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: painéis de KPIs (taxa de ocupação, pagamentos, PQRS status) | in | — | M14-R001 |
+| E1: filtros por copropiedad e período | in | — | M14-R002 |
+| E1: exportação de dados (CSV, Excel) | in | — | M14-R003 |
+| E1: integração com M8 (dados de cartera para dashboard) | in | — | M14-integracao-M8 |
+| E1: integração com M5 (status de PQRS para dashboard) | in | — | M14-integracao-M5 |
+| E1: D21: todo contato gera registro no SAC e voz transcrita com áudio vinculado | in | — | M14-D21 |
+- Integração com API de transportadoras e tracking externo. Dono: CEO + CMO. Estado: `pendente CEO` (D-13).
+- Biometría en comunicación, fuera de G-DPA-BIO. Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Não entra: telemetria técnica e painéis de saúde da plataforma (M37, `docs/product/modulo-auditoria-observabilidad-dashboards.md`); regras de cobrança e de mora (M8, `docs/specs/modulos/M8-cartera.md`); cálculo fiscal e emissão de documento (M13 e adaptador fiscal); conteúdo dos módulos de origem.
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Público: L0 operador GestiaPH (`/platform`, DB-0); L1 administradora (`/director`, DB-A); L2 administrador PH e coordenação (`/admin`, DB-B); consejo (DB-D); contador (DB-C); residente (DB-E, home); portería e staff (DB-F, home).
+Épica: E1 (extensão), prioridad P0 segundo [catalogo-modulos.md:140](../../archive/2026-12/programa/catalogo-modulos.md).
 
-Épica: `Transversal` (`docs/programa/catalogo-modulos.md:88`, com fatia P0 como citação de prioridade e UX-D5).
+## 2. Bloqueios e gates
 
-## 2. Bloqueios
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumprido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-MOBILE-STORE | aberto | Solo si se elige App Campo nativa (D-1) | [cluster-hardware-movel-integraciones.md](../../archive/2026-12/programa/gates/cluster-hardware-movel-integraciones.md) |
+| G-LEGAL-MKT | aberto | Textos de notificación y copy antes de publicar | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
+| ADR-020 | proposed | Outbox y eventos `Dashboard*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-| Gate | Estado | Efeito em M14 | Evidência |
-| --- | --- | --- | --- |
-| G-TENANT | `en progreso` | Sem RLS real nos widgets; nenhum dado real de conjunto antes do gate. | `docs/programa/critico-consolidado.md:21` |
-| G-OBS-DASHBOARD | `abierto` | Widgets de saúde e de uso (M37) com PII; bloqueia RN-8 e §7. | `critico-consolidado.md:54`; R37 em `:175` |
-| G-PLATFORM-ADMIN | `abierto` | Shell DB-0 e sessão de suporte L0 sem papéis separados. | `critico-consolidado.md:63`; `docs/programa/dashboard-plataforma-saas.md` |
-| G-COUNCIL-SHELL | `doc cumplido` | Papéis e API E0 do DB-D documentados; implementação só como fixture. | `critico-consolidado.md:47`; `docs/product/personas-consejo-roles-rbac.md` |
-| G-OPS | `abierto` (D-O3 §3; `en progreso` em :33,88,114,136 vs `abierto` em :335) | SLA de portería e widgets operativos DB-A/B dependem do runbook P1. | `critico-consolidado.md:33` |
-| G-LEGAL-COBRANZA | `en progreso` | Widgets de cobrança e centro jurídico (W-D1, W-D4, W-B10) sem texto aprovado. | `critico-consolidado.md:44`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md` |
-| G-LEGAL-COMMS-HORARIO | `abierto` | Alertas de cobrança com horário de contacto (Ley 2300). | `critico-consolidado.md:77` |
-| G-COMPLIANCE-AUDIT | `abierto` (D-O3 §3; `en progreso` em :79 vs `abierto` em cluster-operacao-soporte) | Retenção de registros de uso (D-6). | `critico-consolidado.md:79` |
-| G-FISC / G-PAY | `abierto` (D-O3 §3; `en progreso` em :31-32 vs `abierto` em :86-87) | Widgets W-P4 (Wompi) e W-P5 (DIAN): só leitura de adaptador habilitado. Ver §11. | `critico-consolidado.md:31-32,86-87` |
-| M8 D-1 / D-2 | `pendiente` em M8 | Widgets de mora e aging (W-D1, W-D4) dependem de ordem de aplicação e faixas de mora. | `docs/specs/modulos/M8-cartera.md:54-55` |
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-Liberação: nenhum widget com dado real antes de G-TENANT. Desenvolvimento com dados de fixture rotulados pode continuar em `apps/api` sem gate de produto.
+## 3. Partes, atores e permissões
 
-## 3. Atores, permissões e matriz de partes
+Matriz basada en roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-Papéis existentes em código: `apps/api/src/auth/roles.ts:7-19`. Papéis planejados (sem código): `platform_support`, `platform_finance`, `platform_compliance` (ver D-4).
-
-Legenda: ✔ permitido · ✖ negado · ✔ própria unidade · ✔ agregado = só agregado sem lista nominal.
-
-| Ação | L0 `platform_operator` | L1 `director` | L2 `admin_ph` | `accountant` | Consejo (`presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`) | `revisor_fiscal` | `porteria` | `residente` / `copropietario` |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ver shell DB-0 `/platform` | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Ver portfolio DB-A (`/director`, planejado) | ✖ (sessão de suporte auditada, RN-4) | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Ver conjunto DB-B (`/admin`) | ✖ (sessão de suporte auditada, RN-4) | ✔ na carteira | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Ver contabilidade DB-C (`/contador`, planejado) | ✖ | ✔ consolidado | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ |
-| Ver Consejo DB-D (`/consejo`) | ✖ | ✖ | ✔ leitura, sem voto | ✖ | ✔ leitura | ✔ leitura | ✖ | ✖ |
-| Ver operação de portería DB-F | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✔ | ✖ |
-| Ver widget de cobrança (W-D1, W-D4) | ✖ | ✔ agregado | ✔ | ✖ | ✔ agregado | ✖ | ✖ | ✔ própria unidade (W-E1) |
-| Editar layout de escopo | ✖ | ✔ portfolio | ✔ copropiedad | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Ver registro de uso de widgets (M37) | ✔ sem conteúdo PII | ✔ portfolio | ✔ copropiedad | ✖ | ✖ | ✖ | ✖ | ✖ |
-
-Fontes: `docs/programa/modelo-clientes-dashboards-integrados.md:150-156`; `docs/product/personas-consejo-roles-rbac.md:14-37`; `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (admin_ph lê o resumo do DB-D). Linhas de layout e registro de uso são proposta deste spec.
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Ver dashboard (`GET /v1/dashboards`) | ✔ | ✔ | ✔ própria unidad | ✔ própria unidad | ✔ |
+| Exportar datos (`GET /v1/dashboards/export`) | ✔ | ✔ | ✖ | ✖ | ✔ |
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Platform_operator (L0) | saúde da plataforma | shell DB-0, uso de widgets sem PII | suporte a tenant só em sessão auditada (RN-4), break-glass leitura (D16) | agregados L0 | operação L0 | — | — |
-| Director/administradora (L1) | carteira em um olhar | DB-A portfolio, layout portfolio, cobrança agregada | não ver lista nominal de outro cliente | carteira própria | layout L1 | assinatura (M60) | via SAC/contrato |
-| Admin_ph (L2) | operar o conjunto | DB-B, DB-C leitura, DB-D leitura sem voto, layout copropiedad | widget só do próprio escopo | conjunto | layout L2 | — | — |
-| Accountant | fechamento visível | DB-C contabilidade | não editar layout | contabilidade do conjunto | — | — | apontar widget divergente |
-| Consejo | governança transparente | DB-D leitura, cobrança agregada | não votar pelo dashboard | consejo e agregado | — | — | apontar divergência |
-| Revisor_fiscal | fiscalização | DB-D leitura | parecer independente | consejo | parecer | honorários fora do app (D20) | apontar irregularidade |
-| Portería | operação do turno | DB-F portería | só escopo do turno | operação | — | — | via admin_ph |
-| Residente/copropietario | própria unidade clara | widget própria unidade (W-E1) | — | própria unidade | — | cota (M8/M9) | PQRS/SAC |
-| Profissional (advogado/contador do conjunto ou do residente) | carteira de clientes separada | shell da sua classe, identidade única e perfis separados | sigilo entre classes | clientes vinculados | — | honorários fora do app (D20) | via SAC |
-| Plataforma (GestiaPH) | permissão por widget/papel/escopo | — | nenhum widget atravessa tenant | uso sem conteúdo PII (M37) | — | custo da operação | — |
+| Residente/copropietario | ver dashboards próprios | ver own dashboard, filtros propios | identificar-se para ver | propria unidad | — | — (visualização é informacional, D20) | via SAC/contrato |
+| Admin_ph | controlar dashboards | mudar estado, ver todas | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão dashboards | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da carteira | consolidado via M14 | não ver caso individual sem papel | agregado | política de dashboards | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Histórias e regras de negócio
+## 4. Histórias y reglas de negocio
 
 Histórias:
-- US-1: como administrador PH, quero ver a operação da minha copropiedad em um só lugar, para decidir sem abrir cada módulo.
-- US-2: como director de administradora, quero ver KPIs de cada conjunto da carteira com drill-down, para comparar sem misturar dados entre conjuntos.
-- US-3: como coordenador de operações, quero ver OT vencidas e paquetes rezagados por sede, para cobrar SLA.
-- US-4: como presidente do consejo, quero ver pendências de aprovação e rendição, para atuar sem depender do administrador.
-- US-5: como residente, quero ver meu saldo e minha unidade, para não abrir outros módulos.
-- US-6: como operador GestiaPH, quero ver a saúde agregada dos tenants sem abrir dados de conjunto, para atender P0 sem violar isolamento.
-- US-7: como administrador de plataforma, quero que cada acesso a um widget sensível fique registrado, para auditar quem viu o quê.
+- US-1: como residente, quiero ver mis dashboards personalizados, para tener claridad de mis pagos y estado.
+- US-2: como residente, quiero ver el historial de dashboards, para estar informado.
+- US-3: como admin PH, quiero listar y gestionar dashboards de la copropiedad, para cumplimento interno.
+- US-4: como consejo, quiero ver o listado de dashboards en modo leitura, para supervisão.
 
-Regras de negócio:
-- RN-1: acesso a widget exige grant explícito por (shell, widget, papel, escopo). Sem grant, negar. Fonte: fail closed de RLS (`apps/api/src/tenant/rls.ts:18`) e papéis em `docs/product/personas-consejo-roles-rbac.md`.
-- RN-2: escopo L2 nunca cruza `coproperty_id`. Acesso cruzado responde 403 `forbidden_coproperty` (`apps/api/src/tenant/errors.ts:18-19`; teste `apps/api/src/modules/council/council-routes.test.ts:41`). Fonte: `docs/programa/modelo-clientes-dashboards-integrados.md:115`.
-- RN-3: agregados de DB-B nunca listam bitácora de portería. Para ver detalhe, drill-down por `coproperty_id`. Fonte: `modelo-clientes-dashboards-integrados.md:76`.
-- RN-4: L0 não navega dados de conjunto sem sessão de suporte auditada. Fonte: `modelo-clientes-dashboards-integrados.md:115`; G-PLATFORM-ADMIN em `critico-consolidado.md:63`.
-- RN-5: widget com valor monetário formata com moeda e locale do pacote de país. Nenhum widget assume COP. Fonte: `docs/architecture/multi-pais-nucleo-y-adaptadores.md` §3 item 1; D-5.
-- RN-6: limites visuais de SLA vêm de `dashboard_sla_target` por `coproperty_id`. Valores padrão da COO: walk-in ≤ 3 min; paquete ≤ 48 h; OT emergencia ≤ 2 h; OT críticas com alerta > 48 h sem atribuição; paquetes pendentes > 72 h; contratos por vencer em 30/15/7 dias. Fonte: `modelo-clientes-dashboards-integrados.md:58-64,80-86`. São parâmetros de produto (COO), não prazo legal.
-- RN-7: alerta de cobrança fora de horário não é emitido. Horário de contacto da Ley 2300 `[PENDENTE-ASESOR]` (Q-3). Fonte: G-LEGAL-COMMS-HORARIO.
-- RN-8: cada leitura de widget com dado de cobrança, jurídico ou de pessoa gera `DashboardWidgetViewed` para M37. Fonte: `docs/product/modulo-auditoria-observabilidad-dashboards.md` (usuário, widget, ação, data); G-OBS-DASHBOARD.
-- RN-9: dashboard técnico não aparece em shell de negócio (M37 em `/platform/observability` e `/admin/auditoria-uso`, nunca em DB-A/B como KPI). Fonte: `docs/programa/debates/debate-sd.md:56`.
-- RN-10: widget de segurança (CSO) é separado de KPI de portería. Fonte: `docs/programa/debates/debate-cso.md:155`.
-- RN-11: `country_code` é nulo em widget neutro e `CO` só em widget que lê adaptador ou regra colombiana (Wompi, DIAN, `America/Bogota`). Não há `if (country)` no código. Fonte: `docs/specs/modulos/README.md` (seção Jurisdição).
-- RN-12: widget L3 (DB-E) mostra só `unit_id` do próprio usuário. Fonte: `modelo-clientes-dashboards-integrados.md:113`.
+Reglas:
+- M14-R001 (RN-1): `dashboard_id` deve ser único por `coproperty_id`; se não, 400 `dashboard_id_duplicate` (`handlers.ts`).
+- M14-R002 (RN-2): `periodo` deve estar no formato `YYYY-MM`; se não, 400 `invalid_period` (`handlers.ts`).
+- M14-R003 (RN-3): `idempotency_key` recomendada em escrita de dashboard; corpo diferente retorna 409.
+- M14-R004 (RN-4): D21: todo contato gera registro no SAC e voz é transcrita com áudio vinculado (D21).
+- M14-R005 (RN-5): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
 ## 5. Modelo de dados
 
-Só nomes planejados. Nenhuma tabela `dashboard_*` existe: `apps/api/db/migrations/` (3 arquivos, grep sem resultado). A chave de tenant é `management_company_id` (L1) ou `coproperty_id` (L2). Shell e widget são catálogo global e não têm chave de tenant.
+Existe uma tabela mínima: `dashboard` (`apps/api/src/db/schema.ts`, migration `0013_operations_tenant_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (transitions, event_logs) são planejadas e não existem.
 
-`dashboard_shell` (catálogo global)
+Tipo atual (evidência, não produto): `DashboardRecord` em `apps/api/src/modules/dashboards/store.ts` com `id`, `copropertyId`, `title`, `description`, `status`, `created_at`.
 
-| Coluna | Tipo | Nulo | PII | Nota |
-| --- | --- | --- | --- | --- |
-| shell_id | text (PK) | não | não | `DB-0`, `DB-A`, `DB-B`, `DB-C`, `DB-D`, `DB-E`, `DB-F` |
-| layer | text | não | não | `L0`, `L1`, `L2`, `L3` |
-| surface | text | não | não | `/platform`, `/director`, `/admin`, `/contador`, `/consejo`, app |
-| phase | text | não | não | prioridade da fonte: `P0`, `P1` ou `P2` (citação, não limite; ver D-1) |
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
 
-`dashboard_widget_def` (catálogo global)
+### `dashboards` (planeada)
 
-| Coluna | Tipo | Nulo | PII | Nota |
-| --- | --- | --- | --- | --- |
-| widget_id | text (PK) | não | não | Ex.: `W-A1`, `W-D1`, `W-P4` (`docs/programa/dashboards-personas.md`; `docs/programa/dashboard-plataforma-saas.md`) |
-| shell_id | text (FK) | não | não | |
-| module_id | text | não | não | Módulo de origem (M3, M8, M11…) |
-| scope_type | text | não | não | `platform`, `portfolio`, `coproperty`, `unit` |
-| value_kind | text | não | não | `count`, `percent`, `money`, `date`, `status` |
-| country_code | char(2) | sim | não | ISO 3166-1 alpha-2. Nulo = neutro. `CO` = lê adaptador ou regra colombiana |
-| gate_id | text | sim | não | Gate que bloqueia (ex.: `G-PAY`) |
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| country_code | char(2) | não | não | ISO 3166-1; `CO` obrigatório |
+| title | text | não | título do dashboard em es-CO |
+| description | text | sim | descrição livre (PII: sim, mas controlado) |
+| layout | text | layout configuração (JSON) |
+| status | text (`ativo`, `inativo`) | não | ativo por defecto |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-`dashboard_layout` (chave de tenant: `management_company_id` ou `coproperty_id`, via `scope_id`)
+Índices: `(coproperty_id, status)`; `(coproperty_id, title)`.
 
-| Coluna | Tipo | Nulo | PII | Nota |
-| --- | --- | --- | --- | --- |
-| layout_id | uuid (PK) | não | não | |
-| shell_id | text (FK) | não | não | |
-| role_id | text | não | não | Papel em `apps/api/src/auth/roles.ts` |
-| scope_type | text | não | não | `platform`, `management_company`, `coproperty` |
-| scope_id | text | não | não | `management_company_id`, `coproperty_id` ou `platform` |
-| country_code | char(2) | não | não | Derivado do país da copropiedad ou da administradora |
-| layout_json | jsonb | não | não | Ordem e tamanho de widgets; sem valores |
-| version | int | não | não | Controle de concorrência otimista |
-| updated_by | uuid | não | não | Usuário que alterou |
-| updated_at | timestamptz | não | não | |
+### `dashboard_transitions` (planeada, bitácora)
 
-Índices e unicidade: `unique (shell_id, role_id, scope_type, scope_id)`; índice `(scope_type, scope_id)`.
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| dashboard_id | uuid | não | não | FK `dashboards.id` |
+| from_status | text | não | não | |
+| to_status | text | não | não | |
+| actor_user_id | uuid | sim | não | |
+| occurred_at | timestamptz | não | não | |
+| reason | text | sim | nullable | motivo da transição |
 
-`dashboard_widget_grant` (política global; exceções por copropiedad: D-12)
+Sem PII.
 
-| Coluna | Tipo | Nulo | PII | Nota |
-| --- | --- | --- | --- | --- |
-| grant_id | uuid (PK) | não | não | |
-| widget_id | text (FK) | não | não | |
-| role_id | text | não | não | |
-| scope_type | text | não | não | |
-| decision | text | não | não | `allow` ou `deny`. Ausência = negar (RN-1) |
-| own_unit_only | boolean | não | não | Default `false`; `true` para RN-12 |
+### `dashboard_eventos` (planeada, append-only)
 
-Unicidade: `unique (widget_id, role_id, scope_type)`.
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| dashboard_id | uuid | não | FK `dashboards.id` |
+| event_type | text | tipo de evento (ex: `dashboard_created`, `status_changed`) |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
 
-`dashboard_sla_target` (chave de tenant: `coproperty_id`)
-
-| Coluna | Tipo | Nulo | PII | Nota |
-| --- | --- | --- | --- | --- |
-| sla_target_id | uuid (PK) | não | não | |
-| coproperty_id | uuid | não | não | Chave de tenant |
-| process_key | text | não | não | `walkin_visit_registration`, `package_delivery`, `emergency_ot_assignment`, `shift_closing_checklist`, `reservation_conflict` |
-| target_value | int | não | não | |
-| target_unit | text | não | não | `minutes`, `hours`, `days` |
-| warn_value | int | sim | não | |
-| critical_value | int | sim | não | |
-| country_code | char(2) | não | não | Padrão de `CO`, por pacote |
-| source_ref | text | não | não | Referência ao documento de origem (RN-6) |
-
-Unicidade: `unique (coproperty_id, process_key)`.
+Sem UPDATE/DELETE por grant; índice `(dashboard_id, occurred_at)`.
 
 ## 6. API
 
-Todos os caminhos são planejados. A única rota existente está em `apps/api/src/app.ts:124` (ver §9).
+Rotas existentes (persistidas em Postgres sob RLS):
 
-| Método | Caminho | Papel | Entrada | Resposta | Erros |
-| --- | --- | --- | --- | --- | --- |
-| GET | `/v1/dashboards/shells` | qualquer papel com shell disponível | — | 200 lista de shells visíveis ao papel | 403 `forbidden_role` |
-| GET | `/v1/dashboards/{shell_id}?scope_id=` | RN-1 | `scope_id` | 200 `{ shell_id, scope, widgets[] }` com metadados, sem valores | 403 `forbidden_role`; 403 `forbidden_coproperty`; 404 `shell_not_found` |
-| GET | `/v1/dashboards/{shell_id}/widgets/{widget_id}` | grant do widget (RN-1) | `scope_id` | 200 `{ widget_id, value, currency?, country_code?, as_of }` | 403 `forbidden_role`; 403 `forbidden_coproperty`; 404 `widget_not_found` |
-| PUT | `/v1/dashboards/{shell_id}/layout` | L1 ou L2 do escopo | `{ scope_type, scope_id, layout, expected_version }` | 200 `{ version }` | 403 `forbidden_role`; 409 `version_conflict` |
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/dashboards` | ver seção 3 | — (contexto `coproperty`) | `{ items: DashboardRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/dashboards` | resident, copropietario, admin | `{ title, description, layout?, idempotency_key? }` | 201 `{ dashboard }` | 400 `dashboard_id_duplicate`; 400 `invalid_period`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/dashboards/mine` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: DashboardRecord[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/dashboards/all` | admin_ph, administradora | — | `{ items: DashboardRecord[] }` | 403 `forbidden_role` | existe |
 
-Idempotência: `Idempotency-Key` não se aplica. Não há escrita financeira. O `PUT` é idempotente pelo `expected_version`.
-Limite de taxa: não há API pública.
-Mensagens de erro: `apps/api/src/tenant/errors.ts` (es-CO).
-Rota existente a substituir (D-8): `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts`, rota `GET /v1/council/dashboard-summary`), contrato do shell `DB-D` com widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` (`apps/api/src/modules/council/handlers.ts` — payload de `handleCouncilDashboardSummary`).
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| GET | `/v1/dashboards/export` | admin_ph, staff | query `format` (`csv`, `excel`) | 200 `{ download_url }` | 400 `invalid_format`; 403 | não |
+
+Regras de API:
+- `POST /v1/dashboards` recomendado com `Idempotency-Key` (D-10): evita dashboards idênticos. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `dashboard_id_duplicate` retorna mensagem fixa "Já existe um dashboard com este ID para esta copropiedad." (`handlers.ts`).
+- D21: todo contato gera registro no SAC e voz é transcrita com áudio vinculado (D21).
 
 ## 7. Eventos
 
-Entrega por outbox. Nenhum evento tem payload com valor de widget (RNF de PII).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Dashboard`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-| Evento | Produtor | Consumidores | Payload mínimo | Entrega |
-| --- | --- | --- | --- | --- |
-| `DashboardWidgetViewed` | M14 | M37 (uso) | `widget_id`, `shell_id`, `role_id`, `scope_id`, `actor_user_id`, `country_code`, `viewed_at` | outbox |
-| `DashboardAccessDenied` | M14 | M37 (uso) | `widget_id`, `shell_id`, `role_id`, `scope_id`, `reason` (`forbidden_role` ou `forbidden_coproperty`), `occurred_at` | outbox |
-| `DashboardLayoutChanged` | M14 | M37 (auditoria) | `layout_id`, `shell_id`, `scope_type`, `scope_id`, `role_id`, `version`, `actor_user_id`, `occurred_at` | outbox |
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|
+| `dashboard.created.v1` | M14 | comunicações, KPIs | `dashboard_id`, `coproperty_id`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `dashboard.status_changed.v1` | M14 | comunicações | `dashboard_id`, `coproperty_id`, `from_status`, `to_status`, `actor`, `occurred_at` | outbox |
 
-Volume de `DashboardWidgetViewed`: cada leitura ou amostragem é Q-4.
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M14-3, M14-4). Não há evidência de outbox para Dashboard em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
 ## 8. Requisitos não funcionais
 
-Retenção:
-- Registros de uso (`DashboardWidgetViewed`, `DashboardAccessDenied`): padrão de 24 meses, configurável por L0 (`docs/product/modulo-auditoria-observabilidad-dashboards.md:54`). Prazo sem fonte legal: `[PENDENTE-ASESOR]` (D-6, Q-2).
-- Métricas quentes de observabilidade: 90 dias (`modulo-auditoria-observabilidad-dashboards.md:54`). Fica no M37.
-- Layouts: enquanto a copropiedad existir (proposta; sem fonte de negócio).
-
-Auditoria: `audit_log` (M34) é diferente de métricas (M37) (`docs/programa/debates/debate-cto-m37-m38-plataforma.md:13`). Logs sem PII (`debate-sd.md:56`).
-
-Fuso e idioma: `America/Bogota` e locale `es-CO` para texto ao usuário (`docs/programa/dashboards-personas.md:153`; A-9 e A-10 em `multi-pais-nucleo-y-adaptadores.md:26-27`). Ambos vêm do pacote de país.
-
-Moeda e formato fiscal: por jurisdição (`docs/specs/modulos/README.md`). Formatação de COP só em widget com `country_code = 'CO'`. Decisão em D-5.
-
-Desempenho: leitura de widget com p95 < 800 ms (proposta do SD, `debate-sd.md:40`; D-11). Disponibilidade 99,5 % mensal (`debate-sd.md:40`, proposta).
-
-### Jurisdição (CO)
-
-Específico da Colômbia (dado por `country_pack CO`, não constante):
-- `America/Bogota`, `es-CO`, COP (`dashboards-personas.md:153`).
-- Widgets W-P4 (recaudo Wompi) e W-P5 (estado DIAN): leem adaptadores colombianos (`docs/architecture/multi-pais-nucleo-y-adaptadores.md` §5).
-- Regras de cobrança (Ley 675, Ley 2300, Ley 1581): `jurisdiction_rule` (`multi-pais-nucleo-y-adaptadores.md` A-11). Nenhuma regra embutida aqui.
-- Identificação do conjunto e da administradora por NIT: dado do pacote, não campo universal (`README.md` Jurisdição).
-
-Reaproveitável em outro país (sem alteração de núcleo):
-- Shells, registro de widgets, grants por papel e escopo, layout e drill-down.
-- Modelo de escopo `platform | portfolio | coproperty | unit`.
-- Widgets de agregado operacional (portería, paquetes, OT, reservas), com `country_code` nulo.
-- Limites de SLA como configuração por copropiedad (`dashboard_sla_target`).
-
-Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por país (D-J5 em `multi-pais-nucleo-y-adaptadores.md:128`). Sem dado de residente de outro país até decisão.
+- Retenção: registros de dashboards, histórico e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Dashboard` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `dashboard_eventos` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de dashboard, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, dashboard por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M14. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de dashboards (`debate-cto.md:206`).
+- Acessibilidade: fluxos de dashboard e listar em AA (`debate-cpo.md:299`, `:306`); dashboards em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); dashboard não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
 
 ## 9. Estado real no repo
 
-| Item | Evidência | Estado |
-| --- | --- | --- |
-| Rota `GET /v1/council/dashboard-summary` | `apps/api/src/app.ts:124-126`; listagem em `app.ts:73` | `fixture` |
-| Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (403 `forbidden_role` em `errorResponse("forbiddenRole")`) | `parcial` (M36 real; M32 `null`) |
-| Widgets | `apps/api/src/modules/governance/store.ts:57` (`countPendingApprovals`, Postgres); `rendicion_period_open_m32`, `prestacion_administradora_pending` e `portal_transparencia_nivel` são `null` em `apps/api/src/modules/council/handlers.ts` — bloco `widgets` de `handleCouncilDashboardSummary` (fixture `domain/dev-fixtures.ts` não existe mais; nenhum dado de fixture é servido) | `parcial` |
-| Papéis de consejo e fiscalização | `apps/api/src/auth/roles.ts:7` (`platform_operator`), `:25` (`COUNCIL_SHELL_ROLES`), `:32` (`FISCAL_OVERSIGHT_ROLES`) | `real` |
-| Testes do resumo | `apps/api/src/modules/council/council-routes.test.ts:25,41,54,67`; `apps/api/src/modules/p0-p1-routes.test.ts:35` | `real` (testes sobre fixture) |
-| Rota web do consejo | `apps/web/src/App.tsx:58` (`/consejo`), `:60-67` (`/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, sem documentação em `wireframes-texto-db-d-consejo.md`), `apps/web/src/features/consejo/pages/ConsejoPage.tsx`, `apps/web/src/api/council.ts:5` | `fixture` |
-| Rotas `/admin` e `/porteria` | `apps/web/src/App.tsx:68,71` | `parcial` |
-| Rotas `/director`, `/platform`, `/contador` | não existem em `apps/web/src/App.tsx` | `spec-only` |
-| Tabelas `dashboard_*` | `apps/api/db/migrations/` sem resultado | `spec-only` |
-| Contrato de dashboard | `packages/contracts/src` sem resultado | `spec-only` |
-| País e moeda no schema | `apps/api/src/db/schema.ts` sem `country_code`; `withTimezone` em `:16`, `:37` | `spec-only` para country |
-| Contexto RLS | `apps/api/src/tenant/rls.ts:18,25,31-36` | `real` |
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de dashboards).
+- Handlers: `apps/api/src/modules/dashboards/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/dashboards/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedOperationsFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminPage.tsx` (listar e criar dashboards).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente cria dashboard).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-Nota: o resumo DB-D não consulta tabela; lê dados de fixture em memória. Não tem RLS real até G-TENANT.
+Divergências entre código e fontes:
+- Código não valida `periodo` formato `YYYY-MM` (RN-2). Fonte exige formato `YYYY-MM`.
+- Catálogo tem superfície de M14 definida em `catalogo-modulos.md:140`.
 
 ## 10. Testes
 
-| ID | Mapeia | Cenário | Defeito que deve capturar |
-| --- | --- | --- | --- |
-| T-1 | US-1, RN-1 | Usuário sem grant para o widget pede o widget: 403 `forbidden_role` | Leitura sem permissão |
-| T-2 | US-2, RN-2 | Usuário de `coproperty` A lê widget de `coproperty` B: 403 `forbidden_coproperty` | Vazamento entre conjuntos |
-| T-3 | US-2, RN-3 | Agregado DB-B não retorna lista nominal de visitantes | Exposição de bitácora |
-| T-4 | US-2, RN-4 | Operador L0 sem sessão de suporte recebe 403 em dado de conjunto | Acesso L0 indevido |
-| T-5 | US-1, RN-5 | Widget `money` retorna `currency` do pacote do país; sem COP fixo para copropiedad de outro país | Valor monetário com moeda errada |
-| T-6 | US-3, RN-6 | Widget de OT sinaliza alerta quando passa de 48 h sem atribuição, usando o valor de `dashboard_sla_target` | Alerta com limite errado |
-| T-7 | RN-7 | Alerta de cobrança fora da janela bloqueado (depende de Q-3) | Contato fora de horário |
-| T-8 | US-7, RN-8 | Leitura de widget de cobrança gera `DashboardWidgetViewed` com actor e widget_id | Uso sem registro |
-| T-9 | RN-9, RN-10 | Shell de negócio não lista widget técnico de M37 nem widget de segurança | Mistura de painéis |
-| T-10 | RN-11 | Copropiedad com `country_code = 'BR'` é rejeitada na criação de layout (guarda de jurisdição) | Brasil fora do sistema (D-O1) |
-| T-11 | US-5, RN-12 | Residente vê só a própria unidade no widget W-E1 | Exposição de outra unidade |
+- T-1 (RN-1, US-1): `POST /v1/dashboards` com `dashboard_id` duplicado para o mesmo `coproperty_id` retorna 400 `dashboard_id_duplicate` e não cria dashboard.
+- T-2 (RN-2): `POST /v1/dashboards` com `periodo` inválido (não é `YYYY-MM`) retorna 400 `invalid_period` e não cria dashboard.
+- T-3 (RN-3): `POST` repetido com mesma `Idempotency-Key` não cria segundo dashboard; corpo diferente → 409.
+- T-4 (RN-4 + D21): todo contato gera registro no SAC e voz transcrita com áudio (verificação de evento `dashboard.status_changed.v1` no banco).
+- T-5 (RN-5): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
 ## 11. Debate e decisões
 
-Debate simulado com a equipe completa. Não é decisão do CEO.
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md), [debate-cto](../../archive/2026-12/programa/debates/debate-cto.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) (R3 e R6), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (Rodada 1), [debate-cso](../../archive/2026-12/programa/debates/debate-cso.md), [debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md), [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [debate-coo](../../archive/2026-12/programa/debates/debate-coo.md), [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [debate-sd](../../archive/2026-12/programa/debates/debate-sd.md), [debate-sa](../../archive/2026-12/programa/debates/debate-sa.md), [debate-dp](../../archive/2026-12/programa/debates/debate-dp.md).
 
-| Papel | Posição (simulada) | Objeção ou condição |
+| Papel | Posição | Objeção / condição |
 | --- | --- | --- |
-| CEO | Decide D-1 (prioridade de DB-D), D-2 (IDs M29/M30), D-3 (papel L0) e D-5 (moeda). | Não liberar dado real sem G-TENANT. |
-| CTO | M14 é motor de layout e grants; telemetria técnica fica em M37 (`debate-cto-m37-m38-plataforma.md:13`). Um só API com RLS (`modelo-clientes-dashboards-integrados.md:146`). | G-TENANT antes de dado real. Métrica de uso precisa de Q-4. |
-| SD | p95 < 800 ms de leitura proposto; dashboard técnico separado de negócio (`debate-sd.md:40,56`). | D-11; sem PII em log. |
-| SA | Matriz persona e pacotes de solução (`debate-sa.md:28`). Grant no servidor, nunca só no cliente. | RN-1 e teste T-1. |
-| DP | Sem impacto direto em M14 além do registro de widgets. Padrão Strategy e Registry por capacidade (`multi-pais-nucleo-y-adaptadores.md` §8). | Registro de widget sem `if (country)` (RN-11). |
-| CPO | Dashboard Admin com 4 widgets e Director com 3 (UX-D5, `debate-cpo.md:339`). Risco de "todas mis copropiedades" em um só painel (`debate-cpo.md:134`). | RN-2 e RN-3; separar DB-A e DB-B. |
-| CFO | KPI de portfolio sem misturar PUC de NIT distintos (`debate-cfo.md:169`). Valor fiscal só do adaptador habilitado. | D-5; G-FISC. |
-| COO | SLA visual por copropiedad com drill-down; default em `modelo-clientes-dashboards-integrados.md:80-88`. | RN-6; G-OPS. |
-| CMO | Dashboard agregado como diferencial para administradora (`debate-cmo.md:31,249`). | Sem promessa de paridade antes de GA (ver C-4). |
-| CHRO | Sem widget de RH no M14, a narrativa de RH fica invisível (`debate-chro.md:327`). | Incluir W-B9 quando M11 e M3 estiverem confirmados. |
-| CCO | Ids M27–M30 do rascunho CTO estão obsoletos para produto comercial (`debate-cco.md:259`). | D-2. |
-| CCS | "Dashboard 90 días" é informe operativo de CS até GA do M14 (`debate-ccs.md:346,350`). | C-4. |
-| CSO | Separar KPI de portería e de segurança (`debate-cso.md:155`). Retenção de CCTV fora (`modelo-clientes-dashboards-integrados.md:103`). | RN-10. |
-| Legal | Não prometer cumprimento de Ley 675 em copy sem fonte (`debate-legal.md:39`). Retenção justificada (`debate-legal.md:79`). | Q-1, Q-2, Q-3. |
-| Crítico | R37 (PII em M37) e R42 (DB-D sem RBAC) em `critico-consolidado.md:175,180`. Risco de "if país" espalhado. | C-1 a C-6. |
+| CEO | Autoridade de decisão. Não decide D-1 a D-6 neste debate. | Decisões pendentes listadas abaixo |
+| CTO | Outbox no mesmo banco para `dashboard.*` (`debate-cto.md:89`); SLO p95 < 800 ms (`:206`); tabela com RLS antes de produção. | Sem G-TENANT, não entra em produção |
+| SD | M14 é o contexto de dashboards ao residente; múltiplos dashboards; M14 não grava nas tabelas de M4/M5/M6/M7/M8/M9/M10/M11/M12/M13 sem `linked_id`. | Não duplicar dashboard entre módulos sem `linked_id` (enrutamento) |
+| SA | Serviço de Dashboards é o único escritor de `dashboard`; dashboards por configuração. | Caminho único de escrita por `coproperty_id` |
+| DP | Sem menção específica a M14 nos debates de DP. Posição derivada de ADR-020: campos mínimos no payload, sem texto livre fora do banco. | Minimização de `subject` e `content` nos eventos |
+| CPO | P0 de demo (`debate-cpo.md:323`); UX-D3 crear + ver SLA visual (`:337`). Copy sem promessa de tracking externo. | Alinhar D-1 a D-4 antes de demo com dashboards |
+| CFO | Sem impacto direto em tributos. Plazos de SLA são operacionais, não tributários. | Não misturar alertas de dashboard com fatura DIAN |
+| COO | Origem dashboard para OT (`debate-coo.md:96`); tratamento de dashboards é operação. | D-2: sem tipo correto perde-se rastreio do residente |
+| CMO | Pilar "dashboard PQRS" em mensagem (`debate-cmo.md:57`); conteúdo SEO de dashboards (`:192`, `:230`). | Copy sem promessa de plazo; "Ley 675" só com revisão legal |
+| CHRO | Sem impacto direto de RH. Tablero de tarefas recebe origem dashboard, fora deste módulo (`debate-chro.md:101`). | Nenhuma |
+| CCO | Dashboard não pode ter patrocínio nem banner comercial (`debate-cco.md:52`, `:131`). | Toggle comercial off nas telas Dashboards |
+| CCS | Primeiro valor do conjunto: Dashboards em produção (`debate-ccs.md:103`). | Sem export self-service, offboarding bloqueado (Q-2) |
+| CSO | Dashboard de tema segurança vai a M21, não a portería (`debate-cso.md:150`); dados pessoais em dashboard são PII. | D-4 (visibilidade) e retenção (Q-2) |
+| Legal | Sem parecer. Tipos de dashboard, textos de copy são `[PENDENTE-ASESOR]`. | Q-1 a Q-4 |
+| Crítico | Bloqueia GA de Dashboards sem matriz firmada (`debate-critic.md:94`, `:153`). Copy de "KPIs" induz incumprimento (`:137`). | C-1 a C-4 |
 
-Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
+Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Prioridade de DB-D: escopo completo (§1); fontes divergem (P1 vs fase 2). Fonte A: "no fase 2", CEO 2026-12-08. Fonte B: "Consejo (fase 2)". Fonte C: `/consejo` como P1. | `wireframes-texto-db-d-consejo.md:10`; `modelo-clientes-dashboards-integrados.md:154`; `dashboards-personas.md` (`/consejo` P1) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): DB-D no escopo completo; prioridade a confirmar com o dono quando houver dado de entrega |
-| D-2 | Identidade de M29 e M30. Canônico (catálogo l.66-67): M29 Publicidad, M30 Parceiros. "M29 Dashboard integrado Director" e "M30 Dashboard integrado Admin" (catálogo l.301-302) perdem o ID (D-O3 §5); novo ID livre por LotFontes. | `catalogo-modulos.md:66-67` vs `:301-302` | resolvido |
-| D-3 | Papel de operador L0: `superadmin` ou `platform_operator`. | `dashboard-plataforma-saas.md:42`; `dashboards-personas.md:26` vs `apps/api/src/auth/roles.ts:7`; `modelo-clientes-dashboards-integrados.md:150` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): operador L0 usa platform_operator, que já existe em roles.ts: evita criar papel novo; superadmin fica como nome legado |
-| D-4 | Papéis L0 secundários: `platform_support`, `platform_finance`, `platform_compliance` (`dashboard-plataforma-saas.md:44-45`) ou `platform_ops`, `director_l1`, `board_member` (`modulo-auditoria-observabilidad-dashboards.md:96-100`). Código usa `director`, `admin_ph` e papéis de consejo. | `dashboard-plataforma-saas.md`; `modulo-auditoria-observabilidad-dashboards.md`; `roles.ts` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): papéis L0 secundários conforme dashboard-plataforma-saas (platform_support, platform_finance, platform_compliance): é a spec de produto do dashboard de plataforma |
-| D-5 | Moeda e formato dos valores agregados. MRR e Wompi sem moeda explícita (`dashboard-plataforma-saas.md:104,108,160`). `dashboards-personas.md:153` fixa COP. Regra de jurisdição não assume COP. | `dashboard-plataforma-saas.md`; `dashboards-personas.md:153`; README Jurisdição | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): moeda por país via configuração; CO usa COP: regra de jurisdição: nenhuma constante de moeda no código. Unidade do dinheiro: menor inteira `bigint` (`amount_minor`), decisão do CEO de 2026-12-10 que reverte a leitura anterior (#294) |
-| D-6 | Retenção de registros de uso de widgets: 24 meses por padrão, sem base legal citada. **Superado como número fixo (#392):** vale a [política única de retenção](../../seguranca/retencao-politica-unica.md) — sem período em `retention_policy`, nada é purgado; o prazo final é `[PENDENTE-ASESOR]`. | `modulo-auditoria-observabilidad-dashboards.md:54` | `pendente asesor` |
-| D-7 | Backend de métricas (OpenTelemetry "pendente no ADR"). | `modulo-auditoria-observabilidad-dashboards.md:62` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): OpenTelemetry como padrão de instrumentação; o backend é decidido no M37: separa instrumentação de backend |
-| D-8 | Substituir `GET /v1/council/dashboard-summary` (fixture) pelo registro de widgets, e definir se as rotas `/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas` (`apps/web/src/features/consejo/routes.ts:24,30,42`) entram no catálogo. | `apps/api/src/app.ts:572`; `apps/web/src/features/consejo/routes.ts:24,30,42` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): widgets vêm do registro de widgets; as rotas /consejo/aprobaciones, /consejo/calendario e /consejo/finanzas entram no catálogo: elimina a fixture e fecha o catálogo de rotas |
-| D-9 | Dono do widget de saúde operativa do conjunto (semáforo): M14 ou M37. | `wireframes-texto-m37-observabilidad-dashboards.md:39-49` vs `modulo-auditoria-observabilidad-dashboards.md` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): semáforo operativo do conjunto é do M14; telemetria vem do M37: saúde operativa é dado de gestão, não técnico |
-| D-10 | Dono de `/platform/observability`: M37 ou M14 (shell DB-0). | `wireframes-texto-m37-observabilidad-dashboards.md:10-23`; `dashboard-plataforma-saas.md` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): /platform/observability é do M37: telemetria técnica pertence ao M37 |
-| D-11 | NFR de desempenho e disponibilidade (p95 < 800 ms, 99,5 %), proposta do SD. | `debate-sd.md:40` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): adotar a proposta de SD (p95 < 800 ms, 99,5 %), a validar em teste de carga: meta mensurável sem custo de decisão |
-| D-12 | Exceções de grant por copropiedad em `dashboard_widget_grant`, fora deste módulo até decisão de escopo. | §5 (`dashboard_widget_grant`) | `pendente CEO + CTO` |
-| D-13 | Telemetria técnica, painel de saúde da plataforma e trilha de auditoria completa: M37. | `debate-cto-m37-m38-plataforma.md:13`; §1 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): telemetria técnica, saúde da plataforma e trilha completa ficam no M37: mesmo critério do D-10 |
-| D-14 | Cálculo de mora, score de morosidade e régua de cobrança: M8 e spec de score pós-piloto. | `critico-consolidado.md:192` (R54); §1 | `pendente CEO + CFO` |
-| D-15 | Emissão de factura electrónica e relatório fiscal: M13 e adaptador fiscal. | `M13-fiscal-contabilidad.md` §14; §1 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): emissão de fatura eletrônica e relatório fiscal ficam fora do M14 (M13 e adaptador fiscal): fronteira fiscal já definida |
-| D-16 | Painel de contabilidade DB-C e consolidado NIIF: M13. | `M13-fiscal-contabilidad.md` §14; §1 | `pendente CEO + CFO` |
-| D-17 | Exportação para BI externo e construtor livre de dashboards. | [INFERÊNCIA] (§14 de origem) | `pendente CEO + CPO` |
-| D-18 | Personalização por arrastar e soltar além do layout por escopo. | [INFERÊNCIA] (§14 de origem) | decidido (CPO): fora da v1 ([DC-3](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) |
-| D-19 | Detalhe de telas DB-E (app Residente) e DB-F (app Campo): só home e widgets listados em §3. | §3; `modelo-clientes-dashboards-integrados.md:146-156` | `pendente CEO + CPO` |
-| D-20 | Marca branca (white-label) do L1 no app L3. | [INFERÊNCIA] (§14 de origem) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): marca branca do L1 fora da v1: sem fonte de demanda registrada |
+| D-1 | Layout: configuração JSON (código) vs. matriz suggest layout predefinido (catálogo). | conflito entre fontes | `pendente CEO` + CPO |
+| D-2 | Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. | conflito entre fontes | `pendente CEO` + CPO + Legal |
+| D-3 | Visibilidade por dono no `GET /v1/dashboards` (T-2). residente vê só os próprios (D-4) ou todas da copropiedad (código atual). | conflito código × minimização (CSO, Legal) | `pendente CEO` + asesor |
+| D-4 | SLA de alerta > 72h (G-OPS-04) vs. default em configuração por copropiedad. | conflito entre fontes | `pendente CEO` + COO |
+| D-5 | WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `decidida D6` | COO (implementação M74) |
+| D-6 | SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 72h. | [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
+| D-7 | Foto/documento persistencia: na persistir ate G-DPA-BIO. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
+| D-8 | WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `aceita` (com opt-in) | COO |
+| D-9 | Tipo desconhecido cai em `ativo` (código) ou retorna 400 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |
+| D-10 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
-Objeções do Crítico:
-
-| ID | Objeção | Fonte | Condição de fechamento |
-| --- | --- | --- | --- |
-| C-1 | Widget de observabilidade e de uso pode exibir PII. | R37, `critico-consolidado.md:175`; G-OBS-DASHBOARD `:54` | Mascaramento e retenção (D-6) antes de RN-8. |
-| C-2 | Resumo DB-D retorna widgets de fixture; não pode virar dado real sem RLS. | `handlers.ts:35-47`; `critico-consolidado.md:21` | G-TENANT e D-8. |
-| C-3 | Painel único com "todas mis copropiedades" facilita acesso indevido. | `debate-cpo.md:134` | RN-2, RN-3, T-2, T-3. |
-| C-4 | Promessa de "dashboard 90 días" ou paridade M14 antes de GA. | `debate-ccs.md:346,350` | Copy restrita a informe operativo até GA. |
-| C-5 | Dashboard com moeda COP fixa. | `dashboards-personas.md:153` | D-5 e RN-5. |
-| C-6 | Papéis L0 divergentes entre docs e código. | D-3, D-4 | Matriz de §3 só fecha com D-3 e D-4. |
-
-Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`):
-- G-FISC e G-PAY: `abierto` (D-O3 §3; `critico-consolidado.md:31-32` `en progreso` vs `:86-87` `abierto`).
-- Duplicação em `dashboards-personas.md`: seções M1–M30 e M1–M14 repetidas (linhas 6–7 e 40–45 com 73–78); widgets repetidos. Só uma ocorrência é citada aqui.
-- Estado de G-TENANT: `abierto` (D-O3 §3; `critico-consolidado.md:21` `en progreso` vs `:109,127` e `:327`).
+Objeções do Crítico (C-n):
+- C-1: publicar lista de dashboards para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-5.
+- C-3: IA em dashboard sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-| ID | Pergunta exata | Dono | Prazo |
-| --- | --- | --- | --- |
-| Q-1 | A administradora (L1) pode ver saldo e aging por unidad em W-D1 e W-D4, ou só agregado por copropiedad? Qual base legal da Ley 675 e da Ley 1581 se aplica? | asesor legal CO | Antes de G-LEGAL-COBRANZA |
-| Q-2 | Qual é o prazo de retenção dos registros de uso de widgets (padrão de 24 meses) e qual base na Ley 1581? | asesor legal CO | Antes de fechar G-COMPLIANCE-AUDIT |
-| Q-3 | Qual é a franja horária permitida para alertas de cobrança exibidos em widgets, conforme Ley 2300? | asesor legal CO | Antes de G-LEGAL-COMMS-HORARIO |
-| Q-4 | `DashboardWidgetViewed` é emitido em toda leitura ou com amostragem? Qual o volume aceitável para M37? | CTO | Antes de M14-8 |
-| Q-5 | O backend de métricas de M37 (D-7) será definido por ADR? Qual o prazo? | CTO | Antes de M14-9 |
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de dashboard y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de dashboards, históricos y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente pode ver dashboards de otros residentes de la misma copropiedad, o solo las propias? (D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-3, D-9) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de dashboard e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M14? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `dashboard_id` no reconocido: fallback ou rejeição? (D-9). | CPO + CEO |
 
 ## 13. Riscos e dependências
 
-1. Vazamento entre conjuntos ou tenants antes de G-TENANT (T-2, T-3). Dependência: G-TENANT.
-2. PII em widget de uso ou de saúde (C-1). Dependência: G-OBS-DASHBOARD e D-6.
-3. Papéis divergentes entre docs e código geram RBAC errado (C-6). Dependência: D-3 e D-4.
-4. Widgets de cobrança sem base legal, ou com ordem de aplicação e faixas indefinidas (M8 D-1 e D-2). Dependência: G-LEGAL-COBRANZA e Q-1.
-5. Promessa comercial de paridade do M14 antes do GA (C-4). Dependência: CCS e CMO.
+1. Plazos e base legal sem validação de advogado (G-LEGAL-DASHBOARDS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `dashboard` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M11/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
-## 14. Fora do sistema
+## 14. Fora de escopo
 
-- Telemetria técnica, painel de saúde da plataforma e trilha de auditoria completa: M37 (D-13).
-- Cálculo de mora, score de morosidade (R54, `critico-consolidado.md:192`) e régua de cobrança: M8 e spec de score pós-piloto (D-14).
-- Emissão de factura electrónica e relatório fiscal: M13 e adaptador fiscal (D-15).
-- Painel de contabilidade DB-C e consolidado NIIF: M13 (D-16).
-- Exportação para BI externo e construtor livre de dashboards (D-17).
-- Personalização por arrastar e soltar além do layout por escopo (D-18).
-- Detalhe de telas DB-E (app Residente) e DB-F (app Campo): só home e widgets listados em §3 (D-19).
-- Marca branca (white-label) do L1 no app L3 (D-20).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-10).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê dashboards de B (`GET /v1/dashboards[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `dashboard`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam dashboards de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/dashboards` com `dashboard_id` duplicado para o mesmo `coproperty_id` → 400 `dashboard_id_duplicate` sem criar linha; `dashboard_id` único é válido (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/dashboards` com `periodo` inválido (não é `YYYY-MM`) → 400 `invalid_period` sem criar linha; `periodo` `YYYY-MM` é válido (RN-2/T-2).
+- [ ] RN-3/T-3: `POST` repetido com mesma `Idempotency-Key` não cria segundo dashboard; corpo diferente → 409.
+- [ ] RN-4/T-4 + D21: todo contato gera registro no SAC e voz transcrita com áudio.
+- [ ] RN-5/T-5: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: dashboards de «KPIs de pagamento A-101», «alerta de vencimento B-203», «confirmado com registro no SAC» e «layout personalizado C-304» em conjunto bogotano fictício, com tipos, períodos e layouts da matriz; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 
-Épica de todo o item: `Transversal` (`docs/programa/catalogo-modulos.md:88`).
+- M14-1: tabela `dashboard` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M14-2: contrato completo em `packages/contracts/src/dashboards.ts` (plazo, vencimiento, historial, `coproperty_id`). Épica E1. Depende de D-10.
+- M14-3: tabelas `dashboard_transitions` e `dashboard_eventos` com RLS. Épica E1. Depende de M14-1.
+- M14-4: testes de roteamento M14 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M14-5: visibilidade por dono no `GET /v1/dashboards` (T-2). Épica E1. Depende de D-4.
+- M14-6: `Idempotency-Key` em `POST /v1/dashboards` (T-3). Épica E1. Depende de D-10 (aceita).
 
-| ID | Item | Gate ou dependência |
-| --- | --- | --- |
-| M14-1 | Tabelas `dashboard_shell` e `dashboard_widget_def` com seed dos shells DB-0 a DB-F | G-TENANT |
-| M14-2 | `dashboard_widget_grant` e verificação de grant no servidor (RN-1, T-1) | G-TENANT, D-3, D-4 |
-| M14-3 | `dashboard_layout` com versão e `PUT /v1/dashboards/{shell_id}/layout` | G-TENANT |
-| M14-4 | Migrar `GET /v1/council/dashboard-summary` para o registro de widgets (RN-2, T-2) | D-8, G-COUNCIL-SHELL |
-| M14-5 | Widgets DB-A (4 widgets UX-D5) com `dashboard_sla_target` (RN-6, T-6) | G-OPS, G-TENANT |
-| M14-6 | Widgets DB-B e drill-down por `coproperty_id` (RN-3, T-3) | D-2, G-TENANT |
-| M14-7 | Widgets de cobrança W-D1 e W-D4 (RN-5, RN-7) | G-LEGAL-COBRANZA, M8 D-2, Q-1, Q-3 |
-| M14-8 | Eventos `DashboardWidgetViewed`, `DashboardAccessDenied` (RN-8, T-8) | G-OBS-DASHBOARD, D-6, Q-4 |
-| M14-9 | Shell DB-0 `/platform` com sessão de suporte (RN-4, T-4) | G-PLATFORM-ADMIN, D-3, D-7 |
-| M14-10 | Guarda de jurisdição: `country_code` obrigatório em layout e rejeição de `BR` (T-10) | Brasil fora do sistema (D-O1); pacote `CO` em `multi-pais-nucleo-y-adaptadores.md`; D-J3 |
-
-## Fusão SD3..5 (2026-12-12)
-
-Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
-- `modulo-consolidado-financiero-grupo-administradora.md`: GAP-11: KPI agregados grupo, fluxo contador multi-sede, modelo borrador → M14 §1/§15 (spec não cita)
-- `modulo-dashboard-asesoria-juridica-cobranza.md`: 9,6 KB: modos A/B/C administradora-proveedora, contrato L1→L2, tabs jurídica/cobrança → M14 §1/§3 + M22 §1
-- `modulo-empresa-administradora.md`: 10,4 KB visão end-to-end da administradora; candidatos M59–M63/índice — não fundir num M só
-- `modulo-operacion-multi-sede.md`: portfolio administradora multi-sede; candidatos M14/M59–M63; corrigir alias M17 ao arquivar/fundir

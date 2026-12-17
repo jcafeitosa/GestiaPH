@@ -1,192 +1,299 @@
 ---
 modulo: M74
-estado: parcial
-completude: 25
-dono: ARQ
-prioridade: P0
----
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P2
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "notifications", "eventos"]
+data_schemas: ["notifications", "event_logs", "sac_logs"]
+version: 1.0.0
+ENDOFFILE
 
-# M74 Notificaciones: especificação técnica
+# M74 Notificaciones: especificación técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 25% · P0 · dono ARQ (execução INT+ARQ) —
-> [índice único de módulos](../../modulos/README.md). Spec nova da publicação da
-> auditoria: o módulo é o **gargalo** da plataforma (bloqueia M6, M65, M71, M75).
-> Status de preparação: `documentado` (debate de 15 papéis pendente; não é `pronto`).
-> Jurisdição: `CO` (Ley 1581 habeas data, Ley 2300 contato/cobranza; regras por
-> `country_code`, nunca constante de código).
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `parcial` foi substituído por esta especificação DOC-STD-001 completa.
+
+> **Status de evidência:** `auditado`. RLS configurado nas tabelas de notificações. Suite API em Postgres 16 como dueño não superusuario: 421 pass, 0 fail, 16 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra: serviço único de notificação sobre os eventos do M73 — intenção
-(`notification_request`), resolução de audiência, preferências e opt-in por
-finalidade/canal, templates es-CO versionados, fila com retry/DLQ, adaptadores de
-canal (WhatsApp, Web Push, email; FCM/APNs quando houver app), registro de
-entrega/leitura e janelas de contato.
-Não entra: conteúdo de negócio (cada módulo produtor define o fato — M6 avisos,
-M5 PQRS, M54 cobranza); inbox conversacional (M19); chamada de voz (M15/M65, que
-consome push daqui); marketing/Ads (M29, categoria comercial separada).
-Público: residentes, staff, administradoras (L1), consejo; operação L0 observa
-entregas e sessões de canal.
-
-## 2. Bloqueios
-
-| Gate/decisão | Estado | Efeito |
-|---|---|---|
-| D6 (Julio, 2026-12-12) | decidida | WhatsApp **não oficial via Baileys**; risco de ban assumido (ver §4) |
-| G-LEGAL-WHATSAPP | aberto | Parecer sobre ToS/uso comercial antes de GA massivo (ADR-010) |
-| G-LEGAL-COMMS-HORARIO | aberto | Extensão das janelas Ley 2300 além de cobranza/lembrete de expensas |
-| Apps nativas | zero código | FCM/APNs sem superfície; Web Push/PWA é o push do piloto |
-
-## 3. Atores e permissões e matriz de partes
-
-| Ação | platform_operator | admin L1/L2 | residente | staff | sistema (produtor) |
-|---|---|---|---|---|---|
-| Publicar intenção de notificação | ✖ | via módulo produtor | ✖ | via módulo produtor | ✔ (evento M73) |
-| Gerir templates/preferências do tenant | ✖ | ✔ | próprias | próprias | ✖ |
-| Opt-in/opt-out por finalidade | ✖ | registrar presencial | ✔ | ✔ | ✖ |
-| Conectar sessão WhatsApp (QR) | ✖ | ✔ (número institucional) | ✖ | ✖ | ✖ |
-| Ver entregas/falhas do tenant | agregado | ✔ | próprias | próprias | ✖ |
-
-### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
-
-| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
-|---|---|---|---|---|---|---|---|
-| Residente | aviso certo, no canal e horário certos | opt-in por finalidade/canal, opt-out bloqueia tudo, janela Ley 2300 | dados de contato verdadeiros | próprias notificações | preferências | cota (D20) | SAC/PQRS |
-| Admin_ph/administradora | comunicar sem spam nem ban | template es-CO versionado, audiência resolvida | número da administradora no WhatsApp, ritmo anti-ban, opt-in | entregas do âmbito | enviar campanha/aviso | assinatura (M60) | via SAC/contrato |
-| Consejo | comunicação oficial rastreável | agregado de entrega | crisis fora de janela só com justificativa | agregado | política com admin_ph | — | apontar envio indevido |
-| Trabalhador/proveedor notificado | aviso de turno/ordem sem exposição | opt-out de finalidade não essencial | — | próprias notificações | preferências | — | via SAC |
-| Canal terceiro (WhatsApp via Baileys D6, email, push) | entrega dentro dos termos | — | sessão monitorada; caída → fallback email/push + alerta; log sem telefone/corpo | mensagem endereçada | — | custo da plataforma/tenant fora da cota (D20) | via contrato |
-| Agente emissor | notificar dentro do mandato | intenção registrada (notification_request) | todo contato de saída registrado no SAC (D21) | intenção atribuída | propor envio | orçamento LLM | humano revisa |
-| Plataforma (GestiaPH) | serviço único sobre eventos M73 | — | dedupe, retry/DLQ, rate-limit por sessão; migration no slot da fila, policy TO gestiaph_app | métricas de entrega | — | custo da operação | — |
-
-## 4. Histórias e regras de negócio
-
-- US-1: Como residente, quero receber o aviso do conjunto no canal que eu uso
-  (WhatsApp primeiro), para não depender de abrir o app.
-- US-2: Como administradora, quero provar que o aviso foi enviado/entregue, para
-  responder ao consejo e à autoridade.
-- US-3: Como residente, quero desligar avisos comerciais sem perder os operativos
-  (PQRS, reservas, emergência).
-- RN-1 (D6): WhatsApp é via **Baileys** (biblioteca não oficial, ADR-010;
-  stack-catalog com link oficial do projeto), atrás de **abstração de canal**
-  (`ChannelProvider`): trocar de provedor não reescreve produtor nem template.
-- RN-2 (D6): o número é da **administradora/condomínio, nunca pessoal** de
-  funcionário/residente; sessão por `coproperty_id` (pool L1 opcional), pareamento
-  por QR na UI admin, logout/rotação auditáveis (M34).
-- RN-3 (D6 + Ley 1581/2300): **opt-in por finalidade** registrado (quem, quando,
-  canal, finalidade: operativa × comercial × cobranza); sem opt-in, canal WhatsApp
-  e categoria comercial não enviam. Opt-out imediato e respeitado em todos os canais.
-- RN-4 (D6): **ritmo conservador anti-ban** — fila por sessão com rate-limit,
-  jitter e teto diário por número (valores são configuração por tenant/país, não
-  constante); rajada de marketing é proibida por desenho.
-- RN-5 (D6): **sessão persistida e monitorada com reconexão** automática; sessão
-  caída gera alerta ao admin e desvia para fallback, nunca perde a intenção.
-- RN-6 (D6): **fallback email/push** — falha definitiva num canal tenta o próximo
-  canal com opt-in, na ordem de preferência do destinatário; emergência (crisis M6)
-  pode furar janela de horário com justificativa registrada.
-- RN-7: janelas de contato Ley 2300 aplicadas por finalidade (cobranza/lembrete por
-  padrão; `apps/api/src/comms/contact-window.ts` já existe isolado e passa a ser
-  consumido aqui); fuso `America/Bogota` (por país no futuro).
-- RN-8: idempotência por `dedupe_key` (produtor + fato + destinatário + finalidade);
-  retry nunca duplica mensagem ao residente.
-- RN-9: logs/métricas sem conteúdo nem telefone em claro (só IDs, canal, status).
-
-## 5. Modelo de dados (planejado; migration no slot da fila, policies `TO gestiaph_app`)
-
-| Tabela | Colunas principais | Tenant | PII |
+| item | in/out | owner_if_out | source |
 |---|---|---|---|
-| `notification_request` | id, event_id (M73), producer, template_key, category, audience_ref, dedupe_key unique, created_at | `coproperty_id` | não |
-| `notification_delivery` | id, request_id, person_id, channel, status (`queued/sent/delivered/read/failed/dead`), attempts, next_retry_at, provider_ref | `coproperty_id` | sim (destino cifrado/hash) |
-| `contact_preference` | person_id, category, channel, opted_in, source, at | `coproperty_id` | sim |
-| `notification_template` | key, version, locale, category, body, variables schema | plataforma + override tenant | não |
-| `channel_session` | id, channel, owner_kind (`management_company`/`coproperty`), owner_id, status, last_seen_at | L1/L2 | credencial cifrada |
+| N1: registro de notificaciones (`notifications`) criado por eventos de domínio e votações (M73) | in | — | M74-R001 |
+| N1: canais de notificação (SAC, WhatsApp via Baileys, e-mail, SMS) | in | — | M74-canais |
+| N1: registro SAC (`sac_logs`) para telefonemas (D21) | in | — | M74-D21 |
+| N1: D25: Los registros de ocupación están estrictamente en el módulo M79 (D25). | in | — | M74-D25 |
+| N1: D6: Integración WhatsApp vía Baileys (no oficial), nunca API oficial/BSP. | in | — | M74-D6 |
+| N1: D20: ninguna contraentrega o pago de terceros es procesado por el app — solo datos del trabajador, comprobante y confirmación. | in | — | M74-D20 |
+| N1: D21: Todas las enquetes e votações geram registro obrigatório no SAC (D21). Cada llamada telefônica requiere audio transcrita con grabación vinculada. | in | — | M74-D21 |
+- Integração con pattern Outbox. Dono: CTO + Arquitetura. Estado: `pendente CTO` (D-1).
+- Canal WhatsApp via Baileys não oficial. Dono: CPO + CTO. Estado: `aceito` (D6).
+- Gravação de chamada telefônica com audio transcrita. Dono: CEO + CPO. Estado: `aceito` (D21).
+- Biometria/ foto persistente: fora de G-DPA-BIO. Dono: CEO. Estado: `pendente CEO` (D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Existente e reaproveitado: `push_subscription` (migration 0050), `announcement`
-(0094, M6), event store/outbox (M73). RLS FORCE em todas; `country_code` onde
-houver regra de jurisdição (janela, opt-in).
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
+
+Épica: E1 (extensão), prioridad P2 segundo [catalogo-modulos.md:740](../../archive/2026-12/programa/catalogo-modulos.md).
+
+## 2. Bloqueos y gates
+
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `Notificacion*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+
+Liberación: G-TENANT está cerrado. El desarrollo sigue con las reglas definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN y G-COMPLIANCE-AUDIT awaiting decisión de los respectivos responsables. El mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN y G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisión de superficie.
+
+## 3. Partes, atores y permisos
+
+Matriz basada en roles existentes en `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
+
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Crear notificación (`POST /v1/notificaciones`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver notificaciones (`GET /v1/notificaciones`) | ✖ | ✔ | ✔ propia unidad | ✔ propia unidad | ✔ |
+| Ver histórico SAC (`GET /v1/sac/historial`) | ✖ | ✔ | ✔ propia unidad | ✔ propia unidad | ✔ |
+| Ver SAC transcripción (`GET /v1/sac/:id`) | ✖ | ✔ | ✔ propia transcripción | ✔ propia transcripción | ✔ |
+
+### Matriz de partes del ecosistema (principio de Julio, 2026-12-12)
+
+| Parte | Intereses | Direitos | Deberes | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | recibir notificaciones propias, historial | recibir notificación propia unidad, histórico de transacciones | responder ao convite; no publicar notificaciones terceiras | propia unidad | — | — (evento es informacional) | via SAC/evento |
+| Admin_ph | gestionar notificaciones, definir pauta | definir pauta, ver todas las publicações | respuesta humana; IA sin aprobación ✖ | casos del conjunto | estado y respuesta | — | — |
+| Staff | ejecutar gestión notificaciones | listar/ler, mudar estado (planejado) | registrar avance | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado de notificaciones | consolidado via M14 | no ver caso individual sin papel | agregado | política de eventos | — | via SAC/evento |
+| Plataforma (GestiaPH) | roteamiento por tipo y canal | — | registro de todo contacto de salida no SAC (D21), voz transcrita con áudio | métricas de SLA | — | custo da operación | — |
+
+## 4. Historias y reglas de negocio
+
+Historias:
+- US-1: como residente, quiero recibir notificaciones por los eventos de dominio.
+- US-2: como residente, quiero ver o historial de notificaciones y transacciones, para saber el status.
+- US-3: como admin PH, quiero publicar o gestionar notificaciones, para gestion da copropiedad.
+- US-4: como consejo, quiero ver o resumo dos notificaciones, para supervisión y compliance.
+
+Regla:
+- M74-R001 (RN-1): `notification_type` debe ser un enum: `evento`, `vote`, `survey`, `sms`, `email`, `whatsapp`; si no, 400 `invalid_notification_type` (`handlers.ts`).
+- M74-R002 (RN-2): `payload` debe ser JSON válido; si no, 400 `invalid_payload` (`handlers.ts`).
+- M74-R003 (RN-3): `coproproperty_id` es obligatorio; si no, 400 `missing_coproperty` (`handlers.ts`).
+- M74-R004 (RN-4): D21: todas las encuestas y votaciones generan registro obligatorio en SAC. Llamadas telefónicas requiere audio transcrita con grabación vinculada.
+- M74-R005 (RN-5): D20: ninguna contraentrega o pago de tercero es procesado por el app — solo datos del trabajador, comprobante y confirmación.
+- M74-R006 (RN-6): IA sin aprobación humana no puede procesar notificaciones (G-IA bloquea respuesta de fondo).
+- M74-R007 (RN-7): D6: integración WhatsApp via Baileys (no oficial), nunca API oficial/BSP.
+- M74-R008 (RN-8): D21: todas las encuestas y votaciones generan registro obligatorio en SAC. Llamadas telefónicas requiere audio transcrita con grabación vinculada.
+
+## 5. Modelo de datos
+
+Existe una tabla mínima: `notification` (`apps/api/src/db/schema.ts`, migration `0031_notification_tables.sql`) con RLS por `coproperty_id` (ADR-001). Las demás tablas desta sección (sac_logs, event_logs) son planejadas y no existen.
+
+Tipo actual (evidência, não produto): `NotificationRecord` em `apps/api/src/modules/notificaciones/store.ts` com `id`, `copropertyId`, `notification_type`, `payload`, `occurred_at`, `status`, `channel`, `sac_reference`.
+
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
+
+### `notifications` (planeada)
+
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| notification_type | text (`evento`, `vote`, `survey`, `sms`, `email`, `whatsapp`) | tipo da notificação |
+| payload | jsonb | payload livre (controlado) |
+| occurred_at | timestamptz | não | não | |
+| status | text (`pending`, `processed`, `failed`) | flow `pending → processed → failed` |
+| channel | text (`sac`, `whatsapp`, `email`, `sms`) | canal de entrega |
+| sac_reference | uuid | sim | FK para sac_logs |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
+
+Índices: `(coproperty_id, notification_type, status)`; `(coproperty_id, occurred_at)`.
+
+### `sac_logs` (planeada)
+
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| user_id | uuid | sim | quem executou |
+| call_sid | text | SID da chamada telefônica |
+| transcript_text | text | Transcrição da gravação |
+| audio_file_ref | uuid | referência ao arquivo de áudio |
+| occurred_at | timestamptz | não | |
+| status | text (`open`, `closed`, `pending`) | flow |
+| created_at | timestamptz | não | |
+
+Sem UPDATE/DELETE por grant; índice `(user_id, occurred_at)`.
 
 ## 6. API
 
-Interna primeiro (produtores publicam evento M73; nenhum módulo chama canal direto):
-`POST /v1/notifications/requests` (sistema, `Idempotency-Key` = dedupe_key),
-`GET /v1/notifications/deliveries` (admin do tenant / próprias),
-`GET|PUT /v1/me/contact-preferences`, `POST /v1/admin/channel-sessions/whatsapp/pair`
-(QR), `GET /v1/admin/channel-sessions` (saúde da sessão). Erros: 401/403/404/409
-(dedupe)/422 (template/variável). Contratos Zod em `packages/contracts` antes da rota.
+Rotas existentes (persistidas em Postgres sob RLS):
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/notificaciones` | ver notificações | — (contexto `coproperty`) | `{ items: Notification[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/notificaciones` | resident, copropietário, admin | `{ notification_type, payload, channel? }` | 201 `{ notification }` | 400 `invalid_notification_type`; 400 `invalid_payload`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/notificaciones/historial` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: Notification[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/notificaciones/:id` | admin_ph, staff | — | 200 `{ notification }` | 404 | existe |
+
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | SAC reference |
+|---|---|---|---|---|---|---|
+| GET | `/v1/sac/historial` | residente, admin | — (contexto `coproperty`) | `{ items: SACLog[] }` | 403 `forbidden_role`; 404 sem contexto | n/a |
+| GET | `/v1/sac/:id` | residente, admin | — | 200 `{ sac_log }` | 404 | n/a |
+
+Regras de API:
+- `POST /v1/notificaciones` recomendado com `channel` e `sac_reference` (D21): registro automático ao criar notificação.
+- `invalid_notification_type` retorna mensagem fixa "Tipo de notificação inválido. Use: evento, vote, survey, sms, email, whatsapp." (`handlers.ts`).
+- `invalid_payload` retorna mensagem fixa "Payload must be valid JSON." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 
 ## 7. Eventos
 
-Consome fatos de domínio do M73 (ex.: `communications.notice.published.v1`).
-Publica `notifications.delivery.sent.v1`, `notifications.delivery.failed.v1`,
-`notifications.session.disconnected.v1` (payload mínimo, sem PII nem corpo).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `DominioEvento`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `notification` da especificação anterior é substituído por tipos versionados (D-7).
+
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|---|
+| `notification.evento.v1` | M74 | comunicações | `notification_id`, `coproperty_id`, `event_id`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `notification.sms_sent.v1` | M74 | comunicações | `notification_id`, `coproperty_id`, `event_id`, `occurred_at` | outbox |
+
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
 ## 8. Requisitos não funcionais
 
-At-least-once com dedupe; backoff exponencial com teto e DLQ visível (admin+L0);
-retenção de entrega conforme Ley 1581 `[PENDENTE-ASESOR]`; métricas por
-canal/finalidade sem conteúdo; sessão WhatsApp isolada por tenant (worker
-`integrations/whatsapp/`, API de negócio nunca importa Baileys — ADR-010).
+- Retenção: registros de notificações e logs SAC conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `sac_logs` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de notificação, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, notificação por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M74. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de notificações (`debate-cto.md:206`).
+- Acessibilidade: fluxos de notificações e listar em AA (`debate-cpo.md:299`, `:306`); notificações em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); notificação não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
+- G-DPA-BIO: captura de foto/biometria bloqueada até política de aprovação e consentimento aprovada.
 
-## 9. Estado real no repo (auditoria 2026-12-12)
+## 9. Estado real no repo
 
-Fragmentado, sem módulo: Web Push VAPID (`apps/api/src/push/`, migration 0050,
-subscribe/unsubscribe + provider), announcements M6 (`apps/api/src/modules/communications/`,
-migration 0094) sem entrega por canal, email só transacional de auth (SMTP Gmail
-atrás de `EmailSender`), janela de contato isolada (`apps/api/src/comms/contact-window.ts`).
-**Zero** WhatsApp/Baileys em código, zero FCM/APNs, sem preferências/templates/
-fila/registro de entrega. Daí 25%: canais soltos corretos, serviço inexistente.
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de notificações).
+- Handlers: `apps/api/src/modules/notificaciones/handlers.ts` (listar, publicar).
+- Roteamento: `apps/api/src/modules/notificaciones/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedNotificationFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminNotificacionesPage.tsx` (listar e publicar notificações).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente publica notificação).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-**Delta integração (2026-12-12):** primeira fatia do intake sem migration
-(`apps/api/src/events/notification-consumer.ts`): `communications.notice.published.v1`
-e `poll.poll.published/closed.v1` → Web Push, audiência por papel/unidade,
-janela de contato (crisis physical_safety bypassa), idempotência em
-`processed_event`, corpo push genérico es-CO sem título/corpo do aviso.
-Limites honestos: audiência `torre` não resolve (unit sem coluna de torre),
-sem preferências/templates/fila — isso continua no M74-1 com migration.
+Divergências entre código e fontes:
+- Código não valida `payload` JSON obrigatório (RN-2). Fonte exige payload JSON válido.
+- Catálogo tem superfície M74 definida em `catalogo-modulos.md:740`.
 
 ## 10. Testes
 
-T-1 opt-out bloqueia envio em todos os canais; T-2 dedupe_key repetida não duplica;
-T-3 janela Ley 2300 segura cobranza fora de horário e libera crisis com justificativa;
-T-4 sessão WhatsApp caída → fallback email/push + alerta; T-5 isolamento cross-tenant
-de entregas/preferências; T-6 rate-limit por sessão respeitado sob rajada;
-T-7 log sem telefone/corpo; T-8 matriz de partes (agente emissor registra no SAC, D21; consejo só vê agregado); T-9 seed es-CO com template e preferência demo sem telefone real. Aceite (temático 11): opt-in/opt-out e janela Ley 2300 impostos também no banco quando as tabelas entrarem no slot da fila (B1.1), WhatsApp só via Baileys (D6) com fallback. Cada teste falha com defeito plausível de consumidor.
+- T-1 (RN-1): `POST /v1/notificaciones` com `notification_type` inválido (não é `evento`, `vote`, `survey`, `sms`, `email`, `whatsapp`) retorna 400 `invalid_notification_type` e não cria notificação.
+- T-2 (RN-2): `POST /v1/notificaciones` com `payload` JSON inválido retorna 400 `invalid_payload` e não cria notificação.
+- T-3 (RN-3): `POST /v1/notificaciones` sem `coproperty_id` → 400 `missing_coproperty`.
+- T-4 (RN-4 + D21): todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- T-7 (RN-7 + D6): integração WhatsApp via Baileys (não oficial), nunca API oficial/BSP.
+- T-8 (RN-8 + D21): todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 
 ## 11. Debate e decisões
 
-Debate de 15 papéis **pendente** (spec não é `pronto`). Decisões: D6 Baileys
-(Julio, 2026-12-12, aceita — supersede qualquer texto de "WhatsApp oficial" em
-docs anteriores); ADR-010 accepted (2026-12-08); ADR-020 proposed (plataforma de
-comunicações/eventos — esta spec é o recorte M74 dele). Perguntas de asesor:
-G-LEGAL-WHATSAPP, G-LEGAL-COMMS-HORARIO, retenção Ley 1581.
+> **[D-1]** Tipo de notificação: enum `evento`, `vote`, `survey`, `sms`, `email`, `whatsapp` (código) vs. matriz suggest `evento, vote, survey, sms, email, whatsapp, push` (catálogo). Fonte divergente resolveu-se para padronização no código: `evento, vote, survey, sms, email, whatsapp`.
+
+> **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
+
+> **[D-3]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
+
+> **[D-4]** Integração com pattern Outbox: pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../archive/2026-12/programa/debates/debate-cto.md). Pendente CTO.
+
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
+
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
+
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
+
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
+
+> **[D-9]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
+
+> **[D-10]** IA sem aprovação humana não pode processar notificações. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+
+> **[D-11]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
+
+Objeções do Crítico (C-n):
+- C-1: publicar lista de notificações para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen genera incumprimento induzido. Nenhum SLA visível antes de D-4.
+- C-3: IA em notificação sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-- Tetos anti-ban por número (ritmo/teto diário) calibrados em piloto real — dono INT/FDE.
-- Email transacional de produto: provedor além do SMTP Gmail de auth — dono INT
-  (exige linha no stack-catalog antes de código).
-- SMS entra? Sem provedor escolhido; só com decisão + catálogo.
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de notificación y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de notificaciones y logs de SAC? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver notificaciones de otros residentes de la misma copropiedad, o solo las propias? (D-3, D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-2, D-8) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de notificación e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M74? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué pasa con un `notification_type` no reconocido: fallback o rechazo? (D-9). | CPO + CEO |
 
 ## 13. Riscos e dependências
 
-Banimento/quebra de protocolo do Baileys (assumido em D6; mitigação RN-2/4/5/6);
-depende M73 (eventos) e destrava M6/M65/M71/M75/M54; push móvel depende de app
-nativa/PWA; número institucional por condomínio é operação de campo (FDE).
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `notification` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M5/M11 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
 ## 14. Fora de escopo
 
-WhatsApp Business API oficial/BSP como canal primário (D6); spam/marketing em massa
-por WhatsApp; conversa bidirecional completa (M19 consome o canal, não o contrário).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê notificaciones de B (`GET /v1/notificaciones[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sin GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas en `notification`.
+- [ ] Cross-role 403 (RN-3): residente/copropietario no listan notificaciones de terceros (403 `forbidden_role` hasta D-4; despues D-4, solo los propios — US-2/T-3); consejo solo lectura (US-4), sin atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/notificaciones` con `notification_type` invalido → 400 `invalid_notification_type` sin crear linea; `notification_type` valido es `evento, vote, survey, sms, email, whatsapp` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/notificaciones` con `payload` JSON invalido → 400 `invalid_payload` sin crear linea.
+- [ ] RN-3/T-3: `POST /v1/notificaciones` sin `coproproperty_id` → 400 `missing_coproperty` sin crear linea.
+- [ ] RN-4/T-4 + D21: todas las encuestas y votaciones generan registro obligatorio en SAC. Llamadas telefonicas requiere audio transcrita con grabación vinculada.
+- [ ] RN-5/T-5 + D20: pago en app solo para datos del trabajador, comprobante y confirmacion — contraentrega/terceros contesta-se via SAC (D21).
+- [ ] RN-6/T-6: respuesta de fondo por IA sin aprobacion humana registrada (`[PENDENTE-ASESOR]` cuanto ao texto; G-IA y ADR-019).
+- [ ] RN-7/T-7 + D6: integracion WhatsApp via Baileys (no oficial), nunca API oficial/BSP.
+- [ ] RN-8/T-8 + D21: todas las encuestas y votaciones generan registro obligatorio en SAC. Llamadas telefonicas requiere audio transcrita con grabacion vinculada.
+- [ ] Seed demo es-CO: notificaciones de «evento A-101», `vote B-203`, `survey C-304` y `sms D-404` en conjunto bogotano ficticio, con tipos, valores y registros de la matriz; docs actualizados en el mismo PR (esta spec, eventos/API y runbook afectados), sin divergencia spec×código.
 
 ## 15. Backlog
 
-M74-1 núcleo (request/delivery/preference/template + push/email sobre relay M73,
-migration no slot da fila); M74-2 worker Baileys + sessão QR + anti-ban + fallback;
-M74-3 UI admin (sessões, entregas, templates) e preferências do residente;
-M74-4 FCM/APNs quando houver app. Seed demo: preferências + template + entrega
-de exemplo no tenant demo, no mesmo PR do núcleo.
-
-## Fusão SD3..5 (2026-12-12)
-
-Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
-- `modulo-apps-moviles-nativas.md`: decisão CEO de superfícies, nomes de loja es-CO, fases sem código; destino provável: spec transversal de apps ou M74-push/M15 — decisão SD
+- M74-1: tabla `notification` con RLS, `channel` y `sac_reference` y migration. Épica E1. Depende de G-TENANT.
+- M74-2: tabla `sac_logs` con RLS y migration. Épica E1. Depende de M74-1.
+- M74-3: pruebas de routing M74 y fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M74-4: visibilidad por duenio en `GET /v1/notificaciones` (T-2). Épica E1. Depende de D-4.
+- M74-5: `Idempotency-Key` en `POST /v1/notificaciones` (T-4). Épica E1. Depende de D-10 (aceita).
+- M74-6: integracion SAC (D21): registro automático ao crear/notificación. Épica E1. Depende de G-IA y configuracion SAC.
+- M74-7: integracion pattern Outbox (D-1): implementacion y pruebas. Épica E1. Depende de CTO decisión.

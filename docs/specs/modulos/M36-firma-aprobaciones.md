@@ -93,19 +93,19 @@ Histórias:
 - US-6: como membro do `consejo`, quero ser notificado dos atos de risco elevado avaliados por M53 antes de produzirem efeito e votar para autorizar ou não, para decidir antes do prejuízo.
 
 Regras de negócio:
-- RN-1: cada modo tem regra de conclusão. `SINGLE`: 1 aprovação. `DUAL`: 2 pessoas distintas. `TRIPLE`: 3 pessoas distintas. `BOARD_ALL`: todos os elegíveis; um rechazo detém o fluxo. `BOARD_MAJORITY`: percentual configurado (50%+1 ou 2/3) `[PENDENTE-ASESOR]` quanto ao quórum de lei. `BOARD_QUORUM`: quórum de M10.
-- RN-2: voto e firma são por `person_id` único por fluxo. Mesmo usuário conta uma vez (critério de aceite T-3). Correção do modelo fixture: ver RN-7.
-- RN-3: `sequential`: a etapa N só abre quando a N-1 está `signed`. `parallel`: todos ao mesmo tempo. `hybrid`: grupos sequenciais com etapas paralelas dentro. Ordem default: D-3.
-- RN-4: rechazo parcial em `BOARD_MAJORITY` não encerra o fluxo; em `BOARD_ALL` encerra (D-4).
-- RN-5: envelope `completed` só com todas as etapas assinadas e evidência selada. Nenhuma assinatura após `completed`, `declined` ou `expired`.
-- RN-6: OTP tem uso único e TTL. Guarda hash, não o código (ver seção 5).
-- RN-7: `ApprovalRecord` atual (fixture) vira `approval_flow` + `approval_vote`. Voto repetido não incrementa contagem (T-3).
-- RN-8: `ApprovalRequest` (exceção de agente, ADR-019) é entidade distinta de `approval_record`. Não se mistura com voto humano.
-- RN-9: M32 RN-2: rendição `completed` só com M36 `completado` (409 `signature_not_completed`). M51 RN-4: contrato ativo só com `document.signing.completed` (mapa §2.18). M45: movimento sem aprovação M36 é bloqueado (mapa §2.14). M39: `OvertimePreApproval` via M36 (mapa §2.13).
-- RN-10: valores em `amount_minor` e `currency_code` (`COP` no contrato `amountCop` atual é legado; migração em M36-1).
-- RN-11: pacote de evidência inclui hash do PDF original, hash do PDF selado, IP, user agent, timestamp e OTP hash. Não inclui OTP em claro.
-- RN-12: M36 consome `fraud.alert.opened.v1` (M53) e abre um fluxo `module_ref` M53 em `BOARD_MAJORITY` (D-11), notifica todos os membros do consejo (M6) e exige ciência registrada. O ato já está retido por M53 desde o pedido (avaliação preventiva, M53 RN-28). Membro com vínculo com o ato é excluído do voto e fica registrado. O quórum e o percentual vêm de `quorum_rule`, configurável pela regra do consejo. Sem quórum no prazo, o fluxo expira e o ato fica retido. M36 emite `governance.approval.completed.v1` e M53 libera ou mantém a retenção. Requisito do Julio, 2026-12-10.
-- RN-13 (consumo único, decisão CEO 2026-12-10): toda aprovação está ligada a `(subject_type, subject_id)` e é consumida exatamente uma vez pelo ato que autoriza, na mesma transação desse ato. Aprovação pendente ou rejeitada, de outro sujeito, de outra copropiedad ou já consumida não autoriza o ato. Ato sem sujeito válido é recusado (`invalid_subject`). O consumo é append-only para o papel da aplicação.
+- M36-R001 (RN-1): cada modo tem regra de conclusão. `SINGLE`: 1 aprovação. `DUAL`: 2 pessoas distintas. `TRIPLE`: 3 pessoas distintas. `BOARD_ALL`: todos os elegíveis; um rechazo detém o fluxo. `BOARD_MAJORITY`: percentual configurado (50%+1 ou 2/3) `[PENDENTE-ASESOR]` quanto ao quórum de lei. `BOARD_QUORUM`: quórum de M10.
+- M36-R002 (RN-2): voto e firma são por `person_id` único por fluxo. Mesmo usuário conta uma vez (critério de aceite T-3). Correção do modelo fixture: ver RN-7.
+- M36-R003 (RN-3): `sequential`: a etapa N só abre quando a N-1 está `signed`. `parallel`: todos ao mesmo tempo. `hybrid`: grupos sequenciais com etapas paralelas dentro. Ordem default: D-3.
+- M36-R004 (RN-4): rechazo parcial em `BOARD_MAJORITY` não encerra o fluxo; em `BOARD_ALL` encerra (D-4).
+- M36-R005 (RN-5): envelope `completed` só com todas as etapas assinadas e evidência selada. Nenhuma assinatura após `completed`, `declined` ou `expired`.
+- M36-R006 (RN-6): OTP tem uso único e TTL. Guarda hash, não o código (ver seção 5).
+- M36-R007 (RN-7): `ApprovalRecord` atual (fixture) vira `approval_flow` + `approval_vote`. Voto repetido não incrementa contagem (T-3).
+- M36-R008 (RN-8): `ApprovalRequest` (exceção de agente, ADR-019) é entidade distinta de `approval_record`. Não se mistura com voto humano.
+- M36-R009 (RN-9): M32 RN-2: rendição `completed` só com M36 `completado` (409 `signature_not_completed`). M51 RN-4: contrato ativo só com `document.signing.completed` (mapa §2.18). M45: movimento sem aprovação M36 é bloqueado (mapa §2.14). M39: `OvertimePreApproval` via M36 (mapa §2.13).
+- M36-R010 (RN-10): valores em `amount_minor` e `currency_code` (`COP` no contrato `amountCop` atual é legado; migração em M36-1).
+- M36-R011 (RN-11): pacote de evidência inclui hash do PDF original, hash do PDF selado, IP, user agent, timestamp e OTP hash. Não inclui OTP em claro.
+- M36-R012 (RN-12): M36 consome `fraud.alert.opened.v1` (M53) e abre um fluxo `module_ref` M53 em `BOARD_MAJORITY` (D-11), notifica todos os membros do consejo (M6) e exige ciência registrada. O ato já está retido por M53 desde o pedido (avaliação preventiva, M53 RN-28). Membro com vínculo com o ato é excluído do voto e fica registrado. O quórum e o percentual vêm de `quorum_rule`, configurável pela regra do consejo. Sem quórum no prazo, o fluxo expira e o ato fica retido. M36 emite `governance.approval.completed.v1` e M53 libera ou mantém a retenção. Requisito do Julio, 2026-12-10.
+- M36-R013 (RN-13) (consumo único, decisão CEO 2026-12-10): toda aprovação está ligada a `(subject_type, subject_id)` e é consumida exatamente uma vez pelo ato que autoriza, na mesma transação desse ato. Aprovação pendente ou rejeitada, de outro sujeito, de outra copropiedad ou já consumida não autoriza o ato. Ato sem sujeito válido é recusado (`invalid_subject`). O consumo é append-only para o papel da aplicação.
 
 ## 5. Modelo de dados
 
@@ -172,7 +172,8 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 | `sign.envelope.completed.v1` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
 | `sign.envelope.declined.v1` | M36 | M36 (fluxo), M37 | `sign_envelope_id`, `reason` (sem PII) | outbox |
 | `sign.envelope.expired.v1` | M36 | M36 (fluxo), M6 (alerta ao criador) | `sign_envelope_id`, `expires_at` | outbox |
-| `document.signing.completed` | M36 | M51 (RN-4) | `document_id`, `sign_envelope_id` | outbox |
+| `governance.approval.created.v1` | M36 | nenhum registrado em código (verificado 2026-12-17) | `approval_id`, `title`, `module_ref`, `mode`, `order`, `subject_type`, `subject_id` (`governance/store.ts:244`) | outbox |
+| `document.signing.completed` | M36 | M51 (RN-4) | `document_id`, `sign_envelope_id` | **não emitido em código (drift, verificado 2026-12-17)**; nome sem sufixo `.v1` |
 
 Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
 

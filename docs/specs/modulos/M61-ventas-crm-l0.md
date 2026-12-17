@@ -53,10 +53,10 @@ Público: equipe comercial da GestiaPH (novo papel `platform_sales`, a propor em
 
 - US-1: Como comercial, quero registrar um lead de administradora com origem, para acompanhar a venda.
 - US-2: Como comercial, quero ver o pipeline por etapa, para prever receita.
-- RN-1: Etapas: `new`, `qualified`, `proposal`, `won`, `lost`.
-- RN-2: Ganhar um lead cria o cliente em M59 com estado `provisioning` e dispara M62.
-- RN-3: Preço fora da tabela de planos exige aprovação de finanças.
-- RN-4: Lead de pessoa física não é aceito; o produto é B2B.
+- M61-R001 (RN-1): Etapas: `new`, `qualified`, `proposal`, `won`, `lost`.
+- M61-R002 (RN-2): Ganhar um lead cria o cliente em M59 com estado `provisioning` e dispara M62.
+- M61-R003 (RN-3): Preço fora da tabela de planos exige aprovação de finanças.
+- M61-R004 (RN-4): Lead de pessoa física não é aceito; o produto é B2B.
 
 ## 5. Modelo de dados
 

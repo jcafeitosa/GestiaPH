@@ -1,0 +1,17 @@
+{
+  "country_code": "UY",
+  "bank_providers": [
+    {
+      "name": "Banco de la República",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "official services"]
+    },
+    {
+      "name": "Banco Santander Uruguay",
+      "type": "bank",
+      "type": "private",
+      "features": ["account", "transfer", "credit card", "investments"]
+    }
+  ]
+}

@@ -122,18 +122,18 @@ Lacunas de história (sem RN correspondente, sem US criada): capacidade 2 (turno
 
 Regras de negócio:
 
-RN-1: Marcação é ato humano: registro em nome do colaborador, com dispositivo e hora do servidor (`America/Bogota`). Skew > 5 min é rejeitado (`integracion-reloj-biometrico-asistencia.md`).
-RN-2: Evento de reloj sem mapeamento de pessoa vai para fila `unmapped_staff`; não cria `TimeEntry`. Fonte: doc de integração.
-RN-3: Idempotência: repetição de `(coproperty_id, device_id, vendor_event_id)` não cria segundo `TimeEntry`.
-RN-4: Recargo e jornada são cálculo referencial até G-RH-TIME-ENGINE; UI e export carregam o disclaimers de `disclaimers-m39-asistencia-laboral-ui.md` (M39-D-01…03).
-RN-5: Geofence é opt-in do colaborador e default off no tenant. Sem opt-in não há leitura de localização. Fonte: G-DPA-GEO.
-RN-6: Biometria: plantilla preferencialmente no dispositivo; GestiaPH recebe só o evento de marcação. Retenção de plantilla a validar (Q-1). Fonte: `anexo-biometria-colaborador-habeas.md`. **Política única (#392):** biometria de visitante/reconhecimento facial fora do sistema (M16 D-18); para staff, a posição deste módulo é plantilla preferencialmente no dispositivo e só o evento na GestiaPH, huella só após gate 4 (D-12) — divergência com D-18 `[PENDENTE-CSO]` + `[PENDENTE-ASESOR]` (base legal e retenção de plantilla, Q-1/D-4), detalhada na seção Biometria da [política única de retenção](../../seguranca/retencao-politica-unica.md). Retenção de `TimeEntry`: sem período em `retention_policy`, não purga.
-RN-7: Export de novedades não é liquidação. Sem valor de pagamento final, sem PILA. Fonte: G-RH-PAYROLL-EXPORT; disclaimers §3.
-RN-8: Hora extra exige `OvertimePreApproval` aprovada por papel distinto do registrador (C-16). Sem aprovação, o tempo fica como excedente pendente.
-RN-9: Alteração de `TimeEntry` fechado gera nova linha (correção), nunca UPDATE. Trilha em `audit_log` (M34, append-only).
-RN-10: Período fechado gera `TimeLedgerSnapshot` imutável; reabertura é ação humana com dupla aprovação.
-RN-11: Motor não calcula jornada legal para agente (RN-17 M52) e não promete conformidade legal ao usuário.
-RN-17 (de M52, aplicado): agente não tem marcação, reloj, folha ou jornada em M39. Ver §1.
+M39-R001 (RN-1): Marcação é ato humano: registro em nome do colaborador, com dispositivo e hora do servidor (`America/Bogota`). Skew > 5 min é rejeitado (`integracion-reloj-biometrico-asistencia.md`).
+M39-R002 (RN-2): Evento de reloj sem mapeamento de pessoa vai para fila `unmapped_staff`; não cria `TimeEntry`. Fonte: doc de integração.
+M39-R003 (RN-3): Idempotência: repetição de `(coproperty_id, device_id, vendor_event_id)` não cria segundo `TimeEntry`.
+M39-R004 (RN-4): Recargo e jornada são cálculo referencial até G-RH-TIME-ENGINE; UI e export carregam o disclaimers de `disclaimers-m39-asistencia-laboral-ui.md` (M39-D-01…03).
+M39-R005 (RN-5): Geofence é opt-in do colaborador e default off no tenant. Sem opt-in não há leitura de localização. Fonte: G-DPA-GEO.
+M39-R006 (RN-6): Biometria: plantilla preferencialmente no dispositivo; GestiaPH recebe só o evento de marcação. Retenção de plantilla a validar (Q-1). Fonte: `anexo-biometria-colaborador-habeas.md`. **Política única (#392):** biometria de visitante/reconhecimento facial fora do sistema (M16 D-18); para staff, a posição deste módulo é plantilla preferencialmente no dispositivo e só o evento na GestiaPH, huella só após gate 4 (D-12) — divergência com D-18 `[PENDENTE-CSO]` + `[PENDENTE-ASESOR]` (base legal e retenção de plantilla, Q-1/D-4), detalhada na seção Biometria da [política única de retenção](../../seguranca/retencao-politica-unica.md). Retenção de `TimeEntry`: sem período em `retention_policy`, não purga.
+M39-R007 (RN-7): Export de novedades não é liquidação. Sem valor de pagamento final, sem PILA. Fonte: G-RH-PAYROLL-EXPORT; disclaimers §3.
+M39-R008 (RN-8): Hora extra exige `OvertimePreApproval` aprovada por papel distinto do registrador (C-16). Sem aprovação, o tempo fica como excedente pendente.
+M39-R009 (RN-9): Alteração de `TimeEntry` fechado gera nova linha (correção), nunca UPDATE. Trilha em `audit_log` (M34, append-only).
+M39-R010 (RN-10): Período fechado gera `TimeLedgerSnapshot` imutável; reabertura é ação humana com dupla aprovação.
+M39-R011 (RN-11): Motor não calcula jornada legal para agente (RN-17 M52) e não promete conformidade legal ao usuário.
+M39-R017 (RN-17) (de M52, aplicado): agente não tem marcação, reloj, folha ou jornada em M39. Ver §1.
 
 ## 5. Modelo de dados
 

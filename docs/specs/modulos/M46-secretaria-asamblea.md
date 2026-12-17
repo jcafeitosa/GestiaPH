@@ -96,35 +96,35 @@ Agente-first (ADR-019): um agente com mandato de `secretaria` (cargo a cadastrar
 ## 4. Histórias e regras de negócio
 
 US-1: Como `secretario_consejo`, vejo o painel de assembleias do meu conjunto com status de convocatoria, rascunho de acta e firma, para acompanhar o ciclo sem abrir o módulo M10.
-- RN-1: o painel mostra apenas dados do `coproperty_id` da sessão. Fonte: `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (shape atual); ADR de tenant (G-TENANT).
-- RN-8: o painel não exibe cobrança ou dívida individual nem voto individual. Fonte: M10 C-5 (publicar `choice` viola sigilo e Ley 1581); M53 §4.6 (resumo sem nome e sem valor por unidade).
+- M46-R001 (RN-1): o painel mostra apenas dados do `coproperty_id` da sessão. Fonte: `apps/api/src/modules/council/handlers.ts` — `handleCouncilDashboardSummary` (shape atual); ADR de tenant (G-TENANT).
+- M46-R008 (RN-8): o painel não exibe cobrança ou dívida individual nem voto individual. Fonte: M10 C-5 (publicar `choice` viola sigilo e Ley 1581); M53 §4.6 (resumo sem nome e sem valor por unidade).
 
 US-2: Como `secretario_consejo`, envio a convocatoria depois que os itens estão cadastrados, para que a convocatoria seja válida.
-- RN-3: prazo mínimo de convocatoria vem de `jurisdiction_rule` (`rule_key='convocation.min_days'`). Valor `[PENDENTE-ASESOR]` (M10 Q-2). Fonte: [M10](M10-asambleas.md) RN-3.
-- RN-4: canal de envio segue M6 e Ley 2300 `[PENDENTE-ASESOR]`. Fonte: [M10](M10-asambleas.md) RN-4.
+- M46-R003 (RN-3): prazo mínimo de convocatoria vem de `jurisdiction_rule` (`rule_key='convocation.min_days'`). Valor `[PENDENTE-ASESOR]` (M10 Q-2). Fonte: [M10](M10-asambleas.md) RN-3.
+- M46-R004 (RN-4): canal de envio segue M6 e Ley 2300 `[PENDENTE-ASESOR]`. Fonte: [M10](M10-asambleas.md) RN-4.
 
 US-3: Como `secretario_consejo`, gero o rascunho de acta somente com quórum atingido e itens fechados.
-- RN-17 (M10): acta só gera com `quorum_met=true` e itens fechados; senão `422 quorum_not_met`. Fonte: [M10](M10-asambleas.md) RN-17, AC-5.
-- RN-18 (M10): acta contém disclaimer aprovado em G-LEGAL-ASM. Texto final `[PENDENTE-ASESOR]` (D-2).
+- M46-R017 (RN-17) (M10): acta só gera com `quorum_met=true` e itens fechados; senão `422 quorum_not_met`. Fonte: [M10](M10-asambleas.md) RN-17, AC-5.
+- M46-R018 (RN-18) (M10): acta contém disclaimer aprovado em G-LEGAL-ASM. Texto final `[PENDENTE-ASESOR]` (D-2).
 
 US-4: Como presidente, reviso o rascunho de acta antes do envio à firma, para que a acta enviada ao consejo não contenha erro de texto ou de quórum.
-- RN-5: `send-to-signature` exige `review_status='approved'` (proposta; D-3). Sem revisão: `422 review_required`. Fonte: mapa de fraude C-9 (acta redigida e enviada à firma sem validação prévia; solução: revisão por presidente ou revisor fiscal antes do envio, M36).
+- M46-R005 (RN-5): `send-to-signature` exige `review_status='approved'` (proposta; D-3). Sem revisão: `422 review_required`. Fonte: mapa de fraude C-9 (acta redigida e enviada à firma sem validação prévia; solução: revisão por presidente ou revisor fiscal antes do envio, M36).
 - RN-5a: quem gerou o rascunho não revisa o próprio rascunho. Sem exceção: `409 self_review`. Fonte: M53 RN-1 e RN-6 (papéis distintos em etapas de dinheiro e de aprovação), aplicado por analogia a aprovação de acta (D-3).
-- RN-6: prazo de revisão do consejo (RN-20 de M10, "48 h configuráveis"). Valor e natureza: D-6 de M10.
+- M46-R006 (RN-6): prazo de revisão do consejo (RN-20 de M10, "48 h configuráveis"). Valor e natureza: D-6 de M10.
 
 US-5: Como `secretario_consejo`, acompanho a assinatura da acta até o fim, para saber quando ela está arquivada.
-- RN-7: estados de `acta_draft` (M10): `draft` → `pending_review` (proposta) → `approved` → `sent_to_signature` → `signed`. Transição inválida: `409 invalid_transition`. Evento `governance.assembly.acta_signed.v1` (M36) muda para `signed`. Fonte: [M10](M10-asambleas.md) RN-19, §7.
+- M46-R007 (RN-7): estados de `acta_draft` (M10): `draft` → `pending_review` (proposta) → `approved` → `sent_to_signature` → `signed`. Transição inválida: `409 invalid_transition`. Evento `governance.assembly.acta_signed.v1` (M36) muda para `signed`. Fonte: [M10](M10-asambleas.md) RN-19, §7.
 
 US-6: Como agente de preparação, preparo checklist e rascunho sem enviar, para reduzir trabalho manual sem decidir por humanos.
-- RN-9: agente com mandato não envia convocatoria nem envia acta à firma; cria `ApprovalRequest` com prazo e dono. Fonte: [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §2, §3; M52 RN-15 (aprovador humano) e RN-16 (`403 human_only_action`).
-- RN-10: a ação de assinatura como consejo é `HUMAN_ONLY` (ADR-019 §3: firma de acta com validade legal). Agente não assina em nenhum caso.
+- M46-R009 (RN-9): agente com mandato não envia convocatoria nem envia acta à firma; cria `ApprovalRequest` com prazo e dono. Fonte: [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §2, §3; M52 RN-15 (aprovador humano) e RN-16 (`403 human_only_action`).
+- M46-R010 (RN-10): a ação de assinatura como consejo é `HUMAN_ONLY` (ADR-019 §3: firma de acta com validade legal). Agente não assina em nenhum caso.
 
 US-7: Como `secretario_consejo`, não vejo prestação de contas dentro de M46.
-- RN-11: prestação de contas (rendición) é de M32. M46 só mostra o status de rendición como link, sem escrita. Fonte: `apps/api/src/modules/governance/handlers.ts:54-73` (rendicion fixture); [M32](M32-rendicion-licitaciones.md).
+- M46-R011 (RN-11): prestação de contas (rendición) é de M32. M46 só mostra o status de rendición como link, sem escrita. Fonte: `apps/api/src/modules/governance/handlers.ts:54-73` (rendicion fixture); [M32](M32-rendicion-licitaciones.md).
 
 Regras de consistência:
-- RN-12: `country_code` é obrigatório em `assembly` e `acta_draft` (M10 §5). Sem `country_code`, o painel não lista o item. Fonte: [M52](M52-equipo-operativo.md) RN-12.
-- RN-13: idempotência. Não há escrita financeira em M46; `Idempotency-Key` não exigida. Unicidade do rascunho por `(assembly_id, version)` (M10 §5).
+- M46-R012 (RN-12): `country_code` é obrigatório em `assembly` e `acta_draft` (M10 §5). Sem `country_code`, o painel não lista o item. Fonte: [M52](M52-equipo-operativo.md) RN-12.
+- M46-R013 (RN-13): idempotência. Não há escrita financeira em M46; `Idempotency-Key` não exigida. Unicidade do rascunho por `(assembly_id, version)` (M10 §5).
 
 Nenhuma regra de quórum, mayoría ou número de dias é fixada aqui. Todas dependem de `jurisdiction_rule` e de `[PENDENTE-ASESOR]`.
 

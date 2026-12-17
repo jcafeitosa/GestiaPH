@@ -53,12 +53,12 @@ Público: `platform_operator` (execução), `platform_support` (acompanha), clie
 
 - US-1: Como operador, quero criar um conjunto novo em um fluxo guiado, para entregar em poucos dias.
 - US-2: Como administrador do cliente, quero receber convite e importar minhas unidades, para começar a operar.
-- RN-1: Provisionamento é uma sequência de passos com estado; cada passo é idempotente.
-- RN-2: Nenhuma unidade é criada sem coeficiente validado (M1).
-- RN-3: "Pronto para operar" exige checklist completo e administrador aceito.
-- RN-4: Provisionamento falho deixa tenant em `provisioning` e não expõe a conta a faturação (M60).
-- RN-5 (#408): run travado pode ser encerrado pelo operador como `cancelled` ou `failed` (migration 0149); o encerramento libera o slot de run em curso, cancela passos não concluídos e mantém a conta em `provisioning` para um run novo. Não há rollback destrutivo: dados de passos `done` permanecem (auditoria de tentativas).
-- RN-6 (#409): o wizard inclui `payments_configured` (Wompi), `fiscal_configured` (faixas DIAN M13), `users_invited` (membership no tenant) e `migration_completed` (M31). Passo só fica `done` com configuração real observada; sem credencial/configuração, falha com `pending_configuration` (nunca sucesso falso). `migration_completed` não bloqueia `ready` até a ferramenta M31 existir (gate G-MIGRATION-ADMIN).
+- M62-R001 (RN-1): Provisionamento é uma sequência de passos com estado; cada passo é idempotente.
+- M62-R002 (RN-2): Nenhuma unidade é criada sem coeficiente validado (M1).
+- M62-R003 (RN-3): "Pronto para operar" exige checklist completo e administrador aceito.
+- M62-R004 (RN-4): Provisionamento falho deixa tenant em `provisioning` e não expõe a conta a faturação (M60).
+- M62-R005 (RN-5) (#408): run travado pode ser encerrado pelo operador como `cancelled` ou `failed` (migration 0149); o encerramento libera o slot de run em curso, cancela passos não concluídos e mantém a conta em `provisioning` para um run novo. Não há rollback destrutivo: dados de passos `done` permanecem (auditoria de tentativas).
+- M62-R006 (RN-6) (#409): o wizard inclui `payments_configured` (Wompi), `fiscal_configured` (faixas DIAN M13), `users_invited` (membership no tenant) e `migration_completed` (M31). Passo só fica `done` com configuração real observada; sem credencial/configuração, falha com `pending_configuration` (nunca sucesso falso). `migration_completed` não bloqueia `ready` até a ferramenta M31 existir (gate G-MIGRATION-ADMIN).
 
 ## 5. Modelo de dados
 
