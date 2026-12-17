@@ -2,6 +2,8 @@
 // appliance has no account. They are rate limited and expose only hashes' consequences, never a stored secret.
 import { Role } from "../auth/roles.ts";
 import { errorResponse } from "../tenant/errors.ts";
+import { rateLimitIpKey } from "../security/client-ip.ts";
+import { clientIp } from "../tenant/audit.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { FixedWindowLimiter } from "../modules/wifi/rate-limit.ts";
 import { normalizePairingCode } from "./enrollment.ts";
@@ -28,9 +30,14 @@ export const claimLimiter = new FixedWindowLimiter(10, 5 * 60_000);
 /** Per user: detection events are frequent, but a ceiling stops a tenant user from flooding edge_event. */
 export const ingestLimiter = new FixedWindowLimiter(600, 60_000);
 
+/**
+ * Trusts X-Real-IP only because the web nginx overwrites it from $remote_addr. X-Forwarded-For is client-controlled and
+ * must not pick the bucket. A direct caller to the API port can set X-Real-IP: that is accepted because the dev port is
+ * loopback-only and the k8s NetworkPolicy admits only web pods (infra/deploy/base/network-policy.yaml).
+ */
 function clientAddress(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(request);
+  return ip ? rateLimitIpKey(ip) : "unknown";
 }
 
 function tooMany(retryAfter: number): Response {

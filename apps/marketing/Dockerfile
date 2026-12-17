@@ -50,11 +50,11 @@ RUN bun apps/marketing/scripts/generate-csp-hashes.mjs \
 # Render the nginx config: the CSP allows exactly the API origin (if any) and, in production only, the analytics origin; and
 # non-production builds send X-Robots-Tag: noindex. Values are validated before substitution.
 RUN set -eu; \
-    api_origin="$(printf '%s' "$PUBLIC_API_URL" | sed -nE 's#^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)(/.*)?$#\1#p')"; \
+    api_origin="$(printf '%s' "$PUBLIC_API_URL" | sed -nE 's#^(https?://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:[0-9]+)?)(/.*)?$#\1#p')"; \
     if [ -n "$PUBLIC_API_URL" ] && [ -z "$api_origin" ]; then echo "PUBLIC_API_URL is not a valid http(s) URL" >&2; exit 1; fi; \
     analytics_origin=""; \
     if [ "$PUBLIC_ENVIRONMENT" = "production" ] && [ -n "$PUBLIC_ANALYTICS_URL" ] && [ -n "$PUBLIC_ANALYTICS_WEBSITE_ID" ]; then \
-      analytics_origin="$(printf '%s' "$PUBLIC_ANALYTICS_URL" | sed -nE 's#^(https://[A-Za-z0-9.-]+(:[0-9]+)?)(/.*)?$#\1#p')"; \
+      analytics_origin="$(printf '%s' "$PUBLIC_ANALYTICS_URL" | sed -nE 's#^(https://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:[0-9]+)?)(/.*)?$#\1#p')"; \
       if [ -z "$analytics_origin" ]; then echo "PUBLIC_ANALYTICS_URL must be an https URL" >&2; exit 1; fi; \
     fi; \
     robots=""; [ "$PUBLIC_ENVIRONMENT" = "production" ] || robots='add_header X-Robots-Tag "noindex, nofollow" always;'; \

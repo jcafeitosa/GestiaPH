@@ -44,7 +44,7 @@ describe.skipIf(!enabled)(
 							method: "POST",
 							headers: {
 								"content-type": "application/json",
-								"x-forwarded-for": freshClientIp(),
+								"x-real-ip": freshClientIp(),
 							},
 							body: JSON.stringify({ device_key: randomUUID() }),
 						}),

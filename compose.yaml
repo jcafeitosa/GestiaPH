@@ -39,6 +39,7 @@ services:
       - ./infra/postgres/sql:/opt/gestiaph/sql:ro
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "[::1]:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
@@ -66,6 +67,7 @@ services:
     command: ["sh", "-c", "cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf"]
     ports:
       - "127.0.0.1:8883:8883"
+      - "[::1]:8883:8883"
     # TLS check: a TLS handshake against the broker's own CA, then the expected rejection of an anonymous client
     # (mosquitto_sub exit 5 = "not authorised"). Any other exit (TLS failure, no listener) marks the container unhealthy.
     healthcheck:
@@ -96,6 +98,7 @@ services:
       - nats-data:/data
     ports:
       - "127.0.0.1:${NATS_PORT:-4222}:4222"
+      - "[::1]:${NATS_PORT:-4222}:4222"
     restart: unless-stopped
     networks: [edge]
   # M70 fatia 1-2 + RF-180 (#452): FreeRADIUS multi-tenant (NAS por copropiedad) com raddb próprio
@@ -116,7 +119,9 @@ services:
       - ./infra/radius/sites-enabled/inner-tunnel:/etc/raddb/sites-enabled/inner-tunnel:ro
     ports:
       - "127.0.0.1:1812:1812/udp"
+      - "[::1]:1812:1812/udp"
       - "127.0.0.1:1813:1813/udp"
+      - "[::1]:1813:1813/udp"
     # Checagem de configuração: radiusd -C sai 0 quando a configuração carrega. Não toca a rede.
     healthcheck:
       test: ["CMD", "/opt/sbin/radiusd", "-C"]
@@ -217,6 +222,7 @@ services:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:${API_PORT:-3000}:3000"
+      - "[::1]:${API_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null"]
       interval: 30s
@@ -256,8 +262,10 @@ services:
     pids_limit: 512
     profiles: ["realtime"]
     # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
-    # Dev only: plain http on the internal compose network, published on loopback. Production recording storage is an
-    # https S3 endpoint (the API refuses http in production, #453) — never expose this service as the prod store front.
+    # Dev only: plain http on the internal backend network only (egress is the consumer). No host publish and no edge
+    # membership: on edge, Docker DNS for "seaweedfs" also returns an address where S3 does not listen (seaweedfs-only
+    # backend IP), so the api could not reach it. Production recording storage is an https S3 endpoint (the API refuses
+    # http in production, #453) — never expose this service as the prod store front.
     # Pin verified 2026-12-15: tag 4.58 and latest share one digest on Docker Hub; `weed version` in the image reports 4.58.
     image: docker.io/chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     command: ["server", "-filer", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.encryptVolumeData", "-dir=/data", "-volume.max=0"]
@@ -267,10 +275,8 @@ services:
     volumes:
       - seaweedfs-data:/data
       - ./infra/seaweedfs/secrets/s3.json:/etc/seaweedfs/s3.json:ro  # from gen-s3-config.sh
-    ports:
-      - "127.0.0.1:8333:8333"   # S3 API, local only
     restart: unless-stopped
-    networks: [edge, backend]
+    networks: [backend]
 
   egress:
     mem_limit: 1g
@@ -345,8 +351,11 @@ services:
       - ./infra/livekit/livekit.yaml.tmpl:/etc/livekit/livekit.yaml.tmpl:ro
     ports:
       - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
+      - "[::1]:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
       - "127.0.0.1:7881:7881"   # RTC over TCP fallback
+      - "[::1]:7881:7881"   # RTC over TCP fallback
       - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
+      - "[::1]:50000-50100:50000-50100/udp"  # RTC media (local dev range)
     restart: unless-stopped
     networks: [edge, backend]
 
@@ -373,7 +382,9 @@ services:
       - ./infra/edge/mediamtx.yml:/mediamtx.yml:ro
     ports:
       - "127.0.0.1:8889:8889"
+      - "[::1]:8889:8889"
       - "127.0.0.1:8189:8189/udp"
+      - "[::1]:8189:8189/udp"
     restart: unless-stopped
     networks: [edge]
 
@@ -425,6 +436,7 @@ services:
       - ./infra/edge/frigate.yml:/config/config.yml:ro
     ports:
       - "127.0.0.1:5000:5000"
+      - "[::1]:5000:5000"
     depends_on:
       - edge-mqtt
       - edge-mediamtx
@@ -487,6 +499,7 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:1935:1935"
+      - "[::1]:1935:1935"
     restart: unless-stopped
     networks: [edge, backend]
 
@@ -517,7 +530,9 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:5060:5060/udp"
+      - "[::1]:5060:5060/udp"
       - "127.0.0.1:10000-10100:10000-10100/udp"
+      - "[::1]:10000-10100:10000-10100/udp"
     restart: unless-stopped
     networks: [edge, backend]
 
@@ -537,6 +552,7 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
+      - "[::1]:${WEB_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null"]
       interval: 30s
@@ -561,6 +577,7 @@ services:
         PUBLIC_ANALYTICS_WEBSITE_ID: ${PUBLIC_ANALYTICS_WEBSITE_ID:-}
     ports:
       - "127.0.0.1:${SITE_PORT:-4321}:8080"
+      - "[::1]:${SITE_PORT:-4321}:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null"]
       interval: 30s
@@ -607,6 +624,7 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${ANALYTICS_PORT:-3100}:3000"
+      - "[::1]:${ANALYTICS_PORT:-3100}:3000"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/heartbeat >/dev/null"]
       interval: 30s
@@ -641,20 +659,28 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME:-gestiaph}_browser-egress-logs
 
 networks:
+  # Dual-stack (IPv4 + IPv6) on every network: the system must work in both families (project requirement).
+  # edge, backend and analytics take Docker's automatic IPv4 and IPv6 allocation: pinning subnets here would collide
+  # with a second compose project (scripts/test-db.sh) that creates the same networks. agents keeps its IPv4 subnet,
+  # which predates this change, and pins its IPv6 /64 alongside it (with ipam set, Docker allocates only what is listed).
   # Exposed services (published loopback ports) and their inbound callers.
   edge:
     driver: bridge
-  # Databases, Redis and their only clients: no route to or from the outside.
+    enable_ipv6: true
+  # Databases, Redis and their only clients: no route to or from the outside (internal blocks IPv6 egress too).
   backend:
     driver: bridge
     internal: true
+    enable_ipv6: true
   # Umami and its own Postgres stay isolated from the main backend network.
   analytics:
     driver: bridge
     internal: true
+    enable_ipv6: true
   agents:
     driver: bridge
-    enable_ipv6: false
+    enable_ipv6: true
     ipam:
       config:
         - subnet: 10.250.240.0/24
+        - subnet: fd00:250::/64

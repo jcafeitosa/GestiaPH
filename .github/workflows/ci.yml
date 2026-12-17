@@ -1137,6 +1137,15 @@ jobs:
           test "$(uname -m)" = "x86_64"
           test "$(docker image inspect --format '{{.Architecture}}' gestiaph-web:latest)" = "amd64"
 
+      # Runtime gate for the API image: it must declare and run as its numeric non-root user. `USER bun` failed at
+      # container start on the pinned base (no bun passwd entry) while every build step still passed; this step runs the
+      # image itself (only `id`, not the app) so that class of break is caught before publish.
+      - name: Assert the API image runs as numeric user 1000
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect --format '{{.Config.User}}' gestiaph-api:latest)" = "1000:1000"
+          test "$(docker run --rm --entrypoint id gestiaph-api:latest -u)" = "1000"
+
       # Image secret scanning is intentionally outside this gate, as in container-publish.yml.
       - name: Scan web image with Trivy (fails on CRITICAL/HIGH with a fix)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

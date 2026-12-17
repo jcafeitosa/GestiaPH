@@ -2621,6 +2621,7 @@
         "operationId": "postV1AttendanceExceptionsByIdDecision",
         "parameters": [
           {
+            "description": "Identifier of the exceptions record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -3267,6 +3268,7 @@
         "operationId": "postV1AttendanceOvertime-pre-approvalsByIdDecision",
         "parameters": [
           {
+            "description": "Identifier of the overtime-pre-approvals record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -4598,6 +4600,7 @@
         "operationId": "patchV1AttendanceShiftsById",
         "parameters": [
           {
+            "description": "Identifier of the shifts record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -5490,6 +5493,7 @@
         "operationId": "getV1BillingUnitsByUnitIdStatement",
         "parameters": [
           {
+            "description": "Unit identifier.",
             "in": "path",
             "name": "unitId",
             "required": true,
@@ -8577,6 +8581,7 @@
         "operationId": "getV1CommunicationsAnnouncementsByIdDeliveries",
         "parameters": [
           {
+            "description": "Identifier of the announcements record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -8776,6 +8781,7 @@
         "operationId": "postV1CommunicationsAnnouncementsByIdRead",
         "parameters": [
           {
+            "description": "Identifier of the announcements record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -8865,6 +8871,7 @@
         "operationId": "putV1CommunicationsPreferencesByChannel",
         "parameters": [
           {
+            "description": "Channel name.",
             "in": "path",
             "name": "channel",
             "required": true,
@@ -9566,6 +9573,7 @@
         "operationId": "getV1ConvivenciaCasesById",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -9952,6 +9960,7 @@
         "operationId": "postV1ConvivenciaCasesByIdAppeal",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -10144,6 +10153,7 @@
         "operationId": "postV1ConvivenciaCasesByIdAppealResolve",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -10590,6 +10600,7 @@
         "operationId": "postV1ConvivenciaCasesByIdClose",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -10972,6 +10983,7 @@
         "operationId": "postV1ConvivenciaCasesByIdCommittee",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -11420,6 +11432,7 @@
         "operationId": "postV1ConvivenciaCasesByIdDecision",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -11902,6 +11915,7 @@
         "operationId": "postV1ConvivenciaCasesByIdDescargos",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -12100,6 +12114,7 @@
         "operationId": "getV1ConvivenciaCasesByIdEvents",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -12286,6 +12301,7 @@
         "operationId": "getV1ConvivenciaCasesByIdFine-proposal",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -12433,6 +12449,7 @@
         "operationId": "postV1ConvivenciaCasesByIdNotify",
         "parameters": [
           {
+            "description": "Identifier of the cases record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -12886,6 +12903,7 @@
         "operationId": "getV1CopropertiesByCoproperty_idVendors",
         "parameters": [
           {
+            "description": "Coproperty (tenant) identifier, UUID.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -12894,6 +12912,7 @@
             }
           },
           {
+            "description": "Filter by category.",
             "in": "query",
             "name": "category",
             "required": false,
@@ -12904,6 +12923,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -12914,6 +12934,7 @@
             }
           },
           {
+            "description": "Filter by record status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -13158,6 +13179,7 @@
         "operationId": "postV1CopropertiesByCoproperty_idVendors",
         "parameters": [
           {
+            "description": "Coproperty (tenant) identifier, UUID.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -13470,6 +13492,7 @@
         "operationId": "getV1CopropertiesByCoproperty_idVendorsByVendor_id",
         "parameters": [
           {
+            "description": "Coproperty (tenant) identifier, UUID.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -13478,6 +13501,7 @@
             }
           },
           {
+            "description": "Vendor identifier.",
             "in": "path",
             "name": "vendor_id",
             "required": true,
@@ -13678,6 +13702,7 @@
         "operationId": "patchV1CopropertiesByCoproperty_idVendorsByVendor_id",
         "parameters": [
           {
+            "description": "Coproperty (tenant) identifier, UUID.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -13686,6 +13711,7 @@
             }
           },
           {
+            "description": "Vendor identifier.",
             "in": "path",
             "name": "vendor_id",
             "required": true,
@@ -13992,6 +14018,7 @@
         "operationId": "getV1CopropertiesByCoproperty_idVendorsByVendor_idContracts",
         "parameters": [
           {
+            "description": "Coproperty (tenant) identifier, UUID.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -14000,6 +14027,7 @@
             }
           },
           {
+            "description": "Vendor identifier.",
             "in": "path",
             "name": "vendor_id",
             "required": true,
@@ -14195,6 +14223,7 @@
         "operationId": "postV1CopropertiesByCoproperty_idVendorsByVendor_idContracts",
         "parameters": [
           {
+            "description": "Coproperty (tenant) identifier, UUID.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -14203,6 +14232,7 @@
             }
           },
           {
+            "description": "Vendor identifier.",
             "in": "path",
             "name": "vendor_id",
             "required": true,
@@ -14493,6 +14523,7 @@
         "operationId": "postV1CopropertiesByCoproperty_idVendorsByVendor_idUnblock",
         "parameters": [
           {
+            "description": "Coproperty (tenant) identifier, UUID.",
             "in": "path",
             "name": "coproperty_id",
             "required": true,
@@ -14501,6 +14532,7 @@
             }
           },
           {
+            "description": "Vendor identifier.",
             "in": "path",
             "name": "vendor_id",
             "required": true,
@@ -18293,6 +18325,7 @@
         "operationId": "getV1FinanceMonth-close",
         "parameters": [
           {
+            "description": "Reporting period, for example 2026-12.",
             "in": "query",
             "name": "period",
             "required": true,
@@ -18524,6 +18557,7 @@
         "operationId": "getV1FiscalEmisoresByEmisorIdFila",
         "parameters": [
           {
+            "description": "Fiscal issuer (emisor) identifier.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -18532,6 +18566,7 @@
             }
           },
           {
+            "description": "Filter by record state.",
             "in": "query",
             "name": "state",
             "required": false,
@@ -18998,6 +19033,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFila",
         "parameters": [
           {
+            "description": "Fiscal issuer (emisor) identifier.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -19605,6 +19641,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdEvent",
         "parameters": [
           {
+            "description": "Fiscal issuer (emisor) identifier.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -19613,6 +19650,7 @@
             }
           },
           {
+            "description": "Emission queue item identifier.",
             "in": "path",
             "name": "itemId",
             "required": true,
@@ -20133,6 +20171,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdFaturar",
         "parameters": [
           {
+            "description": "Fiscal issuer (emisor) identifier.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -20141,6 +20180,7 @@
             }
           },
           {
+            "description": "Emission queue item identifier.",
             "in": "path",
             "name": "itemId",
             "required": true,
@@ -20622,6 +20662,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdRegistro",
         "parameters": [
           {
+            "description": "Fiscal issuer (emisor) identifier.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -20630,6 +20671,7 @@
             }
           },
           {
+            "description": "Emission queue item identifier.",
             "in": "path",
             "name": "itemId",
             "required": true,
@@ -23221,6 +23263,7 @@
         "operationId": "getV1GaosAdminUsage",
         "parameters": [
           {
+            "description": "Reporting period, for example 2026-12.",
             "in": "query",
             "name": "period",
             "required": true,
@@ -23586,6 +23629,7 @@
         "operationId": "getV1GaosAgentsById",
         "parameters": [
           {
+            "description": "Identifier of the agents record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -23738,6 +23782,7 @@
         "operationId": "postV1GaosApproval-requestsByIdDecision",
         "parameters": [
           {
+            "description": "Identifier of the approval-requests record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -24162,6 +24207,7 @@
         "operationId": "getV1GaosApprovals",
         "parameters": [
           {
+            "description": "Filter by record status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -24465,6 +24511,7 @@
         "operationId": "postV1GaosDraftsByIdConfirm",
         "parameters": [
           {
+            "description": "Identifier of the drafts record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -25387,6 +25434,7 @@
         "operationId": "postV1GaosKill-switchByIdRelease",
         "parameters": [
           {
+            "description": "Identifier of the kill-switch record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -25650,6 +25698,7 @@
         "operationId": "postV1GaosKill-switchByIdRelease-requests",
         "parameters": [
           {
+            "description": "Identifier of the kill-switch record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -26336,6 +26385,7 @@
         "operationId": "postV1GaosMandatesByIdRevoke",
         "parameters": [
           {
+            "description": "Identifier of the mandates record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -26514,6 +26564,7 @@
         "operationId": "postV1GaosMandatesByIdSuspend",
         "parameters": [
           {
+            "description": "Identifier of the mandates record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -26692,6 +26743,7 @@
         "operationId": "postV1GaosMandatesByIdToken",
         "parameters": [
           {
+            "description": "Identifier of the mandates record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -27067,6 +27119,7 @@
         "operationId": "getV1GaosRunsById",
         "parameters": [
           {
+            "description": "Identifier of the runs record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -27386,6 +27439,7 @@
         "operationId": "postV1GaosRunsByIdApproval-requests",
         "parameters": [
           {
+            "description": "Identifier of the runs record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -27818,6 +27872,7 @@
         "operationId": "postV1GaosRunsByIdCancel",
         "parameters": [
           {
+            "description": "Identifier of the runs record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -28023,6 +28078,7 @@
         "operationId": "postV1GaosRunsByIdComplete",
         "parameters": [
           {
+            "description": "Identifier of the runs record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -28298,6 +28354,7 @@
         "operationId": "postV1GaosRunsByIdPause",
         "parameters": [
           {
+            "description": "Identifier of the runs record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -28503,6 +28560,7 @@
         "operationId": "postV1GaosRunsByIdResume",
         "parameters": [
           {
+            "description": "Identifier of the runs record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -28708,6 +28766,7 @@
         "operationId": "postV1GaosRunsByIdTool-calls",
         "parameters": [
           {
+            "description": "Identifier of the runs record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -28972,6 +29031,7 @@
         "operationId": "getV1GaosTasks",
         "parameters": [
           {
+            "description": "Filter by record status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -29407,6 +29467,7 @@
         "operationId": "getV1GovernanceApprovals",
         "parameters": [
           {
+            "description": "Opaque pagination cursor from the previous page's next_cursor.",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -29416,6 +29477,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -29425,6 +29487,7 @@
             }
           },
           {
+            "description": "Identifier of the subject the record refers to.",
             "in": "query",
             "name": "subject_id",
             "required": false,
@@ -29434,6 +29497,7 @@
             }
           },
           {
+            "description": "Type of the subject the record refers to.",
             "in": "query",
             "name": "subject_type",
             "required": false,
@@ -30392,6 +30456,7 @@
         "operationId": "getV1InsuranceClaims",
         "parameters": [
           {
+            "description": "Opaque pagination cursor from the previous page's next_cursor.",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -30401,6 +30466,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -30412,6 +30478,7 @@
             }
           },
           {
+            "description": "Identifier of the insurance policy.",
             "in": "query",
             "name": "policy_id",
             "required": false,
@@ -31025,6 +31092,7 @@
         "operationId": "getV1InsuranceClaimsById",
         "parameters": [
           {
+            "description": "Identifier of the claims record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -31328,6 +31396,7 @@
         "operationId": "postV1InsuranceClaimsByIdDocuments",
         "parameters": [
           {
+            "description": "Identifier of the claims record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -31528,6 +31597,7 @@
         "operationId": "patchV1InsuranceClaimsByIdPayee",
         "parameters": [
           {
+            "description": "Identifier of the claims record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -31829,6 +31899,7 @@
         "operationId": "postV1InsuranceClaimsByIdPayments",
         "parameters": [
           {
+            "description": "Identifier of the claims record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -32145,6 +32216,7 @@
         "operationId": "patchV1InsuranceClaimsByIdStatus",
         "parameters": [
           {
+            "description": "Identifier of the claims record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -32450,6 +32522,7 @@
         "operationId": "getV1InsurancePolicies",
         "parameters": [
           {
+            "description": "Opaque pagination cursor from the previous page's next_cursor.",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -32459,6 +32532,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -33068,6 +33142,7 @@
         "operationId": "getV1InsurancePoliciesById",
         "parameters": [
           {
+            "description": "Identifier of the policies record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -33333,6 +33408,7 @@
         "operationId": "postV1InsurancePoliciesByIdAssets",
         "parameters": [
           {
+            "description": "Identifier of the policies record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -33515,6 +33591,7 @@
         "operationId": "postV1InsurancePoliciesByIdCancel",
         "parameters": [
           {
+            "description": "Identifier of the policies record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -33801,6 +33878,7 @@
         "operationId": "postV1InsurancePoliciesByIdCommissions",
         "parameters": [
           {
+            "description": "Identifier of the policies record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -34094,6 +34172,7 @@
         "operationId": "postV1InsurancePoliciesByIdRenewals",
         "parameters": [
           {
+            "description": "Identifier of the policies record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -34438,6 +34517,7 @@
         "operationId": "getV1InsuranceRisk-matrix-items",
         "parameters": [
           {
+            "description": "Opaque pagination cursor from the previous page's next_cursor.",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -34447,6 +34527,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -34909,6 +34990,7 @@
         "operationId": "putV1InsuranceRisk-matrix-itemsById",
         "parameters": [
           {
+            "description": "Identifier of the risk-matrix-items record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -40364,6 +40446,7 @@
         "operationId": "postV1Move-requestsByIdApprove",
         "parameters": [
           {
+            "description": "Identifier of the move-requests record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -40563,6 +40646,7 @@
         "operationId": "postV1Move-requestsByIdCancel",
         "parameters": [
           {
+            "description": "Identifier of the move-requests record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -40756,6 +40840,7 @@
         "operationId": "postV1Move-requestsByIdReject",
         "parameters": [
           {
+            "description": "Identifier of the move-requests record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -42745,6 +42830,7 @@
         "operationId": "patchV1ParcelsByIdDeliver",
         "parameters": [
           {
+            "description": "Identifier of the parcels record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -43006,6 +43092,7 @@
         "operationId": "postV1ParcelsByIdNotify",
         "parameters": [
           {
+            "description": "Identifier of the parcels record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -43172,6 +43259,7 @@
         "operationId": "patchV1ParcelsByIdReturn",
         "parameters": [
           {
+            "description": "Identifier of the parcels record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -43627,6 +43715,7 @@
         "operationId": "getV1PatrimonioAssets",
         "parameters": [
           {
+            "description": "Filter by category.",
             "in": "query",
             "name": "category",
             "required": false,
@@ -43647,6 +43736,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -43658,6 +43748,7 @@
             }
           },
           {
+            "description": "Number of items to skip before the page.",
             "in": "query",
             "name": "offset",
             "required": false,
@@ -43669,6 +43760,7 @@
             }
           },
           {
+            "description": "Filter by record status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -44445,6 +44537,7 @@
         "operationId": "getV1PatrimonioAssetsById",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -44728,6 +44821,7 @@
         "operationId": "patchV1PatrimonioAssetsById",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -45179,6 +45273,7 @@
         "operationId": "getV1PatrimonioAssetsByIdActivity",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -45187,6 +45282,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -45198,6 +45294,7 @@
             }
           },
           {
+            "description": "Number of items to skip before the page.",
             "in": "query",
             "name": "offset",
             "required": false,
@@ -45406,6 +45503,7 @@
         "operationId": "postV1PatrimonioAssetsByIdDecommission",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -45751,6 +45849,7 @@
         "operationId": "getV1PatrimonioAssetsByIdDocuments",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -45885,6 +45984,7 @@
         "operationId": "postV1PatrimonioAssetsByIdDocuments",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -46066,6 +46166,7 @@
         "operationId": "deleteV1PatrimonioAssetsByIdDocumentsByLink_id",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -46074,6 +46175,7 @@
             }
           },
           {
+            "description": "Drive link identifier.",
             "in": "path",
             "name": "link_id",
             "required": true,
@@ -46198,6 +46300,7 @@
         "operationId": "getV1PatrimonioAssetsByIdWork-orders",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -46206,6 +46309,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -46217,6 +46321,7 @@
             }
           },
           {
+            "description": "Number of items to skip before the page.",
             "in": "query",
             "name": "offset",
             "required": false,
@@ -46408,6 +46513,7 @@
         "operationId": "postV1PatrimonioAssetsByIdWork-orders",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -46609,6 +46715,7 @@
         "operationId": "postV1PatrimonioAssetsByIdWork-ordersByLink_idUnlink",
         "parameters": [
           {
+            "description": "Identifier of the assets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -46617,6 +46724,7 @@
             }
           },
           {
+            "description": "Drive link identifier.",
             "in": "path",
             "name": "link_id",
             "required": true,
@@ -49978,6 +50086,7 @@
         "operationId": "getV1PlatformFinanceFe-documents",
         "parameters": [
           {
+            "description": "Identifier of the invoice.",
             "in": "query",
             "name": "invoice_id",
             "required": true,
@@ -50437,6 +50546,7 @@
         "operationId": "postV1PlatformFinanceFe-documentsByIdRegister",
         "parameters": [
           {
+            "description": "Identifier of the fe-documents record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -53772,6 +53882,7 @@
         "operationId": "getV1PlatformSacTicketsById",
         "parameters": [
           {
+            "description": "Identifier of the tickets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -55891,6 +56002,7 @@
         "operationId": "getV1PlatformSupport-sessionsActive",
         "parameters": [
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -58176,6 +58288,7 @@
         "operationId": "postV1PorteriaVisitsByIdCheck-out",
         "parameters": [
           {
+            "description": "Identifier of the visits record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -60720,6 +60833,7 @@
         "operationId": "getV1Reservations",
         "parameters": [
           {
+            "description": "Opaque pagination cursor from the previous page's next_cursor.",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -60729,6 +60843,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -61163,6 +61278,7 @@
         "operationId": "getV1ReservationsMine",
         "parameters": [
           {
+            "description": "Opaque pagination cursor from the previous page's next_cursor.",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -61172,6 +61288,7 @@
             }
           },
           {
+            "description": "Maximum number of items to return.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -62289,6 +62406,7 @@
         "operationId": "getV1SacTicketsById",
         "parameters": [
           {
+            "description": "Identifier of the tickets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -62513,6 +62631,7 @@
         "operationId": "postV1SacTicketsByIdAssign",
         "parameters": [
           {
+            "description": "Identifier of the tickets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -62717,6 +62836,7 @@
         "operationId": "postV1SacTicketsByIdComments",
         "parameters": [
           {
+            "description": "Identifier of the tickets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -62948,6 +63068,7 @@
         "operationId": "postV1SacTicketsByIdEscalate",
         "parameters": [
           {
+            "description": "Identifier of the tickets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -63150,6 +63271,7 @@
         "operationId": "patchV1SacTicketsByIdPriority",
         "parameters": [
           {
+            "description": "Identifier of the tickets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -63360,6 +63482,7 @@
         "operationId": "patchV1SacTicketsByIdStatus",
         "parameters": [
           {
+            "description": "Identifier of the tickets record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -64968,6 +65091,7 @@
         "operationId": "postV1SignEnvelopesByIdDecline",
         "parameters": [
           {
+            "description": "Identifier of the envelopes record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -65233,6 +65357,7 @@
         "operationId": "getV1SignEnvelopesByIdEvidence-package",
         "parameters": [
           {
+            "description": "Identifier of the envelopes record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -65391,6 +65516,7 @@
         "operationId": "postV1SignEnvelopesByIdOtp",
         "parameters": [
           {
+            "description": "Identifier of the envelopes record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -65501,6 +65627,7 @@
         "operationId": "postV1SignEnvelopesByIdSend",
         "parameters": [
           {
+            "description": "Identifier of the envelopes record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -65711,6 +65838,7 @@
         "operationId": "postV1SignEnvelopesByIdSign",
         "parameters": [
           {
+            "description": "Identifier of the envelopes record targeted by this route.",
             "in": "path",
             "name": "id",
             "required": true,
@@ -72812,7 +72940,12 @@
       }
     }
   },
-  "servers": [],
+  "servers": [
+    {
+      "description": "Mesma origem que serve este documento",
+      "url": "/"
+    }
+  ],
   "tags": [
     {
       "description": "Door access commands.",
@@ -72843,6 +72976,7 @@
       "name": "communications"
     },
     {
+      "description": "Convivencia cases: complaints, the committee act and recommendation, and resident appeals resolved by the council.",
       "name": "convivencia"
     },
     {
@@ -72866,6 +73000,7 @@
       "name": "finance"
     },
     {
+      "description": "Electronic invoicing (DIAN) emission queue: pre-invoices, portal registration, contingency and billing status.",
       "name": "fiscal"
     },
     {
@@ -72981,6 +73116,7 @@
       "name": "security"
     },
     {
+      "description": "Electronic signature envelopes: ordered signers, OTP confirmation, decline, and the sealed evidence package.",
       "name": "signature"
     },
     {

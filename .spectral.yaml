@@ -31,3 +31,36 @@ rules:
       function: enumeration
       functionOptions:
         values: [tenant, platform, session, public, secret, delegated, agent]
+  # Success-response rule: the official rule is replaced, not weakened. Every operation must declare a 2xx or 3xx
+  # response, except the refusal-only operations listed in the given filter below. Those exist only to refuse the
+  # call by design, so they have no honest success response to declare:
+  #   GET  /.well-known/oauth-authorization-server   501  OAuth authorization server metadata is not published yet
+  #   POST /v1/agents/oauth/authorize                501  agent OAuth flow is closed
+  #   POST /v1/agents/oauth/token                    501  agent OAuth flow is closed
+  #   POST /v1/agents/oauth/register                 501  agent OAuth flow is closed
+  #   POST /v1/integrations/openbot/oauth/authorize  501  OpenBot OAuth flow is closed
+  #   POST /v1/integrations/openbot/oauth/token      501  OpenBot OAuth flow is closed
+  #   POST /v1/integrations/openbot/oauth/register   501  OpenBot OAuth flow is closed
+  #   POST /v1/documents/assets/{id}/signature-requests 501 closed gate: refused until M36 exists
+  #   POST /v1/documents/drive-links                 409  not connected: always refused
+  # The list must equal the catalog entries with successStatus >= 400. apps/api/src/openapi/spectral-refusal.test.ts
+  # fails on any drift between this filter and catalog.ts.
+  operation-success-response: off
+  operation-success-response-or-refusal:
+    description: Every operation must declare a 2xx or 3xx response, except the refusal-only operations listed in this filter.
+    message: "{{path}}: operation {{property}} must declare a 2xx or 3xx response"
+    severity: error
+    given: "$.paths[*][?(!(@parentProperty=='/.well-known/oauth-authorization-server' && @property=='get') && !(@parentProperty=='/v1/agents/oauth/authorize' && @property=='post') && !(@parentProperty=='/v1/agents/oauth/token' && @property=='post') && !(@parentProperty=='/v1/agents/oauth/register' && @property=='post') && !(@parentProperty=='/v1/integrations/openbot/oauth/authorize' && @property=='post') && !(@parentProperty=='/v1/integrations/openbot/oauth/token' && @property=='post') && !(@parentProperty=='/v1/integrations/openbot/oauth/register' && @property=='post') && !(@parentProperty=='/v1/documents/assets/{id}/signature-requests' && @property=='post') && !(@parentProperty=='/v1/documents/drive-links' && @property=='post'))]"
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [responses]
+          properties:
+            responses:
+              type: object
+              not:
+                propertyNames:
+                  not:
+                    pattern: "^[23]"

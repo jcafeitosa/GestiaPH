@@ -159,6 +159,9 @@ export const TAG_DESCRIPTIONS: Descriptions = {
   "/v1/platform/support-sessions/active.get": {
     id: "Identificador único da sessão de suporte",
   },
+  convivencia: "Convivencia cases: complaints, the committee act and recommendation, and resident appeals resolved by the council.",
+  fiscal: "Electronic invoicing (DIAN) emission queue: pre-invoices, portal registration, contingency and billing status.",
+  signature: "Electronic signature envelopes: ordered signers, OTP confirmation, decline, and the sealed evidence package."
 };
 // Keys end at the parameter being described so subroutes reuse the same resource description.
 export const PATH_PARAMETER_DESCRIPTIONS: Descriptions = {

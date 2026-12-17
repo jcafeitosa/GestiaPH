@@ -10,6 +10,7 @@ import { logError, logInfo } from "./observability/logger.ts";
 import { installProcessErrorHandlers } from "./observability/process-errors.ts";
 import { startOutboxRelayFromEnv } from "./events/composition.ts";
 import { startAuditCheckpointing } from "./modules/compliance/checkpoint-scheduler.ts";
+import { createServer } from "node:net";
 
 let faultDrain: (() => Promise<unknown>) | undefined;
 installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDrain?.() ?? Promise.resolve());
@@ -47,7 +48,19 @@ const stopCheckpoints = startAuditCheckpointing(process.env, {
   log: (message) => console.log(message),
 });
 
-app.listen({ port, hostname: "0.0.0.0" });
+// Dual-stack: "::" aceita IPv4 (mapeado) e IPv6. A família é sondada antes do bind real, com porta 0: só um
+// host sem suporte a IPv6 (EAFNOSUPPORT/EADDRNOTAVAIL) cai para 0.0.0.0, e o motivo é registrado. Conflito de porta
+// e outros erros no bind real não são mascarados: o listen lança e o processo não sobe.
+function ipv6Usable(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createServer();
+    probe.once("error", (error: NodeJS.ErrnoException) => resolve(!["EAFNOSUPPORT", "EADDRNOTAVAIL"].includes(error.code ?? "")));
+    probe.listen(0, "::", () => probe.close(() => resolve(true)));
+  });
+}
+const listenHost = (await ipv6Usable()) ? "::" : "0.0.0.0";
+if (listenHost === "0.0.0.0") console.warn("[api] host sem IPv6 utilizável; escutando só em IPv4 (0.0.0.0)");
+app.listen({ port, hostname: listenHost });
 
 const shutdownDeps = {
   stopServer: () => {

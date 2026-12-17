@@ -27,6 +27,11 @@ RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client brotli-libs cu
 RUN apk add --no-cache --upgrade nginx
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
+# Rate-limit key for the anonymous zone (IPv6 per /64), computed by njs. The njs module ships with the nginx package as a
+# dynamic module and must be loaded in the main context, before http { }; the stock nginx.conf does not load it.
+COPY apps/web/nginx/js/anon-key.js /etc/nginx/js/anon-key.js
+RUN sed -i '1i load_module /usr/lib/nginx/modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf \
+ && head -1 /etc/nginx/nginx.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 COPY apps/web/public/health /usr/share/nginx/html/health
 USER 101

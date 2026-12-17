@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { Role } from "../../auth/roles.ts";
 import { env } from "../../env.ts";
+import { rateLimitIpKey } from "../../security/client-ip.ts";
 import { consumePublicQuota, type QuotaLimit } from "../../security/public-rate-limit.ts";
 import { clientIp } from "../../tenant/audit.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
@@ -124,7 +125,7 @@ function notFoundFailure(): Failure {
  * secret-keyed pseudonym.
  */
 export function ipQuotaKey(ip: string): string {
-  return `vendor-bid:ip:${createHash("sha256").update(ip, "utf8").digest("hex")}`;
+  return `vendor-bid:ip:${createHash("sha256").update(rateLimitIpKey(ip), "utf8").digest("hex")}`;
 }
 
 function bidNotFoundFailure(): Failure {

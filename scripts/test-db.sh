@@ -18,13 +18,19 @@ SUPER="${POSTGRES_USER:-$(envval POSTGRES_USER)}"; SUPER="${SUPER:-gestiaph}"
 DEVDB="${POSTGRES_DB:-$(envval POSTGRES_DB)}"; DEVDB="${DEVDB:-gestiaph}"
 [ -n "$OWNER_PW" ] || { echo "POSTGRES_OWNER_PASSWORD is not set (.env or environment)" >&2; exit 1; }
 
+# Porta livre nas duas famílias: o publish é 127.0.0.1 e [::1] com a mesma porta. Escolhe pela IPv4 e confere a IPv6.
 free_port() {
-  bun -e 'import { createServer } from "node:net"; const server = createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });'
+  bun -e 'import { createServer } from "node:net"; const listenOn = (host, port) => new Promise((resolve, reject) => { const server = createServer(); server.once("error", reject); server.listen(port, host, () => { const found = server.address().port; server.close(() => resolve(found)); }); });
+    (async () => { for (let attempt = 0; attempt < 20; attempt++) { const port = await listenOn("127.0.0.1", 0); try { await listenOn("::1", port); console.log(port); return; } catch { /* porta ocupada em ::1: tenta outra */ } } throw new Error("sem porta livre em 127.0.0.1 e [::1]"); })();'
 }
 
 PROJECT_DIR="$PWD"
 export COMPOSE_PROJECT_NAME="gestiaph-test-$$"
-export POSTGRES_PORT="${TEST_POSTGRES_PORT:-$(free_port)}"
+# Falha explícita: sem porta livre em 127.0.0.1 e [::1] o script para (o publish [::1] exige ::1 no host).
+if [ -n "${TEST_POSTGRES_PORT:-}" ]; then POSTGRES_PORT_CHOSEN="$TEST_POSTGRES_PORT"; else
+  POSTGRES_PORT_CHOSEN="$(free_port)" || { echo "error: sem porta livre em 127.0.0.1 e [::1]; o host precisa de ::1" >&2; exit 1; }
+fi
+export POSTGRES_PORT="$POSTGRES_PORT_CHOSEN"
 RELAY_PW="$(openssl rand -hex 24)"
 export POSTGRES_RELAY_PASSWORD="$RELAY_PW"
 AUTH_PW="$(openssl rand -hex 24)"
@@ -34,7 +40,9 @@ export POSTGRES_API_PASSWORD="$API_PW"
 # compose validates every service's required variables; analytics-db is not started here
 export ANALYTICS_DB_PASSWORD="${ANALYTICS_DB_PASSWORD:-$(openssl rand -hex 24)}"
 export ANALYTICS_APP_SECRET="${ANALYTICS_APP_SECRET:-$(openssl rand -hex 32)}"
-compose=(docker compose --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
+# compose.test-db.yaml: o db de teste também entra na rede edge, não interna, para publicar a porta no host.
+# Em rede internal: true o Docker descarta a publicação de porta (ver o comentário no arquivo do override).
+compose=(docker compose -f compose.yaml -f compose.test-db.yaml --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
 cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; }
 trap cleanup EXIT
 
@@ -47,7 +55,7 @@ if [ "$exists" != "1" ]; then
   dbpsql -U "$SUPER" -d "$DEVDB" -c 'CREATE DATABASE gestiaph_test OWNER gestiaph_owner' >&2
 fi
 
-URL_BASE="postgres://127.0.0.1:${POSTGRES_PORT}/gestiaph_test"
+URL_BASE="postgres://127.0.0.1:${POSTGRES_PORT}/gestiaph_test"  # família IPv4; este script não prova a família IPv6
 export URL_BASE OWNER_PW RELAY_PW AUTH_PW API_PW
 URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_owner"; url.password = process.env.OWNER_PW!; console.log(url.toString())')"
 RELAY_URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_relay"; url.password = process.env.RELAY_PW!; console.log(url.toString())')"

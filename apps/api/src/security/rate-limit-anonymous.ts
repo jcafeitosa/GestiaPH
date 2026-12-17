@@ -4,6 +4,7 @@
 // and the vendor portal and pilot-lead handler keep their stricter database quotas. This module only classifies
 // routes and builds keys; app.ts performs the admission check.
 import { createHash } from "node:crypto";
+import { rateLimitIpKey } from "./client-ip.ts";
 
 /** Window quota for one bucket. `max` requests are admitted per `windowMs`, counted per client IP. */
 export type RateLimitSpec = { max: number; windowMs: number };
@@ -69,7 +70,7 @@ export function anonymousBucket(pathname: string, method: string): AnonymousBuck
  */
 export function clientIdentity(request: Request): string {
   const ip = request.headers.get("x-real-ip")?.trim() ?? "";
-  return createHash("sha256").update(ip).digest("hex").slice(0, 32);
+  return createHash("sha256").update(rateLimitIpKey(ip)).digest("hex").slice(0, 32);
 }
 
 /**

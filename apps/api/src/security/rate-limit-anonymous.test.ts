@@ -93,6 +93,14 @@ describe("clientIdentity", () => {
       expect(key).not.toContain("203.0.113.7");
     }
   });
+
+  test("IPv6 addresses in one /64 share a bucket, a different /64 does not", () => {
+    const a = clientIdentity(requestFor("/v1/public/pilot-leads", { headers: { "x-real-ip": "2001:db8:1:2::1" } }));
+    const b = clientIdentity(requestFor("/v1/public/pilot-leads", { headers: { "x-real-ip": "2001:db8:1:2:9:9:9:9" } }));
+    const c = clientIdentity(requestFor("/v1/public/pilot-leads", { headers: { "x-real-ip": "2001:db8:1:3::1" } }));
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
+  });
 });
 
 describe("requestBodyTooLarge", () => {

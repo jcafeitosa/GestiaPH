@@ -40,13 +40,36 @@ describe("edge pairing handlers: input checks", () => {
       const res = await handleEdgeAnnounce(
         new Request("http://x/v1/edge/announce", {
           method: "POST",
-          headers: { "x-forwarded-for": "203.0.113.9" },
+          headers: { "x-real-ip": "203.0.113.9" },
           body: JSON.stringify({ device_key: "nope" }),
         }),
       );
       last = res.status;
     }
     expect(last).toBe(429);
+    announceLimiter.reset();
+  });
+
+  test("announce bucket is keyed on X-Real-IP, not on a client-controlled X-Forwarded-For", async () => {
+    announceLimiter.reset();
+    const announce = (headers: Record<string, string>) =>
+      handleEdgeAnnounce(
+        new Request("http://x/v1/edge/announce", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ device_key: "nope" }),
+        }),
+      );
+    // Same X-Real-IP with a rotating X-Forwarded-For: all ten pass the input check, the eleventh is limited.
+    for (let i = 0; i < 10; i++) {
+      expect((await announce({ "x-real-ip": "203.0.113.20", "x-forwarded-for": `198.51.100.${i}` })).status).toBe(400);
+    }
+    expect((await announce({ "x-real-ip": "203.0.113.20", "x-forwarded-for": "198.51.100.99" })).status).toBe(429);
+    // No X-Real-IP: the request does not get a bucket of its own from X-Forwarded-For. It shares the "unknown" bucket.
+    for (let i = 0; i < 10; i++) {
+      expect((await announce({ "x-forwarded-for": `192.0.2.${i}` })).status).toBe(400);
+    }
+    expect((await announce({ "x-forwarded-for": "192.0.2.200" })).status).toBe(429);
     announceLimiter.reset();
   });
 });

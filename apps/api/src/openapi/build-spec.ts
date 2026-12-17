@@ -173,7 +173,7 @@ function queryParameters(schema: z.ZodType, routeKey: string): JsonObject[] {
       const { description: schemaDescription, ...schema } = properties[name] ?? {};
       const description = typeof schemaDescription === "string"
         ? schemaDescription
-        : QUERY_PARAMETER_DESCRIPTIONS[routeKey]?.[name];
+        : (QUERY_PARAMETER_DESCRIPTIONS[routeKey]?.[name] ?? SHARED_QUERY_PARAMETER_DESCRIPTIONS[name]);
       return {
         name,
         in: "query",
@@ -201,6 +201,41 @@ function pathParamsFromPath(path: string): JsonObject[] {
     .map((segment) => ({ name: segment.slice(1), in: "path", required: true, schema: { type: "string" } }));
 }
 
+/** Routes without an explicit path description: named ids get their meaning, a bare `id` names the resource it identifies. */
+const NAMED_PATH_PARAMETERS: Record<string, string> = {
+  coproperty_id: "Coproperty (tenant) identifier, UUID.",
+  emisorId: "Fiscal issuer (emisor) identifier.",
+  itemId: "Emission queue item identifier.",
+  vendor_id: "Vendor identifier.",
+  link_id: "Drive link identifier.",
+  unitId: "Unit identifier.",
+  channel: "Channel name.",
+};
+
+function pathParameterFallback(name: string, previousSegment: string | undefined): string | undefined {
+  const named = NAMED_PATH_PARAMETERS[name];
+  if (named !== undefined) return named;
+  if (name === "id" && previousSegment !== undefined && !previousSegment.startsWith(":")) {
+    return `Identifier of the ${previousSegment} record targeted by this route.`;
+  }
+  return undefined;
+}
+
+/** Query names shared by many list routes; a route-specific description in QUERY_PARAMETER_DESCRIPTIONS still wins. */
+const SHARED_QUERY_PARAMETER_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  limit: "Maximum number of items to return.",
+  offset: "Number of items to skip before the page.",
+  cursor: "Opaque pagination cursor from the previous page's next_cursor.",
+  status: "Filter by record status.",
+  state: "Filter by record state.",
+  category: "Filter by category.",
+  period: "Reporting period, for example 2026-12.",
+  subject_id: "Identifier of the subject the record refers to.",
+  subject_type: "Type of the subject the record refers to.",
+  policy_id: "Identifier of the insurance policy.",
+  invoice_id: "Identifier of the invoice.",
+};
+
 function describePathParameters(path: string, parameters: JsonObject[]): JsonObject[] {
   if (parameters.length === 0) return parameters;
   const segments = path.split("/");
@@ -208,7 +243,9 @@ function describePathParameters(path: string, parameters: JsonObject[]): JsonObj
     if (typeof parameter.description === "string") return parameter;
     const index = segments.indexOf(`:${parameter.name}`);
     const description = index === -1 ? undefined : PATH_PARAMETER_DESCRIPTIONS[segments.slice(0, index + 1).join("/")];
-    return description === undefined ? parameter : { ...parameter, description };
+    if (description !== undefined) return { ...parameter, description };
+    const fallback = index === -1 ? undefined : pathParameterFallback(String(parameter.name), segments[index - 1]);
+    return fallback === undefined ? parameter : { ...parameter, description: fallback };
   });
 }
 
@@ -349,7 +386,7 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
   return sortKeys({
     openapi: OPENAPI_VERSION,
     info: { ...SPEC_INFO },
-    servers: [],
+    servers: [{ url: "/", description: "Mesma origem que serve este documento" }],
     tags: [...tags].sort().map((name) => {
       const description = TAG_DESCRIPTIONS[name];
       return typeof description === "string" ? { name, description } : { name };

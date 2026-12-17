@@ -3,15 +3,16 @@
 # file is included there via conf.d, so the zone sits outside the server block below.
 # GET on the MCP event-stream routes is tenant-authenticated, so those requests carry an empty
 # key and are not counted by the zone (the POST discovery calls are public and counted).
-map "$request_method $uri" $gestiaph_anon_key {
-    "~^GET /v1/(agents|integrations/openbot)/mcp$" "";
-    default $binary_remote_addr;
-}
+# The key is computed by nginx/js/anon-key.js (njs, loaded by the Dockerfile): IPv6 clients count per /64, not per
+# address, so rotating addresses inside one /64 does not escape the limit. The API keys the same way (client-ip.ts).
+js_import anon from /etc/nginx/js/anon-key.js;
+js_set $gestiaph_anon_key anon.anonKey;
 limit_req_zone $gestiaph_anon_key zone=gestiaph_anon:10m rate=10r/s;
 
 server {
   # Unprivileged nginx (UID 101) listens on 8080 (#453); TLS terminates at the ingress, which forwards plain http here.
   listen 8080;
+  listen [::]:8080;
   server_name _;
 
   # Real client IP (RF-055, #980 / GES-97): X-Forwarded-For is trusted only from the two internal ranges of the DOKS

@@ -32,7 +32,9 @@ COPY apps/api/db ./db
 ENV APP_ENV=production
 ENV PORT=3000
 
-USER bun
+# Numeric uid: the pinned bun base has no "bun" passwd entry, so `USER bun` fails at container start.
+# 1000 matches the bun user convention in the official bun image and the agent-runtime uses a numeric user too.
+USER 1000:1000
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10s \

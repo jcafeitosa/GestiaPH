@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { env } from "../../env.ts";
+import { rateLimitIpKey } from "../../security/client-ip.ts";
 import { clientIp } from "../../tenant/audit.ts";
 
 /** Rate limit values live in platform_pilot_lead_submit (5 per hour); mirrored here for the 429 Retry-After header only. */
@@ -64,7 +65,7 @@ export function parsePilotLead(raw: unknown): PilotLeadInput | Response {
 
 /** Salted SHA-256 of the client IP. Requests with no proxy header share one strict bucket. */
 export function ipBucket(request: Request): string {
-  const ip = clientIp(request) ?? "no-ip";
+  const ip = rateLimitIpKey(clientIp(request) ?? "no-ip");
   return createHash("sha256").update(`pilot-lead:${env.BETTER_AUTH_SECRET}:${ip}`).digest("hex");
 }
 
