@@ -1,0 +1,15 @@
+{
+  "country_code": "MX",
+  "payment_providers": [
+    {
+      "name": "Stripe",
+      "base_url": "https://api.stripe.com",
+      "webhook_path": "/v1/webhooks/stripe"
+    },
+    {
+      "name": "Konekta",
+      "base_url": "https://api.konekta.mx",
+      "webhook_path": "/v1/webhooks/konekta"
+    }
+  ]
+}
