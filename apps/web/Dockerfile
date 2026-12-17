@@ -19,16 +19,18 @@ RUN bun run --cwd apps/web build
 FROM public.ecr.aws/nginx/nginx-unprivileged@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
 # Pinned apk upgrades carry the security fixes Trivy flags in the pinned base digest (no nginx-unprivileged 1.30.7-alpine
-# tag is published). nginx and its njs module come from the Alpine repositories of the base image, nothing from nginx.org.
-# Packages are not pinned to a revision: Alpine replaces revisions, and an exact pin breaks the build (it did in CI on
-# 2026-12-16). The base image digest is the pin.
+# tag is published). nginx and nginx-module-njs are the base image's own packages (nginx 1.30.9-r1, nginx-module-njs
+# 1.30.9.1.0.2-r1). The Alpine repository has no nginx-module-njs (it has nginx-mod-http-js and an older nginx 1.30.9-r0), so
+# `apk add --upgrade nginx` does not replace the base's build. Packages are not pinned to a revision: Alpine replaces
+# revisions, and an exact pin breaks the build (it did in CI on 2026-12-16). The base image digest is the pin.
 USER root
 RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib
-RUN apk add --no-cache --upgrade nginx nginx-module-njs
+RUN apk add --no-cache --upgrade nginx \
+ && apk info -e nginx-module-njs >/dev/null
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
-# Rate-limit key for the anonymous zone (IPv6 per /64), computed by njs. nginx-module-njs is a dynamic module (the .so is
-# owned by that package), so it is loaded in the main context, before http { }; the stock nginx.conf does not load it.
+# Rate-limit key for the anonymous zone (IPv6 per /64), computed by njs. The njs module is a dynamic module (the .so is
+# owned by nginx-module-njs), so it is loaded in the main context, before http { }; the stock nginx.conf does not load it.
 COPY apps/web/nginx/js/anon-key.js /etc/nginx/js/anon-key.js
 RUN sed -i '1i load_module /usr/lib/nginx/modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf \
  && head -1 /etc/nginx/nginx.conf
