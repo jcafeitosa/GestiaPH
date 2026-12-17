@@ -25,12 +25,19 @@ describe("anonymous rate-limit key (edge, njs)", () => {
 
   test("compressed forms are expanded before taking the /64", () => {
     expect(rateKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
-    expect(rateKey("::1")).toBe("0:0:0:0::/64");
+    expect(rateKey("::1")).toBe("0.0.0.1");
     expect(rateKey("fd00:117::6")).toBe("fd00:117:0:0::/64");
   });
 
   test("IPv4-mapped addresses are keyed as the IPv4 client", () => {
     expect(rateKey("::ffff:203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  test("other IPv4-embedding forms are keyed on their IPv4, as in client-ip.ts", () => {
+    expect(rateKey("::203.0.113.7")).toBe("203.0.113.7");
+    expect(rateKey("::ffff:0:203.0.113.7")).toBe("203.0.113.7");
+    expect(rateKey("64:ff9b::203.0.113.7")).toBe("203.0.113.7");
+    expect(rateKey("::203.0.113.7")).not.toBe(rateKey("::198.51.100.9"));
   });
 
   test("malformed input is kept verbatim, never widened to a prefix", () => {

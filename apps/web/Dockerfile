@@ -19,19 +19,25 @@ RUN bun run --cwd apps/web build
 FROM public.ecr.aws/nginx/nginx-unprivileged@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
 # Pinned apk upgrades carry the security fixes Trivy flags in the pinned base digest (no nginx-unprivileged 1.30.7-alpine
-# tag is published). The web nginx config uses no optional modules, so nothing is installed from nginx.org: the nginx
-# package comes from the base image's own Alpine repositories. Packages are not pinned to a revision: Alpine replaces
-# revisions, and an exact pin breaks the build (it did in CI on 2026-12-16). The base image digest is the pin.
+# tag is published). nginx and its njs module come from the Alpine repositories of the base image, nothing from nginx.org.
+# Packages are not pinned to a revision: Alpine replaces revisions, and an exact pin breaks the build (it did in CI on
+# 2026-12-16). The base image digest is the pin.
 USER root
 RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib
-RUN apk add --no-cache --upgrade nginx
+RUN apk add --no-cache --upgrade nginx nginx-module-njs
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
-# Rate-limit key for the anonymous zone (IPv6 per /64), computed by njs. The njs module ships with the nginx package as a
-# dynamic module and must be loaded in the main context, before http { }; the stock nginx.conf does not load it.
+# Rate-limit key for the anonymous zone (IPv6 per /64), computed by njs. nginx-module-njs is a dynamic module (the .so is
+# owned by that package), so it is loaded in the main context, before http { }; the stock nginx.conf does not load it.
 COPY apps/web/nginx/js/anon-key.js /etc/nginx/js/anon-key.js
 RUN sed -i '1i load_module /usr/lib/nginx/modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf \
  && head -1 /etc/nginx/nginx.conf
+# Build-time gate for the njs path: the module loads and anon-key.js compiles under this nginx. A version mismatch
+# between nginx and the module fails the image build here, not at runtime.
+RUN printf '%s\n' 'load_module /usr/lib/nginx/modules/ngx_http_js_module.so;' 'events {}' \
+      'http { js_import anon from /etc/nginx/js/anon-key.js; server { listen 8080; } }' > /tmp/njs-check.conf \
+ && nginx -t -c /tmp/njs-check.conf \
+ && rm -f /tmp/njs-check.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 COPY apps/web/public/health /usr/share/nginx/html/health
 USER 101

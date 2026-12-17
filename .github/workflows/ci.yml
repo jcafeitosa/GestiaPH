@@ -1158,6 +1158,53 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+  # The db of scripts/test-db.sh joins the IPv6-enabled networks and publishes [::1]. No other job starts compose, so this
+  # job is the only CI proof that the dual-stack networks and the [::1] publication come up on the runner.
+  compose-dual-stack:
+    name: Compose dual-stack (db on IPv6 networks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: gestiaph-ci-dualstack
+      POSTGRES_PORT: "54329"
+      WOMPI_ENV: sandbox
+      APP_ENV: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Compose validates every service's required variables before it starts db. Random per run, masked, never literals.
+      - name: Generate interpolation values
+        run: |
+          set -euo pipefail
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD POSTGRES_AUTH_PASSWORD POSTGRES_RELAY_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET REDIS_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$var=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Start db on the dual-stack networks
+        run: docker compose -f compose.yaml -f compose.test-db.yaml up -d --wait db
+
+      # Accepting the file is not enough: the networks must have IPv6, and the publish must bind [::1] and accept TCP.
+      - name: Assert IPv6 networks, the [::1] publication and a TCP connection to it
+        run: |
+          set -euo pipefail
+          for net in edge backend; do
+            test "$(docker network inspect --format '{{.EnableIPv6}}' "${COMPOSE_PROJECT_NAME}_${net}")" = "true"
+          done
+          cid="$(docker compose -f compose.yaml -f compose.test-db.yaml ps -q db)"
+          test -n "$cid"
+          port="$(docker port "$cid" 5432/tcp | sed -n 's/.*\[::1\]:\([0-9]*\)$/\1/p')"
+          test -n "$port"
+          python3 -c 'import socket, sys; socket.create_connection(("::1", int(sys.argv[1])), timeout=10).close()' "$port"
+          docker exec "$cid" pg_isready -U gestiaph -d gestiaph
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f compose.yaml -f compose.test-db.yaml down -v --remove-orphans
+
   migration-queue:
     name: migration-queue
     # Only PRs and merge queue entries have a base to compare against; a push to main has none.
@@ -1192,7 +1239,7 @@ jobs:
   # until then the individual checks above remain required as well.
   ci-ok:
     name: ci-ok
-    needs: [repo-sanity, api, contracts, agent-runtime, web-typecheck, e2e, marketing, tenant-rls, demo-seed, backup-restore-drill, mqtt-tenant, containers, migration-queue]
+    needs: [repo-sanity, api, contracts, agent-runtime, web-typecheck, e2e, marketing, tenant-rls, demo-seed, backup-restore-drill, mqtt-tenant, containers, compose-dual-stack, migration-queue]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
