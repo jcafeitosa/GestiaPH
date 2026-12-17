@@ -1,0 +1,11 @@
+{
+  "country_code": "CL",
+  "language": "es-CL",
+  "language_full": "español (Chile)",
+  "number_format": "#,##0.#",
+  "decimal_separator": ",",
+  "thousands_separator": ".",
+  "date_format": "dd/MM/yyyy",
+  "time_format": "HH:mm:ss",
+  "datetime_format": "dd/MM/yyyy HH:mm:ss"
+}

@@ -97,14 +97,14 @@ Papéis `copropietario` e `residente` seguem o modelo de M1. Referência: `apps/
 - US-6 (GAP-20 P2): como residente, quero ver meu extrato de rateio, para conferir o valor cobrado.
 
 Regras (todas as cifras e regras de rateio em [PENDIENTE-ASESOR]):
-- RN-1: contrato de uso de bem comum exige `status = aprobado` por consejo quando D-M50-1 definir alçada; sem alçada definida, o cadastro fica em `borrador` e não gera títulos.
-- RN-2: modelo de remuneração é um de `fijo_m2`, `porcentaje_bruto`, `mixto`. Percentual entre 0 e 100 é validação técnica; limite comercial é [PENDIENTE-ASESOR] (Q-1, hipótese do pedido 5%–15%, não validada para Colômbia).
-- RN-3: receita de percentual exige declaração de faturamento bruto do operador por período; sem declaração, o período não fecha.
-- RN-4: medição de eletroposto é imutável após fechamento de período; correção gera nova linha com motivo.
-- RN-5: ativo com contrato vencido sem renovação gera obrigação em M44 (tipo de obrigação conforme Q-7).
-- RN-6: remoção de ponto de instalação não pode ocorrer enquanto houver contrato `vigente` vinculado.
-- RN-7: todo ativo tem `country_code` e `regulatory_profile_id`; regras de telecom, energia e urbanismo são lidas do perfil, nunca de constante no código.
-- RN-8: destino da receita de antenas/energia/telecom (D24, 2026-12-13; fecha D-R2): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos; split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado).
+- M50-R001 (RN-1): contrato de uso de bem comum exige `status = aprobado` por consejo quando D-M50-1 definir alçada; sem alçada definida, o cadastro fica em `borrador` e não gera títulos.
+- M50-R002 (RN-2): modelo de remuneração é um de `fijo_m2`, `porcentaje_bruto`, `mixto`. Percentual entre 0 e 100 é validação técnica; limite comercial é [PENDIENTE-ASESOR] (Q-1, hipótese do pedido 5%–15%, não validada para Colômbia).
+- M50-R003 (RN-3): receita de percentual exige declaração de faturamento bruto do operador por período; sem declaração, o período não fecha.
+- M50-R004 (RN-4): medição de eletroposto é imutável após fechamento de período; correção gera nova linha com motivo.
+- M50-R005 (RN-5): ativo com contrato vencido sem renovação gera obrigação em M44 (tipo de obrigação conforme Q-7).
+- M50-R006 (RN-6): remoção de ponto de instalação não pode ocorrer enquanto houver contrato `vigente` vinculado.
+- M50-R007 (RN-7): todo ativo tem `country_code` e `regulatory_profile_id`; regras de telecom, energia e urbanismo são lidas do perfil, nunca de constante no código.
+- M50-R008 (RN-8): destino da receita de antenas/energia/telecom (D24, 2026-12-13; fecha D-R2): 100% do líquido ao Fondo de inversión y mejoras (FINV), separado do fundo legal de imprevistos; split só com ata de assembleia; nunca imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado).
 
 ---
 
@@ -199,7 +199,7 @@ Confirmado por busca (`antena`, `telecom`, `solar`, `energy`, `charg`, `lease`, 
 Planejado, não implementado. Aceite (temático 11): nenhum contrato gera título sem aprovação do consejo registrada; receita de operador entra 100% líquida ao Fondo de inversión y mejoras (D24, 2026-12-13); medição individual só com base legal do asesor. Testes numerados:
 
 - T-M50-1 Isolamento: contrato, ponto e medição de um conjunto não aparecem para outro (RLS em CI, bloqueante, G-TENANT; policy nova `TO gestiaph_app`, regra C).
-- T-M50-2 Máquina de estado: contrato não gera título sem aprovação (RN-1); período fechado rejeita escrita (RN-4); ponto com contrato vigente não pode ser removido (RN-6).
+- T-M50-2 Máquina de estado: auditado não gera título sem aprovação (RN-1); período fechado rejeita escrita (RN-4); ponto com contrato vigente não pode ser removido (RN-6).
 - T-M50-3 Percentual: valor fora de 0–100 falha em validação; faixa comercial vem de perfil, não de constante.
 - T-M50-4 Correção de leitura cria nova linha e preserva a original.
 - T-M50-5 Multi-país: perfil de país sem regra ativa bloqueia contrato de energia e telecom com `409`.

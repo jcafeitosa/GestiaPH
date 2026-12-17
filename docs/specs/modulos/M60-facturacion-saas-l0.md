@@ -56,11 +56,11 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 
 - US-1: Como financeiro, quero emitir a fatura mensal de cada cliente, para cobrar a assinatura.
 - US-2: Como financeiro, quero ver MRR por plano e por país, para decidir.
-- RN-1: Fatura emitida é imutável; correção é nota de crédito mais nova fatura. Uma fatura pode receber várias notas de crédito parciais; a soma delas nunca passa do total da fatura (trigger `platform_credit_note_total_guard`, #400).
-- RN-2: Cada fatura carrega `country_code` e moeda (COP nesta fase).
-- RN-3: Cobrança de licença usa `Idempotency-Key` por período.
-- RN-4: O L0 não recebe pagamento de residente: pagamentos de cota ficam no contexto copropiedad (D-E11).
-- RN-5 (caller FE, #297): emitir fatura SaaS cria, na mesma transação, o documento FE da plataforma em `platform_fiscal_document` via o adaptador de M13 (`billing-fiscal.ts`). Sem configuração do emissor (env `GESTIAPH_FE_*`: NIT, nombre legal, prefijo/rango DIAN, medio de pago) ou sem documento fiscal do cliente (`platform_client_account.tax_id_type/tax_id`), o documento nasce `pendente_configuracao` com `reason` estável — nunca inventa NIT, resolução ou documento do cliente, e nunca marca como faturada sem registro do portal DIAN (RN-5/RN-6 de M13). A nota de crédito cria seu documento FE `nota_credito`: reversão total (crédito igual ao total da fatura) tem base e IVA exatos da fatura original e referencia o FE original quando este está `registrada`; crédito parcial fica `pendente_configuracao` (`partial_credit_tax_split_pending`) até o contador definir a regra de rateio do IVA — não se inventa rateio.
+- M60-R001 (RN-1): Fatura emitida é imutável; correção é nota de crédito mais nova fatura. Uma fatura pode receber várias notas de crédito parciais; a soma delas nunca passa do total da fatura (trigger `platform_credit_note_total_guard`, #400).
+- M60-R002 (RN-2): Cada fatura carrega `country_code` e moeda (COP nesta fase).
+- M60-R003 (RN-3): Cobrança de licença usa `Idempotency-Key` por período.
+- M60-R004 (RN-4): O L0 não recebe pagamento de residente: pagamentos de cota ficam no contexto copropiedad (D-E11).
+- M60-R005 (RN-5) (caller FE, #297): emitir fatura SaaS cria, na mesma transação, o documento FE da plataforma em `platform_fiscal_document` via o adaptador de M13 (`billing-fiscal.ts`). Sem configuração do emissor (env `GESTIAPH_FE_*`: NIT, nombre legal, prefijo/rango DIAN, medio de pago) ou sem documento fiscal do cliente (`platform_client_account.tax_id_type/tax_id`), o documento nasce `pendente_configuracao` com `reason` estável — nunca inventa NIT, resolução ou documento do cliente, e nunca marca como faturada sem registro do portal DIAN (RN-5/RN-6 de M13). A nota de crédito cria seu documento FE `nota_credito`: reversão total (crédito igual ao total da fatura) tem base e IVA exatos da fatura original e referencia o FE original quando este está `registrada`; crédito parcial fica `pendente_configuracao` (`partial_credit_tax_split_pending`) até o contador definir a regra de rateio do IVA — não se inventa rateio.
 
 ## 5. Modelo de dados
 

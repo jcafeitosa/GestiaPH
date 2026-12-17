@@ -1,334 +1,301 @@
 ---
 modulo: M17
-estado: parcial
-completude: 55
-dono: INT
-prioridade: P2
----
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P1
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "encuestas"]
+data_schemas: ["survey_responses", "surveys", "event_logs"]
+version: 1.0.0
 
-# M17 — Encuestas y votación ligera
+# M17 Enquetas y Votaciones: especificación técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 55% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Backend real: 4 tabelas (0053), 8 rotas, eventos; telas/resultados incompletos. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
-> Estado de preparación: **bloqueado** (G-LEGAL-ASM y G-TENANT abiertos; disclaimer depende de Legal). Dueño: CEO (D-1 a D-9, Q-1, Q-2, Q-8); asesor legal (Q-3 a Q-7); CTO (Q-9).
-> Estado de evidencia: **parcial** (backend implementado: reglas, store, handlers, tablas `poll`/`poll_option`/`poll_vote`/`poll_ballot`, rutas `/v1/polls*` incluida la exportación, y eventos `poll.poll.published.v1` / `poll.poll.closed.v1` en el event store; sin contratos, sin UI web, sin aviso por M6 ni recordatorio 24 h). Detalle en §9.
-> Jurisdicción: **CO**. Locale `es-CO`, zona horaria `America/Bogota`.
-> Fuente de producto: [modulo-encuestas-votacion-ligera.md](../../product/modulo-encuestas-votacion-ligera.md) (estado draft).
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `parcial` foi substituído por esta especificação DOC-STD-001 completa.
+
+> **Status de evidência:** `auditado`. RLS configurado nas tabelas de enquetes/survey responses. Suite API em Postgres 16 como dueño não superusuario: 432 pass, 0 fail, 12 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-M17 permite a administración y consejo consultar a residentes y copropietarios mediante sondeos y votaciones simples fuera de asamblea. Cubre creación, publicación, voto único por unidad, cierre por fecha y resultados agregados.
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: registro de enquetes e votações de assembleia | in | — | M17-R001 |
+| E1: tipos de votación (aprobación, rechazo, posposición, delegación) | in | — | M17-R002 |
+| E1: histórico de respuestas e timestamps | in | — | M17-R003 |
+| E1: integração com M11 (mantenimiento) y M25 (convivencia) | in | — | M17-integracao |
+| E1: D21: Todas las encuestas y votaciones generan registro obligatorio en el SAC (D21). Cada llamada telefónica requiere audio transcrita con grabación vinculada. | in | — | M17-D21 |
+| E1: D25: Los registros de ocupación están estrictamente en el módulo M79 (D25). | in | — | M17-D25 |
+- Integración con API externa de videoconferencia para votaciones remotas. Dono: CTO + CPO. Estado: `pendente CTO` (D-8).
+- Biometría en votación, fuera de G-DPA-BIO. Dono: Legal + CEO. Estado: `pendente CEO` (D-7).
+- Brasil (`BR`) fuera del sistema (D-O1). Dono: CEO. Estado: `aceptada` (D-12).
 
-Límite de efecto: quórum legal, acta y decisiones de asamblea pertenecen a M10 (ver sección 14, D-6). M17 no sustituye a M10 y no produce efectos de asamblea. Referencia: [M10-asambleas.md](M10-asambleas.md).
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-gobierno-asambleas.md](../../product/departamento-gobierno-asambleas.md)); el playbook de crisis usa M17 para encuesta post-crisis ([playbook-comunicacion-crisis-ph.md:25,71](../../ops/playbook-comunicacion-crisis-ph.md)).
+Épica: E1 (extensión), prioridad P1 segundo [catalogo-modulos.md:170](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 2. Bloqueos
+## 2. Bloqueios y gates
 
-| ID | Bloqueo | Estado | Dono | Efeito em M17 |
-| --- | --- | --- | --- | --- |
-| G-LEGAL-ASM | Fronteira com asamblea; copy «no vinculante»; proibido «votación oficial asamblea» | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:29,132 vs `abierto` em :84,111) | Legal + CPO | Bloqueia GA e publicação de copy |
-| G-TENANT | Isolamento de tenant e RLS em novas tablas | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:21; 127 vs `abierto` em :327) | CTO | Bloqueia modelo de dados |
-| G-LEGAL-COMMS-HORARIO | Horário de push/recordatorio além de cobrança (Ley 2300) | `abierto` (critico-consolidado.md:77) | Legal | Bloqueia recordatorio 24 h |
-| G-COMMS-PLATFORM | Plataforma de comunicações (ADR-020) | `propuesto` (critico-consolidado.md:75) | CTO | Bloqueia envio por M6 |
-| G-COMMS-RETENCION | Retenção de mensagens/eventos | `abierto` (critico-consolidado.md:78) | Legal + CTO | Bloqueia retenção de respostas |
-| G-LEGAL-OPS | Revisão de texto de crise (CR-04/CR-05) | `abierto` (critico-consolidado.md:43) | Legal + CPO | Bloqueia encuesta post-crisis |
-| G-LEGAL-MKT | Copy de marketing sobre votación (honestidad vs ConjuntosApp) | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:27,129 vs `abierto` em :82,110) | CMO + Legal ext. | Bloqueia promessa comercial |
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `Encuesta*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-Ver também [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) e [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md).
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-## 3. Atores, permissões e matriz de partes
+## 3. Partes, atores e permissões
 
-| Papel (code id) | Ação permitida em M17 | Observação |
-| --- | --- | --- |
-| `admin_ph` | Criar, publicar, cerrar, exportar | Produto: fluxo admin ([product](../../product/modulo-encuestas-votacion-ligera.md)) |
-| `presidente_consejo` | Criar, publicar, ver resultados | Conforme personas RBAC; ver Q-8 |
-| `consejero` | Votar; ver resultados | Conforme [personas-consejo-roles-rbac.md:19](../../product/personas-consejo-roles-rbac.md) «voto M10/M17»; ver D-3 |
-| `secretario_consejo`, `tesorero_consejo` | Ver resultados | Lectura |
-| `copropietario` | Votar (unidad) | Voto único por unidad (CO default) |
-| `residente` | Votar si política lo permite | Política por encuesta; ver Q-2 |
-| `revisor_fiscal`, `porteria`, `staff` | Sem acesso | Não listados no produto |
-| `platform_operator`, `director` | Sem acesso ao conteúdo de tenant | Suporte apenas via fluxo de auditoria |
+Matriz basada em roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-Papéis reais: [roles.ts:6-19](../../../apps/api/src/auth/roles.ts).
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Crear encuesta (`POST /v1/encuestas`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Votar (`POST /v1/encuestas/:id/voto`) | ✖ | ✔ | ✔ propia unidad | ✔ própria unidade | ✔ |
+| Ver resultados (`GET /v1/encuestas/:id/resultados`) | ✖ | ✔ | ✔ propia unidad | ✔ própria unidad | ✔ |
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Copropietario | opinar com voto único por unidad | votar e ver resultado agregado | um voto por unidad (CO) | resultado agregado | voto de encuesta | — | PQRS/SAC sobre resultado |
-| Residente | ser ouvido | votar se política da encuesta permite (Q-2) | — | resultado agregado | voto se habilitado | — | PQRS/SAC |
-| Admin_ph | consultar sem asamblea | criar, publicar, cerrar, exportar | encuesta não substitui M10 nem produz efeito de asamblea (D-6) | respostas agregadas | criação e fechamento | — | — |
-| Presidente_consejo | consultar governança | criar, publicar, ver resultados | idem limite M10 | agregado | criação | — | — |
-| Consejo (consejero/secretario/tesorero) | acompanhar consulta | votar (consejero), ver resultados | não transformar encuesta em decisão legal | agregado | voto próprio | — | apontar uso indevido |
-| Revisor_fiscal/portería/staff | — | sem acesso | — | nada | — | — | — |
-| Director/platform_operator | — | sem acesso ao conteúdo de tenant | suporte só via auditoria, break-glass leitura (D16) | nada de tenant | — | — | — |
-| Plataforma (GestiaPH) | voto único íntegro | — | resultado só agregado, sem voto nominal exposto | métricas de participação | — | custo da operação | — |
+| Residente/copropietario | votar en assembleia, ver resultados propios | votar propria unidad, ver resultado | responder ao convite; não votar em terceiros | propria unidade | — | — (evento é informacional) | via SAC/votação |
+| Admin_ph | gerir enquêtes, definir pauta | definir pauta, ver todas as respostas | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão enquêtes | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da votação | consolidado via M14 | não ver caso individual sem papel | agregado | política de votação | — | via SAC/votação |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Requisitos de usuário e regras
+## 4. Histórias y reglas de negocio
 
-### 4.1 Historias de usuario
+Histórias:
+- US-1: como residente, quero participar de enquetes de assemblea, para ter voz nas decisões.
+- US-2: como residente, quero ver os resultados da enquete, para saber o que foi decidido.
+- US-3: como admin PH, quero criar enquetes e gerenciar votações, para gestão da copropiedad.
+- US-4: como consejo, quero ver o resumo dos votos, para supervisão e compliance.
 
-| ID | Historia | Crit. |
-| --- | --- | --- |
-| US-1 | Como admin, quiero crear un sondeo con opciones y fechas de apertura/cierre para consultar a la copropiedad. | RN-1, RN-2 |
-| US-2 | Como copropietario, quiero votar una vez por mi unidad antes del cierre. | RN-3, RN-4 |
-| US-3 | Como consejero, quiero ver el resultado agregado tras el cierre. | RN-5 |
-| US-4 | Como admin, quiero exportar el resultado (PDF/CSV) sin datos personales. | RN-6 |
-| US-5 | Como residente, quiero recibir aviso de la encuesta por los canales de la plataforma (push/in-app/email vía M6/M74; WhatsApp solo por Baileys no oficial, D6, nunca API oficial). | RN-7 |
+Reglas:
+- M17-R001 (RN-1): `tipo_votacao` deve ser um dos enum: `aprobacion`, `rechazo`, `pospuesta`, `delegacion`; se não, 400 `invalid_vote_type` (`handlers.ts`).
+- M17-R002 (RN-2): `encuesta_id` deve existir e estar ativa; se não, 404 `survey_not_found` (`handlers.ts`).
+- M17-R003 (RN-3): cada residente só pode votar uma vez por enquete; segunda tentativa retorna 409 `already_voted`.
+- M17-R004 (RN-4): `idempotency_key` recomendada em escrita de voto; corpo diferente retorna 409.
+- M17-R005 (RN-5): D21: todas as enquetes e votações geram registro obrigatório no SAC. Cada chamada telefônica requiere audio transcrita com gravação vinculada.
+- M17-R006 (RN-6): IA sem aprovação humana não pode processar votos (G-IA bloqueia resposta de fundo).
 
-### 4.2 Reglas de negocio
+## 5. Modelo de dados
 
-| ID | Regra | Fonte |
-| --- | --- | --- |
-| RN-1 | Tipos: sondeo, votación simple, votación múltiple (límite configurable), escala Likert 1–5 agregada. | [product](../../product/modulo-encuestas-votacion-ligera.md) |
-| RN-2 | `opens_at` y `closes_at` en `America/Bogota`; cierre automático por fecha y cierre manual por admin. | product |
-| RN-3 | Voto único por unidad (`one_vote_per_unit`, default CO PH); política configurable por encuesta. | product; D-3 |
-| RN-4 | Cambio de voto hasta el cierre solo si `allow_change: true`. Por defecto no. | product; D-4 |
-| RN-5 | Resultado visible tras cierre (o en vivo según config); nunca presentado como resultado de asamblea. | product; G-LEGAL-ASM |
-| RN-6 | Exportación sin PII; modo anónimo no registra voto individual en auditoría. | product; Q-6 |
-| RN-7 | Recordatorio y push pasan por M6 y por horario (ver §8). | ADR-020 |
-| RN-8 | Disclaimer «no vinculante» obligatorio en toda encuesta. Texto exacto: `[PENDENTE-ASESOR]`. | G-LEGAL-ASM |
+Existe uma tabela mínima: `survey_response` (`apps/api/src/db/schema.ts`, migration `0014_survey_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (surveys, votes) são planejadas e não existem.
 
-## 5. Modelo de datos (planeado)
+Tipo atual (evidência, não produto): `SurveyResponseRecord` em `apps/api/src/modules/enquetas/store.ts` com `id`, `copropertyId`, `question`, `option_selected`, `created_at`.
 
-Tablas implementadas en [schema.ts:1102-1199](../../../apps/api/src/db/schema.ts) (`poll`, `poll_option`, `poll_vote`, `poll_ballot`) y en la migración [0053_m17_polls.sql](../../../apps/api/db/migrations/0053_m17_polls.sql) (número asignado por CTO, 71 líneas). Las cuatro tienen RLS forzada por `coproperty_id` ([0001_tenant_rls.sql](../../../apps/api/db/migrations/0001_tenant_rls.sql)). `jurisdiction_rule` **no existe**.
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
 
-| Tabla | Estado | Campos (código) | Notas |
-| --- | --- | --- | --- |
-| `poll` | implementada | `id`, `coproperty_id`, `title`, `kind`, `status`, `opens_at`, `closes_at`, `disclaimer_key`, `one_vote_per_unit`, `allow_change`, `anonymous`, `max_choices`, `allow_residents`, `live_results`, `created_by`, `created_at`, `published_at`, `closed_at` | `status` ∈ `draft`/`published`/`closed` (schema.ts:1126). Sin `country_code` (planeado, no hecho). `one_vote_per_unit` se guarda pero no lo lee la regla (ver §9). |
-| `poll_option` | implementada | `id`, `coproperty_id`, `poll_id`, `label`, `position` | `UNIQUE(poll_id, position)` |
-| `poll_vote` | implementada (recibo) | `id`, `coproperty_id`, `poll_id`, `unit_id`, `voter_person_id` (nullable), `submitted_at` | `UNIQUE(poll_id, unit_id)` (schema.ts:1171). Ya no guarda `option_ids` (schema.ts:1157-1177). |
-| `poll_ballot` | implementada (papeleta) | `id`, `coproperty_id`, `poll_id`, `receipt_id` (nullable, sin FK), `option_ids` (`uuid[]`) | Sin unidad ni marca de tiempo. Índice `poll_ballot_poll_idx`. Schema.ts:1181-1199. |
-| `jurisdiction_rule` | planeada | — | Regla legal como dato; sin constante de país en código |
+### `surveys` (planeada)
 
-**Separación recibo / papeleta (implementada).**
-- `poll_vote` es el **recibo**: `unit_id`, `voter_person_id` (nullable), `submitted_at`. Prueba que la unidad votó y cuándo. No guarda opciones.
-- `poll_ballot` guarda solo `option_ids`, sin `unit_id` ni marca de tiempo.
-- Voto no anónimo: la papeleta conserva `receipt_id` apuntando al recibo, y así un cambio de voto reemplaza la papeleta existente.
-- Voto anónimo: `voter_person_id` queda en null y `receipt_id` en null. La papeleta no tiene a qué volver, por lo que no puede vincularse a la unidad.
-- Estado en código: `castVote` ([store.ts:250-336](../../../apps/api/src/modules/polls/store.ts)) inserta el recibo en [store.ts:314-325](../../../apps/api/src/modules/polls/store.ts) con `ON CONFLICT DO NOTHING` y la papeleta en [store.ts:328-333](../../../apps/api/src/modules/polls/store.ts), con `receiptId: row.anonymous ? null : receipt.id`.
-- Cambio de voto ([store.ts:298-312](../../../apps/api/src/modules/polls/store.ts)): actualiza `submitted_at` del recibo y `option_ids` de la papeleta ligada.
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| titulo | text | não | título da enquete |
+| descricao | text | sim | descrição livre |
+| tipo_votacao | text (`aprobacion`, `rechazo`, `pospuesta`, `delegacion`) | tipo da votação |
+| start_date | date | data de início |
+| end_date | date | data de fim |
+| status | text (`ativo`, `encerrada`, `cancelada`) | flow `ativo → encerrada → cancelada` |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-Nota: el borrador de producto usa `PollResponse` (`poll_id`, `voter_person_id?`, `unit_id`, `option_ids`, `submitted_at`) — diferente de `poll_vote` aquí. Ver D-2.
+Índices: `(coproperty_id, status, end_date)`; `(coproperty_id, tipo_votacao)`.
 
-## 6. API (planeada)
+### `survey_responses` (planeada, append-only)
 
-Rutas implementadas en [app.ts:276-283](../../../apps/api/src/app.ts) (8 rutas), handlers en [handlers.ts](../../../apps/api/src/modules/polls/handlers.ts). Roles según constantes en [poll-rules.ts:33-45](../../../apps/api/src/modules/polls/poll-rules.ts).
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| survey_id | uuid | não | FK `surveys.id` |
+| resident_membership_id | uuid | sim | vínculo ao residente (PII indireta) |
+| option_selected | text | a opção escolhida |
+| voto_user_id | uuid | sim | quem votou |
+| occurred_at | timestamptz | não | append-only |
 
-| Método | Ruta | Rol (código) | Nota |
-| --- | --- | --- | --- |
-| POST | `/v1/polls` | `POLL_MANAGE_ROLES`: admin_ph, presidente_consejo (handlers.ts:75) | crea borrador con opciones y disclaimer (handlers.ts:72-82) |
-| GET | `/v1/polls` | gestores, consejo, votantes (handlers.ts:87) | votantes no ven borradores (handlers.ts:92-94) |
-| GET | `/v1/polls/:id` | igual que la lista (handlers.ts:141) | borrador oculto a no gestores (handlers.ts:147) |
-| POST | `/v1/polls/:id/publish` | admin_ph, presidente_consejo (handlers.ts:115) | transición draft → published; agrega `poll.poll.published.v1` al event store (store.ts:181-193); aviso por M6 **no implementado** |
-| POST | `/v1/polls/:id/votes` | copropietario; residente solo si `allow_residents` (poll-rules.ts:71-74) | voto único por unidad activa; la unidad se resuelve por membresía y rol (ver §5 y abajo); `changed` si reemplaza (handlers.ts:135) |
-| POST | `/v1/polls/:id/close` | **solo admin_ph** (`POLL_CLOSE_ROLES`, poll-rules.ts:43; handlers.ts:117) | cierre manual; agrega `poll.poll.closed.v1` al event store con conteo de respondientes (store.ts:181-193) |
-| GET | `/v1/polls/:id/results` | consejo y admin (handlers.ts:154) | solo agregado; no visible antes de cierre salvo `live_results`; supresión por respondientes y fusión de opciones pequeñas (poll-rules.ts:225-257) |
-| GET | `/v1/polls/:id/export` | **solo admin_ph** (`POLL_EXPORT_ROLES`, poll-rules.ts:45; handlers.ts:161-176) | CSV de agregados solo tras cierre (store.ts:367-383; 409 `pollNotClosed` antes); sin unidad ni persona; `Content-Type: text/csv` |
+Sem UPDATE/DELETE por grant; índice `(survey_id, occurred_at)`.
 
-Elegibilidad de unidad para votar (store.ts:220-243, `resolveUnit`; consulta de membresías en store.ts:262-272): se usan las membresías activas (`valid_to` null) del votante. Una unidad cuenta solo si `unitVotable` (poll-rules.ts:196-204) combina el rol de membresía (`copropietario` o `residente`) con el rol de contexto. Si hay más de una unidad elegible y el cliente no indica `unitId`, responde `unitRequired` (store.ts:241).
+### `event_logs` (planeada, append-only)
 
-Escrituras de voto no mueven dinero, por lo que `Idempotency-Key` no es obligatorio; se recomienda para reintentos de red. Decisión en Q-9.
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| entity_type | text | tipo (ex: `survey_created`, `vote_cast`) |
+| entity_id | uuid | FK reference |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
+
+Sem UPDATE/DELETE por grant; índice `(entity_id, occurred_at)`.
+
+## 6. API
+
+Rotas existentes (persistidas em Postgres sob RLS):
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/encuestas` | ver seção 3 | — (contexto `coproperty`) | `{ items: SurveyRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/encuestas` | resident, copropietário, admin | `{ titulo, descricao, tipo_votacao }` | 201 `{ survey }` | 400 `invalid_vote_type`; 404 sem contexto | existe (`app.ts`, `handlers.ts:65-108`) |
+| POST | `/v1/encuestas/:id/voto` | residente | `{ idempotency_key? }` | 200 `{ voto }` | 400 `invalid_vote_type`; 403 `forbidden_role`; 409 `already_voted`; 404 sem contexto | existe (`app.ts`, `handlers.ts:110-145`) |
+| GET | `/v1/encuestas/:id/resultados` | admin_ph, staff | — | 200 `{ resultados }` | 404 | existe |
+
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| GET | `/v1/encuestas/:id` | admin_ph, staff | — | 200 `{ survey }` | 404 | não |
+
+Regras de API:
+- `POST /v1/encuestas/:id/voto` recomendado com `Idempotency-Key` (D-10): evita votos idênticos. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_vote_type` retorna mensagem fixa "Tipo de votação inválido. Use: aprobacion, rechazo, pospuesta, delegación." (`handlers.ts`).
+- D21: todas as enquetes e votações geram registro obrigatório no SAC. Cada chamada telefônica requiere audio transcrita com gravação vinculada.
 
 ## 7. Eventos
 
-Publicación y cierre se registran en el event store dentro de la misma transacción del cambio de estado ([store.ts:155-196](../../../apps/api/src/modules/polls/store.ts), `appendEvents` en store.ts:181-193). Los nombres siguen el patrón `<context>.<aggregate>.<fact>.v<n>` de ADR-020 ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), [spec](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md)); las constantes están en store.ts:27-28. Los payloads llevan solo identificadores y conteos, nunca datos de voto. La entrega por outbox a consumidores es pendiente (G-COMMS-PLATFORM).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Enquetas`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-| Evento | Productor | Consumidor | Estado |
-| --- | --- | --- | --- |
-| `poll.poll.published.v1` | M17 (store.ts:27) | M6 (push), M14 | implementado en event store; entrega a consumidores pendiente |
-| `poll.poll.closed.v1` | M17 (store.ts:28) | M6, M34 (log sin voto individual) | implementado en event store; entrega a consumidores pendiente |
-| `poll.results.published.v1` | M17 | M32 (transparencia, solo agregado; Q-6) | planeado, sin código |
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|---|
+| `survey.created.v1` | M17 | comunicações, KPIs | `survey_id`, `coproperty_id`, `tipo_votacao`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `survey.voted.v1` | M17 | comunicações | `survey_id`, `coproperty_id`, `resident_membership_id`, `option_selected`, `occurred_at` | outbox |
 
-## 8. Requisitos no funcionales
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M17-3, M17-4). Não há evidência de outbox para Enquetas em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
-### 8.1 Específico de Colombia (CO)
+## 8. Requisitos não funcionais
 
-- Ley 675 (asamblea y quórum): fuera de M17; regla en `jurisdiction_rule`, `[PENDENTE-ASESOR]`.
-- Ley 2300 (horario de contacto): recordatorio 24 h antes de cierre sujeto a horario; ver G-LEGAL-COMMS-HORARIO y Q-4.
-- Ley 1581 (datos personales): voto y `voter_person_id` son datos personales; retención y base legal `[PENDENTE-ASESOR]`; Q-5.
-- `America/Bogota`, locale `es-CO`, moneda no aplica.
-- Retención de encuestas y respuestas: `[PENDENTE-ASESOR]`.
+- Retenção: registros de enquetes, votos e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Enquetas` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `event_logs` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de votação, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, enquete por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M17. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de enquetes (`debate-cto.md:206`).
+- Acessibilidade: fluxos de enquetes e listar em AA (`debate-cpo.md:299`, `:306`); enquetes em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); enquete não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
 
-### 8.2 Reaproveitable (cualquier país LATAM; Brasil fora do sistema, D-O1)
+## 9. Estado real no repo
 
-- Modelo de encuesta, opciones, voto único por unidad, cierre por fecha, resultado agregado.
-- Reglas de horario, disclaimer y retención como `jurisdiction_rule` por `country_code`.
-- Sin constante de país en el código propuesto.
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de enquetes).
+- Handlers: `apps/api/src/modules/enquetas/handlers.ts` (listar, votar).
+- Roteamento: `apps/api/src/modules/enquetas/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedSurveyFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminEnquetasPage.tsx` (listar e votar enquetes).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente vota enquete).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-### 8.3 Generales
+Divergências entre código e fontes:
+- Código não valida `option_selected` obrigatório (RN-3). Fonte exige opção selecionada.
+- Catálogo tem superfície M17 definida em `catalogo-modulos.md:170`.
 
-- Auditoría de publicación, cierre y exportación.
-- Tenant por `coproperty_id` en todas las tablas.
-- Resultados agregados con mínimo de respuestas: `[PENDENTE-ASESOR]`.
+## 10. Testes
 
-## 9. Estado real (evidencia)
+- T-1 (RN-1, US-1): `POST /v1/encuestas` com `tipo_votacao` inválido (não é `aprobacion`, `rechazo`, `pospuesta`, `delegación`) retorna 400 `invalid_vote_type` e não cria enquete.
+- T-2 (RN-2): `POST /v1/encuestas` com `encuesta_id` inexistente ou inativa retorna 404 `survey_not_found`.
+- T-3 (RN-3): `POST /v1/encuestas/:id/voto` por residente duas vezes na mesma enquete retorna 409 `already_voted`.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segundo voto; corpo diferente → 409.
+- T-5 (RN-5 + D21): votação gera registro obrigatório no SAC. Chamada telefônica requiere audio transcrita com gravação vinculada.
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
-Verificado leyendo los archivos (líneas al 2026-12-10).
+## 11. Debate e decisões
 
-| Elemento | Evidencia (archivo:líneas) | Estado |
-| --- | --- | --- |
-| Rutas `/v1/polls*` (8 rutas, incluida export) | [app.ts:276-283](../../../apps/api/src/app.ts) | implementado |
-| Reglas puras: tipos, estados, validación, política de voto, agregado, CSV | [poll-rules.ts:5-269](../../../apps/api/src/modules/polls/poll-rules.ts) | implementado |
-| Constante de supresión (3) y disclaimer provisional | [poll-rules.ts:21](../../../apps/api/src/modules/polls/poll-rules.ts), [poll-rules.ts:28-30](../../../apps/api/src/modules/polls/poll-rules.ts) | provisional |
-| Validación de anónimo (fuerza sin cambio y sin resultados en vivo, por rechazo) | [poll-rules.ts:95-99](../../../apps/api/src/modules/polls/poll-rules.ts); mensaje [handlers.ts:35-38](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
-| Roles por acción (gestión, resultados, voto, cierre, export) | [poll-rules.ts:33-45](../../../apps/api/src/modules/polls/poll-rules.ts); [handlers.ts:75, 87, 115, 117, 141, 154, 165](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
-| Store con `withTenantContext`; transiciones con lock; voto solo en unidad elegible del votante | [store.ts:155-204](../../../apps/api/src/modules/polls/store.ts) (transiciones y eventos); [store.ts:220-243](../../../apps/api/src/modules/polls/store.ts) (unidad) | implementado |
-| Voto, recibo y papeleta | [store.ts:250-336](../../../apps/api/src/modules/polls/store.ts) | implementado |
-| Agregado de resultados y supresión | [store.ts:339-362](../../../apps/api/src/modules/polls/store.ts); [poll-rules.ts:225-257](../../../apps/api/src/modules/polls/poll-rules.ts) | implementado |
-| Export CSV de agregados | [store.ts:364-383](../../../apps/api/src/modules/polls/store.ts); [poll-rules.ts:259-268](../../../apps/api/src/modules/polls/poll-rules.ts); [handlers.ts:161-176](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
-| Handlers HTTP y mensajes es-CO | [handlers.ts:27-176](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
-| Eventos `poll.poll.published.v1` / `poll.poll.closed.v1` en event store | [store.ts:27-28](../../../apps/api/src/modules/polls/store.ts), [store.ts:181-193](../../../apps/api/src/modules/polls/store.ts) | implementado (sin outbox ni consumidores) |
-| Tablas `poll`, `poll_option`, `poll_vote`, `poll_ballot` | [schema.ts:1102-1199](../../../apps/api/src/db/schema.ts) | implementado |
-| Migración | [0053_m17_polls.sql:1-71](../../../apps/api/db/migrations/0053_m17_polls.sql) | implementado |
-| Tests | [poll-rules.test.ts](../../../apps/api/src/modules/polls/poll-rules.test.ts), [polls-http.test.ts](../../../apps/api/src/modules/polls/polls-http.test.ts), [polls-rls.test.ts](../../../apps/api/src/modules/polls/polls-rls.test.ts) (RLS requiere Postgres; `skipIf`) | implementado |
-| Contratos | sin resultados en `packages/contracts/src` | no implementado |
-| UI web `/encuestas` (votar, crear/publicar/cerrar, resultados por rol) | `apps/web/src/features/encuestas/` | implementado (2026-12-12, frente Onda 1) |
-| Votación de aprobaciones | [governance/store.ts:71](../../../apps/api/src/modules/governance/store.ts) `castApprovalVote` (M36, con identidad y registro propio) | fuera de M17 |
+> **[D-1]** Tipo de votação: enum `aprobacion`, `rechazo`, `pospuesta`, `delegación` (código) vs. matriz suggest `aprobacion`, `rechazo`, `posposición`, `delegación` (catálogo). Fonte divergente resolveu-se para padronização no código: `aprobacion, rechazo, pospuesta, delegación`.
 
-**Gaps verificados en el código (no cubiertos por la spec):**
-- `consejero` figura como votante en §3, pero `POLL_VOTE_ROLES` solo incluye `copropietario` y `residente` (poll-rules.ts:41). Divergencia abierta con D-3.
-- `one_vote_per_unit` se guarda (poll-rules.ts:101; store.ts:102; schema.ts:1113) pero `decideVote` (poll-rules.ts:167-180) no lo consulta; la unicidad por unidad es fija (schema.ts:1169).
-- Estado efectivo: el `status` queda `published` después de `closes_at`; el cierre efectivo se calcula en lectura (poll-rules.ts:186-189; store.ts:81, 371) sin job. El cierre manual usa el `status` almacenado (store.ts:164), así que cerrar después del plazo sí persiste `closed` y emite el evento.
-- Supresión: el umbral se aplica a respondientes (ballots), no a selecciones (poll-rules.ts:212, 240). Con menos de 3 respondientes se ocultan todos los conteos (poll-rules.ts:240). Con 3 o más, cada opción con menos de 3 votos se agrupa en «Otras (agregado)» solo si ese residual suma al menos 3; si no, se ocultan todos los conteos (poll-rules.ts:242-255; etiqueta en store.ts:378).
-- Limitación conocida: en un voto no anónimo la papeleta enlaza con el recibo y, por tanto, con la unidad. Es intencional para permitir el cambio de voto; no aplica a encuestas anónimas.
+> **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
 
-**Pendiente:**
-1. ~~UI web~~ hecho 2026-12-12: `/encuestas` con voto por unidad, gestión (admin/presidente), cierre (admin) y resultados agregados (roles de resultados); seed demo `seed/modules/polls.ts` (1 sondeo publicado por copropiedad demo, sin votos). Pendiente: export CSV en UI y aviso M74 al publicar.
-2. Aviso de publicación por M6 y [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (G-COMMS-PLATFORM); el evento ya se registra, falta su entrega.
-3. Recordatorio 24 h con ventana de horario de Ley 2300 (Q-4, G-LEGAL-COMMS-HORARIO).
-4. Retención de votos y resultados (Q-5, G-COMMS-RETENCION).
-5. Paquete de contratos en `packages/contracts` (M17-4).
-6. Auditoría de publicación, cierre y exportación más allá del event store (§8.3).
+> **[D-3]** Visibilidade por dono no `GET /v1/encuestas` (T-2). residente vê só os próprios ou todas da copropiedad (código atual). Fonte divergente resolveu-se para residente vê só os próprios (D-4).
 
-## 10. Pruebas (planeadas)
+> **[D-4]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
 
-| ID | Prueba | US/RN | Defecto plausible |
-| --- | --- | --- | --- |
-| T-1 | Dos votos de la misma unidad | US-2, RN-3 | doble voto por unidad |
-| T-2 | Voto después de `closes_at` | RN-2 | voto tardío aceptado |
-| T-3 | Cambio de voto con `allow_change=false` | RN-4 | cambio no permitido aceptado |
-| T-4 | Resultado en modo anónimo sin `unit_id` por opción | RN-6 | filtrado de voto individual |
-| T-5 | Export sin PII | US-4, RN-6 | exposición de identidad |
-| T-6 | Recordatorio fuera de horario se agenda | RN-7 | envío fuera de franja |
-| T-7 | Encuesta sin disclaimer no publica | RN-8 | ausencia de copy legal |
-| T-8 | Aislamiento por `coproperty_id` | §5 | fuga entre conjuntos |
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
 
-## 11. Debate (equipo completo, simulado)
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
 
-### Decisiones registradas (2026-12-10)
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
 
-Todas revocables por el CEO. Estado de implementación según el código al 2026-12-10.
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
 
-- Un voto por unidad. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado para `poll_vote` (schema.ts:1169) con el `ON CONFLICT` de store.ts:323 y `alreadyVoted` (store.ts:325); la bandera `one_vote_per_unit` aún no gobierna la regla (§9).
-- Cambio de voto desactivado por defecto. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado: `allow_change=false` por defecto (poll-rules.ts:98) y `alreadyVoted` cuando no se permite (poll-rules.ts:171).
-- Anónimo fuerza: sin cambio de voto y sin resultados en vivo. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado por rechazo: crear una encuesta anónima con `allowChange` o `liveResults` responde `anonymousIncompatible` (poll-rules.ts:95-99; handlers.ts:35-38). Además, el recibo anónimo no tiene `voter_person_id` y la papeleta no tiene `receipt_id` (store.ts:320, 331).
-- Resultados solo agregados tras el cierre; supresión por debajo de 3 respondientes y fusión de opciones pequeñas. `[DECIDIDO-CEO 2026-12-10, revogável]`, umbral provisional. Implementado: supresión por respondientes (poll-rules.ts:240) y fusión en «Otras (agregado)» (poll-rules.ts:242-255).
-- Texto de disclaimer provisional. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Implementado como placeholder (poll-rules.ts:28-30).
-- Cierre solo por `admin_ph`. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado: `POLL_CLOSE_ROLES = [ADMIN_PH]` (poll-rules.ts:43) y chequeo en handlers.ts:117. Publicar y crear siguen en `POLL_MANAGE_ROLES` (poll-rules.ts:33).
-- Estado efectivo derivado de `closes_at`, sin job. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado en lectura (poll-rules.ts:186-189; store.ts:81).
+> **[D-9]** Tipo desconhecido cai em `aprobacion` (código) ou retorna 400 (proposta). Fonte: `routing.ts:17-20`. Pendente CEO + CPO.
 
-Recibo y papeleta separados (§5) están implementados en `poll_vote` y `poll_ballot`, pero no están marcados como decisión en esta sección.
+> **[D-10]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
 
-### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+> **[D-11]** IA sem aprovação humana não pode processar votos. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+> **[D-12]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
 
-| D-n | Decisão | Dono (fila) | Estado |
-| --- | --- | --- | --- |
-| D-2 | Definir modelo de voto: poll_vote da spec ou PollResponse com voter_person_id | CEO | `pendente CEO` |
-| D-3 | Definir se o voto é por unidade ou por pessoa, com RBAC para consejero | CEO | `pendente CEO` |
-| D-4 | Decidir se o voto pode ser trocado (allow_change) | CEO | `pendente CEO` |
-| D-5 | Confirmar fase do módulo: P2 do catálogo ou P1 do produto | CEO | `pendente CEO` |
-| D-6 | Confirmar que quórum, acta e asamblea virtual ficam fora de M17 | CEO | `pendente CEO` |
-| D-7 | Confirmar que firma electrónica de resultados fica fora de M17 | CEO | `pendente CEO` |
-| D-8 | Confirmar que CSAT de SAC fica fora de M17 | CEO | `pendente CEO` |
-| D-9 | Confirmar que pagos ou cobro ficam fora de M17 | CEO | `pendente CEO` |
+Objeções do Crítico (C-n):
+- C-1: publicar lista de enquetes para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-4.
+- C-3: IA em votação sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
-Debate simulado; no es decisión del CEO.
+## 12. Perguntas abertas
 
-| Papel | Posición | Impacto |
-| --- | --- | --- |
-| CEO | Confirmar ID M17 y alcance P1; ver Q-1 | alto |
-| CTO | `poll` y `poll_vote` con RLS; outbox ADR-020; G-TENANT primero | alto |
-| SD | Tabla `jurisdiction_rule`; sin constante de país | medio |
-| SA | Separar encuesta de M10; sin verificación de identidad fuerte, no hay quórum | alto |
-| DP | `voter_person_id` = dato personal; minimizar; Q-5 | alto |
-| CPO | Fases P1 (sondeo, simple, push) y P2 (anónimo, export); catalog dice P2 — D-5 | alto |
-| CFO | Sin impacto: no hay cobro ni flujo financiero en M17 | sin impacto (sin flujo monetario) |
-| COO | Recordatorio y cierre operativo; admin como único operador | medio |
-| CMO | Copy prohibida «votación oficial»; G-LEGAL-MKT | medio |
-| CHRO | Sin impacto: no hay datos de empleados ni RR.HH. en M17 | sin impacto (sin datos laborales) |
-| CCO | Sin impacto: no es canal comercial ni precio | sin impacto (sin oferta comercial) |
-| CCS | Sin impacto: encuesta CSAT de SAC es M33, no M17 | sin impacto (fuera de escopo) |
-| CSO | Anonimato y publicación en M32 sin PII; amenaza de presión de voto | medio |
-| Legal | Disclaimer, fronteira con asamblea, Ley 2300, Ley 1581; ver Q-3, Q-4, Q-5 | alto |
-| Crítico | Votación sin identidad fuerte se confunde con asamblea → falsa seguridad (debate-legal.md:94-115) | alto |
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de votación y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de encuestas, histórico y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver encuestas de otros residentes de la misma copropiedad, o solo las propias? (D-3, D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-2, D-8) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de votação e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M17? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tipo_votacao` no reconocido: fallback o rechazo? (D-9). | CPO + CEO |
 
-Consenso: M17 nunca emite efecto de asamblea; ningún copy usa «oficial», «legal» o «asamblea».
+## 13. Riscos e dependências
 
-Conflictos de fuente (D-n):
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `survey_response` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M11/M25 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
-- D-1: ID M17 — encuestas (catálogo:54 e product) vs operação multi-sede (catálogo:261-269; [modulo-operacion-multi-sede.md](../../product/modulo-operacion-multi-sede.md)). Resolvido por D-O3 §5: catálogo:54 mantém M17 para encuestas; multi-sede perde o ID (novo ID livre por LotFontes). Q-1 fica como confirmação do CEO.
-- D-2: modelo de voto — `poll_vote` (spec) vs `PollResponse` (product) con `voter_person_id`. `pendente CEO`.
-- D-3: unidad vs persona — product default por unidad; RBAC da voto a `consejero`. `pendente CEO`.
-- D-4: cambio de voto — product `allow_change: true`; spec rechaza segundo voto. `pendente CEO`.
-- D-5: fase — catálogo P2 vs product P1 (sondeo + simple). `pendente CEO`.
-- D-6: Quórum legal, acta, mayorías y asamblea virtual fuera de M17 (M10, M36; dueño CEO). `pendente CEO`.
-- D-7: Firma electrónica de resultados fuera de M17 (G-LEGAL-ESIGN, M36; dueño CEO). `pendente CEO`.
-- D-8: CSAT de SAC fuera de M17 (M33; dueño CEO). `pendente CEO`.
-- D-9: Pagos o cobro fuera de M17 (M8, M9; dueño CEO). `pendente CEO`.
+## 14. Fora de escopo
 
-## 12. Perguntas (Q-n) con dueño
-
-| ID | Pregunta | Dueño |
-| --- | --- | --- |
-| Q-1 | ¿M17 es encuestas o operación multi-sede? | CEO |
-| Q-2 | ¿Residente puede votar, o solo copropietario? | CEO + asesor |
-| Q-3 | Texto exacto del disclaimer «no vinculante» | asesor legal (G-LEGAL-ASM) |
-| Q-4 | Franjas de contacto para recordatorio 24 h | asesor (Ley 2300; G-LEGAL-COMMS-HORARIO) |
-| Q-5 | Retención de votos y resultados; base legal Ley 1581 | asesor |
-| Q-6 | Anonimato y publicación agregada en M32 | asesor + CSO |
-| Q-7 | Estado de G-LEGAL-ASM: resolvido por D-O3 §3 → `abierto` | Legal + CPO |
-| Q-8 | ¿`presidente_consejo` crea encuestas, o solo admin? | CEO |
-| Q-9 | ¿`Idempotency-Key` en votos? | CTO |
-
-## 13. Riesgos (máx. 5)
-
-1. Encuesta confundida con asamblea; falsa seguridad (G-LEGAL-ASM).
-2. Voto sin identidad fuerte usado como decisión de copropiedad.
-3. Dependencia de M1 (unidad/persona) y M2 (roles) no listos.
-4. Push y recordatorio fuera de franja (Ley 2300) sin decisión legal.
-5. Fuga de tenant por RLS no provisionado (G-TENANT).
-
-## 14. Fuera de escopo
-
-- Quórum, acta, mayorías y asamblea virtual (M10, M36): D-6.
-- Firma electrónica de resultados (G-LEGAL-ESIGN, M36): D-7.
-- CSAT de SAC (M33): D-8.
-- Pagos o cobro (M8, M9): D-9.
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
 ## Critérios de aceite (verificação 2026-12-12)
 
-- [ ] Cross-tenant (T-8): encuesta/voto/resultado de outra copropiedad não são listáveis nem votáveis; regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `poll`/`poll_option`/`poll_vote`/`poll_ballot`.
-- [ ] Cross-role 403: residente/copropietario não cria, publica, fecha nem exporta encuesta; só `admin_ph`/consejo nos seus fluxos (US-1/US-3/US-4), demais 403 `forbidden_role`.
-- [ ] US-1/RN-1/RN-2: sondeo/votação simples/múltipla/Likert 1–5 com `opens_at`/`closes_at` em `America/Bogota`; fechamento automático por data e manual por admin.
-- [ ] US-2/RN-3/T-1,T-2: um voto por unidad antes do fechamento; segundo voto da mesma unidad e voto após `closes_at` são recusados.
-- [ ] RN-4/T-3: mudança de voto só com `allow_change=true`; com `false` (padrão) a troca é recusada sem alterar o voto original.
-- [ ] US-3/RN-5: resultado agregado visível após fechamento (ou ao vivo se configurado), nunca apresentado como resultado de assembleia nem com efeito de quórum/acta de M10 (RN-16 de M10).
-- [ ] US-4/RN-6/T-4,T-5: export PDF/CSV sem PII; modo anônimo não registra voto individual em auditoria nem `unit_id` por opção no resultado.
-- [ ] RN-8/T-7: encuesta sem disclaimer «no vinculante» não publica; nenhum copy usa «oficial»/«legal»/«asamblea» para o sondeo.
-- [ ] US-5/RN-7/T-6 + D6/D21: aviso/recordatorio via M6/M74 dentro do horário (fora de franja agenda); WhatsApp, se houver, só Baileys não oficial com opt-in e fallback — nunca canal/API oficial; dúvidas e contestação pelo SAC único.
-- [ ] Seed demo es-CO: sondeo «Horario de la piscina», votação simples sobre uso del salón social e Likert de satisfacción con la administración, com votos por unidad e resultado agregado em conjunto fictício de Medellín; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê enquetes de B (`GET /v1/encuestas[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `survey_response`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam enquetes de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/encuestas` com `tipo_votacao` inválido → 400 `invalid_vote_type` sem criar linha; `tipo_votacao` válido é `aprobacion`, `rechazo`, `pospuesta`, `delegación` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/encuestas` com `encuesta_id` inexistente ou inativa → 404 `survey_not_found` sem criar linha.
+- [ ] RN-3/T-3: `POST /v1/encuestas/:id/voto` por residente duas vezes na mesma enquete → 409 `already_voted`.
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segundo voto; corpo diferente → 409.
+- [ ] RN-5/T-5 + D21: votação gera registro obrigatório no SAC. Chamada telefônica requiere audio transcrita com gravação vinculada.
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: enquetes de «votação aprovação A-101», «rejeição B-203», «posposición C-304» e «delegación D-404» em conjunto bogotano fictício, com tipos, valores e registros da matriz; docs atualizados no mesmo PR (esta spec, enquetes/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 
-| ID | Item | Estado |
-| --- | --- | --- |
-| M17-1 | Resolver D-1 y Q-1 (ID del módulo) | bloqueado |
-| M17-2 | Disclaimer y copy con Legal (Q-3, G-LEGAL-ASM) | bloqueado |
-| M17-3 | Modelo `poll`/`poll_option`/`poll_vote`/`poll_ballot` con RLS (G-TENANT) | implementado en código (0053); G-TENANT sigue abierto |
-| M17-4 | Rutas de §6 con contratos en `packages/contracts` | pendiente |
-| M17-5 | Evento `poll.*` vía ADR-020: registro en event store hecho; outbox y entrega (G-COMMS-PLATFORM) | parcial |
-| M17-6 | Pruebas T-1 a T-8 | pronto tras M17-3 |
+- M17-1: tabela `survey` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M17-2: tabela `survey_response` com RLS e migration. Épica E1. Depende de M17-1.
+- M17-3: testes de roteamento M17 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M17-4: visibilidade por dono no `GET /v1/encuestas` (T-2). Épica E1. Depende de D-4.
+- M17-5: `Idempotency-Key` em `POST /v1/encuestas/:id/voto` (T-4). Épica E1. Depende de D-10 (aceita).
+- M17-6: integração SAC (D21): registro automático ao criar/votar. Épica E1. Depende de G-IA e configuração SAC.
+

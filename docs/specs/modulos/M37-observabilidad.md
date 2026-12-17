@@ -90,16 +90,16 @@ Histórias:
 - US-5: como `consejero`, quero ver a atividade do consejo, para cumprir a prestação de contas.
 
 Regras de negócio:
-- RN-1: evento de uso (`dashboard_event`) é append-only. Sem UPDATE e sem DELETE (fonte: M34 RN-5).
-- RN-2: `user_id` vai pseudonimizado (hash com sal por tenant) e nunca em claro em log.
-- RN-3: filtro de busca por pessoa usa hash, não nome (seção 8).
-- RN-4: campos mascarados: nome, documento, telefone, e-mail, OTP, PAN (cartão). Mascaramento acontece no logger, não na tela.
-- RN-5: `trace_id` por requisição; propagado em log, evento e outbox.
-- RN-6: exportação de uso contém só metadado (evento, shell, data, contagem). Nunca conteúdo de widget. Limite de exportação: D-8 de M34 (1 por tenant por hora, proposta).
-- RN-7: purga por política: 24 meses para evento de uso (config L0; `[PENDENTE-ASESOR]`, D-3); 90 dias para métrica quente; arquivo frio depois disso.
-- RN-8: `coproperty_id` é nulo em evento de L0 (sem dado de conjunto).
-- RN-9: `dashboard.drill_down` de L1 registra `from_scope` e `to_coproperty_id`. Drill-down para conjunto fora da carteira é recusado (T-5).
-- RN-10: SLA e disponibilidade não são prometidos em copy sem medição real (ver D-5).
+- M37-R001 (RN-1): evento de uso (`dashboard_event`) é append-only. Sem UPDATE e sem DELETE (fonte: M34 RN-5).
+- M37-R002 (RN-2): `user_id` vai pseudonimizado (hash com sal por tenant) e nunca em claro em log.
+- M37-R003 (RN-3): filtro de busca por pessoa usa hash, não nome (seção 8).
+- M37-R004 (RN-4): campos mascarados: nome, documento, telefone, e-mail, OTP, PAN (cartão). Mascaramento acontece no logger, não na tela.
+- M37-R005 (RN-5): `trace_id` por requisição; propagado em log, evento e outbox.
+- M37-R006 (RN-6): exportação de uso contém só metadado (evento, shell, data, contagem). Nunca conteúdo de widget. Limite de exportação: D-8 de M34 (1 por tenant por hora, proposta).
+- M37-R007 (RN-7): purga por política: 24 meses para evento de uso (config L0; `[PENDENTE-ASESOR]`, D-3); 90 dias para métrica quente; arquivo frio depois disso.
+- M37-R008 (RN-8): `coproperty_id` é nulo em evento de L0 (sem dado de conjunto).
+- M37-R009 (RN-9): `dashboard.drill_down` de L1 registra `from_scope` e `to_coproperty_id`. Drill-down para conjunto fora da carteira é recusado (T-5).
+- M37-R010 (RN-10): SLA e disponibilidade não são prometidos em copy sem medição real (ver D-5).
 
 ## 5. Modelo de dados
 

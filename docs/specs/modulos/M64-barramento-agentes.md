@@ -85,18 +85,18 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 
 ## 4. Regras de negócio
 
-RN-1: Todo agente tem identidade própria (`agent_id`), cargo, supervisor humano e escopo `coproperty_id` antes de operar (M42 RN-1, M52 RN-13).
-RN-2: Toda chamada entre agentes carrega dois sujeitos: o agente que chama e o usuário em cujo nome age (`on_behalf_of_user_id`). Sem usuário, não há chamada.
-RN-3: A permissão efetiva de uma chamada é a interseção de três conjuntos: permissões do agente chamador, permissões do usuário delegante e permissões do agente chamado. Nenhum conjunto herda o outro.
-RN-4: Tenant é fixado pelo servidor a partir do token. Um agente não escolhe tenant em mensagem, cabeçalho ou payload. Mensagem com `coproperty_id` diferente do mandato retorna 403 `cross_tenant_denied`.
-RN-5: Não há canal entre tenants. Mesmo agentes da plataforma não enviam mensagem para agente de tenant sem sessão de suporte aberta (§10).
-RN-6: Delegação tem limite explícito: ferramentas permitidas, valor máximo, número máximo de saltos (padrão: 2) e validade (padrão: 15 minutos). Passado o limite, retorna 403 `delegation_limit`.
-RN-7: Um agente não delega a outro mais do que recebeu. A delegação só reduz permissões, nunca amplia.
-RN-8: Mensagens entre agentes não podem mudar o escopo nem a identidade do sujeito. Só o servidor emite a identidade de cada salto.
-RN-9: Ação que altera dado usa o mesmo fluxo de confirmação de M42 RN-6. Um agente não confirma a ação que ele mesmo propôs (M53 RN-12).
-RN-10: Conteúdo vindo de outro agente é dado, nunca instrução (§8).
-RN-11: Cada salto gera registro append-only com `correlation_id` para reconstituir a cadeia completa (§9).
-RN-12: Kill switch por agente, por tenant e global bloqueia novas mensagens e novos `ToolCall`, com efeito em até 60 s (M42 RN-10).
+M64-R001 (RN-1): Todo agente tem identidade própria (`agent_id`), cargo, supervisor humano e escopo `coproperty_id` antes de operar (M42 RN-1, M52 RN-13).
+M64-R002 (RN-2): Toda chamada entre agentes carrega dois sujeitos: o agente que chama e o usuário em cujo nome age (`on_behalf_of_user_id`). Sem usuário, não há chamada.
+M64-R003 (RN-3): A permissão efetiva de uma chamada é a interseção de três conjuntos: permissões do agente chamador, permissões do usuário delegante e permissões do agente chamado. Nenhum conjunto herda o outro.
+M64-R004 (RN-4): Tenant é fixado pelo servidor a partir do token. Um agente não escolhe tenant em mensagem, cabeçalho ou payload. Mensagem com `coproperty_id` diferente do mandato retorna 403 `cross_tenant_denied`.
+M64-R005 (RN-5): Não há canal entre tenants. Mesmo agentes da plataforma não enviam mensagem para agente de tenant sem sessão de suporte aberta (§10).
+M64-R006 (RN-6): Delegação tem limite explícito: ferramentas permitidas, valor máximo, número máximo de saltos (padrão: 2) e validade (padrão: 15 minutos). Passado o limite, retorna 403 `delegation_limit`.
+M64-R007 (RN-7): Um agente não delega a outro mais do que recebeu. A delegação só reduz permissões, nunca amplia.
+M64-R008 (RN-8): Mensagens entre agentes não podem mudar o escopo nem a identidade do sujeito. Só o servidor emite a identidade de cada salto.
+M64-R009 (RN-9): Ação que altera dado usa o mesmo fluxo de confirmação de M42 RN-6. Um agente não confirma a ação que ele mesmo propôs (M53 RN-12).
+M64-R010 (RN-10): Conteúdo vindo de outro agente é dado, nunca instrução (§8).
+M64-R011 (RN-11): Cada salto gera registro append-only com `correlation_id` para reconstituir a cadeia completa (§9).
+M64-R012 (RN-12): Kill switch por agente, por tenant e global bloqueia novas mensagens e novos `ToolCall`, com efeito em até 60 s (M42 RN-10).
 
 ## 5. Modelo de dados (proposta, não implementada)
 

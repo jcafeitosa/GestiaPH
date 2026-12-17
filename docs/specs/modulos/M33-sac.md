@@ -111,17 +111,17 @@ Histórias:
 - US-5 (administração): acompanho SLA por tier e CSAT por nível.
 
 Regras de negócio:
-- RN-1 (isolamento): nenhum ticket é listado fora do `scope_id` do ator. Fuga zero entre `coproperty_id` é invariante.
-- RN-2 (PII em L0): para `platform_operator` e `platform_support`, telefone e documento são mascarados; e-mail é mascarado; documento é parcial (runbook `:58`). Visão completa só via `support_break_glass` com sessão auditada (M34).
-- RN-3 (categoria obrigatória): escalamento L2→L1 exige `category` do catálogo do tier de origem.
-- RN-4 (histórico): escalamento preserva ticket, histórico de eventos e `tier` de origem; nunca recria o ticket.
-- RN-5 (allowlist L1→L0): só categorias marcadas como escalonáveis à plataforma. Os rótulos de produto são «Error plataforma», «Integración DIAN» e «Wompi webhook» (`modulo-atencion-sac-multinivel.md`, seção «Escalamiento»). A lista é dado de `sac_category`, não constante de código.
-- RN-6 (SLA configurável): prazo de primeira resposta e de resolução vem de `sac_sla_policy` por tier, prioridade e `country_code`; nenhum valor fixo no código. Valores e conflito de fonte em D-4.
-- RN-7 (calendário): dias úteis e festivos vêm do `country_pack` da jurisdição do conjunto ou da administradora (D-12). Relógio em COT para CO (runbook).
-- RN-8 (PQRS): criar ou escalar ticket SAC não altera, fecha ou reclassifica PQRS em M5; vínculo é apenas referência (`linked_pqrs_id`).
-- RN-9 (saldo): ticket SAC não altera saldo de cartera (M8) nem estado de pagamento (M9); referencia por `linked_payment_intent_id`.
-- RN-10 (ação humana): decisão de política (nível 2 com decisão de política, G-SAC-TIER) e resposta de queja formal que exige decisão de administração ou plataforma são `HUMAN_ONLY` (ADR-019 §3); o agente escala com evidência.
-- RN-11 (CSAT): pesquisa de satisfação só é emitida ao fechar ticket; uma resposta por ticket; escala 1–5 e comentário opcional.
+- M33-R001 (RN-1) (isolamento): nenhum ticket é listado fora do `scope_id` do ator. Fuga zero entre `coproperty_id` é invariante.
+- M33-R002 (RN-2) (PII em L0): para `platform_operator` e `platform_support`, telefone e documento são mascarados; e-mail é mascarado; documento é parcial (runbook `:58`). Visão completa só via `support_break_glass` com sessão auditada (M34).
+- M33-R003 (RN-3) (categoria obrigatória): escalamento L2→L1 exige `category` do catálogo do tier de origem.
+- M33-R004 (RN-4) (histórico): escalamento preserva ticket, histórico de eventos e `tier` de origem; nunca recria o ticket.
+- M33-R005 (RN-5) (allowlist L1→L0): só categorias marcadas como escalonáveis à plataforma. Os rótulos de produto são «Error plataforma», «Integración DIAN» e «Wompi webhook» (`modulo-atencion-sac-multinivel.md`, seção «Escalamiento»). A lista é dado de `sac_category`, não constante de código.
+- M33-R006 (RN-6) (SLA configurável): prazo de primeira resposta e de resolução vem de `sac_sla_policy` por tier, prioridade e `country_code`; nenhum valor fixo no código. Valores e conflito de fonte em D-4.
+- M33-R007 (RN-7) (calendário): dias úteis e festivos vêm do `country_pack` da jurisdição do conjunto ou da administradora (D-12). Relógio em COT para CO (runbook).
+- M33-R008 (RN-8) (PQRS): criar ou escalar ticket SAC não altera, fecha ou reclassifica PQRS em M5; vínculo é apenas referência (`linked_pqrs_id`).
+- M33-R009 (RN-9) (saldo): ticket SAC não altera saldo de cartera (M8) nem estado de pagamento (M9); referencia por `linked_payment_intent_id`.
+- M33-R010 (RN-10) (ação humana): decisão de política (nível 2 com decisão de política, G-SAC-TIER) e resposta de queja formal que exige decisão de administração ou plataforma são `HUMAN_ONLY` (ADR-019 §3); o agente escala com evidência.
+- M33-R011 (RN-11) (CSAT): pesquisa de satisfação só é emitida ao fechar ticket; uma resposta por ticket; escala 1–5 e comentário opcional.
 
 ## 5. Modelo de dados
 
@@ -178,7 +178,7 @@ Eventos planejados (outbox `domain_event`, ADR-020):
 - `sac.ticket_escalated` (tier_from, tier_to, category_id)
 - `sac.sla_breached` (ticket_id, métrica: primeira resposta ou resolução)
 - `sac.ticket_closed` e `sac.csat_received`
-- `platform.support_session_started` e `platform.support_session_ended` (M34)
+- `access.support_session.started.v1` e `access.support_session.ended.v1` (M34; nomes do código, D-EV-1)
 
 Integrações:
 - M5 PQRS: referência `linked_pqrs_id`; sem mudança de estado em M5 (RN-8).

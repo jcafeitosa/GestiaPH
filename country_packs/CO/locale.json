@@ -1,0 +1,14 @@
+{
+  "country_code": "CO",
+  "locale": {
+    "identifier": "es-CO",
+    "language": "es",
+    "region": "CO",
+    "direction": "ltr",
+    "number_format": "1.234,56",
+    "date_format": "DD/MM/YYYY",
+    "time_format": "HH:mm",
+    "currency_symbol": "$",
+    "week_start": 1
+  }
+}

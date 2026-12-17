@@ -147,45 +147,45 @@ Cada regra tem fonte. Regra jurídica fica `[PENDENTE-ASESOR]`. Limiar sem fonte
 
 | ID | Regra | Fonte |
 | --- | --- | --- |
-| RN-1 | Cadastro de fornecedor e aprovação de pagamento são etapas de papéis distintos. Quem cria o fornecedor não aprova a OC ou o pagamento dele. | `mapa-superficies-fraude.md:214` (C-1); `pesquisa:R-05` (`:332`) |
-| RN-2 | Conta de destino de pagamento deve constar no cadastro de fornecedor ou de funcionário. Caso contrário, retenção até dupla aprovação. | `pesquisa:R-01` (`:328`), `S-03` (`:232`) |
-| RN-3 | Alteração de banco, assinatura ou e-mail de fornecedor bloqueia o canal novo até confirmação fora de banda por papel distinto de quem alterou. | `pesquisa:R-08` (`:335`), `S-08` (`:237`) |
-| RN-4 | Beneficiário com vínculo declarado ou detectado com administrador, consejo ou funcionário: bloqueio e revisão humana. Vínculo com constructora ou administração provisória: marcação de conflito. | `pesquisa:R-06` (`:333`), `R-14` (`:341`); `S-02` (`:231`) |
-| RN-5 | Pagamento sem contrato ou ordem de compra ativa: bloqueio. | `pesquisa:R-05` (`:332`), `S-01` (`:230`) |
-| RN-6 | Reverso e anulação exigem motivo obrigatório e papel distinto do emissor. | `mapa:215-216` (C-2, C-3); M8 RN-3 (`M8-cartera.md:53`) |
-| RN-7 | Movimento em espécie ou cheque ao portador: bloqueio. | `pesquisa:R-18` (`:345`), `S-18` (`:247`) |
-| RN-8 | Alteração de perfil de autorização sem solicitação registrada: alerta. | `pesquisa:R-09` (`:336`), `S-09` (`:238`) |
-| RN-9 | Cobrança ou contrato acima da alçada sem ata: bloqueio de emissão. Cobrança segue franja Ley 2300 (ADR-019 §4). | `pesquisa:R-16` (`:343`), `S-16` (`:245`); ADR-019 §4 |
-| RN-10 | Aumento de cota acima do índice de referência: alerta. O índice é dado por país e ano, sem constante no código. | `pesquisa:R-17` (`:344`), `S-17` (`:246`); `[PENDENTE-ASESOR]` Q-7 |
-| RN-11 | Cruzamentos sem mesma pessoa em duas etapas do mesmo fluxo (cadastro × aprovação; emissão × anulação; carga × aprovação; medição × fechamento × título; ativação × cargo × receita). | `mapa §4` regra 1 (`:240`); conflitos C-1…C-12 (`:214–225`) |
-| RN-12 | Agente não aprova pagamento, OC ou ação que criou ou executou. Aprovador de `ApprovalRequest` é sempre humano. | M52 RN-15 (`M52-equipo-operativo.md:194`); ADR-019 §2 |
-| RN-13 | Bloqueio preventivo por agente é retenção de proposta. A liberação, a sanção, a denúncia e a destituição são humanas. Limite de ação automática por agente: `[PENDENTE-ASESOR]` Q-10. | `pesquisa §7` (`:322–326`); M52 RN-16 (`:195`) |
-| RN-14 | Kill switch por módulo e por tenant interrompe agentes de M53 sem apagar o que já foi gravado. | ADR-019 §2; `critico-consolidado.md:74` (G-AGENT-OPS) |
-| RN-15 | Alerta do tenant sai só para papel distinto do alvo da regra (regra 7 do mapa: conflito declarado por quem pontuou ou aprovou). | `mapa §4` regra 7 (`:246`) |
+| M53-R001 (RN-1) | Cadastro de fornecedor e aprovação de pagamento são etapas de papéis distintos. Quem cria o fornecedor não aprova a OC ou o pagamento dele. | `mapa-superficies-fraude.md:214` (C-1); `pesquisa:R-05` (`:332`) |
+| M53-R002 (RN-2) | Conta de destino de pagamento deve constar no cadastro de fornecedor ou de funcionário. Caso contrário, retenção até dupla aprovação. | `pesquisa:R-01` (`:328`), `S-03` (`:232`) |
+| M53-R003 (RN-3) | Alteração de banco, assinatura ou e-mail de fornecedor bloqueia o canal novo até confirmação fora de banda por papel distinto de quem alterou. | `pesquisa:R-08` (`:335`), `S-08` (`:237`) |
+| M53-R004 (RN-4) | Beneficiário com vínculo declarado ou detectado com administrador, consejo ou funcionário: bloqueio e revisão humana. Vínculo com constructora ou administração provisória: marcação de conflito. | `pesquisa:R-06` (`:333`), `R-14` (`:341`); `S-02` (`:231`) |
+| M53-R005 (RN-5) | Pagamento sem contrato ou ordem de compra ativa: bloqueio. | `pesquisa:R-05` (`:332`), `S-01` (`:230`) |
+| M53-R006 (RN-6) | Reverso e anulação exigem motivo obrigatório e papel distinto do emissor. | `mapa:215-216` (C-2, C-3); M8 RN-3 (`M8-cartera.md:53`) |
+| M53-R007 (RN-7) | Movimento em espécie ou cheque ao portador: bloqueio. | `pesquisa:R-18` (`:345`), `S-18` (`:247`) |
+| M53-R008 (RN-8) | Alteração de perfil de autorização sem solicitação registrada: alerta. | `pesquisa:R-09` (`:336`), `S-09` (`:238`) |
+| M53-R009 (RN-9) | Cobrança ou contrato acima da alçada sem ata: bloqueio de emissão. Cobrança segue franja Ley 2300 (ADR-019 §4). | `pesquisa:R-16` (`:343`), `S-16` (`:245`); ADR-019 §4 |
+| M53-R010 (RN-10) | Aumento de cota acima do índice de referência: alerta. O índice é dado por país e ano, sem constante no código. | `pesquisa:R-17` (`:344`), `S-17` (`:246`); `[PENDENTE-ASESOR]` Q-7 |
+| M53-R011 (RN-11) | Cruzamentos sem mesma pessoa em duas etapas do mesmo fluxo (cadastro × aprovação; emissão × anulação; carga × aprovação; medição × fechamento × título; ativação × cargo × receita). | `mapa §4` regra 1 (`:240`); conflitos C-1…C-12 (`:214–225`) |
+| M53-R012 (RN-12) | Agente não aprova pagamento, OC ou ação que criou ou executou. Aprovador de `ApprovalRequest` é sempre humano. | M52 RN-15 (`M52-equipo-operativo.md:194`); ADR-019 §2 |
+| M53-R013 (RN-13) | Bloqueio preventivo por agente é retenção de proposta. A liberação, a sanção, a denúncia e a destituição são humanas. Limite de ação automática por agente: `[PENDENTE-ASESOR]` Q-10. | `pesquisa §7` (`:322–326`); M52 RN-16 (`:195`) |
+| M53-R014 (RN-14) | Kill switch por módulo e por tenant interrompe agentes de M53 sem apagar o que já foi gravado. | ADR-019 §2; `critico-consolidado.md:74` (G-AGENT-OPS) |
+| M53-R015 (RN-15) | Alerta do tenant sai só para papel distinto do alvo da regra (regra 7 do mapa: conflito declarado por quem pontuou ou aprovou). | `mapa §4` regra 7 (`:246`) |
 
 **Trilha e transparência**
 
 | ID | Regra | Fonte |
 | --- | --- | --- |
-| RN-16 | Toda alteração de regra, alerta, retenção, liberação e kill switch gera linha em `audit_log` com `prev_hash`. | `M34-compliance.md:24`; ver também `M34-compliance.md:50` |
-| RN-17 | `audit_log` é append-only: `UPDATE` e `DELETE` negados pelo banco. | `M34-compliance.md:50` |
-| RN-18 | Painel do proprietário mostra estado dos controles, contagem e tipologia, sem nome de fornecedor, residente, funcionário nem valor de caso. | `pesquisa §6` (`:300–311`) |
-| RN-19 | Resumo para assembleia sai só com disclaimer aprovado por Legal. | `critico-consolidado.md:29` (G-LEGAL-ASM); `[PENDENTE-ASESOR]` Q-8 |
+| M53-R016 (RN-16) | Toda alteração de regra, alerta, retenção, liberação e kill switch gera linha em `audit_log` com `prev_hash`. | `M34-compliance.md:24`; ver também `M34-compliance.md:50` |
+| M53-R017 (RN-17) | `audit_log` é append-only: `UPDATE` e `DELETE` negados pelo banco. | `M34-compliance.md:50` |
+| M53-R018 (RN-18) | Painel do proprietário mostra estado dos controles, contagem e tipologia, sem nome de fornecedor, residente, funcionário nem valor de caso. | `pesquisa §6` (`:300–311`) |
+| M53-R019 (RN-19) | Resumo para assembleia sai só com disclaimer aprovado por Legal. | `critico-consolidado.md:29` (G-LEGAL-ASM); `[PENDENTE-ASESOR]` Q-8 |
 
 **Base compartilhada (§5A)**
 
 | ID | Regra | Fonte |
 | --- | --- | --- |
-| RN-20 | Agregado publicado só com k ≥ 5 tenants distintos e n ≥ 10 transações (R-A1, R-A2). | `mapa:288–289` (5A.3); D-KB-3 |
-| RN-21 | Nunca publicar min, max ou valor único de célula; usar percentil com supressão de cauda (R-A3). | `mapa:290` |
-| RN-22 | Fornecedor nunca aparece em agregado por `tax_id` nem por hash de `tax_id`; usar código de categoria (R-A4). | `mapa:291` |
-| RN-23 | Alerta recorrente sai só como contagem por tipologia e faixa de período, com atraso mínimo de 90 dias (R-A5; D-KB-5). | `mapa:292` |
-| RN-24 | Sem consulta por tenant individual sobre agregado; limite de consultas por agente com registro em `audit_log` (R-A6). | `mapa:293` |
-| RN-25 | Agente lê global e tenant da sessão; agente de cruzamento lê tenant e escreve alerta no tenant, nunca no global. | `mapa:314–322` (5A.5) |
-| RN-26 | Escrita do agente no conhecimento global é proibida. Ele propõe; publicação exige revisão humana (CPO para tipologia, Legal para caso, CTO para regra e agregado). | `mapa:320` (5A.5); D-KB-1 |
-| RN-27 | Caso público publicado: sem nome de pessoa acusada, empresa ou conjunto; cidade e ano só com revisão de Legal. | `pesquisa §6` (`:300–311`); D-KB-2 |
-| RN-28 | Avaliação preventiva e caso a caso. Todo ato sensível (pagamento, alteração de conta bancária do fornecedor, alteração de fornecedor ou de perfil, reverso, contrato) é avaliado por M53 no pedido, antes de produzir efeito; o ato fica `pending` até a avaliação. O risco é calculado por ato (tipologia, valor, beneficiário, vínculo com RN-4, horário, histórico), sem lista fixa. Exemplo: a troca da conta bancária de um fornecedor é em si um ato suspeito e dispara a avaliação na troca (`vendor.bank_changed`), antes de qualquer pagamento. Risco acima do limiar (D-3) retém o ato e abre `ApprovalRequest` em M36 (`module_ref` M53, `BOARD_MAJORITY`, D-19). Todos os membros do consejo são notificados e registram ciência, e cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). Liberação humana (RN-12) só após `governance.approval.completed.v1` com `approved`. Risco abaixo do limiar segue e fica registrado. | requisito Julio 2026-12-10; M36 RN-12 |
-| RN-29 | A avaliação preventiva de RN-28 é feita por um agente de IA (`agente-avaliacao-preventiva`) como `AiRun` do M42 sobre o `LlmProvider` do M19. O agente só pode reter o ato (`payment_hold` ou bloqueio do ato) e abrir o `ApprovalRequest` do consejo. Nunca libera, nunca aprova e nunca reverte (RN-12, RN-13). Fail-closed: falha do agente, timeout, cota de IA excedida (`ai_quota_exceeded`), kill switch ativo ou resposta inválida mantêm o ato retido e o encaminham ao consejo; nada segue por ausência de resposta. Toda avaliação grava `AiRun`, `ToolCall` e a justificativa (append-only, M34). | decisão Julio 2026-12-10; M42 RN-5; ADR-019 |
+| M53-R020 (RN-20) | Agregado publicado só com k ≥ 5 tenants distintos e n ≥ 10 transações (R-A1, R-A2). | `mapa:288–289` (5A.3); D-KB-3 |
+| M53-R021 (RN-21) | Nunca publicar min, max ou valor único de célula; usar percentil com supressão de cauda (R-A3). | `mapa:290` |
+| M53-R022 (RN-22) | Fornecedor nunca aparece em agregado por `tax_id` nem por hash de `tax_id`; usar código de categoria (R-A4). | `mapa:291` |
+| M53-R023 (RN-23) | Alerta recorrente sai só como contagem por tipologia e faixa de período, com atraso mínimo de 90 dias (R-A5; D-KB-5). | `mapa:292` |
+| M53-R024 (RN-24) | Sem consulta por tenant individual sobre agregado; limite de consultas por agente com registro em `audit_log` (R-A6). | `mapa:293` |
+| M53-R025 (RN-25) | Agente lê global e tenant da sessão; agente de cruzamento lê tenant e escreve alerta no tenant, nunca no global. | `mapa:314–322` (5A.5) |
+| M53-R026 (RN-26) | Escrita do agente no conhecimento global é proibida. Ele propõe; publicação exige revisão humana (CPO para tipologia, Legal para caso, CTO para regra e agregado). | `mapa:320` (5A.5); D-KB-1 |
+| M53-R027 (RN-27) | Caso público publicado: sem nome de pessoa acusada, empresa ou conjunto; cidade e ano só com revisão de Legal. | `pesquisa §6` (`:300–311`); D-KB-2 |
+| M53-R028 (RN-28) | Avaliação preventiva e caso a caso. Todo ato sensível (pagamento, alteração de conta bancária do fornecedor, alteração de fornecedor ou de perfil, reverso, contrato) é avaliado por M53 no pedido, antes de produzir efeito; o ato fica `pending` até a avaliação. O risco é calculado por ato (tipologia, valor, beneficiário, vínculo com RN-4, horário, histórico), sem lista fixa. Exemplo: a troca da conta bancária de um fornecedor é em si um ato suspeito e dispara a avaliação na troca (`vendor.bank_changed`), antes de qualquer pagamento. Risco acima do limiar (D-3) retém o ato e abre `ApprovalRequest` em M36 (`module_ref` M53, `BOARD_MAJORITY`, D-19). Todos os membros do consejo são notificados e registram ciência, e cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). Liberação humana (RN-12) só após `governance.approval.completed.v1` com `approved`. Risco abaixo do limiar segue e fica registrado. | requisito Julio 2026-12-10; M36 RN-12 |
+| M53-R029 (RN-29) | A avaliação preventiva de RN-28 é feita por um agente de IA (`agente-avaliacao-preventiva`) como `AiRun` do M42 sobre o `LlmProvider` do M19. O agente só pode reter o ato (`payment_hold` ou bloqueio do ato) e abrir o `ApprovalRequest` do consejo. Nunca libera, nunca aprova e nunca reverte (RN-12, RN-13). Fail-closed: falha do agente, timeout, cota de IA excedida (`ai_quota_exceeded`), kill switch ativo ou resposta inválida mantêm o ato retido e o encaminham ao consejo; nada segue por ausência de resposta. Toda avaliação grava `AiRun`, `ToolCall` e a justificativa (append-only, M34). | decisão Julio 2026-12-10; M42 RN-5; ADR-019 |
 
 ### 4.3 Regras de cruzamento (agente)
 

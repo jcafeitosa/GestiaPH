@@ -201,37 +201,37 @@ status/vigência; criar vínculo começa por "¿Es propietario o inquilino?".
 
 **Regras:**
 
-- **RN-1** Ramo é atributo do vínculo temporal, imutável após `activo`; troca
+- **M79-R001 (RN-1)** Ramo é atributo do vínculo temporal, imutável após `activo`; troca
   de ramo = novo vínculo, história preservada. Mesma pessoa pode ser
   proprietária numa unidade e inquilina em outra.
-- **RN-2** Linha CO: <30 dias = vivienda turística/hospedaje; ≥30 dias = Ley
+- **M79-R002 (RN-2)** Linha CO: <30 dias = vivienda turística/hospedaje; ≥30 dias = Ley
   820; o canal (Airbnb/Booking/direta) não muda a natureza. Proibir/limitar
   curta só com regulamento registrado; reformar destinação exige 70% dos
   coeficientes (Ley 675 art. 46) `[PENDENTE-ASESOR]` na aplicação ao caso.
-- **RN-3** RNT prévio do anfitrião quando exigível (renovação 1 jan–31 mar),
+- **M79-R003 (RN-3)** RNT prévio do anfitrião quando exigível (renovação 1 jan–31 mar),
   TRA por huésped, SIRE para estrangeiro, parafiscal Fontur não transferível —
   a plataforma registra evidência/vigência, não declara legalidade
   `[PENDENTE-ASESOR]`.
-- **RN-4** Exclusividade: 1 ocupação principal ativa por unidade/período;
+- **M79-R004 (RN-4)** Exclusividade: 1 ocupação principal ativa por unidade/período;
   titularidade ativa soma ≤100%; subarrendatario dentro do contrato-mãe;
   huésped dentro da autorização do anfitrião.
-- **RN-5** Credencial só para vínculo/estadia ativos ou janela futura de
+- **M79-R005 (RN-5)** Credencial só para vínculo/estadia ativos ou janela futura de
   huésped, morre com vínculo/check-out/cancelamento; QR/NFC lidos só pelo app
   (D19), PIN complementar sem email.
-- **RN-6** Documento de huésped: cofre cifrado M16, hash/índice cego fora dele,
+- **M79-R006 (RN-6)** Documento de huésped: cofre cifrado M16, hash/índice cego fora dele,
   máscara por papel, retenção curta e anonimização registrada (12 meses após
   check-out no desenho, confirmar no gate legal); retenção física, selfie e
   facial proibidos.
-- **RN-7** Dinheiro: taxa de uso só com base no regulamento, lançamento M8 com
+- **M79-R007 (RN-7)** Dinheiro: taxa de uso só com base no regulamento, lançamento M8 com
   `Idempotency-Key`; estadia/arriendo nunca pagos no app (D20); nenhuma tabela
   guarda preço de diária/arriendo, depósito em custódia ou biométrico.
-- **RN-8** Notificação é intenção M74 (D6 Baileys opt-in, fallback), dedupe por
+- **M79-R008 (RN-8)** Notificação é intenção M74 (D6 Baileys opt-in, fallback), dedupe por
   estadia/template/destinatário/gatilho; contato residente↔condomínio via SAC
   com registro de saída e transcrição (D21); cobrança respeita Ley 2300.
-- **RN-9** Agente sinaliza e propõe; suspensão/revogação por infração, multa e
+- **M79-R009 (RN-9)** Agente sinaliza e propõe; suspensão/revogação por infração, multa e
   bloqueio exigem humano com motivo. Vencimento automático é reversível e
   verificável.
-- **RN-10** Quem sai perde acesso: encerrar vínculo revoga credencial e
+- **M79-R010 (RN-10)** Quem sai perde acesso: encerrar vínculo revoga credencial e
   projeção `unit_membership`; login sem vínculo ativo não acessa a unidade.
 
 ## 5. Modelo de dados

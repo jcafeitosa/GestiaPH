@@ -399,15 +399,15 @@ chave; emergência de vida entra e cadastra depois.
 
 ### Regras de negócio
 
-- RN-1: Empregador é residente ocupante responsável ou empresa nomeada;
+- M72-R001 (RN-1): Empregador é residente ocupante responsável ou empresa nomeada;
   condomínio/administradora/plataforma nunca são empregador, coempregador,
   pagador ou intermediário. Preço/salário/diária é pactuado entre as partes
   fora do sistema; não existe campo de "diária oficial do conjunto".
-- RN-2: Acesso exige vínculo de identidade/acesso ativo **e** engagement
+- M72-R002 (RN-2): Acesso exige vínculo de identidade/acesso ativo **e** engagement
   ativo **e** dentro da janela de agenda ± tolerância da política. Fora da
   janela, a pessoa só entra como visitante se o ocupante autorizar na hora,
   com a qualidade real da passagem registrada.
-- RN-3: Cadastro essencial tem 9 campos (unidade, nome, tipo de documento,
+- M72-R003 (RN-3): Cadastro essencial tem 9 campos (unidade, nome, tipo de documento,
   número, foto do documento em cofre, função, dias, horário habitual,
   vigência) e camada completa opcional de 12 (contato/opt-in, emergência,
   veículo/placa, modo de acesso e chave, agência/empresa, pode entrar sem o
@@ -416,73 +416,73 @@ chave; emergência de vida entra e cadastra depois.
   finalidade, validação, quem vê e retenção declarados. Salário, contrato,
   afiliação, avaliação, antecedentes, estado civil, endereço do trabalhador e
   selfie/biometria não são campos do cadastro de acesso.
-- RN-4: Documento com foto/OCR em cofre cifrado (`WORKER_DOC_MASTER_KEY`,
+- M72-R004 (RN-4): Documento com foto/OCR em cofre cifrado (`WORKER_DOC_MASTER_KEY`,
   seção 9): OCR propõe tipo/número/nome/vencimento e humano confirma; EXIF
   removido; código de barras da cédula nunca decodificado; portería nunca vê
   a foto e vê só últimos 3 dígitos; número completo só no cofre, residente
   mascarado, admin com finalidade + log. Documento se exibe, nunca se retém
   (Decreto 2150/1995 art. 18, Ley 962/2005 art. 23).
-- RN-5: Consentimento Ley 1581 em 4 escopos separados — (a) registro de
+- M72-R005 (RN-5): Consentimento Ley 1581 em 4 escopos separados — (a) registro de
   acesso, (b) avisos WhatsApp/correo, (c) reuso de identidade em outra
   unidade do mesmo conjunto, (d) foto do documento no cofre — com texto es-CO
   versionado, coleta preferencial pelo link do trabalhador, declaração do
   residente com ratificação em 30 dias ou registro presencial assistido.
   `[PENDENTE-ASESOR]` G-M72-10 para base quando há recusa.
-- RN-6: Credencial é da pessoa no vínculo: PIN de 6 dígitos gerado pelo
+- M72-R006 (RN-6): Credencial é da pessoa no vínculo: PIN de 6 dígitos gerado pelo
   sistema (nunca documento/data/unidade, só hash), QR com payload mínimo
   assinado sem nome nem documento, tag NFC de id opaco lida pelo app da
   plataforma. Validação offline na portería; PIN nunca enviado por
   WhatsApp/email; rate-limit e bloqueio temporário por tentativas; PIN
   compartilhado detectado gera aviso ao residente e reemissão, não acusação.
-- RN-7: Entrada dentro da janela confirma em 1 toque e dispara aviso ao
+- M72-R007 (RN-7): Entrada dentro da janela confirma em 1 toque e dispara aviso ao
   residente no nível que ele escolheu (cada evento, só exceções — padrão
   recomendado — ou resumo do dia). Saída sempre registrada e permitida, mesmo
   com vínculo pausado/encerrado, horário estourado ou chave pendente.
-- RN-8: Frequência é fato de portería, não folha nem relógio de ponto:
+- M72-R008 (RN-8): Frequência é fato de portería, não folha nem relógio de ponto:
   sistema não calcula salário, hora extra nem desconto; ausência em dia
   esperado só avisa se o residente ativar e não gera falta, desconto nem
   aviso à agência por padrão. `[PENDENTE-ASESOR]` G-M72-13.
-- RN-9: Pausa/encerramento/vencimento revoga credenciais e vence custódia de
+- M72-R009 (RN-9): Pausa/encerramento/vencimento revoga credenciais e vence custódia de
   chaves na mesma transação lógica; revogação offline vale na sincronização
   dentro da janela de cache declarada (risco declarado, mitigado por cache
   curto e aviso urgente à portería). Acesso sem vínculo ativo é impossível
   por construção, não por boa vontade da portería.
-- RN-10: Mesma pessoa em N unidades = N vínculos isolados; encerrar um não
+- M72-R010 (RN-10): Mesma pessoa em N unidades = N vínculos isolados; encerrar um não
   toca os outros; conflito de horário avisa o trabalhador e cada residente só
   sobre o próprio vínculo. Troca de ocupante não herda vínculo: credenciais
   pausam no handover e só reativam com cadastro/confirmação do novo ocupante
   e consentimento do trabalhador; frequência passada invisível ao novo
   ocupante. Substituição de empresa/agência exige aprovação do residente e
   credencial própria; nunca troca silenciosa de pessoa no mesmo vínculo.
-- RN-11: Acesso nunca condicionado a prova de PILA/contrato/afiliação, nem à
+- M72-R011 (RN-11): Acesso nunca condicionado a prova de PILA/contrato/afiliação, nem à
   mora do residente com a administração. Informalidade gera aviso privado ao
   empregador e, no máximo, agregado classe C — nunca bloqueio, denúncia
   automática ou sanção ao trabalhador. Exceção de outra fronteira:
   contratista de obra e fornecedor do condomínio em área comum seguem M24/M43.
-- RN-12: Pagamento de terceiro nunca pelo app (D20): sem modo habilitado,
+- M72-R012 (RN-12): Pagamento de terceiro nunca pelo app (D20): sem modo habilitado,
   sem configuração por condomínio, sem intenção/trilho/custódia/comissão/
   retenção/garantia. Só campo de dados de pagamento do trabalhador
   (Nequi/Daviplata/Bre-B/conta/QR validado/espécie), residente paga fora,
   registra comprovante, trabalhador confirma. Ausência do caminho é
   invariante testável por varredura de schema/rotas/contratos/jobs.
-- RN-13: Destino de pagamento é do trabalhador (ou da empresa no regime
+- M72-R013 (RN-13): Destino de pagamento é do trabalhador (ou da empresa no regime
   `empresa`): versionado e imutável, cifrado, mascarado por padrão, QR
   validado (identificador divergente não ativa; titular divergente exige
   confirmação explícita registrada; QR dinâmico com valor recusado como
   destino reutilizável). Troca gera versão nova + alerta por par e bloqueia a
   revelação até o empregador reconhecer a troca. Disclosure é por vínculo.
-- RN-14: Registro de pagamento externo exige comprovante (foto/PDF) para
+- M72-R014 (RN-14): Registro de pagamento externo exige comprovante (foto/PDF) para
   canal `external` e declaração para `cash`; comprovante imutável, substituir
   supersede e invalida ack. Ack é ato exclusivo do trabalhador/representante,
   append-only; sem ack fica `sin_confirmar` visível às duas partes; prazo
   nunca confirma. Valor em inteiros de centavos de COP (`amount_minor`),
   `country_code=CO`, moeda COP nesta jurisdição.
-- RN-15: Novidades registram fato entre as partes sem nível, ponto ou
+- M72-R015 (RN-15): Novidades registram fato entre as partes sem nível, ponto ou
   processo da PH: falta, permiso, incapacidad só existência e dias
   (**diagnóstico nunca**), vacaciones, accidente como fato + evidência sem
   juízo, reconocimiento, hora extra/pernoite eventual. Nenhuma tabela guarda
   diagnóstico médico, dado biométrico, PIN em claro nem score/ponto.
-- RN-16: Lembrete ao empregador é informativo, genérico, opt-in, com fonte
+- M72-R016 (RN-16): Lembrete ao empregador é informativo, genérico, opt-in, com fonte
   oficial e data de vigência (contrato escrito Ley 2466/2025 art. 33,
   Decreto 0993/2026, prima Ley 1788/2016, cotização por semanas do trabalho
   por dias, ARL desde o primeiro dia, calendário PILA/prima/cesantías/
@@ -490,30 +490,30 @@ chave; emergência de vida entra e cadastra depois.
   nunca constante. Plataforma não liquida folha, não gera PILA, não afilia
   em nome do residente nem afirma que ele está "em dia". `[PENDENTE-ASESOR]`
   G-M72-02/G-M72-03/G-M72-04.
-- RN-17: Menor de 18 não é cadastrado como trabalhador da unidade neste
+- M72-R017 (RN-17): Menor de 18 não é cadastrado como trabalhador da unidade neste
   desenho; quem vem trabalhar parecendo menor escala ao administrador e ao
   gate jurídico antes de qualquer credencial. Menor acompanhando entra como
   contagem sob adulto responsável nomeado, sem documento próprio nem foto;
   indício de risco aciona protocolo de proteção/autoridade. `[PENDENTE-ASESOR]`
   G-M72-07.
-- RN-18: Estrangeiro cadastra com CC, CE, PPT ou passaporte como tipo de
+- M72-R018 (RN-18): Estrangeiro cadastra com CC, CE, PPT ou passaporte como tipo de
   documento de identidade para acesso, com validade declarada quando houver;
   plataforma não decide status migratório, não reporta a Migración e não
   bloqueia porta por nacionalidade. Documento vencido/ilegível/ausente vira
   `provisional` com prazo e conferência visual, sem negação automática.
   `[PENDENTE-ASESOR]` G-M72-08.
-- RN-19: Saúde domiciliar, escolta e conductor são regulados: app registra
+- M72-R019 (RN-19): Saúde domiciliar, escolta e conductor são regulados: app registra
   perfil declarado e documento de verificação exibido ao residente (tarjeta/
   ReTHUS, empresa de vigilância autorizada, licença vigente declarada); não
   guarda história clínica, diagnóstico nem prescrição; cuidador sem formação
   em saúde não faz ato clínico no desenho. `[PENDENTE-ASESOR]` gate da seção 2.
-- RN-20: Política de passe versionada declara exigência de registro,
+- M72-R020 (RN-20): Política de passe versionada declara exigência de registro,
   documento, zonas, horário geral, validade do passe, substituição e se exige
   evidência para o passe — esta última só com `legal_basis_ref` e gate; a
   consequência do não cumprimento é fluxo humano com o empregador, nunca
   bloqueio sumário do trabalhador presente. Sem política publicada, registra
   e reporta, não bloqueia nem exige.
-- RN-21: SAC é o canal único residente↔condomínio e condomínio↔administradora
+- M72-R021 (RN-21): SAC é o canal único residente↔condomínio e condomínio↔administradora
   (D21): contato do residente sobre trabalhador (exceção, ocorrência,
   contestação de acesso, handover) abre/usa ticket SAC com metadado classe A;
   contato de saída do condomínio gera registro no SAC; voz transcrita com
@@ -521,7 +521,7 @@ chave; emergência de vida entra e cadastra depois.
   SAC/admin/consejo/portería nunca lê dado trabalhista ou de pagamento; se o
   residente colar dado classe B no ticket, ele é mascarado/redigido e o fato
   registrado, sem virar leitura autorizada.
-- RN-22: Contestação tem dono humano, prazo e desfecho; exceção (14 da
+- M72-R022 (RN-22): Contestação tem dono humano, prazo e desfecho; exceção (14 da
   tabela abaixo) é registro com tipo, dono nomeado, prazo e desfecho —
   portería executa e registra, quem decide exceção nunca é o porteiro sozinho
   nem o software. Zero sanção automática, zero documento retido, zero conta

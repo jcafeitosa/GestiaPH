@@ -103,19 +103,19 @@ Histórias:
 - US-6: como `platform_operator`, quero que toda sessão de suporte que acesse dados de tenant fique registrada, para responder por ela.
 
 Regras de negócio:
-- RN-1: todo programa e item tem fonte (norma ou documento) e dono por papel. Item sem fonte jurídica fica `[PENDENTE-ASESOR]`. Fonte: modulo-compliance P1 (L19–32).
-- RN-2: estados `pendiente`, `cumplido`, `no_aplica`, `vencido`. `vencido` é calculado quando `due_date` passa, no fuso `America/Bogota`. Fonte: modulo-compliance L32 e P4.
-- RN-3: item marcado como crítico exige evidência anexada antes de `cumplido`. Lista de itens críticos: `[PENDENTE-ASESOR]` (Q-1). Agente não marca crítico (seção 3).
-- RN-4: declaração de conflito é anual e por evento (voto de licitação M32, adjudicação M24). Quem declara fica sem pontuação na matriz comparativa; registra abstenção. Bloqueio hard ou soft: D-5. Fonte: modulo-compliance P2 (L36–38); mapa C-7 (M32).
-- RN-5: `audit_log` é append-only: o papel de aplicação não tem UPDATE nem DELETE. Cada registro carrega `prev_hash` e `row_hash` por `coproperty_id`. Fonte: modulo-compliance P3 (L45 e L47); M53 RN-16 e RN-17.
-- RN-6: purga por retenção gera registro `purge.executed` no próprio `audit_log`, com contagem e categoria, sem conteúdo. Fonte: modulo-compliance P5 (L60). **[Resolução #314, 2026-12-14]** o conflito com D-3 (sem DELETE) se resolve por anonimização/crypto-shredding dos campos pessoais + esse evento; nenhuma tabela transacional sofre DELETE físico. Ver [política única de retenção](../../seguranca/retencao-politica-unica.md).
-- RN-7: retenção padrão: 10 anos financeiro e governança; 5 anos operativo (configurável). Confirmação legal: `[PENDENTE-ASESOR]` (Q-2; D-2). Fonte: modulo-compliance L43. **[Superado como número em código por #314]** nenhum prazo vive mais em constante: a política única `retention_policy` (migração 0152) nasce com `period_months` NULL (não purga) e purga automática desligada; os números finais entram por parecer como linhas da tabela, nunca como constantes. A categoria `security_audit` fica com ação `none` até M34-7.
-- RN-8: alerta M6 quando um item vence em menos de 7 dias. Fonte: modulo-compliance L50–52.
-- RN-9: `audit_log` guarda referência ao payload (`payload_ref`) e hash, não o conteúdo. Export sem PII fora da finalidade declarada. Filtro de busca por PII só por hash.
-- RN-10: export P6 (ZIP): `audit_log` filtrado, rendições M32, actas M10, comprobantes em amostra, declarações de conflito, estado dos checklists. Cada export gera `export.requested` e `export.completed`. Fonte: modulo-compliance L67.
-- RN-11: copy de UI: checklist não é certificado. Proibido "certificado", "certificación ISO" e "cumplimiento garantizado". Copy final: [PENDENTE-ASESOR] (Q-5). Fonte: critico L79; disclaimers-compliance-m34-ui.md.
-- RN-12: M34 é fonte de evidência para os cruzamentos de M53 (S-xx). Quando M53 bloqueia um ato (R-20 com `ApprovalRecord` de M36), o bloqueio é registrado no `audit_log` como `act.blocked`. Fonte: [M53](M53-anti-fraude.md) §4.3.
-- RN-13: contexto `compliance` é separado de `governance`; consome eventos de outros contextos pelo bus. Fonte: modulo-compliance L595.
+- M34-R001 (RN-1): todo programa e item tem fonte (norma ou documento) e dono por papel. Item sem fonte jurídica fica `[PENDENTE-ASESOR]`. Fonte: modulo-compliance P1 (L19–32).
+- M34-R002 (RN-2): estados `pendiente`, `cumplido`, `no_aplica`, `vencido`. `vencido` é calculado quando `due_date` passa, no fuso `America/Bogota`. Fonte: modulo-compliance L32 e P4.
+- M34-R003 (RN-3): item marcado como crítico exige evidência anexada antes de `cumplido`. Lista de itens críticos: `[PENDENTE-ASESOR]` (Q-1). Agente não marca crítico (seção 3).
+- M34-R004 (RN-4): declaração de conflito é anual e por evento (voto de licitação M32, adjudicação M24). Quem declara fica sem pontuação na matriz comparativa; registra abstenção. Bloqueio hard ou soft: D-5. Fonte: modulo-compliance P2 (L36–38); mapa C-7 (M32).
+- M34-R005 (RN-5): `audit_log` é append-only: o papel de aplicação não tem UPDATE nem DELETE. Cada registro carrega `prev_hash` e `row_hash` por `coproperty_id`. Fonte: modulo-compliance P3 (L45 e L47); M53 RN-16 e RN-17.
+- M34-R006 (RN-6): purga por retenção gera registro `purge.executed` no próprio `audit_log`, com contagem e categoria, sem conteúdo. Fonte: modulo-compliance P5 (L60). **[Resolução #314, 2026-12-14]** o conflito com D-3 (sem DELETE) se resolve por anonimização/crypto-shredding dos campos pessoais + esse evento; nenhuma tabela transacional sofre DELETE físico. Ver [política única de retenção](../../seguranca/retencao-politica-unica.md).
+- M34-R007 (RN-7): retenção padrão: 10 anos financeiro e governança; 5 anos operativo (configurável). Confirmação legal: `[PENDENTE-ASESOR]` (Q-2; D-2). Fonte: modulo-compliance L43. **[Superado como número em código por #314]** nenhum prazo vive mais em constante: a política única `retention_policy` (migração 0152) nasce com `period_months` NULL (não purga) e purga automática desligada; os números finais entram por parecer como linhas da tabela, nunca como constantes. A categoria `security_audit` fica com ação `none` até M34-7.
+- M34-R008 (RN-8): alerta M6 quando um item vence em menos de 7 dias. Fonte: modulo-compliance L50–52.
+- M34-R009 (RN-9): `audit_log` guarda referência ao payload (`payload_ref`) e hash, não o conteúdo. Export sem PII fora da finalidade declarada. Filtro de busca por PII só por hash.
+- M34-R010 (RN-10): export P6 (ZIP): `audit_log` filtrado, rendições M32, actas M10, comprobantes em amostra, declarações de conflito, estado dos checklists. Cada export gera `export.requested` e `export.completed`. Fonte: modulo-compliance L67.
+- M34-R011 (RN-11): copy de UI: checklist não é certificado. Proibido "certificado", "certificación ISO" e "cumplimiento garantizado". Copy final: [PENDENTE-ASESOR] (Q-5). Fonte: critico L79; disclaimers-compliance-m34-ui.md.
+- M34-R012 (RN-12): M34 é fonte de evidência para os cruzamentos de M53 (S-xx). Quando M53 bloqueia um ato (R-20 com `ApprovalRecord` de M36), o bloqueio é registrado no `audit_log` como `act.blocked`. Fonte: [M53](M53-anti-fraude.md) §4.3.
+- M34-R013 (RN-13): contexto `compliance` é separado de `governance`; consome eventos de outros contextos pelo bus. Fonte: modulo-compliance L595.
 
 ## 5. Modelo de dados
 
@@ -162,6 +162,9 @@ Ponto de integração já existente: `GET /health` (`apps/api/src/app.ts:60`). N
 | `compliance.item.overdue` | M34 (agendador P4) | M6 (notificação), M53 (leitura de alerta) | `item_id`, `due_date`, `coproperty_id` | outbox |
 | `conflict.declared` | M34 | M32 (matriz), M24 (adjudicação), M52 (avaliação de pessoal) | `conflict_id`, `person_id`, `subject_ref` | outbox |
 | `act.blocked` | M53 | M34 (registro), M36 | `act_ref`, `reason`, `coproperty_id` | outbox |
+| `access.support_session.started.v1` | M34 (platform/handlers.ts) | nenhum registrado em código (verificado 2026-12-17) | `reason`, `expires_at`, `break_glass` | outbox |
+| `access.support_session.ended.v1` | M34 | nenhum registrado em código (verificado 2026-12-17) | **não emitido em código (drift, verificado 2026-12-17)**; nome e payload não declarados em código | outbox |
+| `access.break_glass.read.v1` | M33 (SAC L0, `sac-l0.ts:95`) | nenhum registrado em código (verificado 2026-12-17) | `ticket_id`, `tier` (`L0`) | outbox |
 
 Não usa MQTT. Eventos com dado pessoal carregam referência, não o dado.
 

@@ -98,20 +98,20 @@ Histórias:
 - US-6: Como consejo, apruebo por acta un contrato o su alteración, para cumplir el régimen de decisión (D-4).
 
 Reglas de negocio:
-- RN-1: Contrato exige `coproperty_id`, `country_code`, `operator_name`, `category`, `economic_model`, `valid_from`, `valid_to`. Falta de campo → 400. `valid_to <= valid_from` → 400 (validación y `CHECK`).
-- RN-2: Un espacio no puede tener dos asignaciones con vigencia solapada. Solapamiento → 409 (restricción `EXCLUDE` sobre `daterange`).
-- RN-3: `economic_model` ∈ {`fixed_per_m2`, `gross_sales_percentage`, `mixed`}. Montos y porcentajes son filas de `concession_terms` con `source_ref`, nunca constante en código ni default. Porcentaje en puntos base (`bps`, entero). Valores: `[PENDIENTE-ASESOR]` (Q-1, D-3).
-- RN-4: Relatório de vendas: una versión aprobada por (`contract_id`, `period`). Corrección crea nueva versión con `supersedes_id`; nunca sobrescribe. Carga y aprobación por usuarios distintos. Período duplicado sin `supersedes_id` → 409.
-- RN-5: Liquidación = canon fijo (m² × tarifa vigente) + porcentaje (`bps` × `gross_sales_minor` aprobado). Solo se liquida con relatório aprobado del mismo período. Sin relatório aprobado → 422.
-- RN-6: Redondeo: regla de arredondamento es dado del contrato o del pack (Q-4, D-8). Hasta decisión, fracción de menor unidad → 422. Todos los importes en `bigint` (`*_minor`); sin `float`.
-- RN-7: Liquidación no es documento fiscal. Factura electrónica de la venta es de la operadora; causación tributaria en M13 (G-FISC). M49 solo entrega importes y período.
-- RN-8: Cada liquidación aprobada registra `destination_fund` (`inversion`, `ordinario`, `reserva`, `extraordinario` como dato de pack), con `inversion` (Fondo de inversión y mejoras/FINV) como destino por defecto del 100% líquido de la receita extra, separado de imprevistos; otro destino o split solo con acta de asamblea; no reduce la cuota directo (solo vía presupuesto aprobado) (D24, 2026-12-13; D-2). Sin destino → 422.
-- RN-9: Aprobación de contrato y de alteración exige `approval_act_id` (acta de M10) cuando D-4 elija consejo o asamblea. Sin acta → 409.
-- RN-10: Contrato activo exige vínculo a póliza de responsabilidad civil de la operadora en M26 (`policy_id`), con vigencia que cubra `valid_from`–`valid_to`. Exigencia y mínimos: Q-5. M49 no interpreta cobertura (ver M26 RN-6).
-- RN-11: Estados propuestos (no vienen de fuente; D-6). Concesión: `propuesta` → `aprobada` → `activa` → `suspendida` → `terminada` / `vencida`. Relatório: `enviado` → `aprobado` / `rechazado`, `aprobado` → `reemplazado`. Liquidación: `borrador` → `aprobada` / `anulada`.
-- RN-12: Cada cambio de estado y aprobación registra actor, instante (UTC; `America/Bogota` para cortes de periodo), estado previo y motivo (obligatorio en anulación y en reemplazo).
-- RN-13: Datos de ventas de la operadora son comerciales. No se muestran a residentes (D-7). Ningún dato de persona natural viaja en eventos (solo IDs y montos agregados).
-- RN-14: Smart lockers: el punto de concesión se registra en M49; el estado de encomienda y su custodia se quedan en M4 (`parcels`). M49 no escribe en tablas de M4.
+- M49-R001 (RN-1): Contrato exige `coproperty_id`, `country_code`, `operator_name`, `category`, `economic_model`, `valid_from`, `valid_to`. Falta de campo → 400. `valid_to <= valid_from` → 400 (validación y `CHECK`).
+- M49-R002 (RN-2): Un espacio no puede tener dos asignaciones con vigencia solapada. Solapamiento → 409 (restricción `EXCLUDE` sobre `daterange`).
+- M49-R003 (RN-3): `economic_model` ∈ {`fixed_per_m2`, `gross_sales_percentage`, `mixed`}. Montos y porcentajes son filas de `concession_terms` con `source_ref`, nunca constante en código ni default. Porcentaje en puntos base (`bps`, entero). Valores: `[PENDIENTE-ASESOR]` (Q-1, D-3).
+- M49-R004 (RN-4): Relatório de vendas: una versión aprobada por (`contract_id`, `period`). Corrección crea nueva versión con `supersedes_id`; nunca sobrescribe. Carga y aprobación por usuarios distintos. Período duplicado sin `supersedes_id` → 409.
+- M49-R005 (RN-5): Liquidación = canon fijo (m² × tarifa vigente) + porcentaje (`bps` × `gross_sales_minor` aprobado). Solo se liquida con relatório aprobado del mismo período. Sin relatório aprobado → 422.
+- M49-R006 (RN-6): Redondeo: regla de arredondamento es dado del contrato o del pack (Q-4, D-8). Hasta decisión, fracción de menor unidad → 422. Todos los importes en `bigint` (`*_minor`); sin `float`.
+- M49-R007 (RN-7): Liquidación no es documento fiscal. Factura electrónica de la venta es de la operadora; causación tributaria en M13 (G-FISC). M49 solo entrega importes y período.
+- M49-R008 (RN-8): Cada liquidación aprobada registra `destination_fund` (`inversion`, `ordinario`, `reserva`, `extraordinario` como dato de pack), con `inversion` (Fondo de inversión y mejoras/FINV) como destino por defecto del 100% líquido de la receita extra, separado de imprevistos; otro destino o split solo con acta de asamblea; no reduce la cuota directo (solo vía presupuesto aprobado) (D24, 2026-12-13; D-2). Sin destino → 422.
+- M49-R009 (RN-9): Aprobación de contrato y de alteración exige `approval_act_id` (acta de M10) cuando D-4 elija consejo o asamblea. Sin acta → 409.
+- M49-R010 (RN-10): Contrato activo exige vínculo a póliza de responsabilidad civil de la operadora en M26 (`policy_id`), con vigencia que cubra `valid_from`–`valid_to`. Exigencia y mínimos: Q-5. M49 no interpreta cobertura (ver M26 RN-6).
+- M49-R011 (RN-11): Estados propuestos (no vienen de fuente; D-6). Concesión: `propuesta` → `aprobada` → `activa` → `suspendida` → `terminada` / `vencida`. Relatório: `enviado` → `aprobado` / `rechazado`, `aprobado` → `reemplazado`. Liquidación: `borrador` → `aprobada` / `anulada`.
+- M49-R012 (RN-12): Cada cambio de estado y aprobación registra actor, instante (UTC; `America/Bogota` para cortes de periodo), estado previo y motivo (obligatorio en anulación y en reemplazo).
+- M49-R013 (RN-13): Datos de ventas de la operadora son comerciales. No se muestran a residentes (D-7). Ningún dato de persona natural viaja en eventos (solo IDs y montos agregados).
+- M49-R014 (RN-14): Smart lockers: el punto de concesión se registra en M49; el estado de encomienda y su custodia se quedan en M4 (`parcels`). M49 no escribe en tablas de M4.
 
 ## 5. Modelo de dados
 

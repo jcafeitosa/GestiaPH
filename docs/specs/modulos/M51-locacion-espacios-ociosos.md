@@ -103,18 +103,18 @@ Regra de papel: contrato de locação e alteração de tarifa exigem aprovação
 
 | ID | Regra | Fonte | Estado |
 | --- | --- | --- | --- |
-| RN-1 | Só espaço de propriedade comum pode ser arrendado por M51. Vaga ligada a unidad privada (`unit_type = parqueadero` em M1) fica fora. A classificação vem de `jurisdiction_rule` (`leasable.ownership_basis`), não de constante. | [M1-directorio.md](./M1-directorio.md) (tabela `unit`); Q-5 | [PENDENTE-ASESOR] (Q-5) |
-| RN-2 | Não pode haver dois contratos `pending_signature` ou `active` sobrepostos para o mesmo espaço no mesmo período. Garantido pelo banco (EXCLUDE). | Engenharia (D-11) | aceita (engenharia) |
-| RN-3 | Contrato só passa a `approved` com aprovação do consejo na forma que Q-6 definir. Admin não aprova o próprio contrato. | [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49; Q-6 | [PENDENTE-ASESOR] (Q-6) |
-| RN-4 | Contrato só passa a `active` depois de firma completa em M36 (`document.signing.completed`). Nunca por edição manual. | [M16](./M16-documentos-contratos.md) RN-7; [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | aceita (padrão de M16) |
-| RN-5 | Tarifa só existe com fonte registrada (`source_ref`) e aprovação do consejo (D-6). Sem valor padrão no código. | D-6; análise D-R4 | pendente CEO + CFO (D-6) |
-| RN-6 | Cargo mensal é único por `(lease_id, period)`. Geração repetida devolve o mesmo cargo. `period` é o primeiro dia do mês no fuso `America/Bogota`. | [M8-cartera.md](./M8-cartera.md) L69 (`billing_charges`, unicidade `(coproperty_id, unit_id, period, concept)` de M8); unicidade própria de M51 | aceita (engenharia) |
-| RN-7 | Locação por percentual de faturamento bruto só cobra com relatório auditável do arrendatário. Percentual 5%–15%: hipótese do pedido, não validada para Colômbia. | Pedido do usuário; análise linha 40 | [PENDENTE-ASESOR] (Q-8; D-5) |
-| RN-8 | Receita de locação tem destino de fundo explícito (D-3): por padrão 100% do líquido ao Fondo de inversión y mejoras (FINV), separado de imprevistos; split só com ata de assembleia; não reduz a cuota direto (só via presupuesto aprovado). Sem destino, o lançamento é rejeitado. | D24 (2026-12-13); Análise D-R2; M45 | decidida D24 (D-3) |
-| RN-9 | Valores monetários em `amount_minor bigint` na moeda do `country_pack` (CO: COP). Sem `float`. | [M8](./M8-cartera.md) RN-9 usa `amount_minor` desde #294; M23 usa `value_ref_minor` (a mapear) | pendente CTO (D-12) |
-| RN-10 | Arrendatário não residente só recebe contrato com autorização expressa (D-7). Sem autorização, a API bloqueia. | Análise R3; D-7 | pendente asesor + CEO (D-7) |
-| RN-11 | Reajuste, rescisão antecipada e multas de contrato ficam sem regra até a resposta do asesor. Não há cálculo padrão. | Análise D-R2 (Q-2, Q-4) | [PENDENTE-ASESOR] (Q-2, Q-4) |
-| RN-12 | Reserva por hora usa a agenda de M7 (sem solapamento). M51 guarda tarifa e política de cancelamento; cobrança de no-show depende de D-6. | [M7](./M7-reservas.md) RN-2, RN-12, RN-13 | pendente CEO + CFO (D-6) |
+| M51-R001 (RN-1) | Só espaço de propriedade comum pode ser arrendado por M51. Vaga ligada a unidad privada (`unit_type = parqueadero` em M1) fica fora. A classificação vem de `jurisdiction_rule` (`leasable.ownership_basis`), não de constante. | [M1-directorio.md](./M1-directorio.md) (tabela `unit`); Q-5 | [PENDENTE-ASESOR] (Q-5) |
+| M51-R002 (RN-2) | Não pode haver dois contratos `pending_signature` ou `active` sobrepostos para o mesmo espaço no mesmo período. Garantido pelo banco (EXCLUDE). | Engenharia (D-11) | aceita (engenharia) |
+| M51-R003 (RN-3) | Contrato só passa a `approved` com aprovação do consejo na forma que Q-6 definir. Admin não aprova o próprio contrato. | [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49; Q-6 | [PENDENTE-ASESOR] (Q-6) |
+| M51-R004 (RN-4) | Contrato só passa a `active` depois de firma completa em M36 (`document.signing.completed`). Nunca por edição manual. | [M16](./M16-documentos-contratos.md) RN-7; [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | aceita (padrão de M16) |
+| M51-R005 (RN-5) | Tarifa só existe com fonte registrada (`source_ref`) e aprovação do consejo (D-6). Sem valor padrão no código. | D-6; análise D-R4 | pendente CEO + CFO (D-6) |
+| M51-R006 (RN-6) | Cargo mensal é único por `(lease_id, period)`. Geração repetida devolve o mesmo cargo. `period` é o primeiro dia do mês no fuso `America/Bogota`. | [M8-cartera.md](./M8-cartera.md) L69 (`billing_charges`, unicidade `(coproperty_id, unit_id, period, concept)` de M8); unicidade própria de M51 | aceita (engenharia) |
+| M51-R007 (RN-7) | Locação por percentual de faturamento bruto só cobra com relatório auditável do arrendatário. Percentual 5%–15%: hipótese do pedido, não validada para Colômbia. | Pedido do usuário; análise linha 40 | [PENDENTE-ASESOR] (Q-8; D-5) |
+| M51-R008 (RN-8) | Receita de locação tem destino de fundo explícito (D-3): por padrão 100% do líquido ao Fondo de inversión y mejoras (FINV), separado de imprevistos; split só com ata de assembleia; não reduz a cuota direto (só via presupuesto aprovado). Sem destino, o lançamento é rejeitado. | D24 (2026-12-13); Análise D-R2; M45 | decidida D24 (D-3) |
+| M51-R009 (RN-9) | Valores monetários em `amount_minor bigint` na moeda do `country_pack` (CO: COP). Sem `float`. | [M8](./M8-cartera.md) RN-9 usa `amount_minor` desde #294; M23 usa `value_ref_minor` (a mapear) | pendente CTO (D-12) |
+| M51-R010 (RN-10) | Arrendatário não residente só recebe contrato com autorização expressa (D-7). Sem autorização, a API bloqueia. | Análise R3; D-7 | pendente asesor + CEO (D-7) |
+| M51-R011 (RN-11) | Reajuste, rescisão antecipada e multas de contrato ficam sem regra até a resposta do asesor. Não há cálculo padrão. | Análise D-R2 (Q-2, Q-4) | [PENDENTE-ASESOR] (Q-2, Q-4) |
+| M51-R012 (RN-12) | Reserva por hora usa a agenda de M7 (sem solapamento). M51 guarda tarifa e política de cancelamento; cobrança de no-show depende de D-6. | [M7](./M7-reservas.md) RN-2, RN-12, RN-13 | pendente CEO + CFO (D-6) |
 
 ## 5. Modelo de dados
 

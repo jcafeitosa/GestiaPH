@@ -1,0 +1,30 @@
+{
+  "country_code": "AR",
+  "rules": [
+    {
+      "rule_key": "coefficient_sum_tolerance",
+      "rule_value": "2",
+      "rule_description": "Tolerancia maxima de suma de coeficientes",
+      "rule_type": "numeric",
+      "validation": "0-5"
+    },
+    {
+      "rule_key": "coefficient_zero_invalid",
+      "rule_description": "Coeficiente zero invalido",
+      "rule_type": "boolean",
+      "validation": "true"
+    },
+    {
+      "rule_key": "retention_percentage",
+      "rule_description": "Porcentaje de retencion",
+      "rule_type": "numeric",
+      "validation": "1-30"
+    },
+    {
+      "rule_key": "fiscal_retention_years",
+      "rule_description": "Anos de retencion fiscal",
+      "rule_type": "numeric",
+      "validation": "1-10"
+    }
+  ]
+}
