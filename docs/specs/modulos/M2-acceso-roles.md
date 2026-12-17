@@ -78,6 +78,8 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 | Consejo | fiscalização do directorio | leitura de unidades/coeficientes | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
 | Staff/portería | identificar unidade | leitura só de unidades | não ver persona/coeficiente | unidades | — | — | — |
 
+> **Exceção de header (#1043):** `POST /v1/session/active-coproperty` recebe o alvo no body e exige só a sessão Better Auth. Sem sessão, 401 `unauthenticated`. A barreira é a membership ACTIVE do alvo (`findDbMembership`): sem ela, 403 `forbidden_coproperty` e nenhuma linha de auditoria `coproperty.switch`. Com membership, 200 e uma linha `coproperty.switch`. As demais rotas de domínio continuam exigindo `X-Coproperty-Id`.
+
 ## 3. Integrações com Outros Módulos
 
 > **Consumidores diretos:**
