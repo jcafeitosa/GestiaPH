@@ -73,14 +73,14 @@ Papel `director` entrou na leitura por D-4 (CEO, 2026-12-10).
 
 **Regras**
 
-- **RN-1** Calendário é organizador, não substitui inspeção SST nem parecer do revisor fiscal (`modulo-calendario-obligaciones-regulatorias.md`).
-- **RN-2** Fechamento exige `evidence_document_id` (M16). Sem evidência, o estado não muda para `cumplida`.
-- **RN-3** Quando `council_signature_required = true`, o fechamento exige assinatura do consejo via M36; assinatura jurídica depende de G-LEGAL-ESIGN (`:50`).
-- **RN-4** Datas legais entram por catálogo validado por asesor; o sistema não calcula prazo legal (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, Q-1).
-- **RN-5** Lembrete padrão antes do vencimento: número de dias `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2). Envio só dentro da franja que o asesor definir (G-LEGAL-COMMS-HORARIO).
-- **RN-6** Obrigação de seguro nasce de apólice vencida (M26); a origem é registrada em `source_ref` para evitar duplicidade (T-6).
-- **RN-7** Agente pode criar proposta de obrigação e lembrete, mas não fecha obrigação (ADR-019 §3; M53 RN-12).
-- **RN-8** Obrigação carrega `country_code`; `CO` é o único valor aceito nesta spec (Jurisdição).
+- **M44-R001 (RN-1)** Calendário é organizador, não substitui inspeção SST nem parecer do revisor fiscal (`modulo-calendario-obligaciones-regulatorias.md`).
+- **M44-R002 (RN-2)** Fechamento exige `evidence_document_id` (M16). Sem evidência, o estado não muda para `cumplida`.
+- **M44-R003 (RN-3)** Quando `council_signature_required = true`, o fechamento exige assinatura do consejo via M36; assinatura jurídica depende de G-LEGAL-ESIGN (`:50`).
+- **M44-R004 (RN-4)** Datas legais entram por catálogo validado por asesor; o sistema não calcula prazo legal (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, Q-1).
+- **M44-R005 (RN-5)** Lembrete padrão antes do vencimento: número de dias `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2). Envio só dentro da franja que o asesor definir (G-LEGAL-COMMS-HORARIO).
+- **M44-R006 (RN-6)** Obrigação de seguro nasce de apólice vencida (M26); a origem é registrada em `source_ref` para evitar duplicidade (T-6).
+- **M44-R007 (RN-7)** Agente pode criar proposta de obrigação e lembrete, mas não fecha obrigação (ADR-019 §3; M53 RN-12).
+- **M44-R008 (RN-8)** Obrigação carrega `country_code`; `CO` é o único valor aceito nesta spec (Jurisdição).
 
 ## 5. Modelo de dados
 

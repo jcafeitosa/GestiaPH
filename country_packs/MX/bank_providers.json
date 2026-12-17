@@ -1,0 +1,29 @@
+{
+  "country_code": "MX",
+  "bank_providers": [
+    {
+      "name": "Banco de México",
+      "formats": ["mt940", "ofx"],
+      "api_base": "https://api.banxico.org.mx/statements",
+      "auth": "api_key",
+      "endpoint": "/v1/cfu/extracts",
+      "features": ["balance", "transactions"]
+    },
+    {
+      "name": "BBVA México",
+      "formats": ["mt940"],
+      "api_base": "https://api.bbva.mx/accounts",
+      "auth": "oauth2",
+      "endpoint": "/v1/{account}/statements",
+      "features": ["balance", "transactions", "salary"]
+    },
+    {
+      "name": "Santander México",
+      "formats": ["mt940"],
+      "api_base": "https://api.santander.mx/extracts",
+      "auth": "certificate",
+      "endpoint": "/v1/accounts/{id}/movements",
+      "features": ["balance", "transactions", "retention"]
+    }
+  ]
+}

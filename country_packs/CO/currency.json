@@ -1,0 +1,11 @@
+{
+  "country_code": "CO",
+  "currency": {
+    "iso_code": "COP",
+    "name": "Peso Colombiano",
+    "minor_unit": "centavos",
+    "symbol": "$",
+    "display_format": "#,##0.00 ₡",
+    "example_amount": 125000.50
+  }
+}

@@ -99,17 +99,17 @@ Histórias:
 - US-5: como `revisor_fiscal`, quero ver o cierre de um período com a trilha de match, para auditar.
 
 Regras de negócio:
-- RN-1: importação OFX é idempotente por `fitid` por conta. Reimportar o mesmo arquivo não duplica movimento. Fonte: integracion-open-banking-conciliacion.md (importação). `[PENDENTE-ASESOR]` quanto à validade do extrato como prova contábil (Q-2).
-- RN-2: match automático só cria vínculo quando valor e data estão dentro da tolerância da regra. Tolerância: D-1 (CFO). Sem tolerância padrão no código.
-- RN-3: movimento sem match fica em fila de exceção, com dono e prazo. Nenhum match é criado sem registro de ator (humano ou agente).
-- RN-4: registrador e conciliador do mesmo movimento são papéis distintos. Fonte: mapa C-8 (M35); M45 (mapa §2.14).
-- RN-5: cierre (C4) só fecha período com `bank_reconciled = true`, `wompi_matched = true` e `ledger_closed = true`. Hoje o contrato devolve os três como `boolean` sem regra (ver seção 9).
-- RN-6: cierre registra `month_close.closed` com ator, período, contagem de exceções e hash do conjunto de movimentos. Reabertura exige papel distinto do que fechou (D-4).
-- RN-7: valores em `amount_minor` e `currency_code`. Período em `America/Bogota`.
-- RN-8: credencial bancária só em vault. Nenhum segredo ou token de banco no banco de dados da aplicação (G-BANK-MCP).
-- RN-9: sem pagamento saliente (D-7). Fonte: G-BANK-MCP e fora de escopo.
-- RN-10: a ponte M9↔extrato↔M13 (C5) usa o mesmo motor de match; fica bloqueada até G-FISC.
-- RN-11: conciliação por fundo de destino (D24, 2026-12-13): movimento de receita extra concilia contra o lançamento do Fondo de inversión y mejoras (FINV/`inversion`), separado do fundo legal de imprevistos; match que misture FINV com imprevistos/operativo, ou split sem ata de assembleia vinculada, fica em exceção (RN-3) e não fecha o período (RN-5).
+- M35-R001 (RN-1): importação OFX é idempotente por `fitid` por conta. Reimportar o mesmo arquivo não duplica movimento. Fonte: integracion-open-banking-conciliacion.md (importação). `[PENDENTE-ASESOR]` quanto à validade do extrato como prova contábil (Q-2).
+- M35-R002 (RN-2): match automático só cria vínculo quando valor e data estão dentro da tolerância da regra. Tolerância: D-1 (CFO). Sem tolerância padrão no código.
+- M35-R003 (RN-3): movimento sem match fica em fila de exceção, com dono e prazo. Nenhum match é criado sem registro de ator (humano ou agente).
+- M35-R004 (RN-4): registrador e conciliador do mesmo movimento são papéis distintos. Fonte: mapa C-8 (M35); M45 (mapa §2.14).
+- M35-R005 (RN-5): cierre (C4) só fecha período com `bank_reconciled = true`, `wompi_matched = true` e `ledger_closed = true`. Hoje o contrato devolve os três como `boolean` sem regra (ver seção 9).
+- M35-R006 (RN-6): cierre registra `month_close.closed` com ator, período, contagem de exceções e hash do conjunto de movimentos. Reabertura exige papel distinto do que fechou (D-4).
+- M35-R007 (RN-7): valores em `amount_minor` e `currency_code`. Período em `America/Bogota`.
+- M35-R008 (RN-8): credencial bancária só em vault. Nenhum segredo ou token de banco no banco de dados da aplicação (G-BANK-MCP).
+- M35-R009 (RN-9): sem pagamento saliente (D-7). Fonte: G-BANK-MCP e fora de escopo.
+- M35-R010 (RN-10): a ponte M9↔extrato↔M13 (C5) usa o mesmo motor de match; fica bloqueada até G-FISC.
+- M35-R011 (RN-11): conciliação por fundo de destino (D24, 2026-12-13): movimento de receita extra concilia contra o lançamento do Fondo de inversión y mejoras (FINV/`inversion`), separado do fundo legal de imprevistos; match que misture FINV com imprevistos/operativo, ou split sem ata de assembleia vinculada, fica em exceção (RN-3) e não fecha o período (RN-5).
 
 ## 5. Modelo de dados
 

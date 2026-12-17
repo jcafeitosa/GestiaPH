@@ -90,28 +90,28 @@ Regras de papel:
 ## 4. Histórias e regras de negócio
 
 US-1: Como `accountant`, exporto o período fechado do conjunto no formato do ERP, para migrar ou conciliar sem redigitar.
-- RN-1: export só de período com status `closed` em M13. Período aberto: `409 period_not_closed`. Fonte: [M13](M13-fiscal-contabilidad.md).
-- RN-2: mesmo período, mesma versão de mapeamento e mesmo pacote de país geram o mesmo hash (`file_hash`). Fonte: teste planejado (§10 T-3).
+- M47-R001 (RN-1): export só de período com status `closed` em M13. Período aberto: `409 period_not_closed`. Fonte: [M13](M13-fiscal-contabilidad.md).
+- M47-R002 (RN-2): mesmo período, mesma versão de mapeamento e mesmo pacote de país geram o mesmo hash (`file_hash`). Fonte: teste planejado (§10 T-3).
 
 US-2: Como `accountant`, importo o plano de contas do ERP com validação, para não carregar conta inválida.
-- RN-3: import em dois passos: dry-run (sem escrita) e aplicação (com `ApprovalRequest`). Erro de conta fora da PUC aplicada no pacote: `422 invalid_puc_account`. Lista de contas válidas vem do pacote de país, não de constante. Fonte: `docs/architecture/multi-pais-nucleo-y-adaptadores.md` (regra como dado).
-- RN-4: lote já importado (mesmo `coproperty_id` e mesmo `file_hash`) é rejeitado sem escrita: `409 duplicate_batch`. Fonte: teste planejado T-2.
+- M47-R003 (RN-3): import em dois passos: dry-run (sem escrita) e aplicação (com `ApprovalRequest`). Erro de conta fora da PUC aplicada no pacote: `422 invalid_puc_account`. Lista de contas válidas vem do pacote de país, não de constante. Fonte: `docs/architecture/multi-pais-nucleo-y-adaptadores.md` (regra como dado).
+- M47-R004 (RN-4): lote já importado (mesmo `coproperty_id` e mesmo `file_hash`) é rejeitado sem escrita: `409 duplicate_batch`. Fonte: teste planejado T-2.
 
 US-3: Como `accountant`, importo lançamentos, para trazer histórico do ERP ao livro de M13.
-- RN-5: lançamento que não fecha (débito ≠ crédito) é rejeitado em bloco: `422 unbalanced_entry`. Lote com erro não é aplicado parcialmente.
+- M47-R005 (RN-5): lançamento que não fecha (débito ≠ crédito) é rejeitado em bloco: `422 unbalanced_entry`. Lote com erro não é aplicado parcialmente.
 
 US-4: Como `accountant`, o ERP é só adaptador: GestiaPH é a fonte da verdade do período fechado após import.
-- RN-6: credencial do ERP fica no vault por tenant (ADR-017), nunca em arquivo do repositório nem em log. Não se repete valor de segredo em spec, teste ou evento.
-- RN-7: escrita no livro (M13) e chamada externa de envio são de humano com `AP`. Fonte: [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §2, §3.
+- M47-R006 (RN-6): credencial do ERP fica no vault por tenant (ADR-017), nunca em arquivo do repositório nem em log. Não se repete valor de segredo em spec, teste ou evento.
+- M47-R007 (RN-7): escrita no livro (M13) e chamada externa de envio são de humano com `AP`. Fonte: [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §2, §3.
 
 US-5: Como `admin_ph`, vejo que o export existe e seu hash, sem ver lançamento individual de terceiros.
-- RN-8: `admin_ph` vê metadados do export (período, hash, status). Não vê linha de lançamento com NIT de pessoa natural. Fonte: Ley 1581 `[PENDENTE-ASESOR]` (Q-2); M53 §4.6 (resumo sem nome e sem valor).
+- M47-R008 (RN-8): `admin_ph` vê metadados do export (período, hash, status). Não vê linha de lançamento com NIT de pessoa natural. Fonte: Ley 1581 `[PENDENTE-ASESOR]` (Q-2); M53 §4.6 (resumo sem nome e sem valor).
 
 Regras transversais:
-- RN-9: `country_code` obrigatório em `ledger_export_run`, `ledger_import_batch` e `chart_account_map`. Fonte: [M52](M52-equipo-operativo.md) RN-12.
-- RN-10: moeda e formato numérico vêm do pacote de país (`currency_code`, separador decimal e de milhar). Nenhum valor é assumido como COP ou como `,` universal. Fonte: `docs/architecture/multi-pais-nucleo-y-adaptadores.md`.
-- RN-11: NIT é identificador do país. Validação de dígito de verificação pertence ao adaptador de CO (`DocumentIdentityValidator`), não ao núcleo.
-- RN-12: dados de fornecedor exportados não saem do tenant como agregado por `tax_id` (regra R-A4 do mapa §5A, `docs/programa/mapa-superficies-fraude.md`).
+- M47-R009 (RN-9): `country_code` obrigatório em `ledger_export_run`, `ledger_import_batch` e `chart_account_map`. Fonte: [M52](M52-equipo-operativo.md) RN-12.
+- M47-R010 (RN-10): moeda e formato numérico vêm do pacote de país (`currency_code`, separador decimal e de milhar). Nenhum valor é assumido como COP ou como `,` universal. Fonte: `docs/architecture/multi-pais-nucleo-y-adaptadores.md`.
+- M47-R011 (RN-11): NIT é identificador do país. Validação de dígito de verificação pertence ao adaptador de CO (`DocumentIdentityValidator`), não ao núcleo.
+- M47-R012 (RN-12): dados de fornecedor exportados não saem do tenant como agregado por `tax_id` (regra R-A4 do mapa §5A, `docs/programa/mapa-superficies-fraude.md`).
 
 ## 5. Modelo de dados
 

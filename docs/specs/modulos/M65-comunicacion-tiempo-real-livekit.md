@@ -175,3 +175,6 @@ Walkie-talkie (slice 10): cada canal es una sala `walkie:<channel_id>` dentro de
 - [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md)
 - [M3 Portería](M3-porteria.md), [M15 Citofonía](M15-citofonia-voip.md), [M10 Asambleas](M10-asambleas.md), [M46 Secretaría](M46-secretaria-asamblea.md), [M6 Comunicaciones](M6-comunicaciones.md), [M5 PQRS](M5-pqrs.md)
 - [docs.livekit.io](https://docs.livekit.io/)
+- Versão substituída em 2026-12-17 (270 linhas, template parcial, antes da reversão ao HEAD): [anexo M65 substituído](../../desenhos/2026-12/blueprint/anexos/M65-versao-substituida-2026-12-17.md). Decisão D-M65-1 em [07-decisoes](../../desenhos/2026-12/blueprint/07-decisoes.md).
+
+**Pendência de produto:** esta spec não define RN nem tem §10–§15. Dono do índice: ARQ. Sem fonte de regra no repo para redigir RN (D-RN-1).

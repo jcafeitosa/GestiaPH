@@ -1,0 +1,9 @@
+{
+  "country_code": "CL",
+  "currency_name": "Peso Chileno",
+  "currency_symbol": "$",
+  "currency_code": "CLP",
+  "format": "#,##0.#",
+  "decimal_separator": ",",
+  "thousands_separator": "."
+}

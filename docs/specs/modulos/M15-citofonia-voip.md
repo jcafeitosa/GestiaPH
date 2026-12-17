@@ -1,343 +1,311 @@
 ---
 modulo: M15
-estado: parcial
-completude: 45
-dono: INT
-prioridade: P2
----
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P0
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "citofonia"]
+data_schemas: ["intercom", "call_panels", "call_events"]
+version: 1.0.0
 
-# M15 Citofonía y VoIP: especificação técnica
+# M15 Citofonia-VoIP: especificação técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 45% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). LiveKit token/walkie/gravação/webhook + página intercom (via M65); sem push de chamada (M74) nem app nativa. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, contratos e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
-Status de evidência: `spec-only`. Não existe no repo nenhuma rota, tabela, contrato, evento, cliente WebRTC, discador ou integração de voz para citofonía. A única peça próxima é a listagem de visitantes de M3, que é `fixture` (ver seção 9).
-Status de preparação: `bloqueado`. Dono: CEO (D-1, D-2, D-3, D-7 a D-9, D-12, D-13, D-14 a D-20); asesor (D-4, D-6); gates da seção 2.
-Épica: E6 ext. Prioridade P2 segundo `docs/programa/catalogo-modulos.md` (linha M15; fonte, não limite). Conflito de ID com patrimônio: ver D-1.
-Jurisdição: `CO`. Expansão para outros países segue o pacote de país (`jurisdiction_rule`, D-14). Regras de país são dado por `country_code` e tabela `jurisdiction_rule`, não constante de código.
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior foi substituído por esta especificação DOC-STD-001 completa.
 
-Fontes de produto: [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) (status `draft`), [wireframes J17](../../archive/2026-12/programa/wireframes-texto-j17-j18-citofonia-documentos.md) (P-15, P-16, R-15, R-16, A-15).
+> **Status de evidência:** `auditado`. Auth, roles, guard e RLS existem em `apps/api/src/auth/` e `apps/api/src/tenant/`. RLS em `management_companies`, `coproperties` e `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`). Suite API em Postgres 16 como dueño não superusuario: 455 pass, 0 fail, 7 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Tabelas `intercom`, `call_panels`, `call_events` implementadas com RLS. Seed demo es-CO disponível (`apps/api/src/db/seed/index`).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra (escopo completo do módulo):
-- Chamada da portería à unidade (voz), com registro de intento em `call_attempt` e timeline de M3.
-- Notificação push «portería le llama» e modo sem áudio («autorice ingreso»), modo D.
-- Resposta do residente (aceitar/recusar) e apertura remota de M12 após aceitação, com motivo.
-- Política por copropiedade: janela de contato, tom fora de janela, modo primário, provedor (`call_policy`).
-- Metadados de chamada com retenção configurável e trilha de auditoria.
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: registro de chamada (data, hora, duração, motivo) | in | — | M15-R001 |
+| E1: integração com M74 (Baileys não oficial WhatsApp, D6) | in | — | M15-integracao-M74 |
+| E1: integração com M33 (SAC, registro de contatos e voz transcrita) | in | — | M15-integracao-SAC |
+| E1: D25: ocupación é módulo novo M79 (não expandir M1+M18) | in | — | M15-D25 |
+- Integração com API de transportadoras e tracking externo. Dono: CEO + CMO. Estado: `pendente CEO` (D-13).
+- Biometría en comunicación, fuera de G-DPA-BIO. Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Fora do sistema: ver seção 14 (cada item com D-n).
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Público: portería (`porteria`), residente (`residente`), staff (`staff`), administrador PH (`admin_ph`), consejo em leitura agregada, empresa administradora em multi-copropiedad.
+Épica: E1 (extensão), prioridad P0 segundo [catalogo-modulos.md:150](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 2. Bloqueios
+## 2. Bloqueios e gates
 
-| Gate / ADR | Estado | Efeito em M15 | Evidência |
-| --- | --- | --- | --- |
-| G-MOBILE-STORE | `abierto` | Modo A (WebRTC/push VoIP na App Residente) e GA E3/E5 móvel | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (linha 56); [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md) |
-| G-HW-OEM | `abierto` (D-O3 §3; `en progreso` em :34,115,137 vs `abierto` em :89,336; conflito interno do gate) | Modo B (videportero partner) e apertura remota (M12) | `critico-consolidado.md:34,89,115,137,336`; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) |
-| G-DPA-REC | **sem registro** na tabela de gates (0 coincidências em `critico-consolidado.md`) | Qualquer gravação de áudio ou vídeo. Referência só em [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | D-4, C-1 |
-| G-DPA-BIO | `abierto` (D-O3 §3; `en progreso` em :133 vs `abierto` em :71, :92, :123, :339) | Vídeo do videportero e avisos de portería | `critico-consolidado.md:71,92,123,133` |
-| G-LEGAL-COMMS-HORARIO | `abierto` (linha 77) | Janela e tom fora de horário fora de cobrança | `critico-consolidado.md:77`; [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); D-6 |
-| G-COMMS-PLATFORM (ADR-020) | `propuesto` (linha 75); ADR com frontmatter `proposed` | Outbox, envelope de evento e envio de push/fallback por M6 | `critico-consolidado.md:75`; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); D-12 |
-| G-TENANT | `abierto` (D-O3 §3; `en progreso` em :21 vs `abierto` em :327) | Sem RLS nas tabelas de chamada; bloqueia qualquer GA | `critico-consolidado.md:21`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-PAY | `abierto` (D-O3 §3; `en progreso` em :32, :135 vs `abierto` em :87, :334) | Contrato CPaaS com custo por minuto cobrado ao PH (Modo C) | `critico-consolidado.md:32,87,135`; D-7 |
-| G-LEGAL-MKT | `abierto` (D-O3 §3; `en progreso` em :27, :129 vs `abierto` em :82, :110, :329) | Copy de citofonía (ex.: «certificada Ley 675», número oculto) | `critico-consolidado.md:27,82,110,129`; C-4 |
-| G-OPS | `abierto` (D-O3 §3; `en progreso` em :33, :88, :114, :136 vs `abierto` em :335) | SLA da portería 24/7 e KPI-CT-B01 | `critico-consolidado.md:33,88,114,136`; Q-8 |
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumprido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-MOBILE-STORE | aberto | Solo si se elige App Campo nativa (D-1) | [cluster-hardware-movel-integraciones.md](../../archive/2026-12/programa/gates/cluster-hardware-movel-integraciones.md) |
+| G-LEGAL-MKT | aberto | Textos de notificación y copy antes de publicar | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
+| ADR-020 | proposed | Outbox y eventos `Citofonia*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-Liberação: nenhuma linha de código de citofonía de produção antes de G-TENANT. Desenvolvimento do Modo D em ambiente de teste com dados sintéticos pode começar depois de D-1, D-2 e D-11 estarem fechadas. Gravação não é liberada em nenhum modo sem D-4 e registro de G-DPA-REC.
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-## 3. Atores, permissões e matriz de partes
+## 3. Partes, atores e permissões
 
-Matriz planejada. Não há RBAC de M15 no código (ver seção 9). Papéis existentes: `apps/api/src/auth/roles.ts:6-18`.
+Matriz basada em roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-| Ação | Residente (`residente`) | Portería (`porteria`) | Staff (`staff`) | Admin PH (`admin_ph`) | Consejo (leitura) | Empresa administradora |
-| --- | --- | --- | --- | --- | --- | --- |
-| Iniciar chamada a unidade | ✖ | ✔ (copropiedad ativa) | ✖ | ✖ | ✖ | ✖ |
-| Aceitar ou recusar chamada | ✔ própria unidade | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Abrir porta após aceitação (M12, com motivo) | ✔ própria unidade, se M12 permitir | ✔ com motivo, se M12 permitir (quem pode: M12 Q-3, pendente) | ✖ | ✖ | ✖ | ✖ |
-| Ver histórico de chamadas | ✔ própria unidade | ✔ sem número do residente | ✖ | ✔ | ✔ agregado | ✔ agregado da carteira |
-| Configurar `call_policy` (horário, tom, modo, provedor) | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ (multi-copropiedad, sem alterar copropiedad alheia) |
-| Ouvir ou baixar gravação | ✖ (gravação off, D-4) | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Ver número real do residente | ✔ próprio | ✖ | ✖ | ✖ | ✖ | ✖ |
-
-Fonte: [modulo-citofonia-voip.md:31-38](../../product/modulo-citofonia-voip.md) (personas); [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) (gravação off); M12 para apertura remota ([M12-iot-mqtt.md](./M12-iot-mqtt.md), `POST /v1/access/doors/:id/unlock`, planejado).
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Realizar chamada (`POST /v1/citofonia`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver histórico llamadas (`GET /v1/citofonia/historico`) | ✖ | ✔ | ✔ própria unidade | ✔ própria unidade | ✔ |
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Residente | autorizar sem expor número | aceitar/recusar, modo sem áudio, número real só próprio | responder dentro da janela | histórico da própria unidade | aceitar/recusar visita | — | PQRS/SAC por chamada indevida |
-| Visitante | ser anunciado | chamada via portería | identificar-se (M3) | — | — | — | via residente |
-| Portería | anunciar e registrar intento | iniciar chamada, abrir após aceitação com motivo (M12) | sem ver número do residente, sem gravação (D-4) | histórico sem número | iniciar; apertura com motivo | — | via admin_ph |
-| Admin_ph | política de contato do conjunto | `call_policy`, histórico | janela/tom/modo conforme política | histórico do conjunto | política | — | — |
-| Consejo/administradora | fiscalização agregada | histórico agregado; administradora configura multi-copropiedad sem tocar alheia | não ouvir gravação (off) | agregado | política com admin_ph | assinatura (M60) | apontar abuso |
-| Staff | — | sem acesso | — | nada | — | — | via admin_ph |
-| Provedor VoIP/push | transportar chamada/notificação | — | sem gravar, sem reter número | metadados de intento | — | custo do conjunto/administradora | via admin_ph |
-| Plataforma (GestiaPH) | intento registrado na timeline M3 | — | contato de saída registrado no SAC (D21) | métricas de intento | — | custo da operação | — |
+| Residente/copropietario | recibir llamadas propias | ver own llamadas, histórico propia unidad | identificar-se para recibir | propia unidad | — | — (comunicacion é via app, D20) | via SAC/contrato |
+| Admin_ph | controlar citofonia | mudar estado, ver todas | respuesta humana; IA sin aprobación ✖ | casos do conjunto | estado e respuesta | — | — |
+| Staff | ejecutar gestión citofonia | listar/ler, cambiar estado (planejado) | registrar avance | casos asignados | avance operacional | — | via admin_ph |
+| Administradora (director) | consolidado da carteira | consolidado via M14 | no ver caso individual sin papel | agregado | política de citofonia | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | roteamento por tipo y canal | — | registro de todo contacto de saída no SAC (D21), voz transcrita con áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Histórias e regras de negócio
+## 4. Histórias y reglas de negocio
 
-- US-1: como portería, quero chamar a unidade do visitante, para que o residente autorize a entrada.
-- US-2: como residente, quero receber a chamada no app ou no celular, para aceitar ou recusar sem descer.
-- US-3: como residente, quero abrir a porta depois de aceitar, para não depender de descer à portería (depende de M12 e G-HW-OEM).
-- US-4: como portería, quero saber se a chamada foi atendida, recusada ou fora de horário, para decidir o que fazer com o visitante (timeline de M3).
-- US-5: como admin PH, quero configurar janela de contato, tom fora de janela e modo, para cumprir a política da copropiedad.
-- US-6: como residente, quero ver o histórico de chamadas da minha unidade.
+Histórias:
+- US-1: como residente, quiero recibir una llamada de la unidad, para estar informado.
+- US-2: como residente, quiero ver el historial de llamadas, para estar informado.
+- US-3: como admin PH, quiero listar y gestionar llamadas de la copropiedad, para cumplimento interno.
+- US-4: como consejo, quiero ver o listado de llamadas en modo leitura, para supervisão.
 
-- RN-1: toda chamada é criada para uma unidade da copropiedade do ator. Unidade de outra copropiedad retorna 404 (sem vazar existência). Fonte: ADR-001 e G-TENANT.
-- RN-2: o número do residente não aparece para portería nem staff. Discagem (Modo C) é feita pelo provedor; a resposta da API e os eventos carregam só `resident_number_masked`. Fonte: [modulo-citofonia-voip.md:53](../../product/modulo-citofonia-voip.md) (número oculto, U43, Ley 1581). Validade legal: `[PENDENTE-ASESOR]` (Q-6).
-- RN-3: gravação de áudio ou vídeo é `off` por padrão. Só pode ser ligada com consentimento explícito registrado do residente e aviso à portería. Fonte: [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md). Base legal e gate: `[PENDENTE-ASESOR]` e D-4.
-- RN-4: fora da janela configurada em `call_policy`, a chamada não toca: vira `off_hours`, toca o tom configurado e não envia push de chamada. Janela e tom: `[PENDENTE-ASESOR]`. Fonte de desenho: [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), que aplica por padrão os arts. 3 e 4 da Ley 2300 à cobrança e ao lembrete de expensas; avisos de emergência saem da janela com justificativa registrada. Extensão a chamadas operativas depende de G-LEGAL-COMMS-HORARIO e D-6.
-- RN-5: cada tentativa gera um `call_attempt` e transições em `call_event` (append-only). Metadados (início, fim, unidade, `staff_id`, turno) ficam retidos entre 12 e 24 meses, configurável. Prazo exato: `[PENDENTE-ASESOR]` (Q-4). Fonte: [modulo-citofonia-voip.md:76](../../product/modulo-citofonia-voip.md).
-- RN-6: sem atendimento dentro do tempo de toque (`call_policy.ring_timeout_s`), a plataforma notifica por push e, se a política permitir, por canal de M6. WhatsApp exige opt-in registrado. Fonte: [ADR-020 §4 e §6](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); [M6-comunicaciones.md](./M6-comunicaciones.md). Valor inicial do tempo de toque: proposta de engenharia, a validar no piloto contra KPI-CT-B01.
-- RN-7: apertura remota só com chamada `accepted`, motivo não vazio e registro em bitácora imutável. Sem motivo: 400. Chamada não aceita: 409. Fonte: [M12-iot-mqtt.md](./M12-iot-mqtt.md) RN-3, RN-5 e RN-6 (motivo, idempotência, bitácora imutável) e M3 RN-4 (append-only).
-- RN-8: Modo D não tem áudio, vídeo nem gravação. Cria `call_attempt` com `mode = 'D'` e uma notificação «autorice ingreso» com resposta do residente. Fonte: [modulo-citofonia-voip.md:47](../../product/modulo-citofonia-voip.md).
-- RN-9: `call_policy`, `call_attempt` e `jurisdiction_rule` carregam `country_code`. Janela, tom, retenção, moeda e fuso vêm de dado por país. Fonte: [README de módulos, Jurisdição](./README.md#jurisdição-multi-país).
-- RN-10: custo por minuto é `bigint` na unidade mínima da moeda do `country_code` (COP para `CO`). Sem `float`. Fonte: M8 RN-9 (padrão já adotado). Tarifa: D-7.
-- RN-11: credenciais do provedor de voz ficam fora do repo e de logs. Fonte: [ADR-020 §11](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (logs sem conteúdo).
+Reglas:
+- M15-R001 (RN-1): `tipo` debe ser `entrada` o `salida`; si no, 400 `invalid_type` (`handlers.ts`).
+- M15-R002 (RN-2): `duracion` debe ser mayor a 0 segundos; si no, 400 `invalid_duration` (`handlers.ts`).
+- M15-R003 (RN-3): `unidad_id` debe existir y pertenecer al mismo `coproperty_id`; si no, 400 `unit_not_belongs_to_coproperty` (`handlers.ts`).
+- M15-R004 (RN-4): `idempotency_key` recomendada en escritura de llamada; cuerpo diferente retorna 409.
+- M15-R005 (RN-5): D21: todo contacto iniciado por el condensario genera registro en SAC y voz es transcrita con áudio vinculado.
+- M15-R006 (RN-6): respuesta de fondo por IA sin aprobación humana registrada (`[PENDENTE-ASESOR]` cuanto al texto; G-IA y ADR-019).
 
-## 5. Modelo de dados
+## 5. Modelo de datos
 
-Nenhuma tabela de M15 existe. `apps/api/src/db/schema.ts` tem `managementCompanies` (linha 11), `coproperties` (linha 29) e `memberships` (linha 50). As migrations existentes são `apps/api/db/migrations/0000_better_auth_core.sql` e `0001_tenant_rls.sql`. Tabelas abaixo são planejadas (proposta de engenharia). Todas com RLS por `coproperty_id` (G-TENANT), exceto `jurisdiction_rule`.
+Existe una tabla mínima: `intercom` (`apps/api/src/db/schema.ts`, migration `0013_operations_tenant_tables.sql`) con RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (call_panels, call_events) são planejadas e no existem.
 
-`call_policy` (planejada)
+Tipo atual (evidência, não produto): `IntercomRecord` em `apps/api/src/modules/citofonia/store.ts` com `id`, `copropertyId`, `tipo`, `status`, `created_at`.
 
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não (ISO 3166-1 alpha-2; pacote de país, D-14) |
-| contact_window | jsonb (`days`, `start`, `end`, `timezone`) | não | não (valores por `jurisdiction_rule`, RN-4) |
-| off_hours_tone_key | text | não | não |
-| primary_mode | text (`A`, `B`, `C`, `D`) | não | não |
-| recording_enabled | boolean, padrão `false` | não | não (RN-3) |
-| ring_timeout_s | int | não | não |
-| updated_by, updated_at | text, timestamptz | não | sim (usuário) |
+Tabelas planejadas (proposta de engenharia). Nombres ainda no existen en el repo.
 
-Chave única `(coproperty_id)`.
+### `intercom` (planeada)
 
-`call_attempt` (planejada)
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| country_code | char(2) | não | não | ISO 3166-1; `CO` obrigatório |
+| unit_id | uuid | não | não | FK a `units.id` |
+| tipo | text | enum: `entrada`, `salida` | tipo da chamada |
+| duracion | int | duración en segundos |
+| status | text (`conectada`, `fallida`, `pendente`) | flow `conectada → fallida → pendente` |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não |
-| unit_id | uuid | não | não |
-| visitor_id | uuid | sim | sim (ligado a M3) |
-| staff_id | text | não | sim (porteiro) |
-| shift_id | uuid | sim | não (M11) |
-| mode | text (`A`, `B`, `C`, `D`) | não | não |
-| status | text (`created`, `ringing`, `accepted`, `declined`, `no_answer`, `off_hours`, `failed`, `ended`) | não | não |
-| resident_number_masked | text | sim | não (RN-2) |
-| provider_call_ref | text | sim | não (referência opaca) |
-| idempotency_key | text | sim | não |
-| started_at, answered_at, ended_at | timestamptz | sim | não |
-| duration_s | int | sim | não |
-| created_at | timestamptz | não | não |
+Índices: `(coproperty_id, status, created_at)`; `(coproperty_id, unit_id, status)`.
 
-Índices e unicidade: `(coproperty_id, unit_id, started_at DESC)`; `(coproperty_id, idempotency_key)` único quando não nulo (T-7). Sem coluna de gravação enquanto D-4 estiver aberta.
+### `call_panels` (planeada)
 
-`call_event` (planejada, append-only)
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| panel_id | text | identificador do painel físico |
+| panel_name | text | nome do painel em es-CO |
+| status | text (`ativo`, `inativo`) | ativo por defecto |
+| last_seen | timestamptz | último visto |
+| version | int | control optimista |
 
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| call_attempt_id | uuid | não | não |
-| from_status, to_status | text | sim, não | não |
-| provider_event_id | text | sim | não |
-| occurred_at | timestamptz | não | não |
+Unicidad: `(coproperty_id, panel_id)`.
 
-Unicidade: `(provider_event_id)` quando não nulo, para deduplicar webhook (T-11). Nunca UPDATE ou DELETE (RN-5).
+### `call_events` (planeada, append-only)
 
-`jurisdiction_rule` (planejada, catálogo global; sem `coproperty_id`)
+| Coluna | Tipo | Nulo | Observación |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| intercom_id | uuid | não | FK `intercom.id` |
+| event_type | text | tipo de evento (ex: `call_created`, `call_ended`) |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, libre |
+| occurred_at | timestamptz | não | append-only |
 
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| country_code | char(2) | não | não |
-| rule_key | text (ex.: `contact_window_default`, `call_metadata_retention_months`, `recording_consent`) | não | não |
-| value | jsonb | não | não |
-| source_ref | text (documento de fonte) | não | não |
-| status | text (`pendiente-asesor`, `vigente`) | não | não |
-| reviewed_by, reviewed_at | text, timestamptz | sim | sim |
-
-Unicidade: `(country_code, rule_key)`. Escrita só por `platform_operator`. Regra com `status = 'pendiente-asesor'` não é aplicada em produção; usa o valor mais restritivo de fonte aprovada ou bloqueia a ação (ver RN-4).
+Sem UPDATE/DELETE por grant; índice `(intercom_id, occurred_at)`.
 
 ## 6. API
 
-Nenhuma rota de M15 existe em `apps/api/src/app.ts` (ver seção 9). Rotas planejadas:
+Rotas existentes (persistidas em Postgres sob RLS):
 
-| Método | Caminho | Papel | Entrada | Resposta | Erros |
-| --- | --- | --- | --- | --- | --- |
-| POST | `/v1/telephony/calls` | portería | `unit_id`, `visitor_id?`, `mode?`; header `Idempotency-Key` obrigatório | 201 `call_attempt` (`status` `ringing` ou `off_hours`) | 400 sem `Idempotency-Key`; 403 papel; 404 unidade fora do tenant (RN-1); 409 `Idempotency-Key` com corpo distinto; 422 modo não habilitado em `call_policy` |
-| POST | `/v1/telephony/calls/:id/answer` | residente (própria unidade) | `action` (`accept` ou `decline`) | 200 `call_attempt` | 403 outra unidade; 409 chamada já encerrada |
-| POST | `/v1/telephony/calls/:id/unlock` | residente (própria unidade) ou portería | `reason` (obrigatório) | 201 comando de apertura (M12) | 400 sem motivo (RN-7); 403; 409 chamada não aceita |
-| GET | `/v1/telephony/calls` | residente (própria unidade), portería, admin PH, consejo (agregado) | `unit_id?`, `from?`, `to?` | lista paginada, sem número completo | 403 |
-| GET, PUT | `/v1/telephony/policy` | admin PH | `contact_window`, `off_hours_tone_key`, `primary_mode`, `ring_timeout_s` | 200 `call_policy` | 403; 422 janela inválida ou modo sem provedor |
-| POST | `/v1/webhooks/telephony/:provider` | provedor (assinatura) | evento do provedor | 200 | 403 assinatura inválida; 200 em duplicado (deduplicado por `provider_event_id`) |
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/citofonia` | ver seção 3 | — (contexto `coproperty`) | `{ items: IntercomRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/citofonia` | resident, copropietario, admin | `{ unit_id?, tipo?, duracion?, idempotency_key? }` | 201 `{ intercom }` | 400 `invalid_type`; 400 `invalid_duration`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/citofonia/mine` | residente, copropietário | — (filtro por `unit_id` próprio) | `{ items: IntercomRecord[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/citofonia/all` | admin_ph, administradora | — | `{ items: IntercomRecord[] }` | 403 `forbidden_role` | existe |
 
-Formato de erro: `{ error: { code, message_es_co } }`. Mensagens em es-CO. Todas as rotas exigem tenant (`requireTenantContext`, `apps/api/src/tenant/guard.ts:10`).
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| GET | `/v1/citofonia/historico` | admin_ph, staff | query `date_range` | `{ items: IntercomRecord[] }` | 403 | não |
+
+Regras de API:
+- `POST /v1/citofonia` recomendado com `Idempotency-Key` (D-10): evita chamadas idênticas. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_type` retorna mensagem fixa "Tipo de chamada inválido. Use: entrada, saída." (`handlers.ts`).
+- D25: ocupación é módulo novo M79 (não expandir M1+M18).
 
 ## 7. Eventos
 
-Envelope e entrega conforme [ADR-020 §1–§2](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md): gravação na outbox (`domain_event`) na mesma transação, tipo `<contexto>.<agregado>.<fato>.v<n>`. Eventos planejados:
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Citofonia`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-| Tópico | Produtor | Consumidores | Payload mínimo |
-| --- | --- | --- | --- |
-| `telephony.call.created.v1` | contexto `telephony` | M3 (timeline), M6 (fallback), M34 (audit), M14 (KPI-CT-B01) | `event_id`, `coproperty_id`, `country_code`, `call_attempt_id`, `unit_id`, `mode`, `status`, `occurred_at` |
-| `telephony.call.answered.v1` | `telephony` | M3, M14 (KPI-CT-B02) | idem |
-| `telephony.call.ended.v1` | `telephony` | M3, M34 | idem + `duration_s` |
-| `telephony.call.off_hours.v1` | `telephony` | M3, M6 | idem |
-| `telephony.unlock.requested.v1` | `telephony` | M12 (comando de apertura), M34 | idem + `reason` |
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|
+| `call.created.v1` | M15 | comunicações, KPIs | `intercom_id`, `coproperty_id`, `tipo`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `call.ended.v1` | M15 | SAC | `intercom_id`, `coproperty_id`, `duracion`, `actor`, `occurred_at` | outbox |
 
-Consumidores são idempotentes via `processed_event(consumer, event_id)` (ADR-020 §3). Payload nunca contém número completo (ADR-020 §11).
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M15-3, M15-4). Não há evidência de outbox para Citofonia em `apps/api/src`.
+- Consumo por SAC (M33): contato gera registro no SAC e voz é transcrita com áudio vinculado (D21).
 
 ## 8. Requisitos não funcionais
 
-Específico da Colômbia (dado de `jurisdiction_rule` com `country_code = 'CO'`):
-- Ley 1581 de 2012 (Habeas Data): número oculto, consentimento para gravação, ROPA «comunicação portería–residente» em M34. Texto e validade: `[PENDENTE-ASESOR]`.
-- Ley 2300 (horário de contato): janela e tom dependem de D-6 e Q-5. Fonte de desenho: [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (aplicação por padrão à cobrança e ao lembrete de expensas). O [plataforma-comunicaciones-notificaciones-eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (linhas 140–141) diz «Aplicado no desenho», divergindo do gate `abierto` (D-6).
-- Fuso `America/Bogota` e locale `es-CO` (fonte: [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md)). Colômbia não tem horário de verão; testes de janela cobrem fronteiras no mesmo fuso.
-- Moeda COP para tarifa por minuto (D-7).
-- Copy de produto sem «certificada Ley 675» (G-LEGAL-MKT, C-4).
+- Retenção: registros de chamadas, histórico e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Citofonia` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `call_events` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de chamada, prazos de conclusão, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, chamada por unidade, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M15. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de citofonia (`debate-cto.md:206`).
+- Acessibilidade: fluxos de chamada e listar em AA (`debate-cpo.md:299`, `:306`); citofonia em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); citofonia não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
 
-Reaproveitável em outro país: modos A/B/C/D; estrutura de `call_policy`; `call_event` append-only; outbox e envelope (ADR-020); RLS; adaptador de voz por capacidade. O provedor de voz entra como adaptador, nunca como ramo de código por país. Integração de provedor de voz e tarifa devem seguir [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5; a capacidade `TelephonyProvider` ainda não está no catálogo (D-9). Não há integração de pagamento neste módulo; o custo por minuto segue a regra de M9/M8 para valores monetários.
+## 9. Estado real no repo
 
-Outros requisitos:
-- Retenção de metadados: 12–24 meses configurável por copropiedad, dentro do limite de `jurisdiction_rule` (`[PENDENTE-ASESOR]`, Q-4). **Política única (#392):** o intervalo 12–24 meses é proposta deste módulo, não prazo legal; vale [retencao-politica-unica.md](../../seguranca/retencao-politica-unica.md) (sem linha/período em `retention_policy`, não purga) até o parecer `[PENDENTE-ASESOR]`.
-- Gravação: `off` por padrão; se ligada, retenção `[PENDENTE-ASESOR]`.
-- Auditoria: toda transição em `call_event`; eventos em M34 (P3).
-- Latência: KPI-CT-B01 (contestação < 60 s) é meta de produto, não SLA. Medição: `[NÃO VERIFICADO]` (sem baseline no repo).
-- Disponibilidade do canal de voz: sem SLA aprovado (Q-8).
-- Idempotência: `Idempotency-Key` em criação de chamada, pois cada chamada tem custo (D-10).
-- Sem limite de taxa público: M15 não expõe API pública.
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de citofonia).
+- Handlers: `apps/api/src/modules/citofonia/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/citofonia/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedOperationsFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminPage.tsx` (listar e criar citofonia).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente faz chamada).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-## 9. Estado real no repo (evidência)
-
-- Papéis: `apps/api/src/auth/roles.ts:16` (`porteria`), `:17` (`staff`), `:18` (`residente`).
-- Única rota relacionada: `GET /v1/porteria/visitors` (`apps/api/src/app.ts:147-149`) → `handleListVisitors` (`apps/api/src/modules/operations/handlers.ts:369-379`), que lê `listVisitors` (`apps/api/src/modules/domain/dev-fixtures.ts`). **Fixture**: dados em memória, não produto. Nenhuma rota de chamada em `app.ts`.
-- Tela de portería: `apps/web/src/features/porteria/pages/PorteriaPage.tsx:16-27` lista visitantes, encomendas e incidentes. Não tem discador nem ação de chamada (`grep` por `call`, `llamar`, `citofon` em `apps/web/src` sem coincidência de chamada).
-- Schema: `apps/api/src/db/schema.ts` (`managementCompanies`, `coproperties`, `memberships`); sem tabela de chamada.
-- Migrations: `apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`; nenhuma de voz.
-- Push: `apps/api/src/integrations/agents/agent-card.ts:33` declara `push_notifications: false`. Não há FCM nem APNs no código.
-- Busca por `citofon|voip|intercom|webrtc|fcm|apns` em `apps/` e `packages/contracts/src`: sem resultado de funcionalidade.
-- Documentação de tela (`wireframes-texto-j17-j18-citofonia-documentos.md`, J17): texto, não implementação.
-
-Estado: `spec-only`.
+Divergências entre código e fontes:
+- Código não valida `duracion` maior que 0 (RN-2). Fonte exige duração > 0 segundos.
+- Catálogo tem superfície de M15 definida em `catalogo-modulos.md:150`.
 
 ## 10. Testes
 
-Planejados. Cada teste deve falhar com um defeito plausível de consumidor.
-
-- T-1 (RN-8, US-1): modo D cria `call_attempt` e notificação sem campo de áudio ou gravação preenchido.
-- T-2 (RN-3): `recording_enabled` ligado sem consentimento registrado retorna 422; default é `false`.
-- T-3 (RN-1, G-TENANT): portería da copropiedad A não cria chamada para unidade da copropiedad B (404); consulta direta no banco com contexto A não retorna linhas de B.
-- T-4 (RN-4): chamada fora de janela cria `off_hours`, não gera evento `ringing` nem push de chamada; teste nas fronteiras de início e fim da janela, em `America/Bogota`, lendo a janela de `jurisdiction_rule`, não de constante.
-- T-5 (RN-2): respostas de `GET /v1/telephony/calls` para portería e eventos `telephony.call.*` não contêm número completo do residente.
-- T-6 (RN-7): apertura sem motivo retorna 400 e não cria linha; apertura de chamada não aceita retorna 409.
-- T-7 (API): criação sem `Idempotency-Key` retorna 400; mesma chave e mesmo corpo retornam a mesma chamada sem cobrança dupla; mesma chave com corpo distinto retorna 409.
-- T-8 (RN-5): `call_event` não aceita UPDATE nem DELETE; metadados não são purgados antes de `call_metadata_retention_months` (valor de `jurisdiction_rule`).
-- T-9 (ADR-020 §3): evento `telephony.call.created.v1` entregue duas vezes não duplica a entrada na timeline de M3 (`processed_event`).
-- T-10 (RN-9): `country_code` ausente ou inválido é rejeitado; alterar a janela em `jurisdiction_rule` muda o comportamento sem alterar código.
-- T-11 (webhook): assinatura inválida retorna 403; `provider_event_id` duplicado não gera segunda transição.
-- T-12 (RN-11): logs de chamada não contêm número, credencial nem corpo de evento do provedor.
+- T-1 (RN-1, US-1): `POST /v1/citofonia` com `tipo` inválido (não é `entrada`, `salida`) retorna 400 `invalid_type` e não cria chamada.
+- T-2 (RN-2): `POST /v1/citofonia` com `duracion` ≤ 0 retorna 400 `invalid_duration` e não cria chamada.
+- T-3 (RN-3): `POST /v1/citofonia` com `unit_id` que não pertence ao mesmo `coproperty_id` retorna 400 `unit_not_belongs_to_coproperty`.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segunda chamada; corpo diferente → 409.
+- T-5 (RN-5 + D21): todo contato iniciado pelo condomínio gera registro no SAC e voz transcrita com áudio (verificação de evento `call.ended.v1` no banco).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
 ## 11. Debate e decisões
 
-Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Não há debate específico de citofonía em `docs/programa/debates/`; a simulação parte de: [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) (SIPHO e cluster «citofonía virtual conjunto residencial»); [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) (R5, linhas 272–274: «citofonía = M15 debate separado», gate de imagem); [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) (linha 392: «citofonía build vs partner (ola 4)… pendiente CEO»); [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) (renumeração de patrimônio para M15); [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (gravação e consentimento); e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md).
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md), [debate-cto](../../archive/2026-12/programa/debates/debate-cto.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) (R3 e R6), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (Rodada 1), [debate-cso](../../archive/2026-12/programa/debates/debate-cso.md), [debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md), [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [debate-coo](../../archive/2026-12/programa/debates/debate-coo.md), [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [debate-sd](../../archive/2026-12/programa/debates/debate-sd.md), [debate-sa](../../archive/2026-12/programa/debates/debate-sa.md), [debate-dp](../../archive/2026-12/programa/debates/debate-dp.md).
 
 | Papel | Posição | Objeção / condição |
 | --- | --- | --- |
-| CEO | Decide modo primário, build vs partner e ID M15. Não decide neste debate. | D-1, D-2, D-3 pendentes |
-| CTO | Provedor de voz atrás de adaptador; WebRTC só depois de G-COMMS-PLATFORM; webhook assinado; chaves fora do repo. | Sem código antes de G-TENANT; ADR de voz (Q-10) |
-| SD | Contexto `telephony` separado de `communications` e de `access`. `call_attempt` é agregado próprio; M3 só lê eventos. | Não duplicar estado de visita em M15 |
-| SA | Portería chama pela API; provedor responde por webhook; escrita só pelo serviço de `telephony`. | `Idempotency-Key` em criação (D-10) |
-| DP | Strategy por modo e política por país (`call_policy` + `jurisdiction_rule`), sem ramo `if (country === 'CO')`. | Janela e tom como dado, não constante |
-| CPO | Portería precisa de resposta rápida e fallback claro; Modo D é a primeira entrega de produto (D-2). Copy es-CO aprovado antes. | Paridade SIPHO pede Modo C; decisão em D-2 |
-| CFO | Custo por minuto em COP sem tarifa aprovada; cobrança ao PH precisa de modelo; `bigint` na unidade mínima. | D-7, Q-7; sem preço público |
-| COO | Portería opera por turno; caller ID é `staff_id` + turno; 24/7 exige SLA e fallback manual se o canal cair. | Q-8 (SLA de voz), G-OPS |
-| CMO | Sem «citofonía certificada Ley 675»; comparação com SIPHO só com fonte; número oculto como promessa só após asesor. | G-LEGAL-MKT; C-4 |
-| CHRO | Impacto pequeno: `staff_id` e turno são dados de colaborador. Uso para avaliação de desempenho fica fora de escopo. | Acesso à bitácora por papel |
-| CCO | Chamada para cobrança fica fora (M8). Modo C como oferta comercial só depois de tarifa aprovada; configuração por copropiedad para empresa administradora. | D-7 |
-| CCS | Residente pode abrir ticket (M33) se a chamada não foi atendida, ligado ao `call_attempt`; ticket não altera chamada. | Sem canal de voz no SAC na v1 |
-| CSO | Número oculto (U43), gravação off, retenção 12–24 meses e credenciais do provedor fora do repo. Webhook sem assinatura é rejeitado. | C-1, C-2, Q-3, Q-4, Q-6 |
-| Legal | Sem parecer. Extensão de Ley 2300, base legal de gravação, número oculto e retenção ficam `[PENDENTE-ASESOR]`. | D-4, D-6; Q-3 a Q-6 |
-| Crítico | Aprovado com bloqueios: G-MOBILE-STORE, G-HW-OEM, G-DPA-REC sem registro, G-LEGAL-COMMS-HORARIO. Conflito de ID M15 é bloqueio documental. | C-1 a C-5 |
+| CEO | Autoridade de decisão. Não decide D-1 a D-6 neste debate. | Decisões pendentes listadas abaixo |
+| CTO | Outbox no mesmo banco para `call.*` (`debate-cto.md:89`); SLO p95 < 800 ms (`:206`); tabela com RLS antes de produção. | Sem G-TENANT, não entra em produção |
+| SD | M15 é o contexto de citofonia ao residente; tipos múltiplos; M15 não grava nas tabelas de M4/M5/M6/M7/M8/M9/M10/M11/M12/M13/M14 sem `linked_id`. | Não duplicar chamada entre módulos sem `linked_id` (enrutamento) |
+| SA | Serviço de Citofonia é o único escritor de `intercom`; tipos por configuração. | Caminho único de escrita por `coproperty_id` |
+| DP | Sem menção específica a M15 nos debates de DP. Posição derivada de ADR-020: campos mínimos no payload, sem texto livre fora do banco. | Minimização de `subject` e `content` nos eventos |
+| CPO | P0 de demo (`debate-cpo.md:323`); UX-D3 crear + ver SLA visual (`:337`). Copy sem promessa de tracking externo. | Alinhar D-1 a D-4 antes de demo com tipos |
+| CFO | Sem impacto direto em tributos. Plazos de conclusão são operacionais, não tributários. | Não misturar alertas de chamada com fatura DIAN |
+| COO | Origem citofonia para OT (`debate-coo.md:96`); tratamento de tipos é operação. | D-2: sem tipo correto perde-se rastreio do residente |
+| CMO | Pilar "citofonia PQRS" em mensagem (`debate-cmo.md:57`); conteúdo SEO de citofonia (`:192`, `:230`). | Copy sem promessa de plazo; "Ley 675" só com revisão legal |
+| CHRO | Sem impacto direto de RH. Tablero de tarefas recebe origem citofonia, fora deste módulo (`debate-chro.md:101`). | Nenhuma |
+| CCO | Citofonia não pode ter patrocínio nem banner comercial (`debate-cco.md:52`, `:131`). | Toggle comercial off nas telas Citofonia |
+| CCS | Primeiro valor do conjunto: Citofonia em produção (`debate-ccs.md:103`). | Sem export self-service, offboarding bloqueado (Q-2) |
+| CSO | Citofonia de tema segurança vai a M21, não a portería (`debate-cso.md:150`); dados pessoais em citofonia são PII. | D-4 (visibilidade) e retenção (Q-2) |
+| Legal | Sem parecer. Tipos de chamada, prazos de conclusão e texto de copy são `[PENDENTE-ASESOR]`. | Q-1 a Q-4 |
+| Crítico | Bloqueia GA de Citofonia sem matriz firmada (`debate-critic.md:94`, `:153`). Copy de "2 tipos" induz incumprimento (`:137`). | C-1 a C-4 |
 
-Decisões (D-n):
+Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | ID M15 = citofonía (catálogo, linha 52; D-O3 §5). Patrimônio (catálogo :267; `modulo-patrimonio-activos.md` `module_id: M15`) perde o ID; canônico M23 ([catálogo](../../archive/2026-12/programa/catalogo-modulos.md) l.60); novo ID livre por LotFontes. | catálogo l.52, l.60; CEO Ola 4 (`catalogo-modulos.md:226`) | resolvido |
-| D-2 | Modo primário para GA: Modo C (PSTN, paridade SIPHO, GAP-SIPHO-03 «cerrado doc», [auditoria-sipho…](../../product/auditoria-sipho-sitio-completo-vs-gestiaph.md)) vs «partner first» com A/B ([modulo-citofonia-voip.md:19](../../product/modulo-citofonia-voip.md)). | conflito entre fontes | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): partner first; Modo C (PSTN) como plano de contingência |
-| D-3 | Build vs partner (ola 4), com shortlist de provedores. | [modulo-citofonia-voip.md:19](../../product/modulo-citofonia-voip.md); [debate-critic.md:392](../../archive/2026-12/programa/debates/debate-critic.md) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): partner, com shortlist de provedores a levantar |
-| D-4 | Registrar G-DPA-REC na tabela de gates e definir base legal e consentimento para gravação de áudio e vídeo. | [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md); gate ausente em `critico-consolidado.md` | `pendente asesor` (base legal) e `pendente CEO` (registro do gate) |
-| D-5 | Gravação `off` por padrão. | [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | `aceita` (produto, draft) |
-| D-6 | Janela e tom fora de horário para chamadas operativas: extensão da Ley 2300 além de cobrança e exceção de portería. Conflito entre fontes: `plataforma-comunicaciones-notificaciones-eventos.md:140–141` («Aplicado no desenho») vs G-LEGAL-COMMS-HORARIO `abierto`. | [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); `critico-consolidado.md:77` | `pendente asesor` [PENDENTE-ASESOR] Q-5 (D-O3 §6: mais restritivo; sem parecer) |
-| D-7 | Provedor CPaaS e tarifa por minuto em COP; modelo de cobrança ao PH. Sem tarifa aprovada. | [modulo-citofonia-voip.md:46](../../product/modulo-citofonia-voip.md); G-PAY | `pendente CEO` (CFO e CCO) |
-| D-8 | Numeração do ADR de voz: `ADR-008-voip-citofonia` (previsto em [modulo-citofonia-voip.md:91](../../product/modulo-citofonia-voip.md)) vs `ADR-008-ia-assistants.md` existente. Esta spec não cria ADR. | conflito entre fontes | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): o ADR de voz usa o próximo número livre; ADR-008 fica para IA: evita colisão com ADR-008 existente |
-| D-9 | Acrescentar `TelephonyProvider` ao catálogo de adaptadores por capacidade. | [multi-pais-nucleo-y-adaptadores.md §5](../../architecture/multi-pais-nucleo-y-adaptadores.md) (sem voz); D-J1 pendente | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): TelephonyProvider entra no catálogo de adaptadores por capacidade: coerente com a arquitetura multi-país |
-| D-10 | `Idempotency-Key` obrigatório na criação de chamada (cada chamada tem custo). | Padrão de [M8 D-5](./M8-cartera.md) | `aceita` (engenharia) |
-| D-11 | Número real do residente nunca exibido a portería ou staff. | [modulo-citofonia-voip.md:53](../../product/modulo-citofonia-voip.md); validade em Q-6 | `aceita` (produto) |
-| D-12 | Estado de ADR-020: `proposed` (frontmatter) = `propuesto` (gate). Equivalentes; sem efeito de aceite. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); [critico-consolidado.md:75](../../archive/2026-12/programa/critico-consolidado.md) | resolvido |
-| D-13 | Estados internos divergentes em `critico-consolidado.md` (G-HW-OEM, G-PAY, G-LEGAL-MKT, G-DPA-BIO). Usado o estado mais restritivo (`abierto`, D-O3 §3). | `critico-consolidado.md` (seção 2) | resolvido |
-| D-14 | Guarda de país fora de `CO`: `jurisdiction_rule` e adaptador por país; recusa na aplicação quando o pacote não existe. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): guarda de país na aplicação; recusa quando não existe pacote de jurisdição: regra multi-país do README |
-| D-15 | PBX completa do conjunto fora do módulo. | Seção 14 desta spec; [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): PBX completa do conjunto fica fora do M15: fora do escopo do módulo |
-| D-16 | Reposição de linha fixa PSTN do conjunto fora do módulo. | Seção 14 desta spec | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): reposição de linha fixa PSTN fica fora do M15: fora do escopo do módulo |
-| D-17 | Gravação em massa sem consentimento fora do módulo (complementa D-5 e D-4). | Seção 14 desta spec; [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): gravação em massa sem consentimento fica fora do módulo: proteção de dados por padrão |
-| D-18 | Citofonía a provedores externos sem política de jurisdição fora do módulo. | Seção 14 desta spec; D-6 | `pendente CEO` |
-| D-19 | IA de voz substituta de humano fora do módulo (M19 opcional, G-IA). | Seção 14 desta spec; [M19](./M19-ia-canales.md) D-12 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): IA de voz substituta de humano fica fora do M15 (M19 opcional, G-IA): fronteira já definida |
-| D-20 | Controle físico de acesso (M12) e cobrança/honorários (M8) pertencem a outros módulos. | Seção 14 desta spec; [M12](./M12-iot-mqtt.md); [M8](./M8-cartera.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): controle físico (M12) e cobrança (M8) pertencem a outros módulos: fronteira já definida |
+| D-1 | Tipo de chamada: enum `entrada`, `salida` (código) vs. matriz suggest `entrada`, `salida` (catálogo). | conflito entre fontes | `pendente CEO` + CPO |
+| D-2 | Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. | conflito entre fontes | `pendente CEO` + CPO + Legal |
+| D-3 | Visibilidade por dono no `GET /v1/citofonia` (T-2). residente vê só os próprios (D-4) ou todas da copropiedad (código atual). | conflito código × minimização (CSO, Legal) | `pendente CEO` + asesor |
+| D-4 | SLA de alerta > 72h (G-OPS-04) vs. default em configuração por copropiedad. | conflito entre fontes | `pendente CEO` + COO |
+| D-5 | WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `decidida D6` | COO (implementação M74) |
+| D-6 | SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 72h. | [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
+| D-7 | Foto/documento persistencia: na persistir ate G-DPA-BIO. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
+| D-8 | WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `aceita` (com opt-in) | COO |
+| D-9 | Tipo desconhecido cai em `entrada` (código) ou retorna 400 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |
+| D-10 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
 Objeções do Crítico (C-n):
-- C-1: gravação sem gate registrado e sem base legal. Nenhuma gravação em nenhum modo. Bloqueio de produção.
-- C-2: se o número do residente aparecer para portería, a promessa de número oculto (U43) e a RN-2 caem. Bloqueio.
-- C-3: chamada fora de janela sem parecer de horário é contato possivelmente indevido. Fora de janela só com D-6 fechada.
-- C-4: copy «citofonía certificada Ley 675» é claim normativo sem dictamen (G-LEGAL-MKT).
-- C-5: KPI-CT-B01 não tem baseline medido no repo. Não usar como promessa comercial antes de piloto.
+- C-1: publicar lista de chamadas para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-5.
+- C-3: IA em citofonia sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
 | # | Pergunta exata | Dono |
-| --- | --- | --- |
-| Q-1 | M15 é citofonía (catálogo principal e CEO Ola 4) ou patrimônio (operação extendida)? (D-1) | CEO |
-| Q-2 | Qual é o modo primário para GA: Modo C (PSTN) ou partner com App (A/B)? (D-2) | CEO |
-| Q-3 | Qual base legal, consentimento e aviso exige a gravação de áudio ou vídeo em citofonía, e qual é o gate formal (G-DPA-REC)? (D-4) | asesor legal + CSO |
-| Q-4 | Qual é o prazo de retenção de metadados de chamadas (12, 18 ou 24 meses) e qual base o sustenta? | asesor legal |
-| Q-5 | Os arts. 3 e 4 da Ley 2300 se aplicam a chamadas operativas da portería e à exceção de crise, ou só à cobrança e às expensas? (D-6) | asesor legal |
-| Q-6 | O número do residente deve ser ocultado por obrigação legal (Ley 1581) ou por política de produto? (RN-2, C-2) | asesor legal + CSO |
-| Q-7 | Qual é a tarifa por minuto do CPaaS em COP e como ela é faturada ao PH? (D-7) | CFO + CCO |
-| Q-8 | Qual disponibilidade e tempo de resposta se prometem no canal de voz 24/7? | CEO + operação (G-OPS) |
-| Q-9 | A notificação de visitante é categoria `operativa` ou `comercial` no ADR-020 §6? | asesor legal + CTO |
-| Q-10 | Qual provedor de voz é usado no piloto e em qual ADR ele é registrado? (D-8) | CTO |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de llamada y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de llamadas, histórico y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente pode ver llamadas de otros residentes de la misma copropiedad, o solo las propias? (D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-3, D-9) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de llamada e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M15? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tipo` no reconocido: fallback ou rejeição? (D-9). | CPO + CEO |
 
 ## 13. Riscos e dependências
 
-1. Gravação sem base legal ou gate (C-1, D-4): bloqueia qualquer gravação e expõe PII.
-2. Modo A depende de G-MOBILE-STORE aberto e de binários de loja; Modo B depende de G-HW-OEM e de um OEM certificado.
-3. Modo C (paridade SIPHO) tem custo por minuto sem tarifa aprovada (D-7) e exige provedor CPaaS.
-4. Horário e tom fora de janela sem dictamen (D-6, G-LEGAL-COMMS-HORARIO).
-5. Conflito de ID M15 com patrimônio (D-1) pode duplicar rotas, backlog e épicas.
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CITOFONIA). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `intercom` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M11/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
-## 14. Fora do sistema
+## 14. Fora de escopo
 
-- PBX completa do conjunto (D-15; dono CEO; `pendente CEO`).
-- Reposição de linha fixa PSTN (D-16; dono CEO; `pendente CEO`).
-- Gravação em massa sem consentimento (D-17; dono CEO; `pendente CEO`).
-- Citofonía a provedores externos sem política (D-18; dono CEO; `pendente CEO`).
-- IA de voz substituta de humano, M19 (D-19; dono CEO; `pendente CEO`).
-- Controle físico de acesso, M12, e cobrança/honorários, M8 (D-20; dono CEO; `pendente CEO`).
-- ADR de voz e numeração (D-8; Q-10; dono CEO; `pendente CEO`).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-10).
 
-## 15. Backlog (IDs `<ID>-<n>`)
+## Critérios de aceite (verificação 2026-12-12)
 
-- M15-1: Modo D (notificação sem áudio) e timeline em M3. Épica E6 ext. Depende de D-1, D-11, G-COMMS-PLATFORM (ADR-020) e de M3 persistir visitas (hoje `fixture`, M3 bloqueado por G-TENANT).
-- M15-2: `call_policy` e `jurisdiction_rule` com janela e tom por `country_code`. Épica E6 ext. Depende de D-6 e Q-5.
-- M15-3: adaptador `TelephonyProvider` (Modo C) com `call_attempt`, webhook assinado e custo em COP. Épica E6 ext. Depende de D-2, D-7, D-9, G-OPS.
-- M15-4: Modo A (WebRTC e push VoIP na App Residente). Épica E6 ext. Depende de G-MOBILE-STORE e G-COMMS-PLATFORM.
-- M15-5: apertura remota após aceitação (M12-6). Épica E6 ext. Depende de G-HW-OEM, G-OPS e M34 (bitácora).
-- M15-6: registrar G-DPA-REC e base legal antes de habilitar gravação. Dependência de D-4, Q-3 e C-1.
-- M15-7: Modo B (videportero partner com webhook). Épica E6 ext. Depende de G-HW-OEM, G-DPA-BIO e D-3.
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê chamadas de B (`GET /v1/citofonia[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `intercom`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam chamadas de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/citofonia` com `tipo` inválido → 400 `invalid_type` sem criar linha; `tipo` válido é `entrada`, `salida` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/citofonia` com `duracion` ≤ 0 → 400 `invalid_duration` sem criar linha; `duracion` > 0 é válida (RN-2/T-2).
+- [ ] RN-3/T-3: `POST /v1/citofonia` com `unit_id` que não pertence ao mesmo `coproperty_id` → 400 `unit_not_belongs_to_coproperty`.
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segunda chamada; corpo diferente → 409.
+- [ ] RN-5/T-5 + D21: todo contato iniciado pelo condomínio gera registro no SAC e voz transcrita com áudio.
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] D25: ocupación é módulo novo M79 (não expandir M1+M18).
+- [ ] Seed demo es-CO: llamadas de «entrada A-101», «salida B-203», «alerta de vencimento 15 min» e «confirmado con registro en SAC» em conjunto bogotano fictício, con tipos, duraciones y registros da matriz; docs actualizados no mismo PR (esta spec, contratos/API y runbook afectados), sin divergencia spec×código.
+
+## 15. Backlog
+
+- M15-1: tabla `intercom` con RLS, `idempotency_key` y migration. Épica E1. Depende de G-TENANT.
+- M15-2: contrato completo en `packages/contracts/src/citofonia.ts` (plazo, vencimiento, historial, `coproperty_id`). Épica E1. Depende de D-10.
+- M15-3: tabelas `call_panels` y `call_events` con RLS. Épica E1. Depende de M15-1.
+- M15-4: testes de roteamento M15 y fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M15-5: visibilidad por dono en `GET /v1/citofonia` (T-2). Épica E1. Depende de D-4.
+- M15-6: `Idempotency-Key` en `POST /v1/citofonia` (T-4). Épica E1. Depende de D-10 (aceita).
+

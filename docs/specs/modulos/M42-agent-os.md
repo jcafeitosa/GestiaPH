@@ -129,24 +129,24 @@ Histórias:
 
 Regras de negócio (fonte entre parênteses):
 
-RN-1: Agente só opera com perfil completo: cargo, função, supervisor, mandato (400 `agent_profile_incomplete`, M52 RN-13).
-RN-2: Agente tem supervisor humano. Sem supervisor, não há operação (M52 §4.4).
-RN-3: RBAC do agente é o do cargo; mesma regra de um funcionário humano (ADR-019).
-RN-4: Mandato é limitado a `coproperty_id`. Chamada fora do mandato retorna 403 (`apps/api/src/tenant/guard.ts`).
-RN-5: `AiRun` e `ToolCall` são append-only. Sem update ou delete (M53 RN-16, RN-17).
-RN-6: Leitura executa sem confirmação; escrita de rascunho não aplica sem `Confirmar` humano (AOS-03, AOS-04).
-RN-7: Ação HUMAN_ONLY é recusada ao agente com 403 `human_only_action` (M52 RN-16; ADR-019 §3).
-RN-8: Escalonamento (item 9 da lista de capacidades) gera `ApprovalRequest` com dono (D-3) e prazo (D-4). Nunca decisão silenciosa.
-RN-9: Agente não aprova o que criou (M53 RN-12). Violação: 403 `segregation_of_duties` (M52 RN-15).
-RN-10: Kill switch por agente, por módulo e por tenant, e global (efeito ≤ 60 s, D-O2). Após kill switch por tenant, nenhum `ToolCall` novo é executado (M53 RN-14; M52 D-14).
-RN-11: Afastamento = `suspended` (mantém histórico, sem operação). Desligamento = `revoked` (M52 RN-19, RN-20; D-19).
-RN-12: Handoff entre agentes ou humanos tem registro e aceite (M52 RN-21).
-RN-13: Agente não escreve em base global nem em outro tenant (mapa §5A). Escrita em global é proibida (403).
-RN-14: Canal existente (`/v1/agents/mcp`, OpenBot tools) não conta como GAOS. Não recebe mandato de GAOS sem D-6.
-RN-15: Limite de custo por plano é obrigatório antes de produção (ADR-013; Crítico: sem limite = NO-GO). Excedido: 429 `ai_quota_exceeded`.
-RN-16: Agente não emite fatura, DIAN nem firma (ADR-019 §3; Legal).
-RN-17: Agente sem marcação de ponto (M52 RN-17). Aplica-se a M39 e a esta spec.
-RN-18: Agente de avaliação preventiva de M53 (`agente-avaliacao-preventiva`) roda como `AiRun` do M42. Mandato restrito a reter ato e abrir `ApprovalRequest`; sem permissão de liberar, aprovar ou reverter. Fail-closed: falha, timeout, cota excedida ou kill switch mantêm o ato retido (M53 RN-29). Decisão do Julio, 2026-12-10.
+M42-R001 (RN-1): Agente só opera com perfil completo: cargo, função, supervisor, mandato (400 `agent_profile_incomplete`, M52 RN-13).
+M42-R002 (RN-2): Agente tem supervisor humano. Sem supervisor, não há operação (M52 §4.4).
+M42-R003 (RN-3): RBAC do agente é o do cargo; mesma regra de um funcionário humano (ADR-019).
+M42-R004 (RN-4): Mandato é limitado a `coproperty_id`. Chamada fora do mandato retorna 403 (`apps/api/src/tenant/guard.ts`).
+M42-R005 (RN-5): `AiRun` e `ToolCall` são append-only. Sem update ou delete (M53 RN-16, RN-17).
+M42-R006 (RN-6): Leitura executa sem confirmação; escrita de rascunho não aplica sem `Confirmar` humano (AOS-03, AOS-04).
+M42-R007 (RN-7): Ação HUMAN_ONLY é recusada ao agente com 403 `human_only_action` (M52 RN-16; ADR-019 §3).
+M42-R008 (RN-8): Escalonamento (item 9 da lista de capacidades) gera `ApprovalRequest` com dono (D-3) e prazo (D-4). Nunca decisão silenciosa.
+M42-R009 (RN-9): Agente não aprova o que criou (M53 RN-12). Violação: 403 `segregation_of_duties` (M52 RN-15).
+M42-R010 (RN-10): Kill switch por agente, por módulo e por tenant, e global (efeito ≤ 60 s, D-O2). Após kill switch por tenant, nenhum `ToolCall` novo é executado (M53 RN-14; M52 D-14).
+M42-R011 (RN-11): Afastamento = `suspended` (mantém histórico, sem operação). Desligamento = `revoked` (M52 RN-19, RN-20; D-19).
+M42-R012 (RN-12): Handoff entre agentes ou humanos tem registro e aceite (M52 RN-21).
+M42-R013 (RN-13): Agente não escreve em base global nem em outro tenant (mapa §5A). Escrita em global é proibida (403).
+M42-R014 (RN-14): Canal existente (`/v1/agents/mcp`, OpenBot tools) não conta como GAOS. Não recebe mandato de GAOS sem D-6.
+M42-R015 (RN-15): Limite de custo por plano é obrigatório antes de produção (ADR-013; Crítico: sem limite = NO-GO). Excedido: 429 `ai_quota_exceeded`.
+M42-R016 (RN-16): Agente não emite fatura, DIAN nem firma (ADR-019 §3; Legal).
+M42-R017 (RN-17): Agente sem marcação de ponto (M52 RN-17). Aplica-se a M39 e a esta spec.
+M42-R018 (RN-18): Agente de avaliação preventiva de M53 (`agente-avaliacao-preventiva`) roda como `AiRun` do M42. Mandato restrito a reter ato e abrir `ApprovalRequest`; sem permissão de liberar, aprovar ou reverter. Fail-closed: falha, timeout, cota excedida ou kill switch mantêm o ato retido (M53 RN-29). Decisão do Julio, 2026-12-10.
 
 ## 5. Modelo de dados
 

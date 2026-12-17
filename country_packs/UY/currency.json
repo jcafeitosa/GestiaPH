@@ -1,0 +1,8 @@
+{
+  "country_code": "UY",
+  "currency_name": "Peso Uruguayo",
+  "currency_code": "UYU",
+  "format": "#,##0.#",
+  "decimal_separator": ",",
+  "thousands_separator": "."
+}

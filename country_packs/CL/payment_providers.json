@@ -1,0 +1,23 @@
+{
+  "country_code": "CL",
+  "payment_providers": [
+    {
+      "name": "Banco de Chile",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "credit card"]
+    },
+    {
+      "name": "Banco de Chile",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "investments"]
+    },
+    {
+      "name": "Banco de Chile",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "insurance"]
+    }
+  ]
+}

@@ -102,17 +102,17 @@ US-3: Como administrador, quero notificação de PQRS e de visita, para responde
 
 Regras de negócio:
 
-RN-1: Login usa a sessão de `/api/auth/*`. Não cria segunda fonte de credencial. Fonte: `apps/api/src/auth/auth.ts:28`.
-RN-2: Lista de copropiedades é o conjunto de memberships. Sem membership, a copropiedad não aparece. Fonte: `app.ts:117`.
-RN-3: Notificação traz só o tenant ativo e não traz conteúdo de PQRS (ex.: "Tiene una PQRS nueva"). [INFERÊNCIA] a validar com DP e Legal (Ley 1581).
-RN-4: Asistente (M19) fica desligado enquanto G-AGENT-OS e G-IA estiverem abertos. Sem IA GA no escritório.
-RN-5: Build sem assinatura válida não é publicada. Fonte: G-DESKTOP-CLIENT.
-RN-6: Build do cliente não contém binário de Computer Use. Computer Use roda só no contêiner do fork OpenBot no servidor (ADR-021), sob G-CU-SEC e G-CU-LEGAL (D-O2; ADR-023).
-RN-7: Sem segredo Wompi ou DIAN em disco. Só token de sessão.
-RN-8: Vista web embebida só para domínios da allowlist `*.gestiaph` (D-7).
-RN-9: Agente não tem sessão de desktop. Ação HUMAN_ONLY não é executada por agente em nenhuma via (M42, ADR-019 §3).
-RN-10: Atualização automática só com assinatura verificada e canal declarado.
-RN-11: Troca de copropiedad limpa cache local do tenant anterior.
+M40-R001 (RN-1): Login usa a sessão de `/api/auth/*`. Não cria segunda fonte de credencial. Fonte: `apps/api/src/auth/auth.ts:28`.
+M40-R002 (RN-2): Lista de copropiedades é o conjunto de memberships. Sem membership, a copropiedad não aparece. Fonte: `app.ts:117`.
+M40-R003 (RN-3): Notificação traz só o tenant ativo e não traz conteúdo de PQRS (ex.: "Tiene una PQRS nueva"). [INFERÊNCIA] a validar com DP e Legal (Ley 1581).
+M40-R004 (RN-4): Asistente (M19) fica desligado enquanto G-AGENT-OS e G-IA estiverem abertos. Sem IA GA no escritório.
+M40-R005 (RN-5): Build sem assinatura válida não é publicada. Fonte: G-DESKTOP-CLIENT.
+M40-R006 (RN-6): Build do cliente não contém binário de Computer Use. Computer Use roda só no contêiner do fork OpenBot no servidor (ADR-021), sob G-CU-SEC e G-CU-LEGAL (D-O2; ADR-023).
+M40-R007 (RN-7): Sem segredo Wompi ou DIAN em disco. Só token de sessão.
+M40-R008 (RN-8): Vista web embebida só para domínios da allowlist `*.gestiaph` (D-7).
+M40-R009 (RN-9): Agente não tem sessão de desktop. Ação HUMAN_ONLY não é executada por agente em nenhuma via (M42, ADR-019 §3).
+M40-R010 (RN-10): Atualização automática só com assinatura verificada e canal declarado.
+M40-R011 (RN-11): Troca de copropiedad limpa cache local do tenant anterior.
 
 ## 5. Modelo de dados
 

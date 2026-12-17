@@ -1,0 +1,15 @@
+{
+  "country_code": "MX",
+  "data_protection": {
+    "law_name": "Ley Federal de Protección de Datos Personales",
+    "enacted": "2010",
+    "principal_rights": [
+      "Acceso a sus datos personales",
+      "Rectificación de los mismos",
+      "Cancelación de los datos",
+      "Oposición al tratamiento"
+    ],
+    "data_retention": "Maximum 5 years for marketing purposes",
+    "minor_consent": "12 years old"
+  }
+}
