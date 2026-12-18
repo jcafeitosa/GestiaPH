@@ -37,8 +37,9 @@ Texto registrado (registro interno do CTO, 2026-12-18, linha da resposta do dono
 
 ## 6. Condição de merge
 
-Registro separado da seção 2, da mesma data (fonte: `decisoes-dono.md`, linhas 530 e 531, registro interno do CTO).
+Registro separado da seção 2, da mesma data (fonte: `decisoes-dono.md`, linhas 530 a 532, registro interno do CTO).
 
 - Frase registrada (transcrição não conferida): "Tudo que tiver passando verde após o crítico pode ser feito o push e o merge."
 - Origem: resposta do dono registrada em 2026-12-18, por voz (`decisoes-dono.md`, linha 530).
 - Escopo, resumo do CTO (paráfrase, sem aspas; não é fala do dono; `decisoes-dono.md`, linha 531): só itens com parecer de crítico APROVADO no HEAD final e todas as verificações exigidas em verde (tsc, testes, openapi:check, biome, drift quando houver migração). Itens bloqueados ou sem parecer ficam fora.
+- Ordem de merge (`decisoes-dono.md`, linha 532; registro interno do CTO; citação conferida por `grep -F` no registro, não é fala do dono): "Ordem de merge: o conflito de número de migração (0155 em outras branches) precisa ser reconciliado antes de qualquer merge que traga migração." **Não se aplica a esta branch**: ela não traz migração (`git diff --stat 0487c2d53 HEAD -- apps/api/db/migrations` vazio). Se a branch ganhar migração, a condição volta a valer antes do merge.
