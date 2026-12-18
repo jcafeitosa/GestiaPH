@@ -141,6 +141,24 @@ describe("parseUnitXlsx", () => {
   });
 });
 
+describe("parseUnitXlsx: legacy .xls bytes sent as xlsx", () => {
+  test("an OLE2 (.xls) body gets the legacy-format message, before the archive check reads it as a broken .xlsx", async () => {
+    const ole = new Uint8Array(512);
+    ole.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    let reads = 0;
+    const res = await parseUnitXlsx(ole, async () => {
+      reads += 1;
+      throw new Error("the reader must not see a .xls body");
+    });
+    expect(res).toEqual({
+      ok: false,
+      kind: "format",
+      message: "El formato .xls no es compatible: guarde el archivo como .xlsx o .csv",
+    });
+    expect(reads).toBe(0);
+  });
+});
+
 describe("parseUnitXlsx: zip bomb ceiling", () => {
   test("an archive that inflates past the ceiling is refused as a limit, and the sheet reader is never called", async () => {
     const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(11 * 1024 * 1024) }, { level: 9 });

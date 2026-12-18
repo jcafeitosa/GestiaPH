@@ -299,6 +299,14 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
     expect(res.status).toBe(422);
     expect(((await res.json()) as { error: string }).error).toBe("import_archive_too_large");
   });
+
+  test(".xls (OLE2) bytes sent as .xlsx get the legacy-format message, not the broken-workbook one", async () => {
+    const ole = new Uint8Array(512);
+    ole.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    const res = await onboardXlsx(ole);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("El formato .xls no es compatible: guarde el archivo como .xlsx o .csv");
+  });
 });
 
 // G-TENANT over HTTP (spec M1 line 62): the header names coproperty B and the file carries a unit_code of A.

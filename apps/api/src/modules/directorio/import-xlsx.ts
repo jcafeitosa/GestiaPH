@@ -32,6 +32,12 @@ export function parseImportBody(bytes: Uint8Array, contentType: string | null): 
 
 const INVALID_FILE = "El archivo no es un .xlsx válido";
 const LEGACY_XLS = "El formato .xls no es compatible: guarde el archivo como .xlsx o .csv";
+/** OLE2 compound-file signature of a legacy .xls (the same bytes read-excel-file refuses as XLS_FILE_NOT_SUPPORTED). */
+const OLE2_MAGIC = [0xd0, 0xcf, 0x11, 0xe0] as const;
+
+function isLegacyXlsBytes(bytes: Uint8Array): boolean {
+  return OLE2_MAGIC.every((byte, i) => bytes[i] === byte);
+}
 
 function readErrorMessage(err: unknown): string | null {
   if (err instanceof InvalidInputError) {
@@ -65,6 +71,7 @@ export type SheetReader = (bytes: Uint8Array) => Promise<SheetData>;
  * row the user sees in Excel. Trailing blank header columns are dropped.
  */
 export async function parseUnitXlsx(bytes: Uint8Array, read: SheetReader = readSheet): Promise<ParseResult> {
+  if (isLegacyXlsBytes(bytes)) return { ok: false, kind: "format", message: LEGACY_XLS };
   const archive = checkXlsxArchive(bytes);
   if (!archive.ok) {
     if (archive.reason === "limit") return { ok: false, kind: "limit" };
