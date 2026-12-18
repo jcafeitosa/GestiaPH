@@ -1,8 +1,9 @@
 // Zip bomb guard (xlsx-archive.ts). Fixtures are built in memory with fflate, then patched where a test needs a header
 // that lies. Nothing here touches the database.
 import { describe, expect, test } from "bun:test";
+import { inflateRawSync } from "node:zlib";
 import { strToU8, zipSync } from "fflate";
-import { checkXlsxArchive, MAX_XLSX_ENTRIES, MAX_XLSX_UNCOMPRESSED_BYTES } from "./xlsx-archive.ts";
+import { checkXlsxArchive, MAX_XLSX_ENTRIES, MAX_XLSX_UNCOMPRESSED_BYTES, type RawInflater } from "./xlsx-archive.ts";
 
 const MiB = 1024 * 1024;
 const SHEET = "xl/worksheets/sheet1.xml";
@@ -109,5 +110,77 @@ describe("checkXlsxArchive: archives within the ceiling", () => {
     dv.setUint32(22, 0, true);
     expect(dv.getUint32(central + 16, true)).toBe(crc);
     expect(checkXlsxArchive(streamed)).toEqual({ ok: true });
+  });
+});
+
+/** Offsets of every central directory record, walked from the end-of-central-directory record. */
+function centralRecords(bytes: Uint8Array): number[] {
+  const dv = view(bytes);
+  const eocd = bytes.byteLength - 22;
+  const count = dv.getUint16(eocd + 10, true);
+  const out: number[] = [];
+  let at = dv.getUint32(eocd + 16, true);
+  for (let i = 0; i < count; i++) {
+    out.push(at);
+    at += 46 + dv.getUint16(at + 28, true) + dv.getUint16(at + 30, true) + dv.getUint16(at + 32, true);
+  }
+  return out;
+}
+
+/** Rewrites every occurrence of `from` as `to` (same length), in the local and the central headers alike. */
+function renameEverywhere(bytes: Uint8Array, from: string, to: string): Uint8Array {
+  const out = bytes.slice();
+  const a = strToU8(from);
+  const b = strToU8(to);
+  for (let i = 0; i + a.length <= out.length; i++) {
+    if (a.every((byte, k) => out[i + k] === byte)) out.set(b, i);
+  }
+  return out;
+}
+
+describe("checkXlsxArchive: the inflate call is capped by the shared budget", () => {
+  test("each inflate call gets the bytes left in the budget, plus one", () => {
+    const caps: (number | undefined)[] = [];
+    const recording: RawInflater = (data, options) => {
+      caps.push(options.maxOutputLength);
+      return inflateRawSync(data, options);
+    };
+    const bytes = zipSync({ "xl/a.xml": new Uint8Array(4 * MiB), "xl/b.xml": new Uint8Array(4 * MiB) }, { level: 9 });
+    expect(checkXlsxArchive(bytes, recording)).toEqual({ ok: true });
+    expect(caps).toEqual([MAX_XLSX_UNCOMPRESSED_BYTES + 1, MAX_XLSX_UNCOMPRESSED_BYTES - 4 * MiB + 1]);
+  });
+});
+
+describe("checkXlsxArchive: zip64 markers and compression methods", () => {
+  test("a zip64 end-of-central-directory marker (0xffff entries) is a format error, not a limit", () => {
+    const tampered = zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n") }).slice();
+    const dv = view(tampered);
+    const eocd = tampered.byteLength - 22;
+    dv.setUint16(eocd + 8, 0xffff, true);
+    dv.setUint16(eocd + 10, 0xffff, true);
+    expect(checkXlsxArchive(tampered)).toEqual({ ok: false, reason: "format" });
+  });
+
+  test("an entry with method 12 (bzip2) is a format error, even when its bytes are valid deflate", () => {
+    const tampered = zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n".repeat(40)) }, { level: 9 }).slice();
+    const dv = view(tampered);
+    expect(dv.getUint16(centralAt(tampered) + 10, true)).toBe(8);
+    dv.setUint16(8, 12, true);
+    dv.setUint16(centralAt(tampered) + 10, 12, true);
+    expect(checkXlsxArchive(tampered)).toEqual({ ok: false, reason: "format" });
+  });
+});
+
+describe("checkXlsxArchive: entry names are unique in the central directory", () => {
+  const twoEntries = () => zipSync({ "xl/a1.xml": strToU8("<a/>"), "xl/b1.xml": strToU8("<b/>") });
+
+  test("two entries with different names of the same length are accepted (control for the next test)", () => {
+    expect(checkXlsxArchive(twoEntries())).toEqual({ ok: true });
+  });
+
+  test("a second entry that repeats the first entry's name is a format error", () => {
+    const tampered = renameEverywhere(twoEntries(), "xl/b1.xml", "xl/a1.xml");
+    expect(centralRecords(tampered)).toHaveLength(2);
+    expect(checkXlsxArchive(tampered)).toEqual({ ok: false, reason: "format" });
   });
 });

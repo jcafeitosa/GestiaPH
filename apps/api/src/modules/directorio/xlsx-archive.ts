@@ -28,17 +28,20 @@ const OVER_LIMIT: ArchiveCheck = { ok: false, reason: "limit" };
 
 class MalformedArchive extends Error {}
 
+/** Inflates one raw deflate entry, and refuses output longer than `maxOutputLength`. Injectable so tests can see the cap. */
+export type RawInflater = (data: Uint8Array, options: { maxOutputLength: number }) => Uint8Array;
+
 /** Checks an .xlsx before any spreadsheet parsing. Never throws on hostile input: every failure is a returned value. */
-export function checkXlsxArchive(bytes: Uint8Array): ArchiveCheck {
+export function checkXlsxArchive(bytes: Uint8Array, inflate: RawInflater = inflateRawSync): ArchiveCheck {
   try {
-    return inspectArchive(bytes);
+    return inspectArchive(bytes, inflate);
   } catch (err) {
     if (err instanceof MalformedArchive) return { ok: false, reason: "format" };
     throw err;
   }
 }
 
-function inspectArchive(bytes: Uint8Array): ArchiveCheck {
+function inspectArchive(bytes: Uint8Array, inflate: RawInflater): ArchiveCheck {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const at = (offset: number, size: number): number => {
     if (!Number.isInteger(offset) || offset < 0 || offset + size > bytes.byteLength) throw new MalformedArchive();
@@ -66,6 +69,7 @@ function inspectArchive(bytes: Uint8Array): ArchiveCheck {
   let cursor = centralOffset;
   let declaredTotal = 0;
   let inflatedTotal = 0;
+  const names = new Set<string>();
   for (let i = 0; i < entryCount; i++) {
     const central = cursor;
     if (u32(central) !== CENTRAL_SIGNATURE) throw new MalformedArchive();
@@ -82,6 +86,11 @@ function inspectArchive(bytes: Uint8Array): ArchiveCheck {
     cursor = nameAt + nameLength + extraLength + commentLength;
     if (cursor > eocd) throw new MalformedArchive();
     if ((flags & FLAG_ENCRYPTED) !== 0 || (method !== STORED && method !== DEFLATED)) throw new MalformedArchive();
+    // Two entries with one name would let the reader pick either; the name is compared byte for byte.
+    let name = "";
+    for (let k = 0; k < nameLength; k++) name += String.fromCharCode(view.getUint8(at(nameAt + k, 1)));
+    if (names.has(name)) throw new MalformedArchive();
+    names.add(name);
     declaredTotal += size;
     if (declaredTotal > MAX_XLSX_UNCOMPRESSED_BYTES) return OVER_LIMIT;
 
@@ -123,7 +132,7 @@ function inspectArchive(bytes: Uint8Array): ArchiveCheck {
     } else {
       try {
         // One byte more than the budget: the cap fires only when the entry really exceeds what is left.
-        inflated = inflateRawSync(data, { maxOutputLength: budget + 1 });
+        inflated = inflate(data, { maxOutputLength: budget + 1 });
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE") return OVER_LIMIT;
         throw new MalformedArchive();
