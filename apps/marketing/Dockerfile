@@ -67,8 +67,6 @@ FROM public.ecr.aws/nginx/nginx-unprivileged@sha256:4d4a6da0f8f556d28219a23cf956
 USER root
 RUN apk upgrade --no-cache && \
     apk add --no-cache --upgrade \
-    busybox=1.37.0-r32 \
-    busybox-binsh=1.37.0-r32 \
     ssl_client \
     brotli-libs \
     curl \
