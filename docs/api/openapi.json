@@ -67779,6 +67779,123 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/units/export": {
+      "get": {
+        "operationId": "getV1UnitsExport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "contentType": {
+                      "const": "text/csv",
+                      "type": "string"
+                    },
+                    "count": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "csv": {
+                      "type": "string"
+                    },
+                    "fileName": {
+                      "const": "directorio-unidades.csv",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "contentType",
+                    "count",
+                    "csv"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Export the unit list of the coproperty as CSV (no contact data); writes a unit.export audit row",
+        "tags": [
+          "directorio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/units/mine": {
       "get": {
         "operationId": "getV1UnitsMine",
