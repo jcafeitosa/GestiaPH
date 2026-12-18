@@ -2,7 +2,7 @@
 
 Registro versionado da decisão do dono/CEO sobre quem importa unidades no directorio (M1). Substitui a referência ao trecho do M2 que já não existe no HEAD.
 
-> **Status (2026-12-18):** decidida pelo dono/CEO, por voz, com resposta explícita. Delegação do poder de importar: **a especificar** (não está especificada nem implementada; escopo, auditoria, revogação e quem recebe a delegação ficam para a spec do M1).
+> **Status (2026-12-18):** decidida pelo dono/CEO, por voz (transcrição não conferida). Delegação do poder de importar: **a especificar** (não está especificada nem implementada; escopo, auditoria, revogação e quem recebe a delegação ficam para a spec do M1).
 
 ## 1. Pergunta de decisão
 
@@ -20,7 +20,7 @@ Texto registrado (registro interno do CTO, 2026-12-18, linha da resposta do dono
 
 - A permissão do diretor para criar, editar e importar unidades vem da decisão do CEO de 2026-12-10.
 - Fonte histórica: `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. Em `origin/main` 0487c2d53 (main atual) e no HEAD desta branch, a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
-- Uma restrição de 2026-12-18 ("só admin_ph importa", `bb8ff99d9`) foi revertida em `bbe0458cf` na mesma branch. Ela não reflete a decisão do dono.
+- Uma restrição de 2026-12-18 (que deixava só admin_ph importar, commit `bb8ff99d9`) foi revertida em `bbe0458cf` na mesma branch. Ela não reflete a decisão do dono.
 
 ## 4. Efeito no sistema
 
