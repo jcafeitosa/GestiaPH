@@ -55,7 +55,6 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "residents", run: ({ users }) => seedResidents(users) },
 	{ name: "cartera-porteria", run: ({ users }) => seedCarteraPorteria(users) },
 	{ name: "visitor", run: ({ users }) => seedVisitor(users) },
-	{ name: "M7-acesso-visitante", run: () => seedM7AcessoVisitante() },
 	{ name: "intranet", run: () => seedIntranet(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
 	{ name: "attendance", run: ({ users }) => seedAttendance(users) },
