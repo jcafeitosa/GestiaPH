@@ -2,13 +2,14 @@
 // Runs only when TEST_DATABASE_URL is set and migrations are applied.
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
   coefficientValues,
   coefficientVersions,
   memberships,
   persons,
   unitMemberships,
+  units,
 } from "../../db/schema.ts";
 import {
   AreaOutOfRangeError,
@@ -287,6 +288,51 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
         .where(and(eq(unitMemberships.copropertyId, coA), eq(unitMemberships.role, "residente"))),
     );
     expect(residentLinks.length).toBe(1);
+  });
+
+  test("T-13 (RN-4): a residente does not count as copropietario; a second active copropietario is refused with a domain reason", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const unitCode = `t13-${tag}`;
+    const ownerA = { documentType: "CC", documentNumber: `t13a-${tag}`, fullName: "Titular A", email: null, phone: null };
+    const ownerB = { documentType: "CC", documentNumber: `t13b-${tag}`, fullName: "Titular B", email: null, phone: null };
+    const resident = { documentType: "CE", documentNumber: `t13r-${tag}`, fullName: "Residente", email: null, phone: null };
+    const line = (owner: typeof ownerA | null, res: typeof resident | null) => ({
+      row: 2,
+      unitCode,
+      unitType: "apartamento",
+      floor: null,
+      areaM2: null,
+      owner,
+      resident: res,
+    });
+    const opts = { validFrom: "2027-01-01" };
+
+    const onlyResident = await importUnits(scopeA, [line(null, resident)], opts);
+    expect(onlyResident).toMatchObject({ ok: true, failed: [], plan: { memberships: 1 } });
+
+    const ownerAfterResident = await importUnits(scopeA, [line(ownerA, null)], opts);
+    expect(ownerAfterResident).toMatchObject({ ok: true, failed: [], plan: { memberships: 1 } });
+
+    const secondOwner = await importUnits(scopeA, [line(ownerB, null)], opts);
+    expect(secondOwner).toMatchObject({ ok: true, plan: { memberships: 0 } });
+    if (!secondOwner.ok) return;
+    expect(secondOwner.failed).toEqual([{ line: 2, reason: expect.stringContaining("RN-4") }]);
+
+    const activeOwners = await ownerTx(coA, (tx) =>
+      tx
+        .select({ personId: unitMemberships.personId })
+        .from(unitMemberships)
+        .innerJoin(units, eq(units.id, unitMemberships.unitId))
+        .where(
+          and(
+            eq(units.copropertyId, coA),
+            eq(units.unitCode, unitCode),
+            eq(unitMemberships.role, "copropietario"),
+            isNull(unitMemberships.validTo),
+          ),
+        ),
+    );
+    expect(activeOwners.length).toBe(1);
   });
 
   test("dry run plans the same import and writes nothing", async () => {

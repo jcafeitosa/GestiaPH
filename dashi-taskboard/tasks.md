@@ -401,3 +401,13 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+
+## Slice M1 RN-4 vínculo copropietario (2026-12-18, worktree `feat/m1-vinculo-rn4`)
+
+- Estado: implementado na worktree `feat/m1-vinculo-rn4`, base `origin/main` 0487c2d53. Sem PASS: o crítico ainda não emitiu parecer. Sem push, PR ou merge.
+- Escopo: a importação de unidades (única rota que grava `unit_membership`) recusa, por linha, um segundo copropietario vigente na mesma unidade (RN-4, T-13), com motivo de domínio. Residente não conta como copropietario. Removido `onConflictDoNothing` do insert de vínculos, que engolia a recusa e contava a linha como gravada.
+- Migration: não necessária. O índice parcial `unit_membership_one_active_owner` já existe (migration 0003). Nada entrou em fila-migrations.
+- Limitações: "vigente" = `valid_to is null`, igual ao índice; valid_to futuro não é tratado (decisão do dono). Não existe rota para criar ou alterar vínculo avulso; não foi criada.
+- Spec: o texto de RN-4, T-13 e M1-10 não está em `docs/specs/modulos/M1-directorio.md` de origin/main. Não foi editada.
+- Testes: T-13 em `service.test.ts` (Postgres); `owner-rule.test.ts` (sem banco).
