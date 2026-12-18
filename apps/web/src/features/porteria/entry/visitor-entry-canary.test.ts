@@ -148,23 +148,23 @@ describe("visitor entry canary", () => {
 			globalThis,
 			"localStorage",
 		);
-		globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
-			captured.push(String(init?.body ?? ""));
-			return new Response(JSON.stringify({ visit: {} }), {
-				status: 201,
-				headers: { "content-type": "application/json" },
-			});
-		}) as typeof fetch;
-		Object.defineProperty(globalThis, "localStorage", {
-			value: {
-				getItem: () => "copro-test",
-				setItem() {},
-				removeItem() {},
-			},
-			writable: true,
-			configurable: true,
-		});
 		try {
+			globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+				captured.push(String(init?.body ?? ""));
+				return new Response(JSON.stringify({ visit: {} }), {
+					status: 201,
+					headers: { "content-type": "application/json" },
+				});
+			}) as typeof fetch;
+			Object.defineProperty(globalThis, "localStorage", {
+				value: {
+					getItem: () => "copro-test",
+					setItem() {},
+					removeItem() {},
+				},
+				writable: true,
+				configurable: true,
+			});
 			const outcome = await submitVisitorEntry(
 				draft,
 				deps({ send: registerWalkInVisit }).deps,
