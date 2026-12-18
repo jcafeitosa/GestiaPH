@@ -41,7 +41,7 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 | Copropietarios e residentes como personas vinculadas a unidad | in | — | M1-R002 |
     40|| Coeficiente de copropiedad por unidad com versões, validação de soma e publicação imutável | in | — | M1-R003 |
 | Onboarding em conjunto com carga inicial (manual e import CSV/Excel atômico) | in | — | M1-R004 |
-| Export de directorio (rota pendente de D-6) | out | — | D-6 |
+| Export de directorio: `GET /v1/units/export` serve só admin_ph e conselho, com auditoria `unit.export`; o diretor fica de fora | in | — | D-6 decidida em 2026-12-18 (`decisoes-dono.md`, linhas 574-576: decisão do dono por voz, confirmada; repassada pelo coordenador; transcrição não conferida) |
 | Migração de legado de unidades (U48; U36 com M13) | in | — | M13-R001 |
 | Autenticação e RBAC | out | M2 | módulo separado |
 | Cartera e cargos por unidad | out | M8 | módulo separado |
@@ -74,7 +74,7 @@ Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1
 
 | parte | interesses | direitos | deveres | vê | decide | paga | contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar (decisão CEO de 2026-12-10, consistente com a decisão de 2026-12-18: docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md; histórico: dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63), exportar só admin_ph e conselho, com auditoria `unit.export` (`apps/api/src/modules/directorio/service.ts:833-840`; rota em `handlers.ts:192-195`, que recusa o director com 403 `forbidden_role`); se o director exporta, decisão pendente de D-6, sem definição na spec | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar (decisão CEO de 2026-12-10, consistente com a decisão de 2026-12-18: docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md; histórico: dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63), exportar só admin_ph e conselho, com auditoria `unit.export` (`apps/api/src/modules/directorio/service.ts:833-840`; rota em `handlers.ts:192-195`, que recusa o director com 403 `forbidden_role`); o director não exporta (D-6 decidida em 2026-12-18; gate em `handlers.ts:195-196`; `decisoes-dono.md`, linhas 574-576) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
 | Copropietario | coeficiente correto da própria unidade | ver propria unidad e coeficiente (M1-9) | manter dados atualizados | propria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
 | Residente (não proprietário) | vínculo reconhecido | ver propria unidad | dados verdadeiros | propria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
 | Consejo | fiscalização do directorio | leitura de unidades/coeficientes | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
