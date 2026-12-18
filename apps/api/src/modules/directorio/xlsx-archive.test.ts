@@ -184,3 +184,29 @@ describe("checkXlsxArchive: entry names are unique in the central directory", ()
     expect(checkXlsxArchive(tampered)).toEqual({ ok: false, reason: "format" });
   });
 });
+
+describe("checkXlsxArchive: a zip64 marker in an entry's own fields is a format error", () => {
+  // 0xffffffff in a per-entry size or offset is the zip64 marker: the real value lives in an extra record this module
+  // refuses. It must not be summed as a size, or the archive would read as "limit" instead of "format".
+  const ZIP64_MARKER = 0xffffffff;
+  const entryAt = (bytes: Uint8Array, field: number, value: number) => {
+    const out = bytes.slice();
+    view(out).setUint32(centralAt(out) + field, value, true);
+    return out;
+  };
+
+  test("an uncompressed size of 0xffffffff is a format error, not a limit", () => {
+    const bytes = entryAt(zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n") }), 24, ZIP64_MARKER);
+    expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "format" });
+  });
+
+  test("a compressed size of 0xffffffff is a format error", () => {
+    const bytes = entryAt(zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n") }), 20, ZIP64_MARKER);
+    expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "format" });
+  });
+
+  test("a local header offset of 0xffffffff is a format error", () => {
+    const bytes = entryAt(zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n") }), 42, ZIP64_MARKER);
+    expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "format" });
+  });
+});

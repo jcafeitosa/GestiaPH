@@ -25,6 +25,8 @@ const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
 const EOCD_SIZE = 22;
 const MAX_COMMENT_SIZE = 0xffff;
+/** The value zip64 writes in a 32-bit field whose real value is in a zip64 extra record, which this module refuses. */
+const ZIP64_MARKER = 0xffffffff;
 const CENTRAL_FIXED_SIZE = 46;
 const LOCAL_FIXED_SIZE = 30;
 const STORED = 0;
@@ -67,7 +69,7 @@ function inspectArchive(bytes: Uint8Array, inflate: RawInflater): ArchiveCheck {
   const centralOffset = u32(eocd + 16);
   if (diskNumber !== 0 || centralDisk !== 0 || entriesOnDisk !== entryCount) throw new MalformedArchive();
   // Zip64 records are refused: a unit list does not need them, and their sentinels would hide the real sizes.
-  if (entryCount === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
+  if (entryCount === 0xffff || centralSize === ZIP64_MARKER || centralOffset === ZIP64_MARKER) {
     throw new MalformedArchive();
   }
   if (entryCount > MAX_XLSX_ENTRIES) return OVER_LIMIT;
@@ -93,6 +95,10 @@ function inspectArchive(bytes: Uint8Array, inflate: RawInflater): ArchiveCheck {
     cursor = nameAt + nameLength + extraLength + commentLength;
     if (cursor > eocd) throw new MalformedArchive();
     if ((flags & FLAG_ENCRYPTED) !== 0 || (method !== STORED && method !== DEFLATED)) throw new MalformedArchive();
+    // A 0xffffffff in an entry's own fields is the zip64 marker. Refuse it before any of these values is summed.
+    if (compressedSize === ZIP64_MARKER || size === ZIP64_MARKER || localOffset === ZIP64_MARKER) {
+      throw new MalformedArchive();
+    }
     // Two entries with one name would let the reader pick either; the name is compared byte for byte.
     let name = "";
     for (let k = 0; k < nameLength; k++) name += String.fromCharCode(view.getUint8(at(nameAt + k, 1)));
