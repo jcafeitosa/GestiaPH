@@ -212,7 +212,7 @@ export const PATH_PARAMETER_DESCRIPTIONS: Descriptions = {
   "/v1/convivencia/cases/:id": "Identifier of the convivencia case.",
   "/v1/coproperties/:coproperty_id": "Identifier of the coproperty.",
   "/v1/coproperties/:coproperty_id/vendors/:vendor_id": "Identifier of the vendor within the coproperty.",
-  "/v1/fiscal/emisores/:emisorId": "Issuer id in the form NIT-prefix: the tax id with its check digit, a dash, then the invoice prefix.",
+  "/v1/fiscal/emisores/:emisorId": "Issuer id in the form NIT-prefix: the NIT digits only (6 to 12), a dash, then the invoice prefix.",
   "/v1/fiscal/emisores/:emisorId/fila/:itemId": "Identifier of the emission queue item.",
   "/v1/gaos/agents/:id": "Identifier of the agent.",
   "/v1/gaos/approval-requests/:id": "Identifier of the agent approval request.",

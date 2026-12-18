@@ -1,8 +1,9 @@
 // M13 fiscal queue routes: the emisorId guard answers 400 invalid_emisor_id for an authenticated caller and 401 for an
 // anonymous one, before the emisorId is parsed. No TEST_DATABASE_URL needed: dev auth (test preload) resolves the
 // membership from the in-memory dev store, and the refusal happens before the queue is read or written.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { createApp } from "../../app.ts";
+import { db } from "../../db/client.ts";
 import { DEV_COPROPERTY_A, DEV_USER_IOTA } from "../../tenant/dev-store.ts";
 
 const app = createApp();
@@ -82,6 +83,33 @@ describe("M13 fiscal queue routes: emisorId guard without a database", () => {
 			);
 			expect(res.status).toBe(401);
 			expect(await res.json()).toMatchObject({ error: "unauthenticated" });
+		});
+	}
+});
+
+// Ordering regression: with an authenticated caller and an invalid emisorId, the preflight must refuse before the
+// tenant transaction opens. The spy throws if db.transaction is called, so the test fails with or without a database
+// when the preflight is removed from the route.
+describe("M13 fiscal queue routes: refusal happens before the tenant transaction opens", () => {
+	for (const route of ROUTES) {
+		test(`${route.name} with an invalid emisorId does not open a database transaction`, async () => {
+			const spy = spyOn(db, "transaction").mockImplementation(() => {
+				throw new Error(
+					"tenant transaction opened before the emisorId refusal",
+				);
+			});
+			try {
+				const res = await call(
+					route.method,
+					route.path(INVALID_EMISOR_IDS[0]),
+					AUTHENTICATED,
+				);
+				expect(res.status).toBe(400);
+				expect(await res.json()).toMatchObject({ error: "invalid_emisor_id" });
+				expect(spy).not.toHaveBeenCalled();
+			} finally {
+				spy.mockRestore();
+			}
 		});
 	}
 });

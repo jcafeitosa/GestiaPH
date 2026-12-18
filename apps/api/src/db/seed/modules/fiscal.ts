@@ -6,15 +6,14 @@
 // OPEN DECISIONS. This seed settles neither one; both stay open until the CEO decides.
 // (a) Legacy rows in real environments. Databases seeded before the digits-only key keep their rows keyed "900123456-7"
 //     (unreachable by the routes). This seed does not remove them, and what to do with them in real environments is
-//     still open. The only `down -v` in the repo is scripts/test-db.sh, which affects only the ephemeral test database.
+//     still open. README.md:102 documents `docker compose down -v` as the local reset that deletes local dev data. scripts/test-db.sh runs it only on the ephemeral test cluster.
 // (e) Duplicate numbering risk. This seed adds a second numbering space, issuer key "900123456", with FE consecutives 1
 //     and 2 in each demo coproperty. A database seeded earlier already holds FE consecutives 1 and 2 under "900123456-7"
 //     in the same coproperties. fiscal_emission_number_unique and fiscal_numbering_range_no_overlap are both keyed by
 //     issuer_nit, so the database accepts both spaces without error, and one NIT can end up with duplicate consecutives.
 //
 // Guards that apply to these rows. fiscal_emission_number (migration 0113): the trigger fiscal_emission_number_guard
-// refuses every DELETE and every UPDATE that changes identity (id, coproperty, issuer, prefix, consecutive, cufe,
-// created_at). State may move once, from registrada to anulada, with its DIAN reason; anulada is final. fiscal_numbering_range
+// refuses every DELETE. It refuses every UPDATE except the single registrada-to-anulada move with its DIAN reason. anulada is final. The identity columns (id, coproperty, issuer, prefix, consecutive, cufe, created_at) are immutable. fiscal_numbering_range
 // has only the overlap trigger, no immutability guard.
 
 import { sql } from "drizzle-orm";
