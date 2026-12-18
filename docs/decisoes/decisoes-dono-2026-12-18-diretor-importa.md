@@ -10,11 +10,11 @@ Resumo da pergunta feita ao dono (não é transcrição): quem pode importar uni
 
 ## 2. Resposta do dono
 
-Texto literal da resposta:
+Resumo da resposta do dono (2026-12-18, por voz; transcrição não conferida).
 
-> "o diretor é a pessoa com a credencial mais alta da administradora; deve ter esse poder e ele pode também delegar esse poder para outra pessoa"
+Texto registrado (registro interno do CTO, 2026-12-18, linha da resposta do dono; não é citação literal verificada em gravação ou transcrição):
 
-Data: 2026-12-18. Resposta por voz, explícita.
+> o diretor é a pessoa com a credencial mais alta da administradora; deve ter o poder de importar unidades e pode delegar esse poder a outra pessoa.
 
 ## 3. Origem
 
