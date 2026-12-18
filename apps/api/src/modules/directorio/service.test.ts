@@ -2,13 +2,14 @@
 // Runs only when TEST_DATABASE_URL is set and migrations are applied.
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import {
   coefficientValues,
   coefficientVersions,
   memberships,
   persons,
   unitMemberships,
+  units,
 } from "../../db/schema.ts";
 import {
   AreaOutOfRangeError,
@@ -25,6 +26,7 @@ import {
   VersionAlreadyPublishedError,
   VersionOrderError,
   CoefficientSumError,
+  IMPORT_BATCH_SIZE,
 } from "./service.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -180,6 +182,28 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
     expect(codes).not.toContain(`ok-${tag}`);
     expect(codes).not.toContain(`bad-${tag}`);
+  });
+
+  test("a database refusal in a later batch rolls back the batches already written (RN-5, T-3)", async () => {
+    // Service callers bypass the parser, so a unit_type outside the unit_kind catalogue reaches the database.
+    // It sits after the first batch (IMPORT_BATCH_SIZE rows), so the first batch is written before the refusal.
+    const tag = crypto.randomUUID().slice(0, 8);
+    const batch = Array.from({ length: IMPORT_BATCH_SIZE + 1 }, (_, i) => ({
+      row: i + 2,
+      unitCode: `rb-${tag}-${i}`,
+      unitType: i === IMPORT_BATCH_SIZE ? "garaje" : "apartamento",
+      floor: null,
+      areaM2: null,
+    }));
+    await expect(importUnits(scopeA, batch)).rejects.toThrow();
+
+    const written = await ownerTx(coA, (tx) =>
+      tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.copropertyId, coA), like(units.unitCode, `rb-${tag}-%`))),
+    );
+    expect(written).toHaveLength(0);
   });
 
   test("re-importing a coefficient file reuses the identical latest version (#355)", async () => {

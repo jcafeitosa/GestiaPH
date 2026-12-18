@@ -6,14 +6,27 @@ import {
   readSheet,
   type SheetData,
 } from "read-excel-file/universal-single-thread";
-import { type ImportRecord, type ParseResult, parseUnitRecords } from "./onboarding.ts";
+import { type ImportRecord, type ParseResult, parseUnitImport, parseUnitRecords } from "./onboarding.ts";
 
 /** Every .xlsx file is a zip container: it starts with "PK" 0x03 0x04. */
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
 
+/** Content-Type of an .xlsx upload. */
+export const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 /** True when the body is a zip container, whatever Content-Type the client sent. */
 export function isXlsxBytes(bytes: Uint8Array): boolean {
   return ZIP_MAGIC.every((byte, i) => bytes[i] === byte);
+}
+
+/**
+ * Reader for an import upload: xlsx when the Content-Type says so or the bytes are a zip container, CSV text otherwise.
+ * TextDecoder drops a leading UTF-8 byte order mark, which Excel writes into CSV exports.
+ */
+export function parseImportBody(bytes: Uint8Array, contentType: string | null): Promise<ParseResult> {
+  const declaredXlsx = (contentType ?? "").toLowerCase().startsWith(XLSX_CONTENT_TYPE);
+  if (declaredXlsx || isXlsxBytes(bytes)) return parseUnitXlsx(bytes);
+  return Promise.resolve(parseUnitImport(new TextDecoder().decode(bytes)));
 }
 
 const INVALID_FILE = "El archivo no es un .xlsx válido";

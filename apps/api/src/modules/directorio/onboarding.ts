@@ -199,7 +199,7 @@ export function parseUnitRecords(header: readonly string[], dataRecords: readonl
       errors.push(fieldError(row, "unit_type", "Tipo de unidad obligatorio (máximo 200 caracteres)"));
       rowOk = false;
     } else if (!isUnitType(unitType)) {
-      errors.push(fieldError(row, "unit_type", "Tipo de unidad debe ser apartamento, local, parqueadero o deposito"));
+      errors.push(fieldError(row, "unit_type", "Tipo de unidad debe ser apartamento, casa, local, parqueadero o deposito"));
       rowOk = false;
     }
 

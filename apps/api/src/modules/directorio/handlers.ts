@@ -27,8 +27,8 @@ import {
   type PersonRow,
   type UpdateUnitInput,
 } from "./service.ts";
-import { isUnitType, parseAreaM2, parseUnitImport } from "./onboarding.ts";
-import { isXlsxBytes, parseUnitXlsx } from "./import-xlsx.ts";
+import { isUnitType, parseAreaM2 } from "./onboarding.ts";
+import { parseImportBody } from "./import-xlsx.ts";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
@@ -337,9 +337,6 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
   }
 }
 
-/** Content-Type of an .xlsx upload. A body that starts like a zip file is read as xlsx whatever the header says. */
-const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
 /**
  * POST /v1/onboarding/imports: a CSV text body, or an .xlsx file (Content-Type spreadsheetml). All or nothing (RN-5):
  * a file with any refused line answers 422 with the report of every line and writes nothing; a clean file answers 201
@@ -350,11 +347,7 @@ export async function handleImportUnits(request: Request): Promise<Response> {
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const bytes = await readBoundedBytes(request, MAX_IMPORT_BYTES);
   if (bytes === null) return errorResponse("payloadTooLarge");
-  const declaredXlsx = (request.headers.get("content-type") ?? "").toLowerCase().startsWith(XLSX_CONTENT_TYPE);
-  const parsed =
-    declaredXlsx || isXlsxBytes(bytes)
-      ? await parseUnitXlsx(bytes)
-      : parseUnitImport(new TextDecoder().decode(bytes));
+  const parsed = await parseImportBody(bytes, request.headers.get("content-type"));
   if (!parsed.ok) {
     if (parsed.kind === "format") return errorResponse("validationFailed", { message: parsed.message });
     return errorResponse("importRowsInvalid", { errors: parsed.errors });

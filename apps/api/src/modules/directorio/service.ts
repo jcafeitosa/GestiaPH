@@ -410,8 +410,9 @@ async function importBatch(
 
 /**
  * All or nothing (RN-5): every write of the import runs in one transaction. A refused line, a coefficient set that
- * does not total 100 %, or a database failure rolls back the whole file, so no row is kept. runInRequestTx makes the
- * batches below join that one transaction (as savepoints) whether or not the caller already holds one.
+ * does not total 100 %, or a database failure rolls back the whole file, so no row is kept. runInRequestTx opens that
+ * transaction itself and never joins an outer one, so this must be called from outside any request transaction (the
+ * route is not wrapped in one). The batches below run inside it as savepoints.
  */
 export function importUnits(
   scope: TenantScope,

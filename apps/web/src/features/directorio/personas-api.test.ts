@@ -75,7 +75,7 @@ describe("importUnitsFile", () => {
       {
         error: "import_rows_invalid",
         errors: [
-          { row: 3, field: "unit_type", message: "Tipo de unidad debe ser apartamento, local, parqueadero o deposito" },
+          { row: 3, field: "unit_type", message: "Tipo de unidad debe ser apartamento, casa, local, parqueadero o deposito" },
           { row: 5, field: "area_m2", message: "Área debe ser un número positivo" },
         ],
       },
@@ -84,7 +84,7 @@ describe("importUnitsFile", () => {
     const error = await importUnitsFile(new File(["x"], "unidades.xlsx", { type: XLSX_MIME })).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(importRowErrors(error)).toEqual([
-      { row: 3, field: "unit_type", message: "Tipo de unidad debe ser apartamento, local, parqueadero o deposito" },
+      { row: 3, field: "unit_type", message: "Tipo de unidad debe ser apartamento, casa, local, parqueadero o deposito" },
       { row: 5, field: "area_m2", message: "Área debe ser un número positivo" },
     ]);
   });

@@ -2,7 +2,7 @@
 // Fixtures are built in memory with fflate, so no binary file is committed. No database involved.
 import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
-import { isXlsxBytes, parseUnitXlsx } from "./import-xlsx.ts";
+import { isXlsxBytes, parseImportBody, parseUnitXlsx, XLSX_CONTENT_TYPE } from "./import-xlsx.ts";
 import { parseUnitImport, parseUnitRecords } from "./onboarding.ts";
 
 const SPREADSHEET_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -94,7 +94,7 @@ describe("parseUnitXlsx", () => {
     expect(res.ok).toBe(false);
     if (res.ok || !("errors" in res)) throw new Error("expected row errors");
     expect(res.errors).toEqual([
-      { row: 4, field: "unit_type", message: "Tipo de unidad debe ser apartamento, local, parqueadero o deposito" },
+      { row: 4, field: "unit_type", message: "Tipo de unidad debe ser apartamento, casa, local, parqueadero o deposito" },
     ]);
   });
 
@@ -148,11 +148,58 @@ describe("isXlsxBytes", () => {
   });
 });
 
+describe("parseImportBody", () => {
+  test("a declared .xlsx upload is read as a workbook", async () => {
+    const res = await parseImportBody(workbook([["unit_code", "unit_type"], ["101", "casa"]]), XLSX_CONTENT_TYPE);
+    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
+    expect(res.rows.map((r) => [r.row, r.unitCode, r.unitType])).toEqual([[2, "101", "casa"]]);
+  });
+
+  test("a zip container is read as .xlsx even when the Content-Type says text/csv", async () => {
+    const res = await parseImportBody(workbook([["unit_code", "unit_type"], ["101", "casa"]]), "text/csv");
+    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
+    expect(res.rows.map((r) => r.unitCode)).toEqual(["101"]);
+  });
+
+  test("CSV text is read as CSV and the UTF-8 byte order mark Excel writes is dropped", async () => {
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf]);
+    const csv = new TextEncoder().encode("unit_code,unit_type\n101,casa\n");
+    const bytes = new Uint8Array([...bom, ...csv]);
+    expect(await parseImportBody(bytes, "text/csv")).toEqual(parseUnitImport("unit_code,unit_type\n101,casa\n"));
+  });
+
+  test("a declared .xlsx that is not a workbook is a format error, not a crash", async () => {
+    const res = await parseImportBody(new TextEncoder().encode("unit_code,unit_type\n101,casa\n"), XLSX_CONTENT_TYPE);
+    expect(res).toEqual({ ok: false, kind: "format", message: "El archivo no es un .xlsx válido" });
+  });
+});
+
 describe("parseUnitRecords", () => {
   test("refuses cells that carry a date and keeps the rest of the record", () => {
     const res = parseUnitRecords(["unit_code", "unit_type"], [{ line: 2, cells: ["101", "casa"], dateCells: [1] }]);
     expect(res.ok).toBe(false);
     if (res.ok || !("errors" in res)) throw new Error("expected row errors");
     expect(res.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["2:unit_type"]);
+  });
+});
+
+describe("parseImportBody", () => {
+  const csvBytes = (text: string) => new TextEncoder().encode(text);
+
+  test("workbook bytes are read as xlsx even when sent as text/csv", async () => {
+    const res = await parseImportBody(workbook([["unit_code", "unit_type"], ["101", "casa"]]), "text/csv");
+    expect(res).toEqual(parseUnitImport("unit_code,unit_type\n101,casa\n"));
+  });
+
+  test("a CSV file with a UTF-8 byte order mark (Excel export) still reads its first column", async () => {
+    const res = await parseImportBody(csvBytes("\uFEFFunit_code,unit_type\n101,casa\n"), "text/csv; charset=utf-8");
+    expect(res.ok).toBe(true);
+    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
+    expect(res.rows.map((r) => r.unitCode)).toEqual(["101"]);
+  });
+
+  test("CSV bytes sent with the xlsx Content-Type are a format error, not a crash", async () => {
+    const res = await parseImportBody(csvBytes("unit_code,unit_type\n101,casa\n"), XLSX_CONTENT_TYPE);
+    expect(res).toEqual({ ok: false, kind: "format", message: "El archivo no es un .xlsx válido" });
   });
 });
