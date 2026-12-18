@@ -19,7 +19,7 @@ Data: 2026-12-18. Resposta por voz, explícita.
 ## 3. Origem
 
 - A permissão do diretor para criar, editar e importar unidades vem da decisão do CEO de 2026-12-10.
-- Fonte histórica: `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. Em `b5230976d` (main atual) e no HEAD desta branch, a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
+- Fonte histórica: `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. Em `origin/main` 0487c2d53 (main atual) e no HEAD desta branch, a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
 - Uma restrição de 2026-12-18 ("só admin_ph importa", `bb8ff99d9`) foi revertida em `bbe0458cf` na mesma branch. Ela não reflete a decisão do dono.
 
 ## 4. Efeito no sistema
@@ -32,3 +32,11 @@ Data: 2026-12-18. Resposta por voz, explícita.
 
 - Decidida: sim, pelo dono/CEO em 2026-12-18.
 - Delegação: **a especificar**. Não há implementação nem spec de delegação até este ponto.
+
+## 6. Condição de merge
+
+Decisão separada do dono/CEO, da mesma data. Não faz parte da resposta da seção 2.
+
+- Frase literal do dono: "Tudo que tiver passando verde após o crítico pode ser feito o push e o merge."
+- Origem: decisão do dono registrada em 2026-12-18, por voz.
+- Escopo: somente itens com parecer de crítico APROVADO no HEAD final e verificações exigidas em verde (tsc, testes, openapi:check, biome, drift quando houver migração). Itens bloqueados ou sem parecer não entram.
