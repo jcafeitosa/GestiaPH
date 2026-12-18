@@ -1,9 +1,10 @@
-// M4 parcel demo rows in the legacy development coproperty: one received parcel linked to a unit, one notified,
+// M4 parcel demo rows in the demo tenant (the demo logins' coproperty A): one received parcel linked to a unit, one notified,
 // one delivered with OTP proof, and one without an identified unit (RN-6). Synthetic and idempotent: stable ids
 // and fixed client_event_id values make a rerun a no-op. Runs after the operations fixtures, which seed the units.
 import { and, eq, inArray } from "drizzle-orm";
 import { ownerTx } from "../../../tenant/owner-write.ts";
-import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "../../../tenant/dev-store.ts";
+import { DEV_USER_ALPHA } from "../../../tenant/dev-store.ts";
+import { FIXTURE_COPROPERTY_ID } from "../roster.ts";
 import { parcel, parcelEvent, units } from "../../schema.ts";
 
 /** Synthetic demo OTP hash: no real one-time code exists for this row (seed data only, never a credential). */
@@ -77,7 +78,7 @@ const DEMO_EVENTS: Array<{
 ];
 
 export async function seedParcel(): Promise<void> {
-	await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+	await ownerTx(FIXTURE_COPROPERTY_ID, async (tx) => {
 		// The operations fixtures step (seed/index.ts) ran first and seeded the units; resolve their ids by code
 		// here instead of importing the fixture store, which the request-path boundary keeps to tests and that step.
 		const unitRows = await tx
@@ -85,7 +86,7 @@ export async function seedParcel(): Promise<void> {
 			.from(units)
 			.where(
 				and(
-					eq(units.copropertyId, DEV_COPROPERTY_A),
+					eq(units.copropertyId, FIXTURE_COPROPERTY_ID),
 					inArray(
 						units.unitCode,
 						DEMO_PARCELS.map((r) => r.recipientUnit),
@@ -99,7 +100,7 @@ export async function seedParcel(): Promise<void> {
 				DEMO_PARCELS.map((row) => ({
 					...row,
 					unitId: unitIdByCode.get(row.recipientUnit) ?? null,
-					copropertyId: DEV_COPROPERTY_A,
+					copropertyId: FIXTURE_COPROPERTY_ID,
 				})),
 			)
 			.onConflictDoNothing();
@@ -107,7 +108,7 @@ export async function seedParcel(): Promise<void> {
 			.insert(parcelEvent)
 			.values(
 				DEMO_EVENTS.map((row) => ({
-					copropertyId: DEV_COPROPERTY_A,
+					copropertyId: FIXTURE_COPROPERTY_ID,
 					parcelId: row.parcelId,
 					fromStatus: row.fromStatus,
 					toStatus: row.toStatus,

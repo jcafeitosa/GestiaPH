@@ -32,12 +32,19 @@ SUSPENDIDO (mostra o estado do vínculo na sessão). Etapas ordenadas em
 workforce → spatial → operations → governance (9 etapas; a ordem importa
 porque as linhas referenciam as anteriores).
 
-Exceções fora de `seed/modules/`: operations e governance semeiam via
-`seedOperationsFixtures`/`seedApprovalFixtures` dos próprios módulos, no
-tenant `DEV_COPROPERTY_A` — que **não** é o tenant dos logins demo
-(handoff FDE-11/12: unificar o tenant e semear consejo/director/revisor;
-hoje 6 dos 13 papéis têm login). Não mascarar: demo de consejo/cartera
-depende desse handoff.
+Exceções fora de `seed/modules/`: operations, governance e signatures semeiam
+via `seedOperationsFixtures`/`seedApprovalFixtures`/`seedSignatureFixtures`
+dos próprios módulos, agora no tenant `FIXTURE_COPROPERTY_ID` (copropiedade A,
+a dos logins demo; `seed/roster.ts`). Antes estavam em `DEV_COPROPERTY_A`,
+que não tinha login. Os logins cobrem 12 dos 12 papéis de membership;
+`supervisor_seguridad` fica de fora porque `memberships_roles_check`
+(migração 0008) não o aceita. Cobertura verificada por
+`seed/demo-coverage.test.ts` (sempre) e `seed/demo-coverage.db.test.ts`
+(com `DEMO_SEED_DATABASE_URL`, role com BYPASSRLS).
+
+Base já sembrada antes desta mudança mantém as linhas antigas em
+`DEV_COPROPERTY_A`; o re-seed adiciona as novas em A (idempotente), não as
+move.
 
 ## Regra para PR novo
 

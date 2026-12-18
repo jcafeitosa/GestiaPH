@@ -7,9 +7,9 @@ import "./context.ts"; // guards first: a refused run never touches the database
 import { seedApprovalFixtures } from "../../modules/governance/fixture-store.ts";
 import { seedSignatureFixtures } from "../../modules/signatures/fixture-store.ts";
 import { seedOperationsFixtures } from "../../modules/operations/fixture-store.ts";
-import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
 import { db } from "../client.ts";
 import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
+import { FIXTURE_COPROPERTY_ID } from "./roster.ts";
 import { seedAgentOs } from "./modules/agent-os.ts";
 import { seedAi } from "./modules/ai.ts";
 import { seedAssembly } from "./modules/assembly.ts";
@@ -70,11 +70,11 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "agent-os", run: () => seedAgentOs() },
 	{ name: "plataforma", run: ({ users }) => seedPlataforma(users) },
 	{ name: "saas-metering-retencao", run: () => seedSaasMeteringAndRetencao() },
-	// Module fixtures already on main; they keep their own coproperty and are not moved here.
+	// Module fixtures write to the tenant of the demo logins (FIXTURE_COPROPERTY_ID), so every login sees its data.
 	{
 		name: "operations",
 		run: () =>
-			db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A)),
+			db.transaction((tx) => seedOperationsFixtures(tx, FIXTURE_COPROPERTY_ID)),
 	},
 	{ name: "parcel", run: () => seedParcel() },
 	{ name: "pqrs", run: () => seedPqrs() },
@@ -83,8 +83,8 @@ const SEED_STEPS: SeedStep[] = [
 		name: "governance",
 		run: () =>
 			db.transaction(async (tx) => {
-				await seedApprovalFixtures(tx, DEV_COPROPERTY_A);
-				await seedSignatureFixtures(tx, DEV_COPROPERTY_A);
+				await seedApprovalFixtures(tx, FIXTURE_COPROPERTY_ID);
+				await seedSignatureFixtures(tx, FIXTURE_COPROPERTY_ID);
 			}),
 	},
 ];
