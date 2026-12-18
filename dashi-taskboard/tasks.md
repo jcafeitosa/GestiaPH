@@ -402,10 +402,13 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
 
+
 ## Time e conclusão de módulos (2026-12-18)
 
-- [ ] Papéis novos no time: `integracoes-api`, `fde-ph-co`, `swe-fullstack` e `gestor-programa` em `.claude/agents/`, com a comparação e as skills por agente em `docs/time/README.md`. Branch `docs/time-papeis-google` a partir de origin/main, commit local, sem push. Falta: crítico PASS registrado antes do PR. [assumido: CTO em 2026-12-18]
-- [ ] Lacuna parcial de SRE: `devsecops` não tem SLO nem observabilidade explícitos (papel SRE da fonte do Google). Dono: DevSecOps. [assumido: CTO em 2026-12-18]
-- [ ] Módulos marcados como completos sem o ciclo de conclusão (brainstorm, PRD, regras, spec, QA de spec, parecer do crítico, implementação, validação). Pelo ciclo de 10 passos de `docs/time/README.md`, nenhum módulo cumpre tudo com evidência. Ordem dos módulos: decisão do dono; recomendação P0 do índice primeiro. [assumido: CTO em 2026-12-18]
-- [ ] Corpo de 47 specs ainda com o callout "Estado auditado (2026-12-12): `auditado` · 100%", que contradiz o cabeçalho alinhado ao índice (achado do crítico em `docs/estado-pelo-indice`, `f05f04f40`). Dono: docs. [assumido: CTO em 2026-12-18]
-- [ ] Skills de `awesome-llm-apps` (Apache-2.0): antes de copiar qualquer script para o repositório, revisão do `appsec`. Uso por referência não exige revisão. [assumido: CTO em 2026-12-18]
+- [ ] Papéis novos no time: `integracoes-api`, `fde-ph-co`, `swe-fullstack` e `gestor-programa` em `.claude/agents/`, com a comparação e as skills por agente em `docs/time/README.md`. Branch `docs/time-papeis-google` a partir de origin/main, commit local, sem push. Falta: parecer do crítico PASS antes do PR. Dono: CTO.
+- [ ] Lacuna parcial de SRE: `devsecops` não tem SLO nem observabilidade explícitos (papel SRE da fonte do Google). Dono: DevSecOps.
+- [ ] Módulos marcados como completos sem o ciclo de conclusão (brainstorm, PRD, regras, spec, QA de spec, parecer do crítico, implementação, validação). Pelo ciclo de 10 passos de `docs/time/README.md`, nenhum módulo cumpre tudo com evidência. Ordem dos módulos: decisão do dono; recomendação P0 do índice primeiro. Dono: CTO, com decisão do Julio pendente.
+- [ ] Corpo de 76 specs em `docs/specs/modulos/` com o callout "Estado auditado (2026-12-12): `auditado` · 100%". Na árvore atual, o cabeçalho ainda não segue o índice (M1 e M10 divergem do `docs/modulos/README.md`). O alinhamento está em `docs/estado-pelo-indice` (`f05f04f40`), ainda não mesclado. Dono: docs.
+- [ ] Avaliação de IA sem dono definido (citada na comparação com a fonte do Google, papel de Research Scientist). Dono: a definir pelo CTO.
+- [ ] Frontmatter YAML inválido em 15 arquivos de `.claude/agents/` (description com ": " sem aspas). Corrigido no branch `docs/time-papeis-google`. Falta uma checagem automática no CI para esse diretório. Dono: DevSecOps.
+- [ ] Skills de `awesome-llm-apps` (Apache-2.0): ler o SKILL.md não exige revisão; rodar ou copiar scripts exige revisão do `appsec` antes. Dono: appsec.
