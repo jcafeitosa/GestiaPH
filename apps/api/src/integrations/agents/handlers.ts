@@ -69,7 +69,10 @@ export async function handleMcpPost(request: Request): Promise<Response> {
 }
 
 /** GET (SSE or discovery hint) requires a valid tenant session; no session means 401 with challenge. */
-export async function handleMcpGet(request: Request): Promise<Response> {
+/** The slice of the Bun server the SSE branch needs. Elysia passes the live server in the route context. */
+export type IdleTimeoutServer = { timeout(request: Request, seconds: number): void };
+
+export async function handleMcpGet(request: Request, server?: IdleTimeoutServer | null): Promise<Response> {
   const origin = resolveApiOrigin(request);
   const originErr = validateMcpOrigin(request, origin);
   if (originErr) return originErr;
@@ -100,6 +103,9 @@ export async function handleMcpGet(request: Request): Promise<Response> {
         },
       );
     }
+    // B-33: the stream is idle between events by design, so Bun's idle timer must not close it. timeout(request, 0)
+    // turns the timer off for this request only; the stream's own cap (MCP_SSE_MAX_DURATION_MS) still bounds it.
+    server?.timeout(request, 0);
     return sse;
   }
 
