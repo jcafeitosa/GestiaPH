@@ -405,7 +405,7 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 
 ## Time e conclusão de módulos (2026-12-18)
 
-- [ ] Papéis novos no time: `integracoes-api`, `fde-ph-co`, `swe-fullstack` e `gestor-programa` em `.claude/agents/`, com a comparação e as skills por agente em `docs/time/README.md`. Branch `docs/time-papeis-google` a partir de origin/main, commit local, sem push. Falta: parecer do crítico PASS antes do PR. Dono: CTO.
+- [ ] Papéis novos no time: `integracoes-api`, `fde-ph-co`, `swe-fullstack` e `gestor-programa` em `.claude/agents/`, com a comparação e as skills por agente em `docs/time/README.md`. Branch `docs/time-papeis-google` a partir de origin/main, commit local, sem push. Parecer do crítico: PASS no commit `513d59d56` (2026-12-18, verificação dirigida; os bloqueios anteriores eram de texto e foram corrigidos). Falta: autorização do dono para push e PR. Dono: CTO.
 - [ ] Lacuna parcial de SRE: `devsecops` não tem SLO nem observabilidade explícitos (papel SRE da fonte do Google). Dono: DevSecOps.
 - [ ] Módulos marcados como completos sem o ciclo de conclusão (brainstorm, PRD, regras, spec, QA de spec, parecer do crítico, implementação, validação). Pelo ciclo de 10 passos de `docs/time/README.md`, nenhum módulo cumpre tudo com evidência. Ordem dos módulos: decisão do dono; recomendação P0 do índice primeiro. Dono: CTO, com decisão do Julio pendente.
 - [ ] Corpo de 76 specs em `docs/specs/modulos/` com o callout "Estado auditado (2026-12-12): `auditado` · 100%". Na árvore atual, o cabeçalho ainda não segue o índice (M1 e M10 divergem do `docs/modulos/README.md`). O alinhamento está em `docs/estado-pelo-indice` (`f05f04f40`), ainda não mesclado. Dono: docs.
