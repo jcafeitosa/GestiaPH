@@ -187,6 +187,16 @@ export const onboardingImportRejectedSchema = z.object({
   errors: z.array(z.object({ row: z.number().int(), field: z.string(), message: z.string() })),
 });
 
+/**
+ * 422 body of an .xlsx whose archive expands past the ceiling (`import_archive_too_large`, 10 MiB or 1000 entries). No
+ * line report: nothing was read. Nothing was written. The es-CO message is in the error catalogue (web locale
+ * directorio-unidades, errors.codes). The OpenAPI catalogue has no error-response slot, so this schema is not in
+ * openapi.json.
+ */
+export const onboardingImportArchiveTooLargeSchema = z.object({
+  error: z.literal("import_archive_too_large"),
+});
+
 export const coefficientVersionSchema = z.object({
   id: z.uuid(),
   copropertyId: z.uuid(),
