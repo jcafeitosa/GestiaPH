@@ -24,7 +24,7 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 
 > **Resoluções jurídicas provisórias (não é parecer):** `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
-> **Status de evidência:** `auditado`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion). Onboarding completo L1 -> L2 -> unidades como fluxo único, export e vínculo persona-unidad implementados.
+> **Status de evidência:** `auditado`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:811-823`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion). Onboarding completo L1 -> L2 -> unidades como fluxo único, export e vínculo persona-unidad implementados.
 
 > **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, G-STAGING provisionado, regra de coeficiente `provisório, confirmar con asesor legal`, D-M1-1 a D-M1-4). G-TENANT está `cumplido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-7 estão aceitas ou delegadas (seção 11); as perguntas Q-2 e Q-3 foram decididas em 2026-12-11 como provisórias (D-M1-1 a D-M1-4, seção 11), sem bloquear o desenvolvimento.
 
@@ -62,7 +62,7 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 | G-TENANT | closed | Fechado na etapa 1/E0.2; RLS forçado e teste cross-tenant em CI seguem obrigatórios por módulo | Fonte canônica única: [decisoes-autonomas §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumprido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
 | G-STAGING | provisionado | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
 | G-DOC-E0 | cumprido | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
-| G-LEGAL-OPS | aberto | Cobre expedientes, comparendos e multas a cartera. Não cobre coeficientes nem quórum. | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
+| G-LEGAL-OPS | aberto | Cobre expedientes, comparendos e multas a cartera. Não cobre coeficientes nem quórum. | `docs/archive/2026-12/programa/critico-consolidado.md:39`; `docs/archive/2026-12/programa/gates/cluster-juridico-privacidade.md:26` |
 | G-MQTT | closed | MQTT connections validated per M58 | `docs/specs/modulos/M58-conexoes.md` |
 | G-WhatsApp | closed | WhatsApp via Baileys (M74) configura por tipo e teto | `docs/specs/modulos/M74-notificaciones.md` |
 
@@ -115,9 +115,9 @@ Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1
 > - `country_packs/MX/holiday_calendar.json` - feriados MX
 > - `country_packs/MX/README.md` - documentação do padrão MX
 >
-> **Adapters criados:**
+> **Adapters** (SAT não criado, BN-29 do desenho):
 > - `apps/api/src/modules/bank-adapters/bank-adapter.interface.ts` - Interface BankStatementProvider
-> - `apps/api/src/modules/fiscal/providers/sat-adapter.ts` - SAT CFDI Adapter (México)
+> - `apps/api/src/modules/fiscal/providers/sat-adapter.ts` - não criado (BN-29 do desenho)
 > - `country_packs/CO/bank_providers.json` - 3 bancos (Bancolombia, Davivienda, BBVA)
 > - `country_packs/MX/bank_providers.json` - 3 bancos (BdeMéxico, BBVA México, Santander)
 
