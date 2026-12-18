@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "eventos"]
 data_schemas: ["domain_events", "event_store", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M73 Domain Events: especificação técnica
 

@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "licitaciones"]
 data_schemas: ["bids", "bid_events", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M32 Licitações: especificação técnica
 

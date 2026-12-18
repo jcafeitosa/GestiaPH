@@ -13,6 +13,7 @@ affected_apis: ["tenant", "change", "transfers"]
 data_schemas: ["change_records", "transfer_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M8 Mudança: especificação técnica
 

@@ -13,6 +13,7 @@ affected_apis: ["tenant", "finance", "accounting"]
 data_schemas: ["bank_connections", "bank_statement_imports", "bank_movements", "reconciliation_rules", "reconciliation_matches", "month_closings"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M35 Finanzas y Conciliación: especificación técnica
 

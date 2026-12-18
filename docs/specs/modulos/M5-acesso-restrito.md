@@ -13,6 +13,7 @@ affected_apis: ["tenant", "acesso-restrito", "fiscal"]
 data_schemas: ["acesso_restrito_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M5 Acesso Restrito: especificação técnica
 

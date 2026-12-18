@@ -13,6 +13,7 @@ affected_apis: ["tenant", "alta-copropiedad", "fiscal"]
 data_schemas: ["alta_copropiedad_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M1 Anexo Alta Copropiedad Catálogo: especificação técnica
 

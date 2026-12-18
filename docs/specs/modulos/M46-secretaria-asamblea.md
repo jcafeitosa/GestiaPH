@@ -13,6 +13,7 @@ affected_apis: ["tenant", "secretaria", "assembly"]
 data_schemas: ["assembly_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M46 Secretaria de Asamblea: especificação técnica
 

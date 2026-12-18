@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "cambio-administradora"]
 data_schemas: ["company_changes", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M31 Cambio de Administradora: especificação técnica
 

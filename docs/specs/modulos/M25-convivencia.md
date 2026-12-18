@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "convivencia"]
 data_schemas: ["events", "complaints", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M25 Convivencia: especificação técnica
 

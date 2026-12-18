@@ -13,6 +13,7 @@ affected_apis: ["tenant", "sales-crm", "fiscal"]
 data_schemas: ["sales_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M61 Ventas CRM L0: especificação técnica
 

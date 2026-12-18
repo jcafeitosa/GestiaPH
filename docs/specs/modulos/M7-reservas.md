@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "reservas"]
 data_schemas: ["reservas", "reserva_transitions", "reserva_eventos"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M7 Reservas: especificação técnica
 

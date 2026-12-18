@@ -13,6 +13,7 @@ affected_apis: ["tenant", "citofonia", "livekit"]
 data_schemas: ["session_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M15 Citofonia/VoIP: especificação técnica
 

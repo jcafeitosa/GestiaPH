@@ -13,6 +13,7 @@ affected_apis: ["tenant", "obligations-calendar", "compliance"]
 data_schemas: ["obligation_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M44 Calendário de Obrigações: especificação técnica
 

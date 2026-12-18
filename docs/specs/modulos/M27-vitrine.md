@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "vitrine"]
 data_schemas: ["displays", "schedule", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M27 Vitrine: especificação técnica
 

@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "pagos"]
 data_schemas: ["payment_methods", "payment_links", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M20 Meios de Pagamento Online: especificação técnica
 

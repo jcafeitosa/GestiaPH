@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "ads"]
 data_schemas: ["ad_campaigns", "ad_events", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M29 Publicidade: especificação técnica
 

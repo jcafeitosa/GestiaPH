@@ -13,6 +13,7 @@ affected_apis: ["tenant", "iot-mqtt", "sensor-network"]
 data_schemas: ["sensor_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M12 IoT/MQTT: especificação técnica
 

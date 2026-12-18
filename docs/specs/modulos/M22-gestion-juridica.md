@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "juridica"]
 data_schemas: ["legal_cases", "legal_events", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M22 Gestion Jurídica: especificação técnica
 

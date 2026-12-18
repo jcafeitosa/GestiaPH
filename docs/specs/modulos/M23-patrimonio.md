@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "patrimonio"]
 data_schemas: ["assets", "maintenance_history", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M23 Patrimônio: especificação técnica
 

@@ -13,6 +13,7 @@ affected_apis: ["tenant", "platform-operations", "fiscal"]
 data_schemas: ["operation_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M63 Operações da Plataforma L0: especificação técnica
 

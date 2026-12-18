@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "ia"]
 data_schemas: ["ai_responses", "channel_configs", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M19 Canais de IA: especificação técnica
 

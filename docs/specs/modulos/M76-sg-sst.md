@@ -14,6 +14,7 @@ affected_apis: ["tenant", "hr", "staff"]
 data_schemas: ["safety_incidents", "risk_assessments", "employee_records"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 ENDOFFILE
 
 # M76 Segurança e Saúde no Trabalho (SST): especificação técnica

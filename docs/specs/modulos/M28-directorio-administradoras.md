@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "administradoras"]
 data_schemas: ["management_companies", "memberships", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M28 Administradoras: especificação técnica
 

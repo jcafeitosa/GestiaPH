@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "fiscal"]
 data_schemas: ["tax_declarations", "tax_reports", "tax_events"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M13 Fiscal-Contabilidad: especificación técnica
 

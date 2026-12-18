@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "encuestas"]
 data_schemas: ["survey_responses", "surveys", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M17 Enquetas y Votaciones: especificación técnica
 

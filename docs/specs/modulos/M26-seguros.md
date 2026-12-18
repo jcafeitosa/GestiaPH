@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "iot"]
 data_schemas: ["mqtt_acls", "device_registry", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M26 IoT MQTT: especificação técnica
 

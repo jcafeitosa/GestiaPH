@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "mudanzas"]
 data_schemas: ["moves", "census", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M18 Mudanças e Censos: especificação técnica
 

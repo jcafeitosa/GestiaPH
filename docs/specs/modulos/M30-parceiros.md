@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "parceiros"]
 data_schemas: ["partners", "contracts", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M30 Parceiros: especificação técnica
 

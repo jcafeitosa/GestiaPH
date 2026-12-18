@@ -13,6 +13,7 @@ affected_apis: ["tenant", "acceso-roles", "fiscal"]
 data_schemas: ["acceso_roles_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M2 Acceso Roles: especificação técnica
 

@@ -13,6 +13,7 @@ affected_apis: ["tenant", "sac", "notifications"]
 data_schemas: ["sac_tickets", "sac_events", "sac_kb_articles", "sac_csat_responses"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M33 SAC Multinivel: especificação técnica
 

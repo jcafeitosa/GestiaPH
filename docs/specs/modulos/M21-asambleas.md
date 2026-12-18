@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "asambleas"]
 data_schemas: ["assemblies", "assembly_items", "votes", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M21 Asambleas: especificação técnica
 

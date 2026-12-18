@@ -13,6 +13,7 @@ affected_apis: ["tenant", "saas-billing", "fiscal"]
 data_schemas: ["saas_billing_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M60 Facturación SaaS L0: especificación técnica
 

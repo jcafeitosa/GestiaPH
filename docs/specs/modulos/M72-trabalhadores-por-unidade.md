@@ -13,6 +13,7 @@ affected_apis: ["tenant", "workers-per-unit", "staffing"]
 data_schemas: ["worker_records", "staffing_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M72 Trabalhadores por Unidade: especificação técnica
 

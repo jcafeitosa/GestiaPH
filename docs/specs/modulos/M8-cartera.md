@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "cartera"]
 data_schemas: ["accounts", "receivables", "payables", "transactions"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M8 Cartera: especificación técnica
 

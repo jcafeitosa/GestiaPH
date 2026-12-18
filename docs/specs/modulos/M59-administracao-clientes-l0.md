@@ -13,6 +13,7 @@ affected_apis: ["tenant", "admin-clientes", "fiscal"]
 data_schemas: ["admin_client_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M59 Administração de Clientes L0: especificação técnica
 

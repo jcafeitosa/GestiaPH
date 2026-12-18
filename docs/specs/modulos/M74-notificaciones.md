@@ -14,6 +14,7 @@ affected_apis: ["tenant", "notifications", "eventos"]
 data_schemas: ["notifications", "event_logs", "sac_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 ENDOFFILE
 
 # M74 Notificaciones: especificación técnica

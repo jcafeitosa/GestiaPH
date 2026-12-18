@@ -13,6 +13,7 @@ affected_apis: ["tenant", "acesso-visitante", "fiscal"]
 data_schemas: ["acesso_visitante_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M7 Acesso Visitante: especificação técnica
 

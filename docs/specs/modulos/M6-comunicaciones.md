@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "comm"]
 data_schemas: ["notifications", "announcements", "alerts", "system_messages", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M6 Comunicaciones: especificación técnica
 

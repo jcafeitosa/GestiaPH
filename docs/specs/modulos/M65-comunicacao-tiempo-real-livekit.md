@@ -13,6 +13,7 @@ affected_apis: ["tenant", "livekit-comunicacion", "fiscal"]
 data_schemas: ["comunicacion_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M65 Comunicación Tiempo Real L0 (LiveKit): especificación técnica
 

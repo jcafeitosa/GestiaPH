@@ -13,6 +13,7 @@ affected_apis: ["tenant", "erp", "siigo-helisa"]
 data_schemas: ["erp_records", "event_logs", "compliance_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M47 ERP SIIGO/Helisa: especificação técnica
 

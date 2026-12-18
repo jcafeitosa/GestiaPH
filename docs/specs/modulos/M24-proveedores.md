@@ -14,6 +14,7 @@ affected_apis: ["tenant", "operations", "proveedores"]
 data_schemas: ["suppliers", "contracts", "event_logs"]
 version: 1.0.0
 country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+---
 
 # M24 Fornecedores: especificação técnica
 
