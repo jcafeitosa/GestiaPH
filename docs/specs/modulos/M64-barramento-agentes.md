@@ -320,7 +320,7 @@ Rotas propostas (prefixo `/agentes` dentro do painel da organização; ajuste fi
 | 17 | `team` (equipe) | `/equipo` (com M52) | não | pendente |
 | 18 | `servers` e `server-setup` (servidores) | `/agentes/servidores` | não | pendente |
 | 19 | `custom-providers` e `provider-updates` (provedores de modelo) | `/agentes/provedores` | não | pendente |
-| 20 | `usage` e `credits` (uso e créditos) | `/agentes/uso` (custo por agente e por conjunto, M42 RN-15) | não | pendente |
+| 20 | `usage` e `credits` (uso e créditos) | `/agentes/uso` (custo por agente e por conjunto; M42 §8 define a métrica por conjunto) | não | pendente |
 | 21 | `wrapped` (resumo de uso) | `/agentes/resumo` | não | pendente |
 | 22 | `settings` (ajustes) | `/agentes/ajustes` | não | pendente |
 | 23 | `account` (conta) | `/cuenta` (Better Auth) | não | pendente |
@@ -336,7 +336,7 @@ Rotas propostas (prefixo `/agentes` dentro do painel da organização; ajuste fi
 | 33 | `window`, `dynamic-island`, `sidebar` (componentes de janela e shell do desktop) | shell do desktop; a navegação equivalente fica no layout da plataforma | sim | pendente |
 
 Regras da matriz:
-- Nenhuma linha é removida sem decisão registrada do coordenador (ADR-026 §8).
+- Nenhuma linha é removida sem decisão registrada do coordenador.
 - Linhas 12, 26, 28, 29, 30, 31 e 33 têm capacidade local e dependem de concessão do usuário (ADR-026 §7).
 - Linhas 30 e 31 e as capacidades de `danger-full-access` ficam sob política da organização, com padrão desligado e ativação auditada.
 - Linha 32 (`web-client`) precisa de validação: a plataforma já é um cliente web, então a paridade é verificada função a função, não por rota.
