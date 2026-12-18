@@ -263,7 +263,7 @@ Não implementado: tabela `administradoras`, APIs `/v1/administradoras*`, roles 
 ## Jurisdição (multi-país)
    260|
 - Jurisdição aplicável: `CO`.
-- Específico da Colômbia: Ley 1581/2012 (dados em dispositivo e certificado, Q-1, Q-3); `America/Bogota`; es-CO. o `country pack` CO declara os documentos `CC` e `NIT` (`country_packs/CO/document_types.json`); inscrição estadual: [PENDENTE-ASESOR].
+- Específico da Colômbia: Ley 1581/2012 (dados em dispositivo e certificado, Q-1, Q-3); `America/Bogota`; es-CO. O `country pack` CO declara os documentos `CC` e `NIT` (`country_packs/CO/document_types.json`); inscrição estadual: [PENDENTE-ASESOR].
 - Reaproveitável em outro país: estrutura de tabela, RLS por escopo, CRUD API, paginação. Trocar só campos de documento por `country_pack`.
 - Sem ramo de país no núcleo (ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
 - Residência de dados em dispositivo por país: `[PENDENTE-ASESOR]` antes de expansão.
