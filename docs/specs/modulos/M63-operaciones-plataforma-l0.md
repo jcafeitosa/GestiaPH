@@ -4,6 +4,7 @@ estado: parcial
 completude: 60
 dono: ARQ
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M63 Operaciones de plataforma (L0): especificação técnica
@@ -13,6 +14,14 @@ prioridade: P1
 Status de evidência: implementação parcial comprovada no backend e na UI; há operações de escrita para incidentes, flags e retry, mas faltam consultas para incidentes/timeline e catálogo de flags. Não equivale a conclusão do escopo completo.
 Status de preparação: `bloqueado` por G-OBS-DASHBOARD e G-PLATFORM-ADMIN; G-TENANT consta como `cumplido` na matriz canônica (`docs/programa/critico-consolidado.md`, linhas 15 e 21), mas o estado da etapa 1/G-TENANT não equivale a B-prime nem a GO de produção. Isto não declara prontidão nem autorização.
 Jurisdição: `CO`. Contexto: plataforma.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+> - **Específico da Colômbia (`CO`):** termos citados nesta spec: Wompi, America/Bogota, es-CO; o restante vem de `country_packs/CO/`.
+> - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
+> - **`AR`, `CL`, `PY`, `UY`, `MX`:** os pacotes `country_packs/<CC>/` existem como configuração. Regra legal, fiscal, de prazo, de consentimento, de documento e autoridade de proteção de dados: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` e `UY` não têm `data_protection.json`). Declarar o pacote não libera o país: exige ADR própria e revisão de gates legais.
 
 ## 1. Escopo
 

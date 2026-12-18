@@ -13,3 +13,4 @@ importers: ["SD"]
 affected_apis: ["tenant", "compliance", "legal"]
 data_schemas: ["compliance_records", "legal_cases", "event_logs"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]

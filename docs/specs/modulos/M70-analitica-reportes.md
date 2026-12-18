@@ -13,10 +13,19 @@ importers: ["ARQ"]
 affected_apis: ["tenant", "platform"]
 data_schemas: ["analytics_events", "report_templates"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M70 Analítica y Reportes: especificación técnica
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Módulo de analítica integral y generación de reportes para la plataforma GestiaPH, con RLS por `coproperty_id`, dashboards versiónados y cumplimiento jurisdiccional.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida el 2026-12-18). `BR` queda fuera del sistema (D-O1). `BO`, `EC`, `PE` y `VE` quedan fuera de esta ronda.
+
+> **Jurisdicción aplicable:** `CO` (implementación actual). Los demás países entran por su paquete `country_packs/<CC>/`, según la [arquitectura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+> - **Específico de Colombia (`CO`):** términos citados en esta spec: Ley 1581, America/Bogota, es-CO; el resto viene de `country_packs/CO/`.
+> - **Reutilizado en los demás países:** núcleo del módulo (modelo con `country_code`, API, eventos, RLS); la variación entra por paquete o tabla de reglas, sin rama por país en el código.
+> - **`AR`, `CL`, `PY`, `UY`, `MX`:** los paquetes `country_packs/<CC>/` existen como configuración. Regla legal, fiscal, de plazo, de consentimiento, de documento y autoridad de protección de datos: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` y `UY` no tienen `data_protection.json`). Declarar el paquete no libera el país: exige ADR propia y revisión de gates legales.
 
 ## 1. Escopo
 

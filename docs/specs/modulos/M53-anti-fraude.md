@@ -4,6 +4,7 @@ estado: parcial
 completude: 40
 dono: DB
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M53 Anti-fraude: prevenção, detecção e controle: especificação técnica
@@ -19,6 +20,14 @@ Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Dema
 Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../archive/2026-12/programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../archive/2026-12/programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
 
 Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+> - **Específico da Colômbia (`CO`):** termos citados nesta spec: Ley 2300, Ley 675, Ley 1581, Ley 941, DIAN, COP, America/Bogota, NIT, es-CO; o restante vem de `country_packs/CO/`.
+> - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
+> - **`AR`, `CL`, `PY`, `UY`, `MX`:** os pacotes `country_packs/<CC>/` existem como configuração. Regra legal, fiscal, de prazo, de consentimento, de documento e autoridade de proteção de dados: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` e `UY` não têm `data_protection.json`). Declarar o pacote não libera o país: exige ADR própria e revisão de gates legais.
 
 ## 1. Escopo
 

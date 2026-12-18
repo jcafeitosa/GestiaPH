@@ -4,6 +4,7 @@ estado: parcial
 completude: 60
 dono: ARQ
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M65 Comunicación en tiempo real (LiveKit): especificación técnica
@@ -15,6 +16,14 @@ Status de evidência: `parcial`. Slices 1 y 1b (PRs #128, #130 y el PR de interc
 Status de preparación: `parcial`. Plataforma decidida en [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md) (`proposed`). Gates de seguridad abajo son obligatorios antes de cualquier merge a producción.
 Épica: E6 ext. (propuesta). Jurisdición: `CO`. Dueño de decisión: CEO (coordinador), revocable por Julio Cezar.
 No es parecer jurídico. Grabación, retención y validez probatoria: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida el 2026-12-18). `BR` queda fuera del sistema (D-O1). `BO`, `EC`, `PE` y `VE` quedan fuera de esta ronda.
+
+> **Jurisdicción aplicable:** `CO` (implementación actual). Los demás países entran por su paquete `country_packs/<CC>/`, según la [arquitectura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+> - **Específico de Colombia (`CO`):** términos citados en esta spec: es-CO; el resto viene de `country_packs/CO/`.
+> - **Reutilizado en los demás países:** núcleo del módulo (modelo con `country_code`, API, eventos, RLS); la variación entra por paquete o tabla de reglas, sin rama por país en el código.
+> - **`AR`, `CL`, `PY`, `UY`, `MX`:** los paquetes `country_packs/<CC>/` existen como configuración. Regla legal, fiscal, de plazo, de consentimiento, de documento y autoridad de protección de datos: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` y `UY` no tienen `data_protection.json`). Declarar el paquete no libera el país: exige ADR propia y revisión de gates legales.
 
 ## 0. Mapa de módulos de comunicación
 

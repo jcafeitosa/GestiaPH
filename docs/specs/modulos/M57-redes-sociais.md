@@ -13,6 +13,7 @@ importers: ["SD"]
 affected_apis: ["tenant", "council"]
 data_schemas: ["memberships", "access_audit_log"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M57 Redes Sociais: especificação técnica
 
@@ -23,6 +24,14 @@ version: 1.0.0
 > **D-O3 (ADR accepted > catálogo):** El catálogo de módulos acepta la especificación cuando cumple fronteras técnicas (RLS, gates, frontmatter). M57 entró via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono SD — [índice único de módulos](../../modulos/README.md). Gestión completa de comunicaciones en redes sociales para el conjunto residencial, con integración obligatoria al SAC (M21) y D6 WhatsApp solo via Baileys. Dónde el status/§9 divergir de esta línea, vale la auditoría; el texto original queda como registro hasta la próxima revisión de la spec.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+> - **Específico da Colômbia (`CO`):** termos citados nesta spec: Ley 1581, America/Bogota, es-CO; o restante vem de `country_packs/CO/`.
+> - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
+> - **`AR`, `CL`, `PY`, `UY`, `MX`:** os pacotes `country_packs/<CC>/` existem como configuração. Regra legal, fiscal, de prazo, de consentimento, de documento e autoridade de proteção de dados: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` e `UY` não têm `data_protection.json`). Declarar o pacote não libera o país: exige ADR própria e revisão de gates legais.
 
 ## 1. Escopo
 

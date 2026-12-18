@@ -401,3 +401,23 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+## Cobertura de países nas specs de módulo (2026-12-18): aguardando crítico
+
+- Escopo: cobertura `CO`, `AR`, `CL`, `PY`, `UY`, `MX`, definida em 2026-12-18 (pacotes já existentes em `country_packs/`). `BR` fora (D-O1). `BO`, `EC`, `PE` e `VE` fora desta rodada.
+- Branch `docs/cobertura-paises` a partir de `origin/main` (0487c2d53). Um commit. Sem push, sem PR, sem merge. Worktree: `/private/tmp/claude-501/s/544903472764/scratchpad/wt-cobertura`.
+- Specs alteradas: 97 de 97 arquivos `docs/specs/modulos/M*.md` (o caller citou ~79; o glob literal tem 97 arquivos).
+  - 90 com chave `country_packs_supported` no frontmatter e bloco de cobertura no corpo (jurisdição, específico da Colômbia, reaproveitado, `[PENDENTE-ASESOR]` para AR, CL, PY, UY e MX).
+  - 5 já declaravam a chave (M1, M3, M4, M5, M6) com a mesma lista em outra ordem; só reordenadas.
+  - 2 stubs sem H1 e sem seções (M51-locacion-espacios-ociosos, M77-cumplimiento-registral): só a chave no frontmatter, sem bloco. Arquivo truncado.
+  - M51-locacao-espacos-ociosos não tem frontmatter: a chave foi no bloco do corpo.
+- Ficaram de fora do bloco de corpo: os 2 stubs acima. Nenhum arquivo ficou sem a chave.
+- Não alterados: `estado`, `completude`, `dono`, `prioridade` e seção de testes (diff verificado, 5 deleções, todas as reordenações).
+- Verificação: `grep -cF` da chave dá 1 em todos os 97 arquivos. `git diff --stat origin/main` só toca `docs/specs/modulos/*.md` (este taskboard entra no commit). `docs-check` dá a mesma saída antes e depois (FAIL pré-existente, 615 linhas); nenhum link novo quebrado.
+- Achados pré-existentes, não corrigidos aqui:
+  - 61 specs com frontmatter sem `---` de fechamento (a chave nova entrou antes do H1; o fechamento não foi criado).
+  - 15 IDs com mais de um arquivo: M1, M3, M4, M5 (x3), M6 (x3), M7 (x3), M8, M13, M21, M38, M51, M59, M63, M65, M72.
+  - M51-locacion-espacios-ociosos e M77-cumplimiento-registral: stubs com `estado: auditado` e `completude: 100` sem corpo.
+  - Termos brasileiros nas specs: CPF/CNPJ em M24, M28, M30 e M41 (M24 usa CNPJ/CPF na mensagem de fornecedor duplicado); LGPD em M57 (referência de validação). A regra de Brasil fora (README, Jurisdição) pede revisão. Não editadas.
+  - Risco de conflito: PR #1147 (`docs/links-mecanicos`) toca 67 arquivos de `docs/specs/modulos/`; rebasear antes do merge. PR #1148 não toca specs.
+- Status: `aguardando crítico` (`qa-spec` e `critic` não rodaram). Não marcar PASS nem `pronto` antes do parecer.
