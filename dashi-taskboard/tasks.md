@@ -405,6 +405,6 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 
 ## M1: director não importa unidades (fix/m1-director-nao-importa, 2026-12-18) — CANCELADA
 
-- Estado: cancelada. Não mesclar a branch `fix/m1-director-nao-importa`. A restrição (bb8ff99d9, 4a37a9a39) foi revertida por commits novos na mesma branch.
+- Estado: cancelada. Docs e código da reversão em `fix/m1-director-nao-importa`; mesclar após o parecer do crítico, conforme a decisão do dono de 2026-12-18. A restrição (bb8ff99d9, 4a37a9a39) foi revertida por commits novos na mesma branch.
 - Decisão: dono/CEO, 2026-12-18, por voz: "DECISÃO DO DONO/CEO — diretor importa unidades e pode delegar (2026-12-18, por voz)" em decisoes-dono.md (fora do repositório). O diretor mantém o poder de importar unidades, conforme a decisão de 2026-12-10 em dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63.
 - Consequência: a restrição "só admin_ph importa" não se aplica. Delegação do poder de importar pelo diretor é regra nova do M1, a especificar (escopo, auditoria, revogação, quem recebe).
