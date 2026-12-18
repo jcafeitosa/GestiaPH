@@ -176,7 +176,7 @@ Integrações:
 - M60 faturamento: administradora vinculada à fatura do condomínio (M60-1).
 - M34 auditoria: todas as operações de CRUD gravam `access_audit_log` com `country_code`.
 
-Jurisdição nas integrações (ver `multi-pais-nucleo-y-adaptadores.md`): `country_code` vem do `country pack`; para CO, campos `cnpj`, `inscricao_estadual` são obrigatórios; retenção por Ley 1581 aplicável.
+Jurisdição nas integrações (ver `multi-pais-nucleo-y-adaptadores.md`): `country_code` vem do `country pack`; para CO, o pacote declara os documentos `CC` e `NIT` (`country_packs/CO/document_types.json`); inscrição estadual: [PENDENTE-ASESOR]; retenção por Ley 1581 aplicável.
 
 ## 8. Requisitos não funcionais
 
@@ -263,7 +263,7 @@ Não implementado: tabela `administradoras`, APIs `/v1/administradoras*`, roles 
 ## Jurisdição (multi-país)
    260|
 - Jurisdição aplicável: `CO`.
-- Específico da Colômbia: Ley 1581/2012 (dados em dispositivo e certificado, Q-1, Q-3); `America/Bogota`; es-CO. `cnpj` e `inscricao_estadual` são campos obrigatórios no `country pack` CO.
+- Específico da Colômbia: Ley 1581/2012 (dados em dispositivo e certificado, Q-1, Q-3); `America/Bogota`; es-CO. o `country pack` CO declara os documentos `CC` e `NIT` (`country_packs/CO/document_types.json`); inscrição estadual: [PENDENTE-ASESOR].
 - Reaproveitável em outro país: estrutura de tabela, RLS por escopo, CRUD API, paginação. Trocar só campos de documento por `country_pack`.
 - Sem ramo de país no núcleo (ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
 - Residência de dados em dispositivo por país: `[PENDENTE-ASESOR]` antes de expansão.
