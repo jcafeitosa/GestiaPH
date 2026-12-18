@@ -1,0 +1,17 @@
+{
+  "country_code": "PY",
+  "document_types": [
+    {
+      "type": "CI",
+      "description": "Cedula de Identidad",
+      "pattern": "^[0-9]{6,8}$",
+      "examples": ["1234567", "12345678"]
+    },
+    {
+      "type": "RUC",
+      "description": "Registro Único Contribuyente",
+      "pattern": "^[0-9]{9}-[0-9]{1}$",
+      "examples": ["123456789-0"]
+    }
+  ]
+}

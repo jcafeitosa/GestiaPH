@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createSecurityIncident, fetchParcels, fetchSecurityIncidents, fetchVisitors, type ParcelPending, type VisitorLog } from "@/api/operations.ts";
-import { ApiError, errorMessage } from "@/api/client.ts";
+import { ApiError } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { EChart } from "@/components/app/charts/EChart";
 import { barOptions, donutOptions, formatValue } from "@/components/app/charts/presets";
 import { ChartCard, type ChartCardStatus } from "@/components/app/dashboard/ChartCard";
-import { StatCard } from "@/components/app/dashboard/StatCard";
+import { SectionCard } from "@/components/app/dashboard/shadcn/SectionCards";
 import { countBy, topN } from "@/components/app/dashboard/aggregate";
 import { DataTable, type DataColumn } from "@/components/app/DataTable";
 import { FormField } from "@/components/app/FormField";
 import { PageHeader } from "@/components/app/PageHeader";
+import GuestWifiHeader from "../components/GuestWifiHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { SubmitButton } from "@/components/app/SubmitButton";
@@ -183,7 +184,11 @@ export default function PorteriaPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={esCO.porteria.title} description={porteriaEs.description} />
+      <PageHeader
+        title={esCO.porteria.title}
+        description={porteriaEs.description}
+        actions={canSeeGate ? <GuestWifiHeader copropertyId={copropertyId} /> : undefined}
+      />
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="space-y-4">
         <TabsList className="h-auto w-full flex-wrap justify-start sm:w-auto">
@@ -196,14 +201,14 @@ export default function PorteriaPage() {
 
         <TabsContent value="turno" className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiVisitors}
               value={formatValue(visitorRows.length)}
               comparison={weekly}
               comparisonLabel={porteriaEs.comparisonWeek}
               loading={visitors.isPending}
             />
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiPeakHour}
               value={visitorRows.length === 0 ? "—" : `${HOUR_LABELS[peakHour]}:00`}
               hint={visitorRows.length === 0 ? porteriaEs.peakEmpty : porteriaEs.peakHint}
@@ -219,7 +224,15 @@ export default function PorteriaPage() {
                 emptyMessage={porteriaEs.chartEmpty}
                 onRetry={() => void visitors.refetch()}
               >
-                <EChart option={hourlyOption} aria-label={porteriaEs.chartHourlyAria} />
+                <EChart
+                  option={hourlyOption}
+                  aria-label={porteriaEs.chartHourlyAria}
+                  table={{
+                    caption: porteriaEs.chartHourly,
+                    headers: [porteriaEs.chartHourlyTableHour, porteriaEs.chartHourlyTableCount],
+                    rows: HOUR_LABELS.map((hour, index) => [`${hour}:00`, hourCounts[index] ?? 0]),
+                  }}
+                />
               </ChartCard>
             </div>
             <div className="min-w-0 lg:col-span-2">
@@ -243,12 +256,12 @@ export default function PorteriaPage() {
 
         <TabsContent value="novedades" className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiOpenIncidents}
               value={formatValue(openIncidents.length)}
               loading={incidents.isPending}
             />
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiCriticalIncidents}
               value={formatValue(criticalOpen)}
               hint={porteriaEs.kpiCriticalHint}
@@ -273,7 +286,18 @@ export default function PorteriaPage() {
                       emptyMessage={porteriaEs.chartEmpty}
                       onRetry={() => void incidents.refetch()}
                     >
-                      <EChart option={severityOption} aria-label={porteriaEs.chartSeverityAria} />
+                      <EChart
+                        option={severityOption}
+                        aria-label={porteriaEs.chartSeverityAria}
+                        table={{
+                          caption: porteriaEs.chartSeverity,
+                          headers: [porteriaEs.chartTableCategory, porteriaEs.chartTableCount],
+                          rows: incidentSeverities.map((severity) => [
+                            esCO.labels.incidentSeverity[severity],
+                            severityCounts.get(severity) ?? 0,
+                          ]),
+                        }}
+                      />
                     </ChartCard>
                     <ChartCard
                       title={porteriaEs.chartKind}
@@ -281,7 +305,15 @@ export default function PorteriaPage() {
                       emptyMessage={porteriaEs.chartEmpty}
                       onRetry={() => void incidents.refetch()}
                     >
-                      <EChart option={kindOption} aria-label={porteriaEs.chartKindAria} />
+                      <EChart
+                        option={kindOption}
+                        aria-label={porteriaEs.chartKindAria}
+                        table={{
+                          caption: porteriaEs.chartKind,
+                          headers: [porteriaEs.chartTableCategory, porteriaEs.chartTableCount],
+                          rows: incidentKinds.map((kind) => [esCO.labels.incidentKind[kind], kindCounts.get(kind) ?? 0]),
+                        }}
+                      />
                     </ChartCard>
                   </div>
                   <DataTable<SecurityIncident>
@@ -305,7 +337,7 @@ export default function PorteriaPage() {
 
         <TabsContent value="paquetes" className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
-            <StatCard label={porteriaEs.kpiParcels} value={formatValue(parcelRows.length)} loading={parcels.isPending} />
+            <SectionCard label={porteriaEs.kpiParcels} value={formatValue(parcelRows.length)} loading={parcels.isPending} />
           </div>
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-1">
@@ -315,7 +347,15 @@ export default function PorteriaPage() {
                 emptyMessage={porteriaEs.chartEmpty}
                 onRetry={() => void parcels.refetch()}
               >
-                <EChart option={parcelsOption} aria-label={porteriaEs.chartParcelsAria} />
+                <EChart
+                  option={parcelsOption}
+                  aria-label={porteriaEs.chartParcelsAria}
+                  table={{
+                    caption: porteriaEs.chartParcels,
+                    headers: [porteriaEs.chartParcelsTableUnit, porteriaEs.chartParcelsTableCount],
+                    rows: parcelsByUnit.map((row) => [row.unit, row.count]),
+                  }}
+                />
               </ChartCard>
             </div>
             <div className="min-w-0 lg:col-span-2">
@@ -395,7 +435,6 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
   });
 
   const summaryError = submitted && summary.trim().length < SUMMARY_MIN ? porteriaEs.summaryTooShort : undefined;
-  const serverError = mutation.isError ? errorMessage(mutation.error) : undefined;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -462,7 +501,7 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
             id={summaryId}
             label={esCO.porteria.newIncident}
             hint={esCO.porteria.incidentHint}
-            error={summaryError ?? serverError}
+            error={summaryError}
           >
             {(control) => (
               <Textarea
@@ -474,6 +513,7 @@ function IncidentForm({ onRegistered }: { onRegistered: () => void }) {
               />
             )}
           </FormField>
+          {mutation.isError && <StateMessage variant="error" error={mutation.error} />}
 
           <SubmitButton
             pending={mutation.isPending}
@@ -512,7 +552,7 @@ function Guarded({
           <CardTitle id={id}>{title}</CardTitle>
         </CardHeader>
         <CardContent>
-          <StateMessage variant="error" message={errorMessage(error)} />
+          <StateMessage variant="error" error={error} />
         </CardContent>
       </Card>
     );

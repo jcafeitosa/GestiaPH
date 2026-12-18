@@ -184,6 +184,6 @@ Ver plano detalhado: [desktop-nightly-rebrand-corte-plan.md](desktop-nightly-reb
 ## Referencias
 
 - [ADR-012](../architecture/adr/ADR-012-desktop-nightly-openbot.md)
-- [debate viabilidad](../programa/debates/debate-cto-m40-nightly-viabilidad.md)
+- [debate viabilidad](../archive/2026-12/programa/debates/debate-cto-m40-nightly-viabilidad.md)
 - nightly: [ARCHITECTURE.md](https://github.com/nightly-labs/openbot/blob/main/docs/ARCHITECTURE.md), [plugins](https://github.com/nightly-labs/openbot/blob/main/docs/architecture/skills-and-plugins.md)
 - [modulo-cliente-escritorio.md](../product/modulo-cliente-escritorio.md)

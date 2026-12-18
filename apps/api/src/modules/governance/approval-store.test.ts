@@ -18,8 +18,8 @@ import {
   castApprovalVote,
   countPendingApprovals,
   listApprovals,
-  resetApprovalFixtures,
 } from "./store.ts";
+import { resetApprovalFixtures } from "./fixture-store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -36,10 +36,11 @@ describe.skipIf(!DB_TESTS)("M36 approvals in Postgres", () => {
   });
 
   test("list derives votes_cast from approval_vote rows", async () => {
-    const items = await listApprovals(ctx(DEV_USER_GAMMA));
+    const items = (await listApprovals(ctx(DEV_USER_GAMMA))).items;
     const byId = Object.fromEntries(items.map((a) => [a.id, a]));
-    expect(byId["appr-001"]).toMatchObject({ votes_required: 2, votes_cast: 1, status: "pending", amountCop: 18_500_000 });
-    expect(byId["appr-002"]).toMatchObject({ votes_required: 5, votes_cast: 3, status: "pending", amountCop: null });
+    // COP 18,500,000 in minor units (x100, #297): amount_minor stores centavos, never whole pesos.
+    expect(byId["appr-001"]).toMatchObject({ votes_required: 2, votes_cast: 1, status: "pending", amountMinor: 1_850_000_000 });
+    expect(byId["appr-002"]).toMatchObject({ votes_required: 5, votes_cast: 3, status: "pending", amountMinor: null });
     expect(await countPendingApprovals(ctx(DEV_USER_GAMMA))).toBe(2);
   });
 
@@ -57,7 +58,7 @@ describe.skipIf(!DB_TESTS)("M36 approvals in Postgres", () => {
   test("the same voter twice on the same approval throws ApprovalAlreadyVotedError and counts once", async () => {
     await castApprovalVote(ctx(DEV_USER_GAMMA), "appr-002");
     await expect(castApprovalVote(ctx(DEV_USER_GAMMA), "appr-002")).rejects.toBeInstanceOf(ApprovalAlreadyVotedError);
-    const [after] = (await listApprovals(ctx(DEV_USER_GAMMA))).filter((a) => a.id === "appr-002");
+    const [after] = (await listApprovals(ctx(DEV_USER_GAMMA))).items.filter((a) => a.id === "appr-002");
     expect(after?.votes_cast).toBe(4);
   });
 
@@ -81,12 +82,12 @@ describe.skipIf(!DB_TESTS)("M36 approvals in Postgres", () => {
       .from(approvalVote)
       .where(and(eq(approvalVote.copropertyId, DEV_COPROPERTY_A), eq(approvalVote.approvalId, "appr-001"))));
     expect(rows).toHaveLength(2);
-    const [after] = (await listApprovals(ctx(DEV_USER_GAMMA))).filter((a) => a.id === "appr-001");
+    const [after] = (await listApprovals(ctx(DEV_USER_GAMMA))).items.filter((a) => a.id === "appr-001");
     expect(after).toMatchObject({ votes_cast: 2, status: "approved" });
   });
 
   test("another coproperty neither lists nor votes on the approval (RLS)", async () => {
-    expect(await listApprovals(ctx(DEV_USER_GAMMA, DEV_COPROPERTY_B))).toEqual([]);
+    expect((await listApprovals(ctx(DEV_USER_GAMMA, DEV_COPROPERTY_B))).items).toEqual([]);
     expect(await castApprovalVote(ctx(DEV_USER_GAMMA, DEV_COPROPERTY_B), "appr-001")).toBeNull();
   });
 

@@ -1,10 +1,15 @@
 name: Security scanners
 
 # CodeQL (JavaScript/TypeScript) and Semgrep (official registry rules) on every PR, to any base, and on main.
-# SARIF goes to Code scanning, so each PR shows its own scanner evidence.
+# Each scanner writes its SARIF as an artifact; a single final job uploads both to Code scanning,
+# so each run makes one upload request instead of one per scanner.
+# The Gitleaks job is a plain gate (no SARIF): it scans the vendored agent-runtime subtree
+# from inside that directory, so its fingerprints stay relative to the subtree and match
+# apps/agent-runtime/.gitleaksignore.
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -13,18 +18,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # main runs get their own group: a shared group let a newer main push cancel a pending one while the
+  # non-blocking upstream-scan job (45 min) held the slot (#929). PR branches still cancel superseded runs.
+  group: security-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   codeql:
     name: CodeQL (javascript-typescript)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
-      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
@@ -32,22 +39,87 @@ jobs:
           languages: javascript-typescript
           build-mode: none
           queries: security-and-quality
+          config-file: .github/codeql/codeql-config.yml
 
+      # Analyze only writes SARIF here; the upload happens in the upload job below.
+      # Analyze can fail AFTER it exported the SARIF, when the installation API rate limit is hit during
+      # post-processing (many PRs share one limit). The gate below does not trust this step's outcome:
+      # it requires a valid CodeQL SARIF and blocks on findings, so a failure with no results still fails.
       - name: Analyze
+        id: analyze
+        continue-on-error: true
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:javascript-typescript
+          upload: never
+          output: codeql-results
+
+      - name: Backoff before analyze retry
+        if: steps.analyze.outcome == 'failure' && hashFiles('codeql-results/*.sarif') == ''
+        run: sleep 120
+
+      # Retry only when the first attempt produced no SARIF at all.
+      - name: Analyze (retry)
+        id: analyze-retry
+        if: steps.analyze.outcome == 'failure' && hashFiles('codeql-results/*.sarif') == ''
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript
+          upload: never
+          output: codeql-results
+
+      - name: Save CodeQL SARIF
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sarif-codeql
+          path: codeql-results/*.sarif
+          if-no-files-found: error
+
+      # Gate: blocks when there is no valid CodeQL SARIF or when it has error-level findings.
+      - name: Fail on CodeQL error findings
+        env:
+          ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
+          RETRY_OUTCOME: ${{ steps.analyze-retry.outcome }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys
+          files = sorted(glob.glob("codeql-results/*.sarif"))
+          if not files:
+              sys.exit("::error::No CodeQL SARIF produced; the scan did not complete.")
+          errors = 0
+          for f in files:
+              try:
+                  d = json.load(open(f))
+              except Exception as e:
+                  sys.exit(f"::error::Invalid SARIF {f}: {e}")
+              runs = d.get("runs") or []
+              if not runs or not any((r.get("tool", {}).get("driver", {}).get("name") == "CodeQL") for r in runs):
+                  sys.exit(f"::error::SARIF {f} has no CodeQL run.")
+              errors += sum(1 for r in runs for x in r.get("results", []) if x.get("level") == "error")
+          analyze, retry = os.environ["ANALYZE_OUTCOME"], os.environ["RETRY_OUTCOME"]
+          if analyze == "failure" and retry != "success":
+              print("::warning title=CodeQL post-processing failed::Analyze failed after exporting the SARIF (likely API rate limit). Findings were still evaluated from the SARIF.")
+          print(f"CodeQL error-level findings: {errors}")
+          sys.exit(1 if errors else 0)
+          PY
 
   semgrep:
     name: Semgrep (official rules)
     runs-on: ubuntu-latest
-    container:
-      image: semgrep/semgrep:latest
+    timeout-minutes: 20
     permissions:
       contents: read
-      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Semgrep is installed from a hash-locked requirements file (no floating image tag, no Docker Hub pull).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Semgrep
+        run: python -m pip install --require-hashes --disable-pip-version-check -r .github/semgrep/requirements.lock
 
       # Blocks on ERROR-severity findings from the official TypeScript, security and secrets rule packs.
       # WARNING and INFO findings are reported in the SARIF only.
@@ -62,9 +134,234 @@ jobs:
             --sarif --output semgrep.sarif \
             --metrics=off
 
-      - name: Upload SARIF
+      - name: Save Semgrep SARIF
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sarif-semgrep
+          path: semgrep.sarif
+          if-no-files-found: error
+
+  gitleaks:
+    name: Gitleaks (agent-runtime subtree)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Latest stable at adoption time (gitleaks v8.30.1, 2026-03-21); bump deliberately,
+      # in lockstep with the gitleaks-upstream job below.
+      - name: Install gitleaks 8.30.1 (checksum verified)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o "/tmp/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o /tmp/gitleaks_checksums.txt "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd /tmp && grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" gitleaks_checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -C /tmp gitleaks
+          install -d "$RUNNER_TEMP/bin"
+          install -m 0755 /tmp/gitleaks "$RUNNER_TEMP/bin/gitleaks"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/gitleaks" version
+
+      # working-directory is mandatory: from the repo root the fingerprints are
+      # repo-relative and no longer match apps/agent-runtime/.gitleaksignore.
+      # --no-git scans the subtree working tree only (the vendored snapshot),
+      # keeping every fingerprint relative to apps/agent-runtime/.
+      - name: Scan agent-runtime subtree
+        working-directory: apps/agent-runtime
+        run: gitleaks detect --source . --no-git --config ../../.gitleaks.toml --redact --verbose
+
+  upload-sarif:
+    name: Upload SARIF to Code scanning
+    timeout-minutes: 15
+    needs: [codeql, semgrep]
+    # Not on cancelled runs: a run superseded by a newer push has no artifacts to download.
+    if: ${{ !cancelled() && needs.codeql.result != 'skipped' && needs.semgrep.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download CodeQL SARIF
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sarif-codeql
+          path: sarif/codeql
+
+      - name: Download Semgrep SARIF
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sarif-semgrep
+          path: sarif/semgrep
+
+      # Upload is non-blocking: scanner gates above decide PR status. A failed upload
+      # (for example GitHub API rate limit) is retried once after a backoff and reported as a warning.
+      - name: Upload CodeQL SARIF (attempt 1)
+        id: codeql-up-1
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/codeql
+          category: /language:javascript-typescript
+
+      - name: Backoff before retry (CodeQL)
+        if: steps.codeql-up-1.outcome == 'failure'
+        run: sleep 90
+
+      - name: Upload CodeQL SARIF (attempt 2)
+        id: codeql-up-2
+        if: steps.codeql-up-1.outcome == 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/codeql
+          category: /language:javascript-typescript
+
+      - name: Upload Semgrep SARIF (attempt 1)
+        id: semgrep-up-1
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/semgrep
+          category: semgrep
+
+      - name: Backoff before retry (Semgrep)
+        if: steps.semgrep-up-1.outcome == 'failure'
+        run: sleep 90
+
+      - name: Upload Semgrep SARIF (attempt 2)
+        id: semgrep-up-2
+        if: steps.semgrep-up-1.outcome == 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/semgrep
+          category: semgrep
+
+      - name: Warn if SARIF upload failed
+        if: >-
+          (steps.codeql-up-1.outcome == 'failure' && steps.codeql-up-2.outcome != 'success') ||
+          (steps.semgrep-up-1.outcome == 'failure' && steps.semgrep-up-2.outcome != 'success')
+        run: |
+          echo "::warning title=SARIF upload failed::Code scanning did not receive results after retry. Scanner gates still applied; check the job logs and API rate limits."
+
+  upstream-scan:
+    # Non-blocking visibility for the vendored fork. Findings are published as SARIF and reviewed
+    # by the CISO; they do not gate merges (see apps/agent-runtime/upstream/UPSTREAM.md).
+    name: Upstream scan (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Initialize CodeQL (upstream)
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-and-quality
+          config-file: .github/codeql/codeql-upstream-config.yml
+
+      - name: Analyze CodeQL (upstream)
+        uses: github/codeql-action/analyze@v4
+        continue-on-error: true
+        with:
+          category: upstream-codeql
+
+      # A step cannot take a `container:` key (actionlint: unexpected key), so the workflow failed before any job was
+      # created (issue #929). Semgrep runs in its image through docker run, writing the SARIF into the workspace.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Semgrep (upstream)
+        run: python -m pip install --require-hashes --disable-pip-version-check -r .github/semgrep/requirements.lock
+
+      - name: Semgrep (upstream, SARIF only)
+        continue-on-error: true
+        run: |
+          semgrep scan \
+            --config p/typescript \
+            --config p/security-audit \
+            --config p/secrets \
+            --sarif --output semgrep.sarif \
+            --metrics=off \
+            apps/agent-runtime/upstream
+
+      - name: Upload Semgrep SARIF (upstream)
+        if: always()
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep.sarif
-          category: semgrep
+          category: upstream-semgrep
+
+  gitleaks-upstream:
+    # Blocking: any change under the vendored fork is scanned for secrets before merge.
+    # Scans only the files this change touches, with the exact-fingerprint allowlist.
+    name: Gitleaks (fork changes, blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks 8.30.1 (checksum verified)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o "/tmp/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o /tmp/gitleaks_checksums.txt "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd /tmp && grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" gitleaks_checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -C /tmp gitleaks
+          install -d "$RUNNER_TEMP/bin"
+          install -m 0755 /tmp/gitleaks "$RUNNER_TEMP/bin/gitleaks"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/gitleaks" version
+
+      - name: Scan changed fork files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          path=apps/agent-runtime/upstream
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            changed=$(git ls-files -- "$path")
+          else
+            changed=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- "$path")
+          fi
+          if [ -z "$changed" ]; then
+            echo "No changes under $path"
+            exit 0
+          fi
+          # Copy only changed files under upstream/ so fingerprints match
+          # apps/agent-runtime/.gitleaksignore, whose entries are upstream/-relative
+          # (no root .gitleaksignore exists).
+          rm -rf /tmp/fork-scan && mkdir -p /tmp/fork-scan/upstream
+          while IFS= read -r file; do
+            rel="${file#apps/agent-runtime/}"
+            mkdir -p "/tmp/fork-scan/$(dirname "$rel")"
+            cp "$file" "/tmp/fork-scan/$rel"
+          done <<< "$changed"
+          # Scan from inside the copy so fingerprints are upstream/-relative, as in .gitleaksignore.
+          (cd /tmp/fork-scan && gitleaks dir . \
+            --gitleaks-ignore-path "$GITHUB_WORKSPACE/apps/agent-runtime/.gitleaksignore" \
+            --redact \
+            --no-banner \
+            --exit-code 1)
+

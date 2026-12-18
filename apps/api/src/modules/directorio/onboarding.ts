@@ -1,5 +1,5 @@
 // CSV import for unit inventory (spec M1 RN-5). Pure: no I/O, so every rule is testable without a database.
-import type { CreateUnitInput } from "./service.ts";
+import type { CreateUnitInput, ImportPersonInput } from "./service.ts";
 
 export const MAX_IMPORT_ROWS = 5000;
 /**
@@ -15,20 +15,60 @@ export function parseAreaM2(raw: string): string | null {
   if (n <= 0 || n >= MAX_AREA_M2) return null;
   return n.toFixed(2);
 }
-const UNIT_TYPES: readonly string[] = ["apartamento", "local", "parqueadero", "deposito"];
+const UNIT_TYPES: readonly string[] = ["apartamento", "casa", "local", "parqueadero", "deposito"];
 export function isUnitType(value: string): boolean {
   return UNIT_TYPES.includes(value);
 }
 const MAX_TEXT = 200;
 const REQUIRED_HEADERS = ["unit_code", "unit_type"] as const;
-const OPTIONAL_HEADERS = ["floor", "area_m2"] as const;
+/**
+ * Optional columns (#302): floor/area, one participation coefficient per unit, and the owner / resident
+ * identity of each unit. The person columns are grouped by prefix: document type, document, name, e-mail, phone.
+ */
+const OPTIONAL_HEADERS = [
+  "floor",
+  "area_m2",
+  "coefficient",
+  "owner_document_type",
+  "owner_document",
+  "owner_name",
+  "owner_email",
+  "owner_phone",
+  "resident_document_type",
+  "resident_document",
+  "resident_name",
+  "resident_email",
+  "resident_phone",
+] as const;
+
+/** Document types accepted for imported owners and residents (same family as the workforce catalogue). */
+export const IMPORT_DOCUMENT_TYPES = ["CC", "CE", "NIT", "PA", "TI", "PPT"] as const;
+
+const COEFFICIENT_PATTERN = /^\d{1,3}(\.\d{1,6})?$/;
+const MAX_DOCUMENT = 40;
+const MAX_EMAIL = 320;
+const MAX_PHONE = 40;
+const MAX_PERSON_NAME = 200;
+
+/** Participation coefficient: decimal with at most 6 places, strictly positive. Returns the stored string or null. */
+export function parseCoefficient(raw: string): string | null {
+  if (!COEFFICIENT_PATTERN.test(raw)) return null;
+  const n = Number(raw);
+  if (!(n > 0) || n > 100) return null;
+  return raw;
+}
 
 export type RowError = { row: number; field: string; message: string };
 
-export type ParsedUnitRow = CreateUnitInput & { row: number };
+export type ParsedUnitRow = CreateUnitInput & {
+  row: number;
+  owner: ImportPersonInput | null;
+  resident: ImportPersonInput | null;
+  coefficient: string | null;
+};
 
 export type ParseResult =
-  | { ok: true; rows: ParsedUnitRow[] }
+  | { ok: true; rows: ParsedUnitRow[]; errors: RowError[] }
   | { ok: false; kind: "format"; message: string }
   | { ok: false; kind: "rows"; errors: RowError[] };
 
@@ -118,12 +158,12 @@ export function parseUnitImport(text: string): ParseResult {
       errors.push(fieldError(row, "*", `Se esperaban ${names.length} columnas y llegaron ${cells.length}`));
       return;
     }
-    const get = (name: string) => (cells[col(name)] ?? "").trim();
+    const get = (name: string) => (col(name) >= 0 ? (cells[col(name)] ?? "").trim() : "");
 
     const unitCode = get("unit_code");
     const unitType = get("unit_type");
-    const floorRaw = col("floor") >= 0 ? get("floor") : "";
-    const areaRaw = col("area_m2") >= 0 ? get("area_m2") : "";
+    const floorRaw = get("floor");
+    const areaRaw = get("area_m2");
     let rowOk = true;
 
     if (unitCode === "" || unitCode.length > MAX_TEXT) {
@@ -159,12 +199,77 @@ export function parseUnitImport(text: string): ParseResult {
       }
     }
 
+    const coefficientRaw = get("coefficient");
+    let coefficient: string | null = null;
+    if (coefficientRaw !== "") {
+      coefficient = parseCoefficient(coefficientRaw);
+      if (coefficient === null) {
+        errors.push(fieldError(row, "coefficient", "Coeficiente debe ser un decimal positivo hasta 100 con máximo 6 decimales (punto)"));
+        rowOk = false;
+      }
+    }
+
+    // Owner and resident share the same shape: an all-or-nothing group with document type, document and name.
+    const parsePerson = (prefix: "owner" | "resident"): ImportPersonInput | null => {
+      const documentTypeRaw = get(`${prefix}_document_type`);
+      const document = get(`${prefix}_document`);
+      const fullName = get(`${prefix}_name`);
+      const email = get(`${prefix}_email`);
+      const phone = get(`${prefix}_phone`);
+      const any = [documentTypeRaw, document, fullName, email, phone].some((v) => v !== "");
+      if (!any) return null;
+
+      const documentType = documentTypeRaw.toUpperCase();
+      let personOk = true;
+      if (!(IMPORT_DOCUMENT_TYPES as readonly string[]).includes(documentType)) {
+        errors.push(fieldError(row, `${prefix}_document_type`, `Tipo de documento debe ser ${IMPORT_DOCUMENT_TYPES.join(", ")}`));
+        personOk = false;
+      }
+      if (document === "" || document.length > MAX_DOCUMENT) {
+        errors.push(fieldError(row, `${prefix}_document`, "Documento obligatorio (máximo 40 caracteres)"));
+        personOk = false;
+      }
+      if (fullName === "" || fullName.length > MAX_PERSON_NAME) {
+        errors.push(fieldError(row, `${prefix}_name`, "Nombre obligatorio (máximo 200 caracteres)"));
+        personOk = false;
+      }
+      if (email !== "" && (email.length > MAX_EMAIL || !email.includes("@"))) {
+        errors.push(fieldError(row, `${prefix}_email`, "Correo no válido"));
+        personOk = false;
+      }
+      if (phone !== "" && phone.length > MAX_PHONE) {
+        errors.push(fieldError(row, `${prefix}_phone`, "Teléfono demasiado largo (máximo 40 caracteres)"));
+        personOk = false;
+      }
+      if (!personOk) {
+        rowOk = false;
+        return null;
+      }
+      return { documentType, documentNumber: document, fullName, email: email || null, phone: phone || null };
+    };
+    const owner = parsePerson("owner");
+    const resident = parsePerson("resident");
+
     if (rowOk) {
       seenCodes.set(unitCode, row);
-      rows.push({ row, unitCode, unitType, floor, areaM2 });
+      rows.push({ row, unitCode, unitType, floor, areaM2, owner, resident, coefficient });
     }
   });
 
-  if (errors.length > 0) return { ok: false, kind: "rows", errors };
-  return { ok: true, rows };
+  // A file either carries coefficients for every unit or for none: rows missing it are
+  // reported and excluded (#355); the remaining rows import in batches.
+  const withCoefficient = rows.filter((r) => r.coefficient !== null).length;
+  const keptRows = rows.filter((r) => {
+    if (withCoefficient > 0 && r.coefficient === null) {
+      errors.push(
+        fieldError(r.row, "coefficient", "Falta el coeficiente: si una fila lo trae, todas deben traerlo"),
+      );
+      return false;
+    }
+    return true;
+  });
+  // Nothing valid left: keep the rows error response. Otherwise valid rows import and the
+  // rejected lines ride along for the import summary.
+  if (errors.length > 0 && keptRows.length === 0) return { ok: false, kind: "rows", errors };
+  return { ok: true, rows: keptRows, errors };
 }

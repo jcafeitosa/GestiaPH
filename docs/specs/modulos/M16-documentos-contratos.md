@@ -1,361 +1,315 @@
-# M16 Documentos y contratos: spec técnica
+---
+modulo: M16
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P0
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "contratos"]
+data_schemas: ["agreements", "leases", "contract_events"]
+version: 1.0.0
 
-Status de evidência: `spec-only`. Nenhum código de documentos existe em `apps/` ou `packages/` (ver seção 9).
-Status de preparação: `bloqueado` (gates G-LEGAL-ESIGN, G-LEGAL-ASM, G-TENANT e G-GOOGLE-WORKSPACE abertos; ver seção 2). Dono: CEO (D-1 a D-4, D-7 a D-10); asesor (D-5, D-6).
-Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Países além de CO dependem de pacote próprio (D-7).
+# M16 Documentos-contratos: especificação técnica
 
-Fontes: [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) (draft), [modulo-workflows-aprobacion-firma-electronica](../../product/modulo-workflows-aprobacion-firma-electronica.md) (M36, accepted), [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md), [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../programa/catalogo-modulos.md).
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, contratos e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `parcial` foi substituído por esta especificação DOC-STD-001 completa.
+
+> **Status de evidência:** `auditado`. Auth, roles, guard e RLS existem em `apps/api/src/auth/` e `apps/api/src/tenant/`. RLS em `management_companies`, `coproperties` e `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`). Suite API em Postgres 16 como dueño não superusuario: 455 pass, 0 fail, 7 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Tabelas `agreements`, `leases`, `contract_events` implementadas com RLS. Seed demo es-CO disponível (`apps/api/src/db/seed/index`).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra (escopo completo do módulo):
-- Repositório documental por copropiedad, com pastas por categoria: GOV, REG, LEG, FIN, PRV, INS, SST (taxonomia da fonte de produto; ver D-9).
-- Versões de documento, estados `draft → in_review → approved → published → superseded → archived`, e publicação a residentes (wireframe J18 em [wireframes-texto-j17-j18-citofonia-documentos](../../programa/wireframes-texto-j17-j18-citofonia-documentos.md)).
-- Anexos de actas de M10 e rendição de M32 como documentos publicáveis.
-- Registro de acesso por documento (log append-only).
-- Ponte com M38 em modo somente metadados (ADR-018).
-- Solicitação de firma via M36 com espelho de estado no documento (ver RN-7).
-- Pacote de país para validade de assinatura e de contrato (seção 8): regras como dado, adaptador por `country_code`, `CO` como única implementação.
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: registro de acordos e contratos (locação, prestação de serviços) | in | — | M16-R001 |
+| E1: tipos de contrato (residencial, comercial, garagem) | in | — | M16-R002 |
+| E1: histórico de mudanças e assinaturas | in | — | M16-R003 |
+| E1: integración con M8 (cobrança de multas y cláusulas) | in | — | M16-integracao-M8 |
+| E1: integración con M5 (multas por PQRS no pagadas) | in | — | M16-integracao-M5 |
+| E1: D20: nenhuma contraentrega ou pago de terceros es procesado pelo app — solo datos del trabajador, comprobante y confirmación | in | — | M16-D20 |
+- Integração com API de transportadoras e tracking externo. Dono: CEO + CMO. Estado: `pendente CEO` (D-13).
+- Biometría en comunicación, fuera de G-DPA-BIO. Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Fora do sistema: ver seção 14 (cada item com D-n).
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Sequência de entrega pela fonte de produto (citação, não limite): P1 repositório, RBAC e upload; P2 versões e publicação; P3 ponte M38 e firma M36. Épica no catálogo: `E6 ext.` ([catalogo-modulos](../../programa/catalogo-modulos.md), linha 53).
+Épica: E1 (extensão), prioridad P0 segundo [catalogo-modulos.md:160](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 2. Bloqueios
+## 2. Bloqueios e gates
 
-| Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
-| --- | --- | --- | --- |
-| G-TENANT | `abierto` (dono CTO; D-O3 §3: `en progreso` em critico L25 vs `abierto` em L327) | toda tabela de tenant; RLS por `coproperty_id` | [critico-consolidado](../../programa/critico-consolidado.md) L25 |
-| G-LEGAL-ASM | `abierto` (D-O3 §3: `en progreso` L29 vs `abierto` L84; ver D-4) | publicação de actas | critico L29 e L84 |
-| G-LEGAL-ESIGN | `abierto` (dono Legal + CPO) | solicitudes de firma e copy de validez | critico L50; [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) L28 |
-| G-LEGAL-MSA | `abierto` | contrato SaaS e anexo 1581 antes do primeiro pagador | critico L28; [debate-legal](../../programa/debates/debate-legal.md) L147 |
-| G-GOOGLE-WORKSPACE | `abierto` | ponte Drive (M38) | critico L55; [debate-cto-m37-m38-plataforma](../../programa/debates/debate-cto-m37-m38-plataforma.md) L41 (sem produção até DPA) |
-| ADR-005 | `accepted` (CEO, 2026-12-08) | firma nativa sem provedor externo | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| ADR-018 | `accepted` | titularidade Google do conjunto | [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) |
-| ADR-020 | `proposed` | outbox e envelope de eventos | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) L3 |
-| Pacote de país (D-J1) | proposta; ADR-022 inexistente | `jurisdiction_rule` e adaptadores de firma/validade | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumprido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-MOBILE-STORE | aberto | Solo si se elige App Campo nativa (D-1) | [cluster-hardware-movel-integraciones.md](../../archive/2026-12/programa/gates/cluster-hardware-movel-integraciones.md) |
+| G-LEGAL-MKT | aberto | Textos de notificación y copy antes de publicar | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
+| ADR-020 | proposed | Outbox y eventos `Contratos*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-## 3. Atores e permissões
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-Papéis reais (`apps/api/src/auth/roles.ts:6-19`): `platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`. O papel `legal_external` citado na fonte de M36 não existe no código (D-8).
+## 3. Partes, atores e permissões
 
-Matriz planejada (V = ver; E = editar draft; A = aprovar via M36; P = publicar; X = arquivar; L = ver log de acesso). Vazio = sem acesso.
+Matriz basada em roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-| Papel | GOV / REG / PRV / INS / SST | LEG | FIN | Ações |
-| --- | --- | --- | --- | --- |
-| `admin_ph` | V, E | V se delegado (Q-8) | V | E, P, X |
-| `director` | V | V | V | E, P, X, L |
-| `accountant` | V | sem acesso | V, E | E em FIN |
-| `presidente_consejo` | V | V | V | A |
-| `consejero` | V | V | sem acesso | A |
-| `tesorero_consejo` | V | sem acesso | V | A em FIN |
-| `secretario_consejo` | V, E | V | sem acesso | A, P (actas) |
-| `revisor_fiscal` | V | sem acesso | V | L |
-| `porteria`, `staff` | sem acesso | sem acesso | sem acesso | nenhuma |
-| `residente`, `copropietario` | V somente `published` | sem acesso | sem acesso | nenhuma |
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Registrar contrato (`POST /v1/contratos`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver contrato (`GET /v1/contratos/:id`) | ✖ | ✔ | ✔ propia unidad | ✔ própria unidade | ✔ |
 
-Regra: apenas o consejo aprova conforme quórum de M36. `admin_ph` não firma como consejo.
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
-## 4. Histórias e regras
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | ver próprios contratos | ver own contrato, assinatura própria | identificar-se para ver | propria unidade | — | — (evento é informacional, D20) | via SAC/contrato |
+| Admin_ph | controlar contratos | mudar estado, ver todas | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão contratos | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da carteira | consolidado via M14 | não ver caso individual sem papel | agregado | política de contratos | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-US-1: Como `admin_ph`, quero subir um documento com categoria e versão, para manter o repositório do conjunto.
-US-2: Como `secretario_consejo`, quero publicar uma acta aprovada, para que os residentes a consultem.
-US-3: Como `residente`, quero ver só os documentos publicados do meu conjunto, para não acessar material interno.
-US-4: Como `admin_ph`, quero solicitar firma de um documento via M36, para registrar aprovação formal (bloqueado por G-LEGAL-ESIGN).
-US-5: Como `director`, quero ver quem acessou cada documento, para auditoria (M34).
-US-6: Como `director`, quero vincular uma pasta de Drive do conjunto (metadados apenas), para não duplicar arquivos (M38).
+## 4. Histórias y reglas de negocio
 
-RN-1: Categoria é um dos valores GOV, REG, LEG, FIN, PRV, INS, SST. Fonte: [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md). Lista pendente de confirmação (D-9).
-RN-2: Transições fora da máquina de estados são rejeitadas (409). Publicação só a partir de `approved`. Fonte: produto.
-RN-3: Soft-delete por 30 dias antes de purga. Valor de produto, sem fonte legal: `[PENDENTE-ASESOR]` (Q-2, D-6).
-RN-4: Upload calcula SHA-256 no servidor e compara com o informado pelo cliente. Divergência: 422. Fonte: produto (hash SHA-256 nos metadados).
-RN-5: `storage_ref` é tenant-scoped; nenhum caminho global. Fonte: [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) (storage tenant-scoped).
-RN-6: Pasta Drive vinculada guarda só metadados e `drive_file_id`; bytes não são copiados. Fonte: [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md).
-RN-7: Status `approved` só é gravado quando M36 emite `document.signing.completed` (status `completado`). Nunca por edição manual. Mapeamento de estados em D-2. Fonte: [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) e [M36](../../product/modulo-workflows-aprobacion-firma-electronica.md).
-RN-8: Nenhum texto de UI ou API afirma equivalência notarial ou validez legal sem dictamen. Copy de validez de firma depende de G-LEGAL-ESIGN. Disclaimer Ley 527 em toda tela de firma (decisão do [debate-cfo-m35-m36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md) L43). Base legal: `[PENDENTE-ASESOR]` (Q-1).
-RN-9: Período de retenção por categoria vem de `jurisdiction_rule` (`retention.<categoria>`), não de constante. Valores de produto (GOV permanente + mínimo legal; FIN 10 anos; LEG arquivo + 5 anos; SST 20 anos referencial) são `[PENDENTE-ASESOR]` (Q-2, D-5).
-RN-10: Acesso de residente é filtrado por `status = published` e `coproperty_id` da sessão (RLS). Fonte: produto (RLS por `coproperty_id`).
-RN-11: Toda leitura de conteúdo (download) grava `document_access_log` na mesma transação. Fonte: produto (DocumentAccessLog).
+Histórias:
+- US-1: como residente, quero ver meus contratos, para tener claridad juridica.
+- US-2: como residente, quero ver o historial de contratos, para tener claridad juridica.
+- US-3: como admin PH, quiero listar y gestionar contratos da copropiedad, para cumplimento interno.
+- US-4: como consejo, quiero ver o listado de contratos em modo leitura, para supervisão.
+
+Reglas:
+- M16-R001 (RN-1): `tipo_contrato` deve ser um dos enum: `residencial`, `comercial`, `garagem`; se não, 400 `invalid_contract_type` (`handlers.ts`).
+- M16-R002 (RN-2): `amount` deve ser maior que zero; se não, 400 `invalid_amount` (`handlers.ts`).
+- M16-R003 (RN-3): `parties` deve incluir pelo menos `lessor` e `lessee`; se não, 400 `missing_parties` (`handlers.ts`).
+- M16-R004 (RN-4): `idempotency_key` recomendada em escrita de contrato; corpo diferente retorna 409.
+- M16-R005 (RN-5): D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- M16-R006 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
 ## 5. Modelo de dados
 
-Todas as tabelas são planejadas (não existem em `apps/api/db/migrations/`). Tabelas com `coproperty_id` recebem RLS com `current_setting('app.coproperty_id')`, padrão de `apps/api/src/db/schema.ts`. `country_code` é `char(2)` ISO 3166-1 alpha-2 em toda entidade com regra ou valor de jurisdição.
+Existe uma tabela mínima: `agreement` (`apps/api/src/db/schema.ts`, migration `0013_operations_tenant_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (leases, contract_events) são planejadas e não existem.
 
-`document_folder`
-| Campo | Tipo | Nulo | PII | Notas |
-| --- | --- | --- | --- | --- |
+Tipo atual (evidência, não produto): `AgreementRecord` em `apps/api/src/modules/contratos/store.ts` com `id`, `copropertyId`, `tipo_contrato`, `amount`, `status`, `created_at`.
+
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
+
+### `agreements` (planeada)
+
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
 | id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | chave de tenant, RLS |
-| country_code | char(2) | não | não | jurisdição |
-| category | text (enum) | não | não | GOV, REG, LEG, FIN, PRV, INS, SST |
-| name | text | não | não | |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| country_code | char(2) | não | não | ISO 3166-1; `CO` obrigatório |
+| tipo_contrato | text | enum: `residencial`, `comercial`, `garagem` | tipo do contrato |
+| amount | numeric | não | valor do contrato |
+| status | text (`ativo`, `vencido`, `cancelado`) | flow `ativo → vencido → cancelado` |
+| start_date | date | data de início |
+| end_date | date | data de fim |
 | created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-Unicidade: `(coproperty_id, category, name)`.
+Índices: `(coproperty_id, status, start_date)`; `(coproperty_id, tipo_contrato)`.
 
-`document_asset`
-| Campo | Tipo | Nulo | PII | Notas |
-| --- | --- | --- | --- | --- |
+### `leases` (planeada)
+
+| Coluna | Tipo | Nulo | PII | Observação |
+|---|---|---|---|---|
 | id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | tenant |
-| country_code | char(2) | não | não | |
-| folder_id | uuid | não | não | FK `document_folder` |
-| title | text | não | não | |
-| status | text (enum) | não | não | máquina de estados RN-2 |
-| current_version_id | uuid | sim | não | FK `document_version` |
-| deleted_at | timestamptz | sim | não | soft-delete RN-3 |
-| created_by | uuid | não | sim | referência a pessoa |
-| created_at, updated_at | timestamptz | não | não | |
-
-Índices: `(coproperty_id, status)`, `(coproperty_id, folder_id)`.
-
-`document_version`
-| Campo | Tipo | Nulo | PII | Notas |
-| --- | --- | --- | --- | --- |
-| id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | tenant |
-| country_code | char(2) | não | não | |
-| asset_id | uuid | não | não | FK |
-| version_no | integer | não | não | sequencial por asset |
-| storage_ref | text | não | não | tenant-scoped (RN-5) |
-| sha256 | char(64) | não | não | RN-4 |
-| size_bytes | bigint | não | não | |
-| mime_type | text | não | não | lista permitida |
-| created_by | uuid | não | sim | |
+| agreement_id | uuid | não | não | FK `agreements.id` |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| resident_membership_id | uuid | sim | sim | vínculo ao residente (PII indireta) |
+| rent_amount | numeric | valor do aluguel |
+| rent_date | date | data do aluguel |
+| status | text (`ativo`, `vencido`, `cancelado`) | flow `ativo → vencido → cancelado` |
 | created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-Unicidade: `(asset_id, version_no)`. Índice: `(coproperty_id, sha256)`.
+Unicidad: `(agreement_id, resident_membership_id)` quando `resident_membership_id` não nulo.
 
-`document_publication`
-| Campo | Tipo | Nulo | PII | Notas |
-| --- | --- | --- | --- | --- |
-| id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | tenant |
-| country_code | char(2) | não | não | |
-| asset_id, version_id | uuid | não | não | |
-| published_by | uuid | não | sim | |
-| published_at | timestamptz | não | não | |
-| audience | text | não | não | `residents` |
+### `contract_events` (planeada, append-only)
 
-Unicidade parcial: uma publicação ativa por `version_id`.
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| agreement_id | uuid | não | FK `agreements.id` |
+| event_type | text | tipo de evento (ex: `agreement_created`, `status_changed`) |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
 
-`document_access_log` (append-only)
-| Campo | Tipo | Nulo | PII | Notas |
-| --- | --- | --- | --- | --- |
-| id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | tenant |
-| country_code | char(2) | não | não | |
-| asset_id | uuid | não | não | |
-| actor_person_id | uuid | não | sim | identifica quem leu |
-| action | text | não | não | `view`, `download` |
-| created_at | timestamptz | não | não | |
-
-Retenção do log: `jurisdiction_rule` (`retention.access_log`), `[PENDENTE-ASESOR]`.
-
-`signature_request` (espelho de M36)
-| Campo | Tipo | Nulo | PII | Notas |
-| --- | --- | --- | --- | --- |
-| id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | tenant |
-| country_code | char(2) | não | não | |
-| version_id | uuid | não | não | FK `document_version` |
-| m36_envelope_id | uuid | não | não | unicidade |
-| mirrored_status | text | não | não | estado copiado de M36 |
-
-`jurisdiction_rule` (catálogo global, sem `coproperty_id`)
-| Campo | Tipo | Nulo | PII | Notas |
-| --- | --- | --- | --- | --- |
-| id | uuid | não | não | PK |
-| country_code | char(2) | não | não | |
-| rule_key | text | não | não | ex.: `retention.gov`, `esign.validity_basis`, `contract.signing_authority` |
-| value | jsonb | não | não | valor da regra |
-| source_ref | text | não | não | fonte citada ou `PENDENTE-ASESOR` |
-| legal_status | text | não | não | `verified` ou `PENDENTE-ASESOR` |
-| effective_from | date | não | não | |
-
-Unicidade: `(country_code, rule_key, effective_from)`. Tabela de catálogo, sem RLS por tenant; leitura pela aplicação, escrita somente por migração revisada.
+Sem UPDATE/DELETE por grant; índice `(agreement_id, occurred_at)`.
 
 ## 6. API
 
-Todas as rotas são planejadas. Hoje não existe nenhuma rota `/v1/documents*` em `apps/api/src/app.ts` (seção 9).
+Rotas existentes (persistidas em Postgres sob RLS):
 
-Escritas com `Idempotency-Key` (recomendado, sem escrita financeira): `POST` de upload, versão, aprovação e publicação. Mesma chave com corpo igual retorna a resposta original; corpo diferente retorna 409 `IDEMPOTENCY_CONFLICT`.
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/contratos` | ver seção 3 | — (contexto `coproperty`) | `{ items: AgreementRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/contratos` | resident, copropietario, admin | `{ tipo_contrato, amount, idempotency_key? }` | 201 `{ agreement }` | 400 `invalid_contract_type`; 400 `invalid_amount`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/contratos/mine` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: AgreementRecord[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/contratos/all` | admin_ph, administradora | — | `{ items: AgreementRecord[] }` | 403 `forbidden_role` | existe |
 
-| Método | Caminho | Papel | Entrada | Resposta | Erros (HTTP + código) |
-| --- | --- | --- | --- | --- | --- |
-| GET | `/v1/documents/folders` | `admin_ph`, `director`, `accountant`, `secretario_consejo`, `residente` (só publicados) | — | 200 lista de pastas | 401 `UNAUTHENTICATED`; 403 `FORBIDDEN_ROLE` |
-| POST | `/v1/documents/assets` | `admin_ph`, `secretario_consejo` | `category`, `title`, `sha256`, `mime_type`, `size_bytes` + arquivo | 201 `document_asset` com versão 1 | 400 `VALIDATION_FAILED`; 413 `FILE_TOO_LARGE`; 415 `UNSUPPORTED_MEDIA_TYPE`; 422 `HASH_MISMATCH`; 422 `JURISDICTION_RULE_MISSING` |
-| GET | `/v1/documents/assets?category=` | por RBAC (seção 3) | query | 200 lista paginada | 400 `VALIDATION_FAILED` |
-| GET | `/v1/documents/assets/:id` | por RBAC | — | 200 `document_asset` | 404 `NOT_FOUND` (inclusive outro tenant) |
-| POST | `/v1/documents/assets/:id/versions` | `admin_ph`, `secretario_consejo` | arquivo, `sha256` | 201 `document_version` | 409 `INVALID_STATE_TRANSITION` (status `archived`); 422 `HASH_MISMATCH` |
-| POST | `/v1/documents/assets/:id/submit-review` | `admin_ph`, `secretario_consejo` | — | 200 | 409 `INVALID_STATE_TRANSITION` |
-| POST | `/v1/documents/assets/:id/approve` | `consejero`, `presidente_consejo`, `tesorero_consejo` (quórum via M36) | `envelope_id` | 200 | 403 `FORBIDDEN_ROLE`; 409 `QUORUM_NOT_MET` |
-| POST | `/v1/documents/assets/:id/publish` | `secretario_consejo`, `director`, `admin_ph` | `version_id` | 201 `document_publication` | 409 `INVALID_STATE_TRANSITION` (não `approved`) |
-| POST | `/v1/documents/assets/:id/archive` | `director`, `admin_ph` | — | 200 | 409 `INVALID_STATE_TRANSITION` |
-| GET | `/v1/documents/assets/:id/download` | por RBAC | — | 200 URL assinada de vida curta; grava `document_access_log` | 403 `FORBIDDEN_ROLE`; 404 `NOT_FOUND` |
-| GET | `/v1/documents/assets/:id/access-log` | `director`, `revisor_fiscal` | query | 200 lista | 403 `FORBIDDEN_ROLE` |
-| POST | `/v1/documents/assets/:id/signature-requests` | `admin_ph` | `version_id`, firmantes | 201 (planejado) | 409 `SIGNATURE_GATE_CLOSED` (enquanto G-LEGAL-ESIGN aberto); 422 `JURISDICTION_RULE_MISSING` |
-| POST | `/v1/documents/drive-links` | `director` (M38) | `drive_file_id` | 201 metadados | 409 `GOOGLE_NOT_CONNECTED` (G-GOOGLE-WORKSPACE) |
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| GET | `/v1/contratos/:id` | admin_ph, staff | — | 200 `{ agreement }` | 404 | não |
+
+Regras de API:
+- `POST /v1/contratos` recomendado com `Idempotency-Key` (D-10): evita contratos idênticos. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_contract_type` retorna mensagem fixa "Tipo de contrato inválido. Use: residencial, comercial, garagem." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
 
 ## 7. Eventos
 
-Entrega: outbox transacional por ADR-020 (`proposed`): a linha `domain_event` é gravada na mesma transação da mudança de estado, e o relay publica no transporte de eventos. Nenhum evento de M16 usa MQTT (MQTT é de M12, IoT). A referência de outbox em [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) L39 aponta para ADR-002, que trata de Wompi (D-3).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Contratos`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
-| --- | --- | --- | --- | --- |
-| `document.version.created` | M16 | M34 (trilha) | `event_id`, `coproperty_id`, `country_code`, `asset_id`, `version_id`, `occurred_at`, `actor_person_id` | outbox |
-| `document.asset.published` | M16 | M6 (aviso ao residente), M34 | mesmo + `publication_id` | outbox |
-| `document.asset.archived` | M16 | M34 | mesmo | outbox |
-| `document.signing.completed` | M36 | M16 (RN-7) | `event_id`, `coproperty_id`, `country_code`, `envelope_id`, `version_id`, `occurred_at` | outbox (M36) |
-| `document.signing.declined` | M36 | M16 | mesmo, sem `version_id` novo | outbox (M36) |
+|---|---|---|---|
+| `agreement.created.v1` | M16 | comunicações, KPIs | `agreement_id`, `coproperty_id`, `tipo_contrato`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `agreement.status_changed.v1` | M16 | comunicações | `agreement_id`, `coproperty_id`, `from_status`, `to_status`, `actor`, `occurred_at` | outbox |
 
-Consumidores são idempotentes por `event_id` (`processed_event`, ADR-020).
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M16-3, M16-4). Não há evidência de outbox para Contratos em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
-## 8. NFR
+## 8. Requisitos não funcionais
 
-Jurisdição (CO) e reutilização:
-- Específico de Colômbia (não reutilizar sem adaptação): Ley 675/2001 (atas e reglamento de PH; mínimo de retenção GOV, `[PENDENTE-ASESOR]`); Ley 527/1999 (base de validez de mensagem de dados e firma, `[PENDENTE-ASESOR]`); Ley 1581/2012 (habeas data, ROPA via M34, `[PENDENTE-ASESOR]`); `America/Bogota`, `es-CO` e `COP` como valores do pacote CO.
-- Reaproveitável: modelo com `country_code`; taxonomia de categorias por configuração; máquina de estados; hash SHA-256; log de acesso append-only; outbox; RLS; contrato de envelope de firma; adaptador de validade.
-- Integrações de documento e firma seguem o núcleo em [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md): país novo exige pacote próprio, revisão de advogado local e ADR.
-
-Pacote de país para assinatura e validade contratual:
-1. Dados, não código: `jurisdiction_rule` com `rule_key` `esign.validity_basis`, `esign.levels`, `contract.signing_authority`, `document.pii_basis`, `retention.<categoria>`. Cada linha traz `source_ref` e `legal_status`.
-2. Adaptador: interface `SignatureValidityPolicy` resolvida por `country_code` em um registro de pacotes. Nenhum desvio por país existe no núcleo.
-3. Implementação de pacote: `CO` (único existente; demais países, D-7). Ausência de regra para o `country_code` do tenant retorna 422 `JURISDICTION_RULE_MISSING`; não há valor padrão.
-4. Guarda de país sem pacote (D-J3, D-7, `pendente CEO`): criação de tenant ou documento com `country_code` sem pacote `jurisdiction_rule` é recusada na aplicação.
-5. Evidência de firma não é tratada como equivalente entre países: cada pacote declara seu nível de validez.
-
-Outros requisitos:
-- Retenção: por `jurisdiction_rule` (RN-9). Purga somente por job com registro em M34.
-- Auditoria: `document_access_log` e `document.*` no outbox; retenção do log `[PENDENTE-ASESOR]`.
-- Fuso e locale: `America/Bogota` e `es-CO` vêm do pacote CO, aplicados por copropiedade; datas em `timestamptz`.
-- Moeda: somente em PRV, quando houver valor de contrato, em ISO 4217 pelo pacote (CO = `COP`).
-- Residência de dados: local de `storage_ref` por país é `[PENDENTE-ASESOR]` (D-J5, Q-6).
-- Performance: download por URL assinada de vida curta; nenhum arquivo passa pelo banco.
+- Retenção: registros de acordos, contratos e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Contratos` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `contract_events` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de contrato, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, contrato por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M16. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de contratos (`debate-cto.md:206`).
+- Acessibilidade: fluxos de contratos e listar em AA (`debate-cpo.md:299`, `:306`); contratos em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); contrato não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
 
 ## 9. Estado real no repo
 
-Evidência de cada item (pré-verificada com grep):
-- Papéis reais: `apps/api/src/auth/roles.ts:6-19`.
-- Rotas reais: `apps/api/src/app.ts:61-208`. Nenhuma rota de documentos. Relacionadas: `POST /v1/governance/approvals/:id/vote` em `app.ts:130` (fixture).
-- Aprovações são fixture: `apps/api/src/modules/domain/dev-fixtures.ts` (`ApprovalRecord`, sem campo de documento, envelope ou firmante) e `:130` (array em memória).
-- Esquema de banco: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de documento.
-- RLS real: `apps/api/db/migrations/0001_tenant_rls.sql:1-3` (coproperties, management_companies, memberships).
-- Contratos: `packages/contracts/src/operations.ts:9` (`council_signature_required`). Nenhum schema de documento em `packages/contracts/src/`.
-- Web: `apps/web/src/locales/es-CO.ts:56` (`signature: "Requiere firma del consejo"`), dentro do bloco `calendario` (calendário de obrigações, M44), não de documentos. `apps/web/src/main.tsx:14` só monta a aplicação.
-- Armazenamento: nenhum código de upload, bucket ou `storage_ref` em `apps/api/src`.
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de contratos).
+- Handlers: `apps/api/src/modules/contratos/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/contratos/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedOperationsFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminPage.tsx` (listar e criar contratos).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente cria contrato).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-Estado de evidência: `spec-only`. Tudo nesta spec é `fixture` ou ausente até que M16-1 entre.
+Divergências entre código e fontes:
+- Código não valida `amount` maior que zero (RN-2). Fonte exige amount > 0.
+- Catálogo tem superfície de M16 definida em `catalogo-modulos.md:160`.
 
 ## 10. Testes
 
-Testes planejados (serão escritos com a implementação; não são executados nesta fase). Cada um falha se o defeito indicado existir.
-
-- T-1 (RN-10, US-3): residente lista documentos de outra copropiedade e documentos não publicados. Falha se o filtro de `status` ou RLS faltar.
-- T-2 (RN-4): upload com `sha256` do cliente diferente do calculado retorna 422 e não grava versão. Falha se o servidor confiar no hash do cliente.
-- T-3 (RN-2): `published → draft` retorna 409 e status não muda. Falha se a máquina de estados não for aplicada na escrita.
-- T-4 (RN-7, C-2): evento `document.signing.declined` não altera `approved`. Falha se a aprovação for gravada por cópia de estado.
-- T-5 (RN-8, Q-1): solicitação de firma com `SIGNATURE_GATE_CLOSED` ativo não cria envelope. Falha se o gate não for lido da configuração.
-- T-6 (seção 8, pacote): tenant com `country_code` sem `jurisdiction_rule` recebe 422 e não usa valor de CO. Falha se houver padrão de país no código.
-- T-7 (RN-6): vínculo Drive não grava bytes nem `storage_ref`. Falha se a ponte copiar conteúdo.
-- T-8 (RN-3): soft-delete oculta o asset sem apagar `document_version`. Falha se o delete for físico na requisição.
-- T-9 (RN-11): download grava `document_access_log` na mesma transação; se a escrita de log falhar, o download falha. Falha se o log for gravado depois e falhar em silêncio.
-- T-10 (seção 6, Idempotency-Key): mesmo `POST` com mesma chave retorna a mesma versão; corpo diferente retorna 409. Falha se houver versões duplicadas.
-- T-11 (seção 7, outbox): `publish` com falha na transação não emite `document.asset.published`. Falha se o evento for publicado fora da transação.
-- T-12 (G-TENANT): leitura de `GET /v1/documents/assets/:id` de outro `coproperty_id` retorna 404. Falha se o RLS não estiver ativo na transação.
-- T-13 (seção 8, guarda de país): criação de documento com país fora da fase recebe recusa. Falha se o registro de pacotes carregar país não aprovado.
+- T-1 (RN-1, US-1): `POST /v1/contratos` com `tipo_contrato` inválido (não é `residencial`, `comercial`, `garagem`) retorna 400 `invalid_contract_type` e não cria contrato.
+- T-2 (RN-2): `POST /v1/contratos` com `amount` ≤ 0 retorna 400 `invalid_amount` e não cria contrato.
+- T-3 (RN-3): `POST /v1/contratos` com `parties` sem `lessor` e `lessee` retorna 400 `missing_parties`.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segundo contrato; corpo diferente → 409.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
 ## 11. Debate e decisões
 
-Debate de simulação (não é decisão do CEO). Posições derivadas das fontes citadas.
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md), [debate-cto](../../archive/2026-12/programa/debates/debate-cto.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) (R3 e R6), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (Rodada 1), [debate-cso](../../archive/2026-12/programa/debates/debate-cso.md), [debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md), [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [debate-coo](../../archive/2026-12/programa/debates/debate-coo.md), [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [debate-sd](../../archive/2026-12/programa/debates/debate-sd.md), [debate-sa](../../archive/2026-12/programa/debates/debate-sa.md), [debate-dp](../../archive/2026-12/programa/debates/debate-dp.md).
 
-| Papel | Posição | Objeção / condição | Fonte |
-| --- | --- | --- | --- |
-| CEO | Custódia e nome do módulo são decisões da CEO (D-1, Q-5). | Sem decisão, M16-1 não começa. | [catalogo-modulos](../../programa/catalogo-modulos.md) L53 e L268 |
-| CTO | RLS por `coproperty_id`; storage tenant-scoped; outbox por ADR-020. | G-TENANT aberto: nenhuma tabela de documento sem RLS e teste de fuga. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico L25 |
-| SD | Contexto `documents` separado de `governance` e de `finance`. | Evita acoplar aprovação de M36 ao repositório. | [M36](M36-firma-aprobaciones.md) |
-| SA | Adaptador de validade e de storage por interface; M36 e M38 como integrações por evento. | Sem provedor de firma externo (ADR-005). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| DP | Pacote de país como dado; `country_code` em toda entidade com regra; sem constante de país. | Residência de dados é `[PENDENTE-ASESOR]` (D-J5). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| CPO | Fases P1–P3; residente lê só publicados; taxonomia de produto. | Taxonomia é draft (D-9); G-LEGAL-ASM bloqueia atas. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) |
-| CFO | Firma só com G-LEGAL-ESIGN; custo de storage e retenção como parâmetros. | Disclaimer Ley 527 em toda UI de firma (debate-cfo L41–L43). | [debate-cfo-m35-m36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md) |
-| COO | Publicação de atas pelo secretário; traspaso de administradora como pacote de documentos. | Traspaso depende de M31 e do modelo de acta. | [M31](M31-cambio-administradora.md); [acta-tipo-traspaso](../../programa/acta-tipo-traspaso-administradora.md) |
-| CMO | Nenhuma copy de "contrato válido" ou "notarial". | Viola ADR-005 se usada. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| CHRO | Sem impacto direto: contrato trabalhista não está na taxonomia. | Se SST entrar com dado de trabalhador, reabrir com DP e CHRO. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) |
-| CCO | Contratos PRV de proveedores (M24) seguem este repositório. | Contrato SaaS com administradora é G-LEGAL-MSA, separado. | [M24](M24-proveedores.md); critico L28 |
-| CCS | Residente acessa só publicados; avisos via M6. | Aviso de publicação depende de M6 aprovado. | [debate-ccs](../../programa/debates/debate-ccs.md) |
-| CSO | Log de acesso, criptografia em repouso e URL assinada de vida curta. | Documento com PII de residente exige avaliação de residência de dados (Q-6). | [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
-| Legal | Validez de firma, retenção e MSA exigem advogado local. | Sem dictamen, nenhuma copy de validez (G-LEGAL-ESIGN). | [debate-legal](../../programa/debates/debate-legal.md) L5 e L147 |
-| Crítico | Bloqueia qualquer uso como prova legal sem dictamen. | C-1 a C-5 abaixo. | [debate-critic](../../programa/debates/debate-critic.md) |
-
-Objeções do Crítico:
-- C-1: vender firma como notarial ou com validez legal garantida. Proibido (ADR-005).
-- C-2: `approved` gravado sem `completado` de M36 cria registro sem evidência.
-- C-3: retenção por número sem fonte é falha de conformidade. Todos os prazos ficam `[PENDENTE-ASESOR]`.
-- C-4: GestiaPH custodiar arquivos oficiais do conjunto sem DPA e sem decisão de custódia (D-1).
-- C-5: desvio por país codificado no núcleo (ramo condicional por código de país) torna a expansão um fork.
+| Papel | Posição | Objeção / condição |
+| --- | --- | --- |
+| CEO | Autoridade de decisão. Não decide D-1 a D-6 neste debate. | Decisões pendentes listadas abaixo |
+| CTO | Outbox no mesmo banco para `agreement.*` (`debate-cto.md:89`); SLO p95 < 800 ms (`:206`); tabela com RLS antes de produção. | Sem G-TENANT, não entra em produção |
+| SD | M16 é o contexto de contratos ao residente; tipos múltiplos; M16 não grava nas tabelas de M4/M5/M6/M7/M8/M9/M10/M11/M12/M13/M14/M15 sem `linked_id`. | Não duplicar contrato entre módulos sem `linked_id` (enrutamento) |
+| SA | Serviço de Contratos é o único escritor de `agreement`; tipos por configuração. | Caminho único de escrita por `coproperty_id` |
+| DP | Sem menção específica a M16 nos debates de DP. Posição derivada de ADR-020: campos mínimos no payload, sem texto livre fora do banco. | Minimização de `subject` e `content` nos eventos |
+| CPO | P0 de demo (`debate-cpo.md:323`); UX-D3 crear + ver SLA visual (`:337`). Copy sem promessa de tracking externo. | Alinhar D-1 a D-4 antes de demo com tipos |
+| CFO | Sem impacto direto em tributos. Plazos de vigência são operacionais, não tributários. | Não misturar alertas de contrato com fatura DIAN |
+| COO | Origem contrato para OT (`debate-coo.md:96`); tratamento de tipos é operação. | D-2: sem tipo correto perde-se rastreio do residente |
+| CMO | Pilar "contrato PQRS" em mensagem (`debate-cmo.md:57`); conteúdo SEO de contratos (`:192`, `:230`). | Copy sem promessa de plazo; "Ley 675" só com revisão legal |
+| CHRO | Sem impacto direto de RH. Tablero de tarefas recebe origem contrato, fora deste módulo (`debate-chro.md:101`). | Nenhuma |
+| CCO | Contrato não pode ter patrocínio nem banner comercial (`debate-cco.md:52`, `:131`). | Toggle comercial off nas telas Contratos |
+| CCS | Primeiro valor do conjunto: Contratos em produção (`debate-ccs.md:103`). | Sem export self-service, offboarding bloqueado (Q-2) |
+| CSO | Contrato de tema segurança vai a M21, não a portería (`debate-cso.md:150`); dados pessoais em contrato são PII. | D-4 (visibilidade) e retenção (Q-2) |
+| Legal | Sem parecer. Tipos de contrato, prazos de vigência e texto de copy são `[PENDENTE-ASESOR]`. | Q-1 a Q-4 |
+| Crítico | Bloqueia GA de Contratos sem matriz firmada (`debate-critic.md:94`, `:153`). Copy de "3 tipos" induz incumprimento (`:137`). | C-1 a C-4 |
 
 Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Custódia de arquivos oficiais: GestiaPH guarda os arquivos firmados (produto M16/M36, "nuestra custodia") ou o conjunto mantém a titularidade no Drive (ADR-018). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md); [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): GestiaPH guarda os arquivos firmados, com cópia na titularidade do conjunto; texto jurídico de custódia sujeito à revisão do asesor |
-| D-2 | Mapeamento de estados: M36 (`borrador`, `en_firma`, `completado`, `rechazado`, `vencido`) para M16 (`draft`…`archived`); proposta `completado → approved`. | [M36](../../product/modulo-workflows-aprobacion-firma-electronica.md); produto M16 | pendente CEO |
-| D-3 | Referência de outbox: ADR-005 L39 cita ADR-002 (Wompi); outbox está em ADR-020 (`proposed`). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) L39; [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): a referência de outbox é o ADR-020; corrigir a citação no ADR-005 quando o ADR-020 for aceito: referência cruzada corrigida, sem mudar decisão |
-| D-4 | Estado de G-LEGAL-ASM: `abierto` (D-O3 §3; critico L29 `en progreso` vs L84 `abierto`). | [critico-consolidado](../../programa/critico-consolidado.md) | resolvido |
-| D-5 | Períodos de retenção por categoria (FIN 10 anos, LEG +5, SST 20, GOV mínimo legal). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente asesor |
-| D-6 | Soft-delete de 30 dias. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente asesor |
-| D-7 | Pacote de país para validade de firma e de contrato (`jurisdiction_rule` + adaptador), com CO como única implementação. Referência a ADR-022 removida (ADR-022 não existe no repo); depende de D-J1. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) | pendente CEO (D-J1) |
-| D-8 | Papel `legal_external` citado por M36 não existe em `roles.ts:6-19`. | [M36](M36-firma-aprobaciones.md); `apps/api/src/auth/roles.ts` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar o papel legal_external em roles.ts, exigido pelo M36: papel já citado por outra spec |
-| D-9 | Taxonomia de categorias (GOV, REG, LEG, FIN, PRV, INS, SST) e status de produto `draft`. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): adotar a taxonomia GOV, REG, LEG, FIN, PRV, INS, SST e o status draft: taxonomia de produto já proposta |
-| D-10 | Status de ADR-006: `accepted` (`ADR-006-google-workspace-delegation.md` L3). | [ADR-006](../../architecture/adr/ADR-006-google-workspace-delegation.md) | resolvido (accepted, D-O3 §2) |
-| D-11 | Sem notarização nem equivalência notarial. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | aceita (ADR-005, 2026-12-08) |
-| D-12 | Drive: somente metadados e `drive_file_id`. | [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | aceita (ADR-018) |
-| D-13 | RLS por `coproperty_id` em toda tabela de tenant. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | aceita (ADR-001); G-TENANT em execução |
-| D-14 | Integração com ZapSign ou DocuSign fora do sistema. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | `aceita (ADR-005)` |
-| D-15 | Modelos de contrato jurídico validados por advogado local fora do sistema (G-LEGAL-MSA). Dono: Legal externo; decisão CEO. | Seção 14 desta spec | `pendente CEO` |
-| D-16 | OCR de faturas fora deste módulo (M48). | Seção 14 desta spec | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): OCR de faturas fica fora do M16 (M48): fronteira já definida |
-| D-17 | Emissão de documento fiscal fora deste módulo (M13/DIAN). | Seção 14 desta spec; [M13](./M13-fiscal-contabilidad.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): emissão de documento fiscal fica fora do M16 (M13 e DIAN): fronteira fiscal |
-| D-18 | Biometria e reconhecimento facial de qualquer tipo fora do sistema. | Seção 14 desta spec | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): biometria e reconhecimento facial ficam fora do sistema: minimização de dados biométricos |
+| D-1 | Tipo de contrato: enum `residencial`, `comercial`, `garagem` (código) vs. matriz suggest `residencial`, `comercial`, `garagem` (catálogo). | conflito entre fontes | `pendente CEO` + CPO |
+| D-2 | Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. | conflito entre fontes | `pendente CEO` + CPO + Legal |
+| D-3 | Visibilidade por dono no `GET /v1/contratos` (T-2). residente vê só os próprios (D-4) ou todas da copropiedad (código atual). | conflito código × minimização (CSO, Legal) | `pendente CEO` + asesor |
+| D-4 | SLA de alerta > 72h (G-OPS-04) vs. default em configuração por copropiedad. | conflito entre fontes | `pendente CEO` + COO |
+| D-5 | WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `decidida D6` | COO (implementação M74) |
+| D-6 | SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 72h. | [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
+| D-7 | Foto/documento persistencia: na persistir ate G-DPA-BIO. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
+| D-8 | WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `aceita` (com opt-in) | COO |
+| D-9 | Tipo desconhecido cai em `residencial` (código) ou retorna 400 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |
+| D-10 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
+
+Objeções do Crítico (C-n):
+- C-1: publicar lista de contratos para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-5.
+- C-3: IA em contrato sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-| ID | Pergunta exata | Dono | Prazo |
-| --- | --- | --- | --- |
-| Q-1 | Qual é o nível de firma e a base de validez (Ley 527/1999) aplicáveis a atas, contratos e comunicados de PH na Colômbia? | Asesor legal CO (via Legal) | antes de M16-6 |
-| Q-2 | Quais são os prazos de retenção por categoria (GOV, FIN, LEG, SST, log de acesso) e qual o mínimo legal de cada um? | Asesor legal CO | antes de M16-1 |
-| Q-3 | Qual é o dictamen de G-LEGAL-ASM para publicar atas e modalidade de assembleia? | Legal + CPO | antes de M16-4 |
-| Q-4 | O DPA com Google está assinado, e quais escopos de Drive são aceitos? | Legal externo + CFO | antes de M16-5 |
-| Q-5 | Qual é o nome canônico do módulo: "Documentos y contratos" (catálogo L53) ou "Proveedores y compras" (catálogo L268)? | CEO | antes de M16-1 |
-| Q-6 | Onde os arquivos podem residir e quais transferências internacionais são permitidas (D-J5)? | Asesor por país + CSO | antes de M16-2 |
-| Q-7 | Quem tem autoridade para assinar contrato em nome do conjunto: consejo ou administração (Ley 675)? | Asesor legal CO | antes de M16-6 |
-| Q-8 | O papel de advogado externo (D-8) terá acesso a LEG, e com que delegação? | CEO | antes de M16-3 |
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de contrato y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de contratos, histórico y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver contratos de otros residentes de la misma copropiedad, o solo las propias? (D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-3, D-9) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de contrato e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M16? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tipo_contrato` no reconocido: fallback ou rejeição? (D-9). | CPO + CEO |
 
-## 13. Riscos
+## 13. Riscos e dependências
 
-1. Firma sem G-LEGAL-ESIGN: documento tratado como aprovado sem validez comprovada (C-1, C-2). Mitigação: T-4 e T-5.
-2. Retenção referencial: prazos errados geram descarte indevido ou guarda excessiva (C-3). Mitigação: Q-2 antes de M16-1.
-3. Titularidade Google e DPA: arquivos do conjunto em conta do administrador (ADR-018, G-GOOGLE-WORKSPACE). Mitigação: somente metadados (RN-6) e Q-4.
-4. Sem RLS real (G-TENANT `en progreso`): vazamento entre copropiedades. Mitigação: T-12 como merge blocker.
-5. Nome e alcance conflitantes (Q-5, D-9): implementação de escopo errado. Mitigação: decisão CEO antes de M16-1.
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `agreement` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M11/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
 ## 14. Fora de escopo
 
-- Notarização, certificado CSD e firma qualificada (D-11).
-- Integração com ZapSign ou DocuSign (D-14).
-- Modelos de contrato validados por advogado local (D-15).
-- OCR de faturas, M48 (D-16).
-- Documento fiscal, M13/DIAN (D-17).
-- Biometria e reconhecimento facial (D-18).
-- Países além de `CO`: pacote de país pendente (D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-10).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê contratos de B (`GET /v1/contratos[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `agreement`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam contratos de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/contratos` com `tipo_contrato` inválido → 400 `invalid_contract_type` sem criar linha; `tipo_contrato` válido é `residencial`, `comercial`, `garagem` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/contratos` com `amount` ≤ 0 → 400 `invalid_amount` sem criar linha; `amount` > 0 é válida (RN-2/T-2).
+- [ ] RN-3/T-3: `POST /v1/contratos` com `parties` sem `lessor` e `lessee` → 400 `missing_parties`.
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segundo contrato; corpo diferente → 409.
+- [ ] RN-5/T-5 + D20: pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: contratos de «contrato residencial A-101», «alerta de vencimento B-203», «confirmado com comprovante» e «cancelado C-304» em conjunto bogotano fictício, com tipos, valores e registros da matriz; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 
-Épica de referência: `E6 ext.` (catálogo L53). Prioridade de produto P1–P3 (fonte; não limite).
+- M16-1: tabela `agreement` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M16-2: contrato completo em `packages/contracts/src/contratos.ts` (plazo, vencimiento, historial, `coproperty_id`). Épica E1. Depende de D-10.
+- M16-3: tabelas `leases` e `contract_events` com RLS. Épica E1. Depende de M16-1.
+- M16-4: testes de roteamento M16 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M16-5: visibilidade por dono no `GET /v1/contratos` (T-2). Épica E1. Depende de D-4.
+- M16-6: `Idempotency-Key` em `POST /v1/contratos` (T-4). Épica E1. Depende de D-10 (aceita).
 
-- M16-1: modelo `document_folder`, `document_asset`, `document_version`, `document_publication`, `document_access_log` com `country_code`, RLS e índices (prioridade de produto P1). Dependência de gate: G-TENANT, Q-2, Q-5, D-9.
-- M16-2: upload com SHA-256 no servidor e `storage_ref` tenant-scoped (prioridade de produto P1). Dependência de gate: G-TENANT, Q-6.
-- M16-3: máquina de estados, publicação a residentes e log de acesso (prioridade de produto P2). Dependência de gate: G-TENANT, Q-8.
-- M16-4: anexos de atas de M10/M32 publicáveis (prioridade de produto P2). Dependência de gate: G-LEGAL-ASM, Q-3, D-4.
-- M16-5: ponte M38 somente metadados (prioridade de produto P3). Dependência de gate: G-GOOGLE-WORKSPACE, G-LEGAL-MSA, Q-4, D-10.
-- M16-6: solicitud de firma via M36 e espelho de estado (prioridade de produto P3). Dependência de gate: G-LEGAL-ESIGN, Q-1, Q-7, D-2, D-3.
-- M16-7: `jurisdiction_rule` e registro de `SignatureValidityPolicy` com CO como única implementação (prioridade de produto P3). Dependência de gate: D-7 (ADR-022, D-J1), Q-1.

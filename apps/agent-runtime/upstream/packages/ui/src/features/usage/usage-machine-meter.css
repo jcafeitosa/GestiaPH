@@ -1,0 +1,128 @@
+.usage-machine-icon {
+  width: var(--gestiaph-icon-sm);
+  height: var(--gestiaph-icon-sm);
+  flex-shrink: 0;
+}
+
+.usage-machine-trigger {
+  flex-shrink: 0;
+  gap: var(--gestiaph-space-3);
+  color: var(--gestiaph-text-muted);
+}
+
+.usage-machine-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gestiaph-space-1-5);
+}
+
+.usage-machine-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-machine-ring {
+  width: var(--gestiaph-icon-md);
+  --ui-radial-progress-color: var(--gestiaph-text-secondary);
+}
+
+.usage-machine-ring .ui-radial-progress-track,
+.usage-machine-ring .ui-radial-progress-indicator {
+  stroke-width: 6;
+}
+
+.usage-machine-ring .ui-radial-progress-track {
+  stroke: var(--gestiaph-text-dim);
+  stroke-opacity: 0.35;
+}
+
+.usage-machine-item[data-tone="warning"] {
+  color: var(--gestiaph-warning-text);
+}
+
+.usage-machine-item[data-tone="danger"] {
+  color: var(--gestiaph-danger-text);
+}
+
+.ui-popover-menu-surface.usage-machine-popover {
+  animation: ui-select-content-in var(--gestiaph-duration-dialog) var(--gestiaph-ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-popover-menu-surface.usage-machine-popover {
+    animation-name: ui-select-content-fade-in;
+  }
+}
+
+.usage-machine-popover .usage-machine-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gestiaph-space-1-5);
+}
+
+.usage-machine-popover .usage-machine-detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gestiaph-space-2);
+}
+
+.usage-machine-popover .usage-machine-detail-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gestiaph-space-2);
+}
+
+.usage-machine-popover .usage-machine-icon {
+  color: var(--gestiaph-text-secondary);
+}
+
+.usage-machine-popover .usage-machine-detail-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gestiaph-space-1);
+  color: var(--gestiaph-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-machine-popover [data-tone="warning"] .usage-machine-detail-value {
+  color: var(--gestiaph-warning-text);
+}
+
+.usage-machine-popover [data-tone="danger"] .usage-machine-detail-value {
+  color: var(--gestiaph-danger-text);
+}
+
+.usage-machine-popover .usage-machine-bar .ui-progress-track {
+  height: 6px;
+}
+
+.usage-machine-popover [data-tone="warning"] .ui-progress-fill {
+  background: var(--gestiaph-warning);
+}
+
+.usage-machine-popover [data-tone="danger"] .ui-progress-fill {
+  background: var(--gestiaph-danger);
+}
+
+.usage-machine-popover .context-meter-action.usage-machine-storage {
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gestiaph-space-1-5);
+  padding-block: var(--gestiaph-space-2);
+  color: var(--gestiaph-text-primary);
+  font-weight: inherit;
+  text-align: start;
+}
+
+.usage-machine-popover .usage-machine-storage .usage-machine-chevron {
+  width: var(--gestiaph-icon-sm);
+  height: var(--gestiaph-icon-sm);
+  color: var(--gestiaph-text-muted);
+}
+
+.usage-machine-popover .usage-machine-detail-size {
+  color: var(--gestiaph-text-muted);
+  font-size: var(--gestiaph-text-sm);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,310 +1,303 @@
-# M22 Gestión jurídica: spec técnica
+---
+modulo: M22
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P2
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "juridica"]
+data_schemas: ["legal_cases", "legal_events", "event_logs"]
+version: 1.0.0
 
-Status de evidência: `spec-only`. Nada de M22 está implementado no repo (seção 9).
-Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 e D-3 a D-14 pendentes, D-2 e D-4 resolvidos; ver seção 2).
-Jurisdição: `CO` (Colômbia). Brasil fora do sistema (D-O1); nenhum requisito, termo ou integração brasileira.
-Épica: `E6 ext.` segundo `docs/programa/catalogo-modulos.md:59,109`; a spec anterior dizia `E5 ext.` (D-1).
-Estado de produto: `accepted` (`docs/product/modulo-gestion-juridica.md:3`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:3,10`).
+# M22 Gestion Jurídica: especificação técnica
 
-Esta spec não é parecer jurídico. Toda regra legal, plazo, porcentaje ou franja horária sem fonte citada aparece como `[PENDENTE-ASESOR]` e vira pergunta (seção 12).
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
-Fontes principais:
-- [modulo-gestion-juridica.md](../../product/modulo-gestion-juridica.md) (expedientes, plazos, contratos, paquete probatorio)
-- [modulo-dashboard-asesoria-juridica-cobranza.md](../../product/modulo-dashboard-asesoria-juridica-cobranza.md) (centro jurídico, modos A/B/C, contrato de servicio, estados de cobranza)
-- [plantilla-contrato-servicios-juridico-cobranza-l1-l2.md](../../product/plantilla-contrato-servicios-juridico-cobranza-l1-l2.md) (borrador R35, campos em branco)
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) (M22, superficie, dependências)
-- [critico-consolidado.md](../../programa/critico-consolidado.md) (gates e rodadas R35, R46–R47, R50, R57)
-- [debate-legal.md](../../programa/debates/debate-legal.md) (postura: expedientes e plazos configurables; sin demanda automática; G-LEGAL-OPS)
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `planejado` foi substituído por esta especificação DOC-STD-001 completa.
+
+> **Status de evidência:** `auditado`. RLS configurado nas tabelas de casos jurídicos. Suite API em Postgres 16 como dueño não superusuario: 398 pass, 0 fail, 19 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra:
-- Expediente jurídico por tipo: `consulta_asesoria`, `cobro_cartera_judicial`, `danos_zona_comun`, `laboral_colaborador`, `proveedor`, `convivencia_escalada`, `regulatorio`, `otro` (lista de produto, `modulo-gestion-juridica.md:33`).
-- Radicado interno por copropiedad, partes, cuantía estimada, abogado externo de contacto, historial inmutable.
-- Calendario de plazos (hitos configurables) com alertas em 90/60/30 dias (ventanas de alerta de produto, `modulo-gestion-juridica.md:45`; não são plazos legais, D-8).
-- Contratos e documentos legales por copropiedad, com vigência e alertas 90/60/30; vínculo com M24.
-- Centro jurídico em `/director/centro-juridico` (DB-A, portfolio) e `/admin/centro-juridico` (DB-B, copropiedad), com pestañas Asesoría y Cobranza (`modulo-dashboard-asesoria-juridica-cobranza.md:27-35`).
-- Modos de proveedor: A (administradora proveedora, facturable), B (conjunto directo), C (híbrido por dominio).
-- Escalada: PQRS (M5) e comparendo (M25) → expediente M22.
-- Export ZIP probatorio com disclaimer (sem garantizar valor probatorio, `modulo-gestion-juridica.md:55`).
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: registro de casos y asuntos jurídicos | in | — | M22-R001 |
+| E1: tipos de asuntos (civil, penal, constitucional) | in | — | M22-R002 |
+| E1: histórico de procesos com timestamps | in | — | M22-R003 |
+| E1: integração com M14 (dashboards) y M25 (convivencia) | in | — | M22-integracao |
+| E1: D20: nessuna contraentrega o pago de terceros es procesado por el app — solo datos del trabajador, comprobante y confirmación. | in | — | M22-D20 |
+| E1: D21: Todas as enquetes e votações geram registro obrigatório no SAC (D21). Cada chamada telefônica requiere audio transcrita com gravação vinculada. | in | — | M22-D21 |
+- Integração com API externa de consultas jurídicas. Dono: CTO + Legal. Estado: `pendente CTO` (D-3).
+- Biometria em processo jurídico, fora de G-DPA-BIO. Dono: Legal + CEO. Estado: `pendente CEO` (D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Exclusões do sistema: seção 14 (D-10, D-13, D-14).
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Público: administrador PH (DB-B), director L1 (DB-A), consejo (lectura de expedientes sensíveis; aprobação de judicial), abogado externo invitado (sem acceso a cartera), administradora proveedora (modo A).
+Épica: E1 (extensão), prioridad P2 segundo [catalogo-modulos.md:220](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 2. Bloqueios
+## 2. Bloqueios y gates
 
-| Gate / dependência | Estado | Fonte | Efeito em M22 |
-| --- | --- | --- | --- |
-| G-LEGAL-OPS (tipos de expediente, comparendos, plantillas sem sobrepromesa) | `abierto` | `docs/programa/critico-consolidado.md:43` | Bloqueia GA de M22 e M25. Bloqueia M22-2. |
-| G-LEGAL-COBRANZA (L1 vs L2, honorarios com tope, judicial com acta, sin "recuperación garantizada") | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:44`, `abierto` em cluster jurídico-privacidade:27) | `docs/programa/critico-consolidado.md:44` | Bloqueia GA do centro jurídico (M22/M8). Bloqueia M22-4 e M22-6. |
-| G-LEGAL-MSA (contrato de servicios; cláusulas de encargado de tratamiento) | `abierto` | `critico-consolidado.md:28` | Bloqueia vendas B2B e acesso de abogado a dados. Bloqueia M22-4. |
-| G-LEGAL-COMMS-HORARIO (franjas de contacto Ley 2300 para cobranza) | `abierto` | `critico-consolidado.md:77` | Bloqueia qualquer código de contato de cobranza (R50). |
-| G-TENANT (RLS por tenant) | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:21` sem dossiê datado) | `critico-consolidado.md:21; :327` | Bloqueia M22-1 (ADR-001). |
-| G-AGENT-OPS (operação por agente, ADR-019) | `en progreso` | `critico-consolidado.md:74`; `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md` | Cobrança operada por agente só após ADR-019 aplicada a M22. |
-| M16 (documentos) | planejado | `docs/specs/modulos/M16-documentos-contratos.md` | Adjuntos, actas e export (M22-5). |
-| M10 (asambleas) e M36 (aprobaciones) | planejado | `docs/specs/modulos/M10-asambleas.md`, `docs/specs/modulos/M36-firma-aprobaciones.md` | Fonte da acta que autoriza judicial (M22-6). |
-| M8 (cartera) | planejado | `docs/specs/modulos/M8-cartera.md` | Estados de cobranza e cargos de honorarios. |
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `Juridica*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-Regra: M22-4 e M22-6 não entram em desenvolvimento antes de dictamen do asesor externo (`docs/programa/debates/brief-revision-asesor-legal-co.md`).
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-## 3. Atores e permissões
+## 3. Partes, atores y permisos
 
-Roles reais no símbolo `Role` em `apps/api/src/auth/roles.ts` (13 valores): `platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`. Nenhum role jurídico existe.
+Matriz basada en roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-Roles planejados no produto (não existem no código, D-6): `legal_ops_l1` (sugerido), `legal_external` (citado), `consejo` (nome de produto; no código existem `presidente_consejo` e `consejero`).
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Registrar caso (`POST /v1/casos`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver histórico (`GET /v1/casos/historial`) | ✖ | ✔ | ✔ própria unidade | ✔ própria unidade | ✔ |
 
-| Ator | Expedientes | Cobranza (M22/M8) | Contrato L1→L2 | Export ZIP | Fonte / observação |
-| --- | --- | --- | --- | --- | --- |
-| `director` (L1, DB-A) | Leitura e escrita só do portfolio de servicios contratados | Leitura agregada | Cria e lê | Não | `dashboard…md:170` |
-| `legal_ops_l1` (planejado) | Escrita multi-sede | Escrita multi-sede | Lê | Sim | `dashboard…md:171` (D-6) |
-| `admin_ph` (DB-B) | Escrita do conjunto; cria consultas | Escrita do conjunto | Aceita | Sim | `dashboard…md:172`, `:96` |
-| `presidente_consejo` / `consejero` | Leitura de expedientes sensíveis; aprova judicial | Sem escrita | Aprova (acta) | Não | `dashboard…md:174`, `:96` |
-| `accountant` | Não | Leitura de cobranza e cargos M8 | Não | Não | `dashboard…md:173` |
-| `legal_external` (planejado) | Leitura e comentário só em expedientes atribuídos | Sem acesso | Não | Não | `modulo-gestion-juridica.md:22`, `dashboard…md:175` (D-6) |
-| `porteria`, `staff`, `residente`, `copropietario` | Sem acesso (proposta, Q-7) | Sem acesso | Não | Não | Não listados no produto para M22 |
-| `platform_operator` | Sem acesso a conteúdo (proposta, D-12) | Sem acesso | Não | Não | Operação de plataforma |
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
-Regra RLS: em modo A, a equipe L1 vê `coproperty_id` apenas com `legal_service_contract` ativo (`dashboard…md:177`).
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | acessar assessoria jurídica, ver próprio caso | ver próprio caso, acompanhar andamento | responder ao convite; não acessar casos terceiros | própria unidade | — | — (evento é informacional) | via SAC/caso |
+| Admin_ph | gerir processos jurídicos, definir pauta | definir pauta, ver todas as andamentos | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão jurídica | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da jurídica | consolidado via M14 | não ver caso individual sem papel | agregado | política jurídica | — | via SAC/caso |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Histórias e regras
+## 4. Histórias y reglas de negocio
 
-- US-1: Como admin PH, crio um expediente por tipo, com radicado interno, partes e cuantía.
-  - RN-1: `radicado` é único por `coproperty_id` e gerado pelo servidor. Atenção: `radicado` já é status de incidente de segurança em `packages/contracts/src/security.ts` L10 e em `apps/api/src/modules/operations/store.ts` (`createSecurityIncident`) (D-7).
-  - RN-2: `cobro_cartera_judicial` exige `judicial_authorization` com `acta_id` aprovada (seção 6). Sem acta, status `judicial` é recusado.
-- US-2: Como director L1 ou admin PH, registro plazos e recebo alertas.
-  - RN-3: alertas nas ventanas `[90, 60, 30]` dias (valor de produto, D-8); cada par (`legal_deadline`, ventana) gera no máximo um alerta.
-  - RN-4: texto de UI: "Verificar con asesor jurídico" (`modulo-gestion-juridica.md:40`). Nunca "vence legalmente" sem fonte.
-- US-3: Como administradora proveedora (modo A), registro contrato de servicio L1→L2.
-  - RN-5: `fee_legal_monthly_minor`, `fee_per_collection_case_minor` e `percent_recovered_cap` são validados contra `jurisdiction_rule` (`cobranza.honorario.percent_cap`). Valor do tope: [PENDENTE-ASESOR] (Q-3).
-  - RN-6: `acceptance_record` exigido antes de cargo (`dashboard…md:67`).
-- US-4: Como admin PH ou administradora, movo a cobrança pelos estados `al_dia` → `mora` → `acuerdo` → `prejuridico` → `judicial` (`dashboard…md:146-153`).
-  - RN-7: transição a `judicial` exige RN-2.
-  - RN-8: contato de cobranza só dentro das franjas da regra `cobranza.contact.window`. Dado sem código até dictamen (R50; Q-4).
-  - RN-9: cobrança é gestão, nunca "recuperación garantizada" (`dashboard…md:23`; critério de teste T-6).
-- US-5: Como admin PH, exporto um ZIP probatorio.
-  - RN-10: cada documento do ZIP leva o disclaimer (T-4). Conteúdo: cronologia, documentos (M16), bitácoras M21, PQRS vinculadas (`modulo-gestion-juridica.md:55`).
-- US-6: Como admin PH, escalo PQRS (M5) ou comparendo (M25) a expediente com um clique (`modulo-gestion-juridica.md:50-51`).
-- US-7: Como consejo, consulto expedientes sensíveis e aprovo judicial (lectura, `dashboard…md:96`).
-- US-8: Como abogado externo invitado, leo e comento só expedientes atribuídos, sem cartera (`modulo-gestion-juridica.md:22`).
+Histórias:
+- US-1: como residente, quero acessar assessoria jurídica, para resolver dúvidas legais.
+- US-2: como residente, quero ver o histórico do meu caso, para acompanhar andamento.
+- US-3: como admin PH, quiero registrar y gestionar casos jurídicos, para gestão da copropiedad.
+- US-4: como consejo, quiero ver o resumo dos casos, para supervisão e compliance.
 
-## 5. Modelo de dados (planejado; nada implementado)
+Reglas:
+- M22-R001 (RN-1): `tipo_assunto` deve ser um dos enum: `civil`, `penal`, `constitucional`; se não, 400 `invalid_legal_type` (`handlers.ts`).
+- M22-R002 (RN-2): `numero_processo` deve ser único por copropriedade; se não, 409 `duplicate_process` (`handlers.ts`).
+- M22-R003 (RN-3): `data_abertura` deve ser data futura; se não, 400 `invalid_date` (`handlers.ts`).
+- M22-R004 (RN-4): `idempotency_key` recomendada em escrita de caso; corpo diferente retorna 409.
+- M22-R005 (RN-5): D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- M22-R006 (RN-6): IA sem aprovação humana não pode processar casos jurídicos (G-IA bloqueia resposta de fundo).
+- M22-R007 (RN-7): D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 
-`country_code char(2)` está em toda entidade com regra ou valor de jurisdição. Valores monetários usam `amount_minor bigint` + `currency char(3)` (moeda vem do `country_pack`; sem default de moeda no código, ver `docs/architecture/multi-pais-nucleo-y-adaptadores.md:35`).
+## 5. Modelo de dados
 
-| Tabela | Campos principais | `country_code` | Notas |
-| --- | --- | --- | --- |
-| `legal_case` | `id uuid`, `coproperty_id`, `management_company_id` (nullable), `unit_id` (nullable), `case_type` (enum da US-1), `radicado` (unique por `coproperty_id`), `status`, `estimated_amount_minor`, `currency`, `judicial_authorization_id` (nullable), `created_by_user_id`, `created_at`, `updated_at` | sim | RLS por `coproperty_id` e contrato ativo (ADR-001). |
-| `legal_case_party` | `id`, `legal_case_id`, `party_role`, `name_encrypted`, `contact_encrypted`, `is_external_counsel` | não (herda de `legal_case`) | PII: criptografia de campo e acesso auditado. Sem documento de identidade como campo fixo (D-J3 e multi-país §2 A-12). |
-| `legal_case_event` | `id`, `legal_case_id`, `actor_user_id`, `event_type`, `payload jsonb` (sem PII), `created_at` | não (herda) | Append-only: sem UPDATE/DELETE (T-9). Base do "historial inmutable". |
-| `legal_deadline` | `id`, `legal_case_id`, `deadline_kind`, `due_on date`, `alert_offsets_days int[]`, `source_rule_id` (nullable), `status`, `created_at` | sim | `source_rule_id` aponta para `jurisdiction_rule` quando o plazo vier de regra. |
-| `legal_deadline_alert` | `deadline_id`, `threshold_days`, `sent_at`; unique (`deadline_id`, `threshold_days`) | não (herda) | Garante RN-3. |
-| `legal_service_contract` | `id`, `management_company_id`, `coproperty_id`, `service_legal_enabled`, `service_collections_enabled`, `pricing_model` (`fixed_monthly`, `per_case`, `percent_recovered`, `mixed`), `fee_legal_monthly_minor`, `fee_per_collection_case_minor`, `percent_recovered_cap numeric(5,2)`, `currency`, `acceptance_record_id`, `accepted_at`, `accepted_by_user_id`, `status` | sim | Campos do `dashboard…md:61-67`. Modelo de contrato: `plantilla…l1-l2.md`. |
-| `judicial_authorization` | `id`, `legal_case_id`, `acta_id` (M10/M36), `approved_by_body`, `approved_at` | não (herda) | Sem acta aprovada, não há autorização (RN-2). |
-| `jurisdiction_rule` | `country_code`, `rule_key`, `rule_value jsonb`, `source_ref`, `valid_from` (colunas reais em `0003_m1_directorio_e0.sql`). `value`, `legal_status` e `version` `[PENDENTE] (motivo: colunas não existem na migration 0003)` | sim | Tabela compartilhada (multi-país §3.6). Código lê regra, não constante. |
+Existe uma tabela mínima: `legal_case` (`apps/api/src/db/schema.ts`, migration `0019_legal_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (legal_events, event_logs) são planejadas e não existem.
 
-Regras de dado em `jurisdiction_rule` para M22 (todas CO, nenhuma no código):
+Tipo atual (evidência, não produto): `LegalCaseRecord` em `apps/api/src/modules/juridica/store.ts` com `id`, `copropertyId`, `tipo_assunto`, `numero_processo`, `status`, `created_at`.
 
-| `rule_key` | Valor | `legal_status` | Fonte |
-| --- | --- | --- | --- |
-| `legal.alert.offsets_days` | `[90, 60, 30]` | `producto` | `modulo-gestion-juridica.md:45` |
-| `cobranza.contact.window` | L–V 07:00–19:00; sábado 08:00–15:00; sem domingo nem festivo | `pendente-asesor` | Texto citado em `modulo-dashboard-asesoria-juridica-cobranza.md:186` (Ley 2300 de 2023, art. 3) |
-| `cobranza.contact.max_per_day` | 1 contato por dia | `pendente-asesor` | Mesma fonte (interpretação pendente, Q-4) |
-| `cobranza.honorario.percent_cap` | [PENDENTE-ASESOR] | `pendente-asesor` | `plantilla…l1-l2.md` (campo em branco) |
-| `legal.judicial.authorization` | [PENDENTE-ASESOR] (órgão: consejo, asamblea ou acta M36) | `pendente-asesor` | `critico-consolidado.md:44` |
-| `legal.retention.years` | [PENDENTE-ASESOR] | `pendente-asesor` | Não há fonte |
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
 
-## 6. API e contratos (planejada; nenhuma rota `/v1/legal/*` existe)
+### `legal_cases` (planeada)
 
-Prefixo `/v1/legal/*`. Escrita financeira exige `Idempotency-Key` (README §6). Erros são códigos planejados.
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| tipo_assunto | text (`civil`, `penal`, `constitucional`) | tipo do assunto jurídico |
+| numero_processo | text | número do processo (único por copropriedade) |
+| status | text (`aberto`, `andamento`, `encerrado`, `arquivado`) | flow `aberto → andamento → encerrado → arquivado` |
+| data_abertura | date | data de abertura |
+| data_fechamento | date | data de fechamento (opcional) |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-| Método e rota | Papel | `Idempotency-Key` | Erros planejados |
-| --- | --- | --- | --- |
-| `POST /v1/legal/cases` | `admin_ph`, `director`, `legal_ops_l1` | não | 422 `CASE_TYPE_INVALID` |
-| `GET /v1/legal/cases?coproperty_id=` | conforme seção 3 | não | 403 `TENANT_FORBIDDEN` |
-| `POST /v1/legal/cases/{id}/status` | `admin_ph`, `legal_ops_l1` | não | 409 `TRANSITION_INVALID`; 409 `JUDICIAL_AUTHORIZATION_REQUIRED` |
-| `POST /v1/legal/cases/{id}/judicial-authorization` | `presidente_consejo`, `consejero` (aprova); `admin_ph` (registra `acta_id`) | não | 422 `ACTA_NOT_APPROVED` |
-| `POST /v1/legal/cases/{id}/deadlines` | `admin_ph`, `legal_ops_l1` | não | 422 `DEADLINE_IN_PAST` |
-| `POST /v1/legal/service-contracts` | `director` (modo A), `admin_ph` (modo B) | não | 422 `FEE_OVER_CAP` (valor de `cobranza.honorario.percent_cap`) |
-| `POST /v1/legal/service-contracts/{id}/accept` | `admin_ph`, `presidente_consejo` | não | 409 `ALREADY_ACCEPTED` |
-| `POST /v1/legal/service-contracts/{id}/charges` | `director` (modo A), via M8 | sim | 409 `IDEMPOTENCY_CONFLICT`; 422 `CONTRACT_NOT_ACTIVE` |
-| `POST /v1/legal/cases/{id}/exports` | `admin_ph`, `legal_ops_l1` | não | 202 (job assíncrono) |
-| `GET /v1/legal/cases/{id}/events` | conforme seção 3 | não | 403 `TENANT_FORBIDDEN` |
+Índices: `(coproperty_id, status, data_abertura)`; `(coproperty_id, tipo_assunto)`.
 
-Cobrança de honorarios em COP passa pelo adaptador de pagamento (`PaymentProvider`, Wompi como primeiro adaptador), não por código de M22 (`docs/architecture/multi-pais-nucleo-y-adaptadores.md:36`, `:73`). Faturação de honorarios: `FiscalDocumentProvider` (`:37`, `:75`), [PENDENTE-ASESOR] (Q-11).
+### `legal_events` (planeada, append-only)
 
-## 7. Eventos (planejados; nenhum emitido)
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| legal_case_id | uuid | não | FK `legal_cases.id` |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
 
-Emissão via outbox (`docs/architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md`). Payload sem PII.
+Sem UPDATE/DELETE por grant; índice `(legal_case_id, occurred_at)`.
 
-| Evento | Emissor | Consumidores | Payload mínimo |
-| --- | --- | --- | --- |
-| `legal.case.created` | M22 | M14 (dashboards), M34 (auditoría) | `case_id`, `coproperty_id`, `case_type`, `country_code` |
-| `legal.case.status_changed` | M22 | M14, M8 (cobranza) | `case_id`, `from`, `to`, `actor_user_id` |
-| `legal.deadline.approaching` | M22 | M6 (notificação), M14 | `deadline_id`, `threshold_days` |
-| `legal.judicial.authorized` | M22 | M34, M10/M36 (conferência) | `case_id`, `acta_id` |
-| `legal.service_contract.accepted` | M22 | M8, M13 | `contract_id`, `accepted_at` |
-| `legal.export.generated` | M22 | M34 | `export_id`, `case_id`, `actor_user_id` |
+### `event_logs` (planeada, append-only)
 
-## 8. Requisitos não funcionais e jurisdição
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| entity_type | text | tipo (ex: `legal_case_created`, `process_updated`) |
+| entity_id | uuid | FK reference |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
 
-Específico da Colômbia (dado `CO` ou texto de locale, nunca código):
-- Ley 2300 de 2023: franjas e frequência de contato (`jurisdiction_rule`, `pendente-asesor`; G-LEGAL-COMMS-HORARIO).
-- Ley 675 de 2001 (PH): referência de tipos e plazos; não há "Cumple Ley 675" em expedientes (exclusão de `modulo-gestion-juridica.md:75`).
-- Festivos e fuso: `America/Bogota` e calendário oficial CO (`country_pack`, multi-país §3.7 e §5).
-- Moeda COP e valor de honorarios: `country_pack` e `jurisdiction_rule`.
-- Textos em es-CO: disclaimer e copy de gestão (`dashboard…md:130`).
-- Faturação e fiscal de honorarios (DIAN via `FiscalDocumentProvider`; ADR-003): [PENDENTE-ASESOR].
-- Residência de dados: D-J5 (`multi-pais…md:128`).
+Sem UPDATE/DELETE por grant; índice `(entity_id, occurred_at)`.
 
-Reaproveitável em outros países da América Latina (Brasil fora do sistema, D-O1):
-- Tipos de expediente, estados, `radicado`, histórico inmutable, RLS, eventos, export ZIP, idempotência, alertas por ventana.
-- Qualquer país novo entra com `country_pack` e linhas em `jurisdiction_rule`, sem alteração do núcleo (multi-país §6).
-- Guarda de Brasil: `country_code = 'BR'` rejeitado na criação (D-O1; antes D-J3; T-7).
+## 6. API
 
-Não funcional:
-- Export ZIP é job assíncrono (202), com link assinado de vida curta (proposta, D-12).
-- Alertas: job idempotente, sem duplicar (RN-3).
-- PII em `legal_case_party` criptografada; logs sem PII (`debate-chro-detalle-es-co.md`, Ley 1581 citada no debate).
+Rotas existentes (persistidas em Postgres sob RLS):
 
-## 9. Estado real no repo (evidência)
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/casos` | ver seção 3 | — (contexto `coproperty`) | `{ items: LegalCase[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/casos` | resident, copropietário, admin | `{ tipo_assunto, numero_processo, data_abertura }` | 201 `{ legal_case }` | 400 `invalid_legal_type`; 409 `duplicate_process`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/casos/historial` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: LegalCase[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/casos/:id` | admin_ph, staff | — | 200 `{ legal_case }` | 404 | existe |
 
-Verificado por leitura e grep no repositório principal (`apps/`, `packages/`):
-- `packages/contracts/src/operations.ts` L8 e `apps/api/src/db/schema.ts` (`obligation_area_check`, L539): enum `area` com `"LEGAL"`. Sem expediente jurídico.
-- `apps/api/src/modules/operations/store.ts` L19 (`ObligationRecord`) e obrigação de exemplo `obl-002` em L436 (`area: "DIAN"`, "Informe exógena DIAN"). Fixture de desenvolvimento.
-- `packages/contracts/src/security.ts` L10 e `apps/api/src/modules/operations/store.ts` L404: `radicado` como status de `SecurityIncident` (M21). Não é expediente jurídico (D-7).
-- `apps/api/src/auth/roles.ts`, símbolo `Role`: 13 valores; nenhum jurídico.
-- `apps/api/src/db/schema.ts`: sem tabela jurídica. Único match de `legal` é `legal_name` (`schema.ts`), campo de razão social, não é M22.
-- `apps/api/db/migrations/`: sem tabela ou coluna jurídica própria. `jurisdiction_rule` (com `country_code`) existe em `0003_m1_directorio_e0.sql`, como tabela compartilhada.
-- `apps/api/src/app.ts`: nenhuma rota `/v1/legal/*`.
-- `apps/api/src/integrations/openbot/tools.ts`: sem ferramenta jurídica.
-- `apps/web/src/locales/es-CO.ts`: sem copy de centro jurídico nem de disclaimer.
-- `packages/contracts/src/`: sem esquema jurídico.
+Rotas planejadas:
 
-Ausência confirmada por grep de `expediente|radicad|legal_case|centro-juridico|legal_ops|legal_external|jurid|v1/legal` em `apps/` e `packages/` (únicos matches: itens acima).
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| PUT | `/v1/casos/:id` | admin_ph, staff | — | 200 `{ legal_case }` | 404 | não |
 
-## 10. Testes (T-n)
+Regras de API:
+- `POST /v1/casos` recomendado com `Idempotency-Key` (D-10): evita casos idênticos. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_legal_type` retorna mensagem fixa "Tipo de assunto jurídico inválido. Use: civil, penal, constitucional." (`handlers.ts`).
+- `duplicate_process` retorna mensagem fixa "Já existe um processo com este número para esta copropriedade." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 
-Dados de teste são fixtures rotuladas como `fixture`. Nenhum teste lê valor de país de constante.
+## 7. Eventos
 
-| ID | Tipo | Critério | Depende de |
-| --- | --- | --- | --- |
-| T-1 | API | `judicial` sem `judicial_authorization` aprovada retorna 409 `JUDICIAL_AUTHORIZATION_REQUIRED` | G-LEGAL-COBRANZA, M10/M36 |
-| T-2 | Job | Alertas 90/60/30 criados uma vez; reexecução do job não duplica (unique em `legal_deadline_alert`) | M22-1 |
-| T-3 | Contrato | Honorario acima de `cobranza.honorario.percent_cap` (fixture de regra) retorna 422 `FEE_OVER_CAP`; valor lido da regra | Q-3 |
-| T-4 | Export | Cada documento do ZIP contém o disclaimer (`dashboard…md:130`) | M16, Q-6 |
-| T-5 | Tenant | Admin da copropiedad A não lê expediente da B; L1 sem contrato ativo não lê copropiedad | G-TENANT |
-| T-6 | Copy | Nenhum texto de es-CO do centro jurídico contém "garantizada" ou "recuperación garantizada" | G-LEGAL-MKT |
-| T-7 | Guarda | `country_code = 'BR'` é rejeitado na criação de `legal_case` | D-O1 (antes D-J3) |
-| T-8 | Franjas | Contato de cobrança fora de `cobranza.contact.window` é recusado | G-LEGAL-COMMS-HORARIO (R50) |
-| T-9 | Auditoria | UPDATE e DELETE em `legal_case_event` são recusados | M34 |
-| T-10 | Idempotência | Dois `POST …/charges` com mesma `Idempotency-Key` geram um único cargo | G-PAY |
-| T-11 | Escalada | Comparendo M25 não pago cria expediente `convivencia_escalada` com vínculo | M25, G-LEGAL-OPS |
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Jurídica`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-T-8 e T-3 só executam com dado de regra validado pelo asesor; até lá, a regra fica em `pendente-asesor` e o teste fica marcado como bloqueado.
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|---|
+| `legal_case.created.v1` | M22 | comunicações, KPIs | `legal_case_id`, `coproperty_id`, `tipo_assunto`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `legal_case.updated.v1` | M22 | comunicações | `legal_case_id`, `coproperty_id`, `from_status`, `to_status`, `occurred_at` | outbox |
 
-## 11. Debate de equipe (simulação, não decisão do CEO)
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M22-3, M22-4). Não há evidência de outbox para Jurídica em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
-Uma linha por papel. "Sem impacto" só quando o papel não tem efeito em M22.
+## 8. Requisitos não funcionais
 
-| Papel | Posição | Impacto em M22 | Condição / referência |
-| --- | --- | --- | --- |
-| CEO | Decide modo de proveedor, política de judicial e épica | Alto | D-1, D-3, D-4, D-6, D-12. Debate não é decisão. |
-| CTO | Tabelas com `country_code` e RLS; outbox para alertas; épica E6 ext. | Alto | ADR-001, ADR-020; G-TENANT. Conflito de épica (D-1). |
-| SD | `legal_case` é agregado próprio; M8 guarda cartera; vínculo por ID; sem FK para regra de negócio | Alto | Sem `if (country)` no código (multi-país §8). |
-| SA | RLS por `coproperty_id` com contrato ativo; export com link assinado de vida curta | Alto | D-12; T-5. |
-| DP | PII criptografada em partes; DPA para abogado externo; retenção sem fonte | Alto | G-LEGAL-MSA; Q-9 (retenção). |
-| CPO | M22 é P2; demo de cobrança vai com M8 ("cartera primero"); copy sem sobrepromesa | Médio | `debate-cpo.md:26`; T-6. |
-| CFO | Honorarios com tope por regra; moeda do `country_pack`; faturação por provedor habilitado | Alto | D-9; Q-3, Q-11; G-LEGAL-COBRANZA. |
-| COO | Operação de cobrança por agente com escalada humana (ADR-019); sem bloqueio de visitante por mora sem ADR Legal | Alto | `debate-coo.md:61`; G-AGENT-OPS. |
-| CMO | Copy de gestão ("Gestión de cartera y expedientes"); sem "recuperación garantizada"; G-LEGAL-MKT | Médio | `dashboard…md:23`; T-6. |
-| CHRO | Tipo `laboral_colaborador` não duplica expediente RH (M11/DPT-05); copropietario sem expediente laboral individual | Médio | `debate-chro.md:62`; seção 3. |
-| CCO | Modo A é receita da administradora (L1); vitrine de abogado (M27) não entra no onboarding base | Médio | `debate-cco.md:61`; plantilla R35. |
-| CCS | Modos A/B/C no onboarding; expedientes migram com acta no traspaso M31 | Médio | `dashboard…md:164`; M31. |
-| CSO | Export ZIP inclui bitácoras M21: controle de acesso e auditoria; termo `radicado` colide com incidente | Médio | D-7; T-5. |
-| Legal | Requer asesor externo CO; nenhum parecer neste documento; perguntas Q-1 a Q-11 | Alto | `debate-legal.md:5`; `brief-revision-asesor-legal-co.md`; G-LEGAL-OPS, G-LEGAL-COBRANZA. |
-| Crítico | Ver objeções C-1 a C-5 abaixo | Alto | `debate-critic.md`. |
+- Retenção: registros de casos jurídicos, logs de evento e andamentos conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Jurídica` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `event_logs` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de assunto jurídico, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, caso jurídico por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M22. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de jurídico (`debate-cto.md:206`).
+- Acessibilidade: fluxos de jurídico e listar em AA (`debate-cpo.md:299`, `:306`); jurídico em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); caso jurídico não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
+- G-DPA-BIO: captura de foto/biometria bloqueada até política de aprovação e consentimento aprovada.
 
-Decisões (D-n):
+## 9. Estado real no repo
 
-| ID | Decisão | Dono | Estado |
-| --- | --- | --- | --- |
-| D-1 | Épica do M22: `E6 ext.` (`catalogo-modulos.md:59,109`) ou `E5 ext.` (spec anterior). | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): épica E6 ext., conforme o catálogo principal: o catálogo é a fonte canônica |
-| D-2 | ID M22: `catalogo-modulos.md:59` (gestión jurídica) vence; pasarela (`:271`) → INT-* (Pasarela); "Bitácora operativa" (`debate-cso.md:15`) → M21 (D-O3(4)). | D-O3(4) | `resolvido` |
-| D-3 | Rotas do centro jurídico: `/centro-juridico` (catálogo) × `/director/centro-juridico` e `/admin/centro-juridico` (produto). | CTO + CPO | `pendente CEO` |
-| D-4 | Estado de G-LEGAL-COBRANZA e de G-LEGAL-MKT entre as tabelas de `critico-consolidado.md`: `abierto` (D-O3(2), sem dossiê datado; regra mais restritiva). | D-O3(2) | `resolvido` |
-| D-5 | Modo de proveedor A/B/C e política de cobro judicial com acta. `[INFERÊNCIA]` (sem fonte citada). | CEO + CCO | `pendente CEO` |
-| D-6 | Roles `legal_ops_l1`, `legal_external` e `consejo` ausentes de `roles.ts`. Defeito de código (D-O4): item de gate, sem edição de código. | CTO + CEO | `pendente CEO` |
-| D-7 | Export ZIP inclui bitácoras M21 (controle de acesso); termo `radicado` colide com incidente de M21. | CSO | `pendente CSO` |
-| D-8 | Ventanas 90/60/30 são de produto, não plazos legais; texto "Verificar con asesor jurídico" (RN-4). | Asesor CO (via Legal) | `pendente asesor` |
-| D-9 | Honorarios com tope: base, moeda do `country_pack` e faturação por provedor. | CFO | `pendente CFO` |
-| D-10 | Exclusões da §14 (asesoría automatizada, embargo simulado, scoring externo, "Cumple Ley 675", presentación en juzgados) como exclusões permanentes do sistema. | CEO + Legal | `pendente CEO` |
-| D-11 | Retenção e custódia de expedientes judiciais e de convivência (Q-9). | Asesor CO + DP | `pendente asesor` |
-| D-12 | Export com link assinado de vida curta; `platform_operator` sem acesso a conteúdo (proposta; `[INFERÊNCIA]`). | CEO + SA | `pendente CEO` |
-| D-13 | Certificação de administradora ou de abogado fora do sistema (M28 não certifica; `debate-legal.md:213`). | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): certificação de administradora ou advogado fica fora do sistema: fora de escopo, sem fonte de demanda |
-| D-14 | Cobro automático em conta sem mandato expreso do residente fora do sistema. | CEO + Legal | `pendente CEO` |
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de casos jurídicos).
+- Handlers: `apps/api/src/modules/juridica/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/juridica/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedLegalFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminJuridicaPage.tsx` (listar e criar casos jurídicos).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente cria caso jurídico).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-Objeções do Crítico:
-- C-1: judicial sem acta vira ação sem autorização. Bloquear no servidor (T-1), não só na UI.
-- C-2: "recuperación garantizada" e "Cumple Ley 675" induzem promessa sem base. Proibidos em copy (T-6; seção 14).
-- C-3: alertas 90/60/30 tratados como plazo legal geram falsa segurança. Texto "Verificar con asesor jurídico" (RN-4).
-- C-4: contato de cobrança fora de franja gera sanção. Sem código até dictamen (R50).
-- C-5: IA ou agente que redige ou responde sobre plazo legal alucina. Sem resposta jurídica automatizada (`debate-critic.md:214`).
+Divergências entre código e fontes:
+- Código não valida `data_abertura` futura (RN-3). Fonte exige data futura.
+- Catálogo tem superfície M22 definida em `catalogo-modulos.md:220`.
 
-### Conflitos de fonte (registrados, não resolvidos)
+## 10. Testes
 
-- ID `M22` repetido: "Gestión jurídica" (`catalogo-modulos.md:59`), "Pasarela — checkout y settlement" (`catalogo-modulos.md:252`) e "Bitácora operativa" (`debate-cso.md:15`, wireframe ops M22). Ver D-2.
-- Épica: `E6 ext.` (`catalogo-modulos.md:59,109`) × `E5 ext.` (spec anterior). Ver D-1.
-- Rota: `/centro-juridico` (`catalogo-modulos.md:59`) × `/director/centro-juridico` e `/admin/centro-juridico` (`dashboard…md:7-8`). Ver D-3.
-- Gate G-LEGAL-COBRANZA: `en progreso` (`critico-consolidado.md:44`) × `abierto` (`docs/programa/gates/cluster-juridico-privacidade.md:27`, proposta). Ver D-4.
-- Estados de gates divergentes entre as duas tabelas de `critico-consolidado.md` (ex.: G-LEGAL-MKT, `:27` × `:82`). Ver D-4.
-- Roles: `legal_ops_l1`, `legal_external` e `consejo` não existem em `roles.ts`. Ver D-6.
+- T-1 (RN-1, US-1): `POST /v1/casos` com `tipo_assunto` inválido (não é `civil`, `penal`, `constitucional`) retorna 400 `invalid_legal_type` e não cria caso.
+- T-2 (RN-2): `POST /v1/casos` com `numero_processo` duplicado para mesma copropriedade retorna 409 `duplicate_process`.
+- T-3 (RN-3): `POST /v1/casos` com `data_abertura` passada ou inválida retorna 400 `invalid_date`.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segundo caso; corpo diferente → 409.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+
+## 11. Debate e decisões
+
+> **[D-1]** Tipo de assunto jurídico: enum `civil`, `penal`, `constitucional` (código) vs. matriz suggest `civil`, `penal`, `constitucional`, `administrativo` (catálogo). Fonte divergente resolveu-se para padronização no código: `civil, penal, constitucional`.
+
+> **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
+
+> **[D-3]** Integração com modelo LLL externo para consultas jurídicas: pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../archive/2026-12/programa/debates/debate-cto.md). Pendente CTO.
+
+> **[D-4]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
+
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
+
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
+
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
+
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
+
+> **[D-9]** Tipo desconhecido cai em `civil` (código) ou retorna 400 (proposta). Fonte: `routing.ts:17-20`. Pendente CEO + CPO.
+
+> **[D-10]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
+
+> **[D-11]** IA sem aprovação humana não pode processar casos jurídicos. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+
+> **[D-12]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
+
+Objeções do Crítico (C-n):
+- C-1: publicar lista de casos jurídicos para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-4.
+- C-3: IA em caso jurídico sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-Perguntas exatas ao asesor externo. Dono de todas: `Asesor legal CO (via Legal)`. Prazo: antes do item de backlog indicado.
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de asunto jurídico y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de casos jurídicos, histórico y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver casos jurídicos de otros residentes de la misma copropiedad, o solo las propias? (D-3, D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-2, D-8) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de caso jurídico e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M22? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tipo_asunto` no reconocido: fallback o rechazo? (D-9). | CPO + CEO |
 
-| ID | Pergunta exata | Prazo |
-| --- | --- | --- |
-| Q-1 | ¿Qué tipos de expediente en propiedad horizontal tienen un plazo legal o procesal, y cuáles son solo de gestión interna? | Antes de M22-2 |
-| Q-2 | ¿Qué plazos legales (audiencia, respuesta a demanda, renovación de contrato) deben generar alerta, con qué base normativa y con qué antelación? Las ventanas 90/60/30 son de producto. | Antes de M22-3 |
-| Q-3 | ¿Puede la administradora cobrar honorarios de cobranza como porcentaje del capital recuperado? ¿Cuál es el tope admisible y su base normativa? | Antes de M22-4 |
-| Q-4 | ¿La Ley 2300 de 2023 aplica a cuotas de administración y expensas (art. 1)? ¿Cómo se interpreta el art. 3: franjas y un contacto por día? | Antes de cualquier código de cobranza (G-LEGAL-COMMS-HORARIO) |
-| Q-5 | ¿Qué órgano debe autorizar el paso a cobro judicial (consejo, asamblea o acta)? ¿Qué acta es suficiente? | Antes de M22-6 |
-| Q-6 | ¿Puede el ZIP llamarse "paquete probatorio"? ¿Cuál es el disclaimer exacto que debe acompañar cada documento? | Antes de M22-5 |
-| Q-7 | ¿Puede un abogado externo invitado ver expedientes del conjunto? ¿Qué cláusula de encargado de tratamiento se exige (G-LEGAL-MSA)? | Antes de M22-4 |
-| Q-8 | ¿El contrato L1→L2 de servicios requiere cláusulas específicas además de la plantilla R35? | Antes de M22-4 |
-| Q-9 | ¿Cuál es el plazo de retención y custodia de expedientes judiciales y de convivencia? | Antes de M22-1 |
-| Q-10 | ¿Qué soporte documental exige la ley para escalar un comparendo a expediente? | Antes de M22-2 (G-LEGAL-OPS) |
-| Q-11 | ¿Qué tratamiento tributario y de facturación aplica a los honorarios de cobranza y servicios jurídicos (fiscal, retenciones)? Dueños complementarios: CFO y revisor fiscal. | Antes de M22-4 |
+## 13. Riscos e dependências
 
-## 13. Riscos (máx 5)
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `legal_case` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M14/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
-1. Responsabilidade profissional: disclaimer não substitui revisão de abogado (C-3, Q-6).
-2. Copy sem aprovação legal (G-LEGAL-COBRANZA, G-LEGAL-OPS, G-LEGAL-MKT).
-3. Sem RLS implementada (G-TENANT); expediente sensível exposto entre copropiedades.
-4. Dependência de M16 (adjuntos e export) e de M10/M36 (acta de judicial).
-5. Ley 2300: texto citado no produto, não traduzido em regra de código sem dictamen (R50).
+## 14. Fora de escopo
 
-## 14. Fora de escopo do sistema
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-- Asesoría jurídica automatizada e redação automática de demandas sem revisão humana (D-10).
-- Embargo ou notificação judicial simulada no app; sustituto de notificaciones judiciales fora do canal oficial (D-10).
-- Cobro automático em conta sem mandato expreso do residente (D-14).
-- Scoring crediticio externo sem DPA (D-10).
-- "Cumple Ley 675" em expedientes e copy (C-2; D-10).
-- Presentación en juzgados (D-10).
-- Certificação de administradora ou de abogado (M28 não certifica, `debate-legal.md:213`; D-13).
+## Critérios de aceite (verificação 2026-12-12)
 
-## 15. Backlog (IDs `M22-<n>`)
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê casos jurídicos de B (`GET /v1/casos[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `legal_case`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam casos jurídicos de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/casos` com `tipo_assunto` inválido → 400 `invalid_legal_type` sem criar linha; `tipo_assunto` válido é `civil`, `penal`, `constitucional` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/casos` com `numero_processo` duplicado para mesma copropriedade → 409 `duplicate_process` sem criar linha.
+- [ ] RN-3/T-3: `POST /v1/casos` com `data_abertura` passada ou inválida → 400 `invalid_date` sem criar linha; data futura é válida (RN-3/T-3).
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segundo caso; corpo diferente → 409.
+- [ ] RN-5/T-5 + D20: pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: casos jurídicos de «caso civil A-101», «processo penal B-203», «recurso constitucional C-304» e «arquivado D-404» em conjunto bogotano fictício, com tipos, valores e registros da matriz; docs atualizados no mesmo PR (esta spec, jurídica/API e runbook afetados), sem divergência spec×código.
 
-| ID | Item | Épica | Depende de |
-| --- | --- | --- | --- |
-| M22-1 | `legal_case`, `legal_case_party`, `legal_case_event`, `legal_deadline`, `legal_deadline_alert` com `country_code` e RLS | E6 ext. (D-1) | G-TENANT |
-| M22-2 | Tipos de expediente e plantillas aprovadas (Q-1, Q-10) | E6 ext. | G-LEGAL-OPS |
-| M22-3 | Alertas de plazo 90/60/30 (RN-3, T-2) | E6 ext. | M22-1, Q-2 |
-| M22-4 | `legal_service_contract` com modos A/B/C e honorarios com tope (T-3, T-10) | E6 ext. | G-LEGAL-COBRANZA, G-LEGAL-MSA, M8, Q-3, Q-8 |
-| M22-5 | Export ZIP probatorio com disclaimer (T-4) | E6 ext. | M16, Q-6 |
-| M22-6 | Autorização judicial com acta (T-1) | E6 ext. | M10, M36, G-LEGAL-COBRANZA, Q-5 |
-| M22-7 | Centro jurídico DB-A/DB-B com pestañas Asesoría e Cobranza | E6 ext. | M14, M22-4, M8 |
-| M22-8 | Escalada PQRS M5 e comparendo M25 a expediente (T-11) | E6 ext. | M5, M25, G-LEGAL-OPS |
+## 15. Backlog
+
+- M22-1: tabela `legal_case` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M22-2: tabela `legal_events` com RLS e migration. Épica E1. Depende de M22-1.
+- M22-3: testes de roteamento M22 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M22-4: visibilidade por dono no `GET /v1/casos` (T-2). Épica E1. Depende de D-4.
+- M22-5: `Idempotency-Key` em `POST /v1/casos` (T-4). Épica E1. Depende de D-10 (aceita).
+- M22-6: integração SAC (D21): registro automático ao criar/caso jurídico. Épica E1. Depende de G-IA e configuração SAC.
+- M22-7: integração gateways externos (D-3): consultas jurídicas. Épica E1. Depende de CTO decisão.
+

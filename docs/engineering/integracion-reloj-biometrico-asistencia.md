@@ -18,7 +18,7 @@ Extiende [integracion-hardware-acceso.md](integracion-hardware-acceso.md) para e
 1. **Un canal de eventos, dos consumidores opcionales:** `AccessEvent` (portería/M12) y `TimeEntry` (M39) desde el mismo payload normalizado.
 2. **Mapeo explícito** `device_user_id` → `staff_id` (`DeviceStaffMapping`); nunca inferir solo por nombre.
 3. **Idempotencia** `(coproperty_id, device_id, vendor_event_id)`.
-4. **Edge INT-M25** cuando VLAN cerrada — mismo agente que acceso.
+4. **Edge INT-EDGE** cuando VLAN cerrada — mismo agente que acceso.
 
 ## Tópicos MQTT (extensión)
 
@@ -28,7 +28,7 @@ gestiaph/{coproperty_id}/attendance/sync/{device_id}
 gestiaph/{coproperty_id}/attendance/health/{device_id}
 ```
 
-ACL **INT-M26:** agente solo publica bajo su `coproperty_id`.
+ACL **INT-MQTT:** agente solo publica bajo su `coproperty_id`.
 
 ## Contrato canónico (normalizado)
 
@@ -51,7 +51,7 @@ Pipeline:
 ```mermaid
 sequenceDiagram
   participant Dev as Reloj OEM
-  participant Edge as INT-M25 Agent
+  participant Edge as INT-EDGE Agent
   participant API as GestiaPH API
   participant M39 as Attendance domain
   participant M12 as Access domain
@@ -133,4 +133,4 @@ Hoy: **diseño solamente** hasta gate item 4 CEO.
 
 - [M39 producto](../product/modulo-control-asistencia-ponto-colombia.md)
 - [ADR-007](../architecture/adr/ADR-007-colombian-labor-time-engine.md)
-- [Acta lab H1](../programa/acta-lab-h1-hardware.md)
+- [Acta lab H1](../archive/2026-12/programa/acta-lab-h1-hardware.md)

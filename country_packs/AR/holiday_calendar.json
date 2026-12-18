@@ -1,0 +1,96 @@
+{
+  "country_code": "AR",
+  "holidays": [
+    {
+      "date": "01-01",
+      "name": "Año Nuevo",
+      "description": "Confraternización y comienzo de año nuevo",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "03-24",
+      "name": "Día de los Derechos Humanos",
+      "description": "Conmemoración del golpe militar de 1976",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "03-29",
+      "name": "Santo Domingo",
+      "description": "Santo Domingo de Guzmán",
+      "type": "religious",
+      "observed": true
+    },
+    {
+      "date": "05-01",
+      "name": "Día del Trabajador",
+      "description": "Día del trabajador",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "05-25",
+      "name": "Revolución de Mayo",
+      "description": "Revolución de Mayo de 1810",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "06-20",
+      "name": "Paso a la Inmortalidad de Güemes",
+      "description": "Paso a la Inmortalidad de Güemes",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "07-09",
+      "name": "José de San Martín",
+      "description": "José de San Martín - Padre de la Patria",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "08-17",
+      "name": "Paso a la Inmortalidad de Belgrano",
+      "description": "Paso a la Inmortalidad de Belgrano",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "10-12",
+      "name": "Día del Respeto a la Diversidad Cultural",
+      "description": "Día del Respeto a la Diversidad Cultural",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "11-01",
+      "name": "Día de Todos los Santos",
+      "description": "Día de Todos los Santos",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "11-10",
+      "name": "Día de la Tradición",
+      "description": "Día de la Tradición",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "12-08",
+      "name": "Inmaculada Concepción",
+      "description": "Inmaculada Concepción",
+      "type": "religious",
+      "observed": true
+    },
+    {
+      "date": "12-25",
+      "name": "Navidad",
+      "description": "Navidad - celebración cristiana",
+      "type": "national",
+      "observed": true
+    }
+  ]
+}

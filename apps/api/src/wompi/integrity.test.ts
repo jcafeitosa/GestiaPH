@@ -5,13 +5,13 @@ describe("wompiCheckoutIntegritySignature", () => {
   test("is deterministic SHA256 hex", () => {
     const a = wompiCheckoutIntegritySignature({
       reference: "gestiaph-unit-42-2026-01",
-      amountInCents: 250_000_00,
+      amountMinor: 250_000_00,
       currency: "COP",
       integritySecret: "test_integrity_secret",
     });
     const b = wompiCheckoutIntegritySignature({
       reference: "gestiaph-unit-42-2026-01",
-      amountInCents: 250_000_00,
+      amountMinor: 250_000_00,
       currency: "COP",
       integritySecret: "test_integrity_secret",
     });

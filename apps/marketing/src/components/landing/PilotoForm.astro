@@ -1,0 +1,281 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import Icon from "./Icon.astro";
+import { PILOT_CONSENT_TEXT, PILOT_CONSENT_VERSION } from "@/lib/pilot-consent";
+
+interface Props {
+  apiUrl: string;
+}
+
+const { apiUrl } = Astro.props;
+const arrowPath = "M5 12h14M13 6l6 6-6 6";
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const inputClass = cn(
+  "h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground shadow-xs aria-invalid:border-destructive",
+  focusRing,
+);
+const labelClass = "text-sm font-medium";
+const errorClass = "text-sm text-status-danger";
+const hintClass = "text-xs text-muted-foreground";
+
+---
+
+<div class="max-w-3xl">
+  <form
+    id="piloto-form"
+    class="glass-card relative rounded-2xl p-6 sm:p-8"
+    method="post"
+    novalidate
+    hidden
+    data-api-url={apiUrl}
+    data-consent-version={PILOT_CONSENT_VERSION}
+  >
+    <p class="text-sm text-muted-foreground">Todos los campos son obligatorios.</p>
+
+    <div class="mt-6 grid gap-5 sm:grid-cols-2">
+      <div class="grid gap-1.5">
+        <label for="piloto-nombre" class={labelClass}>Nombre completo</label>
+        <input
+          id="piloto-nombre"
+          name="name"
+          type="text"
+          required
+          autocomplete="name"
+          minlength="2"
+          maxlength="120"
+          class={inputClass}
+        />
+        <p id="piloto-nombre-error" class={errorClass} hidden></p>
+      </div>
+
+      <div class="grid gap-1.5">
+        <label for="piloto-correo" class={labelClass}>Correo electrónico</label>
+        <input
+          id="piloto-correo"
+          name="email"
+          type="email"
+          required
+          autocomplete="email"
+          inputmode="email"
+          spellcheck="false"
+          class={inputClass}
+        />
+        <p id="piloto-correo-error" class={errorClass} hidden></p>
+      </div>
+
+      <div class="grid gap-1.5">
+        <label for="piloto-empresa" class={labelClass}>Administradora o conjunto</label>
+        <input
+          id="piloto-empresa"
+          name="company"
+          type="text"
+          required
+          autocomplete="organization"
+          minlength="2"
+          maxlength="200"
+          class={inputClass}
+        />
+        <p id="piloto-empresa-error" class={errorClass} hidden></p>
+      </div>
+
+      <div class="grid gap-1.5">
+        <label for="piloto-copropiedades" class={labelClass}>Número de copropiedades</label>
+        <input
+          id="piloto-copropiedades"
+          name="coproperty_count"
+          type="number"
+          required
+          min="1"
+          max="100000"
+          step="1"
+          inputmode="numeric"
+          class={inputClass}
+        />
+        <p id="piloto-copropiedades-hint" class={hintClass}>Número entero, de 1 a 100.000.</p>
+        <p id="piloto-copropiedades-error" class={errorClass} hidden></p>
+      </div>
+
+      <div class="grid gap-1.5 sm:col-span-2">
+        <div class="flex items-start gap-3">
+          <input
+            id="piloto-consentimiento"
+            name="consent"
+            type="checkbox"
+            required
+            class={cn("mt-1 size-4 shrink-0 accent-primary", focusRing)}
+          />
+          <label for="piloto-consentimiento" class="text-sm leading-relaxed text-muted-foreground">{PILOT_CONSENT_TEXT}</label>
+        </div>
+        <p id="piloto-consentimiento-error" class={errorClass} hidden></p>
+      </div>
+    </div>
+
+    <div aria-hidden="true" class="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+      <label for="piloto-web">No llene este campo</label>
+      <input id="piloto-web" name="website" type="text" tabindex="-1" autocomplete="off" value="" />
+    </div>
+
+    <p id="piloto-estado" aria-live="polite" class="mt-5 min-h-5 text-sm text-status-danger"></p>
+
+    <div class="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+      <button
+        id="piloto-enviar"
+        type="submit"
+        class={cn(buttonVariants({ size: "lg" }), "h-11 transition-transform active:scale-[0.98]", focusRing)}
+      >
+        Solicitar piloto
+        <Icon d={arrowPath} />
+      </button>
+    </div>
+  </form>
+
+  <div id="piloto-exito" class="glass-card rounded-2xl p-6 sm:p-8" hidden tabindex="-1">
+    <p class="text-base font-medium text-status-success">Recibimos su solicitud. Le escribiremos para coordinar el piloto.</p>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById("piloto-form") as HTMLFormElement | null;
+  const success = document.getElementById("piloto-exito") as HTMLElement | null;
+  const statusEl = document.getElementById("piloto-estado") as HTMLElement | null;
+  const submitBtn = document.getElementById("piloto-enviar") as HTMLButtonElement | null;
+
+  if (form && success && statusEl && submitBtn) {
+    const apiUrl = form.dataset.apiUrl ?? "";
+    const consentVersion = form.dataset.consentVersion ?? "";
+    const sendLabel = submitBtn.textContent?.trim() ?? "Solicitar piloto";
+
+    const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const nombre = field("piloto-nombre");
+    const correo = field("piloto-correo");
+    const empresa = field("piloto-empresa");
+    const copropiedades = field("piloto-copropiedades");
+    const consentimiento = field("piloto-consentimiento");
+    const web = field("piloto-web");
+
+    const fields = [
+      {
+        input: nombre,
+        message: "Escriba su nombre completo, entre 2 y 120 caracteres.",
+        valid: () => nombre.value.trim().length >= 2 && nombre.value.trim().length <= 120,
+      },
+      {
+        input: correo,
+        message: "Escriba un correo electrónico válido.",
+        valid: () => correo.value.trim() !== "" && correo.checkValidity(),
+      },
+      {
+        input: empresa,
+        message: "Escriba la administradora o el conjunto, entre 2 y 200 caracteres.",
+        valid: () => empresa.value.trim().length >= 2 && empresa.value.trim().length <= 200,
+      },
+      {
+        input: copropiedades,
+        message: "Escriba un número entero entre 1 y 100.000.",
+        valid: () => {
+          const n = Number(copropiedades.value);
+          return copropiedades.value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 100000;
+        },
+      },
+      {
+        input: consentimiento,
+        message: "Debe autorizar el tratamiento de sus datos para enviar la solicitud.",
+        valid: () => consentimiento.checked,
+      },
+    ];
+
+    const show = (input: HTMLInputElement, message: string) => {
+      const error = document.getElementById(`${input.id}-error`);
+      const hint = document.getElementById(`${input.id}-hint`);
+      if (error) {
+        error.textContent = message;
+        error.hidden = message === "";
+      }
+      input.setAttribute("aria-invalid", String(message !== ""));
+      const describedBy = [hint?.id, message !== "" ? error?.id : undefined].filter(Boolean).join(" ");
+      if (describedBy) input.setAttribute("aria-describedby", describedBy);
+      else input.removeAttribute("aria-describedby");
+    };
+
+    const validate = (): HTMLInputElement | null => {
+      let first: HTMLInputElement | null = null;
+      for (const f of fields) {
+        const ok = f.valid();
+        show(f.input, ok ? "" : f.message);
+        if (!ok && first === null) first = f.input;
+      }
+      return first;
+    };
+
+    // Once a field is flagged, clear or update its message while the visitor corrects it.
+    for (const f of fields) {
+      const refresh = () => {
+        if (f.input.getAttribute("aria-invalid") === "true") show(f.input, f.valid() ? "" : f.message);
+      };
+      f.input.addEventListener("input", refresh);
+      f.input.addEventListener("change", refresh);
+    }
+
+    const errorMessage = async (response: Response): Promise<string> => {
+      if (response.status === 429) return "Demasiadas solicitudes. Inténtelo más tarde.";
+      if (response.status === 422) {
+        const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
+        if (typeof body?.message === "string" && body.message.trim() !== "") return body.message;
+      }
+      return "No pudimos enviar su solicitud. Inténtelo de nuevo en unos minutos.";
+    };
+
+    // The form is hidden until this script runs, so a visitor without JavaScript never sees a form that cannot send.
+    form.hidden = false;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      statusEl.textContent = "";
+
+      const first = validate();
+      if (first) {
+        statusEl.textContent = "Revise los campos marcados.";
+        first.focus();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Enviando…";
+      form.setAttribute("aria-busy", "true");
+
+      let accepted = false;
+      try {
+        const response = await fetch(`${apiUrl}/v1/public/pilot-leads`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: nombre.value.trim(),
+            email: correo.value.trim(),
+            company: empresa.value.trim(),
+            coproperty_count: Number(copropiedades.value),
+            consent: true,
+            consent_version: consentVersion,
+            website: web.value,
+          }),
+          credentials: "omit",
+          mode: "cors",
+        });
+        if (response.status === 202) accepted = true;
+        else statusEl.textContent = await errorMessage(response);
+      } catch {
+        statusEl.textContent = "No pudimos enviar su solicitud. Revise su conexión e inténtelo de nuevo.";
+      } finally {
+        form.removeAttribute("aria-busy");
+        if (accepted) {
+          form.hidden = true;
+          success.hidden = false;
+          success.focus();
+        } else {
+          submitBtn.disabled = false;
+          submitBtn.textContent = sendLabel;
+        }
+      }
+    });
+  }
+</script>

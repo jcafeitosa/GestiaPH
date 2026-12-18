@@ -1,20 +1,17 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
-import { db } from "../db/client.ts";
-import { withTenantContext, withUserContext } from "./rls.ts";
-import { requireTenantContext } from "./guard.ts";
+import { coproperties, platformRoleGrants, user } from "../db/schema.ts";
+import { authDb } from "../db/client.ts";
+import { enterTenantContext, withTenantContext, withUserContext } from "./rls.ts";
+import { findDbMembership, requireTenantContext, resolveSessionCaller } from "./guard.ts";
+import { getSessionForRequest } from "../auth/session.ts";
 import { withTenantRequest } from "./request-tx.ts";
-import {
-  getActiveCoproperty,
-  listMembershipsForUser,
-  setActiveCoproperty,
-} from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import type { ActiveCopropertySession, CopropertyRole, TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
+import { MEMBERSHIP_STATUS_IDS } from "@gestiaph/contracts/session";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -33,17 +30,17 @@ const betterAuthVersion: string = (() => {
   }
 })();
 
+type MembershipStatus = (typeof MEMBERSHIP_STATUS_IDS)[number];
+
 /**
  * Platform roles and the second factor for the web shell (CEO decision 2026-12-10). The web reads
  * `platform_roles` instead of probing /v1/platform, so non-operators never hit a 403 on it. The API
  * still enforces the grant and MFA on every /v1/platform route (modules/platform/guard.ts).
  */
-async function readPlatformSession(userId: string): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
-  const [account] = await db
-    .select({ twoFactorEnabled: user.twoFactorEnabled })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
+async function readPlatformSession(
+  userId: string,
+  twoFactorEnabled: boolean,
+): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
   const grants = await withUserContext(userId, (tx) =>
     tx
       .select({ role: platformRoleGrants.role })
@@ -52,71 +49,146 @@ async function readPlatformSession(userId: string): Promise<{ platform_roles: st
   );
   return {
     platform_roles: grants.map((g) => g.role),
-    two_factor_enabled: account?.twoFactorEnabled === true,
+    two_factor_enabled: twoFactorEnabled,
   };
+}
+
+/** Dev auth only: the header id has no session, so the flag is read from the `user` row on `authDb` (gestiaph_auth). */
+async function devTwoFactorEnabled(userId: string): Promise<boolean> {
+  const [account] = await authDb
+    .select({ twoFactorEnabled: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return account?.twoFactorEnabled === true;
 }
 
 /**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
  * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
- * Each coproperty name is read inside its own tenant context, because coproperties_tenant_isolation hides the rest.
+ * Production reads everything inside ONE user-context transaction (#352), using the memoized session from
+ * auth/session.ts.
  */
 export async function handleListMemberships(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) {
     const userOrErr = resolveUserIdFromRequest(req);
     if (userOrErr instanceof Response) return userOrErr;
+    const { listMembershipsForUser } = await import("./dev-store.ts");
     const rows = listMembershipsForUser(userOrErr);
     return Response.json({
+      // The dev store has no coproperty_management rows, so every dev membership reports ACTIVE.
       memberships: rows.map((m) => ({
         management_company_id: m.managementCompanyId,
         coproperty_id: m.copropertyId,
+        status: "ACTIVE",
         roles: m.roles,
       })),
-      ...(await readPlatformSession(userOrErr)),
+      ...(await readPlatformSession(userOrErr, await devTwoFactorEnabled(userOrErr))),
     });
   }
 
-  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
+  // Use per-request memoized session lookup (#288/#353) — no X-Coproperty-Id required for this endpoint.
+  const session = await getSessionForRequest(req);
   if (!session?.user) return errorResponse("unauthenticated");
   const userId = session.user.id;
+  const twoFactorEnabled = session.user.twoFactorEnabled === true;
 
-  const rows = await withUserContext(userId, (tx) =>
-    tx
-      .select({
-        managementCompanyId: memberships.managementCompanyId,
-        copropertyId: memberships.copropertyId,
-        roles: memberships.roles,
-      })
-      .from(memberships)
-      .where(eq(memberships.userId, userId)),
-  );
-
-  const result: {
+  // One user-context transaction for the whole response (#352): the old code opened a tenant transaction
+  // per membership, plus a separate account-status statement per membership and a separate transaction
+  // for platform roles. Statement 1 reads memberships + platform roles (both self-select under the user
+  // context; driving FROM the roles aggregate keeps one row for a user with no memberships, as before).
+  // Each coproperty read then sets that membership's tenant GUCs inside the SAME transaction — sequential
+  // statements, so coproperties_tenant_isolation and coproperty_management_tenant_read still admit only
+  // that row's coproperty at a time, exactly as the per-membership withTenantContext did — and folds
+  // app_platform_account_status into the same statement. Statements still grow by 3 per membership
+  // (2 set_config + 1 detail select) inside that one transaction. One statement total would need those
+  // policies (keyed on the single app.coproperty_id GUC) to change or a SECURITY DEFINER memberships
+  // function; see the migration proposal reported with this change.
+  type MembershipRow = {
+    management_company_id: string | null;
+    coproperty_id: string | null;
+    roles: string[] | null;
+    platform_roles: string[] | null;
+  };
+  type CopropertyRow = {
+    display_name: string | null;
+    link_status: string | null;
+    account_status: string | null;
+  };
+  type MembershipResult = {
     management_company_id: string;
     coproperty_id: string;
     coproperty_name: string;
+    status: MembershipStatus;
+    account_status?: string;
     roles: CopropertyRole[];
-  }[] = [];
-  for (const m of rows) {
-    const [co] = await withTenantContext(
-      { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId },
-      (tx) =>
-        tx
-          .select({ displayName: coproperties.displayName })
-          .from(coproperties)
-          .where(eq(coproperties.id, m.copropertyId))
-          .limit(1),
-    );
-    // Deleted after the membership read: the FK cascade removes its membership too.
-    if (!co) continue;
-    result.push({
-      management_company_id: m.managementCompanyId,
-      coproperty_id: m.copropertyId,
-      coproperty_name: co.displayName,
-      roles: m.roles as CopropertyRole[],
-    });
-  }
-  return Response.json({ memberships: result, ...(await readPlatformSession(userId)) });
+  };
+
+  const { membershipRows, result } = await withUserContext(userId, async (tx) => {
+    const membershipRows = (await tx.execute(sql`
+      select
+        m.management_company_id as management_company_id,
+        m.coproperty_id as coproperty_id,
+        m.roles as roles,
+        pr.platform_roles as platform_roles
+      from (
+        select coalesce(array_agg(g.role), '{}'::text[]) as platform_roles
+        from platform_role_grant g
+        where g.user_id = ${userId}
+      ) pr
+      left join memberships m on m.user_id = ${userId}
+    `)) as unknown as MembershipRow[];
+
+    const result: MembershipResult[] = [];
+    for (const m of membershipRows) {
+      if (!m.management_company_id || !m.coproperty_id) continue;
+      await enterTenantContext(tx, {
+        userId,
+        copropertyId: m.coproperty_id,
+        managementCompanyId: m.management_company_id,
+      });
+      const detail = (await tx.execute(sql`
+        select
+          c.display_name as display_name,
+          cm.status as link_status,
+          app_platform_account_status(${m.coproperty_id}, ${m.management_company_id}) as account_status
+        from coproperties c
+        left join coproperty_management cm
+          on cm.coproperty_id = c.id
+         and cm.management_company_id = ${m.management_company_id}
+         and cm.ended_at is null
+        where c.id = ${m.coproperty_id}
+        limit 1
+      `)) as unknown as CopropertyRow[];
+      const coproperty = detail[0];
+      // No coproperty row admitted for this membership: skipped, as the per-membership read skipped it
+      // when the coproperty row was gone.
+      if (!coproperty?.display_name) continue;
+
+      // The open link between this management company and the coproperty decides the status.
+      // No open link means the membership is still listed but reported as UNLINKED.
+      const status: MembershipStatus = (coproperty.link_status as MembershipStatus | null) ?? "UNLINKED";
+
+      result.push({
+        management_company_id: m.management_company_id,
+        coproperty_id: m.coproperty_id,
+        coproperty_name: coproperty.display_name,
+        status,
+        // RF-114 (#386): the platform account status rides along so the picker can show a suspended/closing/
+        // closed coproperty as blocked instead of offering a choice the tenant guard will refuse.
+        ...(coproperty.account_status ? { account_status: coproperty.account_status } : {}),
+        roles: (m.roles ?? []) as CopropertyRole[],
+      });
+    }
+    return { membershipRows, result };
+  });
+  const platformRoles = membershipRows[0]?.platform_roles ?? [];
+
+  return Response.json({
+    memberships: result,
+    platform_roles: platformRoles,
+    two_factor_enabled: twoFactorEnabled,
+  });
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {
@@ -131,6 +203,7 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
   if (!parsed.success) return errorResponse("invalidCopropertyId");
   const copropertyId = parsed.data.coproperty_id;
 
+  const { setActiveCoproperty } = await import("./dev-store.ts");
   const session = setActiveCoproperty(userOrErr, copropertyId);
   if (!session) return errorResponse("forbiddenCoproperty");
 
@@ -147,23 +220,17 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
  * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request.
  */
 async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
-  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
-  if (!session?.user) return errorResponse("unauthenticated");
-  const userId = session.user.id;
+  const caller = await resolveSessionCaller(req);
+  if (caller instanceof Response) return caller;
+  const userId = caller.userId;
 
   const json: unknown = await req.json().catch(() => undefined);
   const parsed = activeCopropertyBodySchema.safeParse(json);
   if (!parsed.success) return errorResponse("invalidCopropertyId");
   const copropertyId = parsed.data.coproperty_id;
 
-  const rows = await withUserContext(userId, (tx) =>
-    tx
-      .select({ managementCompanyId: memberships.managementCompanyId })
-      .from(memberships)
-      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
-      .limit(1),
-  );
-  const membership = rows[0];
+  // Same scope rule as the tenant guard (P0, 0085): no ACTIVE coproperty_management link, no switch.
+  const membership = await findDbMembership(userId, copropertyId);
   if (!membership) return errorResponse("forbiddenCoproperty");
 
   const switchedAt = new Date();
@@ -201,7 +268,7 @@ export async function handleTenantPing(req: Request): Promise<Response> {
     const ctxOrErr = await requireTenantContext(req);
     if (ctxOrErr instanceof Response) return ctxOrErr;
     return Response.json({
-      ...tenantBase(ctxOrErr, getActiveCoproperty(ctxOrErr.userId)),
+      ...tenantBase(ctxOrErr, (await import("./dev-store.ts")).getActiveCoproperty(ctxOrErr.userId)),
       rls_session: { app_coproperty_id: null, app_management_company_id: null, visible_coproperties: null },
     });
   }
@@ -215,7 +282,8 @@ export async function handleTenantPing(req: Request): Promise<Response> {
     );
     const visible = await tx.select({ id: coproperties.id }).from(coproperties);
     return Response.json({
-      ...tenantBase(ctx, getActiveCoproperty(ctx.userId)),
+      // Production never reads the dev store (RF-169, #441): no dev active session exists here.
+      ...tenantBase(ctx, null),
       rls_session: {
         app_coproperty_id: vars?.coproperty_id ?? null,
         app_management_company_id: vars?.management_company_id ?? null,

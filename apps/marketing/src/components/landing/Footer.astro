@@ -1,19 +1,25 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
+import { clusters } from "@/content/clusters";
 import { cn } from "@/lib/utils";
 
 interface Props {
+  // Section links resolved for this page (home page anchors or "/#..." on inner pages).
+  nav: { href: string; label: string }[];
   entrar: string;
-  cadastro: string;
+  pilot: string;
 }
 
-const { entrar, cadastro } = Astro.props;
+const { nav, entrar, pilot } = Astro.props;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const linkClass = `inline-flex min-h-11 min-w-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground ${focusRing}`;
-const themeClass = `min-h-11 px-3 text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground sm:min-h-8 ${focusRing}`;
 const brandClass = `inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
 const headingClass = "font-display text-sm font-bold text-foreground";
+
+const productLinks = nav.filter((link) => !link.href.endsWith("#confianza"));
+const dataLinks = nav.filter((link) => link.href.endsWith("#confianza"));
+const home = nav[0]?.href.startsWith("/#") ? "/" : "";
 ---
 
 <footer class="border-t border-border bg-background">
@@ -30,82 +36,44 @@ const headingClass = "font-display text-sm font-bold text-foreground";
       <div>
         <h2 class={headingClass}>Producto</h2>
         <ul class="mt-3 grid">
-          <li><a class={linkClass} href="#como">Cómo funciona</a></li>
-          <li><a class={linkClass} href="#modulos">Módulos</a></li>
-          <li><a class={linkClass} href="#perfiles">Perfiles</a></li>
-          <li><a class={linkClass} href="#preguntas">Preguntas</a></li>
+          {productLinks.map((link) => <li><a class={linkClass} href={link.href}>{link.label}</a></li>)}
+        </ul>
+      </div>
+
+      <div>
+        <h2 class={headingClass}>Recursos</h2>
+        <ul class="mt-3 grid">
+          {clusters.map((cluster) => <li><a class={linkClass} href={`/${cluster.slug}`}>{cluster.eyebrow}</a></li>)}
         </ul>
       </div>
 
       <div>
         <h2 class={headingClass}>Acceso</h2>
         <ul class="mt-3 grid">
-          <li><a class={linkClass} href={entrar}>Portal de la copropiedad</a></li>
-          <li><a class={linkClass} href={cadastro}>Crear cuenta</a></li>
+          <li><a class={linkClass} href={pilot}>Solicitar piloto</a></li>
+          <li><a class={linkClass} href={entrar}>Ya tengo cuenta</a></li>
         </ul>
       </div>
 
       <div>
         <h2 class={headingClass}>Datos y accesos</h2>
         <ul class="mt-3 grid">
-          <li><a class={linkClass} href="#confianza">Cómo se protegen los datos</a></li>
-          <li><a class={linkClass} href="#limites">Lo que no hace</a></li>
+          {dataLinks.map((link) => <li><a class={linkClass} href={link.href}>{link.label}</a></li>)}
+          <li><a class={linkClass} href={`${home}#limites`}>Lo que no hace</a></li>
+          <li><a class={linkClass} href="/privacidad">Política de tratamiento de datos</a></li>
+          <li><a class={linkClass} href="/terminos">Términos y condiciones</a></li>
         </ul>
-      </div>
-
-      <div>
-        <h2 id="tema-title" class={headingClass}>Tema</h2>
-        <div class="mt-3 inline-flex items-center gap-1 rounded-lg border border-border bg-background p-1" role="group" aria-labelledby="tema-title">
-          <button type="button" class={cn(buttonVariants({ variant: "ghost", size: "sm" }), themeClass)} data-theme-set="system" aria-pressed="true">Sistema</button>
-          <button type="button" class={cn(buttonVariants({ variant: "ghost", size: "sm" }), themeClass)} data-theme-set="light" aria-pressed="false">Claro</button>
-          <button type="button" class={cn(buttonVariants({ variant: "ghost", size: "sm" }), themeClass)} data-theme-set="dark" aria-pressed="false">Oscuro</button>
-        </div>
       </div>
     </div>
 
-    <div class="mt-14 border-t border-border pt-6">
-      <p class="max-w-3xl text-xs leading-relaxed text-muted-foreground">Texto interino en revisión jurídica. La información de esta página describe el estado actual del producto y puede cambiar.</p>
+    <div class="mt-14 flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-sm text-muted-foreground">GestiaPH · Propiedad horizontal en Colombia.</p>
+      <a
+        class={cn(buttonVariants({ size: "lg" }), "h-11 w-full transition-transform active:scale-[0.98] sm:w-auto", focusRing)}
+        href={pilot}
+      >
+        Solicitar piloto
+      </a>
     </div>
   </div>
 </footer>
-
-<script is:inline>
-  (() => {
-    // Theme choice: "system" clears the stored key; "light"/"dark" persist it.
-    const KEY = "gestiaph-theme";
-    const root = document.documentElement;
-    const media = matchMedia("(prefers-color-scheme: dark)");
-    const buttons = Array.from(document.querySelectorAll("[data-theme-set]"));
-
-    const stored = () => {
-      try {
-        const value = localStorage.getItem(KEY);
-        return value === "light" || value === "dark" ? value : null;
-      } catch {
-        return null;
-      }
-    };
-
-    const render = () => {
-      const choice = stored();
-      root.classList.toggle("dark", choice === "dark" || (choice === null && media.matches));
-      for (const button of buttons) {
-        button.setAttribute("aria-pressed", String(button.dataset.themeSet === (choice ?? "system")));
-      }
-    };
-
-    for (const button of buttons) {
-      button.addEventListener("click", () => {
-        const mode = button.dataset.themeSet;
-        try {
-          if (mode === "system") localStorage.removeItem(KEY);
-          else localStorage.setItem(KEY, mode);
-        } catch {}
-        render();
-      });
-    }
-
-    media.addEventListener("change", render);
-    render();
-  })();
-</script>

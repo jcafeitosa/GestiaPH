@@ -5,26 +5,38 @@ on:
     branches: [main]
   # No base filter: stacked PRs (base is another feature branch) must get CI too.
   pull_request:
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs on PR branches only; main runs always finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   repo-sanity:
     name: Repo + Graphify
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
 
-      - uses: actions/setup-python@v5
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -40,45 +52,68 @@ jobs:
       - name: Install toolchain
         run: bun install --frozen-lockfile
 
+      # Report-only for now: at adoption, bun audit exits 1 on 5 moderate advisories in
+      # build-time transitive deps (css-what via astro/svgo, esbuild via vite/drizzle-kit,
+      # glob via @stoplight/spectral). Flip to a blocking gate once those are fixed or an
+      # allowlist with expiry exists; until then the findings stay visible in the job log.
+      - name: Audit dependencies (bun audit, report-only)
+        continue-on-error: true
+        run: bun audit
+
       - name: Graphify (doctor + AST index)
         run: bun run graphify:check
 
+      - name: Migration journal is monotonic (drizzle skips out-of-order entries)
+        run: bun run db:check-journal
+
+      # Router suite on this Linux runner: exercises the real GNU `timeout` path
+      # (#642) that a macOS host without coreutils can only skip. The suite is
+      # self-contained (fake omp/codex/NIM on 127.0.0.1, no model calls).
+      - name: Router tests (scripts/ai/route-test.sh)
+        run: bash scripts/ai/route-test.sh
+
   api:
     name: API tests
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres. It runs as the
     # non-superuser owner, so FORCE RLS is exercised on every route, not only in the Tenant RLS job.
     env:
       NODE_ENV: test
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Log in to GHCR for mirrored CI images
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
       # The connection string is built in the step, not stored in workflow env, and exported for later steps.
       - name: Export database URLs
-        env:
-          PGPASSWORD_CI: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           url="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
@@ -91,40 +126,249 @@ jobs:
       - name: Typecheck API
         run: bun run --cwd apps/api typecheck
 
+      - name: OpenAPI spec is up to date
+        run: bun run openapi:check
+
+      - name: Lint OpenAPI
+        run: bun run openapi:lint
+
       # The API runs as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
         run: bun run db:migrate
 
+      # S3 documents proof (s3-storage.test.ts) against a real S3-compatible endpoint: SeaweedFS, the same server and pin as compose.yaml.
+      # MinIO was the first choice, but its official image is no longer published (Docker Hub returns 404 for minio/minio, verified 2026-12-15).
+      - name: Start S3-compatible storage and create the documents bucket
+        run: |
+          set -euo pipefail
+          access_key="$(openssl rand -hex 16)"
+          secret_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$access_key"
+          echo "::add-mask::$secret_key"
+          s3_conf_dir="$RUNNER_TEMP/gestiaph-s3-ci"
+          mkdir -p "$s3_conf_dir"
+          printf '{"identities":[{"name":"ci-documents","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$access_key" "$secret_key" > "$s3_conf_dir/s3.json"
+          for attempt in 1 2 3 4; do
+            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c && break
+            [ "$attempt" -eq 4 ] && { echo "::error::SeaweedFS image pull failed after 4 attempts"; exit 1; }
+            sleep $((attempt * 15))
+          done
+          docker run -d --name s3-ci -p 127.0.0.1:8333:8333 \
+            -e AWS_ACCESS_KEY_ID="$access_key" -e AWS_SECRET_ACCESS_KEY="$secret_key" \
+            -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
+            -v gestiaph-s3-ci-data:/data \
+            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c \
+            server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=8
+          for _ in $(seq 120); do
+            if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
+              docker logs s3-ci || true
+              echo "::error::SeaweedFS container exited before listening on 8333"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null || { docker logs s3-ci || true; echo "::error::SeaweedFS not listening on 8333 after 120s"; exit 1; }
+          # Create the bucket (retry: the S3 port opens before the filer and volume servers can take writes, so TCP alone is not readiness).
+          for _ in $(seq 30); do
+            if AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3 mb s3://gestiaph-documents; then
+              break
+            fi
+            sleep 2
+          done
+          AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3api head-bucket --bucket gestiaph-documents
+          echo "DOCUMENT_S3_ENDPOINT=http://127.0.0.1:8333" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_BUCKET=gestiaph-documents" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_ACCESS_KEY=$access_key" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
+
+      - name: Generate broker TLS material (CI only)
+        run: bash infra/mqtt/gen-tls.sh
+
+      - name: Provision MQTT tenant agents and start the broker
+        run: |
+          set -euo pipefail
+          bash infra/mqtt/provision-agent.sh agent-a "11111111-1111-4111-8111-111111111111" > /tmp/agent-a.txt
+          bash infra/mqtt/provision-agent.sh agent-b "22222222-2222-4222-8222-222222222222" > /tmp/agent-b.txt
+          bash infra/mqtt/provision-agent.sh device-a "11111111-1111-4111-8111-111111111111" device > /tmp/device-a.txt
+          bash infra/mqtt/provision-agent.sh agent-role-a "11111111-1111-4111-8111-111111111111" agent > /tmp/agent-role-a.txt
+          bash infra/mqtt/provision-agent.sh device-b "22222222-2222-4222-8222-222222222222" device > /tmp/device-b.txt
+          pa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-a.txt)"
+          pb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-b.txt)"
+          pda="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-a.txt)"
+          paa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-role-a.txt)"
+          pdb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-b.txt)"
+          echo "::add-mask::$pa"
+          echo "::add-mask::$pb"
+          echo "::add-mask::$pda"
+          echo "::add-mask::$paa"
+          echo "::add-mask::$pdb"
+          echo "MQTT_TEST_HOST=127.0.0.1" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_TLS_PORT=8883" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_CA=$GITHUB_WORKSPACE/infra/mqtt/secrets/tls/ca.crt" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_A=agent-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_B=agent-b" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_DEVICE_A=device-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_AGENT_A=agent-role-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_DEVICE_B=device-b" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_COPROPERTY_A=11111111-1111-4111-8111-111111111111" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_COPROPERTY_B=22222222-2222-4222-8222-222222222222" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_A=$pa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_B=$pb" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_A=$pda" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_AGENT_A=$paa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_B=$pdb" >> "$GITHUB_ENV"
+          # RF-176: entrypoint copia a chave do broker (600 no host) para /mosquitto/data como mosquitto:600
+          # antes do broker perder privilégios (keyfile no mosquitto.conf aponta para a cópia).
+          docker run -d --name mqtt-ci -p 127.0.0.1:8883:8883 \
+            -v "$PWD/infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
+            -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
+            -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
+            -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
+            --entrypoint sh \
+            public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
+          # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
+              docker logs mqtt-ci || true
+              echo "::error::Mosquitto container exited before listening on 8883"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null
+
+      # Real-broker proof for platform NATS provisioning (provision.integration.test.ts): the
+      # broker boots the config rendered by renderBrokerConfig for the two test organizations,
+      # so account isolation and the per-organization credentials run exactly as rendered.
+      # Passwords are generated per run, masked, and exported for the gated test.
+      - name: Start NATS broker for the provisioning integration test
+        run: |
+          set -euo pipefail
+          provisioner_pass_a="$(openssl rand -hex 24)"
+          provisioner_pass_b="$(openssl rand -hex 24)"
+          runtime_pass_a="$(openssl rand -hex 24)"
+          runtime_pass_b="$(openssl rand -hex 24)"
+          echo "::add-mask::$provisioner_pass_a"
+          echo "::add-mask::$provisioner_pass_b"
+          echo "::add-mask::$runtime_pass_a"
+          echo "::add-mask::$runtime_pass_b"
+          conf_dir="$RUNNER_TEMP/gestiaph-nats-prov-ci"
+          mkdir -p "$conf_dir"
+          render_script="$GITHUB_WORKSPACE/.nats-ci-render.ts"
+          {
+            printf '%s\n' 'import { renderBrokerConfig } from "./apps/api/src/platform/nats/permissions.ts";'
+            printf '%s\n' 'import { writeFileSync } from "node:fs";'
+            printf '%s\n' 'writeFileSync(process.env.NATS_CI_CONF_PATH ?? "", renderBrokerConfig([{ organizationId: "3f2b8c1e-9d4a-4b6e-8f10-2a7c5d9e1b30", consumers: ["platform"], runtimePassword: process.env.NATS_CI_RUNTIME_PASSWORD_A ?? "", provisionerPassword: process.env.NATS_CI_PROVISIONER_PASSWORD_A ?? "" }, { organizationId: "7a1d0e42-6c3b-4f8a-9e21-5b4d8c2f7a91", consumers: ["platform"], runtimePassword: process.env.NATS_CI_RUNTIME_PASSWORD_B ?? "", provisionerPassword: process.env.NATS_CI_PROVISIONER_PASSWORD_B ?? "" }]));'
+          } > "$render_script"
+          NATS_CI_CONF_PATH="$conf_dir/nats.conf" \
+          NATS_CI_RUNTIME_PASSWORD_A="$runtime_pass_a" \
+          NATS_CI_PROVISIONER_PASSWORD_A="$provisioner_pass_a" \
+          NATS_CI_RUNTIME_PASSWORD_B="$runtime_pass_b" \
+          NATS_CI_PROVISIONER_PASSWORD_B="$provisioner_pass_b" \
+          bun run "$render_script"
+          rm -f "$render_script"
+          docker run -d --name nats-prov-ci -p 127.0.0.1:4222:4222 -p 127.0.0.1:8222:8222 \
+            -v "$conf_dir/nats.conf:/etc/nats/nats.conf:ro" \
+            -v gestiaph-nats-prov-data:/data \
+            public.ecr.aws/docker/library/nats@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
+            -c /etc/nats/nats.conf -js -m 8222
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' nats-prov-ci)" != "true" ]; then
+              docker logs nats-prov-ci || true
+              echo "::error::NATS container exited before listening on 8222"
+              exit 1
+            fi
+            if curl -fs http://127.0.0.1:8222/varz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:8222/varz >/dev/null
+          echo "NATS_PROVISION_TEST=1" >> "$GITHUB_ENV"
+          echo "NATS_TEST_URL=nats://127.0.0.1:4222" >> "$GITHUB_ENV"
+          echo "NATS_TEST_PROVISIONER_PASSWORD_A=$provisioner_pass_a" >> "$GITHUB_ENV"
+          echo "NATS_TEST_PROVISIONER_PASSWORD_B=$provisioner_pass_b" >> "$GITHUB_ENV"
+          echo "NATS_TEST_RUNTIME_PASSWORD_A=$runtime_pass_a" >> "$GITHUB_ENV"
+          echo "NATS_TEST_RUNTIME_PASSWORD_B=$runtime_pass_b" >> "$GITHUB_ENV"
+
       - name: Test API
         working-directory: apps/api
-        run: bun test
+        env:
+          REQUIRE_DB: "1"
+          REQUIRE_SUPERUSER_DB: "1"
+        # The superuser URL is set for this step only (same as the tenant-rls job), so the M43 escalation block runs instead of skipping.
+        run: TEST_SUPERUSER_DATABASE_URL="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph" bun test
+
+      - name: CI service container logs
+        if: failure()
+        run: |
+          docker logs s3-ci || true
+          docker logs mqtt-ci || true
+          docker logs nats-prov-ci || true
+
+      - name: Stop CI service containers
+        if: always()
+        run: docker rm -f s3-ci mqtt-ci nats-prov-ci || true
 
   contracts:
     name: Contracts tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -132,15 +376,110 @@ jobs:
       - name: Test contracts
         run: bun run test:contracts
 
+  agent-runtime:
+    name: Agent runtime
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Log in to GHCR for mirrored CI images
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install agent runtime dependencies
+        working-directory: apps/agent-runtime
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install desktop fork dependencies
+        working-directory: apps/agent-runtime/upstream
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck node
+        working-directory: apps/agent-runtime/upstream
+        run: bun run typecheck:node
+
+      # Real-broker proof for the NATS transport (adapters/nats/transport.integration.test.ts): a plain JetStream broker, no auth; the test creates its own stream and consumer.
+      - name: Start NATS broker for the transport integration test
+        run: |
+          set -euo pipefail
+          docker run -d --name nats-rt-ci -p 127.0.0.1:4222:4222 -p 127.0.0.1:8222:8222 \
+            -v gestiaph-nats-rt-data:/data \
+            public.ecr.aws/docker/library/nats@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
+            -js -sd /data -m 8222
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' nats-rt-ci)" != "true" ]; then
+              docker logs nats-rt-ci || true
+              echo "::error::NATS container exited before listening on 8222"
+              exit 1
+            fi
+            if curl -fs http://127.0.0.1:8222/varz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:8222/varz >/dev/null
+          echo "GESTIAPH_TEST_NATS_URL=nats://127.0.0.1:4222" >> "$GITHUB_ENV"
+      - name: Test focused suites
+        working-directory: apps/agent-runtime
+        run: bun test src/runtime-database.test.ts src/headless-broker.test.ts src/headless-health.test.ts src/secret-broker-client.test.ts contract-tests adapters/nats adapters/catalog adapters/gates
+
+      # apps/agent-runtime is the bun workspace root and excludes upstream/apps/*, so the installs
+      # above never install apps/mobile deps. Without them, mobile codegen (expo customize via the
+      # with-rocketsim plugin) and the typecheck fail on missing modules. Non-frozen because
+      # upstream/bun.lock is stale (e.g. @types/bun added since it was saved).
+      - name: Install mobile dependencies
+        working-directory: apps/agent-runtime/upstream/apps/mobile
+        run: bun install --ignore-scripts --minimum-release-age=0
+
+      - name: Typecheck mobile
+        working-directory: apps/agent-runtime/upstream
+        run: bun run typecheck:mobile
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          install -d "$RUNNER_TEMP/bin"
+          install -m 0755 gitleaks "$RUNNER_TEMP/bin/gitleaks"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Scan agent runtime for secrets
+        working-directory: apps/agent-runtime
+        run: gitleaks dir . --config ../../.gitleaks.toml --redact
+
   web-typecheck:
     name: Web typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -148,32 +487,134 @@ jobs:
       - name: Typecheck web
         run: bun run typecheck:web
 
+      - name: Test web
+        run: bun run test:web
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Fix expired Microsoft apt key
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run E2E suite
+        env:
+          CI: "true"
+        run: bun run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  marketing:
+    name: Marketing build + E2E (Playwright + axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build marketing
+        env:
+          PUBLIC_SITE_URL: http://127.0.0.1:4175
+          PUBLIC_APP_URL: http://127.0.0.1:8080
+          PUBLIC_API_URL: http://127.0.0.1:8081
+        run: bun run build:marketing
+
+      - name: Fix expired Microsoft apt key
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/packages.microsoft.com.list
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Test public marketing pages
+        env:
+          CI: "true"
+        run: bun run test:e2e:marketing
+
+      - name: Upload marketing Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: marketing-playwright-report
+          path: |
+            playwright-marketing-report/
+            test-results/marketing/
+          retention-days: 7
+
   tenant-rls:
     name: Tenant RLS (Postgres)
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:19
-        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    timeout-minutes: 45
     env:
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - name: Log in to GHCR for mirrored CI images
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -182,40 +623,399 @@ jobs:
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
       - name: Bootstrap the non-superuser owner
-        env:
-          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
         run: bun run db:migrate
 
+      # S3 documents proof (s3-storage.test.ts) against a real S3-compatible endpoint: SeaweedFS, the same server and pin as compose.yaml.
+      # MinIO was the first choice, but its official image is no longer published (Docker Hub returns 404 for minio/minio, verified 2026-12-15).
+      - name: Start S3-compatible storage and create the documents bucket
+        run: |
+          set -euo pipefail
+          access_key="$(openssl rand -hex 16)"
+          secret_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$access_key"
+          echo "::add-mask::$secret_key"
+          s3_conf_dir="$RUNNER_TEMP/gestiaph-s3-ci"
+          mkdir -p "$s3_conf_dir"
+          printf '{"identities":[{"name":"ci-documents","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$access_key" "$secret_key" > "$s3_conf_dir/s3.json"
+          for attempt in 1 2 3 4; do
+            docker pull ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c && break
+            [ "$attempt" -eq 4 ] && { echo "::error::SeaweedFS image pull failed after 4 attempts"; exit 1; }
+            sleep $((attempt * 15))
+          done
+          docker run -d --name s3-ci -p 127.0.0.1:8333:8333 \
+            -e AWS_ACCESS_KEY_ID="$access_key" -e AWS_SECRET_ACCESS_KEY="$secret_key" \
+            -v "$s3_conf_dir/s3.json:/etc/seaweedfs/s3.json:ro" \
+            -v gestiaph-s3-ci-data:/data \
+            ghcr.io/jcafeitosa/gestiaph-mirror/seaweedfs@sha256:eb5f1f02e69e57dc899772131fbae5d66891ce7b80ecf9cad7af843e29317f6c \
+            server -filer -s3 -s3.config=/etc/seaweedfs/s3.json -s3.encryptVolumeData -dir=/data -volume.max=8
+          for _ in $(seq 120); do
+            if [ "$(docker inspect -f '{{.State.Running}}' s3-ci)" != "true" ]; then
+              docker logs s3-ci || true
+              echo "::error::SeaweedFS container exited before listening on 8333"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8333) 2>/dev/null || { docker logs s3-ci || true; echo "::error::SeaweedFS not listening on 8333 after 120s"; exit 1; }
+          # Create the bucket (retry: the S3 port opens before the filer and volume servers can take writes, so TCP alone is not readiness).
+          for _ in $(seq 30); do
+            if AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3 mb s3://gestiaph-documents; then
+              break
+            fi
+            sleep 2
+          done
+          AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3api head-bucket --bucket gestiaph-documents
+          echo "DOCUMENT_S3_ENDPOINT=http://127.0.0.1:8333" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_BUCKET=gestiaph-documents" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_ACCESS_KEY=$access_key" >> "$GITHUB_ENV"
+          echo "DOCUMENT_S3_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
+
+      - name: Generate broker TLS material (CI only)
+        run: bash infra/mqtt/gen-tls.sh
+
+      - name: Provision MQTT tenant agents and start the broker
+        run: |
+          set -euo pipefail
+          bash infra/mqtt/provision-agent.sh agent-a "11111111-1111-4111-8111-111111111111" > /tmp/agent-a.txt
+          bash infra/mqtt/provision-agent.sh agent-b "22222222-2222-4222-8222-222222222222" > /tmp/agent-b.txt
+          bash infra/mqtt/provision-agent.sh device-a "11111111-1111-4111-8111-111111111111" device > /tmp/device-a.txt
+          bash infra/mqtt/provision-agent.sh agent-role-a "11111111-1111-4111-8111-111111111111" agent > /tmp/agent-role-a.txt
+          bash infra/mqtt/provision-agent.sh device-b "22222222-2222-4222-8222-222222222222" device > /tmp/device-b.txt
+          pa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-a.txt)"
+          pb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-b.txt)"
+          pda="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-a.txt)"
+          paa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-role-a.txt)"
+          pdb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-b.txt)"
+          echo "::add-mask::$pa"
+          echo "::add-mask::$pb"
+          echo "::add-mask::$pda"
+          echo "::add-mask::$paa"
+          echo "::add-mask::$pdb"
+          echo "MQTT_TEST_HOST=127.0.0.1" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_TLS_PORT=8883" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_CA=$GITHUB_WORKSPACE/infra/mqtt/secrets/tls/ca.crt" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_A=agent-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_B=agent-b" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_DEVICE_A=device-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_AGENT_A=agent-role-a" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_USER_DEVICE_B=device-b" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_COPROPERTY_A=11111111-1111-4111-8111-111111111111" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_COPROPERTY_B=22222222-2222-4222-8222-222222222222" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_A=$pa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_B=$pb" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_A=$pda" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_AGENT_A=$paa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_B=$pdb" >> "$GITHUB_ENV"
+          # RF-176: entrypoint copia a chave do broker (600 no host) para /mosquitto/data como mosquitto:600
+          # antes do broker perder privilégios (keyfile no mosquitto.conf aponta para a cópia).
+          docker run -d --name mqtt-ci -p 127.0.0.1:8883:8883 \
+            -v "$PWD/infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
+            -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
+            -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
+            -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
+            --entrypoint sh \
+            public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
+          # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
+              docker logs mqtt-ci || true
+              echo "::error::Mosquitto container exited before listening on 8883"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null
+
+      # Real-broker proof for platform NATS provisioning (provision.integration.test.ts): the
+      # broker boots the config rendered by renderBrokerConfig for the two test organizations,
+      # so account isolation and the per-organization credentials run exactly as rendered.
+      # Passwords are generated per run, masked, and exported for the gated test.
+      - name: Start NATS broker for the provisioning integration test
+        run: |
+          set -euo pipefail
+          provisioner_pass_a="$(openssl rand -hex 24)"
+          provisioner_pass_b="$(openssl rand -hex 24)"
+          runtime_pass_a="$(openssl rand -hex 24)"
+          runtime_pass_b="$(openssl rand -hex 24)"
+          echo "::add-mask::$provisioner_pass_a"
+          echo "::add-mask::$provisioner_pass_b"
+          echo "::add-mask::$runtime_pass_a"
+          echo "::add-mask::$runtime_pass_b"
+          conf_dir="$RUNNER_TEMP/gestiaph-nats-prov-ci"
+          mkdir -p "$conf_dir"
+          render_script="$GITHUB_WORKSPACE/.nats-ci-render.ts"
+          {
+            printf '%s\n' 'import { renderBrokerConfig } from "./apps/api/src/platform/nats/permissions.ts";'
+            printf '%s\n' 'import { writeFileSync } from "node:fs";'
+            printf '%s\n' 'writeFileSync(process.env.NATS_CI_CONF_PATH ?? "", renderBrokerConfig([{ organizationId: "3f2b8c1e-9d4a-4b6e-8f10-2a7c5d9e1b30", consumers: ["platform"], runtimePassword: process.env.NATS_CI_RUNTIME_PASSWORD_A ?? "", provisionerPassword: process.env.NATS_CI_PROVISIONER_PASSWORD_A ?? "" }, { organizationId: "7a1d0e42-6c3b-4f8a-9e21-5b4d8c2f7a91", consumers: ["platform"], runtimePassword: process.env.NATS_CI_RUNTIME_PASSWORD_B ?? "", provisionerPassword: process.env.NATS_CI_PROVISIONER_PASSWORD_B ?? "" }]));'
+          } > "$render_script"
+          NATS_CI_CONF_PATH="$conf_dir/nats.conf" \
+          NATS_CI_RUNTIME_PASSWORD_A="$runtime_pass_a" \
+          NATS_CI_PROVISIONER_PASSWORD_A="$provisioner_pass_a" \
+          NATS_CI_RUNTIME_PASSWORD_B="$runtime_pass_b" \
+          NATS_CI_PROVISIONER_PASSWORD_B="$provisioner_pass_b" \
+          bun run "$render_script"
+          rm -f "$render_script"
+          docker run -d --name nats-prov-ci -p 127.0.0.1:4222:4222 -p 127.0.0.1:8222:8222 \
+            -v "$conf_dir/nats.conf:/etc/nats/nats.conf:ro" \
+            -v gestiaph-nats-prov-data:/data \
+            public.ecr.aws/docker/library/nats@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961 \
+            -c /etc/nats/nats.conf -js -m 8222
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' nats-prov-ci)" != "true" ]; then
+              docker logs nats-prov-ci || true
+              echo "::error::NATS container exited before listening on 8222"
+              exit 1
+            fi
+            if curl -fs http://127.0.0.1:8222/varz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:8222/varz >/dev/null
+          echo "NATS_PROVISION_TEST=1" >> "$GITHUB_ENV"
+          echo "NATS_TEST_URL=nats://127.0.0.1:4222" >> "$GITHUB_ENV"
+          echo "NATS_TEST_PROVISIONER_PASSWORD_A=$provisioner_pass_a" >> "$GITHUB_ENV"
+          echo "NATS_TEST_PROVISIONER_PASSWORD_B=$provisioner_pass_b" >> "$GITHUB_ENV"
+          echo "NATS_TEST_RUNTIME_PASSWORD_A=$runtime_pass_a" >> "$GITHUB_ENV"
+          echo "NATS_TEST_RUNTIME_PASSWORD_B=$runtime_pass_b" >> "$GITHUB_ENV"
+
       - name: Test API with RLS
         working-directory: apps/api
-        run: bun test
+        env:
+          REQUIRE_DB: "1"
+          REQUIRE_SUPERUSER_DB: "1"
+        run: |
+          # The superuser URL is set for this step only, so the escalation suites can check that SET ROLE to the owner fails.
+          TEST_SUPERUSER_DATABASE_URL="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph" bun test
+
+  demo-seed:
+    name: Demo seed (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Runs the demo seed twice on a clean database as the non-superuser owner: it must succeed and be idempotent.
+    # Users are only created here; the demo password is random per run, masked, and never stored.
+    env:
+      NODE_ENV: development
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Bootstrap the non-superuser owner
+        run: |
+          set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
+          owner_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
+          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: bun run db:migrate
+
+      - name: Seed demo data twice (idempotent)
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          seed_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$seed_pass"
+          export SEED_DEV_PASSWORD="$seed_pass"
+          export WEB_ORIGIN=http://localhost:5173 BETTER_AUTH_URL=http://localhost:3000
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 32)" PUBLIC_SITE_URL=http://localhost:4321 PUBLIC_APP_URL=http://localhost:5173
+          # No literal credential in this file (#669): the Gmail app password is generated per run and masked.
+          # The seed runs with APP_ENV=development, so mail goes to the local outbox file and is never sent.
+          gmail_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$gmail_pass"
+          export GMAIL_USER=bot@gmail.test GMAIL_APP_PASSWORD="$gmail_pass" EMAIL_FROM="GestiaPH <bot@gmail.test>"
+          bun run seed
+          bun run seed
+
+  backup-restore-drill:
+    name: Backup and restore drill (Postgres)
+    runs-on: ubuntu-latest
+    # The drill starts an ephemeral Postgres container and waits for it; 30 minutes bounds a stuck run.
+    timeout-minutes: 30
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-cache-v2-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
+      - name: Start Postgres (random per-run password)
+        run: bash scripts/ci/start-postgres.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # Same owner bootstrap as the tenant-rls job: the migrations run as the non-superuser owner.
+      - name: Bootstrap the non-superuser owner
+        run: |
+          set -euo pipefail
+          export PGPASSWORD="$PGPASSWORD_CI"
+          owner_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
+          auth_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$auth_pass"
+          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -v auth_password="$auth_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          auth_url="postgres://gestiaph_auth:$auth_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$auth_url"
+          echo "AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "TEST_AUTH_DATABASE_URL=$auth_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "TEST_API_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: bun run db:migrate
+
+      # pg_dump needs a role that bypasses RLS, so the dump uses the superuser of the CI service (never the owner).
+      # The client runs in a postgres:19 container, because pg_dump refuses a server newer than its own major.
+      - name: Back up the database
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/gestiaph-backups
+        run: |
+          set -euo pipefail
+          url="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          DATABASE_URL="$url" bash scripts/backup/pg-backup.sh
+
+      - name: Restore drill (ephemeral Postgres, verified against the manifest)
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/gestiaph-backups
+        run: bash scripts/backup/pg-restore-drill.sh
 
   mqtt-tenant:
     name: MQTT cross-tenant (Mosquitto TLS)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       NODE_ENV: test
       COPROPERTY_A: 11111111-1111-4111-8111-111111111111
       COPROPERTY_B: 22222222-2222-4222-8222-222222222222
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      - name: Cache Bun global cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -223,23 +1023,40 @@ jobs:
       - name: Generate broker TLS material (CI only)
         run: bash infra/mqtt/gen-tls.sh
 
-      - name: Provision two tenant agents and start the broker
+      - name: Provision tenant agents (legacy and device/agent role users) and start the broker
         run: |
           set -euo pipefail
           bash infra/mqtt/provision-agent.sh agent-a "$COPROPERTY_A" > /tmp/agent-a.txt
           bash infra/mqtt/provision-agent.sh agent-b "$COPROPERTY_B" > /tmp/agent-b.txt
+          # Role users for the device/agent grant cases (mqtt-cross-tenant.test.ts ROLE_LIVE gate): a device and an agent in A, a device in B.
+          bash infra/mqtt/provision-agent.sh device-a "$COPROPERTY_A" device > /tmp/device-a.txt
+          bash infra/mqtt/provision-agent.sh agent-role-a "$COPROPERTY_A" agent > /tmp/agent-role-a.txt
+          bash infra/mqtt/provision-agent.sh device-b "$COPROPERTY_B" device > /tmp/device-b.txt
           pa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-a.txt)"
           pb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-b.txt)"
+          pda="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-a.txt)"
+          paa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-role-a.txt)"
+          pdb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/device-b.txt)"
           echo "::add-mask::$pa"
           echo "::add-mask::$pb"
+          echo "::add-mask::$pda"
+          echo "::add-mask::$paa"
+          echo "::add-mask::$pdb"
           echo "MQTT_TEST_PASS_A=$pa" >> "$GITHUB_ENV"
           echo "MQTT_TEST_PASS_B=$pb" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_A=$pda" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_AGENT_A=$paa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_DEVICE_B=$pdb" >> "$GITHUB_ENV"
+          # RF-176: entrypoint copia a chave do broker (600 no host) para /mosquitto/data como mosquitto:600
+          # antes do broker perder privilégios (keyfile no mosquitto.conf aponta para a cópia).
           docker run -d --name mqtt-ci -p 127.0.0.1:8883:8883 \
             -v "$PWD/infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
             -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
-            eclipse-mosquitto:2
+            --entrypoint sh \
+            public.ecr.aws/docker/library/eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4 \
+            -c 'cp /mosquitto/config/tls/server.key /mosquitto/data/server.key && chmod 600 /mosquitto/data/server.key && chown mosquitto:mosquitto /mosquitto/data/server.key && exec mosquitto -c /mosquitto/config/mosquitto.conf'
           # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
           for _ in $(seq 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
@@ -257,11 +1074,16 @@ jobs:
       - name: Cross-tenant ACL against the live broker
         working-directory: apps/api
         env:
+          REQUIRE_MQTT: "1"
           MQTT_TEST_HOST: 127.0.0.1
           MQTT_TEST_TLS_PORT: "8883"
           MQTT_TEST_CA: ${{ github.workspace }}/infra/mqtt/secrets/tls/ca.crt
           MQTT_TEST_USER_A: agent-a
           MQTT_TEST_USER_B: agent-b
+          # Role users (device/agent grants); their passwords arrive via GITHUB_ENV like MQTT_TEST_PASS_A/B above.
+          MQTT_TEST_USER_DEVICE_A: device-a
+          MQTT_TEST_USER_AGENT_A: agent-role-a
+          MQTT_TEST_USER_DEVICE_B: device-b
           MQTT_TEST_COPROPERTY_A: ${{ env.COPROPERTY_A }}
           MQTT_TEST_COPROPERTY_B: ${{ env.COPROPERTY_B }}
         run: bun test src/tenant/mqtt-cross-tenant.test.ts src/tenant/mqtt-isolation.test.ts
@@ -277,15 +1099,137 @@ jobs:
   containers:
     name: Docker build
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
     env:
-      # Build-time placeholders for compose interpolation only; no container from this build is run here.
-      POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-      POSTGRES_OWNER_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-      BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
+      COMPOSE_PROJECT_NAME: gestiaph
     steps:
-      - uses: actions/checkout@v4
+      - name: Log in to GHCR for mirrored base images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
+      - name: Generate build-only interpolation values
+        run: |
+          set -euo pipefail
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD POSTGRES_AUTH_PASSWORD BETTER_AUTH_SECRET ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET REDIS_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$var=$value" >> "$GITHUB_ENV"
+          done
 
       - name: Build images
         run: docker compose build
+
+      # Reuses the web image this job builds with `docker compose build`; compose.yaml web matches container-publish.yml
+      # (context ., apps/web/Dockerfile, no image: key), so the tag is gestiaph-web:latest. No push, login or signing.
+      - name: Assert x86_64 runner and linux/amd64 web image
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+          test "$(docker image inspect --format '{{.Architecture}}' gestiaph-web:latest)" = "amd64"
+
+      # Image secret scanning is intentionally outside this gate, as in container-publish.yml.
+      - name: Scan web image with Trivy (fails on CRITICAL/HIGH with a fix)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: gestiaph-web:latest
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  migration-queue:
+    name: migration-queue
+    # Only PRs and merge queue entries have a base to compare against; a push to main has none.
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history so the base ref (origin/<base> or the merge group base sha) is available.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Check migration queue (pull request, against its base branch)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bun run --cwd apps/api db:check-queue "origin/$BASE_REF"
+
+      - name: Check migration queue (merge group, against its base sha)
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: bun run --cwd apps/api db:check-queue "$BASE_SHA"
+
+  # Single aggregator check for branch protection / merge-queue rulesets: passes only when every
+  # job above passed. migration-queue is skipped on push to main (no base to compare against) and
+  # only there. Requiring ci-ok in the ruleset is an admin action (see docs/ops/merge-queue.md);
+  # until then the individual checks above remain required as well.
+  ci-ok:
+    name: ci-ok
+    needs: [repo-sanity, api, contracts, agent-runtime, web-typecheck, e2e, marketing, tenant-rls, demo-seed, backup-restore-drill, mqtt-tenant, containers, migration-queue]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Assert all required jobs passed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPO_SANITY: ${{ needs.repo-sanity.result }}
+          API: ${{ needs.api.result }}
+          CONTRACTS: ${{ needs.contracts.result }}
+          AGENT_RUNTIME: ${{ needs.agent-runtime.result }}
+          WEB_TYPECHECK: ${{ needs.web-typecheck.result }}
+          E2E: ${{ needs.e2e.result }}
+          MARKETING: ${{ needs.marketing.result }}
+          TENANT_RLS: ${{ needs.tenant-rls.result }}
+          DEMO_SEED: ${{ needs.demo-seed.result }}
+          BACKUP_RESTORE_DRILL: ${{ needs.backup-restore-drill.result }}
+          MQTT_TENANT: ${{ needs.mqtt-tenant.result }}
+          CONTAINERS: ${{ needs.containers.result }}
+          MIGRATION_QUEUE: ${{ needs.migration-queue.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          check() {
+            name="$1"; result="$2"; allow_skipped="${3:-}"
+            if [ "$result" = "success" ]; then return 0; fi
+            if [ "$allow_skipped" = "allow-skipped" ] && [ "$result" = "skipped" ]; then return 0; fi
+            echo "::error::$name finished with result '$result' (expected success)"
+            fail=1
+          }
+          check repo-sanity "$REPO_SANITY"
+          check api "$API"
+          check contracts "$CONTRACTS"
+          check agent-runtime "$AGENT_RUNTIME"
+          check web-typecheck "$WEB_TYPECHECK"
+          check e2e "$E2E"
+          check marketing "$MARKETING"
+          check tenant-rls "$TENANT_RLS"
+          check demo-seed "$DEMO_SEED"
+          check backup-restore-drill "$BACKUP_RESTORE_DRILL"
+          check mqtt-tenant "$MQTT_TENANT"
+          check containers "$CONTAINERS"
+          # Pushes to main have no base branch/SHA, so migration-queue does not run there.
+          if [ "$EVENT_NAME" = "push" ]; then
+            check migration-queue "$MIGRATION_QUEUE" allow-skipped
+          else
+            check migration-queue "$MIGRATION_QUEUE"
+          fi
+          exit "$fail"

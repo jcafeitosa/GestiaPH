@@ -1,0 +1,7 @@
+.schedule-pane {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--gestiaph-bg-canvas);
+  padding: var(--gestiaph-space-4) var(--gestiaph-space-6) var(--gestiaph-space-6);
+}

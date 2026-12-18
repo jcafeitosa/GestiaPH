@@ -1,21 +1,89 @@
+# RF-055 (#339): anonymous routes are rate-limited by client IP at the edge (the API applies the
+# same buckets per instance in security/rate-limit-anonymous.ts). Zones live at http level; this
+# file is included there via conf.d, so the zone sits outside the server block below.
+# GET on the MCP event-stream routes is tenant-authenticated, so those requests carry an empty
+# key and are not counted by the zone (the POST discovery calls are public and counted).
+map "$request_method $uri" $gestiaph_anon_key {
+    "~^GET /v1/(agents|integrations/openbot)/mcp$" "";
+    default $binary_remote_addr;
+}
+limit_req_zone $gestiaph_anon_key zone=gestiaph_anon:10m rate=10r/s;
+
 server {
-  listen 80;
+  # Unprivileged nginx (UID 101) listens on 8080 (#453); TLS terminates at the ingress, which forwards plain http here.
+  listen 8080;
   server_name _;
+
+  # Real client IP (RF-055, #980 / GES-97): X-Forwarded-For is trusted only from the two internal ranges of the DOKS
+  # cluster. The pod subnet (infra/tofu/modules/cluster/variables.tf:11, cluster_subnet) is where the ingress-nginx pod runs.
+  # The VPC (infra/tofu/modules/network/main.tf:5, vpc_cidr = infra/tofu/terraform.tfvars.example:5) is where the load
+  # balancer and the nodes sit. The network policy (infra/deploy/base/network-policy.yaml, allow-ingress-to-web) lets only
+  # kube-system and ingress-nginx reach this pod, and both ranges are internal, so no outside client can present an address
+  # from them. With real_ip_recursive on, nginx skips trusted hops from right to left until the first untrusted address,
+  # the real client; a load balancer IP appended to X-Forwarded-For is skipped, not used. The old 10.0.0.0/8 trusted every
+  # 10.x peer. 172.16.0.0/12 and 192.168.0.0/16 are not trusted: nothing in the target or in compose.yaml sits in front of this pod.
+  # Recursive handling restores the client address seen by the ingress, for both the limit_req zone key and the
+  # X-Real-IP forwarded to the API.
+  set_real_ip_from 10.244.0.0/16;
+  set_real_ip_from 10.20.0.0/16;
+  real_ip_header X-Forwarded-For;
+  real_ip_recursive on;
+
   root /usr/share/nginx/html;
   index index.html;
 
   # Security headers for the SPA and proxied responses. `always` keeps them on error responses too.
-  # CSP matches the built SPA. script-src allows only the sha256 of the inline theme bootstrap in index.html
-  # (update it if that script changes). The only third-party origin is the LiveKit server (ADR-028), injected
+  # CSP matches the built SPA: script-src 'self' covers the external /theme-init.js bootstrap. The only third-party origin is the LiveKit server (ADR-028), injected
   # at container start from LIVEKIT_CSP_CONNECT (ws/wss + http/https of LIVEKIT_URL); empty = none.
+  # HSTS (#453): honoured by browsers once TLS terminates at the edge; the header must also be repeated in every
+  # location that sets its own add_header lines (e.g. /proveedor/ below), or those responses would lose it.
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "DENY" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-TQ2/qD2o2kfRptNFHKJlb2tFhMjrXhWXhvTjFnjXpo4='; style-src 'self'; img-src 'self' data:; connect-src 'self' ${LIVEKIT_CSP_CONNECT}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${LIVEKIT_CSP_CONNECT}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+  # M43 (B3): the invitation token is in the fragment, but legacy paths or query strings can carry it in the request.
+  # A location with add_header does not inherit the server-level headers, so they are repeated here.
+  location ^~ /proveedor/ {
+    access_log off;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    # Serve the SPA in this location; a URI fallback would redirect internally and re-enable access logging.
+    try_files /index.html =404;
+  }
 
   location = /health {
     default_type text/plain;
     return 200 "ok\n";
+  }
+
+  # M43 (B3): the token-in-path shapes of the vendor portal are not routes. They answer 404 here, and their paths are not
+  # logged: in those shapes the token is in the path. A regex location beats the /v1/ prefix below, so only lookup and
+  # submit reach the API.
+  location ~ "^/v1/public/vendor-bids/(?!(lookup|submit)$)" {
+    access_log off;
+    return 404;
+  }
+
+  # RF-055 (#339): credential-free routes (public forms/portal, edge announce, MCP/OAuth discovery,
+  # machine webhooks, internal endpoints, public document grants). Authenticated /v1/ traffic in
+  # the prefix location below is not limited here. Bodies on these routes are capped at 1m, as in
+  # the API guard; document uploads (multipart, authenticated) keep the wider handler limit.
+  location ~ "^/v1/(public/|webhooks/|internal/|edge/announce|livekit/webhook|agents/(mcp|oauth/)|integrations/openbot/(mcp|oauth/)|payments/wompi/merchant-config|documents/files/)" {
+    limit_req zone=gestiaph_anon burst=20 nodelay;
+    limit_req_status 429;
+    client_max_body_size 1m;
+    proxy_pass http://api:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
   }
 
   location /v1/ {

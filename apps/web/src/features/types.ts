@@ -1,9 +1,14 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 
-// Mirrors the 13 role ids in apps/api/src/auth/roles.ts.
+// Mirrors the role ids in the API contract (COPROPERTY_ROLE_IDS in @gestiaph/contracts/session).
 export type Role =
   | "platform_operator"
+  | "platform_support"
+  | "platform_finance"
+  | "platform_compliance"
+  | "platform_sales"
+  | "support_break_glass"
   | "director"
   | "admin_ph"
   | "accountant"
@@ -13,11 +18,13 @@ export type Role =
   | "secretario_consejo"
   | "revisor_fiscal"
   | "porteria"
+  | "supervisor_seguridad"
   | "staff"
   | "residente"
   | "copropietario";
 
 export type NavGroupId =
+  | "ajustes"
   | "general"
   | "administracion"
   | "consejo"
@@ -40,5 +47,12 @@ export type FeatureRoute = {
   path: string;
   load: () => Promise<{ default: ComponentType }>;
   access: "public" | "app";
+  /** "split" renders the page inside AuthSplitLayout instead of AuthLayout. */
+  layout?: "split";
   nav?: FeatureNav;
+  /**
+   * Roles that may open the page, for pages with no nav entry (deep links such as the
+   * intercomunicador). Mirrors the server grant: the shell gate is UX only, the API enforces.
+   */
+  roles?: readonly Role[];
 };

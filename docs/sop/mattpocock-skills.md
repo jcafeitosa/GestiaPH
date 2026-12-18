@@ -25,7 +25,7 @@ Estado do documento: `draft`.
 
 1. [AGENTS.md](../../AGENTS.md) e este SOP.
 2. [Regras de especificação de módulo](../specs/modulos/README.md): só módulo `pronto` entra em desenvolvimento por agentes.
-3. Gates do programa ([critico-consolidado.md](../programa/critico-consolidado.md)) e política de stacks ([agent-stack-policy.md](agent-stack-policy.md)).
+3. Gates do programa ([critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md)) e política de stacks ([agent-stack-policy.md](agent-stack-policy.md)).
 4. Padrões da skill (só o que não colide com os itens acima).
 
 Idiomas, como em [AGENTS.md](../../AGENTS.md): conversa em pt-BR, código e identificadores em inglês, texto ao usuário final em es-CO. Os templates das skills estão em inglês: o que for escrito no repositório segue o idioma do tipo de documento.

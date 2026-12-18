@@ -12,7 +12,7 @@ owners: [ceo, sa, sd, cto]
 
 Documento **único de entrada** para auditoría (o que existe) e **desenho** (como as peças se ligam). Detalhe por fatia aponta para `docs/` versionado; não duplica specs M#.
 
-**Mercado:** Colombia, propiedad horizontal (Ley 675, DIAN, Wompi). **Marca:** GestiaPH. **Gate código:** [acta-gate-4-e0-codigo.md](../programa/acta-gate-4-e0-codigo.md) autorizado; **GA** ainda bloqueada por gates em [critico-consolidado.md](../programa/critico-consolidado.md).
+**Mercado:** Colombia, propiedad horizontal (Ley 675, DIAN, Wompi). **Marca:** GestiaPH. **Gate código:** [acta-gate-4-e0-codigo.md](../archive/2026-12/programa/acta-gate-4-e0-codigo.md) autorizado; **GA** ainda bloqueada por gates em [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md).
 
 ---
 
@@ -20,11 +20,11 @@ Documento **único de entrada** para auditoría (o que existe) e **desenho** (co
 
 | Dimensão | Cobertura | Evidência |
 | --- | --- | --- |
-| Módulos **M1–M39** | Spec produto **Completo** (doc) | [matriz-completude](../programa/matriz-completude-documentacao.md), [catálogo](../programa/catalogo-modulos.md) |
+| Módulos **M1–M39** | Spec produto **Completo** (doc) | [matriz-completude](../archive/2026-12/programa/matriz-completude-documentacao.md), [catálogo](../archive/2026-12/programa/catalogo-modulos.md) |
 | Departamentos **DPT-01–20** | Hubs **Completo** | [modelo-departamentos](../product/modelo-departamentos-perfil-cliente.md) |
-| Debates programa | **accepted** CEO (C-level + SD/SA/DP + ondas M32–39) | [debates/README](../programa/debates/README.md) |
+| Debates programa | **accepted** CEO (C-level + SD/SA/DP + ondas M32–39) | [debates/README](../archive/2026-12/programa/debates/README.md) |
 | ADRs | 001–009 (+ proposed 008) | [adr/README](adr/README.md) |
-| Wireframes texto | J1–J18, M21–39, OPS-WF, M35–37 | [programa/wireframes-texto-*](../programa/) |
+| Wireframes texto | J1–J18, M21–39, OPS-WF, M35–37 | [programa/wireframes-texto-*](../archive/2026-12/programa) |
 | Competidores | 27 vendors, C-001–C-091 | [auditoria-recompetencia](../product/auditoria-recompetencia-2026-12-08.md) |
 | Stacks / API | Bun, Elysia, Better Auth, Astro, React | [stack-catalog](../engineering/stack-catalog.md), [análise oficial](../engineering/analise-oficial-bun-elysia-better-auth.md) |
 
@@ -110,7 +110,7 @@ flowchart LR
   DBB --> DBD
 ```
 
-Detalle widgets y rutas: [mapa-dashboards-completo.md](../programa/mapa-dashboards-completo.md), [modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md).
+Detalle widgets y rutas: [mapa-dashboards-completo.md](../archive/2026-12/programa/mapa-dashboards-completo.md), [modelo-clientes-dashboards-integrados.md](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md).
 
 ---
 
@@ -200,9 +200,9 @@ gantt
   Apps nativas Capa B           :e6m, after e3, 120d
 ```
 
-Tabela épica ↔ M#: [catalogo-modulos.md](../programa/catalogo-modulos.md) · debate CTO R6.
+Tabela épica ↔ M#: [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md) · debate CTO R6.
 
-**Código hoje (E0):** Elysia, tenant guard, scaffold Better Auth — [acta-gate-4](../programa/acta-gate-4-e0-codigo.md).
+**Código hoje (E0):** Elysia, tenant guard, scaffold Better Auth — [acta-gate-4](../archive/2026-12/programa/acta-gate-4-e0-codigo.md).
 
 ---
 
@@ -267,14 +267,14 @@ flowchart LR
 
 | Tema | Documento |
 | --- | --- |
-| **CEO / orquestração** | [ceo-orquestracao.md](../programa/ceo-orquestracao.md) |
+| **CEO / orquestração** | [ceo-orquestracao.md](../archive/2026-12/programa/ceo-orquestracao.md) |
 | **Produto soma CO** | [posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md) |
-| **GTM** | [gtm-es-co.md](../programa/gtm-es-co.md) |
-| **Jornadas** | [jornadas-usuario.md](../programa/jornadas-usuario.md) |
+| **GTM** | [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) |
+| **Jornadas** | [jornadas-usuario.md](../archive/2026-12/programa/jornadas-usuario.md) |
 | **Blueprint técnico** | [blueprint-desenvolvimento.md](blueprint-desenvolvimento.md) |
 | **Patterns** | [catalogo-padroes-gestiaph.md](../engineering/catalogo-padroes-gestiaph.md) |
-| **Gates red team** | [critico-consolidado.md](../programa/critico-consolidado.md) |
-| **Onboarding / traspaso** | [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) |
+| **Gates red team** | [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md) |
+| **Onboarding / traspaso** | [playbook-onboarding-cliente.md](../implantacion/playbook-onboarding.md) |
 | **Índice geral docs** | [docs/index.md](../index.md) |
 
 ---

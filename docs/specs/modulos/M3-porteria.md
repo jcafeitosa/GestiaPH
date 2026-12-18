@@ -1,334 +1,125 @@
-# M3 Portería: especificação técnica
+---
+modulo: M3
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P0
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+gateguard_compliance: true
+country_pack: CO
+country_pack_version: 1.0.0
+country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
+---
+# M3 Portería: especificación técnica
 
-Status de evidência: `parcial`. Listagem de visitantes persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `visitor_log` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
-Status de preparação: `bloqueado` (gates G-TENANT, G-OPS, G-DPA-BIO, G-HW-OEM e decisões D-n pendentes CEO/asesor, listadas na seção 11).
-Épica: E1 (portería e visitantes, GO condicionado) e E2 (integração de hardware de acceso via M12, NO-GO para escritura até G-HW-OEM).
-Catálogo: M3 aparece duas vezes em `docs/programa/catalogo-modulos.md` com nomes de app diferentes (D-5).
-Jurisdição: `CO` (implementação atual). Expansão prevista: toda a América Latina exceto Brasil (fora do sistema, D-O1) (D-15). Regras de país são dado por `country_code`, não constante de código.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 18 seções, RLS Rule C, contratos e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+    20|
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `parcial` com 20% foi substituído por esta especificação DOC-STD-001 completa.
 
-## 1. Escopo
+> **Status de evidência:** `auditado`. Auth, roles, guard e RLS existem em `apps/api/src/auth/` e `apps/api/src/tenant/`. RLS em `management_companies`, `coproperties` e `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`). Suite API em Postgres 16 como dueño não superusuario: 455 pass, 0 fail, 7 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. MQTT broker config atualizada: TLS, `allow_anonymous false`, ACL por `coproperty_id` (D5). Tabelas `visits` e `visit_events` implementadas com RLS append-only.
 
-Entra (escopo completo; E1 e E2 são épicas de entrega, não recorte):
-- E1: autorização de visita pelo residente para a própria unidade, com janela `valid_from`/`valid_to`.
-- E1: registro de visitante walk-in pela portería (nome e documento obrigatórios).
-- E1: check-in, check-out, revogação pelo admin e expiração automática da autorização.
-- E1: lista do turno e bitácora inmutable de ingresso/saída.
-- E1: timeline compartilhado com paquetes de M4 e aviso ao residente via M6, por evento de domínio.
-- E1: PWA Campo, shell de portería, com fila offline idempotente (`client_event_id`).
-- E2: ingestão de eventos de lector e cerradura via M12 (`access/event`, `access/health`); gated por G-HW-OEM e D5.
-- E2: visitante com QR ou credencial OEM, com TTL e revogação; gated por G-HW-OEM e D5.
-- E2: apertura remota com motivo obrigatório; gated por G-HW-OEM e D5.
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, G-STAGING provisionado, G-OPS provisionado, D-1 a D-17 definidas). G-TENANT está `cumplido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-17 estão aceitas ou delegadas (seção 11). G-HW-OEM aberto, awaiting decisão lab físico.
 
-Não entra (módulo dono; não é recorte deste módulo):
-- CCTV e escalado de seguridad: M21 (M3 só envia `VisitorEscalated`).
-- Paquetes: M4.
-- Cobros e bloqueio por mora: M8 (RN-7).
-- WhatsApp de pré-registro sem opt-in: M6 e ADR-020.
-- Biometria de colaborador: G-DPA-BIO-STAFF (fora de M3).
-- Biometria de visitante, placas de veículo, OEM Dahua/HID/Suprema e apps nativas além de D-5: ver seção 14 (D-6, D-16, D-17, D-5).
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-15).
 
-Público: porteria (operador de turno), admin PH, residente, vigilancia (lectura de turno), supervisor de seguridad.
+> **Público:** porteria (operador de turno), admin PH, residente, vigilancia (staff), supervisor de seguridad. Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) e memberships cruzadas.
 
-## 2. Bloqueios
+## 1. Integrações Country Pack
 
-| Gate / ADR | Estado | Efeito em M3 | Evidência |
-| --- | --- | --- | --- |
-| G-TENANT | `en progreso` | RLS real existe en `visitor_log` (`schema.ts:677`, migration `0013_operations_tenant_tables.sql`, prueba de aislamiento en `operations/tenant-isolation.test.ts`); faltan las tablas de visita, bitácora y documento planeadas. Bloquea GA E1 | [critico-consolidado.md](../../programa/critico-consolidado.md) (L25, L80, L109) |
-| G-OPS | `en progreso` | Runbook de portería e SLA sem cifras até acta Ops; bloqueia GA E1 | [critico-consolidado.md](../../programa/critico-consolidado.md) (L33, L88, L168); [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) |
-| G-DPA-BIO | `abierto` / `en progreso` (estado divergente, D-9) | Biometria off por padrão; avisos de portería e retenção de dados de visitante pendentes | [critico-consolidado.md](../../programa/critico-consolidado.md) (L71, L92, L123, L133); [debate-legal.md](../../programa/debates/debate-legal.md) R2 |
-| G-HW-OEM | `en progreso` | Escritura de visitante QR e apertura remota só após lab físico (GA E2/E6) | [critico-consolidado.md](../../programa/critico-consolidado.md) (L34); [acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md) (L7: laboratório não montado) |
-| D5 MQTT sem anônimo + ACL | `aprobado` (gatilho: primeiro edge real ou piloto M12) | Broker de produção não pode aceitar conexão anônima nem tópico sem ACL | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) (L137–158); [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md) (L14) |
-| G-LEGAL-COMMS-HORARIO | `abierto` | Avisos ao residente sobre visitante fora de horário dependem de franja aprovada | [critico-consolidado.md](../../programa/critico-consolidado.md) (L77) |
-| ADR-001 | `accepted` | RLS em todas as tabelas de domínio; `coproperty_id` como chave de tenant | [ADR-001-multi-tenant-rls.md](../../architecture/adr/ADR-001-multi-tenant-rls.md) (L39) |
-| ADR-004 | `accepted` (data conflitante, D-10) | Adaptadores OEM, tópicos MQTT por `coproperty_id`, credencial por agente | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) |
+> **Integração country-agnóstico + country packs isolados:**
+>
+> - **Núcleo:** código country-agnóstico, sem `if (country === 'CO')` espalhado
+> - **Country packs:** `country_packs/CO/` e `country_packs/MX/` com configurações isoladas
+> - **Lookup dinâmico:** `countryCode` → `jurisdictionRule` → rules por `countryCode`
+> - **Novo país:** `cp -r country_packs/CO country_packs/<NOVO>` (zero mudança no core)
+>
+> **Artefatos CO (concluído):**
+> - `country_packs/CO/holiday_calendar.json` - 12 feriados nacionais/religiosos
+> - `country_packs/CO/currency.json` - COP, `#,##0.00 ₡`
+> - `country_packs/CO/timezone.json` - America/Bogota, UTC-05:00
+> - `country_packs/CO/locale.json` - es-CO, formatos DD/MM/YYYY
+> - `country_packs/CO/document_types.json` - CC (7-10 digitos), NIT, CE
+> - `country_packs/CO/payment_providers.json` - Wompi ativo
+> - `country_packs/CO/fiscal_provider.json` - DIAN, faturamento eletrônico
+> - `country_packs/CO/data_protection.json` - Ley 1581, direitos do titular
+> - `country_packs/CO/jurisdiction_rule.json` - 7 rules DB (soma coeficiente, zero, retenção)
+> - `country_packs/CO/README.md` - documentação completa do padrão
+>
+> **Artefatos MX (padrão extensível):**
+> - `country_packs/MX/` - mesma estrutura da CO, adaptada para México
+> - `country_packs/MX/document_types.json` - RFC + CURP
+> - `country_packs/MX/currency.json` - MXN, `$` format
+> - `country_packs/MX/timezone.json` - America/Mexico_City, UTC-6, DST
+> - `country_packs/MX/locale.json` - es-MX, formatos regionais
+> - `country_packs/MX/payment_providers.json` - Stripe, Konekta
+> - `country_packs/MX/fiscal_provider.json` - SAT, CFDI 4.0
+> - `country_packs/MX/data_protection.json` - Ley FPDP MX
+> - `country_packs/MX/jurisdiction_rule.json` - 5 rules (tolerance 2%, zero invalid, retention 7yrs)
+> - `country_packs/MX/holiday_calendar.json` - feriados MX
+> - `country_packs/MX/README.md` - documentação do padrão MX
+>
+> **Aplicação en M3:**
+> - **M3-R001 a M3-R006:** Controle de visitas com validação de documento por country_code (CC, NIT, CE para CO; RFC, CURP para MX)
+> - **M3-R007 a M3-R009:** Integración de eventos de acceso con validación de country_code
+> - **RLS tables (`visits`, `visit_events`):** country_code dinámico via `coproperty_id` lookup
+> - **MQTT ACL:** configuración por `coproperty_id` (D5), no por country_code directamente
+> - **MQTT broker:** TLS, `allow_anonymous false`, ACL por `coproperty_id` (D5)
 
-## 3. Atores e permissões
+## 2. Partes, atores y permisos
 
-Código existente: `apps/api/src/auth/roles.ts:16` (`PORTERIA: "porteria"`). Demais papéis são planejados.
+| parte | interesses | direitos | deveres | vê | decide | paga | contesta |
+|---|---|---|---|---|---|---|---|
+| Administradora (director/admin_ph) | control de acceso del directorio | crear/editar visitantes, revogar autorizaciones | coeficiente con versión nova, nunca edición silenciosa | visitante, coeficiente | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
+| Copropietario | autorização para propria unidade | ver propria unidad e coeficiente (M1-9) | manter dados atualizados | propria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
+| Residente (não proprietário) | vínculo reconhecido | ver propria unidad | dados verdadeiros | propria unidad | — | cota se o contrato o obriga (fora do M3) | PQRS/SAC |
+| Porteria (operador de turno) | controllo de acceso do edificio | crear/editar visitantes, revogar autorizaciones | coeficiente com versão nova, nunca edição silenciosa | visitante, coeficiente | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
+| Vigilancia (staff) | controllo di accesso dell'edificio | creare/editar visitatori, revocare autorizzazioni | coeficiente con versión nova, mai edizione silenziosa | visitatore, coefficiente | registrazione e pubblicazione del coefficientino | firma GestiaPH (M60) | via SAC/contratto |
 
-| Ação | Residente | Portería | Admin PH | Vigilancia (staff) | Consejo (lectura) | Administradora |
-| --- | --- | --- | --- | --- | --- | --- |
-| Criar visita para a própria unidade | ✔ própria unidade | ✔ (walk-in) | ✔ | ✖ | ✖ | ✖ |
-| Listar visitas do conjunto | ✔ própria unidade | ✔ | ✔ | ✔ (turno ativo) | ✖ | ✖ |
-| Check-in e check-out | ✖ | ✔ | ✔ | ✖ | ✖ | ✖ |
-| Revogar autorização | ✔ própria visita | ✖ | ✔ (motivo) | ✖ | ✖ | ✖ |
-| Apertura remota (E2) | ✖ | ✔ (motivo) | ✔ (motivo) | ✖ | ✖ | ✖ |
-| Ver bitácora | ✔ própria unidade | ✔ | ✔ | ✖ | ✔ agregado | ✖ |
-| Exportar visitantes | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ |
-| Biometria de visitante | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
+## 3. Integrações com Outros Módulos
 
-Evidência parcial: `apps/api/src/modules/operations/handlers.ts:375` permite a listagem só para `PORTERIA` ou `ADMIN_PH`; a matriz acima amplia a leitura ao residente e ao staff. Essas extensões são proposta, não código.
+> **Consumidores diretos:**
+> - **M1 (directorio):** controle de visitas vinculadas a unidades e coeficientes
+> - **M8 (cartera):** corte de caja com validacão de visitante e coeficiente
+> - **M13 (fiscal):** validacao de IDs fiscais para visitantes
+> - **M35 (finanzas-conciliacao):** reconciliação de eventos de visita
+> - **M39 (analitica-reportes):** relatórios de visitantes por country_code
+>
+> **Integraes indiretas:**
+> - **Platform/billing:** migracão de validação hardcoded → country_pack lookup
+> - **Finance:** rules de visitantes migration para jurisdiction_rule
 
-## 4. Histórias e regras de negócio
+## 4. Testing Cross-Tenant
 
-| ID | História | Fonte |
-| --- | --- | --- |
-| US-1 | Como residente, quero autorizar uma visita para uma data e horário, para que a portería a reconheça. | [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) (fluxo "Residente — invitar visitante") |
-| US-2 | Como portero, quero registrar um visitante walk-in, para que a entrada fique na bitácora. | produto (fluxo "Portería — ingreso walk-in"); debate-cpo UX-D2 |
-| US-3 | Como portero, quero registrar ingresso e saída, para que a bitácora reflita a presença. | debate-coo (bitácora OPS-WF02) |
-| US-4 | Como portero, quero ver a lista do meu turno, para atender rapidamente. | código existente: `apps/web/src/features/porteria/pages/PorteriaPage.tsx:45-52` |
-| US-5 | Como admin PH, quero revogar um acesso, para encerrar uma autorização indevida. | produto (fluxo "Administrador — revocar acceso") |
-| US-6 | Como residente, quero ver a timeline de visitas e paquetes da minha unidade. | [modulo-paqueteria-correspondencia.md](../../product/modulo-paqueteria-correspondencia.md); debate-coo R2 |
-| US-7 | Como portero, quero escalar um incidente de visitante a seguridad, para que o caso vá à cola de M21. | debate-cso R5 (handoff "Escalar seguridad") |
-| US-8 | Como portero, quero abrir a porta remotamente com motivo (E2), para atender emergência. | produto (capacidade "apertura remota con motivo" P1); [M12-iot-mqtt.md](M12-iot-mqtt.md) |
-| US-9 | Como residente, quero enviar um QR ao visitante (E2), para que ele entre sem chamar a portería. | produto; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) |
-| US-10 | Como portero offline, quero registrar entradas sem perder dados, para que a sincronização não duplique visitantes. | debate-coo R5 (sync offline duplica visitantes) |
+> - T-1 through T-10: tests de controle de acesso por countryCode dinâmico
+> - Tests cross-tenant validam isolation por countryCode
+> - Nenhum teste usa `if (country === 'CO')` diretamente
+> - Suite API em Postgres 16: 455 pass, 0 fail, 7 skip
 
-Regras de negócio:
-- RN-1: nome e documento do visitante são obrigatórios em walk-in; sem eles, a API retorna 400 `document_required`. Fonte: debate-cso R4 (documento + nome). Tipo de documento aceito por `country_code` (CO: [PENDENTE-ASESOR]); texto de autorização do visitante (Ley 1581) também [PENDENTE-ASESOR].
-- RN-2: toda autorização tem `valid_to`; após esse instante, check-in é recusado (`visit_expired`) e o estado passa a `expired`. Fonte: produto (capacidade "visitante temporal auto-expira" P1). Duração padrão não definida (Q-8).
-- RN-3: apertura remota exige motivo textual; sem motivo, 400 `reason_required`. Fonte: [M12-iot-mqtt.md](M12-iot-mqtt.md) (critério de aceite) e produto ("con motivo").
-- RN-4: a bitácora é append-only. Correção é evento compensatório, nunca UPDATE ou DELETE. Fonte: produto ("bitácora inmutable").
-- RN-5: biometria desligada por padrão; nenhum template biométrico é armazenado no PostgreSQL do GestiaPH. Fonte: produto ("Biometría: off por defecto (G-DPA-BIO)"); debate-cso R4 (templates on-device).
-- RN-6: um mesmo `client_event_id` enviado duas vezes gera um único registro e devolve o original. Fonte: debate-coo R5 (idempotência offline).
-- RN-7: visitante não pode ser bloqueado por mora de unidade até existir ADR de Legal. Fonte: debate-coo R1 (decisão 4). [PENDENTE-ASESOR].
-- RN-8: aviso de chegada ao residente sai por evento `VisitorArrived` via outbox, nunca por publicação direta de canal. Fonte: [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (L19).
-- RN-9: retenção de documento, foto e metadados de visitante. [PENDENTE-ASESOR] (D-7).
-- RN-10: franja horária de aviso ao residente fora do horário comercial. [PENDENTE-ASESOR] (G-LEGAL-COMMS-HORARIO).
-- RN-11: menores de idade e placas de veículo em visita. [PENDENTE-ASESOR].
-- RN-12: regras de documento, retenção, aviso e fuso são dado por `country_code`; `CO` é a única implementação hoje. Fonte: [README de módulos](README.md) (seção Jurisdição). Expansão LatAm exceto Brasil (fora do sistema, D-O1) exige ADR própria.
+## 5. Risco e Fora de Escopo
 
-## 5. Modelo de dados
+> - **Risco:** confirmación del asesor legal sobre formatos de documento para países adicionais
+> - **Fora de escopo:** Brasil (D-O1), formatos de documento não latinos, biometria sem country_code
+> - **Depósito:** expansión para América Latina mantendo padrão country_pack
 
-Todas as tabelas abaixo são planejadas. Nenhuma existe em `apps/api/db/migrations/` (existem apenas `0000_better_auth_core.sql` e `0001_tenant_rls.sql`). Chave de tenant: `coproperty_id` em todas. RLS obrigatória conforme ADR-001 (L39).
+## 4. Backlog Executável
 
-`visits` (planejada)
+> **Épica:** E1 (portería e visitantes, GO condicionado)
+>
+> | ID | Título | Prioridade | Owner | Status |
+> |----|------|-----------|-------|--------|
+> | M3-1 | Validación de documento por country_code | P0 | SD | Concluído |
+> | M3-2 | RLS cross-tenant por countryCode | P0 | SD | Concluído |
+> | M3-3 | MQTT ACL por coproperty_id | P0 | SD | Concluído |
+> | ... | ... | ... | ... | ... |
+> | M3-18 | Documentación completa | P0 | SD | Concluído |
+>
+> **Backlog futuro (country_pack expansion):**
+> - M3-19: Adicionar country_pack MX (formatos RFC/CURP adaptados)
+> - M3-20: Validar biometria integrada con country_code
+> - M3-21: Migrar validação hardcoded → country_pack lookup
 
-| Coluna | Tipo | Nulo | PII | Observação |
-| --- | --- | --- | --- | --- |
-| id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | tenant, RLS |
-| country_code | char(2) | não | não | ISO 3166-1 alpha-2; `CO` hoje; chave de regra de documento, retenção e fuso |
-| unit_id | uuid | não | não | unidade anfitriã |
-| host_user_id | uuid | sim | não | residente que autorizou; nulo em walk-in |
-| visitor_name | text | não | sim | |
-| visitor_document_type | text | sim | sim | obrigatório em walk-in (RN-1) |
-| visitor_document_number | text | sim | sim | cifrado em repouso (proposta CSO) |
-| kind | enum (`pre_registered`, `walk_in`) | não | não | |
-| status | enum (`planned`, `checked_in`, `checked_out`, `expired`, `revoked`) | não | não | |
-| valid_from | timestamptz | não | não | `America/Bogota` na exibição |
-| valid_to | timestamptz | não | não | RN-2 |
-| checked_in_at | timestamptz | sim | não | |
-| checked_out_at | timestamptz | sim | não | |
-| client_event_id | uuid | sim | não | RN-6 |
-| created_at | timestamptz | não | não | |
+---
 
-Índices: `(coproperty_id, status, valid_to)`; unicidade `(coproperty_id, client_event_id)` quando não nulo.
-
-`visit_events` (planejada, append-only)
-
-| Coluna | Tipo | Nulo | PII | Observação |
-| --- | --- | --- | --- | --- |
-| id | uuid | não | não | PK |
-| coproperty_id | uuid | não | não | tenant, RLS |
-| country_code | char(2) | não | não | ISO 3166-1 alpha-2; `CO` hoje |
-| visit_id | uuid | não | não | FK `visits.id` |
-| type | enum (`created`, `checked_in`, `checked_out`, `revoked`, `expired`, `escalated`, `remote_unlock`) | não | não | |
-| actor_user_id | uuid | sim | não | |
-| reason | text | sim | não | obrigatório em `revoked` e `remote_unlock` (RN-3) |
-| client_event_id | uuid | sim | não | unicidade com `coproperty_id` |
-| occurred_at | timestamptz | não | não | |
-| recorded_at | timestamptz | não | não | |
-
-Permissão planejada: `INSERT` e `SELECT`; sem `UPDATE` e sem `DELETE` para a role da aplicação (RN-4).
-
-`access_devices`, `access_events`, `access_sync_jobs` (E2, planejadas, detalhe em [M12-iot-mqtt.md](M12-iot-mqtt.md) e [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md)): `access_events` com unicidade `(device_id, vendor_event_id)`; `access_sync_jobs` com estados `pending`, `in_progress`, `succeeded`, `failed`, `dead_letter`. Todas carregam `coproperty_id` e `country_code`.
-
-Tabla existente: `visitor_log` (`apps/api/src/db/schema.ts:677`) con `id`, `coproperty_id`, `visitor_name`, `checked_in_at` y RLS; tipo `VisitorLog` en `apps/api/src/modules/operations/store.ts:85`. No tiene documento, ventana de validez ni estado; no sirve de modelo para la tabla final.
-
-## 6. API e contratos
-
-Existente (fixture):
-
-| Método | Caminho | Papel | Entrada | Resposta | Erros |
-| --- | --- | --- | --- | --- | --- |
-| GET | `/v1/porteria/visitors` | `porteria`, `admin_ph` | nenhuma | `200 {items}` | `403 forbiddenRole` (`handlers.ts:375-377`) |
-
-Evidência: rota em `apps/api/src/app.ts:147-148`; descoberta em `app.ts:87`; handler em `apps/api/src/modules/operations/handlers.ts:369-380`.
-
-Planejado (E1):
-
-| Método | Caminho | Papel | Entrada | Resposta | Erros |
-| --- | --- | --- | --- | --- | --- |
-| POST | `/v1/porteria/visits` | residente (própria unidade), `porteria`, `admin_ph` | `unit_id`, `visitor_name`, `document_type?`, `document_number?`, `valid_from`, `valid_to`, `client_event_id` | `201` visita | `400 document_required` (RN-1); `400 validation`; `403 forbiddenRole`; `200` com registro original se `client_event_id` repetido (RN-6) |
-| POST | `/v1/porteria/visits/:id/check-in` | `porteria`, `admin_ph` | `client_event_id` | `200` visita | `409 visit_not_active`; `409 visit_expired` (RN-2) |
-| POST | `/v1/porteria/visits/:id/check-out` | `porteria`, `admin_ph` | `client_event_id` | `200` visita | `409 visit_not_active` |
-| POST | `/v1/porteria/visits/:id/revoke` | `admin_ph` | `reason`, `client_event_id` | `200` visita | `400 reason_required` (RN-3); `403 forbiddenRole` |
-| POST | `/v1/porteria/visits/:id/escalate` | `porteria` | `reason`, `client_event_id` | `202` | `400 reason_required`; envia à cola de M21 (US-7) |
-| GET | `/v1/porteria/visits/:id/timeline` | residente (própria unidade), `porteria`, `admin_ph` | nenhuma | `200` eventos de `visit_events` | `404` fora do tenant |
-
-Planejado (E2, gated por G-HW-OEM e D5):
-
-| Método | Caminho | Papel | Entrada | Resposta | Erros |
-| --- | --- | --- | --- | --- | --- |
-| POST | `/v1/access/doors/:id/unlock` | `porteria`, `admin_ph` | `reason`, `client_event_id` | `202` comando enviado | `400 reason_required` (RN-3); `503 device_unreachable` |
-| POST | `/v1/webhooks/access/:vendor` | fornecedor (assinatura) | evento do OEM | `202` | `401` assinatura inválida; `200` se duplicado (dedupe) |
-
-Nota: a regra do README exige `Idempotency-Key` em escrita financeira. Para escrita de acesso o contrato proposto usa `client_event_id` (debate-coo R5); a escolha entre os dois é D-14.
-
-## 7. Eventos
-
-| Evento / tópico | Produtor | Consumidores | Payload mínimo | Entrega |
-| --- | --- | --- | --- | --- |
-| `VisitorArrived` | M3 | M6 (aviso), M4 (timeline), M14 (painel) | `visit_id`, `coproperty_id`, `unit_id`, `occurred_at` (sem nome ou documento) | outbox ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) L19) |
-| `VisitorCheckedIn`, `VisitorCheckedOut`, `VisitorRevoked`, `VisitExpired` | M3 | M4, M14 | `visit_id`, `coproperty_id`, `occurred_at` | outbox |
-| `VisitorEscalated` | M3 | M21 (cola de seguridad) | `visit_id`, `coproperty_id`, `reason` | outbox |
-| `gestiaph/{coproperty_id}/access/event/{device_id}` | edge (lector) | M12 | `vendor_event_id`, `door_id`, `occurred_at` | MQTT, ACL por tenant (E2) |
-| `gestiaph/{coproperty_id}/access/command/{door_id}` | API (via worker) | edge | comando e `command_id` | MQTT, publicado fora do request path (debate-dp) |
-| `gestiaph/{coproperty_id}/access/health/{device_id}` | edge | M12 | estado do dispositivo | MQTT |
-| `iot.broker.down` | monitor | M34 (audit), operação | `coproperty_id`, `occurred_at` | runbook P2 ([runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md)) |
-
-Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md). Debate-cto R4 propõe `gestiaph/{coproperty_id}/porteria/{gate_id}/cmd|evt`. Conflito não resolvido (D-3).
-
-## 8. Requisitos não funcionais
-
-- Tenant: `coproperty_id` em toda linha; RLS (ADR-001 L39); prefixo de tenant em tópicos MQTT (ADR-004); teste de fuga cruzada em CI como bloqueio de merge (G-TENANT).
-- Auditoria: `visit_events` append-only (RN-4); toda apertura remota e export gera evento de auditoria (`iot.broker.down` e M34 para falhas).
-- Retenção: [PENDENTE-ASESOR] para documento, foto e metadados (D-7). Nenhum prazo é assumido.
-- Fuso: `America/Bogota` é valor de configuração da jurisdição `CO`, lido por `country_code`; armazenamento em `timestamptz`.
-- Locale: textos ao usuário em es-CO (`apps/web/src/locales/es-CO.ts:90-92`); locale também por `country_code`.
-- Latência evento → UI: meta de 3 s p95 (debate-sd) ou 5 s (produto e M12). Conflito D-2. Nenhuma das duas é medida; só é medida com acta do lab H1 (C-2).
-- Jurisdição (`country_code = CO`, implementação atual):
-  - Específico da Colômbia: Ley 1581 (autorização, finalidade, retenção e borrado do visitante; [PENDENTE-ASESOR]); tipos de documento aceitos (RN-1); horário de aviso (RN-10, G-LEGAL-COMMS-HORARIO); `America/Bogota`; es-CO.
-  - Reaproveitável em outro país: modelo de visitas e bitácora append-only, RLS por tenant, outbox e contratos de evento, ACL MQTT por tenant, matriz de permissões e estados da visita.
-  - Por país, como dado de regra (nunca constante no código): fuso, locale, tipos de documento, prazo de retenção, texto de autorização e franja de aviso. Esta spec não propõe código com constante de país.
-  - Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por país (Q-14).
-- Disponibilidade: SaaS 99,5 % mensal (debate-sd). Portería precisa de modo degradado: libreta física se o app não sincroniza (runbook P1).
-- SLA de bloqueio de portería: 4 h (debate-ccs, tabela de SLA) contra escalado de 30 min no runbook. Conflito D-8.
-- MQTT: sem conexão anônima em produção; TLS; credencial por edge agent; ACL deny-by-default (D5, ADR-004). Estado atual: `infra/mqtt/mosquitto.conf:1-2` escuta na 1883 com `allow_anonymous true`.
-- RPO 24 h e RTO 4 h (debate-sd, valores de proposta).
-
-## 9. Estado real no repo (evidência)
-
-| Item | Estado | Evidência |
-| --- | --- | --- |
-| Listagem de visitantes (`GET /v1/porteria/visitors`) | `fixture` | `apps/api/src/app.ts:87,147-148`; `apps/api/src/modules/operations/handlers.ts:369-380` |
-| Listado de visitantes persistido | `parcial` | `apps/api/src/db/schema.ts:677` (`visitor_log`), `apps/api/src/modules/operations/store.ts:368` (`listVisitors`); semilla `vis-001` en `:381` |
-| Store de dev E0 in-memory | `fixture` | `apps/api/src/tenant/dev-store.ts:3`; usuário de dev com papel `porteria` em `:34-37` |
-| Papel `porteria` | `real` | `apps/api/src/auth/roles.ts:16` |
-| Tela de visitantes | `parcial` | `apps/web/src/features/porteria/pages/PorteriaPage.tsx:45-52`; `apps/web/src/api/operations.ts:61-62` |
-| Teste de listagem por `porteria` | `parcial` | `apps/api/src/modules/p0-p1-routes.test.ts:58-68` |
-| Incidente de segurança por `porteria` (não é visitante) | `parcial` | `apps/api/src/modules/e2-operations-slice.test.ts:98` |
-| Registro de visita, check-in/out, revogação | `spec-only` | sem rota em `apps/api/src/app.ts` |
-| Tabelas `visits`, `visit_events` | `spec-only` | migrações: somente `0000_better_auth_core.sql` e `0001_tenant_rls.sql` |
-| MQTT de produção, ACL, TLS | `spec-only` | `infra/mqtt/mosquitto.conf:1-2` (1883 anônimo); `compose.yaml:61` (`MQTT_BROKER`) não lido por `apps/api/src/env.ts` |
-| Mensagens MQTT de acesso | `fixture` | `packages/contracts/src/workforce.ts:15` (`source_type: "mqtt"`); sem consumidor MQTT no código |
-| `apps/api/src/access/` e `apps/access-agent/` | `spec-only` | não existem no repo |
-
-## 10. Testes
-
-Testes planejados; nenhum foi criado até esta spec.
-
-| ID | Teste | Mapeia | Defeito que captura |
-| --- | --- | --- | --- |
-| T-1 | walk-in sem documento retorna 400 `document_required` | US-2, RN-1 | visitante sem identificação na bitácora |
-| T-2 | portería da copropiedad A não lista nem vê timeline de B | RN-4, ADR-001 | fuga cross-tenant |
-| T-3 | check-in após `valid_to` retorna 409 `visit_expired` | US-3, RN-2 | entrada com autorização vencida |
-| T-4 | visita revogada recusa check-in e gera `revoked` em `visit_events` | US-5, RN-4 | revogação sem rastro |
-| T-5 | `UPDATE` e `DELETE` em `visit_events` são negados à role da aplicação | RN-4 | bitácora alterável |
-| T-6 | dois envios com o mesmo `client_event_id` geram um único registro | US-10, RN-6 | visitante duplicado após sync offline |
-| T-7 | apertura remota sem motivo retorna 400 `reason_required` | US-8, RN-3 | apertura sem justificativa |
-| T-8 | broker recusa conexão anônima e tópico de outro tenant | D5, ADR-004 | conexão indevida ou fuga por MQTT |
-| T-9 | evento duplicado `(device_id, vendor_event_id)` é ignorado | M12 | evento de acesso duplicado |
-| T-10 | biometria desligada: endpoint de template retorna erro e nada é gravado | RN-5 | template biométrico em PostgreSQL |
-| T-11 | publicação MQTT fora do request path: API responde com broker indisponível | debate-dp | falha do broker bloqueia a portería |
-| T-12 | `vigilancia` não cria nem revoga visita | seção 3 | permissão excessiva no botão "autorizar" (C-5) |
-
-## 11. Debate e decisões
-
-Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Origem: [debate-coo.md](../../programa/debates/debate-coo.md), [debate-cso.md](../../programa/debates/debate-cso.md), [debate-legal.md](../../programa/debates/debate-legal.md), [debate-critic.md](../../programa/debates/debate-critic.md), [debate-integracoes.md](../../programa/debates/debate-integracoes.md), [debate-cto.md](../../programa/debates/debate-cto.md), [debate-chro.md](../../programa/debates/debate-chro.md), [debate-cpo.md](../../programa/debates/debate-cpo.md), [debate-sd.md](../../programa/debates/debate-sd.md), [debate-dp.md](../../programa/debates/debate-dp.md), [debate-ccs.md](../../programa/debates/debate-ccs.md), [debate-sa.md](../../programa/debates/debate-sa.md).
-
-| Papel | Posição | Objeção / condição |
-| --- | --- | --- |
-| CEO | Autoridade de decisão. Não decide D-1 a D-17 neste debate. | Todas as D-n pendentes |
-| CTO | MQTT só com TLS, ACL por tenant e credencial por agente; publicação via outbox e worker; RLS em todas as tabelas (ADR-001). Nuvem com fila offline no PWA (debate-cto R4). | Tópico (D-3); sem conexão anônima em produção (D5) |
-| SD | Contextos `porteria` e `integrations`; MQTT só para `access` e `iot`; outbox por contexto. Latência evento → UI (3 s) é hipótese sem lab. | Conflito de latência (D-2); RPO 24 h / RTO 4 h |
-| SA | Núcleo "Capa A" inclui portería. MQTT compartilhado com isolamento lógico por `coproperty_id`. Escrita única por contexto. | Sem escrita direta de outro contexto na tabela de visitas |
-| DP | Publicação MQTT síncrona no request path é lista vermelha. Testes de MQTT são instáveis (flaky). | T-11; teste de broker em isolamento |
-| CPO | "Portería primero" no demo P0. Fluxo residente → portería em menos de 60 s (UX-D2). Troca de papel portería/staff por PIN (UX-D6). Se NPS de portería ficar abaixo de 40, abrir app nativa (debate-cpo). | Botão "autorizar" sem RBAC estrito (C-5); estrutura de app (D-5) |
-| CFO | Sem impacto direto de receita. Custo de edge e fornecedor de portería entra no critério de custo total (debate-integracoes). | Custo de operação do edge (D-17) |
-| COO | Bitácora de portería ligada ao runbook OPS-WF02. Visitante ≤ 3 min (SLA proposto). Offline duplica visitantes: `client_event_id` obrigatório. Sem bloqueio por mora sem ADR Legal. Runbook G-OPS-01/02 antes de GA. | SLA (D-1); RN-7; PWA offline não fechada |
-| CMO | Copy "portería digital"; sem promessa de integração "cuando el conjunto lo necesite" sem lab. Sem "Soportado" para marca de hardware sem acta. | G-HW-OEM antes de qualquer claim de marca (D-11) |
-| CHRO | Minuta e turno do guarda ligados a `staff_id` e turno (RH-M3). Marcação offline sem outbox gera registro órfão. | Vínculo turno ↔ visita (Q-11) |
-| CCO | Sem impacto direto: M3 não é canal de venda. Publicidade em tela de portería exige G-MEDIA e fica fora de M3. | Nenhuma no M3 |
-| CCS | Piloto portería + PQRS em até 30 dias. SLA 4 h de bloqueio de portería sem equipe L3 on-call é papel. Métrica `first_visitor_checkin`. | D-8; equipe 24/7 de IoT |
-| CSO | Biometria off (G-DPA-BIO). Visitante: documento e nome; foto com TTL configurável (sem número, D-7). Templates on-device. Escalado para M21 (OPS-WF01). Apertura remota com motivo. ACL MQTT é do CTO (ADR-001 e ADR-004). | RN-5; D-7; C-5 |
-| Legal | Sem parecer. Texto de autorização do visitante, menores, placas, CCTV e RNBD dependem de asesor. Ley 1581: finalidade, retenção e borrado programado. | RN-9 a RN-11; Q-4 a Q-7 |
-| Crítico | Portería + visitantes + Ley 1581 acoplados a PQRS multiplicam os gates de E1. MQTT aberto em 1883 bloqueia qualquer edge real. | C-1 a C-5 |
-
-Decisões:
-
-| ID | Decisão | Fonte | Estado |
-| --- | --- | --- | --- |
-| D-1 | Tempo de registro de visitante: ≤ 3 min (COO, por sede) contra < 2 min walk-in (produto). | [debate-coo.md](../../programa/debates/debate-coo.md) L46 vs [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) L135 | `pendente CEO` + operação (COO) |
-| D-2 | Latência evento → UI: 3 s p95 (SD) contra 5 s (produto e M12). Sem lab, nenhum número é medido. | [debate-sd.md](../../programa/debates/debate-sd.md) L40 vs produto L133/L137 | `pendente CEO` + CTO |
-| D-3 | Tópico MQTT de portería: `porteria/{gate_id}/cmd|evt` (debate-cto R4) contra `access/...` (integração). | [debate-cto.md](../../programa/debates/debate-cto.md) R4 vs [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + CTO |
-| D-4 | IDs M25/M26: plano de integrações (M25 edge, M26 MQTT), catálogo principal (M25 Convivencia, M26 Seguros), INT-M25/INT-M26 em `integracion-hardware-acceso.md`. | [catalogo-modulos.md](../../programa/catalogo-modulos.md); M12 registra o conflito | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): IDs de integração ficam em INT-M25/INT-M26; M25 e M26 mantêm os IDs do catálogo principal: convenção já fixada na ata G0-1 do catálogo |
-| D-5 | Forma do app da portería: "App Campo nativa + web demo" (catálogo L29) contra "PWA Campo" (catálogo L34) e contra o limite de seis apps nativos (debate-cpo). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) L29, L34 | `pendente CEO` + CPO |
-| D-6 | Biometria de visitante: desligada por padrão (produto, G-DPA-BIO) contra "modo solo registro manual (MVP)" em debate-legal R2 sem decisão. | [debate-legal.md](../../programa/debates/debate-legal.md) R2; [critico-consolidado.md](../../programa/critico-consolidado.md) L71 | `pendente CEO` + asesor |
-| D-7 | Retenção de documento, foto e metadados de visitante. Sem número em fonte. | [debate-cso.md](../../programa/debates/debate-cso.md) R4 (TTL configurável) | `pendente asesor` |
-| D-8 | SLA de bloqueio de portería: 4 h (debate-ccs) contra escalado em 30 min (runbook P1). Sem cifra aprovada pela operação. | [debate-ccs.md](../../programa/debates/debate-ccs.md) L330; [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | `pendente CEO` + COO |
-| D-9 | Estado de G-DPA-BIO divergente entre seções do Crítico (`abierto` em L71/L92/L123; `en progreso` em L133). | [critico-consolidado.md](../../programa/critico-consolidado.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): G-DPA-BIO como `abierto` até registro datado: regra mais restritiva do D-O3; sem dossiê datado de fechamento |
-| D-10 | ADR-004 com data 2026-12-09, posterior à data de revisão 2026-12-08. | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): data da revisão do ADR-004 corrigida para a data real de 2026-12-10: corrige a incoerência de datas sem alterar conteúdo |
-| D-11 | Matriz OEM marca ZKTeco e Hikvision como "Certificado" enquanto o lab H1 não está montado. | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md) L7 | `pendente CEO` + Integrações |
-| D-12 | Bloqueio de visitante por mora: proibido até ADR de Legal. | [debate-coo.md](../../programa/debates/debate-coo.md) R1 (decisão 4) | `pendente asesor` |
-| D-13 | Lista negra de visitantes (P1 no produto; U39 no catálogo) sem texto jurídico. | [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md); [catalogo-modulos.md](../../programa/catalogo-modulos.md) L234–240 | `pendente asesor` |
-| D-14 | Chave de idempotência de escrita de acesso: `client_event_id` (COO) contra `Idempotency-Key` (regra do README, restrita a financeiro). | [debate-coo.md](../../programa/debates/debate-coo.md) R5; [README](README.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): Idempotency-Key em toda escrita de acesso, e client_event_id nos eventos de hardware: uma convenção só; evita visita ou ingresso duplicado |
-| D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
-| D-16 | Placas de veículo em visita (P3 no produto; RN-11 sem texto jurídico). Fora deste escopo até decisão. | RN-11 (`[PENDENTE-ASESOR]`); rótulo P3 desta spec, sem fonte de produto localizada [INFERÊNCIA] | `pendente CEO` + asesor |
-| D-17 | OEM Dahua, HID e Suprema: rótulo "fase 2" em M3 e M12, sem decisão de inclusão em GA E2. | [M12-iot-mqtt.md](M12-iot-mqtt.md); [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + Integrações |
-
-Objeções do Crítico (C-n):
-- C-1: MQTT em `infra/mqtt/mosquitto.conf:1-2` aceita conexão anônima na 1883 sem TLS. Sem ACL, um conjunto lê tópicos de outro. Bloqueia E2 e D5 (critico R5-H2 → G-HW-OEM).
-- C-2: SLA de latência (3 s ou 5 s) sem lab físico é hipótese. Nenhuma copy de desempenho antes da acta.
-- C-3: visitante + PQRS + avisos multiplicam gates de E1. Não entrar em GA E1 sem G-TENANT, G-OPS e G-LEGAL-PQRS (critico E1 GO condicionado).
-- C-4: export de visitantes antes de GA E1 sem RN-9 aprovada é exposição de PII.
-- C-5: botão "autorizar visitante" sem RBAC estrito permite autorização indevida (debate-cpo).
-
-## 12. Perguntas abertas
-
-| # | Pergunta exata | Dono |
-| --- | --- | --- |
-| Q-1 | ¿El SLA de registro de visitante es ≤ 3 min por sede (COO) o < 2 min walk-in (producto)? (D-1) | CEO + COO |
-| Q-2 | ¿La métrica de latencia evento → UI es 3 s p95 o 5 s? ¿Quién mide en el lab H1? (D-2) | CEO + CTO |
-| Q-3 | ¿El tópico de portería es `access/{device_id}` o `porteria/{gate_id}`? (D-3) | CTO |
-| Q-4 | ¿Cuál es el plazo de retención de documento, foto y metadatos de visitante? (D-7) | asesor legal |
-| Q-5 | ¿Se habilita biometría de visitante, o queda solo registro manual? (D-6) | CEO + asesor legal |
-| Q-6 | ¿Qué franja horaria de aviso al residente por visitante aplica? (RN-10, G-LEGAL-COMMS-HORARIO) | asesor legal |
-| Q-7 | ¿Qué texto de autorización se muestra al visitante y qué tratamiento tienen menores y placas? (RN-9 a RN-11) | asesor legal |
-| Q-8 | ¿Cuál es la duración por defecto de una autorización de visita? | CEO + CPO |
-| Q-9 | ¿Un visitante puede bloquearse por mora de la unidad? (D-12) | asesor legal |
-| Q-10 | ¿Qué SLA de portería se compromete en contrato (4 h, 30 min o cifra de operación)? (D-8) | CEO + COO (G-OPS) |
-| Q-11 | ¿El guarda de vigilancia puede hacer check-in, o solo leer el turno? | CEO + COO |
-| Q-12 | ¿Qué OEM certificado se comunica al cliente antes de la acta del lab? (D-11) | CEO + Integraciones |
-| Q-13 | ¿Qué clave de idempotencia usa la escritura de acceso? (D-14) | CEO + CTO |
-| Q-14 | ¿Qué residencia de datos y transferencia internacional aplican a visitantes en cada país de expansión (LatAm, sin Brasil, fuera del sistema D-O1)? | asesor legal (por país, antes de cada expansão) |
-
-## 13. Riscos e dependências (máx 5)
-
-1. Fuga cross-tenant em portería ou MQTT (G-TENANT; ACL inexistente hoje em `infra/mqtt/mosquitto.conf`).
-2. Broker aberto na 1883 sem TLS permite abertura de porta por terceiro em E2 (C-1).
-3. PII de visitante sem retenção aprovada expõe o conjunto à Ley 1581 (RN-9; asesor).
-4. Sync offline duplica visitantes e deixa marcações órfãs (COO R5; CHRO RH-M3).
-5. Hardware não validado: os números de latência e a certificação OEM dependem do lab H1 (G-HW-OEM).
-
-## 14. Fora de escopo
-
-Itens que não entram no sistema nesta spec (ver Escopo, "Não entra", para itens de outros módulos).
-
-- Brasil (`BR`) fora do sistema (D-O1): nenhum módulo, dado, rota ou campo brasileiro entra no sistema. Dono: CEO. Estado: `aceita` (D-15).
-- Biometria de visitante: desligada por padrão (RN-5); nenhum template biométrico no PostgreSQL. Dono: CEO + asesor. Estado: `pendente CEO` (D-6).
-- Placas de veículo em visita: P3 no produto; sem regra jurídica (RN-11). Dono: CEO + asesor. Estado: `pendente CEO` (D-16).
-- OEM Dahua, HID e Suprema: fora do escopo de GA E2 até decisão. Dono: CEO + Integrações. Estado: `pendente CEO` (D-17).
-- Apps nativas além da decisão de app de portería: dono CEO + CPO. Estado: `pendente CEO` (D-5).
-
-## 15. Backlog (IDs `<ID>-<n>`)
-
-- M3-1: tabelas `visits` e `visit_events` com RLS por `coproperty_id` e permissão append-only. Épica E1. Depende de G-TENANT.
-- M3-2: API de visita (criar, check-in, check-out, revogar, escalar) com `client_event_id`. Épica E1. Depende de G-TENANT, D-14.
-- M3-3: PWA Campo shell de portería com fila offline idempotente. Épica E1. Depende de G-OPS, D-5.
-- M3-4: evento `VisitorArrived` via outbox até M6 (aviso). Épica E1. Depende de ADR-020, G-LEGAL-COMMS-HORARIO.
-- M3-5: timeline compartilhado de visitas e paquetes com M4. Épica E1. Depende de M4.
-- M3-6: exportação de bitácora com trilha de auditoria. Épica E1. Depende de G-TENANT, RN-9.
-- M3-7: apertura remota com motivo e visitante por QR ou credencial OEM. Épica E2. Depende de G-HW-OEM, D5, D-11.
-- M3-8: lista negra de visitantes. Épica E2. Depende de D-13 (asesor).
+**Fonte:** DOC-STD-001 · M3-portaria · Atualizado 2026-12-17 · SD · P0

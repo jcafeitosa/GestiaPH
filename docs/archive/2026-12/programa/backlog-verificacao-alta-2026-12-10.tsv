@@ -1,0 +1,173 @@
+1	M1	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	readContext (handlers.ts:80-86) só admite admin_ph, director e consejo; copropietario cai em forbiddenRole, qu
+1	M1	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:186-196 só tem rotas de units, coeficientes, persons e onboarding; nenhuma rota de unit_membership.
+1	M1	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	createUnit, updateUnit e createCoefficientVersion/publish não gravam auditoria nem evento; módulo directorio s
+1	M1	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	service.ts:372-376 compara soma = 100 fixo, sem consulta a jurisdictionRules; nenhum INSERT de jurisdiction_ru
+1	M1	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	handlers.ts:309 regex aceita 0 e schema.ts:291 CHECK >= 0; D-3 delegada (M1 spec:198) rejeita zero.
+1	M2	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:163-164 só POST invitations; não há rota DELETE no app.ts; M2 spec:21 e :250 marcam remoção como penden
+1	M2	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	roles.ts:7 só tem platform_operator; M2 spec:80 (RN-12) lista os novos papéis, que exigem migration e ainda nã
+1	M2	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	auth.ts:8-48 sem plugin two-factor; M2 spec:78 (RN-10) diz não configurado; D-2 delegada aceita MFA.
+1	M3	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:200-202 só tem GET /v1/porteria/visitors; não há rotas de visita.
+1	M3	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	schema.ts:677-689 visitor_log só tem id, copropertyId, visitorName, checkedInAt; nenhuma tabela visits ou visi
+1	M3	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	mosquitto.conf:3-4 só tem listener 1883, sem porta TLS; M3 spec:198 lista TLS entre os requisitos de D5.
+1	M3	CONFIRMADO	INCONCLUSIVO	inconclusivo	visitor_log (schema.ts:677-689) não tem base legal, retenção nor documento; a exigência legal em si fica com a
+1	M4	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:203-205 só tem GET /v1/parcels/pending; store.ts:463 insere parcel apenas no seed, sem rota de escrita.
+1	M4	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	schema.ts:691-703 parcel tem só id, copropertyId, recipientUnit, receivedAt; sem status, transições ou receive
+1	M4	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Nenhum Parcel* em events/ nem modules/; ADR-020 é proposed, mas a citação está em M4-paqueteria.md:18, não na 
+1	M5	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	handlers.ts:50-54 deixa RESIDENTE e COPROPIETARIO listar; store.ts:218-222 filtra só por copropertyId; pqrs se
+1	M5	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:184-185 só tem GET e POST /v1/pqrs; sem PATCH de estado e sem pqrs_event no código.
+1	M5	REFUTADO	CONCORDO	refutado (verificador + crítico)	PQRS-DEN roteia para M25 (routing.ts:25), não M5; o override para M11 (handlers.ts:109-110) vale para todos os
+1	M6	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Sem código de outbox ou relay em apps/api/src (só outbox de e-mail de auth); schema.ts:370 cita relay inexiste
+1	M6	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Nenhuma ocorrência de contact_preference, opt-out ou horário de contato em apps/api/src.
+1	M6	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M6 spec:79-81 e :209-210 deixam D-2 (asesor) e D-3 (CEO) pendentes, sem regra decidida para crisis e override.
+1	M7	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	handlers.ts:162-169 aceita RESIDENTE e COPROPIETARIO; store.ts:301 grava unit_id do body sem checar vínculo co
+1	M7	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:212-214 só tem POST /v1/reservations; sem PATCH para aprovar, rejeitar ou cancelar.
+2	M8	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:238-245 so 3 rotas de pagos, sem /v1/billing; grep billing_charges/ledger_allocations: 0; backlog M8-1.
+2	M8	INCONCLUSIVO	CONCORDO	inconclusivo	Codigo confirma: Idempotency-Key so em comentarios (wompi-routes.ts:126, schema.ts:357). 'D-5 aceita' nao veri
+2	M8	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	wompi-routes.ts:153-158 responde 200 com received/duplicate apenas; comentario 153 diz que so eventos sao arma
+2	M8	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	grep cartera/billing em *.test.ts: 0 hits; wompi-routes.test.ts:45-73 cobre so checkout; spec M8 lista T-1..T-
+2	M9	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	wompi-routes.ts:145 persiste envelope completo; M9 spec:124 exige payload_sha256 sem corpo; retencao RN-10 PEN
+2	M9	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:238-245 tem so merchant-config, checkout-signature e webhook; grep payment_intents em apps/api/src: 0 h
+2	M9	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	wompi-webhook.test.ts:62-121 testa so persistencia do evento; bloco Postgres (113-125) tambem so linha de even
+2	M10	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:169-177 so rotas governance/approvals; schema.ts:474-517 so approval e approval_vote; grep assembl: 0 h
+2	M10	CONFIRMADO	DISCORDO	em disputa (crítico discorda)	store.ts:84-88 insere voto so com copropertyId, approvalId, voterUserId; sem unidade ou coeficiente; quorum so
+2	M10	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	store.ts:95-101 confirma fechamento por contagem de votos; handlers.ts:40-42 so checa papel. 'Acta impugnable'
+2	M10	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	grep assembl em apps e packages: 0 hits; spec M10 lista T-1..T-10 sem teste correspondente.
+2	M11	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	handlers.ts:108-113 so define routed_to M11; store.ts:224-238 insere apenas a linha pqrs, sem WorkTask. Decisa
+2	M11	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	store.ts:319-332 faz update de status sem insert de atividade; grep task_activity: 0; US-5 planejado em M11-ma
+2	M12	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	mosquitto.conf:3-4 listener 1883 sem bloco TLS (certfile/cafile ausentes); RN-2 exige certificado ou mTLS em M
+2	M12	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts sem rota /v1/access; grep device, door, unlock_command e access_event em apps/api/src: 0 hits.
+2	M12	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	mqtt-isolation.test.ts:11-13 declara que ACL cruzada em broker vivo nao e coberta.
+2	M13	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	finance/handlers.ts:29-35 responde 501 not_implemented; grep FiscalDocument, chart_of_accounts, fiscal_documen
+2	M13	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Nenhum flag de producao FE em apps/api/src; idempotency so em comentarios; RN-6 e RN-15 existem em M13 spec:91
+2	M13	CONFIRMADO	DISCORDO	em disputa (crítico discorda)	T-1..T-16 existem em M13 spec; sem teste de partida dobrada, numeracao ou SHA-256. Unico 'fiscal' em teste e c
+2	M14	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:166 e a unica rota council; council/handlers.ts:21-53 devolve resumo DB-D fixo com fixtures; sem /v1/da
+2	M14	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	grep DashboardWidgetViewed e DashboardAccessDenied em apps/api/src: 0 hits; RN-8 em M14 spec:79 exige o evento
+3	M15	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:200 so /v1/porteria/visitors; git grep sem telephony/call_attempt; spec M15:148 diz 'Nenhuma rota de M1
+3	M15	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M15:67 RN-3 gravacao off com consentimento; git grep recording_enabled sem resultado; T-2 planejado em M15:213
+3	M15	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M15:29 diz 'sem registro'; critico-consolidado:78 lista G-DPA-REC como 'abierto'.
+3	M15	REFUTADO	CONCORDO	refutado (verificador + crítico)	M15:212-223 lista T-1 a T-12 como 'Planejados' e nao qualifica T-3 nem T-7 como defeitos criticos.
+3	M15	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	0004:42 e trigger do event_store; ADR-020 status proposed; git grep sem processed_event nem domain_event.
+3	M15	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	wompi-routes:126 deriva idempotencia do checksum, nao do cabecalho; git grep Idempotency-Key so em comentarios
+3	M15	REFUTADO	CONCORDO	refutado (verificador + crítico)	D-2, D-3, D-7 estao 'pendente CEO' (M15:252-259), mas M15:38 bloqueia producao so por G-TENANT; D-2 e D-11 so 
+3	M16	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M16:180 'Todas as rotas sao planejadas'; M16:246 sem upload nem storage; app.ts sem /v1/documents.
+3	M16	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M16:74 RN-7 confirmado; git grep 'document.signing' sem resultado; M36 aparece so como fixture de aprovacoes e
+3	M16	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	roles.ts:6-20 nao contem legal_external; M16:308 registra D-8 sobre esse papel citado por M36.
+3	M16	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	Depende de parecer legal (Ley 527, retencao, autoridade de firma); asesor legal CO, via Q-1, Q-2, Q-7 em M16:3
+3	M16	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M16:254-266 lista T-1 a T-13 como planejados; T-2 (SHA-256) e T-12 (404 cross-tenant) sem teste no repo.
+3	M17	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M17:85-87 'Ninguna ruta existe'; M17:134-137 rotas, tabelas, contratos e UI ausentes; app.ts sem /v1/polls.
+3	M17	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M17:68 RN-8 texto 'PENDENTE-ASESOR'; nenhuma rota de encuesta existe, logo nada aplica o disclaimer.
+3	M17	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M17:144-151 lista T-1 a T-8 como planejados; T-1 voto duplicado e T-2 voto apos closes_at sem teste.
+3	M17	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	0012 tem UNIQUE(coproperty_id, approval_id, voter_user_id); governance/store.ts:81 usa .for('update').
+3	M17	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	D-2 'pendente CEO' confirmado em M17:180; 'antes da migration' nao aparece nas linhas citadas; faltaria ler o 
+3	M18	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M18:162-163 marca move/censo/vehicle/pet como 'nao existe'; app.ts sem rotas de mudanca; git grep sem move_req
+3	M18	REFUTADO	CONCORDO	refutado (verificador + crítico)	M18:152 exige restricao atomica so para cupo diario; RN-6 (M18:60) nao pede restricao atomica para placa.
+3	M18	REFUTADO	CONCORDO	refutado (verificador + crítico)	RN-1, RN-3 e RN-5 (M18:55,57,59) marcam PENDENTE-ASESOR; RN-2 (56) e RN-4 (58) nao marcam, logo nao dependem d
+3	M18	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M18:28 'QR de camion (M18-2) nao sai de lab sem hardware validado'; M18:165 portaria 'parcial (sem QR)'; app.t
+3	M18	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M18:173-181 T-1 a T-9 planejados; apps/api/src/tenant/m1-directorio-rls.test.ts existe como teste RLS real con
+3	M19	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M19:233 nenhuma rota /v1/ai* ou /v1/inbox*; git grep sem ai_run, inbox_, channel_consent ou faq_entry em apps/
+3	M19	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Migrations so tem event_store (0004); git grep sem processed_event; ADR-020 proposed (M19:33).
+3	M19	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	0004:26-42 tem trigger event_store_immutable; ai_run, ai_run_event, ai_tool_call ausentes no repo; T-13 em M19
+3	M19	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M19:217 provider_key 'sem provedor escolhido'; M19:356 D-1 pendente CEO; region PENDENTE-ASESOR; sem ai_provid
+3	M19	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	Base legal sob Ley 1581 para envio de dado pessoal a provedor de IA; depende de parecer: asesor legal CO (M19 
+3	M19	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M19:357 D-2 vs ADR-019; D-2 'pendente CEO' (M19:376); ADR-008 e ADR-019 tem status accepted no repo (M19:356 a
+3	M19	REFUTADO	CONCORDO	refutado (verificador + crítico)	T-1 a T-15 planejados (M19:306-320), mas a spec nao classifica T-1 como o defeito mais grave: C-1 e C-2 sao 'A
+3	M20	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M20:142 e 209-212: sem rotas indoor, sem tabelas screens/playlists/schedules; migrations so 0000 e 0001 sem mi
+3	M20	REFUTADO	CONCORDO	refutado (verificador + crítico)	critico-consolidado:38 G-MEDIA tem dono unico 'CCO + Legal + CPO'; as linhas 42, 95 e 118 citadas nao sao G-ME
+3	M20	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M20:156 rota 403 programmatic_network_forbidden 'planejada'; git grep por programmatic_network_forbidden sem r
+3	M20	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M20:218-231 T-1 a T-10 planejados; M20:231 diz 'T-1 e T-8 bloqueiam o GA'.
+3	M21	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	handlers.ts:317 inclui presidente_consejo e consejero; :324 e store.ts:334-340 devolvem linha com summary; M21
+3	M21	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	handlers.ts:313-324 permite porteria e staff; store.ts:334-340 filtra so por coproperty_id; M21:53-54 pede 'Pr
+3	M21	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:221-224 so GET e POST de incidentes; git grep 'panic' sem resultado; M21:210 POST panic 'Planejado'.
+3	M21	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:221-224 sem PATCH de incidente; M21:209 PATCH e planejado; RN-07 e T-3 sem implementacao.
+3	M21	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	schema.ts:635-660 sem country_code, source, closure_fields ou idempotency_key; id text 'inc-' (M21 spec pede u
+3	M21	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	roles.ts:6-20 sem vigilancia nem supervisor_seguridad; M21:329 D-3 'pendente CEO'. A frase sobre RBAC inviavel
+4	M22	CONFIRMADO	DISCORDO	em disputa (crítico discorda)	M22:97-103 'planejado; nada implementado'; grep apps/api sem legal_case, legal_deadline, judicial_authorizatio
+4	M22	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	0003:36-43 tem country_code, rule_key, rule_value, source_ref, valid_from; sem legal_status nem version (M22:1
+4	M22	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	roles.ts:6-19 lista só roles existentes; M22:55 marca legal_ops_l1, legal_external e consejo como planejados/i
+4	M22	REFUTADO	CONCORDO	refutado (verificador + crítico)	M22:192 lista T-1 'Depende de G-LEGAL-COBRANZA, M10/M36'; não diz testável já. Grep apps/api não acha máquina 
+4	M23	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M23:96-98 'Hoy no existe tabla de activos'; M23:146 'ninguna ruta assets'; M23 cabeçalho 'bloqueado'; grep sch
+4	M24	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M24:91-146 e :206 listam vendors, contracts, purchase_orders, vendor_evaluations como inexistentes; approval_t
+4	M24	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M24:137,159 exigem Idempotency-Key em POST purchase-orders; grep apps/api/src sem rota purchase-orders nem ess
+4	M25	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M25:96-101 tabelas convivencia_* e charge_request planejadas; :164 'Nenhuma tabela, rota... existe'; grep sem 
+4	M25	CONFIRMADO	INCONCLUSIVO	inconclusivo	Conflito consejo vs asamblea em M25:81 (RN-8), :215 (D-2), :234 (Q-2). M36 só aparece em D-5 (:218) como via d
+4	M26	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M26:84-92 tabelas planejadas, :82 'ninguna existe'; M26:4 bloqueado e M26-1 em :258; grep apps/api sem policie
+4	M27	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M27:91-173 e :235 (grep sem resultado) confirmam tabelas ausentes; M27:46 depende de M24 operativo.
+4	M27	CONFIRMADO	DISCORDO	em disputa (crítico discorda)	schema.ts:27-30 é fail-closed (unset => NULL => sem linhas); M27:173 projeção é única fonte cross-tenant; M27 
+4	M28	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M28:113-162 tabelas planejadas; schema.ts:70-86 só define management_companies.
+4	M28	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	0016:2 e schema.ts:78-84 com policy por management_company_id; M28:109 descreve projeção pública só em uma fra
+5	M29	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	roles.ts:6-19 sem papel de campanha; spec 71-72 define RN-2/RN-3 sem código de aprovação ou rótulo em apps/.
+5	M29	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:148-281 sem rotas de ads; grep sem rtb/ssp/pixel em apps/packages; spec 224 é contrato não implementado
+5	M29	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 74 e 86 (RN-5, RN-17) e 203, 347 (Q-2 aberta, asesor legal); grep sem restricted_category_rule em apps/pa
+5	M29	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 275 'Planejados; nenhum existe'; tabela de T-1 a T-12 nas linhas 279-290.
+5	M30	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 159 'nenhum existe'; T-1 na linha 161 (vazamento cross-tenant, bloqueante G-TENANT). Linha 252 citada é M
+5	M31	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 76-85 rotas planejadas, linha 85 'Nenhuma rota existe'; app.ts:148-281 sem /v1/admin-transfers.
+5	M31	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 46-47 (RN-1/RN-2) e 67 (tabela planejada); grep em apps sem migration_consent nem BLOCKED_CONSENT.
+5	M31	REFUTADO	CONCORDO	refutado (verificador + crítico)	rls.ts:31-46 não é só set_config: withUserContext (40-48) chama enterUserContext com SET LOCAL ROLE (rls.ts:22
+5	M32	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	governance/handlers.ts:67 devolve 501 sem DEV_FIXTURES_ENABLED; dev-fixtures.ts:35 tem fixture 2025-Q3.
+5	M32	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 197-203 rotas planejadas; app.ts:175-176 é a única rota M32 (rendicion-status).
+5	M32	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 204-208 planejadas; procurement/handlers.ts:9-38 contém apenas stub M43 (vendor-bids).
+5	M32	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 272 (T-2) e 277 (T-7) listados em 269 como 'Planejados (nenhum existe)'.
+5	M32	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 271 T-1 planejado, 'nenhum existe' (269); app.ts:175 é só rendicion-status, sem rota de publish.
+5	M33	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:197-198 só GET /v1/sac/tickets; spec 130-138 marca criar, escalar, CSAT, KB e fila L0 como não implemen
+5	M33	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	migration 0013 linhas 87-88: tier in ('L2') e status in ('open','escalated'); spec 112 pede L0/L1 e seis estad
+5	M33	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	migration 0013 linhas 80-86 sem country_code, priority ou vínculos; grep não acha sac_category/sac_sla_policy/
+5	M33	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	roles.ts:6-19 sem sac_agent, helpdesk_admin, platform_support nem support_break_glass; grep confirma ausência 
+5	M33	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 201 'Planejados' e 197 'Não implementado'; tabela de testes linhas 205-209 com T-2, T-3 e T-5.
+5	M33	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	acta linha 3 status: in_progress; linha 8 diz sem acta vigente SAC-L0 P0 degrada a P1; spec 50 coincide.
+5	M34	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 110 planeja audit_log com prev_hash/row_hash; spec 165 zero resultados; só event_store (0004) e access_au
+5	M34	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 120 'Nenhuma rota implementada' e 131 lista /v1/compliance planejada; app.ts sem rota compliance (spec 16
+5	M35	REFUTADO	CONCORDO	refutado (verificador + crítico)	finance/handlers.ts:27 devolve 403 forbiddenRole para papel sem leitura; 501 (linha 34) só para papéis autoriz
+5	M35	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 117-121 POST planejados; app.ts:178 é a única rota financeira (GET month-close, 501).
+5	M35	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 95-101 planeja bank_*, reconciliation_match e month_close; grep em apps/packages não acha nenhuma delas.
+5	M35	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	spec 166 'nenhum existe hoje'; T-1 a T-8 em 168-175; p0-p1-routes.test.ts:94-104 fixa 501 e não a regra RN-5.
+5	M35	REFUTADO	CONCORDO	refutado (verificador + crítico)	spec 226 fixa Q-2 'antes de M35-5' e 227 fixa Q-3 'antes de M35-2'; nenhuma delas 'antes de M35-1'. Ambas segu
+6	M36	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	schema.ts approvalVote só tem id, copropertyId, approvalId, voterUserId, votedAt; store.ts só grava status app
+6	M36	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	0017 e schema têm só quorum (double/triple/plenary) e votes_required; sem quorum_rule, modos SINGLE/DUAL nem o
+6	M37	REFUTADO	CONCORDO	refutado (verificador + crítico)	trace_id ausente confirma. Mas não é o único log: app.ts:142 e wompi-routes.ts:149 usam console.error; boot é 
+6	M37	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	package.json sem logger; 5 console.* em código não-teste (19 contando testes).
+6	M38	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Sem código Google em apps/api ou packages; spec M38 C-1 (linha 201) é NO-GO até T-1 e T-3 passarem.
+6	M39	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	asesor. Valores 35/25/75/110 constam em M39 linha 71 como referenciais; ADR-007 está accepted, não proposed; a
+6	M39	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	grep segregation_of_duties em apps/api/src vazio; spec M39 C-16 e T-6 existem (linhas 87 e 171).
+6	M40	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	Arquivo ausente em origin/main (só untracked); esCO.desktopLogin ausente em apps/web/src. Falta ler DesktopLog
+6	M40	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	Plugin oneTimeToken ausente em apps/api (auth.ts confirmado). Falta ler DesktopLoginPage.tsx:24 do working tre
+6	M40	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	Arquivo ausente em origin/main; 'gestiaph://' inexistente em apps. Falta ler DesktopLoginPage.tsx:6 e :30 do w
+6	M40	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	apps/ contém só api, marketing e web; M40 spec seção 1 e D-1/D-2 (linhas 190-191) pendentes.
+6	M42	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Grep vazio em apps/api/src e packages/contracts/src para AiRun, ToolCall, ApprovalRequest, AgentMandate, kill_
+6	M42	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	handlers.ts:105-125 só valida tenant e chama invokeOpenBotTool; sem checagem de papel nem auditoria em openbot
+6	M42	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Grep kill_switch/killSwitch vazio; M42 spec RN-10 (linha 117) exige kill switch; C-4 (linha 274) marcado NO-GO
+6	M43	REFUTADO	CONCORDO	refutado (verificador + crítico)	Ausência de vendor_* confirmada. Mas schema.ts tem tabelas operacionais como approval, pqrs, reservation e vis
+6	M43	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Grep opening/dual_approval_required em apps/api/src vazio; M43 spec RN-4 (linha 57) exige dupla participação d
+7	M44	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	Migration 0013 obligation tem só id, coproperty_id, title, due_date, area, council_signature_required; sem sta
+7	M45	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M45:146-147 marca tabelas e endpoints de fundos como inexistentes; nenhum 'funds' em apps/api/src na busca neg
+7	M45	CONFIRMADO	DISCORDO	em disputa (crítico discorda)	roles.ts:25-30 COUNCIL_SHELL_ROLES inclui tesorero_consejo; handlers.ts:40 usa hasCouncilShellAccess; M45:37 p
+7	M45	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M45:103-105 exige Idempotency-Key; busca em apps/ e packages/ não acha header Idempotency-Key (só digest inter
+7	M45	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M45:39 marca conciliação C-8; M45:105 é só endpoint planejado; D-5 pendente CFO em M45:190; nenhum reconcile e
+7	M46	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	app.ts:166-178 não tem rotas de assembleia nem secretaria; M46:186-189 registra busca negativa; nenhuma tabela
+7	M46	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M46:117-118 propõe review_status só como proposta; git grep de review_status e acta_review em apps/api sem res
+7	M46	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M46:88-90 e :229 descrevem o risco C-9 como aberto; revisão é D-3 pendente (:237). Risco planejado, não compor
+7	M47	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M47:164-168 confirma ausência de adaptador ou tabela contábil; stub de 324 bytes verificado; packages/ não tem
+7	M47	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M47:39 GAP-C01 sem dono claro; M47:168 sem amostra oficial Siigo/Helisa; M47:233 Q-1 bloqueia M47-1.
+7	M47	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M47:81 é a regra RN-6 (não execução); git grep 'vault' em apps/api, apps/web/src e packages/contracts sem resu
+7	M47	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	Depende de base legal (Ley 1581); spec marca D-3 e Q-2 como pendente asesor (M47:214, :234). Consultar asesor 
+7	M48	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M48:6-7 e :158-160 confirmam ausência; git grep de invoice/ocr/cxp sem resultado em apps/api, apps/web/src e p
+7	M48	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	ADR de OCR pendente confirmado (M48:209, D-2). Parte 'sem base legal' depende de Ley 1581; D-3 pendente asesor
+7	M48	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M48:127 exige Idempotency-Key na confirmação; sem header Idempotency-Key em apps/ ou packages/ (Wompi usa dige
+7	M49	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M49:175-182 busca negativa de tabelas, rotas, papel e tela; M49:48 diz 'Gates próprios: nenhum', conflito regi
+7	M49	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M49:61 accountant gera e aprova liquidação; M49:83 segregação só no relatório de vendas (RN-4); M49:126 liquid
+7	M49	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M49:244 define C-2 como venda autodeclarada sem verificação; M49:105 aceita source manual; resposta é RN-4 e c
+7	M50	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M50:164-170 e busca no repo: sem tabelas infra_*, rotas /v1/infra ou domínio; apps/api/src/integrations só tem
+7	M50	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M50:81 RN-3 exige declaração de faturamento bruto; M50:214 D-R2 pendente asesor e CFO; sem código de receita d
+7	M50	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M50:156 marca revenda como 'Bloqueado até parecer' só no planejamento; Q-4 aberto; M50:167 sem código de domín
+8	M51	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M51 L100 e L299 citam schema.ts L11, L29, L50; schema.ts tem managementCompanies L70, coproperties L88, member
+8	M51	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M51 L366 (D-13) pendente CEO; L379 diz usar en progreso nos gates que bloqueiam M51 ate decisao.
+8	M51	REFUTADO	CONCORDO	refutado (verificador + crítico)	L348 diz "Percentual de 5%–15% sem base", que e percentual de faturamento bruto (D-5, L358), nao comissao; com
+8	M51	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	L346 diz "Retenção e base legal em Q-9"; Q-9 (L406) tem dono asesor legal (CO) + CSO, antes de M51-3.
+8	M51	INCONCLUSIVO	CONCORDO	inconclusivo	Tabela de espaco ausente confirmada (schema.ts sem leasable). "RLS de dominio" conflita: schema.ts usa enableR
+8	M52	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M52 L487 (§9) cita app.ts:91-92 e :162-165; L91-92 sao governance e L162-165 memberships/ping; rotas de tarefa
+8	M52	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M52 L67-68 definem G-PANICO-HUMANO e G-DPA-GEO-RES; git grep em origin/main nao os acha em critico-consolidado
+8	M52	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M52 L53 (§2 Bloqueos) marca G-TENANT abierto; critico L21 diz en progreso (CEO, 2026-12-10), data posterior a 
+8	M52	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	critico tem 269 linhas; L74 e G-COMMS-RETENCION, L61 G-SOLUTION-VIEWS, L62 G-PATTERN-CATALOG, L60 G-ARCH-CONTE
+8	M52	INCONCLUSIVO	DISCORDO	em disputa (crítico discorda)	L201 (RN-22) confirma D-20 proposto e pendente (fila L601), mas nao diz "sobrepoe M21"; delimitacao M52/M21 em
+8	M53	CONFIRMADO	CONCORDO	confirmado (verificador + crítico)	M53 L39, L41, L43 e L44 listam abierto e en progreso (ex.: L41 G-TENANT); CF-1 (L463) e CF-2 (L464) registram 
+8	M53	REFUTADO	CONCORDO	refutado (verificador + crítico)	L527 nao cita staff, folha nem presenca nem falta de contrato; L428 diz "Sem dado de presenca no cruzamento de
+8	M53	INCONCLUSIVO	INCONCLUSIVO	inconclusivo	L178 (S-12) sem nota legal; L432 diz "Sem parecer" e Ley 1581 PENDENTE-ASESOR (L366). Parecer legal depende de

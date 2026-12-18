@@ -1,6 +1,6 @@
 ---
 title: ADR-028 — LiveKit como plataforma de comunicación en tiempo real del conjunto
-status: proposed
+status: accepted
 decision_date: 2026-12-10
 decided_by: CEO (coordinador), por instrucción de Julio Cezar. Revocable por Julio.
 locale: pt-BR
@@ -32,6 +32,8 @@ locale: pt-BR
 9. **Agentes de voz (LiveKit Agents)** se integran como participante de la sala con un token de agente emitido por la API para la misma organización. No cruzan organizaciones (decisión M64). Su implementación queda para una spec propia.
 10. **Telefonía SIP** para residentes sin app: diferida. Requiere proveedor SIP y decisión de costo; no entra en el primer slice.
 
+**Confirmación del propietario (2026-12-14):** DECIDIDO-DONO — despliegue self-hosted como default; razón: residencia de datos (Ley 1581 de 2012, Ley 675 de 2001: grabaciones de asambleas e intercom de seguridad bajo control del conjunto). LiveKit Cloud se mantiene solo como contingencia, no como default. El análisis de costo del ADR se mantiene: un nodo con TLS, TURN y backups, costo previsible por minuto en escala de conjuntos; precio de Cloud y costo mensual del nodo siguen pendientes (SRE/CFO). Véase [docs/decisoes/456-livekit-self-hosted-vs-cloud.md](../../decisoes/456-livekit-self-hosted-vs-cloud.md).
+
 ## Alternativas consideradas
 
 - **LiveKit Cloud como default:** descartado como default. Más simple de operar, pero los datos de voz y grabaciones salen del control del conjunto y el costo escala con el uso. Se mantiene como contingencia.
@@ -44,6 +46,14 @@ locale: pt-BR
 - Positivas: una sola plataforma para todos los casos de voz y video; control de datos; SDKs maduros para React (apps/web); grabación y SIP disponibles cuando se necesiten.
 - Negativas: operación de un servicio con UDP, TURN y certificados; dependencia de la versión del SDK (regla de stack latest, `docs/engineering/stack-catalog.md`); obliga a una capa de tokens y webhooks bien probada.
 - Riesgo registrado: licencia y modelo de soporte de LiveKit verificados en fuentes oficiales antes de la primera release; `[PENDENTE-ASESOR]` solo si el uso comercial del servidor exige parecer.
+
+## Addendum (2026-12-10): Redis, egress e armazenamento de gravações
+
+- **Redis** é o barramento compartilhado do stack: `livekit-server`, `egress`, `ingress` e SIP usam o mesmo `redis.address`. Imagem `redis:8` (`[VERIFICAR]` antes do merge).
+- **MinIO foi descartado.** O projeto upstream está descontinuado. Para dev local, a gravação usa **SeaweedFS** (Apache-2.0, ativo), com gateway S3 e criptografia em repouso (`-s3.encryptVolumeData`). Imagem `chrislusf/seaweedfs:4.58` (tag verificada em 2026-12-15: a última release e `latest` têm o mesmo digest).
+- **Egress** usa `livekit/egress:v1.14.1` (última estável vista no Docker Hub, snapshot de 2026-09; `[VERIFICAR]`). Exige Redis, ao menos 4 CPU e 4 GB de memória por instância.
+- Em produção, o provedor de armazenamento continua sendo decisão do ADR de infraestrutura (ver "No decidido").
+- Credenciais de S3 entram só pelo ambiente (`RECORDING_S3_ACCESS_KEY`, `RECORDING_S3_SECRET_KEY`), com placeholders no `.env.example`.
 
 ## Región provisoria (CEO, 2026-12-10)
 

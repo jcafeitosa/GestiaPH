@@ -1,0 +1,19 @@
+name: Runner smoke
+
+# Manual check that the self-hosted runner picks up jobs. Not required on any branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Self-hosted runner smoke
+    runs-on: [self-hosted, gestiaph]
+    timeout-minutes: 5
+    steps:
+      - name: Runner identity
+        run: |
+          echo "host=$(hostname -s) os=$(uname -s) arch=$(uname -m)"
+          echo "runner=${RUNNER_NAME:-unknown}"

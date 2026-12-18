@@ -1,6 +1,6 @@
 // M2 T-4: every operations handler that gates data by role answers 403 forbidden_role for a role
 // outside its allow-list. The gate runs before any dev fixture is read, so no database is needed.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -14,7 +14,9 @@ import {
 } from "../../tenant/dev-store.ts";
 import { Role } from "../../auth/roles.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { listReservations, resetOperationsFixtures } from "./store.ts";
+import { listReservations } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
+import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -45,9 +47,10 @@ function req(method: string, path: string, user: string, body?: unknown): Reques
 const cases: Array<{ method: string; path: string; user: string; body?: unknown }> = [
   // Allowed: council shell, fiscal oversight, admin_ph.
   { method: "GET", path: "/v1/obligations", user: DEV_USER_ZETA },
-  // Allowed: admin_ph, staff, presidente, consejero. Residente/copropietario blocked until D-4 (C-1).
+  // Allowed: admin_ph, staff, presidente, consejero (all cases); residente/copropietario scoped to own (D-4, C-1),
+  // so only a role outside every read scope (porteria here) is blocked on the list. The scoped-200 contract is
+  // asserted in pqrs.test.ts (M5 C-1).
   { method: "GET", path: "/v1/pqrs", user: DEV_USER_DELTA },
-  { method: "GET", path: "/v1/pqrs", user: DEV_USER_ZETA },
   // Allowed: admin_ph, residente, copropietario.
   {
     method: "POST",
@@ -132,6 +135,7 @@ describe.skipIf(!DB_TESTS)("reservations: guest_count is a positive integer and 
 
   beforeEach(async () => {
     await resetOperationsFixtures();
+    await linkResidentToUnit(DEV_USER_ZETA, SEED_UNITS["1204"]);
   });
 
   function reserve(guestCount: unknown): Request {
@@ -144,9 +148,10 @@ describe.skipIf(!DB_TESTS)("reservations: guest_count is a positive integer and 
       },
       body: JSON.stringify({
         area_id: "area-bbq",
-        unit_id: "1204",
-        starts_at: "2026-12-20T10:00:00.000Z",
-        ends_at: "2026-12-20T12:00:00.000Z",
+        unit_id: SEED_UNITS["1204"],
+        // Relative to now so the RN-9 window (24 h to 90 days) never turns this test into a time bomb.
+        starts_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+        ends_at: new Date(Date.now() + 10 * 86_400_000 + 2 * 3_600_000).toISOString(),
         guest_count: guestCount,
       }),
     });
@@ -159,19 +164,19 @@ describe.skipIf(!DB_TESTS)("reservations: guest_count is a positive integer and 
     ["a negative number", -1],
     ["null", null],
   ])("%s answers 400 invalid_payload and inserts nothing", async (_label, guestCount) => {
-    const before = (await listReservations(ctx)).length;
+    const before = (await listReservations(ctx)).items.length;
     const res = await app.handle(reserve(guestCount));
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: "invalid_payload" });
-    expect((await listReservations(ctx)).length).toBe(before);
+    expect((await listReservations(ctx)).items.length).toBe(before);
   });
 
   test("over the area maximum keeps the store's capacity answer (409) and inserts nothing", async () => {
-    const before = (await listReservations(ctx)).length;
+    const before = (await listReservations(ctx)).items.length;
     const res = await app.handle(reserve(13));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "capacity" });
-    expect((await listReservations(ctx)).length).toBe(before);
+    expect((await listReservations(ctx)).items.length).toBe(before);
   });
 
   test("the integer 1 is accepted and inserted", async () => {
@@ -210,3 +215,6 @@ describe("operations: non-string text fields and non-object PATCH bodies answer 
     expect(await res.json()).toMatchObject({ error: "invalid_payload" });
   });
 });
+
+// Remove the fixture person so the other suites can insert the same dev user (person is unique per coproperty and user).
+afterAll(() => unlinkResidentFixture(DEV_USER_ZETA));

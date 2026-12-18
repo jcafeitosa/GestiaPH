@@ -1,6 +1,6 @@
 // Per-request tenant transaction against a real Postgres (TEST_DATABASE_URL, migrations applied).
 // Skipped without TEST_DATABASE_URL.
-import { ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -72,13 +72,12 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
     return result;
   };
 
-  const displayNameOf = async (id: string) => {
-    const [row] = await db
-      .select({ name: coproperties.displayName })
-      .from(coproperties)
-      .where(eq(coproperties.id, id));
-    return row?.name;
-  };
+  // Owner read under FORCE RLS: the coproperty's own scope is needed to see its row.
+  const displayNameOf = (id: string) =>
+    ownerTx(id, async (tx) => {
+      const [row] = await tx.select({ name: coproperties.displayName }).from(coproperties).where(eq(coproperties.id, id));
+      return row?.name;
+    });
 
   beforeAll(async () => {
     const a = await signUp(emailA, "Req Tx A");
@@ -88,12 +87,14 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
     cookieA = a.cookie;
     cookieB = b.cookie;
 
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Req Tx test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Req Tx test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
       { id: coW, managementCompanyId: mcId, displayName: "W", countryCode: "CO" },
     ]);
+    // A membership may name the company only under an ACTIVE link (migration 0085, which binds the owner too).
+    for (const co of [coA, coB, coW]) await ownerLinkActive(co, mcId);
     for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userA, copropertyId: coW, managementCompanyId: mcId, roles: ["copropietario"] },
@@ -173,17 +174,17 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
     expect(await displayNameOf(coW)).toBe("committed");
   });
 
+  test("pool connections carry the server-side statement timeout (#288)", async () => {
+    const rows = await db.execute<{ statement_timeout: string }>(sql`show statement_timeout`);
+    expect(rows[0]?.statement_timeout).toBe("30s");
+  });
+
   test("concurrent requests on the pool never see another request's tenant", async () => {
-    const plan: Array<{ cookie: string; co: string }> = [
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-      { cookie: cookieA, co: coA },
-      { cookie: cookieB, co: coB },
-    ];
+    // More requests than pool connections (max 10): the extra ones wait for a slot instead of deadlocking,
+    // and a connection is never reused with another request's tenant settings.
+    const plan: Array<{ cookie: string; co: string }> = Array.from({ length: 16 }, (_, i) =>
+      i % 2 === 0 ? { cookie: cookieA, co: coA } : { cookie: cookieB, co: coB },
+    );
     const results = await Promise.all(plan.map((p) => observed(p.cookie, p.co)));
     results.forEach((seen, i) => {
       const expected = plan[i]?.co;
@@ -191,7 +192,7 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
       expect(seen.appCoproperty).toBe(expected ?? null);
       expect(seen.visible).toEqual([expected ?? ""]);
     });
-  });
+  }, 30_000);
 
   test("tenant settings and role do not survive the transaction on the pool", async () => {
     await observed(cookieA, coA);

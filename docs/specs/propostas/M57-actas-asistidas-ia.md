@@ -1,4 +1,14 @@
+---
+modulo: M57
+estado: planejado
+completude: 8
+dono: DB
+prioridade: P2
+---
+
 # M57 Redacción asistida de actas y convocatorias con revisión humana: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 8% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; só produtor de rascunho do M46 com aprovação humana. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes de asesor e CEO.
 Estado de evidência: `spec-only`.
@@ -21,7 +31,7 @@ Entra:
 - Aprovação obrigatória por humano com papel de secretario o presidente, antes de publicar ou firmar.
 - Registro de qué fuente de dado originou cada frase.
 
-Não entra: decisão automática de conteúdo; firma (M36); validade jurídica da acta (asesor); transcrição de audio em tempo real (ver M46 para gravação, se aplicável).
+Não entra: decisão automática de conteúdo; firma (M36); validade jurídica da acta (asesor); transcrição de audio em tempo real (ver M46 para gravação, se aplicável); acta canônica `acta_draft` do M10 (RF-121, reconciliação 2026-12-14: o M57 gera rascunho assistido em `minutes_drafts` próprio e, ao aprovar, materializa o `acta_draft` do M10 — nunca publica acta por conta própria).
 
 Público: secretario, presidente del consejo, administradora (secretaría), asesor jurídico (revisa).
 
@@ -154,3 +164,27 @@ Decisões:
 | M57-3 | Modelo de drafts e fontes, com imutabilidade (T-3) | E6 | G-TENANT |
 | M57-4 | Geração com mascaramento (T-4, T-5, T-6) | E6 | G-IA |
 | M57-5 | Fluxo de aprovação e bloqueio de publicação (T-1, T-2) | E6 | G-LEGAL-ASM |
+
+## Matriz de partes, aceite e testes (frente C, 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Secretario | borrador sem redactar do zero | gerar/editar borrador com fonte por trecho | revisar antes de aprovar; lacuna não vira texto | borrador e fontes | edição | — | apontar trecho sem fonte |
+| Presidente | firmar com segurança | ver fonte de cada frase; aprovar com secretario | não publicar sem aprovação registrada | borrador, fontes, versão aprovada | aprovação/publicação | — | recusar assinatura |
+| Residente/copropietario | acta fiel ao decidido | acta aprovada acessível; dado mascarado no prompt | — | acta publicada | assembleia (decisões) | cuota (D20) | PQRS/SAC (D21), impugnação legal |
+| Administradora | convocatorias/actas da carteira | gerar borrador da própria cartera | não aprovar nem publicar | borrador e fontes | — | — | apontar erro de fonte |
+| Asesor jurídico | validade do libro de actas | parecer G-LEGAL-ASM | acta IA não substitui libro oficial | versão aprovada imutável | validade formal | — (honorário via condomínio) | — |
+| Plataforma (GestiaPH) | IA assistiva, nunca decisora | — | mascarar PII, flag G-IA fail closed, retenção no tenant | métricas sem conteúdo | modelo/política de IA | custo do modelo | — |
+
+### Aceite e testes numerados
+
+US-M57-1 secretario gera borrador de acta a partir do registrado. **Aceite:** todo texto IA é `borrador_ia` até aprovação humana registrada; campo sem fonte vira lacuna; publicação sem aprovação é bloqueada.
+
+- T-M57-1 publicar sem aprovação retorna 409 (= T-1 da §10).
+- T-M57-2 campo sem fonte vira lacuna, sem texto afirmado (= T-2).
+- T-M57-3 versão aprovada imutável (= T-3).
+- T-M57-4 PII mascarada no prompt com fixture (= T-4).
+- T-M57-5 cross-tenant: prompt de A sem dado de B (= T-5).
+- T-M57-6 flag G-IA desligada retorna 503 sem chamada externa (= T-6); seed es-CO: borrador demo com fontes fictícias.

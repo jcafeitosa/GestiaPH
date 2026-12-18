@@ -10,7 +10,7 @@ Gates:
 - Fuente: `docs/programa/critico-consolidado.md` (tabla 2026-12-09).
 
 Fuentes:
-- [catálogo de módulos](../programa/catalogo-modulos.md) (M14, M32, M33, M35, M36, M44)
+- [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md) (M14, M32, M33, M35, M36, M44)
 - [personas consejo RBAC](../product/personas-consejo-roles-rbac.md) (referencia)
 - ADR-009 (SPA y contrato UTM): [ADR-009-astro-public-saas-spa.md](../architecture/adr/ADR-009-astro-public-saas-spa.md). Login y sesión: [ADR-025](../architecture/adr/ADR-025-better-auth-ponta-a-ponta.md).
 

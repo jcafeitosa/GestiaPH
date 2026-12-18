@@ -1,11 +1,11 @@
 // /v1/platform/* against a real Postgres. Gated on TEST_DATABASE_URL like the other DB suites.
 // Dev auth (x-dev-user-id) stands in for the session. Test coproperties are not deleted: the
 // event store references them with ON DELETE restrict and its append-only trigger blocks cleanup.
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { coproperties, eventStore, managementCompanies, memberships, platformRoleGrants, user } from "../../db/schema.ts";
+import { eventStore, memberships, platformRoleGrants, user } from "../../db/schema.ts";
 import { SUPPORT_SESSION_STARTED } from "./handlers.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -18,6 +18,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   const operatorId = crypto.randomUUID();
   const noMfaOperatorId = crypto.randomUUID();
   const plainId = crypto.randomUUID();
+  const supportId = crypto.randomUUID();
   const adminId = crypto.randomUUID();
   const mcId = crypto.randomUUID();
   const coId = crypto.randomUUID();
@@ -39,19 +40,23 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
       { id: operatorId, name: "Operador Prueba", email: operatorEmail, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now },
       { id: noMfaOperatorId, name: "Operador Sin MFA", email: `${noMfaOperatorId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       { id: plainId, name: "Propietario Prueba", email: `${plainId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+      { id: supportId, name: "Soporte Prueba", email: `${supportId}@test.local`, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now },
       { id: adminId, name: "Administrador Prueba", email: `${adminId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
     ]));
     await ownerTx(coId, (tx) => tx.insert(platformRoleGrants).values([
       { userId: operatorId, role: "platform_operator" },
       { userId: noMfaOperatorId, role: "platform_operator" },
+      { userId: supportId, role: "platform_support" },
     ]));
-    await ownerTx(coId, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "Platform test" }));
-    await ownerTx(coId, (tx) => tx.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" }));
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Platform test" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
+    // A membership names the company only under an ACTIVE link (migration 0085, which binds the owner too).
+    await ownerLinkActive(coId, mcId);
     await ownerTx(coId, (tx) => tx.insert(memberships).values({ userId: adminId, copropertyId: coId, managementCompanyId: mcId, roles: ["admin_ph"] }));
   });
 
   afterAll(async () => {
-    await ownerTx(coId, (tx) => tx.delete(user).where(sql`id in (${operatorId}, ${noMfaOperatorId}, ${plainId}, ${adminId})`));
+    await ownerTx(coId, (tx) => tx.delete(user).where(sql`id in (${operatorId}, ${noMfaOperatorId}, ${plainId}, ${adminId}, ${supportId})`));
   });
 
   test("request without a session is rejected with 401", async () => {
@@ -148,6 +153,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
       country_code: "EC",
       reason,
       expires_at: expect.any(String),
+      break_glass: false,
       operator: { id: operatorId, name: "O*** P***", email: "o***@test.local" },
     });
 
@@ -206,6 +212,34 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
     });
     expect(shortReason.status).toBe(400);
     expect((await json<{ error: string }>(shortReason)).error).toBe("invalid_reason");
+  });
+
+  test("GET /v1/platform/support-sessions/active lists only my unexpired sessions (B1.2)", async () => {
+    const res = await call("/v1/platform/support-sessions/active", { method: "GET", userId: operatorId });
+    expect(res.status).toBe(200);
+    const { support_sessions } = await json<{ support_sessions: Record<string, string>[] }>(res);
+    // The two sessions started above, soonest expiry first, all mine and on this coproperty.
+    expect(support_sessions).toHaveLength(2);
+    for (const row of support_sessions) {
+      expect(row.operator_user_id).toBe(operatorId);
+      expect(row.coproperty_id).toBe(coId);
+      expect(new Date(row.expires_at!).getTime()).toBeGreaterThan(Date.now());
+    }
+    expect(support_sessions[0]!.expires_at! <= support_sessions[1]!.expires_at!).toBe(true);
+  });
+
+  test("active sessions of another operator are not visible (cross-operator)", async () => {
+    const res = await call("/v1/platform/support-sessions/active", { method: "GET", userId: supportId });
+    expect(res.status).toBe(200);
+    expect((await json<{ support_sessions: unknown[] }>(res)).support_sessions).toEqual([]);
+  });
+
+  test("admin_ph gets 403 and a bad limit gets 400 on GET /v1/platform/support-sessions/active", async () => {
+    const forbidden = await call("/v1/platform/support-sessions/active", { method: "GET", userId: adminId });
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toMatchObject({ error: "forbidden_role" });
+    expect((await call("/v1/platform/support-sessions/active?limit=0", { method: "GET", userId: operatorId })).status).toBe(400);
+    expect((await call("/v1/platform/support-sessions/active?limit=abc", { method: "GET", userId: operatorId })).status).toBe(400);
   });
 
   test("support session rejects a body that is not JSON", async () => {

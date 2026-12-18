@@ -44,7 +44,7 @@ No aplica. Postgres y volumen `db-data` en `compose.yaml` (servicio `db`, `volum
 
 ## API e contratos
 - Puertos: API 3000 (`compose.yaml`, servicio `api`, `API_PORT`), web 80 (`WEB_PORT`, 8080 local).
-- Variables de entorno de runtime API (`compose.yaml`, servicio `api`, `environment`): `PORT`, `APP_ENV`, `DATABASE_URL`, `MQTT_BROKER`, `GESTIAPH_VERSION`, `GESTIAPH_E0_DEV_AUTH` (default `0`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `WEB_ORIGIN`, `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`, `API_PUBLIC_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `EMAIL_FROM`, `WOMPI_ENV`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`. No existe `REDIS_URL`.
+- Variables de entorno de runtime API (`compose.yaml`, servicio `api`, `environment`): `PORT`, `APP_ENV`, `DATABASE_URL`, `MQTT_BROKER`, `GESTIAPH_VERSION`, `GESTIAPH_E0_DEV_AUTH` (default `0`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `STAFF_PII_KEY` e `STAFF_PII_INDEX_KEY` (32 bytes base64, obrigatórias em produção; chaves distintas; índice de duplicados separado da chave de cifragem), `STAFF_PII_ALLOW_DEV_KEY` (`1` só em desenvolvimento local, chave fixa de dev; recusada com `APP_ENV=production`), `WEB_ORIGIN`, `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`, `API_PUBLIC_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `EMAIL_FROM`, `WOMPI_ENV`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`. No existe `REDIS_URL`.
 - `.env.example`: valores locales. Incluye `WOMPI_*`.
 
 ## Integrações e eventos
@@ -73,7 +73,7 @@ Compose (`compose.yaml`):
 - `mqtt` monta `./infra/mqtt/mosquitto.conf` (`infra/mqtt/mosquitto.conf` existe), más `secrets/passwd` y `secrets/acl`.
 
 Configuración:
-- `.env.example`: `APP_ENV=development`, `GESTIAPH_E0_DEV_AUTH=0`, `BETTER_AUTH_SECRET=` (vacío, obligatorio: generar con `openssl rand -base64 32`), `WOMPI_*` con valores `replace_me` / `pub_test_replace_me` / `prv_test_replace_me`.
+- `.env.example`: `APP_ENV=production` (falla cerrado, #454: copiar el ejemplo nunca abre modo desarrollo; el stack local exige cambiarlo a `development` de forma deliberada), `GESTIAPH_E0_DEV_AUTH=0`, `STAFF_PII_ALLOW_DEV_KEY=0`, `BETTER_AUTH_SECRET=` (vacío, obligatorio: generar con `openssl rand -base64 32`), `WOMPI_*` con valores `replace_me` / `pub_test_replace_me` / `prv_test_replace_me`.
 - `release-please-config.json`: `package-name: gestiaph`, `pull-request-title-pattern: chore: release ${version}`.
 - `.release-please-manifest.json`: versión `0.2.1`.
 - Versiones en código: `apps/api/package.json`, `apps/web/package.json` y `packages/contracts/package.json` 0.1.0; `apps/api/src/integrations/agents/constants.ts` `MCP_SERVER_VERSION` "0.2.0". `apps/api/src/health.ts` reporta `GESTIAPH_VERSION` ?? "0.1.0": bajo compose, `compose.yaml` (servicio `api`, `GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}`) hace que reporte 0.2.1; fuera de compose, 0.1.0. Ningún paquete ni `MCP_SERVER_VERSION` coincide con el manifest 0.2.1.

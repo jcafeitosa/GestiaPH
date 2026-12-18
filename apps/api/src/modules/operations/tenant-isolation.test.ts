@@ -27,8 +27,8 @@ import {
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
-  resetOperationsFixtures,
 } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./fixture-store.ts";
 
 const ctxFor = (copropertyId: string): TenantContext => ({
   userId: DEV_USER_ALPHA,
@@ -49,9 +49,10 @@ type Probe = {
 async function createReservationUnderA(): Promise<string> {
   const result = await createReservation(ctxA, {
     area_id: "area-bbq",
-    unit_id: "1204",
-    starts_at: "2026-12-20T10:00:00.000Z",
-    ends_at: "2026-12-20T12:00:00.000Z",
+    unit_id: SEED_UNITS["1204"],
+    // Relative to now so the RN-9 window (24 h to 90 days) never turns this test into a time bomb.
+    starts_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+    ends_at: new Date(Date.now() + 10 * 86_400_000 + 2 * 3_600_000).toISOString(),
     guest_count: 2,
   });
   if (!result.ok) throw new Error(`reservation not created: ${result.code}`);
@@ -100,7 +101,7 @@ const probes: Probe[] = [
   {
     table: "reservation",
     create: createReservationUnderA,
-    list: listReservations,
+    list: async (ctx) => (await listReservations(ctx)).items,
   },
   {
     table: "work_task",
@@ -135,7 +136,7 @@ const probes: Probe[] = [
         copropertyId: DEV_COPROPERTY_A,
         tier: "L2",
         subject: "Iso ticket",
-        status: "open",
+        status: "nuevo",
       }));
       return id;
     },
@@ -150,7 +151,7 @@ const probes: Probe[] = [
         copropertyId: DEV_COPROPERTY_A,
         visitorName: "Iso visitor",
         checkedInAt: new Date("2026-12-09T08:00:00.000Z"),
-      }));
+      }).onConflictDoNothing());
       return id;
     },
     list: listVisitors,

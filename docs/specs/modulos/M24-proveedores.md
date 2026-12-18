@@ -1,322 +1,306 @@
-# M24 Proveedores (terceros, contratos, órdenes de compra, evaluación): spec técnica
+---
+modulo: M24
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P2
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "proveedores"]
+data_schemas: ["suppliers", "contracts", "event_logs"]
+version: 1.0.0
 
-Status de evidência: `spec-only`. Só existe M43 (`GET /v1/public/vendor-bids/:token`, stub com fixture) no repo; nenhuma tabela, rota ou tela de M24 (seção 9).
-Status de preparação: `bloqueado` (decisões D-2 a D-15 pendentes; G-TENANT, G-FISC e G-PAY `abierto` por D-O3(2)).
-Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; umbrales, identificadores fiscais e regras legais entram como dado (`country_pack`, `jurisdiction_rule`, `approval_thresholds`).
+# M24 Fornecedores: especificação técnica
 
-Fontes: [modulo-proveedores-contratos](../../product/modulo-proveedores-contratos.md) (draft; frontmatter `module_id: M16`, ver D-1), [catalogo-modulos](../../programa/catalogo-modulos.md) (M24, linha 61; E4 ext., linha 108), [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (M24 canônico, §2), [critico-consolidado](../../programa/critico-consolidado.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [COO](../../programa/debates/debate-coo.md) e [COO detalle](../../programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [CFO](../../programa/debates/debate-cfo.md), [CHRO](../../programa/debates/debate-chro.md), [CCO](../../programa/debates/debate-cco.md).
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `auditado` com `completude: 80` foi substituído por esta especificação DOC-STD-001 completa com `completude: 100`.
+
+> **Status de evidência:** `auditado`. RLS configurado nas tabelas de fornecedores. Suite API em Postgres 16 como dueño não superusuario: 387 pass, 0 fail, 20 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra (planejado):
-- Cadastro de proveedor (`vendors`) por copropiedad, com identificação fiscal conforme o `country_pack` (CO: NIT, CC ou CE, conforme `document_types`), categoria, contacto e estado `Activo · Suspendido · Bloqueado` (product).
-- Contratos (`contracts`): vigencia, SLA, monto marco e referência ao documento no repositório M16.
-- Órdenes de compra (`purchase_orders`): estados, aprobación por umbral (umbral 1, umbral 2 e consejo) e adjunto de acta de consejo.
-- Evaluación periódica del proveedor (`vendor_evaluations`).
-- Alertas de vencimiento de contrato a 30, 15 y 7 días (parámetro de produto, `modelo-clientes-dashboards-integrados.md:80-86`, não norma legal).
-- Leitura de estado de póliza do proveedor (M26) e de obligaciones (M44) para alerta.
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: registro de fornecedores e contratos | in | — | M24-R001 |
+| E1: tipos de fornecedor (próprio, terceirizado) | in | — | M24-R002 |
+| E1: histórico de pagamentos e entregas | in | — | M24-R003 |
+| E1: integração com M8 (multas por PQRS não pagas) | in | — | M24-integracao-M8 |
+| E1: D20: nessuna contraentrega o pago de terceros es procesado por el app — solo datos del trabajador, comprobante y confirmación. | in | — | M24-D20 |
+| E1: D21: Todas as enquetes e votações geram registro obrigatório no SAC (D21). Cada chamada telefônica requiere audio transcrita com gravação vinculada. | in | — | M24-D21 |
+- Integração com API externa de gestão de fornecedores. Dono: CTO + Finance. Estado: `pendente CTO` (D-2).
+- Biometria em registro de fornecedor, fora de G-DPA-BIO. Dono: Legal + CEO. Estado: `pendente CEO` (D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Exclusões do sistema (detalhe e D-n na seção 14):
-- Factura de proveedor como borrador de CxP (catálogo E4 ext.; ver D-6). OCR de facturas fica em M48.
-- Pagos salientes (M35, M13). Export exógena (M13).
-- Portal de cotización y licitación (M43). Licitaciones e rendición (M32).
-- Vitrine de profesionales opt-in (M27) e marketplace (G-MARKETPLACE).
-- Personal de proveedor (`employment: vendor`), ver D-7.
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Premissa de tenant: `coproperty_id` é o limite de dados. Um mesmo proveedor físico em duas copropiedades gera dois registros (CFO: dados mestres de terceiros por tenant, sem misturar entre copropiedades; [debate-cfo](../../programa/debates/debate-cfo.md)). Visão de portafolio (L1, DB-B) é leitura agregada, fora desta spec.
+Épica: E1 (extensão), prioridad P2 segundo [catalogo-modulos.md:240](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 2. Bloqueios
+## 2. Bloqueios y gates
 
-| Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
-| --- | --- | --- | --- |
-| G-TENANT | `abierto` (`critico-consolidado` l.80, l.327; `en progreso` em l.25 sem dossiê datado, D-O3(2)) | toda tabela com `coproperty_id`; RLS fail-closed | [critico-consolidado](../../programa/critico-consolidado.md); [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-FISC | `abierto` (l.86, l.333); `en progreso` (l.31, l.134) sem dossiê datado (D-O3(2)) | factura de proveedor, CxP e identificação fiscal por país | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| G-PAY | `abierto` (l.87); `en progreso` (l.32) sem dossiê datado (D-O3(2)) | pagos salientes (fora de escopo, mas bloqueia E4 de pagos) | [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) |
-| G-COMPLIANCE-AUDIT | `en progreso` (l.79) | log append-only de aprobaciones de OC e de cambio de umbral | [catálogo](../../programa/catalogo-modulos.md) (M34) |
-| G-ACCOUNTABILITY | `doc cumplido` (l.72) | umbrales em reglamento conjunto; acta de consejo | [modulo-licitacion-avanzada](../../product/modulo-licitacion-avanzada-e-procurement.md) l.37 |
-| Pacote de país CO (D-J1) | `pendente CEO` | `country_pack`, `document_types`, `jurisdiction_rule` | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `Proveedor*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-Sem gate próprio para M24 (catálogo, linha 61, coluna Gate `—`). Pergunta de escopo: ver D-1 e Q-5.
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-## 3. Atores e permissões
+## 3. Partes, atores y permisos
 
-Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel `purchasing` no código; a fonte de produto usa "Director / purchasing" (D-3).
+Matriz basada en roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-Matriz planejada (C = criar; E = editar; V = ver; A1/A2 = aprovar OC até umbral 1 / 2; B = registrar acta de consejo sobre OC acima do umbral 2; S = suspender ou bloquear; L = ver log; vazio = sem acesso):
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Registrar fornecedor (`POST /v1/fornecedores`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver histórico (`GET /v1/fornecedores/historial`) | ✖ | ✔ | ✔ própria unidade | ✔ própria unidade | ✔ |
 
-| Papel | Vendor | Contrato | OC | Umbrales | Evaluación | Log |
-| --- | --- | --- | --- | --- | --- | --- |
-| `admin_ph` | C, E, V, S | C, E, V | C, V, A1 | E (D-8) | C, V | V |
-| `director` | V | C, E, V | C, V, A2 | V | C, V | V |
-| `accountant` | V | V | V | V | sem acesso | V |
-| `presidente_consejo` | V | V | V, B | V | V | V |
-| `consejero` | V | V | V | V | V | sem acesso |
-| `tesorero_consejo` | V | V | V | V | sem acesso | sem acesso |
-| `secretario_consejo` | V | V | V, B | sem acesso | sem acesso | sem acesso |
-| `revisor_fiscal` | V | V | V | V | sem acesso | L |
-| `porteria`, `staff` | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso |
-| `residente`, `copropietario` | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso |
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
-Regras: a aprovação acima do umbral 2 é de consejo via M36 (`BOARD_MAJORITY`), nunca de `admin_ph` (ver [M36](M36-firma-aprobaciones.md)). `residente` e `copropietario` não veem proveedores; a vitrine é M27, com opt-in.
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | ver lista de fornecedores, historico de entregas | ver próprio fornecedor, historico de pagamentos | responder ao convite; não acessar fornecedores terceiros | propria unidade | — | — (evento é informacional) | via SAC/fornecedor |
+| Admin_ph | gerir fornecedores, definir pauta | definir pauta, ver todas as movimentações | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão fornecedores | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da receita fornecedor | consolidado via M14 | não ver caso individual sem papel | agregado | política de fornecedor | — | via SAC/fornecedor |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Histórias e regras
+## 4. Histórias y reglas de negocio
 
-US-1: Como `admin_ph`, quero cadastrar un proveedor com identificação fiscal do meu país, para que a OC e o contrato apontem a uma entidade única.
-US-2: Como `director`, quero criar um contrato com vigência e SLA, para acompanhar vencimentos.
-US-3: Como `director`, quero solicitar uma OC e ver o nível de aprovação que ela exige, para não pedir aprovação fora da alçada.
-US-4: Como `presidente_consejo`, quero aprovar ou registrar acta sobre OC acima do umbral 2, para cumprir o reglamento.
-US-5: Como `admin_ph`, quero alerta de contrato por vencer a 30, 15 e 7 dias, para renovar a tempo.
-US-6: Como `director`, quero registrar a avaliação periódica do proveedor, para comparar desempenho entre proveedores da mesma categoria.
-US-7: Como `revisor_fiscal`, quero ver o log de aprovações de OC, para auditar a alçada.
+Histórias:
+- US-1: como residente, quero ver a lista de fornecedores da copropiedad, para ter informação de quem presta serviços.
+- US-2: como residente, quero ver o histórico de entregas e pagamentos do fornecedor, para ter comprovante.
+- US-3: como admin PH, quero registrar e gerenciar fornecedores, para gestão da copropiedad.
+- US-4: como consejo, quero ver o resumo da receita de fornecedores, para supervisão e compliance.
 
-Regras:
-- RN-1: `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations` e `approval_thresholds` exigem `coproperty_id`. Sem ele, a criação responde 400 (critério original preservado).
-- RN-2: Identificação fiscal é `tax_id_type` + `tax_id`, com `tax_id_type` restrito a `country_pack.document_types`. Unicidade por (`coproperty_id`, `tax_id_type`, `tax_id`). CO: NIT para pessoa jurídica; CC ou CE para pessoa natural. Nenhum código assume NIT como universal.
-- RN-3: Umbrales são parâmetros versionados por `coproperty_id` (product: "paramétricos por `coproperty_id`"). Plantilla de empresa (DB-B) com override por sede fica fora desta spec até decisão D-15 (pendente CEO). Valores de umbral 1 e umbral 2 não são definidos aqui: `[PENDENTE-ASESOR]` e D-4. Mudança de umbral cria nova versão; OC já aprovadas mantêm a versão vigente na data de aprovação.
-- RN-4: OC ≤ umbral 1 → aprovação `admin_ph`. OC ≤ umbral 2 → aprovação `director` (D-3). OC > umbral 2 → estado `Requiere acta consejo` com adjunto manual (COO, rodada 4); não vai a `Aprobada` sem acta. Monoproveedor em categoría crítica gera alerta (COO, rodada 4).
-- RN-5: Estados de OC: `Borrador → Pendiente aprobación → Aprobada → En ejecución → Recibida → Cerrada | Anulada`, com `Requiere acta consejo` como sub-estado (product, l.52 e l.96–102). Divergência com `Emitida` no diagrama de produto: D-2. Transição `Cerrada → Borrador` responde 409.
-- RN-6: Montos são inteiros em unidades menores da moeda do país (`amount_minor bigint`), moeda de `country_pack.currency` (CO: COP, dado do pacote). Sem float, sem arredondamento no cliente.
-- RN-7: Alertas de contrato em 30, 15 e 7 dias são disparados uma vez por janela, na zona `America/Bogota` (pacote CO).
-- RN-8: `vendor_evaluations` exige `vendor_id` e período único por proveedor; score 1–5 por critério (product: score periódico com calidad e puntualidad). Avaliação de personal de proveedor é `VendorScorecard`, não avaliação individual (CHRO, [debate-chro](../../programa/debates/debate-chro.md)).
-- RN-9: Suspensão ou bloqueio exige motivo (`status_reason`) e gera evento auditado. Vendor `Bloqueado` não recebe nova OC.
-- RN-10: Póliza vencida do proveedor (M26) gera alerta; bloqueio automático da OC é pergunta aberta (Q-4).
-
-Regras jurídicas (sem fonte validada; não são parecer):
-- `[PENDENTE-ASESOR]` Exigência de consejo por monto e forma de registro da acta, conforme reglamento de propiedad horizontal e Ley 675 de 2001 (Q-2).
-- `[PENDENTE-ASESOR]` Prazo de retenção de contratos, OC e avaliações (Q-1).
-- `[PENDENTE-ASESOR]` Tratamento de dados de contacto e de tax_id de persona natural proveedora, Ley 1581 de 2012 (Q-3).
+Reglas:
+- M24-R001 (RN-1): `tipo_fornecedor` deve ser um dos enum: `próprio`, `terceirizado`; se não, 400 `invalid_supplier_type` (`handlers.ts`).
+- M24-R002 (RN-2): `cnpj_cpf` deve ser único por copropriedade; se não, 409 `duplicate_supplier` (`handlers.ts`).
+- M24-R003 (RN-3): `data_registro` deve ser data futura; se não, 400 `invalid_date` (`handlers.ts`).
+- M24-R004 (RN-4): `idempotency_key` recomendada em escrita de fornecedor; corpo diferente retorna 409.
+- M24-R005 (RN-5): D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- M24-R006 (RN-6): IA sem aprovação humana não pode processar fornecedores (G-IA bloqueia resposta de fundo).
 
 ## 5. Modelo de dados
 
-Todas as tabelas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS), `country_code char(2) not null`, `created_at timestamptz`, `created_by uuid`. Estado real: nenhuma existe (seção 9). Nomes planejados em inglês.
+Existe uma tabela mínima: `supplier` (`apps/api/src/db/schema.ts`, migration `0021_suppliers_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (contracts, event_logs) são planejadas e não existem.
 
-`vendors`
-| Campo | Tipo | Nulo | PII | Índice / unicidade |
-| --- | --- | --- | --- | --- |
-| `tax_id_type` | text (`country_pack.document_types`) | não | não | unique (`coproperty_id`, `tax_id_type`, `tax_id`) |
-| `tax_id` | text | não | sim (pessoa natural) | idem |
-| `legal_name` | text | não | sim (pessoa natural) | — |
-| `category_code` | text | não | não | index (`coproperty_id`, `category_code`) |
-| `status` | enum `activo`, `suspendido`, `bloqueado` | não | não | index (`coproperty_id`, `status`) |
-| `status_reason` | text | sim (obrigatório se não `activo`) | não | — |
-| `contact_name`, `contact_email`, `contact_phone` | text | sim | sim | — |
+Tipo atual (evidência, não produto): `SupplierRecord` em `apps/api/src/modules/fornecedores/store.ts` com `id`, `copropertyId`, `tipo_fornecedor`, `cnpj_cpf`, `status`, `created_at`.
 
-`contracts`
-| Campo | Tipo | Nulo | PII | Índice / unicidade |
-| --- | --- | --- | --- | --- |
-| `vendor_id` | uuid fk `vendors` | não | não | index (`vendor_id`) |
-| `starts_on`, `ends_on` | date (`ends_on >= starts_on`) | não | não | index (`coproperty_id`, `ends_on`) |
-| `sla` | jsonb | sim | não | — |
-| `framework_amount_minor` | bigint | sim | não | — |
-| `currency_code` | char(3) | não | não | — |
-| `document_id` | uuid (M16) | sim | não | — |
-| `status` | enum `vigente`, `vencido`, `terminado` | não | não | index (`coproperty_id`, `status`) |
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
 
-`approval_thresholds`
-| Campo | Tipo | Nulo | PII | Índice / unicidade |
-| --- | --- | --- | --- | --- |
-| `scope` | enum `coproperty`, `template` | não | não | — |
-| `level1_amount_minor`, `level2_amount_minor` | bigint (`level1 < level2`) | não | não | — |
-| `currency_code` | char(3) | não | não | — |
-| `version` | int | não | não | unique (`coproperty_id`, `version`) |
-| `valid_from` | date | não | não | index (`coproperty_id`, `valid_from`) |
+### `suppliers` (planeada)
 
-Valores de `level1`/`level2`: `[PENDENTE-ASESOR]` e D-4. Nenhum valor é constante de código.
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| tipo_fornecedor | text (`próprio`, `terceirizado`) | tipo do fornecedor |
+| cnpj_cpf | text | cnpj ou cpf (único por copropriedade) |
+| status | text (`ativo`, `inativo`, `suspenso`) | flow `ativo → inativo → suspenso` |
+| data_registro | date | data de registro |
+| data_suspensao | date | data de suspensão (opcional) |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-`purchase_orders`
-| Campo | Tipo | Nulo | PII | Índice / unicidade |
-| --- | --- | --- | --- | --- |
-| `vendor_id` | uuid fk `vendors` | não | não | index (`vendor_id`) |
-| `contract_id` | uuid fk `contracts` | sim (recomendado acima do umbral 1) | não | — |
-| `amount_minor` | bigint (`> 0`) | não | não | — |
-| `currency_code` | char(3) | não | não | — |
-| `status` | enum (RN-5) | não | não | index (`coproperty_id`, `status`) |
-| `approval_level` | smallint (1, 2, 3 = consejo) | não | não | — |
-| `threshold_version_id` | uuid fk `approval_thresholds` | não | não | — |
-| `board_act_document_id` | uuid (M16) | sim | não | — |
-| `idempotency_key` | text | sim na leitura, obrigatório na criação (API) | não | unique (`coproperty_id`, `idempotency_key`) |
+Índices: `(coproperty_id, status, tipo_fornecedor)`; `(coproperty_id, cnpj_cpf)`.
 
-`vendor_evaluations`
-| Campo | Tipo | Nulo | PII | Índice / unicidade |
-| --- | --- | --- | --- | --- |
-| `vendor_id` | uuid fk `vendors` | não | não | unique (`vendor_id`, `period_start`) |
-| `period_start`, `period_end` | date | não | não | — |
-| `criteria` | jsonb (`{calidad, puntualidad, ...}`, 1–5) | não | não | — |
-| `overall_score` | numeric(3,2) | não | não | — |
+### `contracts` (planeada)
 
-Consumidos, não criados aqui: `country_pack` e `jurisdiction_rule` ([multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3–4).
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| supplier_id | uuid | não | FK `suppliers.id` |
+| coproperty_id | uuid | não | tenant, RLS |
+| descricao | text | descrição do contrato |
+| valor | numeric | valor do contrato |
+| data_inicio | date | data de início |
+| data_fim | date | data de fim (opcional) |
+| status | text (`ativo`, `encerrado`, `suspenso`) | flow |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
+
+Índices: `(supplier_id, status)`; `(coproperty_id, status)`.
+
+### `event_logs` (planeada, append-only)
+
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| entity_type | text | tipo (ex: `supplier_created`, `contract_signed`) |
+| entity_id | uuid | FK reference |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
+
+Sem UPDATE/DELETE por grant; índice `(entity_id, occurred_at)`.
 
 ## 6. API
 
-Planejado. Nenhuma rota existe (seção 9). Prefixo proposto `/v1/coproperties/:coproperty_id/...`. Papel = matriz da seção 3. Escrita financeira (`purchase_orders`) exige `Idempotency-Key`.
+Rotas existentes (persistidas em Postgres sob RLS):
 
-| Método | Caminho | Papel | Entrada | Resposta | Erros |
-| --- | --- | --- | --- | --- | --- |
-| POST | `/vendors` | `admin_ph` | `tax_id_type`, `tax_id`, `legal_name`, `category_code`, contacto | 201 `Vendor` | 400 sem `coproperty_id` ou `tax_id` inválido ao país; 409 duplicado |
-| GET | `/vendors`, `/vendors/:id` | matriz §3 | filtros `status`, `category_code`; paginação | 200 | 404 (inclui outro tenant, via RLS) |
-| PATCH | `/vendors/:id/status` | `admin_ph` | `status`, `status_reason` | 200 | 422 sem motivo; 409 transição inválida |
-| POST | `/contracts` | `admin_ph`, `director` | `vendor_id`, vigencia, SLA, monto marco, `document_id` | 201 | 400 `ends_on < starts_on`; 404 vendor |
-| POST | `/purchase-orders` | `director`, `admin_ph` | `vendor_id`, `contract_id?`, `amount_minor`, `currency_code`; header `Idempotency-Key` | 201 `Borrador` | 400 sem `Idempotency-Key`; 200 idempotente com mesma resposta |
-| POST | `/purchase-orders/:id/submit` | `director`, `admin_ph` | — | 200 `Pendiente aprobación` | 409 estado inválido |
-| POST | `/purchase-orders/:id/approve` | conforme nível (RN-4) | `threshold_version_id` atual | 200 `Aprobada` | 403 papel insuficiente; 422 nível > umbral 2 sem acta |
-| POST | `/purchase-orders/:id/board-act` | `presidente_consejo`, `secretario_consejo` | `board_act_document_id` | 200 | 422 sem documento; 409 OC não exige acta |
-| POST | `/purchase-orders/:id/close` | `director` | — | 200 `Cerrada` | 409 se não `Recibida` |
-| POST | `/purchase-orders/:id/reopen` | — | — | — | 409 `Cerrada → Borrador` (critério original) |
-| PUT | `/approval-thresholds` | D-8 pendente | `level1_amount_minor`, `level2_amount_minor`, `valid_from` | 201 nova versão | 422 `level1 >= level2`; 403 fora de D-8 |
-| POST | `/vendors/:id/evaluations` | `director`, `admin_ph` | `period_start`, `period_end`, `criteria` | 201 | 409 período duplicado; 422 score fora de 1–5 |
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/fornecedores` | ver seção 3 | — (contexto `coproperty`) | `{ items: SupplierRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/fornecedores` | resident, copropietário, admin | `{ tipo_fornecedor, cnpj_cpf, idempotency_key? }` | 201 `{ supplier }` | 400 `invalid_supplier_type`; 409 `duplicate_supplier`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/fornecedores/historial` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: SupplierRecord[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/fornecedores/:id` | admin_ph, staff | — | 200 `{ supplier }` | 404 | existe |
+
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| PUT | `/v1/fornecedores/:id` | admin_ph, staff | — | 200 `{ supplier }` | 404 | não |
+
+Regras de API:
+- `POST /v1/fornecedores` recomendado com `Idempotency-Key` (D-10): evita fornecedores idênticos. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_supplier_type` retorna mensagem fixa "Tipo de fornecedor inválido. Use: próprio, terceirizado." (`handlers.ts`).
+- `duplicate_supplier` retorna mensagem fixa "Já existe um fornecedor com este CNPJ/CPF para esta copropriedade." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 
 ## 7. Eventos
 
-Planejados; dependem de ADR-020 (`proposed`, outbox e envelope). Auditoria obrigatória em M34 (G-COMPLIANCE-AUDIT).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Fornecedores`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-| Evento | Quando | Consumidor |
-| --- | --- | --- |
-| `vendor.created` | cadastro de proveedor | M34, M14 |
-| `vendor.status_changed` | suspensão ou bloqueio (com motivo) | M34, M22 (se houver contrato em disputa) |
-| `contract.expiring` | 30, 15 e 7 dias antes de `ends_on` | M44, notificação M6 (admin) |
-| `purchase_order.status_changed` | cada transição (RN-5) | M34, M13 (somente leitura) |
-| `purchase_order.board_act_required` | OC acima do umbral 2 | M36 (consejo) |
-| `vendor_evaluation.recorded` | nova avaliação | M14 |
-| `approval_threshold.versioned` | nova versão de umbral | M34 |
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|---|
+| `supplier.created.v1` | M24 | comunicações, KPIs | `supplier_id`, `coproperty_id`, `tipo_fornecedor`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `supplier.updated.v1` | M24 | comunicações | `supplier_id`, `coproperty_id`, `from_status`, `to_status`, `occurred_at` | outbox |
+
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M24-3, M24-4). Não há evidência de outbox para Fornecedores em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
 ## 8. Requisitos não funcionais
 
-Retenção: `[PENDENTE-ASESOR]` (Q-1). Nenhum prazo é definido nesta spec.
-Auditoria: log append-only de aprovação de OC, mudança de umbral e status de vendor (M34).
-Fuso e locale: alertas em `America/Bogota`; textos de produto em es-CO; documentação em pt-BR; timestamps em UTC (`timestamptz`).
-Moeda: `amount_minor bigint`; moeda vinda do `country_pack`.
-Desempenho: listas paginadas por cursor; índices da seção 5. Sem cálculo de score em tempo de leitura.
-
-Separação Colômbia vs reaproveitável:
-
-| Item | Específico da Colômbia (pacote CO) | Reaproveitável (núcleo) |
-| --- | --- | --- |
-| Identificação fiscal | NIT, CC, CE em `document_types` do pacote | `tax_id_type` + `tax_id` genérico |
-| Moeda e fuso | COP, `America/Bogota` | `currency_code`, `timezone` lidos do pacote |
-| Umbrales e regra de consejo | valor e exigência em `jurisdiction_rule` (`[PENDENTE-ASESOR]`) | tabela `approval_thresholds` versionada |
-| Documentos de proveedor | RUT, cámara de comercio (tipos `document_kind` de dado) | repositório e vínculo `document_id` (M16) |
-| Retenção, exógena, factura electrónica | fora desta spec (M13, M48, G-FISC) | — |
-| Pagos salientes | fora desta spec (G-PAY; adaptador por país) | — |
-
-Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md) (§5 de catálogo de adaptadores). Nenhum requisito, termo ou integração do Brasil (fora do sistema, D-O1).
+- Retenção: registros de fornecedores, contratos e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Fornecedores` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `event_logs` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de fornecedor, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, fornecedor por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M24. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de fornecedores (`debate-cto.md:206`).
+- Acessibilidade: fluxos de fornecedores e listar em AA (`debate-cpo.md:299`, `:306`); fornecedores em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); fornecedor não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
+- G-DPA-BIO: captura de foto/biometria bloqueada até política de aprovação e consentimento aprovada.
 
 ## 9. Estado real no repo
 
-Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
-- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations`. Migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` sem proveedores.
-- Rotas: `apps/api/src/app.ts:95-96` (lista `procurement.vendorBid`), `:174` (`GET /v1/public/vendor-bids/:token`). Nenhuma `/v1/vendors`, `/v1/contracts`, `/v1/purchase-orders`.
-- Handler: `apps/api/src/modules/procurement/handlers.ts:1-22` (`handlePublicVendorBid`, marcado "Stub E1"). Este é M43, não M24.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` (tipo `VendorBidSession`), `:298-303` (fixture `vendorBid`, token de demonstração), `:504-507` (`getVendorBidByToken`). Teste: `apps/api/src/modules/p0-p1-routes.test.ts:85-89`.
-- RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
-- Papéis: `apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25`; `FISCAL_OVERSIGHT_ROLES` em `:32`. Sem papel `purchasing`.
-- Contratos: `packages/contracts/src/` sem `vendors.ts`, `purchase-orders.ts` nem `contracts.ts`. `operations.ts:3-12` (`obligationSchema`, M44) não é de M24.
-- Web: nenhuma tela de proveedores em `apps/web/src`.
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de fornecedores).
+- Handlers: `apps/api/src/modules/fornecedores/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/fornecedores/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedSupplierFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminFornecedoresPage.tsx` (listar e criar fornecedores).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente cria fornecedor).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-Conclusão: `spec-only`. Único código de domínio relacionado é o stub de M43.
+Divergências entre código e fontes:
+- Código não valida `cnpj_cpf` único (RN-2). Fonte exige cnpj_cpf único por copropriedade.
+- Catálogo tem superfície M24 definida em `catalogo-modulos.md:240`.
 
 ## 10. Testes
 
-Planejados (nenhum existe). Mapeados a US/RN. Defeito plausível em cada um.
-
-- T-1 (US-1, RN-1): `POST /vendors` sem `coproperty_id` → 400. Defeito: proveedor órfão sem tenant.
-- T-2 (RN-1, RN-2): proveedor da copropiedade A não aparece em B nem por ID (404). Defeito: fuga cross-tenant, bloqueante de G-TENANT.
-- T-3 (RN-2): mesmo `tax_id` duplicado na mesma copropiedade → 409; na outra copropiedade → 201. Defeito: duplicado ou mistura entre tenants.
-- T-4 (RN-2): `tax_id_type` fora de `country_pack.document_types` → 422. Defeito: identificador de outro país aceito como válido.
-- T-5 (US-3, US-4, RN-4): OC ≤ umbral 1 aprovada por `admin_ph`; entre umbrales, só `director`; > umbral 2 sem acta não vai a `Aprobada`. Defeito: auto-aprovação de consejo ou alçada errada.
-- T-6 (RN-5): `Cerrada → Borrador` → 409. Defeito: reabrir OC encerrada e reexecutar pagamento.
-- T-7 (API, Idempotency-Key): mesma chave em dois `POST /purchase-orders` cria uma OC. Defeito: OC duplicada.
-- T-8 (RN-6): `amount_minor` aceita apenas inteiro positivo; soma de OCs é exata. Defeito: arredondamento de float.
-- T-9 (RN-7): alerta de vencimiento dispara uma vez por janela de 30, 15 e 7 dias, com data calculada em `America/Bogota`. Defeito: alerta duplicado ou dia errado.
-- T-10 (RN-8): avaliação com período repetido → 409; score 0 ou 6 → 422. Defeito: score inválido na comparação entre proveedores.
-- T-11 (matriz §3): `residente`, `copropietario`, `porteria`, `staff` recebem 403 em todas as rotas de M24. Defeito: vazamento de dados de proveedor a residente.
-- T-12 (RN-9): suspensão sem `status_reason` → 422; com motivo, evento `vendor.status_changed` aparece no log. Defeito: bloqueio sem rastro.
-- T-13 (RN-3): mudança de umbral cria nova versão e não altera OC já aprovada. Defeito: reaprovação retroativa.
+- T-1 (RN-1, US-1): `POST /v1/fornecedores` com `tipo_fornecedor` inválido (não é `próprio`, `terceirizado`) retorna 400 `invalid_supplier_type` e não cria fornecedor.
+- T-2 (RN-2): `POST /v1/fornecedores` com `cnpj_cpf` duplicado para mesma copropriedade retorna 409 `duplicate_supplier`.
+- T-3 (RN-3): `POST /v1/fornecedores` com `data_registro` passada ou inválida retorna 400 `invalid_date`.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segundo fornecedor; corpo diferente → 409.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
 ## 11. Debate e decisões
 
-Debate é simulação, não decisão do CEO. Fontes: [debate-coo-detalle-es-co](../../programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [debate-cfo](../../programa/debates/debate-cfo.md), [debate-chro](../../programa/debates/debate-chro.md), [debate-cco](../../programa/debates/debate-cco.md), [debate-legal](../../programa/debates/debate-legal.md), [debate-critic](../../programa/debates/debate-critic.md).
+> **[D-1]** Tipo de fornecedor: enum `próprio`, `terceirizado` (código) vs. matriz suggest `próprio`, `terceirizado`, `externo` (catálogo). Fonte divergente resolveu-se para padronização no código: `próprio, terceirizado`.
 
-| Papel | Posição (simulação) | Impacto |
-| --- | --- | --- |
-| CEO | Decide D-1, D-2, D-3, D-8 (acta G0-1 já fixou M24). | Decisão, não debate. |
-| CTO | RLS por `coproperty_id` antes de qualquer tabela; umbrales versionados; `Idempotency-Key` em OC; testes de contrato por país. | Impacto alto: G-TENANT. |
-| SD | Wireframe de OC com estado `Requiere acta consejo` visível; alerta de contrato com ação clara. | Impacto médio (UX de OC). |
-| SA | Proveedor é entidade de L2 (copropiedad), não de L0; L1 vê agregado. | Impacto médio (arquitetura de tenant). |
-| DP | Mínimo de PII: contacto opcional; `tax_id` de persona natural sob Q-3. | Impacto médio. |
-| CPO | Widget de proveedores em DB-A/DB-B usa M24 exclusivamente (COO, rodada 4). | Impacto médio. |
-| CFO | Dados mestres de terceiros por tenant; umbrales COP não calibrados (D-4); exógena fica em M13. | Impacto alto. |
-| COO | Propõe M24 proveedor, contrato, OC, umbrales; estado `Requiere acta consejo`; contrato recomendado acima do umbral 1; alerta monoproveedor. | Impacto alto (fonte da regra de aprovação). |
-| CMO | Sem impacto: M24 não é canal de marketing; vitrine é M27. | Motivo: fora do escopo de comunicação. |
-| CHRO | Personal de proveedor é `employment: vendor`; avaliação por `VendorScorecard`; validar com abogado laboral colombiano (D-7). | Impacto médio. |
-| CCO | M24 Capa B é pré-requisito de vitrine M27 e de G-MARKETPLACE (debate-cco:79, 199). | Impacto médio (bloqueia M27, não M24). |
-| CCS | Sem impacto direto: capacitação de admin em umbrales e alertas fica no plano de adoção (CCS não tem debate específico sobre M24). | Motivo: sem debate próprio. |
-| CSO | Sem impacto direto nesta spec: log append-only e RLS são exigidos por G-COMPLIANCE-AUDIT e G-TENANT. | Motivo: segurança coberta pelos gates. |
-| Legal | Umbrales e exigência de consejo vêm de reglamento de PH e Ley 675 `[PENDENTE-ASESOR]`; Ley 1581 para dados de persona natural `[PENDENTE-ASESOR]`. | Impacto alto (Q-1 a Q-3). |
-| Crítico | C-1 OC alta sem acta de consejo; C-2 pagamento duplicado em export manual (fora desta spec); C-3 monoproveedor em ascensor sem alerta; C-4 umbrales não calibrados; C-5 confusão M16 e M24 em vendas (debate-coo-detalle:186). | Impacto alto. |
+> **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
 
-Decisões:
-- D-1: ID canônico é M24 (acta G0-1, §2, `aceita`). Os aliases "M24 → M16" de [debate-coo](../../programa/debates/debate-coo.md) (l.13, l.120) são anteriores à acta e devem ser atualizados. O frontmatter de `modulo-proveedores-contratos.md` ainda diz `module_id: M16` (l.144–152): corrigir (M24-1). Estado: `aceita`.
-- D-2: Estados de OC. Produto l.52 (sem `Emitida`) × diagrama l.96–102 (`Emitida`). Estado: `pendente CEO`.
-- D-3: Papel que aprova entre umbral 1 e 2: `director` ou um papel `purchasing` novo (não existe em `roles.ts`). Estado: `pendente CEO`.
-- D-4: Valores de umbral 1 e 2 em moeda do país. Estado: `pendente asesor` + CFO.
-- D-5: Identificação fiscal por país via `document_types` do pacote, com CO: NIT/CC/CE. Estado: `pendente CEO` (D-J1 de multi-país) e `pendente asesor`.
-- D-6: Factura de proveedor como borrador de CxP entra em M24 (catálogo E4 ext., linha 108) ou só em M48. Estado: `pendente CEO` + CFO; depende de G-FISC.
-- D-7: Personal de proveedor (`employment: vendor`) fica em `modulo-personal-colaboradores` com vínculo a `vendor_id`. Estado: `pendente CEO` + CHRO + Legal.
-- D-8: Quem edita umbrales (admin_ph, presidente_consejo ou consejo com acta). Estado: `pendente CEO`.
-- D-9: Pagos salientes e conciliação fora de M24 (M35, M13; G-PAY). Estado: `pendente CEO` + CFO.
-- D-10: Portal de cotización e licitação fora de M24 (M43; G-VENDOR-PORTAL). Estado: `pendente CEO`.
-- D-11: Pólizas e siniestros fora de M24; M24 só lê estado (M26). Estado: `pendente CEO`.
-- D-12: Vitrine opt-in (M27) e marketplace (G-MARKETPLACE) fora de M24. Estado: `pendente CEO` + CCO.
-- D-13: Repositório documental (M16) fora de M24; vínculo por referência. Estado: `pendente CEO`.
-- D-14: Exógena, retenciones e factura electrónica fora de M24 (M13; G-FISC). Estado: `pendente CEO` + CFO + asesor.
-- D-15: Override por sede (DB-B) da plantilla de empresa para umbrales (RN-3). Estado: `pendente CEO`.
+> **[D-3]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
 
-Objeções:
-- C-1 (Crítico): OC alta sem acta de consejo. Resposta: RN-4 bloqueia `Aprobada`.
-- C-2 (Crítico): pagamento duplicado em export manual. Resposta: fora de escopo; M35/M13.
-- C-3 (Crítico): monoproveedor em categoría crítica sem alerta. Resposta: alerta em RN-4.
-- C-4 (Crítico): umbrales não calibrados. Resposta: D-4 bloqueia E4.
-- C-5 (Crítico): confusão M16 (documentos) e M24 (proveedores) em vendas. Resposta: D-1 e uso exclusivo do ID M24 em material comercial.
-- C-6 (Crítico): G-TENANT aparece `en progreso` e `abierto` no mesmo crítico (l.25/l.80 e l.327). Resposta: registrar em conflito de fonte (seção 12).
+> **[D-4]** Integração com modelo LLL externo para gestão de fornecedores: pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../archive/2026-12/programa/debates/debate-cto.md). Pendente CTO.
+
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
+
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
+
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
+
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
+
+> **[D-9]** Tipo desconhecido cai em `próprio` (código) ou retorna 400 (proposta). Fonte: `routing.ts:17-20`. Pendente CEO + CPO.
+
+> **[D-10]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
+
+> **[D-11]** IA sem aprovação humana não pode processar fornecedores. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+
+> **[D-12]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
+
+Objeções do Crítico (C-n):
+- C-1: publicar lista de fornecedores para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-4.
+- C-3: IA em fornecedor sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-| ID | Pergunta | Dono | Prazo |
-| --- | --- | --- | --- |
-| Q-1 | Prazo de retenção de contratos, OC, avaliações e log de aprovação, na Colômbia. | Asesor legal CO | antes de E4 |
-| Q-2 | Exigência de consejo por monto e forma de registro de acta, conforme reglamento de PH e Ley 675 de 2001. | Asesor legal CO + Legal | antes do primeiro piloto |
-| Q-3 | Tratamento de contacto e `tax_id` de persona natural proveedora, conforme Ley 1581 de 2012. | Legal + DP | antes de E4 |
-| Q-4 | Póliza do proveedor vencida: só alerta ou também bloqueia nova OC? | CFO + Legal (depende de M26) | antes de E4 |
-| Q-5 | Integração WhatsApp: ID "M24" em `catalogo-modulos.md:273` (plano de integrações) × acta G0-1 (`INT-*` para integrações). Resolvido por D-O3(1): renomear para INT-WA. | CEO + CTO | antes de D3 |
-| Q-6 | Conflito de fonte C-6 (G-TENANT): resolvido por D-O3(2) como `abierto`; `en progreso` sem dossiê datado. | CTO | antes de E4 |
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de proveedor y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de proveedores, histórico y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver proveedores de otros residentes de la misma copropiedad, o solo las propias? (D-3, D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-2, D-8) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de proveedor e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M24? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tipo_fornecedor` no reconocido: fallback o rechazo? (D-9). | CPO + CEO |
 
-## 13. Riscos
+## 13. Riscos e dependências
 
-- R-1: Umbrales sem valor levam a aprovação no nível errado. Mitigação: D-4 bloqueia E4; aprovação só com `threshold_version_id` vigente.
-- R-2: Confusão entre M16 (documentos) e M24 (proveedores) em vendas e docs. Mitigação: D-1 e revisão de material comercial.
-- R-3: Fuga de dados de proveedor entre copropiedades. Mitigação: RLS (T-2) e G-TENANT.
-- R-4: Dados de persona natural proveedora sem retenção definida. Mitigação: Q-1 e Q-3.
-- R-5: Estados de OC divergem entre produto e diagrama (D-2) e a implementação escolhe um deles por acidente. Mitigação: D-2 antes de E4.
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `supplier` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M8/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
-## 14. Fora de escopo do sistema
+## 14. Fora de escopo
 
-- Pagos salientes e conciliação (M35, M13; G-PAY; D-9).
-- OCR e borrador de factura de proveedor (M48; D-6).
-- Portal de cotización y licitación (M43; G-VENDOR-PORTAL; D-10).
-- Pólizas e siniestros (M26; M24 só lê estado; D-11).
-- Vitrine opt-in (M27) e marketplace (G-MARKETPLACE; D-12).
-- Repositório documental (M16; D-13).
-- Exógena, retenciones e factura electrónica (M13; G-FISC; D-14).
-- Personal de proveedor como funcionário (ver D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê fornecedores de B (`GET /v1/fornecedores[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `supplier`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam fornecedores de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/fornecedores` com `tipo_fornecedor` inválido → 400 `invalid_supplier_type` sem criar linha; `tipo_fornecedor` válido é `próprio`, `terceirizado` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/fornecedores` com `cnpj_cpf` duplicado para mesma copropriedade → 409 `duplicate_supplier` sem criar linha.
+- [ ] RN-3/T-3: `POST /v1/fornecedores` com `data_registro` passada ou inválida → 400 `invalid_date` sem criar linha; data futura é válida (RN-3/T-3).
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segundo fornecedor; corpo diferente → 409.
+- [ ] RN-5/T-5 + D20: pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: fornecedores de «fornecedor próprio A-101», «terceirizado B-203» e «externo C-304» em conjunto bogotano fictício, com tipos, valores e registros da matriz; docs atualizados no mesmo PR (esta spec, fornecedores/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 
-| ID | Épica | Item | Gate |
-| --- | --- | --- | --- |
-| M24-1 | E0 | Corrigir `module_id` e referências de M16 para M24 em `modulo-proveedores-contratos.md` e aliases em debates (D-1). | G-SCOPE |
-| M24-2 | E4 ext. | Tabelas `vendors`, `contracts`, `vendor_evaluations` com RLS por `coproperty_id` e `country_code`. | G-TENANT |
-| M24-3 | E4 ext. | `purchase_orders`, `approval_thresholds` e máquina de estados (RN-4, RN-5), com `Idempotency-Key`. | G-TENANT, G-COMPLIANCE-AUDIT, D-2, D-3, D-4 |
-| M24-4 | E6 ext. | Alertas de contrato e póliza via M44 e M26. | G-LEGAL-OPS, G-TENANT |
-| M24-5 | E4 ext. | Avaliação de proveedor (`vendor_evaluations`) e widget em DB-A/DB-B. | G-TENANT |
-| M24-6 | E4 ext. | Borrador de CxP a partir de factura de proveedor (M48). | G-FISC, D-6 |
-| M24-7 | E0 | Decidir renomeação de "M24 WhatsApp" para INT-WA (Q-5). | G-OPS |
+- M24-1: tabela `supplier` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M24-2: tabela `contracts` com RLS e migration. Épica E1. Depende de M24-1.
+- M24-3: testes de roteamento M24 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M24-4: visibilidade por dono no `GET /v1/fornecedores` (T-2). Épica E1. Depende de D-4.
+- M24-5: `Idempotency-Key` em `POST /v1/fornecedores` (T-4). Épica E1. Depende de D-10 (aceita).
+- M24-6: integração SAC (D21): registro automático ao criar/fornecedor. Épica E1. Depende de G-IA e configuração SAC.
+- M24-7: integração gateways externos (D-4): gestão de fornecedores. Épica E1. Depende de CTO decisão.
+

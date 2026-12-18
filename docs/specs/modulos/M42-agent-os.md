@@ -1,6 +1,18 @@
+---
+modulo: M42
+estado: parcial
+completude: 28
+dono: SEG
+prioridade: P1
+---
+
 # M42 Agent OS plataforma (GAOS): especificação técnica
-Status de evidência: `spec-only`. Não há fila, worker, `AiRun`, `ToolCall`, `ApprovalRequest`, `AgentMandate` nem kill switch em código. Verificação: `grep -rln "AiRun\|ai_run\|bullmq\|redis" apps/api/src packages/contracts/src apps/api/db` vazio. Existem apenas rotas MCP e de tool do canal OpenBot/M19 (ver "## 9"), que não são GAOS.
-Status de preparação: `bloqueado` (G-AGENT-OS aberto; G-IA em progresso ou aberto; G-PLATFORM-ADMIN aberto; G-TENANT em progresso; D-1 a D-7, D-10 e D-11 pendentes).
+
+> **Estado auditado (2026-12-12):** `parcial` · 28% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). MCP/OpenBot + UI mock; sem `AiRun`/fila/worker próprios (drafts #348/#124). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
+Recorte 2 (slice 2, migration 0118 para o agregado de uso): `GET /v1/gaos/tasks` (lista de `AiRun` do conjunto), `POST /v1/gaos/drafts/:id/confirm` (id = `tool_call_id` do rascunho; aprova a `ApprovalRequest` pendente — segregação RN-9 e `Idempotency-Key` obrigatória) e `GET /v1/gaos/admin/usage?period=YYYY-MM` (métricas de plataforma agregadas por status e módulo, sem conteúdo de conjunto).
+Status de evidência: `parcial` (núcleo em código, 2026-12-12). A migration `0117_m42_agent_os_core` (recorte do #348, slot 0117 da fila viva) criou `gaos_agent_mandates`, `gaos_ai_runs`, `gaos_tool_calls` (append-only, hash chain), `gaos_approval_requests`, `gaos_kill_switch` e `gaos_kill_switch_audit` (append-only), com RLS `TO gestiaph_app` (regra C) e rotas `/v1/gaos/*` em `apps/api/src/modules/agent-os/` (mandatos, token de agente, runs, tool calls, aprovações humanas, kill switch por copropriedade/módulo/agente e global em `/v1/platform/ai/kill-switch`), contratos em `packages/contracts/src/agent-os.ts` e seed demo (`seed/modules/agent-os.ts`). Fronteira M19×M42: M19 é o provedor LLM/orçamento; M42 é mandato/run/aprovação/kill switch. Ainda sem fila, worker, executor de tools nem UI própria; as rotas MCP/OpenBot do canal M19 (ver "## 9") seguem separadas e não são GAOS. Completude auditada acima só muda na próxima auditoria.
+Status de preparação: `bloqueado` (G-AGENT-OS aberto; G-IA em progresso ou aberto; G-PLATFORM-ADMIN aberto; G-TENANT em progresso; D-1, D-2 e D-3 decididos em 2026-12-13 `[DECIDIDO-CEO 2026-12-13]`; D-4 a D-7, D-10 e D-11 pendentes).
 Jurisdição aplicável: `CO` (com agnosticismo de país no núcleo). Ver "## Jurisdição (multi-país)".
 
 Gates:
@@ -17,11 +29,11 @@ Fontes:
 - [ADR-015 integração OpenBot plugin](../../architecture/adr/ADR-015-integracao-openbot-plugin.md)
 - [ADR-019 operação por agentes humanos residuais](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md)
 - [ADR-021 fork OpenBot em contêiner](../../architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md) (`accepted` no front-matter; aprovação do CEO pendente no corpo)
-- [debate CTO agent OS](../../programa/debates/debate-cto-agent-os-plataforma.md)
+- [debate CTO agent OS](../../archive/2026-12/programa/debates/debate-cto-agent-os-plataforma.md)
 - [M52 equipo operativo](M52-equipo-operativo.md) (§4.4, §8.4, RN-13…RN-21)
 - [M53 anti-fraude](M53-anti-fraude.md) (RN-12…RN-17; C-1…C-8)
-- [mapa de superfícies de fraude](../../programa/mapa-superficies-fraude.md) (C-1…C-17)
-- [catálogo de módulos](../../programa/catalogo-modulos.md) (M42: `:78`, E5, P1)
+- [mapa de superfícies de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md) (C-1…C-17)
+- [catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (M42: `:78`, E5, P1)
 
 Caminhos de código relativos à raiz do repo.
 
@@ -54,15 +66,15 @@ Receitas M49–M51: não aplica. Cobrança ou locação ficam em M8 e M51 com ma
 | G-AGENT-OPS | `en progreso` | Bloqueia cargos e supervisão de agente (RN-1, RN-2) | `critico-consolidado.md:74` |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia painel L0 (AOS-07, M42-7) | `critico-consolidado.md:63` |
 | G-TENANT | `en progreso` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:21`, `:109`, `:127`, `:327` |
-| M52 D-16 | `pendente CEO` + CHRO + Legal + CTO | Modelo "agente como colaborador" é proposta, não accepted | `M52-equipo-operativo.md` (D-16) |
-| M52 D-14 / D-15 / D-17 | pendentes | Dono de `ApprovalRequest`, umbrales, roles de agente | `M52-equipo-operativo.md` (D-14, D-15, D-17) |
+| M52 D-16 | `[DECIDIDO-CEO 2026-12-13]` sim; pendente CHRO + Legal + CTO para a ADR | Modelo "agente como colaborador" decidido pelo CEO; ADR continua não accepted | `M52-equipo-operativo.md` (D-16) |
+| M52 D-14 / D-17 | `[DECIDIDO-CEO 2026-12-13]` (M42 D-3 e D-2); D-15 pendente CEO + CFO + Legal | Dono de `ApprovalRequest` e kill switch; roles de agente (`papel_proprio`) | `M52-equipo-operativo.md` (D-14, D-15, D-17) |
 | ADR-021 | `accepted` no front-matter; pendências no corpo | Canal de fork (via B) não pode virar GAOS sem decisão (D-6) | `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` |
 | G-CU-SEC | `abierto` | Computer Use: ApprovalRequest humano em ação sensível; escopo por tenant; kill switch por tenant e global com efeito ≤ 60 s; log imutável (M37) com alvo, ação e hash da captura; sem credenciais no contexto do agente (vault via M42 RN-10). Execução só no contêiner do fork (ADR-021). Dono CSO + CTO | D-O2; ADR-023 (ausente no repo) |
 | G-CU-LEGAL | `abierto` | Captura não captura pessoas fora da tarefa. Dono Legal/asesor. `[PENDENTE-ASESOR]` Q-n (Ley 1581) | D-O2 |
 
-Liberação: M42 não entra em produção enquanto G-AGENT-OS, G-IA e G-TENANT não estiverem fechados. Desenvolvimento de tabelas e testes de append-only pode começar após D-1 e D-3.
+Liberação: M42 não entra em produção enquanto G-AGENT-OS, G-IA e G-TENANT não estiverem fechados. Desenvolvimento de tabelas e testes de append-only pode começar após D-1 e D-3. Decisão de release `[DECIDIDO-CEO 2026-12-13]` `prod_ja`: liberar para uso real assim que integrado; controles fail-closed permanecem (kill switch, segregação de funções, HUMAN_ONLY).
 
-## 3. Atores e permissões
+## 3. Atores e permissões e matriz de partes
 
 | Ação | Agente (dentro de mandato) | Humano responsável | Admin de conjunto | P-PLT (L0) |
 | --- | --- | --- | --- | --- |
@@ -81,6 +93,18 @@ Regras de cargo e permissão:
 - Mandato limitado a `coproperty_id`, módulos, tools e limite de valor (ADR-019).
 
 RBAC real: não implementado para agentes. Tools existentes usam `requireTenantContext` (`apps/api/src/integrations/agents/handlers.ts:105-125`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | serviço sem fricção, humano quando importa | escalamento humano; ato HUMAN_ONLY nunca por agente | — | resultado e registro no SAC (D21) | pedir humano | cota (D20) | SAC/PQRS |
+| Agente (colaborador M52) | mandato claro e tools acotados | cargo/função/supervisor como funcionário humano, 24/7 | trilha append-only; kill switch obedecido | contexto do mandato | dentro do mandato | custo de LLM por tenant orçado | supervisor humano revisa |
+| Supervisor humano | controle real | ApprovalRequest, kill switch | aprovar ato sensível; nunca sanção/voto/débito automático | fila e trilha | aprovar/parar agente | — | via consejo/administradora |
+| Admin_ph/administradora | automação auditável da carteira/conjunto | configurar mandato por tenant | sem dado entre tenants | agregado e trilha do âmbito | mandato | assinatura (M60) + orçamento LLM | via SAC/contrato |
+| Consejo | fiscalização do agente | agregado de runs e aprovações | política de mandato | agregado | política | — | apontar run indevido |
+| Provedor LLM/runtime terceiro | uso dentro do contrato | termos próprios | DPA; sem treinar com dado de tenant sem base | prompt do mandato | — | recebe da plataforma/tenant fora da cota (D20) | via contrato |
+| Plataforma (GestiaPH) | GAOS sem substituir a API | — | break-glass leitura (D16); #124/fork fora até licença resolver | métricas de run | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -105,23 +129,24 @@ Histórias:
 
 Regras de negócio (fonte entre parênteses):
 
-RN-1: Agente só opera com perfil completo: cargo, função, supervisor, mandato (400 `agent_profile_incomplete`, M52 RN-13).
-RN-2: Agente tem supervisor humano. Sem supervisor, não há operação (M52 §4.4).
-RN-3: RBAC do agente é o do cargo; mesma regra de um funcionário humano (ADR-019).
-RN-4: Mandato é limitado a `coproperty_id`. Chamada fora do mandato retorna 403 (`apps/api/src/tenant/guard.ts`).
-RN-5: `AiRun` e `ToolCall` são append-only. Sem update ou delete (M53 RN-16, RN-17).
-RN-6: Leitura executa sem confirmação; escrita de rascunho não aplica sem `Confirmar` humano (AOS-03, AOS-04).
-RN-7: Ação HUMAN_ONLY é recusada ao agente com 403 `human_only_action` (M52 RN-16; ADR-019 §3).
-RN-8: Escalonamento (item 9 da lista de capacidades) gera `ApprovalRequest` com dono (D-3) e prazo (D-4). Nunca decisão silenciosa.
-RN-9: Agente não aprova o que criou (M53 RN-12). Violação: 403 `segregation_of_duties` (M52 RN-15).
-RN-10: Kill switch por agente, por módulo e por tenant, e global (efeito ≤ 60 s, D-O2). Após kill switch por tenant, nenhum `ToolCall` novo é executado (M53 RN-14; M52 D-14).
-RN-11: Afastamento = `suspended` (mantém histórico, sem operação). Desligamento = `revoked` (M52 RN-19, RN-20; D-19).
-RN-12: Handoff entre agentes ou humanos tem registro e aceite (M52 RN-21).
-RN-13: Agente não escreve em base global nem em outro tenant (mapa §5A). Escrita em global é proibida (403).
-RN-14: Canal existente (`/v1/agents/mcp`, OpenBot tools) não conta como GAOS. Não recebe mandato de GAOS sem D-6.
-RN-15: Limite de custo por plano é obrigatório antes de produção (ADR-013; Crítico: sem limite = NO-GO). Excedido: 429 `ai_quota_exceeded`.
-RN-16: Agente não emite fatura, DIAN nem firma (ADR-019 §3; Legal).
-RN-17: Agente sem marcação de ponto (M52 RN-17). Aplica-se a M39 e a esta spec.
+M42-R001 (RN-1): Agente só opera com perfil completo: cargo, função, supervisor, mandato (400 `agent_profile_incomplete`, M52 RN-13).
+M42-R002 (RN-2): Agente tem supervisor humano. Sem supervisor, não há operação (M52 §4.4).
+M42-R003 (RN-3): RBAC do agente é o do cargo; mesma regra de um funcionário humano (ADR-019).
+M42-R004 (RN-4): Mandato é limitado a `coproperty_id`. Chamada fora do mandato retorna 403 (`apps/api/src/tenant/guard.ts`).
+M42-R005 (RN-5): `AiRun` e `ToolCall` são append-only. Sem update ou delete (M53 RN-16, RN-17).
+M42-R006 (RN-6): Leitura executa sem confirmação; escrita de rascunho não aplica sem `Confirmar` humano (AOS-03, AOS-04).
+M42-R007 (RN-7): Ação HUMAN_ONLY é recusada ao agente com 403 `human_only_action` (M52 RN-16; ADR-019 §3).
+M42-R008 (RN-8): Escalonamento (item 9 da lista de capacidades) gera `ApprovalRequest` com dono (D-3) e prazo (D-4). Nunca decisão silenciosa.
+M42-R009 (RN-9): Agente não aprova o que criou (M53 RN-12). Violação: 403 `segregation_of_duties` (M52 RN-15).
+M42-R010 (RN-10): Kill switch por agente, por módulo e por tenant, e global (efeito ≤ 60 s, D-O2). Após kill switch por tenant, nenhum `ToolCall` novo é executado (M53 RN-14; M52 D-14).
+M42-R011 (RN-11): Afastamento = `suspended` (mantém histórico, sem operação). Desligamento = `revoked` (M52 RN-19, RN-20; D-19).
+M42-R012 (RN-12): Handoff entre agentes ou humanos tem registro e aceite (M52 RN-21).
+M42-R013 (RN-13): Agente não escreve em base global nem em outro tenant (mapa §5A). Escrita em global é proibida (403).
+M42-R014 (RN-14): Canal existente (`/v1/agents/mcp`, OpenBot tools) não conta como GAOS. Não recebe mandato de GAOS sem D-6.
+M42-R015 (RN-15): Limite de custo por plano é obrigatório antes de produção (ADR-013; Crítico: sem limite = NO-GO). Excedido: 429 `ai_quota_exceeded`.
+M42-R016 (RN-16): Agente não emite fatura, DIAN nem firma (ADR-019 §3; Legal).
+M42-R017 (RN-17): Agente sem marcação de ponto (M52 RN-17). Aplica-se a M39 e a esta spec.
+M42-R018 (RN-18): Agente de avaliação preventiva de M53 (`agente-avaliacao-preventiva`) roda como `AiRun` do M42. Mandato restrito a reter ato e abrir `ApprovalRequest`; sem permissão de liberar, aprovar ou reverter. Fail-closed: falha, timeout, cota excedida ou kill switch mantêm o ato retido (M53 RN-29). Decisão do Julio, 2026-12-10.
 
 ## 5. Modelo de dados
 
@@ -225,6 +250,7 @@ Planejado (não implementado): `ai_run.created.v1`, `ai_run.paused.v1`, `ai_run.
 - T-10 (RN-15): excedido o limite do plano, 429 `ai_quota_exceeded`. Defeito: custo sem teto.
 - T-11 (RN-13): run de tenant A não lê nem escreve dado de tenant B. Defeito: vazamento entre tenants.
 - T-12 (RN-14): tool do canal OpenBot/MCP não recebe mandato de GAOS sem D-6. Defeito: canal tratado como GAOS.
+- T-13 (RN-18, M53 RN-29): `AiRun` do agente de avaliação preventiva sem permissão de liberar recebe 403; com kill switch ativo ou cota excedida, o ato segue retido. Defeito: ato liberado por falha.
 
 ## 11. Debate e decisões
 
@@ -252,9 +278,9 @@ D-n:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Agente como colaborador com cargo e supervisor (proposta ADR) | M52 D-16 | `pendente CEO` + CHRO + Legal + CTO |
-| D-2 | Roles de agente no RBAC | M52 D-17; M53 D-9 | `pendente CTO` + CHRO |
-| D-3 | Dono de `ApprovalRequest` e quem aciona o kill switch | M52 D-14 | `pendente CEO` + Legal |
+| D-1 | Agente como colaborador com cargo e supervisor (proposta ADR) | M52 D-16 | `[DECIDIDO-CEO 2026-12-13]` sim: hierarquia circular; humanos e agentes podem ocupar os mesmos papéis e ter as mesmas permissões no RBAC; capacidades e particularidades de humano e agente são identificadas; decisões que não podem ser tomadas só pelo agente exigem supervisor humano responsável, sempre o superior hierárquico. Proposta ADR segue sem `accepted` até CHRO + Legal + CTO |
+| D-2 | Roles de agente no RBAC | M52 D-17; M53 D-9 | `[DECIDIDO-CEO 2026-12-13]` `papel_proprio`: agentes têm papéis próprios no RBAC (podem espelhar papéis e permissões humanos, mas são identificados como papéis de agente); capacidades `HUMAN_ONLY` são negadas a eles. Pendente CTO + CHRO na implementação |
+| D-3 | Dono de `ApprovalRequest` e quem aciona o kill switch | M52 D-14 | `[DECIDIDO-CEO 2026-12-13]` `admin_ph_e_plataforma`: o aprovador de `ApprovalRequest` de agente é o supervisor humano ou o admin_ph do condomínio, nunca o próprio agente. Kill switch: admin_ph no escopo do tenant; operador da plataforma no escopo global |
 | D-4 | Umbrales de valor e prazo de `ApprovalRequest` | M52 D-15; M53 D-3, Q-5 | `pendente CFO` + Legal |
 | D-5 | Lista HUMAN_ONLY (emendas M52 D-11, D-12, D-13, D-20) | ADR-019 §3; M52 | `pendente CEO` + Legal |
 | D-6 | ADR-021 × ADR-014 (exclusão de OpenBot e canal de fork) | ADR-014; ADR-021 | `pendente CEO` + Legal + CTO |
@@ -266,6 +292,7 @@ D-n:
 | D-12 | Agente que aprova o que criou (segregação de funções, RN-9) | M53 RN-12 | `aceita` |
 | D-13 | Escrita de agente em base global (RN-13) | mapa §5A (R-A1…R-A6) | `aceita` |
 | D-14 | Decisões fiscais autônomas por agente fora do GAOS | M42 RN-16; ADR-019 §3 | `aceita` |
+| D-15 | Agente de avaliação preventiva de M53 como `AiRun`, só retém, fail-closed (RN-18; M53 RN-29, D-20) | decisão Julio 2026-12-10 | `[DECIDIDO-CEO 2026-12-10, revogável]` |
 
 Objeções do Crítico:
 - C-1: sem limite de custo por plano = NO-GO (RN-15, D-7).
@@ -304,6 +331,7 @@ Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (D-10)
 - M42-7: painel L0 de métricas `AiRun` e custo (RN-15). E5. Depende de G-PLATFORM-ADMIN.
 - M42-8: decisão sobre ADR-021 e sobre o canal OpenBot (D-6, RN-14). Sem gate; decisão CTO e CEO.
 - M42-9: plantillas por departamento (AOS-07, §4), paralelismo por portafólio (AOS-05) e estado compartilhado web e escritório (AOS-06). E5. Depende de G-AGENT-OS, G-AGENT-OPS, M40 (AOS-06) e M52 D-17.
+- M42-10: mandato e plantilla do agente de avaliação preventiva de M53 (RN-18, D-15, T-13). Depende de M42-1, M42-5, M42-6 e M53-12.
 
 ## Jurisdição (multi-país)
 

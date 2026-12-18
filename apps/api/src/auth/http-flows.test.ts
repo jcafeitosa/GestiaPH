@@ -2,7 +2,7 @@
 // attributes, sign-out revocation and the origin check on state-changing calls. Gated on TEST_DATABASE_URL.
 import { afterAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { authDb, db } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { env } from "../env.ts";
 import { createAuth } from "./auth.ts";
@@ -53,7 +53,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Better Auth HTTP flows (Postgre
     const email = `http-${crypto.randomUUID()}@test.local`;
     emails.push(email);
     await auth.api.signUpEmail({ body: { email, password, name: "HTTP" } });
-    await db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
+    await authDb.update(user).set({ emailVerified: true }).where(eq(user.email, email));
     return email;
   }
 
@@ -63,7 +63,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Better Auth HTTP flows (Postgre
     const res = await post("/sign-up/email", { email, password, name: "Nuevo" });
     expect(res.status).toBe(200);
     expect(cookieHeader(res)).toBe("");
-    const [row] = await db.select().from(user).where(eq(user.email, email));
+    const [row] = await authDb.select().from(user).where(eq(user.email, email));
     expect(row?.emailVerified).toBe(false);
   });
 
@@ -75,6 +75,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Better Auth HTTP flows (Postgre
     expect(raw).toBeDefined();
     expect(raw).toMatch(/HttpOnly/i);
     expect(raw).toMatch(/SameSite=Lax/i);
+    // Session lifetime (RF-172, #444): 24 hours, not the old fixed 7 days (Max-Age=604800).
+    expect(raw).toContain("Max-Age=86400");
     const session = (await (await get("/get-session", cookieHeader(res))).json()) as { user?: { email?: string } } | null;
     expect(session?.user?.email).toBe(email);
   });

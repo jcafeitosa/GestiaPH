@@ -1,27 +1,25 @@
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, ChevronRight, ChevronsUpDown, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { motion } from "motion/react";
-import { useMemo } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
-import { errorMessage } from "@/api/client";
+import { useEffect, useMemo, useRef } from "react";
+import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
 import { SidebarAccount } from "@/auth/SidebarAccount";
 import { copropertyLabel, useActiveMembership, usePlatformOperator, usePlatformTwoFactor } from "@/auth/session";
 import { switchCoproperty } from "@/auth/switch-coproperty";
 import { DevSessionPanel } from "@/components/DevSessionPanel";
-import { breadcrumbFor, routeAccess, visibleGroups } from "@/components/app/nav";
+import { breadcrumbFor, dashboardFor, pageTitleFor, routeAccess, visibleGroups } from "@/components/app/nav";
+import { PageHeader } from "@/components/app/PageHeader";
 import { StateMessage } from "@/components/app/StateMessage";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
-import { isThemeChoice, themeChoices, useTheme, type ThemeChoice } from "@/lib/theme";
 import { esCO } from "@/locales/es-CO";
 import { porteriaEs } from "@/locales/es-CO/porteria";
-import { Button } from "@/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
 import {
@@ -42,11 +40,27 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { Skeleton } from "@/ui/skeleton";
 
-const themeIcon: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
+const PORTERIA_ENTRY_PATH = "/porteria/entrada";
 
 /** Application frame: navigation sidebar, topbar with breadcrumb and theme, and the routed content. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const firstNavigation = useRef(true);
+
+  // RF-103: on every client-side navigation the document title names the new page and focus
+  // moves to the content landmark, so keyboard and screen-reader users land on the page
+  // instead of staying on the sidebar link they activated. The initial mount keeps focus put.
+  useEffect(() => {
+    const title = pageTitleFor(pathname);
+    document.title = title ? `${title} · ${esCO.brand}` : esCO.brand;
+    if (firstNavigation.current) {
+      firstNavigation.current = false;
+      return;
+    }
+    const main = document.getElementById("main-content");
+    main?.focus({ preventScroll: true });
+    main?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
     <SidebarProvider>
@@ -84,7 +98,7 @@ function RouteGate({ children }: { children: ReactNode }) {
     return (
       <StateMessage
         variant="error"
-        message={errorMessage(failed.error)}
+        error={failed.error}
         retryLabel={esCO.table.retry}
         onRetry={() => void failed.refetch()}
       />
@@ -93,15 +107,25 @@ function RouteGate({ children }: { children: ReactNode }) {
   if (membership.isPending || operator.isPending || twoFactor.isPending) return <Skeleton className="h-40 w-full" />;
   // CEO decision 2026-12-10 (M2 D-2): plataforma stays closed to an operator until two-factor auth is on.
   if (pathname.startsWith("/plataforma") && operator.data === true && twoFactor.data !== true) {
-    return <StateMessage variant="empty" message={esCO.auth.platformMfaRequired} />;
+    return <Navigate to="/cuenta/seguridad" replace />;
   }
   const access = routeAccess(pathname, membership.active?.roles ?? [], operator.data === true);
   if (access.allowed) return <>{children}</>;
+  const home = dashboardFor(membership.active?.roles ?? [], operator.data === true);
   return (
-    <StateMessage
-      variant="empty"
-      message={access.group === "porteria" ? porteriaEs.noAccess : esCO.errors.codes.forbidden_role}
-    />
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={esCO.shell.noAccessTitle}
+        description={access.group === "porteria" ? porteriaEs.noAccess : esCO.shell.noAccessMessage}
+      />
+      {home === "/" ? null : (
+        <div>
+          <Button asChild>
+            <Link to={home}>{esCO.shell.goToMyHome}</Link>
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -110,7 +134,9 @@ function AppSidebar() {
   const { active } = useActiveMembership();
   const operator = usePlatformOperator().data === true;
   const roles = active?.roles;
-  const groups = useMemo(() => visibleGroups(roles ?? [], operator), [roles, operator]);
+  const allGroups = useMemo(() => visibleGroups(roles ?? [], operator), [roles, operator]);
+  const groups = allGroups.filter((group) => group.id !== "ajustes");
+  const ajustes = allGroups.filter((group) => group.id === "ajustes").flatMap((group) => group.items);
 
   return (
     <Sidebar collapsible="icon">
@@ -144,9 +170,13 @@ function AppSidebar() {
                               asChild
                               isActive={pathname === item.to}
                               tooltip={item.label}
-                              className="min-h-11 md:min-h-8"
+                              className="min-h-11 md:min-h-10"
                             >
-                              <NavLink to={item.to} end>
+                              {/* The portería entry screen is reached by full document navigation (reloadDocument renders
+                                  a plain anchor): nginx gives /porteria its own CSP, with 'wasm-unsafe-eval' for the
+                                  on-device MRZ OCR and camera permission, and a client-side route change would keep the
+                                  page under the global CSP. See apps/web/nginx.conf. */}
+                              <NavLink to={item.to} end reloadDocument={item.to === PORTERIA_ENTRY_PATH}>
                                 <Icon aria-hidden="true" />
                                 <span>{item.label}</span>
                               </NavLink>
@@ -163,7 +193,26 @@ function AppSidebar() {
         })}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarAccount />
+        {ajustes.length > 0 && (
+          <SidebarMenu>
+            {ajustes.map((item) => {
+              const Icon = item.icon;
+              return (
+                <SidebarMenuItem key={item.to}>
+                  <SidebarMenuButton asChild isActive={pathname === item.to} tooltip={item.label} className="min-h-11 md:min-h-10">
+                    <NavLink to={item.to} end>
+                      <Icon aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
+        )}
+        <SidebarMenu>
+          <SidebarAccount />
+        </SidebarMenu>
         <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
           <DevSessionPanel />
         </div>
@@ -184,7 +233,8 @@ function WorkspaceSwitcher() {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" aria-label={esCO.shell.workspace}>
+            <SidebarMenuButton size="lg">
+              <span className="sr-only">{esCO.shell.workspace}</span>
               <span className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Building2 aria-hidden="true" className="size-4" />
               </span>
@@ -217,14 +267,14 @@ function Topbar() {
 
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:px-4">
-      <SidebarTrigger aria-label={esCO.shell.toggleNavigation} className="size-11 md:size-7" />
+      <SidebarTrigger aria-label={esCO.shell.toggleNavigation} className="size-11 md:size-10" />
       {crumbs.length > 0 && (
         <nav aria-label={esCO.shell.breadcrumb} className="min-w-0 flex-1">
           <ol className="flex min-w-0 items-center gap-1.5 text-sm">
             {crumbs.map((crumb, index) => {
               const isLast = index === crumbs.length - 1;
               return (
-                <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
+                <li key={`${index}-${crumb.label}`} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
                   {index > 0 && <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
                   {crumb.to && !isLast ? (
                     <Link
@@ -244,40 +294,7 @@ function Topbar() {
           </ol>
         </nav>
       )}
-      <ThemeMenu />
+      <ThemeToggle />
     </header>
-  );
-}
-
-function ThemeMenu() {
-  const { choice, setChoice } = useTheme();
-  const CurrentIcon = themeIcon[choice];
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={esCO.theme.label} className="size-11 shrink-0 md:size-8">
-          <CurrentIcon aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={choice}
-          onValueChange={(value) => {
-            if (isThemeChoice(value)) setChoice(value);
-          }}
-        >
-          {themeChoices.map((value) => {
-            const ItemIcon = themeIcon[value];
-            return (
-              <DropdownMenuRadioItem key={value} value={value}>
-                <ItemIcon aria-hidden="true" />
-                {esCO.theme[value]}
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

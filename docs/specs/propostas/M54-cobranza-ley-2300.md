@@ -1,4 +1,14 @@
+---
+modulo: M54
+estado: dominio
+completude: 15
+dono: DB
+prioridade: P1
+---
+
 # M54 Cobranza compatible con Ley 2300: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `dominio` · 15% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Domínio de janelas/frequência; sem envio (depende M74) nem registro de contactos ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); decisões D-1 a D-4 de asesor seguem abertas.
 Estado de evidência: `spec-only`.
@@ -54,7 +64,7 @@ Jurisdição: `CO`. A regra de horário e frequência vem de tabela por país, n
 - US-2: Como asesor, quero o registro completo de cada contato, para defender a cobrança ante queja ou SIC.
 - US-3: Como residente, quero que a cobrança respeite meus horários e que eu possa registrar acuerdo de pago.
 - RN-1: Nenhum envio de cobrança é gerado fora de `collection_contact_rules` vigente para `country_code` e canal. Regra ausente = envio bloqueado (fail closed).
-- RN-2: Janela de contato, dias permitidos e frequência máxima são dados da regra, com fonte citada. Valores provisórios (Ley 2300, art. 3): L-V 7:00 a 19:00, sábado 8:00 a 15:00, sem domingo nem festivo, um contato por dia, e não mais de um canal por semana após contato direto. Visitas ao domicílio ou ao trabalho ficam proibidas (art. 6).
+- RN-2: Janela de contato, dias permitidos e frequência máxima são dados da regra, com fonte citada. Valores provisórios (Ley 2300, art. 3): L-V 7:00 a 19:00, sábado 8:00 a 15:00, sem domingo nem festivo, um contato por dia, e não mais de um canal por semana após contato direto. Visitas ao domicílio ou ao trabalho ficam proibidas (art. 6). **Fonte canônica única da janela de contato de cobranza (RF-121, reconciliação 2026-12-14):** os demais módulos (M8, M22, M6, M14, M44…) só referenciam esta regra e `collection_contact_rules` — não redefinem valores.
 - RN-3: Cada tentativa, enviada ou bloqueada, gera `collection_contact_log` com motivo. Registros não são editáveis (append-only).
 - RN-4: Quando existe acuerdo de pago vigente ou reclamo aberto, o envio automático de cobrança é suspenso para aquela unidade.
 - RN-5: Plantilla sem aprovação vigente não pode ser usada. Versão usada é gravada no registro.
@@ -101,7 +111,7 @@ Erros: `CONTACT_WINDOW_CLOSED`, `SUSPENDED`, `NO_APPROVED_TEMPLATE`, `RULE_MISSI
 ## 9. Estado real no repo
 
 - Não há regra de horário, registro de contatos nem plantillas de cobrança. Verificação: `grep -ri "2300" docs/` retorna só este documento e os de análise de mercado. Código: sem ocorrência de módulo de cobrança automática.
-- Estado de M8: `spec-only` com fixture (ver [matriz spec × código](../../programa/matriz-spec-codigo-2026-12-10.md)).
+- Estado de M8: `spec-only` com fixture (ver [matriz spec × código](../../archive/2026-12/programa/matriz-spec-codigo-2026-12-10.md)).
 
 ## 10. Testes (planejados)
 
@@ -174,3 +184,27 @@ Objeções do Crítico: C-1 (ver seção 11, linha Crítico).
 | M54-4 | Motor de envio com fail closed (T-1, T-2) | E3 | G-LEGAL-COBRANZA |
 | M54-5 | Plantillas com aprovação e versão (T-5, T-6) | E6 | G-LEGAL-COBRANZA |
 | M54-6 | Relatório de evidência para conselho e asesor | E6 | G-OBS-DASHBOARD |
+
+## Matriz de partes, aceite e testes (frente C, 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente deudor | não ser fustigado; pagar/acordar | janela Ley 2300, opt-out quando a lei permitir, histórico próprio, acordo suspende envio | pagar ou acordar; informar reclamo | próprio histórico de contatos | acordo de pago, reclamo | cuota do condomínio no app (D20) | SAC (D21)/PQRS/SIC |
+| Residente em dia | não subsidiar mora alheia | cobrança eficaz e legal | cuota em dia | agregado de cartera, sem nome de deudor | assembleia (política) | cuota (D20) | SAC/assembleia |
+| Admin PH / administradora | recuperar cartera sem risco legal | enviar dentro da janela com plantilla aprovada | fail closed sem regra; log append-only; nunca copy livre | registro da própria cartera | envio dentro da regra | custo da operação | apontar regra/plantilla vencida |
+| Asesor jurídico | defesa ante queja/SIC | aprovar regras e plantillas; evidência completa | parecer G-LEGAL-COBRANZA antes de envio automático | registro completo | regras, plantillas, valores da janela | — (honorário via condomínio) | — |
+| Consejo | evidência sem exposição de deudor | relatório de evidência agregado | não expor nomes | relatório agregado | política com asesor | — | assembleia |
+| Plataforma (GestiaPH) | motor reutilizável por país | — | D6 Baileys com opt-in/ritmo/fallback se WhatsApp; D21 registro no SAC; voz transcrita | métricas sem PII | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M54-1 admin envia cobro só dentro da janela vigente. **Aceite:** fora da janela, sem regra ou com acordo/reclamo vigente, nenhum envio sai e a tentativa fica registrada com motivo; plantilla sem aprovação vigente nunca é usada.
+
+- T-M54-1 fora da janela bloqueado mesmo com Idempotency-Key nova (= T-1 da §10).
+- T-M54-2 sem regra vigente, fail closed (= T-2).
+- T-M54-3 log append-only: UPDATE/DELETE negado pelo banco (= T-3).
+- T-M54-4 acordo vigente suspende envio; cross-tenant não vaza suspensão (= T-4).
+- T-M54-5 plantilla `draft` não envia; termo proibido retorna 422 (= T-5/T-6).
+- T-M54-6 cross-tenant no registro retorna 404 (= T-7); seed es-CO: regra CO em modo `pendiente` e contato demo sem PII real.

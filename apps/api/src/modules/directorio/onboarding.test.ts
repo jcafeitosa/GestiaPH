@@ -34,19 +34,21 @@ describe("parseUnitImport", () => {
     expect(res.rows[0]?.areaM2).toBe("58.50");
   });
 
-  test("rejects the whole file when any row is invalid, reporting every bad row", () => {
+  test("keeps valid rows and reports every bad row in errors (#355)", () => {
     const res = parseUnitImport(
       "unit_code,unit_type,floor,area_m2\n101,apartamento,1,50\n,local,2,30\n103,,x,-1\n",
     );
-    expect(res.ok).toBe(false);
-    if (res.ok || !("errors" in res)) throw new Error("expected row errors");
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error("expected rows");
+    expect(res.rows.map((r) => r.unitCode)).toEqual(["101"]);
     const fields = res.errors.map((e) => `${e.row}:${e.field}`);
     expect(fields).toEqual(["3:unit_code", "4:unit_type", "4:floor", "4:area_m2"]);
   });
 
-  test("flags a code repeated inside the file on the later row", () => {
+  test("flags a code repeated inside the file on the later row and keeps the first (#355)", () => {
     const res = parseUnitImport("unit_code,unit_type\n101,apartamento\n101,local\n");
-    if (res.ok || !("errors" in res)) throw new Error("expected row errors");
+    if (!res.ok) throw new Error("expected rows");
+    expect(res.rows.map((r) => [r.row, r.unitCode])).toEqual([[2, "101"]]);
     expect(res.errors).toEqual([
       { row: 3, field: "unit_code", message: "Código repetido en el archivo (fila 2)" },
     ]);
@@ -76,8 +78,50 @@ describe("parseUnitImport", () => {
   });
 
   test("unit_type outside the catalogue and area at or above the column limit are row errors", () => {
-    const res = parseUnitImport("unit_code,unit_type,area_m2\n101,casa,50\n102,local,100000000\n");
+    const res = parseUnitImport("unit_code,unit_type,area_m2\n101,garaje,50\n102,local,100000000\n");
     if (res.ok || !("errors" in res)) throw new Error("expected row errors");
     expect(res.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["2:unit_type", "3:area_m2"]);
+  });
+
+  // #302: owners, residents and coefficients.
+  test("reads owner, resident and coefficient columns", () => {
+    const res = parseUnitImport(
+      "unit_code,unit_type,coefficient,owner_document_type,owner_document,owner_name,owner_email,resident_document_type,resident_document,resident_name\n" +
+        "101,apartamento,60.5,CC,10203040,Ana Pérez,ana@example.co,CE,55667788,Luis Gómez\n",
+    );
+    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
+    expect(res.rows[0]?.coefficient).toBe("60.5");
+    expect(res.rows[0]?.owner).toEqual({
+      documentType: "CC",
+      documentNumber: "10203040",
+      fullName: "Ana Pérez",
+      email: "ana@example.co",
+      phone: null,
+    });
+    expect(res.rows[0]?.resident?.documentType).toBe("CE");
+    expect(res.rows[0]?.resident?.email).toBeNull();
+  });
+
+  test("owner group is all-or-nothing and document type is from the catalogue", () => {
+    const missingName = parseUnitImport("unit_code,unit_type,owner_document\n101,apartamento,123\n");
+    if (missingName.ok || !("errors" in missingName)) throw new Error("expected row errors");
+    expect(missingName.errors.map((e) => e.field)).toContain("owner_name");
+
+    const badType = parseUnitImport("unit_code,unit_type,owner_document_type,owner_document,owner_name\n101,apartamento,XX,123,Ana\n");
+    if (badType.ok || !("errors" in badType)) throw new Error("expected row errors");
+    expect(badType.errors.map((e) => e.field)).toContain("owner_document_type");
+  });
+
+  test("a coefficient file must carry the coefficient on every row and a valid decimal", () => {
+    const partial = parseUnitImport("unit_code,unit_type,coefficient\n101,apartamento,50\n102,local,\n");
+    if (!partial.ok) throw new Error("expected rows");
+    expect(partial.rows.map((r) => r.unitCode)).toEqual(["101"]);
+    expect(partial.errors).toEqual([
+      { row: 3, field: "coefficient", message: "Falta el coeficiente: si una fila lo trae, todas deben traerlo" },
+    ]);
+
+    const invalid = parseUnitImport("unit_code,unit_type,coefficient\n101,apartamento,-5\n102,local,abc\n");
+    if (invalid.ok || !("errors" in invalid)) throw new Error("expected row errors");
+    expect(invalid.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["2:coefficient", "3:coefficient"]);
   });
 });

@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for an GestiaPH update request
+
+[Path]
+PathExists=/run/gestiaph/update-stage
+PathExists=/run/gestiaph/update-install
+
+[Install]
+WantedBy=paths.target

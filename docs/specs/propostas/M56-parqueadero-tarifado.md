@@ -1,4 +1,14 @@
+---
+modulo: M56
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
+---
+
 # M56 Tarifa y cobro de parqueadero por tiempo: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; fora do piloto (decisão registrada no plano). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only`.
@@ -52,7 +62,7 @@ Jurisdição: `CO`. Moneda COP en centavos. Valores de tarifa são decisão do c
 - US-2: Como admin, quero tarifas por franja, para que el cobro sea claro y justo.
 - US-3: Como residente, quero que el parqueadero de mi visita se cargue a mi unidad si yo lo autorizo.
 - RN-1: Tarifa vigente é a da franja em que a entrada ocorreu; mudança de tarifa não altera estadias já abertas.
-- RN-2: Tolerância de gracia por estadia: `[PENDENTE-CEO]` (valor a definir).
+- RN-2: Tolerância de gracia por estadia: `[PENDENTE-CEO]` (valor pendente de decisão do CEO).
 - RN-3: Isenção exige motivo e fica no log.
 - RN-4: Estadia não fechada em 24 h gera alerta ao admin, não cobro automático.
 - RN-5: Cobro a unidad só ocorre com autorización del residente (registro de autorización).
@@ -154,3 +164,27 @@ Decisões:
 | M56-3 | Registro de entrada/salida en M3 (T-4) | E1 | G-OPS |
 | M56-4 | Cargo a cartera con autorización (T-3, T-5) | E3 | G-PAY |
 | M56-5 | Isenção com motivo (T-2) | E1 | — |
+
+## Matriz de partes, aceite e testes (frente C, 2026-12-12)
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Visitante | entrar/sair sem fila, preço claro | tarifa e tolerância visíveis antes; recibo | pagar estadia; placa/QR (D19 só app quando QR) | própria estadia | aceitar tarifa | estadia ao condomínio (D20) por link/caixa | SAC (D21)/portería |
+| Residente | vaga e cargo justo | cargo só com autorização vigente; estadia própria | autorizar cargo; registrar veículo | estadia da própria unidade | autorização de cargo | cargo em cartera (D20) | SAC/PQRS |
+| Portero | registrar em um passo | fluxo rápido entrada/saída | não isentar; registrar placa/QR | estadias abertas | registro | — | apontar estadia órfã |
+| Admin PH | receita e ordem sem abuso | configurar tarifas; isentar com motivo | tarifa nova não muda estadia aberta; alerta 24 h sem cobro automático | todas as estadias e isenções | tarifas, isenções | custo da operação | — |
+| Consejo | receita extra ao fundo de investimento | relatório de receita | destinar líquido conforme regra de receitas extras | agregado | política tarifária | — | assembleia |
+| Plataforma (GestiaPH) | módulo reutilizável | — | cross-tenant por placa; sem cobro automático de órfã | métricas | — | custo da operação | — |
+
+### Aceite e testes numerados
+
+US-M56-1 portero registra entrada/saída e o valor fecha pela franja de entrada. **Aceite:** tarifa alterada não muda estadia aberta; isenção sem motivo é recusada; cargo à unidade só com autorização.
+
+- T-M56-1 alterar tarifa não muda estadia aberta (= T-1 da §10).
+- T-M56-2 isenção sem motivo retorna 422 (= T-2).
+- T-M56-3 cargo sem autorização vigente bloqueado (= T-3).
+- T-M56-4 cross-tenant: placa de A não gera estadia em B (= T-4).
+- T-M56-5 estadia de 24 h gera alerta e nenhum cargo (= T-5).
+- T-M56-6 borda de franjas usa a franja de entrada (= T-6); seed es-CO: tarifa visitante COP e estadia demo fechada.

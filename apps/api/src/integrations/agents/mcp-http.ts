@@ -5,6 +5,7 @@ import {
   MCP_SERVER_VERSION,
 } from "./constants.ts";
 import { OPENBOT_TOOL_IDS, invokeOpenBotTool } from "../openbot/tools.ts";
+import { toolScope } from "../openbot/tool-scopes.ts";
 import {
   parseJsonRpcBody,
   parseToolsCallParams,
@@ -86,6 +87,13 @@ export async function handleMcpJsonRpc(
         name,
         description: `GestiaPH tool ${name}`,
         inputSchema: { type: "object", additionalProperties: true },
+        // RF-177: advertise the declared scope so clients cannot mistake the draft tool
+        // for a send, nor a read for a write. Enforcement stays at call time.
+        annotations: {
+          readOnlyHint: !(toolScope(name)?.write ?? true),
+          destructiveHint: false,
+          openWorldHint: false,
+        },
       })),
     });
   }
@@ -103,14 +111,17 @@ export async function handleMcpJsonRpc(
     const ctxOrErr = await requireTenantContext(request);
     if (ctxOrErr instanceof Response) {
       if (ctxOrErr.status === 401) return mcpUnauthorizedResponse(apiOrigin);
-      const errBody = await ctxOrErr.clone().json().catch(() => ({}));
+      const errBody: unknown = await ctxOrErr.clone().json().catch(() => ({}));
+      const record: { error?: unknown; code?: unknown } =
+        typeof errBody === "object" && errBody !== null
+          ? (errBody as { error?: unknown; code?: unknown })
+          : {};
       const message =
-        typeof errBody === "object" &&
-        errBody !== null &&
-        "code" in errBody &&
-        typeof errBody.code === "string"
-          ? errBody.code
-          : "tenant_context_required";
+        typeof record.error === "string"
+          ? record.error
+          : typeof record.code === "string"
+            ? record.code
+            : "tenant_context_required";
       return jsonRpcError(
         id,
         -32002,
@@ -119,14 +130,13 @@ export async function handleMcpJsonRpc(
     }
     const result = await invokeOpenBotTool(call.name, call.arguments, ctxOrErr);
     if (!result.ok) {
+      // Tool failures use the same `{ error, message }` body as the REST tool route, inside the MCP tool result.
+      // JSON-RPC error objects (jsonRpcError below) keep the JSON-RPC shape: that is the protocol, not this format.
       return jsonRpcResult(id, {
         content: [
           {
             type: "text",
-            text: JSON.stringify({
-              error: result.code,
-              message_es_co: result.message_es_co,
-            }),
+            text: JSON.stringify({ error: result.error, message: result.message }),
           },
         ],
         isError: true,

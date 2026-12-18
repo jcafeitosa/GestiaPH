@@ -169,12 +169,12 @@ Transporte: Redis streams ou fila Bun (decisão E0); MQTT só para **edge IoT**.
 
 ### Namespace integraciones **INT-\*** (acta G0-1)
 
-No son módulos de catálogo **M\***; referencia técnica para edge, PSP y brokers. Canónico: [acta-g0-1-renumeracion-catalogo.md](../programa/acta-g0-1-renumeracion-catalogo.md).
+No son módulos de catálogo **M\***; referencia técnica para edge, PSP y brokers. Canónico: [acta-g0-1-renumeracion-catalogo.md](../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md).
 
 | INT ID | Rol | Código previsto |
 | --- | --- | --- |
-| INT-M25 | Edge agent acceso/asistencia VLAN | `apps/access-agent/` |
-| INT-M26 | ACL MQTT multi-tenant | `infra/mqtt/` + policy ADR-001 |
+| INT-EDGE | Edge agent acceso/asistencia VLAN | `apps/access-agent/` |
+| INT-MQTT | ACL MQTT multi-tenant | `infra/mqtt/` + policy ADR-001 |
 | INT-PAY | Wompi webhooks | `integrations/wompi/` |
 | INT-DIAN | FE / PT adapter | `integrations/dian/` |
 | INT-WA | WhatsApp Baileys | `integrations/whatsapp/` (ADR-010) |
@@ -222,4 +222,4 @@ No son módulos de catálogo **M\***; referencia técnica para edge, PSP y broke
 | **DB-E** App Residente | L3 unidad | `billing`, `payments`, `operations`, `marketplace` (M30), `support` (SAC-L2), `accountability` (lectura) |
 | **DB-F** App Campo | turno PH | `access`, `estate_ops`, `workforce`, `iot` |
 
-Detalle producto: [modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md).
+Detalle producto: [modelo-clientes-dashboards-integrados.md](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md).

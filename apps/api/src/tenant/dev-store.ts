@@ -11,6 +11,17 @@ export const DEV_USER_DELTA = "00000000-0000-4000-8000-000000000004";
 export const DEV_USER_EPSILON = "00000000-0000-4000-8000-000000000005";
 export const DEV_USER_ZETA = "00000000-0000-4000-8000-000000000006";
 export const DEV_USER_ETA = "00000000-0000-4000-8000-000000000007";
+// CEO 2026-12-10: dev users for the staff and accountant roles (no real credentials; dev auth only).
+export const DEV_USER_THETA = "00000000-0000-4000-8000-000000000008";
+export const DEV_USER_IOTA = "00000000-0000-4000-8000-000000000009";
+// M12 PR 1: security supervisor for POST /v1/access/doors/:id/unlock (dev auth only; no DB membership yet).
+export const DEV_USER_KAPPA = "00000000-0000-4000-8000-00000000000a";
+// M36 envelope: second council signer (secretario_consejo) so the sequential turn and multi-signer flow have two
+// distinct people in coproperty A.
+export const DEV_USER_LAMBDA = "00000000-0000-4000-8000-00000000000b";
+// RF-115 (#387): second own-scope PQRS reader (copropietario) so the resident cycle can prove one
+// resident never reads another resident's case.
+export const DEV_USER_MU = "00000000-0000-4000-8000-00000000000c";
 
 const memberships: MembershipRecord[] = [
   {
@@ -54,6 +65,37 @@ const memberships: MembershipRecord[] = [
     managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
     copropertyId: DEV_COPROPERTY_A,
     roles: ["director"],
+  },
+
+  {
+    userId: DEV_USER_THETA,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["staff"],
+  },
+  {
+    userId: DEV_USER_IOTA,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["accountant"],
+  },
+  {
+    userId: DEV_USER_KAPPA,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["supervisor_seguridad"],
+  },
+  {
+    userId: DEV_USER_LAMBDA,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["secretario_consejo"],
+  },
+  {
+    userId: DEV_USER_MU,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["copropietario"],
   },
 ];
 

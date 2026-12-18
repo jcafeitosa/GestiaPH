@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, errorMessage } from "@/api/client.ts";
+import { ApiError } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
@@ -81,7 +81,8 @@ export default function PqrsDetailPage() {
         <BackLink />
         <StateMessage
           variant="error"
-          message={status === 403 ? t.forbidden : errorMessage(query.error)}
+          message={status === 403 ? t.forbidden : undefined}
+          error={query.error}
           retryLabel={esCO.table.retry}
           onRetry={() => void query.refetch()}
         />
@@ -140,6 +141,13 @@ export default function PqrsDetailPage() {
             </div>
           </dl>
 
+          {pqrs.answer_text ? (
+            <div className="flex flex-col gap-3">
+              <h2 className="text-sm font-medium">{t.answerLabel}</h2>
+              <p className="text-sm whitespace-pre-wrap">{pqrs.answer_text}</p>
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-3">
             <h2 className="text-sm font-medium">{t.changeStatus}</h2>
             {pqrs.status === "closed" ? (
@@ -172,7 +180,7 @@ export default function PqrsDetailPage() {
                 {t.statusUpdated(esCO.labels.pqrsStatus[updated])}
               </p>
             ) : null}
-            {mutation.isError ? <StateMessage variant="error" message={errorMessage(mutation.error)} /> : null}
+            {mutation.isError ? <StateMessage variant="error" error={mutation.error} /> : null}
           </div>
         </CardContent>
       </Card>

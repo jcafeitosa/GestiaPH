@@ -1,6 +1,13 @@
+---
+import { Picture } from "astro:assets";
+import { productImages } from "@/lib/product-images";
+
+const formats = ["avif", "webp"] as const;
+---
+
 <div class="showcase relative mx-auto w-full max-w-5xl px-5 sm:px-8 [perspective:2200px]">
   <figure class="showcase-frame relative">
-    <div class="overflow-hidden rounded-2xl border border-border bg-card">
+    <div class="glass-card overflow-hidden rounded-2xl">
       <div class="flex items-center gap-4 border-b border-border bg-muted px-4 py-2.5" aria-hidden="true">
         <span class="flex shrink-0 gap-1.5">
           <i class="size-2.5 rounded-full bg-border"></i>
@@ -14,33 +21,42 @@
           <span class="hidden rounded-md px-2.5 py-1 text-muted-foreground md:inline">Aprobaciones</span>
         </span>
       </div>
-      <img
-        src="/product/consejo-light.png"
-        width="2400"
-        height="1500"
-        loading="lazy"
+      <!-- The light capture is the LCP image for the default theme: load it eagerly and with high priority.
+           The dark capture is hidden until the dark theme applies, so it stays lazy. -->
+      <Picture
+        src={productImages.consejoLight}
+        formats={[...formats]}
+        fallbackFormat="webp"
+        widths={[640, 960, 1280, 1600]}
+        sizes="(min-width: 1024px) 1024px, 100vw"
+        loading="eager"
+        fetchpriority="high"
         decoding="async"
         alt="Panel del consejo de administración en modo claro: resumen de PQRS, reservas y aprobaciones pendientes"
         class="block h-auto w-full dark:hidden"
       />
-      <img
-        src="/product/consejo-dark.png"
-        width="2400"
-        height="1500"
-        fetchpriority="high"
+      <Picture
+        src={productImages.consejoDark}
+        formats={[...formats]}
+        fallbackFormat="webp"
+        widths={[640, 960, 1280, 1600]}
+        sizes="(min-width: 1024px) 1024px, 100vw"
+        loading="lazy"
         decoding="async"
         alt="Panel del consejo de administración en modo oscuro: resumen de PQRS, reservas y aprobaciones pendientes"
         class="hidden h-auto w-full dark:block"
       />
     </div>
-    <figcaption class="mt-4 text-center text-xs text-muted-foreground">Capturas reales del producto, con datos de ejemplo.</figcaption>
+    <figcaption class="mt-4 text-center text-xs text-[#b6c4d6]">Capturas reales del producto, con datos de ejemplo.</figcaption>
   </figure>
 
-  <figure class="showcase-card absolute -right-2 -top-8 hidden w-72 overflow-hidden rounded-xl border border-border bg-card md:block lg:-right-10">
-    <img
-      src="/product/aprobaciones-light.png"
-      width="2400"
-      height="1500"
+  <figure class="showcase-card glass-card absolute right-2 -top-8 hidden w-64 overflow-hidden rounded-xl md:block lg:w-72">
+    <Picture
+      src={productImages.aprobacionesLight}
+      formats={[...formats]}
+      fallbackFormat="webp"
+      widths={[320, 480, 640]}
+      sizes="(min-width: 1024px) 288px, 256px"
       loading="lazy"
       decoding="async"
       alt="Aprobaciones pendientes del consejo"
@@ -52,11 +68,13 @@
     </figcaption>
   </figure>
 
-  <figure class="showcase-card absolute -left-2 -bottom-10 hidden w-64 overflow-hidden rounded-xl border border-border bg-card md:block lg:-left-8">
-    <img
-      src="/product/tareas-light.png"
-      width="2400"
-      height="1500"
+  <figure class="showcase-card glass-card absolute left-2 -bottom-10 hidden w-56 overflow-hidden rounded-xl md:block lg:w-64">
+    <Picture
+      src={productImages.tareasLight}
+      formats={[...formats]}
+      fallbackFormat="webp"
+      widths={[320, 480, 640]}
+      sizes="(min-width: 1024px) 256px, 224px"
       loading="lazy"
       decoding="async"
       alt="Tareas asignadas a responsables de la copropiedad"
@@ -69,10 +87,12 @@
   </figure>
 
   <div class="showcase-phone absolute -bottom-16 right-4 hidden w-48 rounded-[2.25rem] border-[10px] border-[#050a14] bg-[#050a14] lg:block">
-    <img
-      src="/product/consejo-mobile.png"
-      width="780"
-      height="1688"
+    <Picture
+      src={productImages.consejoMobile}
+      formats={[...formats]}
+      fallbackFormat="webp"
+      widths={[240, 360, 480]}
+      sizes="192px"
       loading="lazy"
       decoding="async"
       alt="Vista móvil del portal de la copropiedad"

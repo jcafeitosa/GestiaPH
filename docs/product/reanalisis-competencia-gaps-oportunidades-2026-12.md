@@ -62,15 +62,15 @@ Clasificación: **DOC** falta spec; **PROF** solo marketing/login; **ENT** depen
 
 | # | Gap | Quién lo declara | Estado en GestiaPH | Tipo | Prioridad |
 | --- | --- | --- | --- | --- | --- |
-| G1 | **Pagos y conciliación por Bre-B** (llave, aviso bancario) | TREBET, ConjuntosApp | **Cero menciones** en `docs/`. M9 solo Wompi; M35 sin Bre-B | DOC + ENT (G-PAY) | **Alta** |
-| G2 | **Cobranza conforme a Ley 2300** (límites de contacto, evidencia de ejecución) | SmartPH (afirma) | **Cero menciones** de "2300". Solo G-LEGAL-COBRANZA genérico | DOC + ENT (Legal) | **Alta** — riesgo legal si no se cubre |
+| G1 | **Pagos y conciliación por Bre-B** (llave, aviso bancario) | TREBET, ConjuntosApp | **Corregido 2026-12-17:** Bre-B sí aparece en `docs/` (p. ej. `docs/product/decisoes.md` y `docs/specs/propostas/M55-bre-b-pagos-conciliacion.md`, dominio, 10%). Sin código: cero hits de Bre-B en `apps/api/src`, `apps/web/src` y `packages` | DOC + ENT (G-PAY) | **Alta** |
+| G2 | **Cobranza conforme a Ley 2300** (límites de contacto, evidencia de ejecución) | SmartPH (afirma) | **Corregido 2026-12-17:** 23 archivos de `docs/specs/modulos` mencionan "2300". Lo que falta es la operación de cobranza, no la mención | DOC + ENT (Legal) | **Alta** — riesgo legal si no se cubre |
 | G3 | **Predicción de morosidad / score de riesgo** por unidad y por administradora | Condia, Cuotafy, Edifito (versión anterior) | M14 y M8 sin score. `modulo-personal-colaboradores.md` tiene "score" de RH, no de cartera | DOC | Media (requiere 6+ meses de datos) |
 | G4 | **Cobro de parqueadero por tiempo/minuto** (visitantes, residentes) | ConjuntosApp | Parqueaderos aparecen en M3, M25, M24, M18 pero sin módulo de tarifa ni cobro | DOC | Media |
-| G5 | **Lectura de medidores por foto con IA** y cobro por consumo | Cuotafy | M23 y `modulo-gestion-energia-utilities.md` tienen lectura manual de medidores de zonas comunes; sin IA ni cobro al residente | DOC | Baja (nicho ESG) |
+| G5 | **Lectura de medidores por foto con IA** y cobro por consumo | Cuotafy | **Corregido 2026-12-17:** en `origin/main` no hay lectura de medidor en M23, M50 ni `modulo-gestion-energia-utilities.md`; "medidor" aparece solo en M78 y en la propuesta M68. Sin IA ni cobro al residente | DOC | Baja (nicho ESG) |
 | G6 | **Lectura de facturas de proveedor con IA** (precarga de rubro y monto) | Cuotafy, Copropio (OCR de cuotas) | M48 existe (roadmap); cubre proveedor, no cuotas | DOC | Media (ya planeado) |
 | G7 | **Actas, convocatorias e informes con IA** (licencia personal) | Edifia ($38.900/mes), ConjuntosApp | M10/M46 sin redacción asistida; M19 IA general sin este caso | DOC + ENT (G-IA, G-LEGAL-ASM) | Media |
 | G8 | **Factura electrónica DIAN de cuotas emitida desde la plataforma** | Homyco declara DIAN FE; ninguno lo muestra en la landing de cuotas | M13 existe, gated en G-FISC (PT certificado) | ENT | **Alta** como diferenciador cuando esté certificado |
-| G9 | **Mesa de ayuda con SLA y calificación del residente** | Cuotafy | M33 SAC con niveles; SLA y calificación no confirmados en spec | DOC (verificar) | Media |
+| G9 | **Mesa de ayuda con SLA y calificación del residente** | Cuotafy | M33 SAC con niveles; SLA por tier y CSAT confirmados en spec (`sac_csat_responses`, M33 líneas 39 y 93). Corregido 2026-12-17 | DOC (verificar) | Media |
 | G10 | **Exportación CSV para contador** desde portal | HolaJuntos, Copropio (CSV de bitácora) | M13 y M37 con export; confirmar formato de exportación para contador externo | DOC | Media |
 | G11 | **Marketplace de administradores con postulación y terna** | Propi | M28 directorio; M31 transferencia. Postulación y terna no en M28 | DOC | Baja-media |
 | G12 | **Quórum en vivo por coeficiente** | Propi | M10 y glosario usan coeficiente; quórum en tiempo real a confirmar | DOC (verificar) | Media |

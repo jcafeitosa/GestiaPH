@@ -1,0 +1,51 @@
+export const agentesEs = {
+  nav: "Agentes",
+  lists: {
+    all: {
+      title: "Agentes",
+      description: "Agentes con mandato vigente en la copropiedad y su estado.",
+      caption: "Agentes de la copropiedad",
+    },
+    personalizado: {
+      title: "Agentes personalizados",
+      description: "Agentes creados por la administración para esta copropiedad.",
+      caption: "Agentes personalizados de la copropiedad",
+    },
+    modelo: {
+      title: "Modelos de agente",
+      description: "Plantillas que sirven de base para crear agentes.",
+      caption: "Modelos de agente disponibles",
+      empty: "Todavía no hay modelos de agente disponibles.",
+    },
+  },
+  table: {
+    title: "Listado",
+    description: "Solo lectura.",
+    empty: "No hay agentes para mostrar.",
+    agent: "Agente",
+    status: "Estado",
+    modules: "Módulos",
+    tools: "Herramientas",
+    created: "Creado",
+  },
+  statuses: {
+    activo: "Activo",
+    pausado: "Pausado",
+    archivado: "Archivado",
+  },
+  detail: {
+    back: "Volver a agentes",
+    title: "Detalle del agente",
+    status: "Estado",
+    created: "Creado",
+    modules: "Módulos",
+    tools: "Herramientas",
+    noModules: "Este agente no tiene módulos en su mandato vigente.",
+    noTools: "Este agente no tiene herramientas en su mandato vigente.",
+    notFoundTitle: "Agente no encontrado",
+    notFoundMessage: "El agente no existe o ya no está disponible.",
+  },
+  loadError: "No pudimos cargar los agentes. Intenta de nuevo.",
+  forbidden: "Tu rol no tiene acceso a los agentes de esta copropiedad.",
+  retry: "Reintentar",
+} as const;

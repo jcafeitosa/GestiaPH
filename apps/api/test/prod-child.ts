@@ -22,26 +22,32 @@ const PRODUCTION_VARS: Record<string, string> = {
   EMAIL_FROM: "ops@example.test",
 };
 
-export type ProbeRequest = { method?: string; path: string };
-export type ProbeResponse = { status: number; body: string };
+export type ProbeRequest = { method?: string; path: string; headers?: Record<string, string> };
+export type ProbeResponse = { status: number; body: string; headers: Record<string, string> };
 
 /** Sends each request (unauthenticated) to createApp() in a production child; returns status and body by name. */
 export async function probeProductionApp<K extends string>(
   requests: Record<K, ProbeRequest>,
+  overrides: Record<string, string> = {},
 ): Promise<Record<K, ProbeResponse>> {
   const script = `
 const { createApp } = await import(${JSON.stringify(appModule)});
 const app = createApp();
 const out = {};
-for (const [name, { method = "GET", path }] of Object.entries(${JSON.stringify(requests)})) {
-  const res = await app.handle(new Request("http://localhost" + path, { method }));
-  out[name] = { status: res.status, body: await res.text() };
+for (const [name, { method = "GET", path, headers }] of Object.entries(${JSON.stringify(requests)})) {
+  const res = await app.handle(new Request("http://localhost" + path, { method, headers }));
+  const picked = {};
+  for (const h of ["content-type", "x-content-type-options", "x-frame-options", "referrer-policy", "strict-transport-security", "x-request-id"]) {
+    const v = res.headers.get(h);
+    if (v !== null) picked[h] = v;
+  }
+  out[name] = { status: res.status, body: await res.text(), headers: picked };
 }
 console.log(JSON.stringify(out));
 `;
   const proc = Bun.spawn([process.execPath, "--no-env-file", "-e", script], {
     cwd: apiRoot,
-    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...PRODUCTION_VARS },
+    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...PRODUCTION_VARS, ...overrides },
     stdout: "pipe",
     stderr: "pipe",
   });

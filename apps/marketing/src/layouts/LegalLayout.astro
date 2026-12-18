@@ -1,0 +1,122 @@
+---
+import Base from "@/layouts/Base.astro";
+import { appLink } from "@/lib/site-links";
+
+interface Props {
+  title: string;
+  description: string;
+  // File name of the markdown under src/content/legal this page renders, e.g. "privacidad.md".
+  source: string;
+}
+
+const { title, description, source } = Astro.props;
+
+const siteTitle = `${title} · GestiaPH`;
+const entrar = appLink("/entrar", "legal");
+
+// Placeholders are the bracketed uppercase tokens still in the legal text, e.g. [RAZÓN SOCIAL].
+// They no longer block indexing: the text is provisional and is marked as such on the page
+// so they are not forgotten.
+const legalSources = import.meta.glob<string>("../content/legal/*.md", { query: "?raw", import: "default", eager: true });
+const rawKey = Object.keys(legalSources).find((key) => key.endsWith(`/${source}`));
+if (!rawKey) throw new Error(`LegalLayout: no legal markdown named ${source}`);
+const placeholderPattern = /\[[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]*\]/g;
+const pending = [...new Set(legalSources[rawKey].match(placeholderPattern) ?? [])];
+if (pending.length > 0) {
+  console.warn(`[legal] ${source} still has placeholders: ${pending.join(", ")}`);
+}
+const provisional = pending.length > 0;
+---
+
+<Base
+  title={siteTitle}
+  description={description}
+  path={Astro.url.pathname}
+  entrar={entrar}
+  pilot="/#piloto"
+  home="/"
+  solid
+  mainClass="mx-auto w-full max-w-3xl px-5 pt-28 pb-16 sm:px-8 sm:pt-32"
+>
+  {provisional && (
+    <p class="mb-8 rounded-md border border-border bg-muted px-4 py-3 text-sm text-muted-foreground" role="note">
+      Texto provisional: algunos datos de GestiaPH (razón social, NIT, domicilio y correo de privacidad) se confirman antes de la versión definitiva.
+    </p>
+  )}
+  <article class="legal-prose text-base leading-relaxed text-foreground">
+    <slot />
+  </article>
+</Base>
+
+<style is:global>
+  /* Reading styles for the legal markdown. Scoped to .legal-prose so the landing page is unaffected. */
+  .legal-prose h1 {
+    font-family: var(--font-display, inherit);
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+  .legal-prose h2 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .legal-prose h3 {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .legal-prose p {
+    margin-top: 0.75rem;
+  }
+  .legal-prose p:first-of-type {
+    color: var(--muted-foreground);
+  }
+  .legal-prose ul,
+  .legal-prose ol {
+    margin-top: 0.75rem;
+    padding-left: 1.5rem;
+    list-style: revert;
+  }
+  .legal-prose li {
+    margin-top: 0.375rem;
+  }
+  .legal-prose a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .legal-prose a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .legal-prose table {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .legal-prose th,
+  .legal-prose td {
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .legal-prose th {
+    background-color: var(--muted);
+    font-weight: 600;
+  }
+  .legal-prose hr {
+    margin: 2rem 0;
+    border-color: var(--border);
+  }
+  .legal-prose strong {
+    font-weight: 600;
+  }
+</style>

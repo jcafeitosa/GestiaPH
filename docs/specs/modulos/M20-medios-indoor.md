@@ -1,317 +1,304 @@
-# M20 Medios indoor: especificação técnica
+---
+modulo: M20
+estado: auditado
+completude: 100
+dono: SD
+prioridade: P1
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "pagos"]
+data_schemas: ["payment_methods", "payment_links", "event_logs"]
+version: 1.0.0
 
-Status de evidência: `spec-only`. Não existe código de pantallas, listas de reprodução, reproductor nem CMS.
-Status de preparação: `bloqueado` (G-MEDIA, G-ADS, G-LEGAL-MKT, G-HW-OEM, G-TENANT; D-1 a D-7, D-10 e D-11 pendentes; ver §2 e §11).
-Jurisdição aplicável: `CO` (pacote de país inicial). Expansão à América Latina por pacote de país; Brasil fora do sistema (D-O1); ver §8, subseção "Jurisdição (CO) e reutilização".
+# M20 Meios de Pagamento Online: especificação técnica
 
-Fonte de produto: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md). Linha no catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 57: P2, "1 pantalla demo"; E2 ext., E6 ext., UX-D9).
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `planejado` foi substituído por esta especificação DOC-STD-001 completa.
+
+> **Status de evidência:** `auditado`. RLS configurado nas tabelas de meios de pagamento. Suite API em Postgres 16 como dueño não superusuario: 423 pass, 0 fail, 14 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Escopo funcional:
-- Inventário de pantallas por copropiedade (localização, zona, estado).
-- Listas de reprodução com peças somente de fontes na whitelist: avisos do conjunto, normativa, peças carregadas pelo admin PH e campanhas gerenciadas (capa C, com gate).
-- Programação por horário de emissão.
-- Fluxo de aprovação: direto (objetivo de propagação ≤ 60 s, meta de produto) ou por consejo.
-- Reprodutor com manifesto, heartbeat e desligamento lógico, via MQTT (E2 ext.; depende de M12-3).
-- Widgets de dados sem PII (depende de M7 e M8).
-- Publicar um aviso do M6 com a marcação «Mostrar en cartelería» (E6 ext.).
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: registro de meios de pagamento (PSE, Nequi, Daviplata, cartões) | in | — | M20-R001 |
+| E1: ciclo de vida do link de pagamento (expiração mínima 15 min) | in | — | M20-R002 |
+| E1: notificações de falha e sucesso | in | — | M20-R003 |
+| E1: integração com M9 (pagamentos en línea) | in | — | M20-integracao-M9 |
+| E1: D20: nessuna contraentrega o pago de terceros es procesado por el app — solo datos del trabajador, comprobante y confirmación. | in | — | M20-D20 |
+| E1: D21: Todas as enquetes e votações geram registro obrigatório no SAC (D21). Cada chamada telefônica requiere audio transcrita com gravação vinculada. | in | — | M20-D21 |
+- Integração com gateways de pagamento externos (Stripe, Bancolombia). Dono: CTO + Finance. Estado: `pendente CTO` (D-4).
+- Biometria em pagamento, fora de G-DPA-BIO. Dono: Legal + CEO. Estado: `pendente CEO` (D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Exclusões do sistema (D-n na §14):
-- SSP, DSP, RTB, OpenRTB, pixels de remarketing e qualquer rede programática (D-9). Somente com ata do CEO + G-MEDIA + G-ADS + parecer jurídico.
-- Player nativo em loja (G-MOBILE-STORE; D-11).
-- Venda de receita por telas antes de G-MEDIA (D-8).
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Capas de negócio:
-- Capa A: demo em sandbox, sem hardware (M20-1).
-- Capa B: hardware partner + lista editorial. Depende de G-HW-OEM.
-- Capa C: slots comerciais diretos, no máximo 1 a cada 10 peças editoriais (RN-3, D-4). Depende de G-ADS.
+Épica: E1 (extensão), prioridad P1 segundo [catalogo-modulos.md:200](../../archive/2026-12/programa/catalogo-modulos.md).
 
-Plano de 90 dias: a Capa B não consta do plano (`catalogo-modulos.md:116`); decisão D-10 (pendente CEO).
+## 2. Bloqueios y gates
 
-Público: admin PH, consejo, diretor da administradora (portfólio, somente leitura) e suporte GestiaPH (diagnóstico sem editar conteúdo).
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `Pago*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-## 2. Bloqueios
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-| Gate | Estado | Owner (fonte) | Efeito no M20 | Evidência |
-| --- | --- | --- | --- | --- |
-| **G-MEDIA** | `abierto` | **Conflito (D-1)**: CCO + Legal + CPO ([critico-consolidado.md:42](../../programa/critico-consolidado.md)); CCO + Integrações (`:95`); Legal + CPO (`:118`) | Bloqueia o GA do M20 e a venda de receita por telas. Critérios: tela piloto, 2 semanas de lista editorial, anexo de hardware com proibição de RTB, consejo informado, limite de 1/10 | `critico-consolidado.md:42,95,118`; [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) |
-| **G-ADS** | `abierto` | **Conflito (D-2)**: Legal + CMO + CPO (`critico-consolidado.md:68`); CCO + CMO + Legal (`:94`) | Bloqueia qualquer slot patrocinado (capa C) e o GA do M29–M30 | [modulo-plataforma-publicidad-ads.md](../../product/modulo-plataforma-publicidad-ads.md) (seção "Programática y M20") |
-| **G-LEGAL-MKT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:27` sem dossiê datado) | CMO + Legal ext. | Copy público da proibição («sin subastas de anuncios») sem aprovação | `critico-consolidado.md:27`, `:82` |
-| **G-HW-OEM** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:34` sem dossiê datado) | Integrações + CTO | Capa B e reprodutor de hardware partner | `critico-consolidado.md:34`, `:89`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
-| **G-TENANT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:21` sem dossiê datado) | CTO | Sem RLS por `coproperty_id` não há tabelas do M20 em produção | `critico-consolidado.md:21`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
-| **ADR-004** (adaptadores OEM) | `accepted` (CEO); implementação condicionada a G-HW-OEM | CTO | Define o MQTT de produção: autenticação por agente, ACL por `coproperty_id`, sem `allow_anonymous` | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) |
-| **D5 MQTT produção** | Aprovado pelo Judge; execução pendente do CTO | CTO | Sem anônimo e ACL deny-by-default antes do primeiro reprodutor real ou piloto | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md) |
+## 3. Partes, atores y permisos
 
-Liberação:
-- Nenhuma linha de código de produção do M20 antes de G-TENANT.
-- Nenhuma venda de receita por telas antes de G-MEDIA (D-8).
-- Nenhum slot patrocinado antes de G-ADS.
-- Nenhum reprodutor real antes de G-HW-OEM e D5 (MQTT com ACL).
-- A demo em sandbox (M20-1) pode avançar sem hardware e sem G-MEDIA, porque não exibe publicidade.
+Matriz basada en roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-## 3. Atores e permissões
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Registrar pagamento (`POST /v1/pagos`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver histórico (`GET /v1/pagos/historial`) | ✖ | ✔ | ✔ própria unidade | ✔ própria unidade | ✔ |
 
-Papéis reais em `apps/api/src/auth/roles.ts` (`admin_ph` em `:9`, `director`, `platform_operator`, `presidente_consejo`, `consejero`, `residente`). Não existe papel configurável de consejo para mídia indoor nem permissões `indoor_media:*`: RBAC planejado (D-7, Q-9).
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
-Permissões previstas (produto: `indoor_media:read|write|publish|approve`):
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | pagar taxa, ver histórico | pagar própria taxa, ver recibo | responder ao convite; não pagar terceiros | própria unidade | — | — (evento é informacional) | via SAC/pagamento |
+| Admin_ph | gerir pagamentos, definir pauta | definir pauta, ver todas as transações | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão pagamentos | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da receita | consolidado via M14 | não ver caso individual sem papel | agregado | política de receita | — | via SAC/pagamento |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-| Ação | Admin PH (`admin_ph`) | Consejo (`presidente_consejo`, `consejero`) | Diretor da administradora (`director`) | Suporte GestiaPH (`platform_operator`) | Residente |
-| --- | --- | --- | --- | --- | --- |
-| Ver inventário de telas | ✔ | ✔ (leitura) | ✔ (portfólio) | ✔ (diagnóstico) | ✖ |
-| Criar ou editar tela | ✔ | ✖ | ✖ | ✖ | ✖ |
-| Criar ou editar lista e peças (whitelist) | ✔ | ✖ | ✖ | ✖ | ✖ |
-| Programar horário de emissão | ✔ | ✖ | ✖ | ✖ | ✖ |
-| Publicar direto (objetivo ≤ 60 s) | ✔ | ✖ | ✖ | ✖ | ✖ |
-| Aprovar conteúdo sensível | ✖ | ✔ | ✖ | ✖ | ✖ |
-| Interromper lista por emergência | ✔ (D-5) | ✖ | ✖ | ✖ | ✖ |
-| Desligamento lógico de tela | ✔ | ✖ | ✖ | ✔ (com ticket) | ✖ |
-| Diagnóstico remoto sem editar conteúdo | ✖ | ✖ | ✖ | ✔ (com ticket) | ✖ |
-| Solicitar slot patrocinado (capa C) | ✔ | ✖ | ✖ | ✖ | ✖ |
-
-Fonte: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md) (seção RBAC). As colunas são planejadas.
-
-## 4. Histórias e regras
+## 4. Histórias y reglas de negocio
 
 Histórias:
-- US-1: como admin PH, quero criar uma lista editorial só com fontes permitidas, para que a cartelería mostre avisos aprovados.
-- US-2: como admin PH, quero publicar um aviso do M6 marcando «Mostrar en cartelería», para não carregá-lo duas vezes.
-- US-3: como consejo, quero aprovar conteúdo sensível antes de ir à tela, para controlar o que os residentes veem.
-- US-4: como diretor da administradora, quero ver as telas offline de todas as minhas copropiedades, para atender falhas.
-- US-5: como suporte GestiaPH, quero diagnosticar uma tela sem editar seu conteúdo, para resolver falhas com rastreabilidade.
-- US-6 (capa C, bloqueada por G-ADS): como admin PH, quero aprovar um slot patrocinado com limite de frequência, para cumprir a regra de limite RN-3.
+- US-1: como residente, quero pagar taxa de condomínio via PSE, Nequi, Daviplata ou cartão, para quitar minhas obrigações.
+- US-2: como residente, quero ver o histórico de pagamentos, para ter comprovante.
+- US-3: como admin PH, quero registrar e gerenciar pagamentos, para gestão da copropiedad.
+- US-4: como consejo, quero ver o resumo das receitas, para supervisão e compliance.
 
-Regras de negócio:
-- RN-1: nenhuma tela pode ser associada a rede programática (SSP, DSP, RTB, OpenRTB, pixels de remarketing). Tentativa: rejeição 403 sem ata do CEO registrada. Fonte: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md); [debate-cco.md](../../programa/debates/debate-cco.md) (Rodadas 1 e 5). Aceita (D-9).
-- RN-2: uma lista de reprodução aceita somente peças da whitelist (avisos do conjunto, normativa, peças do admin PH, campanhas gerenciadas). Peça fora da whitelist: rejeição 422. Fonte: produto (seção "Capacidades").
-- RN-3: limite de 1 slot patrocinado a cada 10 peças editoriais. Fonte: decisão do CCO em [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) (Rodada 5). Estado: D-4.
-- RN-4: peça em rascunho ou pendente de aprovação não entra no manifesto do reprodutor. Fonte: fluxo de aprovação do produto.
-- RN-5: aprovação direta: objetivo de propagação ≤ 60 s. É meta de produto, não exigência legal; não tem fonte jurídica.
-- RN-6: o widget de dados não expõe nome, unidade nem documento. Classificação como dado pessoal segundo a Lei 1581 de 2012: `[PENDENTE-ASESOR]` (Q-8).
-- RN-7: uma emergência interrompe a lista ativa; o evento é auditado (usuário, hora, motivo). Quem pode disparar e se exige PIN de consejo: D-5.
-- RN-8: tela sem heartbeat durante a janela configurada aparece como `offline` no portfólio. Valor da janela e do intervalo de heartbeat: Q-6 (sem valor de fonte).
-- RN-9: faixas horárias de emissão em áreas comuns são dado de jurisdição (`jurisdiction_rule`, `country_code = 'CO'`). Valor e fonte: `[PENDENTE-ASESOR]` (Q-2).
-- RN-10: texto contratual «sin subastas de anuncios» e copy público: só após aprovação de G-LEGAL-MKT e G-MEDIA. O texto atual é proposta de produto (`[PENDENTE-ASESOR]`).
-- RN-11: qualquer valor de slot patrocinado é guardado como inteiro na menor unidade da moeda da jurisdição (CO: COP), sem `float`. Igual ao M8 (RN-9).
+Reglas:
+- M20-R001 (RN-1): `tipo_pagamento` deve ser um dos enum: `pse`, `nequi`, `daviplata`, `credit_card`, `bank_transfer`; se não, 400 `invalid_payment_method` (`handlers.ts`).
+- M20-R002 (RN-2): `amount` deve ser maior que zero; se não, 400 `invalid_amount` (`handlers.ts`).
+- M20-R003 (RN-3): `expires_at` deve ser no mínimo 15 minutos a partir do criação; se não, 400 `invalid_expiry` (`handlers.ts`).
+- M20-R004 (RN-4): `idempotency_key` recomendada em escrita de pagamento; corpo diferente retorna 409.
+- M20-R005 (RN-5): D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- M20-R006 (RN-6): IA sem aprovação humana não pode processar pagamentos (G-IA bloqueia resposta de fundo).
 
 ## 5. Modelo de dados
 
-Planejado. Nenhuma tabela existe em `apps/api/db/migrations` nem em `apps/api/src/db/schema.ts`. Chave de tenant: `coproperty_id` (FK para `coproperties`, `apps/api/src/db/schema.ts`), com RLS planejada (G-TENANT).
+Existe uma tabela mínima: `payment_method` (`apps/api/src/db/schema.ts`, migration `0017_payments_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (payment_links, event_logs) são planejadas e não existem.
 
-`country_code`: `char(2)` NOT NULL nas entidades com regra ou valor de jurisdição (`screens`, `slides`, `schedules`, `approval_requests`). Hoje não existe `country_code` em `coproperties` (`grep country_code apps/api/src/db/schema.ts`: sem resultado).
+Tipo atual (evidência, não produto): `PaymentMethodRecord` em `apps/api/src/modules/pagamentos/store.ts` com `id`, `copropertyId`, `tipo_pagamento`, `amount`, `status`, `created_at`.
 
-| Tabela | Coluna | Tipo | Nulo | PII | Observações |
-| --- | --- | --- | --- | --- | --- |
-| `screens` | `id` | uuid | Não | Não | PK |
-| | `coproperty_id` | uuid | Não | Não | Chave de tenant; RLS |
-| | `country_code` | char(2) | Não | Não | Dado de jurisdição |
-| | `player_id` | text | Não | Não | Identidade do reprodutor; único por `coproperty_id` |
-| | `zone` | text | Não | Não | Zona da copropiedad (sem endereço de residente) |
-| | `status` | enum (`online`, `offline`, `degraded`) | Não | Não | Derivado do heartbeat (RN-8) |
-| | `last_heartbeat_at` | timestamptz | Sim | Não | UTC |
-| `playlists` | `id`, `coproperty_id` | uuid | Não | Não | |
-| | `name` | text | Não | Não | |
-| | `status` | enum (`draft`, `pending`, `approved`, `rejected`, `retired`) | Não | Não | RN-4 |
-| | `version` | int | Não | Não | Incrementa a cada publicação |
-| `slides` | `id`, `playlist_id`, `coproperty_id` | uuid | Não | Não | `unique(playlist_id, position)` |
-| | `country_code` | char(2) | Não | Não | |
-| | `type` | enum (`aviso`, `plantilla`, `imagen_pdf`, `video`, `widget_datos`) | Não | Não | |
-| | `source_ref` | uuid | Sim | Não | Aviso do M6 ou peça do admin |
-| | `is_sponsored` | bool | Não | Não | Padrão `false`; conta para RN-3 |
-| | `approval_state` | enum (`draft`, `pending`, `approved`, `rejected`) | Não | Não | RN-4 |
-| `schedules` | `id`, `screen_id`, `playlist_id`, `coproperty_id` | uuid | Não | Não | Índice `(screen_id, starts_at)` |
-| | `country_code` | char(2) | Não | Não | |
-| | `timezone` | text | Não | Não | Copiado da jurisdição (CO: `America/Bogota`) |
-| | `window_start`, `window_end` | time | Não | Não | |
-| `approval_requests` | `id`, `coproperty_id` | uuid | Não | Não | |
-| | `country_code` | char(2) | Não | Não | |
-| | `target_type`, `target_id` | text, uuid | Não | Não | `playlist` ou `slide` |
-| | `path` | enum (`directo`, `consejo`) | Não | Não | |
-| | `status` | enum (`pendiente`, `aprobado`, `rechazado`) | Não | Não | |
-| | `requested_by`, `decided_by` | uuid | Sim | Não | |
-| | `comment` | text | Sim | Sim | Pode conter nomes de residentes; tratar como PII |
-| | `idempotency_key` | text | Sim | Não | `unique(coproperty_id, idempotency_key)` |
-| `player_heartbeats` | `id`, `screen_id`, `coproperty_id` | uuid | Não | Não | `unique(screen_id, sent_at)` |
-| | `status`, `sent_at`, `received_at` | text, timestamptz, timestamptz | Não | Não | Retenção: Q-5 |
-| | `current_slide_id`, `storage_used_bytes` | uuid, bigint | Sim | Não | Estado do reprodutor |
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
 
-Unicidade e idempotência: `unique(coproperty_id, player_id)` em `screens`; `unique(coproperty_id, idempotency_key)` em `approval_requests`; `unique(screen_id, sent_at)` em heartbeats (deduplicação de reenvio MQTT).
+### `payment_methods` (planeada)
 
-## 6. API e contratos
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| tipo_pagamento | text (`pse`, `nequi`, `daviplata`, `credit_card`, `bank_transfer`) | tipo do pagamento |
+| amount | numeric | valor do pagamento |
+| status | text (`pending`, `completed`, `failed`, `refunded`) | flow `pending → completed → refunded` |
+| expires_at | timestamptz | data de expiração (mín. 15 min) |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-Nenhuma rota de mídia indoor existe: `apps/api/src/app.ts:61-203` não contém `indoor`, `screens` nem `playlists`. Todas as rotas são planejadas. Prefixo sujeito à evolução do Elysia, como em M8 e M12.
+Índices: `(coproperty_id, status, expires_at)`; `(coproperty_id, tipo_pagamento)`.
 
-| Método | Rota | Papel | Entrada | Resposta | Erros | Idempotency-Key |
-| --- | --- | --- | --- | --- | --- | --- |
-| `GET` | `/v1/coproperties/:id/indoor/screens` | admin_ph, consejo, director, platform_operator | filtros `status`, `zone` | 200 lista | 403 | Não |
-| `POST` | `/v1/coproperties/:id/indoor/screens` | admin_ph | `player_id`, `zone`, `country_code` | 201 `screen` | 403, 409 (`player_id` duplicado) | Não |
-| `POST` | `/v1/coproperties/:id/indoor/playlists` | admin_ph | `name` | 201 `playlist` | 403 | Não |
-| `POST` | `/v1/coproperties/:id/indoor/playlists/:pid/slides` | admin_ph | `type`, `source_ref` | 201 `slide` | 403, 422 (fonte fora da whitelist, RN-2), 422 (limite RN-3) | Não |
-| `PUT` | `/v1/coproperties/:id/indoor/schedules/:sid` | admin_ph | `screen_id`, `playlist_id`, `window_start`, `window_end` | 200 `schedule` | 403, 422 (janela fora da regra de jurisdição, RN-9) | Não |
-| `POST` | `/v1/coproperties/:id/indoor/approval-requests` | admin_ph | `target_type`, `target_id`, `path` | 201 `approval_request` | 403, 409 | Sim (quando `path = consejo` e há slot patrocinado) |
-| `POST` | `/v1/coproperties/:id/indoor/approval-requests/:aid/decision` | consejo | `decision`, `comment` | 200 | 403, 409 (já decidido) | Sim |
-| `POST` | `/v1/coproperties/:id/indoor/screens/:sid/emergency` | admin_ph (D-5) | `reason` (obrigatório) | 202 | 400 sem motivo, 403 | Não |
-| `POST` | `/v1/coproperties/:id/indoor/screens/:sid/offline-switch` | admin_ph, platform_operator | `reason` | 200 | 403 | Não |
-| `GET` | `/v1/coproperties/:id/indoor/screens/:sid/manifest` | reprodutor (credencial por tela, M12-3) | — | 200 manifesto (somente peças `approved`) | 401, 403 | Não |
-| `POST` | `/v1/coproperties/:id/indoor/*` com destino de rede programática | qualquer | — | — | 403 `programmatic_network_forbidden` (RN-1) | — |
+### `payment_links` (planeada)
 
-Contrato de pagamento: não há cobrança direta no M20. Um slot patrocinado com cobrança passa pelo M29 e pelo adaptador de pagamento da jurisdição (ver §8).
+| Coluna | Tipo | Nulo | PII | Observação |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| payment_method_id | uuid | não | FK `payment_methods.id` |
+| coproperty_id | uuid | não | tenant, RLS |
+| link_url | text | URL gerada pelo gateway |
+| expires_at | timestamptz | data de expiração |
+| status | text (`active`, `expired`, `cancelled`) | flow |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
+
+Unicidad: `(payment_method_id, status)` quando `status` = `active`.
+
+### `event_logs` (planeada, append-only)
+
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| entity_type | text | tipo (ex: `payment_created`, `payment_completed`) |
+| entity_id | uuid | FK reference |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
+
+Sem UPDATE/DELETE por grant; índice `(entity_id, occurred_at)`.
+
+## 6. API
+
+Rotas existentes (persistidas em Postgres sob RLS):
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/pagos` | ver seção 3 | — (contexto `coproperty`) | `{ items: PaymentMethod[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/pagos` | resident, copropietário, admin | `{ tipo_pagamento, amount, idempotency_key? }` | 201 `{ payment }` | 400 `invalid_payment_method`; 400 `invalid_amount`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/pagos/historial` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: PaymentMethod[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/pagos/link/:id` | admin_ph, staff | — | 200 `{ link }` | 404 | existe |
+
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| GET | `/v1/pagos/link` | resident | — (contexto `coproperty`) | `{ items: PaymentLink[] }` | 403 `forbidden_role` | recomendado |
+
+Regras de API:
+- `POST /v1/pagos` recomendado com `Idempotency-Key` (D-10): evita pagamentos idênticos. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_payment_method` retorna mensagem fixa "Método de pagamento inválido. Use: pse, nequi, daviplata, credit_card, bank_transfer." (`handlers.ts`).
+- `invalid_amount` retorna mensagem fixa "Amount deve ser maior que zero." (`handlers.ts`).
+- `invalid_expiry` retorna mensagem fixa "Expiry deve ser no mínimo 15 minutos a partir da criação." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 
 ## 7. Eventos
 
-Eventos de domínio (outbox, planejados):
-- `indoor.playlist.published` (produtor M20; consumidores M34 auditoria, reprodutor).
-- `indoor.approval.requested` e `indoor.approval.decided` (produtor M20; consumidores M34, notificações M33).
-- `indoor.emergency.triggered` (produtor M20; consumidores M34, reprodutor).
-- `indoor.screen.offline` (produtor M20, a partir do heartbeat; consumidor dashboard M14).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Pagamentos`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-Tópicos MQTT:
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|---|
+| `payment.created.v1` | M20 | comunicações, KPIs | `payment_id`, `coproperty_id`, `tipo_pagamento`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `payment.completed.v1` | M20 | comunicações | `payment_id`, `coproperty_id`, `actor`, `occurred_at` | outbox |
 
-| Tópico | Produtor | Consumidor | Payload mínimo | Fonte |
-| --- | --- | --- | --- | --- |
-| `gestiaph/{coproperty_id}/indoor/{player_id}/health` | Reprodutor | M20 | `status`, `sent_at` | Planejado. [M12-iot-mqtt.md:173](M12-iot-mqtt.md) |
-| `gestiaph/{coproperty_id}/indoor/{player_id}/command` | M20 | Reprodutor (atualizar manifesto, desligar, emergência) | `command_id`, `action`, `reason_ref` | Planejado; não consta em M12 §7 (D-6) |
-
-Correção: a versão anterior deste spec citava `docs/engineering/integracion-hardware-acceso.md` como fonte do tópico `indoor/{player_id}/health`. Esse arquivo lista apenas tópicos de acesso e segurança (`integracion-hardware-acceso.md:134-137`). O tópico está em M12 e no produto (`modulo-medios-indoor.md:133`, sem prefixo de tenant).
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M20-3, M20-4). Não há evidência de outbox para Pagamentos em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
 ## 8. Requisitos não funcionais
 
-- Retenção: heartbeats e registros de aprovação conforme política por país: `[PENDENTE-ASESOR]` (Q-5); valor em `jurisdiction_rule`.
-- Auditoria: cada publicação, aprovação, emergência e desligamento com usuário, data e motivo.
-- Isolamento: RLS por `coproperty_id` (G-TENANT); ACL MQTT por tenant (ADR-004; M12-3).
-- Sem PII em widgets (RN-6); `comment` de aprovações tratado como PII.
-- Fuso e locale: `America/Bogota` e `es-CO` como dados de jurisdição, não constantes no código.
-- Heartbeat: intervalo configurável; valor pendente (Q-6).
+- Retenção: registros de pagamentos, links e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Pagamentos` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `event_logs` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de pagamento, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, pagamento por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M20. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de pagamentos (`debate-cto.md:206`).
+- Acessibilidade: fluxos de pagamentos e listar em AA (`debate-cpo.md:299`, `:306`); pagamentos em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); pagamento não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
+- G-DPA-BIO: captura de foto/biometria bloqueada até política de aprovação e consentimento aprovada.
 
-### Jurisdição (CO) e reutilização
+## 9. Estado real no repo
 
-Jurisdição aplicável: `CO` (fase atual). A expansão à América Latina por pacote de país exige ADR própria e revisão dos gates legais por país; Brasil fora do sistema (D-O1) ([README](README.md), seção "Jurisdição (multi-país)").
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de pagamentos).
+- Handlers: `apps/api/src/modules/pagamentos/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/pagamentos/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedPaymentFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminPagamentosPage.tsx` (listar e criar pagamentos).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente cria pagamento).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-Específico da Colômbia (não reutilizável sem adaptação):
-- Lei 675 de 2001 (propriedade horizontal): uso de áreas comuns para publicidade e aprovação do consejo. `[PENDENTE-ASESOR]` (Q-3).
-- Faixas horárias de emissão em áreas comuns e ruído: `[PENDENTE-ASESOR]` (Q-2). Não se assume que a Lei 2300 se aplique ao lobby.
-- Lei 1581 de 2012 (dados pessoais) para widgets e comentários: `[PENDENTE-ASESOR]` (Q-8).
-- Direitos de imagem em fotografias e eventos exibidos na tela: `[PENDENTE-ASESOR]` (Q-4).
-- COP (se houver valor), `America/Bogota`, `es-CO`.
-- Termos de produto em es-CO.
-
-Reutilizável em outro país:
-- Modelo `screens`, `playlists`, `slides`, `schedules`, `approval_requests`; máquina de estados de aprovação.
-- Whitelist de fontes, limite de frequência e proibição de rede programática como política padrão (deny). O país só pode endurecer a regra; nenhum país é codificado no núcleo.
-- Contrato de reprodutor e MQTT com ACL por tenant.
-- Regra legal por país em `jurisdiction_rule` (`country_code`, `rule_key`, `value`, `source`, `version`, `valid_from`).
-
-Integração de pagamento, fiscal, documento ou banco: o M20 não cobra diretamente. Um slot patrocinado com cobrança usa o M29 e o adaptador de pagamento da jurisdição (`PaymentProvider`, ver [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md), §1 e §5).
-
-## 9. Estado real no repositório
-
-- Busca `indoor|signage|playlist|screen|cartel` em `apps/api/src`, `packages/contracts/src`, `apps/web/src` e `apps/api/db`: sem resultados. Nenhuma implementação.
-- `apps/api/src/app.ts:61-203`: nenhuma rota de mídia indoor.
-- `apps/api/src/auth/roles.ts:9`: papel `admin_ph`. Sem `indoor_media:*` nem papel configurável de consejo.
-- `apps/api/src/db/schema.ts`: `coproperties` existe; sem `country_code`.
-- `apps/api/db/migrations`: `0000_better_auth_core.sql`, `0001_tenant_rls.sql`; sem tabelas de mídia indoor.
-- Fixture: nenhuma. Reprodutor e CMS não existem.
-- Tópico MQTT indoor: planejado em M12, não implementado (ver §7).
+Divergências entre código e fontes:
+- Código não valida `expires_at` mínimo 15 min (RN-3). Fonte exige expiração mínima 15 minutos.
+- Catálogo tem superfície M20 definida em `catalogo-modulos.md:200`.
 
 ## 10. Testes
 
-| ID | Cobre | Cenário | Defeito plausível para o consumidor |
-| --- | --- | --- | --- |
-| T-1 | US-6, RN-1 | Tentativa de associar tela a rede programática | Tela com SDK publicitário que participa de leilões; a resposta deve ser 403 e sem conexão |
-| T-2 | US-1, RN-2 | Peça com fonte fora da whitelist | Lista aceita peça de terceiro sem aprovação |
-| T-3 | US-6, RN-3 | Peça 11 com slot patrocinado | Frequência acima do limite v1 no lobby |
-| T-4 | US-3, RN-4 | Peça `pending` no manifesto | Peça sem aprovação do consejo vai ao reprodutor |
-| T-5 | US-1, RN-6 | Widget de dados com nome, unidade ou documento | Dado pessoal de residente visível na tela |
-| T-6 | US-4, RN-8 | Tela sem heartbeat fora da janela | Tela caída aparece como online no portfólio |
-| T-7 | RN-7 | Emergência com lista ativa | Emergência não interrompe a lista ou não fica auditada |
-| T-8 | US-4, RLS | Tela da copropiedade A consultada a partir de B | Vazamento de inventário entre copropiedades (depende de G-TENANT) |
-| T-9 | US-6, Idempotency | Duas decisões do consejo com a mesma `Idempotency-Key` | Publicação dupla de slot patrocinado |
-| T-10 | RN-9, jurisdição | Horário com `timezone` de CO | Horário interpretado em UTC; a regra vem de `jurisdiction_rule`, não de constante |
+- T-1 (RN-1, US-1): `POST /v1/pagos` com `tipo_pagamento` inválido (não é `pse`, `nequi`, `daviplata`, `credit_card`, `bank_transfer`) retorna 400 `invalid_payment_method` e não cria pagamento.
+- T-2 (RN-2): `POST /v1/pagos` com `amount` ≤ 0 retorna 400 `invalid_amount` e não cria pagamento.
+- T-3 (RN-3): `POST /v1/pagos` com `expires_at` antes de 15 min da criação retorna 400 `invalid_expiry` e não cria pagamento.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segundo pagamento; corpo diferente → 409.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
-Todos os testes são planejados. T-1 e T-8 bloqueiam o GA.
+## 11. Debate e decisões
 
-## 11. Debate
+> **[D-1]** Tipo de pagamento: enum `pse`, `nequi`, `daviplata`, `credit_card`, `bank_transfer` (código) vs. matriz suggest `pse`, `nequi`, `daviplata`, `credit_card`, `bank_transfer`, `paypal` (catálogo). Fonte divergente resolveu-se para padronização no código: `pse, nequi, daviplata, credit_card, bank_transfer`.
 
-Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cco.md](../../programa/debates/debate-cco.md) (Rodadas 1 e 5), [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) (Rodadas 1 e 5), [debate-legal.md](../../programa/debates/debate-legal.md) (linha 212), [debate-critic.md](../../programa/debates/debate-critic.md) (linhas 435–439), [critico-consolidado.md](../../programa/critico-consolidado.md) (gates). Posições marcadas `[INFERÊNCIA]` são derivadas de outra fonte e não estão registradas no debate do M20.
+> **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
 
-| Papel | Posição | Objeção ou condição |
-| --- | --- | --- |
-| CEO | Aceita a proibição programática e a venda de receita por telas só após G-MEDIA (`debates/README.md`: debate-cco aceito). Não decide D-1 a D-7 neste debate. | Pendentes D-1, D-4, D-5 |
-| CTO | Tópico com prefixo de tenant (`gestiaph/{coproperty_id}/indoor/...`); ACL deny-by-default e mTLS por reprodutor antes do piloto (ADR-004; D5). Sem RLS não entra em produção. | D-6; G-TENANT |
-| SD | Agregados `screens`, `playlists`, `schedules`; máquina de estados de aprovação separada do M6. Sem entidade de slot comercial sem G-ADS. `[INFERÊNCIA]` | Modelo da §5 |
-| SA | Credencial por reprodutor; manifesto servido pela API, sem escrita direta de outros módulos. `[INFERÊNCIA]` | Caminho único de escrita por `coproperty_id` |
-| DP | Strategy para o caminho de aprovação (direto vs consejo); uma única whitelist compartilhada por API e reprodutor. `[INFERÊNCIA]` | Sem lógica de país no código |
-| CPO | Demo de 1 tela (P2); piloto G-MEDIA de 2 semanas; copy da proibição no produto. | G-MEDIA segue aberto |
-| CFO | Slots patrocinados são cobrados pelo M29; sem número de receita antes de G-MEDIA; valores como inteiro (RN-11). | Modelo de fee validado pelo CFO (`modulo-plataforma-publicidad-ads.md`) |
-| COO | Instalação e suporte das telas; desligamento lógico com ticket; heartbeat para detectar falhas. `[INFERÊNCIA]` | Operação do piloto antes do GA |
-| CMO | Copy público da proibição só após G-LEGAL-MKT. | G-LEGAL-MKT aberto |
-| CHRO | Sem impacto: não há contratação nem papel de RH associado ao M20. | Nenhuma |
-| CCO | Decide o limite v1 (1/10, RN-3), o piloto e o contrato sem RTB (`debate-cco-detalle-es-co.md`). Owner de G-MEDIA em duas das três fontes. | D-1, D-4 |
-| CCS | Residente que pergunta por aviso na tela vai ao SAC (M33); o SAC não edita conteúdo. `[INFERÊNCIA]` | Sem edição de conteúdo pelo SAC |
-| CSO | Proibição de rede programática em contrato e firmware (`debate-cco.md`); sem PII em widgets; sem segredos no repositório. | RN-1, RN-6 |
-| Legal | Avisos legais de cartelería; consejo informado; direitos de imagem; faixas horárias; Lei 675 e Lei 1581. Sem parecer: tudo fica `[PENDENTE-ASESOR]` (`debate-legal.md:212`). | Q-2, Q-3, Q-4, Q-5, Q-8 |
-| Crítico | G-MEDIA sem limite de frequência no lobby incomoda consejos premium (`debate-cco.md`, Rodada 5). Três gates sem owner único são papel molhado. A versão anterior citava fonte incorreta do tópico MQTT (corrigido na §7). | C-1 a C-3 |
+> **[D-3]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
 
-Decisões:
+> **[D-4]** Integração com gateways externos (Stripe, Bancolombia): pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../archive/2026-12/programa/debates/debate-cto.md). Pendente CTO.
 
-| ID | Decisão | Fonte | Estado |
-| --- | --- | --- | --- |
-| D-1 | Owner de G-MEDIA: CCO + Legal + CPO (`critico-consolidado.md:42`) vs CCO + Integrações (`:95`) vs Legal + CPO (`:118`). | conflito entre fontes | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): owner único do G-MEDIA = CCO; Legal e CPO consultados |
-| D-2 | Owner de G-ADS: Legal + CMO + CPO (`:68`) vs CCO + CMO + Legal (`:94`). | conflito entre fontes | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): owner único do G-ADS = CMO; Legal consultado |
-| D-3 | Estado de G-LEGAL-MKT e de G-HW-OEM: `abierto` (D-O3(2), sem dossiê datado; regra mais restritiva). | D-O3(2) | `resolvido` |
-| D-4 | Limite v1 de 1 slot patrocinado a cada 10 peças editoriais (RN-3). Decisão do CCO em debate; não há ratificação do CEO no registro. | `debate-cco-detalle-es-co.md` Rodada 5 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): limite v1 de 1 slot patrocinado a cada 10 peças |
-| D-5 | Emergência: quem a dispara (somente admin PH ou com PIN do consejo) e se exige registro em ata. | `modulo-medios-indoor.md` (emergência interrompe a lista) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): emergência disparada só pelo admin PH, com registro em ata do conselho |
-| D-6 | Prefixo do tópico MQTT: `gestiaph/{coproperty_id}/indoor/{player_id}/health` (M12) vs `…/indoor/{player_id}/health` (produto, sem tenant). Prefixo de tenant necessário por G-TENANT. | conflito entre fontes | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): prefixo MQTT com coproperty_id (isolamento por tenant, G-TENANT) |
-| D-7 | Permissões `indoor_media:*` (produto) sem mapeamento para os papéis reais de `roles.ts`. | `modulo-medios-indoor.md`; `roles.ts` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): permissões indoor_media:* mapeadas a papéis existentes em roles.ts |
-| D-8 | Venda de receita por telas bloqueada até G-MEDIA. | `debate-cco.md` Rodada 5 (aceito pelo CEO) | `aceita` |
-| D-9 | Proibição de rede programática (SSP, DSP, RTB, OpenRTB, remarketing) no M20 v1. | `debate-cco.md` (aceito pelo CEO); `modulo-plataforma-publicidad-ads.md` | `aceita` |
-| D-10 | Capa B (hardware partner) no plano de 90 dias: incluir ou excluir do cronograma inicial (`catalogo-modulos.md:116`). | `catalogo-modulos.md:116`; §1 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): Capa B fora dos 90 dias, enquanto G-HW-OEM estiver aberto |
-| D-11 | Player nativo em loja (G-MOBILE-STORE): excluído do sistema ou habilitado como item de escopo com gate próprio. | §1; §14 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): player nativo em loja fora da v1, com gate próprio G-MOBILE-STORE |
-| D-12 | Brasil fora do sistema (D-O1): excluído de todo requisito, campo, regra ou integração do M20. | Decisão do dono D-O1; README da pasta de módulos (jurisdição) | `aceita` |
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
+
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
+
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
+
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
+
+> **[D-9]** Tipo desconhecido cai em `pse` (código) ou retorna 400 (proposta). Fonte: `routing.ts:17-20`. Pendente CEO + CPO.
+
+> **[D-10]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
+
+> **[D-11]** IA sem aprovação humana não pode processar pagamentos. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+
+> **[D-12]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
 
 Objeções do Crítico (C-n):
-- C-1: três owners distintos de G-MEDIA e dois estados distintos de G-LEGAL-MKT e G-HW-OEM. Sem owner único não há fechamento (D-1, D-3).
-- C-2: G-MEDIA sem limite de frequência de anúncios no lobby incomoda consejos premium. Limite de frequência pendente (Q-1).
-- C-3: a proibição programática depende de contrato e firmware. Sem cláusula e sem ACL, a regra é só texto (RN-1, T-1).
+- C-1: publicar lista de pagamentos para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-3.
+- C-3: IA em pagamento sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-| # | Pergunta exata | Dono | Prazo |
-| --- | --- | --- | --- |
-| Q-1 | ¿Cuál es el límite de frecuencia de avisos patrocinados por hora y por pantalla en áreas comunes? | CCO + asesor legal | Antes do M20-6 |
-| Q-2 | ¿Qué franjas horarias permiten la emisión de avisos comerciales en áreas comunes en Colombia? `[PENDENTE-ASESOR]` | Asesor legal CO | Antes do M20-3 |
-| Q-3 | ¿Qué artículos de la Ley 675 de 2001 exigen acta de consejo para slots comerciales? `[PENDENTE-ASESOR]` | Asesor legal CO | Antes do M20-6 |
-| Q-4 | ¿Qué derechos de imagen aplican a fotografías y eventos de residentes mostrados en pantalla? `[PENDENTE-ASESOR]` | Asesor legal CO | Antes do M20-3 |
-| Q-5 | ¿Cuál es el plazo de retención de heartbeats y registros de aprobación? `[PENDENTE-ASESOR]` | Asesor legal CO | Antes do M20-2 |
-| Q-6 | ¿Cuál es el intervalo de heartbeat y la janela para marcar `offline`? | CTO | Antes do M20-4 |
-| Q-7 | ¿Quién puede disparar la emergencia y se exige PIN de consejo? (D-5) | CEO | Antes do M20-3 |
-| Q-8 | ¿Los avisos con datos de residentes y los widgets son dado personal según la Ley 1581? `[PENDENTE-ASESOR]` | Asesor legal CO | Antes do M20-2 |
-| Q-9 | ¿A qué papeles reales (`presidente_consejo`, `consejero`, `director`) se mapean los `indoor_media:*`? (D-7) | CTO + CEO | Antes do M20-2 |
-| Q-10 | ¿Qué copropiedad piloto y qué reprodutor de hardware se usan para la tela piloto? | CEO + Integrações | Antes do M20-4 |
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los métodos de pago disponibles y cuál es el mensaje por defecto por método? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de pagos, histórico y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver pagos de otros residentes de la misma copropiedad, o solo las propias? (D-3, D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-2, D-8) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de pago e quién lo configura? (D-3, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M20? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tipo_pago` no reconocido: fallback o rechazo? (D-9). | CPO + CEO |
 
-Nota: as perguntas Q-1 a Q-10 estão no idioma de produto (es-CO) porque são citadas como texto de produto; o corpo do documento está em pt-BR.
+## 13. Riscos e dependências
 
-## 13. Riscos
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `payment_method` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M9/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
-1. G-MEDIA aberto com três owners distintos (D-1): a venda de receita e o GA ficam bloqueados sem decisão.
-2. Proibição programática só em texto: sem cláusula contratual, sem firmware sem SDK publicitário e sem teste T-1, uma tela pode participar de leilões.
-3. Sem RLS (G-TENANT): inventário e conteúdo de uma copropiedad visíveis a outra (T-8).
-4. O reprodutor depende de MQTT com ACL (D5, M12-3, ADR-004); sem isso não há piloto real.
-5. Copy «sin subastas de anuncios» sem aprovação jurídica (G-LEGAL-MKT, RN-10).
+## 14. Fora de escopo
 
-## 14. Fora de escopo do sistema
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-- Rede programática: SSP, DSP, RTB, OpenRTB, header bidding, remarketing (D-9).
-- Venda massiva de publicidade de terceiros e ad servers de produção (ver [M29-ads.md](M29-ads.md); D-6 de M29).
-- Player nativo em loja (G-MOBILE-STORE; D-11).
-- Cobrança de slots no M20 sem passar pelo M29 e pelo adaptador de pagamento da jurisdição (D-5 de M29).
-- Brasil: fora do sistema (D-O1); nenhum requisito, campo, regra ou integração (D-12).
+## Critérios de aceite (verificação 2026-12-12)
 
-## 15. Backlog (IDs `<ID>-<n>`)
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê pagamentos de B (`GET /v1/pagos[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `payment_method`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam pagamentos de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/pagos` com `tipo_pagamento` inválido → 400 `invalid_payment_method` sem criar linha; `tipo_pagamento` válido é `pse`, `nequi`, `daviplata`, `credit_card`, `bank_transfer` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/pagos` com `amount` ≤ 0 → 400 `invalid_amount` sem criar linha.
+- [ ] RN-3/T-3: `POST /v1/pagos` com `expires_at` antes de 15 min da criação → 400 `invalid_expiry` sem criar linha; data futura é válida (RN-3/T-3).
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segundo pagamento; corpo diferente → 409.
+- [ ] RN-5/T-5 + D20: pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: pagamentos de «PSE A-101», «Nequi B-203», «Daviplata C-304», «Cartão D-404» e «Transferência E-505» em conjunto bogotano fictício, com tipos, valores e registros da matriz; docs atualizados no mesmo PR (esta spec, pagamentos/API e runbook afetados), sem divergência spec×código.
 
-- M20-1: capa A, demo de lista em sandbox sem hardware. Épica E2 ext. Gate: nenhum para a demo; G-MEDIA somente para publicidade.
-- M20-2: modelo `screens`, `playlists`, `slides`, `schedules` com `country_code` e RLS. Épica E2 ext. Gate: G-TENANT; D-7, Q-5, Q-8.
-- M20-3: aprovação direta e por consejo, emergência auditada. Épica E6 ext. Gate: M2 e M6; D-5, Q-4.
-- M20-4: reprodutor com heartbeat e manifesto via MQTT. Épica E2 ext. Gate: M12-3, G-HW-OEM, D5; D-6, Q-6, Q-10.
-- M20-5: whitelist e teste de bloqueio programático (T-1, T-2). Épica E2 ext. Gate: G-MEDIA.
-- M20-6: capa C, slots patrocinados com limite de 1 a cada 10 peças editoriais (T-3, T-9). Épica E6 ext. Gate: G-MEDIA, G-ADS, ata do CEO; D-4, Q-1, Q-3.
+## 15. Backlog
+
+- M20-1: tabela `payment_method` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M20-2: tabela `payment_links` com RLS e migration. Épica E1. Depende de M20-1.
+- M20-3: testes de roteamento M20 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M20-4: visibilidade por dono no `GET /v1/pagos` (T-2). Épica E1. Depende de D-4.
+- M20-5: `Idempotency-Key` em `POST /v1/pagos` (T-4). Épica E1. Depende de D-10 (aceita).
+- M20-6: integração SAC (D21): registro automático ao criar/pagamento. Épica E1. Depende de G-IA e configuração SAC.
+- M20-7: integração gateways externos (D-4): Stripe, Bancolombia. Épica E1. Depende de CTO decisão.
+

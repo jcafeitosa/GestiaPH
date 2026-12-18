@@ -1,12 +1,12 @@
 // Event store against a real Postgres (ADR-024). Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (0004_event_store.sql). Rows are immutable, so the test coproperties are
 // not deleted afterwards; every run uses fresh UUIDs.
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll } from "bun:test";
 import { sql } from "drizzle-orm";
-import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
+import { eventStore } from "../db/schema.ts";
 import { withTenantContext } from "../tenant/rls.ts";
-import { appendEvents, readStream, StreamVersionConflictError } from "./event-store.ts";
+import { appendEvents, appendEventsAtCurrentVersion, readStream, StreamVersionConflictError } from "./event-store.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -31,11 +31,11 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
   const stream = `coefficient:${crypto.randomUUID()}`;
 
   beforeAll(async () => {
-    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "event store test" }));
-    await ownerTx(coA, (tx) => tx.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "event store test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
-    ]));
+    ]);
   });
 
   test("two writers with the same expectedVersion: one commits, the other gets StreamVersionConflictError", async () => {
@@ -60,6 +60,48 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
     expect(lost[0]?.reason).toBeInstanceOf(StreamVersionConflictError);
     const events = await withTenantContext(ctxA, (tx) => readStream(tx, coA, racing));
     expect(events).toHaveLength(1);
+  });
+
+  test("appendEventsAtCurrentVersion appends sequentially without the caller tracking the version (RF-173 P2-4)", async () => {
+    const bucket = `call_token:${crypto.randomUUID().slice(0, 8)}`;
+    const v1 = await withTenantContext(ctxA, (tx) =>
+      appendEventsAtCurrentVersion(tx, {
+        copropertyId: coA,
+        countryCode: "CO",
+        streamId: bucket,
+        events: [{ type: "coefficient.version.drafted.v1", payload: { n: 1 }, actorUserId: userA }],
+      }),
+    );
+    const v2 = await withTenantContext(ctxA, (tx) =>
+      appendEventsAtCurrentVersion(tx, {
+        copropertyId: coA,
+        countryCode: "CO",
+        streamId: bucket,
+        events: [{ type: "coefficient.version.published.v1", payload: { n: 2 }, actorUserId: userA }],
+      }),
+    );
+    expect([v1, v2]).toEqual([1, 2]);
+    const events = await withTenantContext(ctxA, (tx) => readStream(tx, coA, bucket));
+    expect(events.map((e) => e.streamVersion)).toEqual([1, 2]);
+  });
+
+  test("appendEventsAtCurrentVersion survives two concurrent writers to the same stream (RF-173 P2-4)", async () => {
+    const bucket = `call_token:${crypto.randomUUID().slice(0, 8)}`;
+    const append = (n: number) =>
+      withTenantContext(ctxA, (tx) =>
+        appendEventsAtCurrentVersion(tx, {
+          copropertyId: coA,
+          countryCode: "CO",
+          streamId: bucket,
+          events: [{ type: "coefficient.version.drafted.v1", payload: { n }, actorUserId: userA }],
+        }),
+      );
+    // The loser must retry in place (savepoint rollback on a unique violation, version re-read on a
+    // zero-row check): both appends commit, with distinct consecutive versions and no aborted-tx error.
+    const versions = await Promise.all([append(1), append(2)]);
+    expect([...versions].sort((a, b) => a - b)).toEqual([1, 2]);
+    const events = await withTenantContext(ctxA, (tx) => readStream(tx, coA, bucket));
+    expect(events.map((e) => e.streamVersion)).toEqual([1, 2]);
   });
 
   test("appends in order and reads the stream back", async () => {

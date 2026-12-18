@@ -16,6 +16,7 @@ import {
   validateMcpOrigin,
 } from "./mcp-transport.ts";
 import { invokeOpenBotTool, OPENBOT_TOOL_IDS } from "../openbot/tools.ts";
+import { MCP_PROTOCOL_VERSION } from "./constants.ts";
 
 export function handleProtectedResourceMetadata(request: Request): Response {
   const origin = resolveApiOrigin(request);
@@ -50,7 +51,7 @@ export async function handleMcpPost(request: Request): Promise<Response> {
   try {
     body = await request.json();
   } catch {
-    return new Response(JSON.stringify({ error: "invalid_json" }), {
+    return new Response(JSON.stringify({ error: "invalid_json", message: "El cuerpo de la solicitud no es JSON válido." }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
@@ -58,7 +59,7 @@ export async function handleMcpPost(request: Request): Promise<Response> {
 
   const rpc = parseMcpPostBody(body);
   if (!rpc) {
-    return new Response(JSON.stringify({ error: "invalid_jsonrpc" }), {
+    return new Response(JSON.stringify({ error: "invalid_jsonrpc", message: "La solicitud no es un mensaje JSON-RPC válido." }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
@@ -80,7 +81,26 @@ export async function handleMcpGet(request: Request): Promise<Response> {
   }
 
   if (prefersEventStream(request)) {
-    return mcpGetEventStreamResponse(request.signal);
+    // RF-177: per-user SSE ceiling. Overflow answers 429 in the JSON-RPC error shape.
+    const sse = mcpGetEventStreamResponse(request.signal, { userId: ctxOrErr.userId });
+    if (sse === null) {
+      return new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          error: { code: -32003, message: "Too many MCP streams for this user" },
+          id: null,
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+            "Retry-After": "30",
+          },
+        },
+      );
+    }
+    return sse;
   }
 
   return new Response(
@@ -95,11 +115,32 @@ export async function handleMcpGet(request: Request): Promise<Response> {
   );
 }
 
-function toolError(code: string, message: string, status: number): Response {
-  return Response.json(
-    { code, message_es_co: message, request_id: crypto.randomUUID() },
-    { status },
-  );
+/** Tool-route error body: the common `{ error, message }` format plus a request id for support. */
+function toolError(error: string, message: string, status: number): Response {
+  return Response.json({ error, message, request_id: crypto.randomUUID() }, { status });
+}
+/** Map an error name to the appropriate HTTP status code.
+ *  not_implemented → 501
+ *  forbidden_role → 403
+ *  not_found → 404
+ *  everything else → 422
+ */
+export function toolErrorStatus(error: string, message: string): Response {
+  let status: number;
+  switch (error) {
+    case "not_implemented":
+      status = 501;
+      break;
+    case "forbidden_role":
+      status = 403;
+      break;
+    case "not_found":
+      status = 404;
+      break;
+    default:
+      status = 422;
+  }
+  return Response.json({ error, message, request_id: crypto.randomUUID() }, { status });
 }
 
 export async function handleToolInvoke(
@@ -125,11 +166,7 @@ export async function handleToolInvoke(
 
   const result = await invokeOpenBotTool(toolId, body, ctxOrErr);
   if (!result.ok) {
-    return toolError(
-      result.code,
-      result.message_es_co,
-      result.code === "not_implemented" ? 501 : 422,
-    );
+    return toolErrorStatus(result.error, result.message);
   }
   return Response.json(result.data);
 }

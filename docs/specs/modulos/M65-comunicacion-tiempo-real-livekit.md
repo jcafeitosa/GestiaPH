@@ -1,4 +1,15 @@
+---
+modulo: M65
+estado: parcial
+completude: 60
+dono: ARQ
+prioridade: P1
+---
+
 # M65 Comunicación en tiempo real (LiveKit): especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 60% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Tokens/salas/walkie/gravação/webhooks reais; spec diz webhooks/gravação pendentes (já existem); sem push de chamada (M74). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> Push de chamada recebida depende do M74 (FCM/APNs zerados na auditoria).
 
 Status de evidência: `parcial`. Slices 1 y 1b (PRs #128, #130 y el PR de intercom residente): `POST /v1/calls/token` con validación de `kind` y `resource_id`, unidad resuelta bajo RLS, membresía activa de unidad para el lado residente, evento `call.token.issued.v1` en event_store, vínculo `person.user_id` (migración 0033) al aceptar invitación, y página `/intercomunicador/:unitId` con componentes React de LiveKit y shadcn. Webhooks y grabación siguen pendientes.
 Status de preparación: `parcial`. Plataforma decidida en [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md) (`proposed`). Gates de seguridad abajo son obligatorios antes de cualquier merge a producción.
@@ -49,7 +60,7 @@ No entra (en este módulo):
 - Token: `identity` = `user_id` de Better Auth; `ttl` ≤ 10 min; `metadata` sin datos personales; grant `room` = nombre exacto de la sala.
 - Cada emisión escribe fila en `event_store` (`call.token.issued.v1`) con `coproperty_id`, `actor_user_id`, `room`, `role`.
 
-## 3. Gates de seguridad (obligatorios)
+## 3. Gates de seguridad (obligatorios) e matriz de partes
 
 | Gate | Criterio | Evidencia requerida |
 | --- | --- | --- |
@@ -62,6 +73,18 @@ No entra (en este módulo):
 | G-LK-PII | Sin audio, video ni datos personales en logs ni en `metadata` del token | Test de logs y revisión en PR |
 
 Gates de producto ya abiertos que siguen bloqueando despliegue productivo de cada módulo: G-TENANT (FORCE RLS), G-MOBILE-STORE (M15), G-HW-OEM (M15/M12), G-DPA-REC (grabaciones, sin registro en la tabla de gates; a crear).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | citofonia/chamada que funciona | aceitar chamada, sala da própria unidade | — | própria chamada | aceitar/recusar | cota (D20) | SAC/PQRS |
+| Portería/staff | chamar unidade com prova | token de sala exata, walkie do turno | token só via API com membresía RLS, TTL ≤10 min | salas do turno | iniciar chamada | — | via supervisor |
+| Admin_ph/consejo | assembleia virtual e gravação lícita | sala de assembleia, gravação conforme regra M10 | retenção/validade probatória com revisão jurídica | salas do conjunto | abrir assembleia | — | impugnar gravação |
+| Administradora | padrão de comunicação da carteira | agregado de uso | namespace de sala por copropiedad, sem cruzar tenant | agregado | política com consejo | assinatura (M60) | via SAC/contrato |
+| Visitante/trabalhador chamado | ser atendido sem conta | link/token de convidado limitado | — | sala do convite | entrar | — | via portería |
+| LiveKit/SFU terceiro | operar mídia | termos próprios (Apache-2.0 verificado) | DPA; região de produção por ADR de infra | mídia da sala | — | recebe da plataforma fora da cota (D20) | via contrato |
+| Plataforma (GestiaPH) | tempo real sem push ainda (M74) | — | push de chamada depende M74; evento call.token.issued.v1 no M73 | métricas de sala | — | custo da operação | — |
 
 ## 4. Datos (propuesta, sin migración en este documento)
 
@@ -87,10 +110,14 @@ Migración: se toma el próximo número libre al abrir el PR, después de verifi
 
 ## 7. Pruebas
 
-- Unitarias: construcción de nombre de sala, validación de `kind`, cálculo de TTL, permisos por rol.
-- Integración: emisión de token con Postgres real y RLS (`TEST_DATABASE_URL`).
-- Cross-tenant: suite G-TENANT extendida con salas.
-- E2E (apps/web): dos navegadores, porteria llama, residente acepta (Playwright, `--trace off` salvo debug).
+Aceite (temático 11): token só emitido pela API após membresía RLS, sala `gp:<coproperty_id>:<kind>:<resource_id>`, TTL ≤ 10 min; push de chamada só com M74. Testes numerados:
+
+- T-M65-1 Unitarias: construcción de nombre de sala, validación de `kind`, cálculo de TTL, permisos por rol.
+- T-M65-2 Integración: emisión de token con Postgres real y RLS (`TEST_DATABASE_URL`).
+- T-M65-3 Cross-tenant: suite G-TENANT extendida con salas (token de um conjunto não entra em sala de outro).
+- T-M65-4 E2E (apps/web): dos navegadores, porteria llama, residente acepta (Playwright, `--trace off` salvo debug).
+- T-M65-5 Matriz de partes: convidado sem conta só entra na sala do convite; gravação de assembleia só com regra M10 e retenção definida.
+- T-M65-6 Seed es-CO: sala demo de portería e assembleia sem mídia real.
 
 ## 8. Decisiones abiertas
 
@@ -104,8 +131,50 @@ Migración: se toma el próximo número libre al abrir el PR, después de verifi
 | D-LK-6 | Lado receptor (residente) del intercom: checagem de membresía de unidad bajo RLS | Coordinador | hecho en el PR de intercom residente |
 | D-LK-7 | Registro de `call.token.issued.v1` en event_store | Coordinador | hecho en slice 1b |
 
+## 8b. Matriz de funcionalidades (escopo completo pedido por Julio, 2026-12-10)
+
+Cada capacidade de LiveKit mapeada a un actor. Estado: `hecho` (en repo), `slice N` (planeado), `[NÃO VERIFICADO]` (dato de imagen o config no confirmado en docs oficiales).
+
+| Capacidad LiveKit | Componente | Actor de GestiaPH | Uso en el conjunto | Estado |
+| --- | --- | --- | --- | --- |
+| Sala 1:1 con audio | livekit-server + SDK React | portería ↔ residente | intercom | hecho (slice 1b–1c) |
+| Video en intercom | livekit-server | portería ↔ residente | videoportero | slice 3 |
+| Token con permisos por rol | server SDK | API | todos | hecho |
+| Webhooks firmados | livekit-server | API → event_store | auditoría de llamadas | verificación hecha (2a); persistencia pendiente D-LK-8 |
+| Egress (grabación de sala a S3) | livekit/egress | secretario de consejo | asambleas, incidentes CCTV | slice 4 (rol + consentimiento primero, MinIO en compose) |
+| Ingress RTMP / WHIP | livekit/ingress | seguridad | cámaras IP que publican a sala | slice 5 |
+| Ingress RTSP (URL) | livekit/ingress | seguridad | CCTV por RTSP | slice 5, verificar en docs de ingress [NÃO VERIFICADO] |
+| SIP inbound/outbound | livekit/sip | portería, residente | visitante llama desde portería física; residente con teléfono | slice 6 (proveedor SIP enchufable; imagen [NÃO VERIFICADO]) |
+| Data channel | SDK | seguridad | estado de pánico, ubicación | slice 5 |
+| Radio de guardias (sala PTT) | SDK | seguridad | push-to-talk | slice 5 |
+| Moderación en salas grandes | SDK server (RoomService) | secretario / presidente | asamblea: silenciar, levantar la mano | slice 7 |
+| Levantar la mano | data channel | asistente | asamblea | slice 7 |
+| Transcripción | LiveKit Agents | secretario | acta (M57) | slice 7 |
+| Agente de voz | LiveKit Agents worker | residente, portería | concierge IA con M64 | slice 8 |
+| Push de llamada entrante | app móvil/desktop + SDK | residente | llamada con app cerrada | slice 9 (G-MOBILE-STORE) |
+| Walkie-talkie: canales PTT por copropiedad | livekit-server + SDK | staff, mantenimiento, aseo, seguridad, portería | radio interna con canales configurables por admin | slice 10 |
+| Presencia y quién habla | data channel + participant events | staff | ver quién está en cada canal y quién transmite | slice 10 |
+| Llamada 1:1 privada | sala `walkie` de dos participantes | staff | comunicación directa entre dos personas | slice 10 |
+| Segundo plano y pantalla bloqueada (móvil) | app nativa + push/CallKit/ConnectionService | staff | recibir y hablar con la app cerrada | slice 10 (G-MOBILE-STORE, `[NÃO VERIFICADO]` en plataforma) |
+| Botón PTT Bluetooth | app nativa | staff | botón físico de radio | slice 10, sujeto a hardware `[NÃO VERIFICADO]` |
+| Grabación opcional por canal con auditoría | egress | secretario o admin | política por canal, activada por admin | slice 10 (depende de slice 4) |
+| Difusión de emergencia a todos los canales | sala de difusión con prioridad | portería, seguridad | anular canales y avisar a todo el personal | slice 10 |
+
+Dependencias de infraestructura (compose local):
+- `redis` (imagen oficial de Redis): obligatorio para egress, ingress y SIP, y recomendado para livekit-server (`redis.address`, con la misma dirección en todos).
+- `minio` (S3 compatible, cifrado en reposo): destino de egress.
+- Egress requiere al menos 4 CPU y 4 GB de memoria por instancia (docs oficiales).
+- Ingress: puertos RTMP 1935, WHIP 8080 y UDP 7885 para sesiones WHIP; `ingress.rtmp_base_url` y `ingress.whip_base_url` en la config del server.
+
+Orden de implementación: 3 (video intercom) → 4 (egress + consentimiento) → 5 (seguridad) → 6 (SIP) → 7 (asamblea) → 8 (agentes) → 9 (push) → 10 (walkie-talkie del staff).
+
+Walkie-talkie (slice 10): cada canal es una sala `walkie:<channel_id>` dentro del namespace de la copropiedad, con `kind` nuevo en `ROOM_KINDS`. Los canales base son general, mantenimiento, aseo, seguridad y portería, y el admin puede crear más. La difusión de emergencia usa una sala aparte que solo portería y seguridad pueden publicar. Cada token de canal se emite solo si el usuario es miembro del canal. Cambiar de canal o grabar queda en auditoría. Cada slice trae sus tests G-LK de aislamiento entre tenants antes de ser activado.
+
 ## 9. Referencias
 
 - [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md)
 - [M3 Portería](M3-porteria.md), [M15 Citofonía](M15-citofonia-voip.md), [M10 Asambleas](M10-asambleas.md), [M46 Secretaría](M46-secretaria-asamblea.md), [M6 Comunicaciones](M6-comunicaciones.md), [M5 PQRS](M5-pqrs.md)
 - [docs.livekit.io](https://docs.livekit.io/)
+- Versão substituída em 2026-12-17 (270 linhas, template parcial, antes da reversão ao HEAD): [anexo M65 substituído](../../desenhos/2026-12/blueprint/anexos/M65-versao-substituida-2026-12-17.md). Decisão D-M65-1 em [07-decisoes](../../desenhos/2026-12/blueprint/07-decisoes.md).
+
+**Pendência de produto:** esta spec não define RN nem tem §10–§15. Dono do índice: ARQ. Sem fonte de regra no repo para redigir RN (D-RN-1).

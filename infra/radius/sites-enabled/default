@@ -1,0 +1,32 @@
+# GestiaPH FreeRADIUS default virtual server (RF-180, #452) — own raddb.
+#
+# Default-deny profile: authorization is delegated to the platform REST endpoint
+# (per-NAS API key + coproperty-scoped URL). This shipped site carries NO
+# Authorization header, so the platform refuses every call and the NAS gets
+# Access-Reject until provisioning installs a per-NAS virtual server (see
+# sites-available/per-nas.example) with that NAS's API key. That provisioning
+# is the pending M70-RADIUS-E2E task (spec M70 §17); nothing authenticates
+# against image defaults in the meantime. No EAP, no PAP files, no local users.
+server default {
+	listen {
+		ipaddr = *
+		type = auth
+		port = 1812
+	}
+
+	authorize {
+		update control {
+			# `+=` appends: `:=` would replace the header list and drop
+			# whichever header was set first (proven in the lab).
+			&REST-HTTP-Header += "x-radius-nas: %{NAS-Identifier}"
+		}
+		rest
+	}
+
+	authenticate {
+		# The REST decision arrives as control:Auth-Type from the platform
+		# response; an Accept needs no local module.
+		Auth-Type Accept {
+		}
+	}
+}

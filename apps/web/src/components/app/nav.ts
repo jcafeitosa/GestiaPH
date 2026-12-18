@@ -1,4 +1,4 @@
-import { Briefcase, Building2, DoorOpen, Home, Landmark, LayoutGrid, Server, Wallet, type LucideIcon } from "lucide-react";
+import { Briefcase, Building2, DoorOpen, Home, Landmark, LayoutGrid, Server, Settings2, Wallet, type LucideIcon } from "lucide-react";
 import { matchPath } from "react-router-dom";
 import { featureRoutes } from "@/features/registry.ts";
 import type { FeatureNav, FeatureRoute, NavGroupId, Role } from "@/features/types.ts";
@@ -9,6 +9,7 @@ export type NavGroup = { id: NavGroupId; label: string; icon: LucideIcon; items:
 export type Crumb = { label: string; to?: string };
 
 // Fixed sidebar order. A group is shown only when at least one route declares nav in it.
+// "ajustes" is the secondary group (dashboard-01 pattern): rendered in the sidebar footer, never a landing page.
 const GROUP_ORDER: readonly NavGroupId[] = [
   "general",
   "administracion",
@@ -18,6 +19,7 @@ const GROUP_ORDER: readonly NavGroupId[] = [
   "directorio",
   "residente",
   "plataforma",
+  "ajustes",
 ];
 
 // Each department has its own title and icon in the sidebar.
@@ -30,7 +32,11 @@ const GROUP_META: Record<NavGroupId, { label: string; icon: LucideIcon }> = {
   directorio: { label: esCO.nav.groups.directorio, icon: Building2 },
   residente: { label: esCO.nav.groups.residente, icon: Home },
   plataforma: { label: esCO.nav.groups.plataforma, icon: Server },
+  ajustes: { label: esCO.nav.groups.ajustes, icon: Settings2 },
 };
+
+/** Groups that never serve as a landing page: general (home) and ajustes (secondary, footer). */
+export const NON_LANDING_GROUPS: readonly NavGroupId[] = ["general", "ajustes"];
 
 type NavRoute = FeatureRoute & { nav: FeatureNav };
 
@@ -73,9 +79,28 @@ export function visibleGroups(roles: readonly Role[], operator: boolean): NavGro
 export function dashboardFor(roles: readonly Role[], operator: boolean): string {
   // CEO decision 2026-12-10: a platform operator lands on plataforma, whatever copropiedad roles it holds.
   if (operator) return "/plataforma";
-  const first = visibleGroups(roles, operator).find((group) => group.id !== "general");
+  const groups = visibleGroups(roles, operator).filter((group) => !NON_LANDING_GROUPS.includes(group.id));
+  // A user whose every role has its own dashboard lands there, even when a shared page (e.g. plantón)
+  // makes an earlier group visible. Anyone else lands on the first visible group in sidebar order.
+  const homes = roles.map((role) => HOME_GROUP[role]);
+  const homeGroups = homes.every((home) => home !== undefined)
+    ? groups.filter((group) => homes.includes(group.id))
+    : [];
+  const first = homeGroups[0] ?? groups[0];
   return first?.items[0]?.to ?? "/";
 }
+
+/** Roles whose dashboard is a dedicated group of their own. */
+const HOME_GROUP: Partial<Record<Role, NavGroupId>> = {
+  porteria: "porteria",
+  residente: "residente",
+  copropietario: "residente",
+  // CEO decision 2026-12-11 (#612): the accountant enters the consejo area until the finance panel exists; then it
+  // moves to its own panel. Without this entry, the administracion group (which now holds /documentos) won the landing.
+  // #385 adds the accountant's own /contador nav entry in the consejo group; its landing stays /consejo until the
+  // home decision (#378) moves it — dashboardFor is intentionally unchanged here.
+  accountant: "consejo",
+};
 
 /**
  * Breadcrumb for the current path. A page with its own nav entry (e.g. `/admin/pqrs/:id`) uses
@@ -89,16 +114,17 @@ export function breadcrumbFor(pathname: string): Crumb[] {
   if (!route) return [];
   const group = navGroups.find((candidate) => candidate.id === route.nav.group);
   const crumbs: Crumb[] = [];
-  // A single-item group would read "X › X", so its title is left out of the breadcrumb.
-  if (group && group.items.length >= 2) crumbs.push({ label: group.label });
+  // A single-item group, or one whose title repeats the page label, would read "X › X", so its title is left out.
+  if (group && group.items.length >= 2 && group.label !== route.nav.label) crumbs.push({ label: group.label });
   crumbs.push({ label: route.nav.label, to: route.path });
   return crumbs;
 }
 
 /**
- * Whether the signed-in user may open `pathname`. The governing route is the page's own nav entry,
- * or else its nearest nav parent (the same rule as breadcrumbs). A path with no registered route,
- * or whose governing route declares no roles, stays open. `group` lets the shell pick its denial copy.
+ * Whether the signed-in user may open `pathname`. The governing roles come from the page's own nav
+ * entry, else its route-level `roles` (deep-link pages with no nav entry), else its nearest nav
+ * parent (the same rule as breadcrumbs). A path with no registered route, or whose governing route
+ * declares no roles, stays open. `group` lets the shell pick its denial copy.
  */
 export function routeAccess(
   pathname: string,
@@ -107,13 +133,19 @@ export function routeAccess(
 ): { allowed: true } | { allowed: false; group: NavGroupId } {
   const current = featureRoutes.find((candidate) => matchPath(candidate.path, pathname) !== null);
   if (!current) return { allowed: true };
-  const route = isNavRoute(current) ? current : nestingParent(current.path);
-  if (!route?.nav.roles) return { allowed: true };
+  const parent = isNavRoute(current) ? current : nestingParent(current.path);
+  const governing = isNavRoute(current) ? current.nav.roles : (current.roles ?? parent?.nav.roles);
+  if (!governing) return { allowed: true };
   const granted = new Set<Role>(roles);
   if (operator) granted.add("platform_operator");
-  return route.nav.roles.some((role) => granted.has(role))
-    ? { allowed: true }
-    : { allowed: false, group: route.nav.group };
+  if (governing.some((role) => granted.has(role))) return { allowed: true };
+  return { allowed: false, group: parent?.nav.group ?? "general" };
+}
+
+/** Page label for `pathname` (last breadcrumb crumb), or null when the route has none. */
+export function pageTitleFor(pathname: string): string | null {
+  const crumbs = breadcrumbFor(pathname);
+  return crumbs[crumbs.length - 1]?.label ?? null;
 }
 
 /** Longest nav route whose pattern is a path prefix of `path` (segment-aware). */

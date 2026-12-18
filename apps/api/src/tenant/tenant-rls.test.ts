@@ -1,6 +1,6 @@
 // RLS isolation against a real Postgres. Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (db/migrations/0001_tenant_rls.sql). Without it the suite is skipped.
-import { ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -41,8 +41,13 @@ console.log(JSON.stringify(out));
 process.exit(0);
 `;
   const childEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) if (value !== undefined) childEnv[key] = value;
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH" && key !== "NODE_ENV" && key !== "APP_ENV")
+      childEnv[key] = value;
+  }
   childEnv.GESTIAPH_E0_DEV_AUTH = "0";
+  childEnv.NODE_ENV = "test";
+  childEnv.APP_ENV = "development";
   const proc = Bun.spawn([process.execPath, "-e", script], {
     cwd: apiRoot,
     env: childEnv,
@@ -72,11 +77,14 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
       { id: userA, name: "RLS A", email: `${userA}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
       { id: userB, name: "RLS B", email: `${userB}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
     ]);
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "RLS test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "RLS test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
+    // The guard derives the scope from an ACTIVE link (P0, 0085): without it findDbMembership fails closed.
+    await ownerLinkActive(coA, mcId);
+    await ownerLinkActive(coB, mcId);
     for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userB, copropertyId: coB, managementCompanyId: mcId, roles: ["copropietario"] },
