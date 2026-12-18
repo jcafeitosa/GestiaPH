@@ -1,7 +1,7 @@
 ---
 modulo: M51
-estado: auditado
-completude: 100
+estado: planejado
+completude: 8
 dono: SD
 prioridade: P51
 lang: es-CO
