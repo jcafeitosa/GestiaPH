@@ -12,19 +12,19 @@ Resumo da pergunta feita ao dono (não é transcrição): quem pode importar uni
 
 Texto literal da resposta:
 
-> "o diretor é a pessoa com a credencial mais alta da administradora; deve ter esse poder e ele pode também delegar esse poder para outra pessoa."
+> "o diretor é a pessoa com a credencial mais alta da administradora; deve ter esse poder e ele pode também delegar esse poder para outra pessoa"
 
 Data: 2026-12-18. Resposta por voz, explícita.
 
 ## 3. Origem
 
 - A permissão do diretor para criar, editar e importar unidades vem da decisão do CEO de 2026-12-10.
-- Fonte histórica: `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. No HEAD (`b5230976d`) a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
+- Fonte histórica: `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. Em `b5230976d` (main atual) e no HEAD desta branch, a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
 - Uma restrição de 2026-12-18 ("só admin_ph importa", `bb8ff99d9`) foi revertida em `bbe0458cf` na mesma branch. Ela não reflete a decisão do dono.
 
 ## 4. Efeito no sistema
 
-- Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director (`unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`).
+- Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
 - Persons, coeficientes e versões de coeficiente continuam só para admin_ph.
 - Delegação: o diretor pode delegar o poder de importar a outra pessoa. Este registro não define o mecanismo. Ele vai para a spec do M1, com escopo, auditoria e revogação.
 
