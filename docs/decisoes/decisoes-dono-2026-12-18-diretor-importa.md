@@ -22,18 +22,18 @@ Texto registrado (registro interno do CTO, fora do repositório; não é citaç�
 
 - A permissão do diretor para criar, editar e importar unidades vem da decisão do CEO de 2026-12-10.
 - Fonte histórica (verificável no git): `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. Em `origin/main` 0487c2d53 (main atual) e no HEAD desta branch, a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
-- Uma restrição de 2026-12-18 (que deixava só admin_ph importar, commit `bb8ff99d9`) foi revertida em `bbe0458cf` na mesma branch. Ela não reflete a decisão do dono.
+- Uma restrição de 2026-12-18 (que deixava só admin_ph importar, commit `bb8ff99d9`) foi revertida em `bbe0458cf`, commit anterior à base `16a99f7cd`. Ela não reflete a decisão do dono.
 
 ## 4. Efeito no sistema
 
 - Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
 - Escrita de persons, coeficientes e versões de coeficiente só para admin_ph; a leitura segue o que o código define (readContext).
-- Delegação: regra de delegação registrada pelo CTO, fora do repositório (não é decisão verificada no repositório). Quem pode receber = pessoa cadastrada na administradora; uma pessoa por delegação; excluídos `accountant` e papéis de plataforma; prazo máximo de 90 dias, renovável por ato explícito; alcance só unidades. A mesma regra consta, com a mesma marcação, na spec `docs/specs/modulos/M1-directorio.md` (nota abaixo da tabela de partes, §3). Este registro não define o mecanismo técnico (tela, auditoria, revogação), que vai para a spec do M1.
+- Delegação: regra de delegação registrada pelo CTO, fora do repositório, não verificada aqui. Quem pode receber = pessoa cadastrada na administradora; uma pessoa por delegação; excluídos `accountant` e papéis de plataforma; prazo máximo de 90 dias, renovável por ato explícito; alcance só unidades. A mesma regra consta, com a mesma marcação, na spec `docs/specs/modulos/M1-directorio.md` (nota abaixo da tabela de partes, §3). Este registro não define o mecanismo técnico (tela, auditoria, revogação), que vai para a spec do M1.
 
 ## 5. Status
 
 - Decidida: sim, pelo dono/CEO em 2026-12-18, segundo registro interno do CTO (fora do repositório, não verificável aqui).
-- Delegação: regra registrada pelo CTO (fora do repositório, não verificável aqui). Mecanismo (implementação e spec de tela, auditoria e revogação): pendente; não há implementação nem spec de delegação até este ponto.
+- Delegação: regra registrada pelo CTO, fora do repositório, não verificada aqui. Mecanismo (implementação e spec de tela, auditoria e revogação): pendente; não há implementação nem spec de delegação até este ponto.
 
 ## 6. Condição de merge
 
