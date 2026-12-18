@@ -206,6 +206,27 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(written).toHaveLength(0);
   });
 
+  test("a clean import that spans more than one batch writes every row (no silent loss at the 200-row boundary)", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const batch = Array.from({ length: IMPORT_BATCH_SIZE + 50 }, (_, i) => ({
+      row: i + 2,
+      unitCode: `mb-${tag}-${i}`,
+      unitType: "apartamento",
+      floor: null,
+      areaM2: null,
+    }));
+    const res = await importUnits(scopeA, batch);
+    expect(res).toMatchObject({ ok: true, inserted: batch.length, updated: 0, failed: [] });
+
+    const written = await ownerTx(coA, (tx) =>
+      tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.copropertyId, coA), like(units.unitCode, `mb-${tag}-%`))),
+    );
+    expect(written).toHaveLength(batch.length);
+  });
+
   test("re-importing a coefficient file reuses the identical latest version (#355)", async () => {
     const tag = crypto.randomUUID().slice(0, 8);
     const batch = [
@@ -515,13 +536,13 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
             eq(coefficientVersions.status, "published"),
           ),
         ));
-      expect(published).toBeDefined();
+      if (!published) throw new Error("expected a published version");
       const msg = await errorChain(() =>
         ownerTx(coA, (tx) =>
           tx
             .update(coefficientVersions)
             .set({ validTo: "2099-01-01" })
-            .where(eq(coefficientVersions.id, published!.id)),
+            .where(eq(coefficientVersions.id, published.id)),
         ),
       );
       expect(msg).toMatch(/valid_to frozen/);
