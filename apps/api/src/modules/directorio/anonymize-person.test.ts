@@ -184,6 +184,25 @@ describe.skipIf(!enabled)("M1-8 T-12: anonymize person service and audit (Postgr
     expect(rowB?.documentNumber).toBe(`B${RUN}-1`);
   });
 
+  test("T-12 route cross-tenant: admin_ph of coproperty A gets 404 for a person of coproperty B, B unchanged", async () => {
+    const coB = crypto.randomUUID();
+    await ownerInsertCoproperties([{ id: coB, managementCompanyId: mcId, displayName: "T12 B route", countryCode: "CO" }]);
+    await ownerLinkActive(coB, mcId);
+    const personB = await createPerson({ userId, copropertyId: coB, managementCompanyId: mcId }, {
+      documentType: "CC",
+      documentNumber: `R${RUN}-1`,
+      fullName: "Persona de B rota",
+      email: "rota-b@example.com",
+      phone: "+57 300 000 0010",
+    });
+    const res = await app.handle(req("POST", `/v1/persons/${personB.id}/anonymize`, DEV_USER_ALPHA));
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as { error: string }).error).toBe("person_not_found");
+    const [rowB] = await ownerTx(coB, (tx) => tx.select().from(persons).where(eq(persons.id, personB.id)));
+    expect(rowB?.email).toBe("rota-b@example.com");
+    expect(rowB?.documentNumber).toBe(`R${RUN}-1`);
+  });
+
   test("T-12 a person id outside the coproperty returns null and changes nothing", async () => {
     const missing = crypto.randomUUID();
     expect(await anonymizePerson(scope, missing)).toBeNull();
