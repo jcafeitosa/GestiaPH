@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M71 Asistente de IA: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Asistente de IA integral para la plataforma GestiaPH, con RLS por `coproperty_id`, gestión de prompts, registro de ejecuciones y cumplimiento jurisdiccional colombiano.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono INT — [índice único de módulos](../../../modulos/README.md). Asistente de IA integral para la plataforma GestiaPH, con RLS por `coproperty_id`, gestión de prompts, registro de ejecuciones y cumplimiento jurisdiccional colombiano.
 
 ## 1. Escopo
 

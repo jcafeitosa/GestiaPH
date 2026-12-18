@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M75 Cobranza y Multas: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Módulo de gestión de cobranza de cuotas y multas para conjuntos residenciales, con RLS por `coproperty_id`, integración con pasarelas de pago y cumplimiento jurisdiccional.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono ARQ — [índice único de módulos](../../../modulos/README.md). Módulo de gestión de cobranza de cuotas y multas para conjuntos residenciales, con RLS por `coproperty_id`, integración con pasarelas de pago y cumplimiento jurisdiccional.
 
 ## 1. Escopo
 

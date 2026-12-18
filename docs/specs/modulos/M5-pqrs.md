@@ -204,7 +204,7 @@ Regras de API:
 
 ## 7. Eventos
 
-Fonte: [plataforma de eventos](../../engineering/plataforma-comunicaciones-notificações-eventos.md) (`:49` stream `PQRS`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacaões-notificações-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (`:49` stream `PQRS`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- |
@@ -296,7 +296,7 @@ Decisões:
 | D-4 | Residente vê só suas PQRS (dono) ou todas da copropiedad (código atual, `dev-fixtures.ts:366`). | conflito código × minimização (CSO, Legal) | `pendente CEO` + asesor |
 | D-5 | Valores de plazo por tipo (15, 30, 10, 5, 20 dias hábiles) e base legal. | matriz `draft_pending_counsel` | `pendente asesor` |
 | D-6 | Estado de G-LEGAL-PQRS e épica de GA (E1 ou E2). | conflito entre fontes (`critico-consolidado.md:149`, `:305`, `:306`) | `pendente CEO` |
-| D-7 | Eventos por tipo versionado (`pqrs.case.*.v1`), não `domain_event` genérico. | [plataforma de eventos §3.1](../../engineering/plataforma-comunicacaões-notificações-eventos.md) | `aceita` (engenharia) |
+| D-7 | Eventos por tipo versionado (`pqrs.case.*.v1`), não `domain_event` genérico. | [plataforma de eventos §3.1](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) | `aceita` (engenharia) |
 | D-8 | Tabela `pqrs` e `pqrs_event` com `coproperty_id` e RLS. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | `aceita` (engenharia) |
 | D-9 | `Idempotency-Key` recomendada em `POST /v1/pqrs`. | proposta CTO | `aceita` (engenharia) |
 | D-10 | Tipo desconhecido cai em `PQRS-PET` (código) ou retorna 422 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |

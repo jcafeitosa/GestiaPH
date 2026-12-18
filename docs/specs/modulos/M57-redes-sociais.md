@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M57 Redes Sociais: especificação técnica
 
-> **D21 (2026-12-12):** SAC (Servicio de Atención al Cliente) es el canal único residente↔condominio y condominio↔administradora, todo contacto iniciado por el condominio genera registro en SAC y voz es transcrita con áudio vinculado. Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [D21].
+> **D21 (2026-12-12):** SAC (Servicio de Atención al Cliente) es el canal único residente↔condominio y condominio↔administradora, todo contacto iniciado por el condominio genera registro en SAC y voz es transcrita con áudio vinculado. Registro: [docs/product/decisoes.md](../../product/decisoes.md) e [D21].
 
 > **D6 (2026-12-12):** WhatsApp solo por biblioteca no oficial Baileys detrás de abstracción M74; BSP oficial/BSP está fuera del sistema; riesgo de ban asumido con mitigaciones obligatorias: número de administradora/condominio (nunca personal), opt-in por finalidad, ritmo conservador, sesión monitoreada, fallback email/push/SMS y abstracción de canal en M74. Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
 
