@@ -337,7 +337,7 @@ Rotas propostas (prefixo `/agentes` dentro do painel da organização; ajuste fi
 
 Regras da matriz:
 - Nenhuma linha é removida sem decisão registrada do coordenador.
-- Linhas 12, 26, 28, 29, 30, 31 e 33 têm capacidade local e dependem de concessão do usuário (ADR-026 §7).
+- Linhas 12, 26, 28, 29, 30, 31 e 33 têm capacidade local e dependem de concessão explícita do usuário. Essa concessão é política da organização, não exigência do ADR-026; o ADR fica como está.
 - Linhas 30 e 31 e as capacidades de `danger-full-access` ficam sob política da organização, com padrão desligado e ativação auditada.
 - Linha 32 (`web-client`) precisa de validação: a plataforma já é um cliente web, então a paridade é verificada função a função, não por rota.
 
