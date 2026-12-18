@@ -63,3 +63,7 @@ Regra de plataforma: o GestiaPH deve se adequar à legislação de cada país. F
 - Expansão para país novo exige ADR própria e revisão de gates legais do país. Não é liberação automática.
 - Arquitetura de referência (núcleo neutro, pacote de país, adaptadores por capacidade, pagamentos, fiscal, documento, banco): [docs/architecture/multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md). Países além de `CO` entram por pacote e adaptador, nunca por ramo no núcleo.
 - **M64** Barramento e registro de agentes (spec-only, bloqueado): [M64-barramento-agentes.md](M64-barramento-agentes.md). Estende M42; sem código.
+
+## Especificações de shells
+
+- [M14 — Shells de dashboard DB-0 a DB-F](M14-shells-dashboards.md)
