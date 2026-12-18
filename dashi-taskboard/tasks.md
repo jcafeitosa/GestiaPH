@@ -415,4 +415,4 @@ Branch `feat/m1-anonimizacao-person` (worktree `scratchpad/wt-m1-anon`), a parti
 - [ ] Decisão do dono: `full_name` é dado pessoal e continua no registro, porque o pedido listou só documento, correo e teléfono. Confirmar com o asesor legal (Q-3).
 - [ ] Decisão do dono: anonimizar pessoa já anonimizada grava nova linha de auditoria (hoje sim; sem trava).
 - [ ] Interface web da rota não existe; só a API.
-- [ ] Spec `docs/specs/modulos/M1-directorio.md` em `origin/main` tem 171 linhas e não traz D-M1-3, M1-8 nem T-12. Esses itens estão na versão de 303 linhas (commit `5dccff70e`, restaurada em `a4378e72e`, branch `docs/m1-restaurar-spec-303`). Sincronizar a spec é decisão do dono da spec.
+- [ ] Spec `docs/specs/modulos/M1-directorio.md` em `origin/main` tem 171 linhas e não traz D-M1-3, M1-8 nem T-12. Esses itens estão na versão de 303 linhas (commits `c6086ba8b`, `0e28b6eef`, `180ef33b1` e `1942022f2`, todos em `origin/main`; restaurada em `a4378e72e`, branch `docs/m1-restaurar-spec-303`, fora de `origin/main`). O commit `5dccff70e` tem 267 linhas, não 303. Sincronizar a spec é decisão do dono da spec.
