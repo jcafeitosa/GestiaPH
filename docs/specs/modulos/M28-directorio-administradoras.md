@@ -175,7 +175,7 @@ Regras de API:
 - `POST /v1/administradoras` recomendado com `Idempotency-Key` (D-10): evita administradora idênticas. Corpo diferente → 409.
 - Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
 - `invalid_admin_type` retorna mensagem fixa "Tipo de administradora inválido. Use: própria, terceirizada." (`handlers.ts`).
-- `duplicate_admin` retorna mensagem fixa "Já existe uma administradora com este CNPJ/CPF para esta copropriedade." (`handlers.ts`).
+- `duplicate_admin` retorna mensagem fixa "Já existe uma administradora com este NIT/CC para esta copropriedade." (`handlers.ts`).
 - D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
 - D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 

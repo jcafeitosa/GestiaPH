@@ -176,7 +176,7 @@ Regras de API:
 - `POST /v1/parceiros` recomendado com `Idempotency-Key` (D-10): evita parceiros idênticos. Corpo diferente → 409.
 - Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
 - `invalid_partner_type` retorna mensagem fixa "Tipo de parceiro inválido. Use: próprio, terceiros." (`handlers.ts`).
-- `duplicate_partner` retorna mensagem fixa "Já existe um parceiro com este CNPJ/CPF para esta copropriedade." (`handlers.ts`).
+- `duplicate_partner` retorna mensagem fixa "Já existe um parceiro com este NIT/CC para esta copropriedade." (`handlers.ts`).
 - D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
 - D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 

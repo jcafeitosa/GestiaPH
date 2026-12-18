@@ -157,8 +157,8 @@ Não há contrato em `packages/contracts/src/` para admin. Contratos serão adic
 
 | Campo | es-CO |
 | --- | --- |
-| Erro `409 ja_existe` | `Já existe uma administradora registrada com este CNPJ para este conjunto.` |
-| Erro `400 invalid_cnpj` | `CNPJ inválido. Formato esperado: XX.XXX.XXX/XXXX-XX.` |
+| Erro `409 ja_existe` | `Já existe uma administradora registrada com este NIT para este conjunto.` |
+| Erro `400 invalid_cnpj` | `NIT inválido. Formato e dígito verificador: [PENDENTE-ASESOR].` |
 | Sucesso criação | `Administradora criada com sucesso.` |
 
 ## 7. Eventos
@@ -193,7 +193,7 @@ Jurisdição `CO` (fase atual) e reaproveitável LATAM:
 
 Não funcionais planejados:
 - Paginação obrigatória em listagens por `scope_id` (G-TENANT).
-- Validação de CNPJ/inscrição estadual por `country_pack`.
+- Validação de NIT por `country_pack` (`country_packs/CO/document_types.json`); regra de verificação do NIT e equivalente de inscrição estadual: [PENDENTE-ASESOR].
 - Ímpares de acesso: `platform_operator` full CRUD, `director` read+update own, `admin_ph` create+own.
 
 ## 9. Estado real no repo
@@ -210,7 +210,7 @@ Não implementado: tabela `administradoras`, APIs `/v1/administradoras*`, roles 
 
 | ID | Reqs | Seed es-CO | when | then_assert | command | expect |
 | --- | --- | --- | --- | --- | --- | --- |
-| M41-AC001 | M41-R001, M41-R002 | 2 copropiedades "Los Cedros" e "Altos del Río" | fixture dev-store | criar administradora via `/v1/administradoras` por `admin_ph` | 201; CNPJ único por conjunto; 409 se CNPJ duplicado no mesmo conjunto | `bun test apps/api/src/tenant/administradoras.test.ts` | exit 0 |
+| M41-AC001 | M41-R001, M41-R002 | 2 copropiedades "Los Cedros" e "Altos del Río" | fixture dev-store | criar administradora via `/v1/administradoras` por `admin_ph` | 201; NIT único por conjunto; 409 se NIT duplicado no mesmo conjunto | `bun test apps/api/src/tenant/administradoras.test.ts` | exit 0 |
 | M41-AC002 | M41-R003 | mesma seed | fixture | criar com certificado expirado | 409 `certificado_expirado`; status `SUSPENSA` | same command | exit 0 |
 | M41-AC003 | M41-R004 | mesma seed | fixture | suspender administradora | todos `management_company_id`s → `SUSPENSA`; novas operações bloqueadas | `bun test apps/api/src/tenant/administradoras.test.ts` | exit 0 |
 | M41-AC004 | M41-R005 | mesma seed | fixture | alterar dado de administradora | `access_audit_log` registrado com `country_code`; resposta 200 | same command | exit 0 |
@@ -272,7 +272,7 @@ Não implementado: tabela `administradoras`, APIs `/v1/administradoras*`, roles 
 
 Aceite do GA apenas com evidência automatizada dos itens abaixo.
    270|
-- **US/RN/T sob medida:** US-1+RN-1/T-1/M41-AC001 (admin_ph cria administradora; CNPJ único por conjunto; 409 se duplicado); US-2+RN-2/RN-3/T-2/M41-AC002 (certificado inválido → 409 `certificado_expirado`; status `SUSPENSA`); US-3+RN-4/RN-5/T-3/M41-AC003 (suspender administradora → todos `management_company_id`s → `SUSPENSA`; novas operações bloqueadas); US-3+RN-5/T-4/M41-AC004 (alterar dado → `access_audit_log` com `country_code`; resposta 200). RN-1..RN-5: validação CNPJ/inscrição estadual por `country_pack`; retenção por Ley 1581 `[PENDENTE-ASESOR]`; certificado vigência+emissor; soft delete via `status`; auditoría append-only com `country_code`.
+- **US/RN/T sob medida:** US-1+RN-1/T-1/M41-AC001 (admin_ph cria administradora; NIT único por conjunto; 409 se duplicado); US-2+RN-2/RN-3/T-2/M41-AC002 (certificado inválido → 409 `certificado_expirado`; status `SUSPENSA`); US-3+RN-4/RN-5/T-3/M41-AC003 (suspender administradora → todos `management_company_id`s → `SUSPENSA`; novas operações bloqueadas); US-3+RN-5/T-4/M41-AC004 (alterar dado → `access_audit_log` com `country_code`; resposta 200). RN-1..RN-5: validação NIT e equivalente de inscrição estadual [PENDENTE-ASESOR] por `country_pack`; retenção por Ley 1581 `[PENDENTE-ASESOR]`; certificado vigência+emissor; soft delete via `status`; auditoría append-only com `country_code`.
 - **Cross-tenant / RLS regra C:** tabela `administradoras` nasce com dono/escopo, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`), e toda leitura de negócio continua filtrada por `coproperty_id` na API sob as policies dos módulos donos. Administradora de A não aparece ao ativar B; revogar administrador de A não lista nem afeta o de B; membership removida some da lista e invalida o cache daquele tenant no próximo uso.
 - **Cross-role (§3):** `platform_operator` full CRUD; `director` leitura+atualização da propria administradora; `admin_ph` cadastro+própria; `conselho` somente leitura do catálogo; residente sem acesso direto ao catálogo (informar-se via ticket/SAC). Residente de A não vê administradora de B nem seus dados; admin_ph de A não cria administradora em B (403 por `coproperty_id`).
 - **Seed es-CO, 2 copropriedades e 2 administradoras:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), mesma administradora pode gerenciar múltiplos conjuntos; usuários es-CO de `admin_ph`, `director`, `conselho`, residente, com textos es-CO e notificações sem conteúdo para provar isolamento.

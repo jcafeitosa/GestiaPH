@@ -61,7 +61,7 @@ Público: `platform_operator`, `director`, `admin_ph`, `conselho` (presidente, c
 | G-TENANT | `abierto` (`critico-consolidado.md:21`, `:80`, `:109`, `:127`) | RLS por `coproperty_id` es pré-requisito para listagem e CRUD de interações em redes sociais. | CTO |
 | G-PLATFORM-ADMIN | `abierto` (`critico-consolidado.md:63`) | Roles de plataforma e `/v1/social/*` afetam gestão de redes sociais. | CTO + CPO |
 | G-COMPLIANCE-AUDIT | `em progresso` (`critico-consolidado.md:79`) | Trilha de auditoria para todas as operações de CRUD de redes sociais. | CPO + Legal |
-| G-LEGAL-DATA | `abierto` (`critico-consolidado.md:51`) | Validação de dados por Ley 1581 (Q-3) e LGPD para dados de interacción. | Legal |
+| G-LEGAL-DATA | `abierto` (`critico-consolidado.md:51`) | Validação de dados por Ley 1581 (Q-3), inclusive dados de interacción. | Legal |
 
 Liberação: CRUD completo requer G-TENANT e G-PLATFORM-ADMIN abertos.
 
