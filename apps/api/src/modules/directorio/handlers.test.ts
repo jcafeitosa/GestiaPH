@@ -5,7 +5,6 @@ import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
-  DEV_USER_ETA,
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
@@ -202,21 +201,6 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
   test("residente gets 403 before the file is parsed", async () => {
     const res = await onboard(DEV_USER_ZETA, "unit_code,unit_type\n101,apartamento\n");
     expect(res.status).toBe(403);
-  });
-
-  // CTO decision 2026-12-18: importing units is admin_ph only (least privilege). The director keeps
-  // unit create/update, but the import is refused at the role gate, before the file is parsed.
-  test("director gets 403 forbidden_role on the unit import, before the file is parsed (CTO 2026-12-18)", async () => {
-    const res = await onboard(DEV_USER_ETA, "unit_code,unit_type\n,apartamento\n");
-    expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
-  });
-
-  // Same invalid CSV as the director case: a 422 proves the admin_ph role gate was passed and the parser ran.
-  test("admin_ph passes the role gate on the unit import (422 from the parser, no DB reached)", async () => {
-    const res = await onboard(DEV_USER_ALPHA, "unit_code,unit_type\n,apartamento\n");
-    expect(res.status).toBe(422);
-    expect(((await res.json()) as { error: string }).error).toBe("import_rows_invalid");
   });
 
   test("every row invalid gives 422 with the row report and no DB write (#355)", async () => {

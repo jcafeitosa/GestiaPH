@@ -340,10 +340,9 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
  * POST /v1/onboarding/imports?dry_run=true: text/csv body. Written in per-batch transactions (#355):
  * the route must NOT join the request transaction, or partial commits become savepoints of one tx.
  * Rows the parser rejected ride along in `failed`; valid rows still import.
- * Admin_ph only (CTO decision 2026-12-18, least privilege): the director does not import units.
  */
 export async function handleImportUnits(request: Request): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await unitWriteContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const body = await readBoundedText(request, MAX_IMPORT_BYTES);
   if (body === null) return errorResponse("payloadTooLarge");

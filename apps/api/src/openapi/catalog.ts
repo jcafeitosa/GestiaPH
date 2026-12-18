@@ -1374,7 +1374,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: onboardingImportBodySchema,
     response: onboardingImportResponseSchema,
     successStatus: 201,
-    roles: [Role.ADMIN_PH],
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
   },
   "GET /v1/coefficients/current": {
     access: "tenant",
