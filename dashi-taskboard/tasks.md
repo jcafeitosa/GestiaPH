@@ -411,4 +411,6 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - [ ] Corpo de 76 specs em `docs/specs/modulos/` com o callout "Estado auditado (2026-12-12): `auditado` · 100%". Na árvore atual, o cabeçalho ainda não segue o índice (M1 e M10 divergem do `docs/modulos/README.md`). O alinhamento está em `docs/estado-pelo-indice` (`f05f04f40`), ainda não mesclado. Dono: docs.
 - [ ] Avaliação de IA sem dono definido (citada na comparação com a fonte do Google, papel de Research Scientist). Dono: a definir pelo CTO.
 - [ ] Frontmatter YAML inválido em 15 arquivos de `.claude/agents/` (description com ": " sem aspas). Corrigido no branch `docs/time-papeis-google`. Falta uma checagem automática no CI para esse diretório. Dono: DevSecOps.
+- [x] Decisão do dono (2026-12-18): o índice `docs/modulos/README.md` é a fonte única de estado e completude dos módulos; as specs seguem o índice. Registro da resposta do Júlio na sessão b853fc71. Dono: Júlio.
+- [ ] Fechamento de 2026-12-17 (linha anterior a esta seção) diz que os cabeçalhos de M10 foram alinhados ao índice. Hoje o cabeçalho de M10 diz `auditado` · 100% e o índice diz `defasada`. Corrigir o cabeçalho ou reabrir o item. Dono: docs.
 - [ ] Skills de `awesome-llm-apps` (Apache-2.0): ler o SKILL.md não exige revisão; rodar ou copiar scripts exige revisão do `appsec` antes. Dono: appsec.

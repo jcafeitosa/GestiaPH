@@ -86,7 +86,7 @@ Não adotadas: `arabic-text-doctor` (sem texto em árabe), `project-graveyard` (
 
 ## Ciclo de conclusão por módulo
 
-Um módulo só vira "completo" com todos os passos com evidência. O estado oficial é o do índice `docs/modulos/README.md` (decisão do dono, 2026-12-18). Depois do merge de `docs/estado-pelo-indice`, o cabeçalho da spec segue o índice, não o contrário.
+Um módulo só vira "completo" com todos os passos com evidência. O estado oficial é o do índice `docs/modulos/README.md`, conforme a decisão do dono registrada no taskboard (2026-12-18). Depois do merge de `docs/estado-pelo-indice`, o cabeçalho da spec segue o índice, não o contrário.
 
 1. Brainstorm e PRD: `product-manager` e `fde-ph-co`.
 2. Regras de negócio com fonte: `analista-negocio-ph-co`. Quando houver direito, `legal-co` e a marcação `[PENDENTE-ASESOR]`.
