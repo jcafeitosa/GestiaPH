@@ -31,3 +31,19 @@ rules:
       function: enumeration
       functionOptions:
         values: [tenant, platform, session, public, secret, delegated, agent]
+
+  # Official rule replaced by operation-success-response-or-refusal below.
+  operation-success-response: off
+  # Every operation answers 2xx or 3xx, except the refusal-only operations that refuse by design:
+  # 501 closed gate (agent OAuth, openbot OAuth, signature requests) and 409 not connected (drive links).
+  # The exemption list is checked against ROUTE_CATALOG by apps/api/src/openapi/spectral-refusal.test.ts.
+  operation-success-response-or-refusal:
+    description: Every operation must answer a 2xx or 3xx response, except the refusal-only operations.
+    message: "{{path}}: operation {{property}} must answer a 2xx or 3xx response"
+    severity: error
+    given: "$.paths[*][?((@property=='get' || @property=='put' || @property=='post' || @property=='delete' || @property=='options' || @property=='head' || @property=='patch' || @property=='trace') && !((@parentProperty=='/.well-known/oauth-authorization-server' && @property=='get') || (@parentProperty=='/v1/agents/oauth/authorize' && @property=='post') || (@parentProperty=='/v1/agents/oauth/token' && @property=='post') || (@parentProperty=='/v1/agents/oauth/register' && @property=='post') || (@parentProperty=='/v1/integrations/openbot/oauth/authorize' && @property=='post') || (@parentProperty=='/v1/integrations/openbot/oauth/token' && @property=='post') || (@parentProperty=='/v1/integrations/openbot/oauth/register' && @property=='post') || (@parentProperty=='/v1/documents/assets/{id}/signature-requests' && @property=='post') || (@parentProperty=='/v1/documents/drive-links' && @property=='post')))]"
+    then:
+      field: responses
+      function: schema
+      functionOptions:
+        schema: {"type":"object","anyOf":[{"required":["200"]},{"required":["201"]},{"required":["202"]},{"required":["203"]},{"required":["204"]},{"required":["205"]},{"required":["206"]},{"required":["207"]},{"required":["208"]},{"required":["226"]},{"required":["300"]},{"required":["301"]},{"required":["302"]},{"required":["303"]},{"required":["304"]},{"required":["305"]},{"required":["307"]},{"required":["308"]},{"required":["2XX"]},{"required":["3XX"]}]}
