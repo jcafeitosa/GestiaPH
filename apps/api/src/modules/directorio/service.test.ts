@@ -25,9 +25,46 @@ import {
   VersionAlreadyPublishedError,
   VersionOrderError,
   CoefficientSumError,
+  findCoefficientValuesProblem,
 } from "./service.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+
+// Pure draft rules (RN-2, D-M1-1, D-M1-2): no database, so these run everywhere.
+describe("findCoefficientValuesProblem (pure)", () => {
+  test("a negative value is refused, even when the sum would be 100 (T-10 negative)", () => {
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "-1" }, { unitId: "b", value: "101" }])).toEqual({
+      code: "coefficient_negative",
+      unitIds: ["a"],
+    });
+  });
+
+  test("a negative value is refused when the other value makes the sum 100 (no integer-part sign loss)", () => {
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "100.5" }, { unitId: "b", value: "-1.5" }])).toEqual({
+      code: "coefficient_negative",
+      unitIds: ["b"],
+    });
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "99.5" }, { unitId: "b", value: "-0.5" }])).toEqual({
+      code: "coefficient_negative",
+      unitIds: ["b"],
+    });
+  });
+
+  test("a zero value is refused (T-10, D-M1-2 a)", () => {
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "0" }, { unitId: "b", value: "100" }])).toEqual({
+      code: "coefficient_zero",
+      unitIds: ["a"],
+    });
+  });
+
+  test("a sum other than exactly 100 is refused, and exactly 100 passes (T-11, D-M1-1)", () => {
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "60" }, { unitId: "b", value: "39.999999" }])).toEqual({
+      code: "coefficient_sum",
+      sum: "99.999999",
+    });
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "60" }, { unitId: "b", value: "40.000000" }])).toBeNull();
+  });
+});
 
 // Drizzle wraps driver errors ("Failed query: ..."); the Postgres message is in the cause chain.
 async function errorChain(run: () => PromiseLike<unknown>): Promise<string> {
@@ -481,7 +518,35 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       expect((await countVersions()).length).toBe(before);
     });
 
-    test("draft creation with a zero coefficient writes no version (T-10 API half, D-M1-2)", async () => {
+    test("draft creation with a negative coefficient writes no version (T-10 negative, D-M1-2)", async () => {
+      const countVersions = () => ownerTx(coA, (tx) => tx
+        .select({ id: coefficientVersions.id })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.copropertyId, coA)));
+      const before = (await countVersions()).length;
+      const result = await createCoefficientVersion(scopeA, {
+        validFrom: "2038-07-01",
+        values: [{ unitId: unitA, value: "-1" }, { unitId: unitA2, value: "101" }],
+      });
+      expect(result).toEqual({ ok: false, code: "coefficient_negative", unitIds: [unitA] });
+      expect((await countVersions()).length).toBe(before);
+    });
+
+    test("draft creation with a negative coefficient that keeps the sum at 100 writes no version (B3)", async () => {
+      const countVersions = () => ownerTx(coA, (tx) => tx
+        .select({ id: coefficientVersions.id })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.copropertyId, coA)));
+      const before = (await countVersions()).length;
+      const result = await createCoefficientVersion(scopeA, {
+        validFrom: "2038-08-01",
+        values: [{ unitId: unitA, value: "100.5" }, { unitId: unitA2, value: "-1.5" }],
+      });
+      expect(result).toEqual({ ok: false, code: "coefficient_negative", unitIds: [unitA2] });
+      expect((await countVersions()).length).toBe(before);
+    });
+
+    test("draft creation with a zero coefficient writes no version (T-10 application half, service level, D-M1-2)", async () => {
       const countVersions = () => ownerTx(coA, (tx) => tx
         .select({ id: coefficientVersions.id })
         .from(coefficientVersions)
@@ -533,12 +598,13 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
           ),
         ));
       expect(published).toBeDefined();
+      if (!published) return;
       const msg = await errorChain(() =>
         ownerTx(coA, (tx) =>
           tx
             .update(coefficientVersions)
             .set({ validTo: "2099-01-01" })
-            .where(eq(coefficientVersions.id, published!.id)),
+            .where(eq(coefficientVersions.id, published.id)),
         ),
       );
       expect(msg).toMatch(/valid_to frozen/);

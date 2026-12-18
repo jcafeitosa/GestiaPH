@@ -104,7 +104,12 @@ export const tenantErrors = {
   },
   coefficientZeroInvalid: {
     code: "coefficient_zero_invalid",
-    message: "Ninguna unidad puede tener coeficiente cero.",
+    message: "Ninguna unidad puede tener un coeficiente de 0 %.",
+    status: 422,
+  },
+  coefficientNegativeInvalid: {
+    code: "coefficient_negative_invalid",
+    message: "Los coeficientes no pueden ser negativos.",
     status: 422,
   },
   unknownUnits: {

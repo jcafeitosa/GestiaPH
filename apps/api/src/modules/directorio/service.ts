@@ -709,10 +709,13 @@ export function getCurrentCoefficients(
 const MICRO_PER_UNIT = 1_000_000n;
 const TARGET_SUM_MICRO = 100n * MICRO_PER_UNIT;
 
-/** Decimal string (at most 6 places, guaranteed by the route) to integer micro-units: exact, no float. */
+/**
+ * Unsigned decimal string (at most 6 places, guaranteed by the route) to integer micro-units: exact, no float.
+ * Callers must refuse a leading "-" first: BigInt("-0") is 0, so the sign of "-0.5" would be lost here.
+ */
 function toMicro(value: string): bigint {
   const [whole = "0", frac = ""] = value.split(".");
-  return BigInt(whole) * MICRO_PER_UNIT + BigInt((frac + "000000").slice(0, 6));
+  return BigInt(whole) * MICRO_PER_UNIT + BigInt(`${frac}000000`.slice(0, 6));
 }
 
 function formatMicro(micro: bigint): string {
@@ -720,12 +723,19 @@ function formatMicro(micro: bigint): string {
 }
 
 /**
- * RN-2 and D-M1-2 on the draft, before any query: a zero coefficient is rejected, and the values must sum to exactly
- * 100 % (no tolerance, D-M1-1). Returns the first problem found, or null.
+ * RN-2 and D-M1-2 on the draft, before any query: a negative or zero coefficient is rejected, and the values must sum
+ * to exactly 100 % (no tolerance, D-M1-1). The sign is read from the string before any arithmetic, so a negative
+ * value cannot be netted against another value to reach 100. Returns the first problem found, or null.
  */
 export function findCoefficientValuesProblem(
   values: CoefficientValueInput[],
-): { code: "coefficient_zero"; unitIds: string[] } | { code: "coefficient_sum"; sum: string } | null {
+):
+  | { code: "coefficient_negative"; unitIds: string[] }
+  | { code: "coefficient_zero"; unitIds: string[] }
+  | { code: "coefficient_sum"; sum: string }
+  | null {
+  const negativeUnitIds = values.filter((v) => v.value.startsWith("-")).map((v) => v.unitId);
+  if (negativeUnitIds.length > 0) return { code: "coefficient_negative", unitIds: negativeUnitIds };
   const zeroUnitIds = values.filter((v) => toMicro(v.value) === 0n).map((v) => v.unitId);
   if (zeroUnitIds.length > 0) return { code: "coefficient_zero", unitIds: zeroUnitIds };
   const total = values.reduce((acc, v) => acc + toMicro(v.value), 0n);
@@ -735,6 +745,7 @@ export function findCoefficientValuesProblem(
 
 export type CreateCoefficientVersionResult =
   | { ok: true; version: CoefficientVersionRow }
+  | { ok: false; code: "coefficient_negative"; unitIds: string[] }
   | { ok: false; code: "coefficient_zero"; unitIds: string[] }
   | { ok: false; code: "coefficient_sum"; sum: string }
   | { ok: false; code: "unknown_units"; unknownUnitIds: string[] };

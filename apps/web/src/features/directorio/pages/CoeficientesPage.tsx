@@ -27,25 +27,15 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
 import { Input } from "@/ui/input";
+import {
+  coefficientDraftBlocker,
+  formatMicro,
+  parseMicro,
+  TARGET,
+  type CoefficientDraftBlocker,
+} from "@/features/directorio/coefficient-draft";
 
 type Copy = typeof directorioUnidadesEs;
-
-// Coefficients have at most 6 decimals. Sums run in integer micro-units so that 100 % is exact.
-const MICRO = BigInt(1_000_000);
-const TARGET = BigInt(100) * MICRO;
-const VALUE_PATTERN = /^\d{1,4}(\.\d{1,6})?$/;
-
-function parseMicro(raw: string): bigint | null {
-  if (!VALUE_PATTERN.test(raw)) return null;
-  const [whole, fraction = ""] = raw.split(".");
-  return BigInt(whole) * MICRO + BigInt(fraction.padEnd(6, "0"));
-}
-
-function formatMicro(micro: bigint): string {
-  const whole = micro / MICRO;
-  const fraction = (micro % MICRO).toString().padStart(6, "0").replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : whole.toString();
-}
 
 function sumStatus(total: bigint, copy: Copy): { text: string; tone: string } {
   if (total === TARGET) return { text: copy.coeficientes.draft.sumOk, tone: "text-primary" };
@@ -98,10 +88,10 @@ export function CoeficientesPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [published, setPublished] = useState(false);
 
-  const valueOf = (unitId: string) => edits[unitId] ?? publishedValues.get(unitId) ?? "";
+  const valueFor = (unitId: string) => edits[unitId] ?? publishedValues.get(unitId) ?? "";
 
   const draftRows = unitList.map((unit) => {
-    const value = valueOf(unit.id);
+    const value = valueFor(unit.id);
     const raw = value.trim();
     const micro = raw === "" ? null : parseMicro(raw);
     return { unit, value, raw, micro, invalid: raw !== "" && micro === null };
@@ -110,6 +100,12 @@ export function CoeficientesPage() {
   const total = draftRows.reduce((sum, row) => (row.micro === null ? sum : sum + row.micro), BigInt(0));
   const entries = draftRows.flatMap((row) => (row.micro === null ? [] : [{ unit_id: row.unit.id, value: row.raw }]));
   const draftReady = pendingDraft !== null && pendingDraft.sumMicro === TARGET;
+  const draftBlocker = coefficientDraftBlocker(draftRows.map((row) => row.value));
+  const blockerMessage: Record<Exclude<CoefficientDraftBlocker, "invalid_value">, string> = {
+    no_values: t.draft.noValues,
+    zero_value: t.draft.zeroValue,
+    sum_not_100: t.draft.sumNotExact,
+  };
 
   const createDraft = useMutation({
     mutationFn: ({ input }: { input: CoefficientVersionInput; sumMicro: bigint }) => createCoefficientVersion(input),
@@ -135,7 +131,7 @@ export function CoeficientesPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
-    if (!validFrom || hasInvalidValue || entries.length === 0) return;
+    if (!validFrom || draftBlocker !== null) return;
     createDraft.reset();
     createDraft.mutate({ input: { valid_from: validFrom, values: entries }, sumMicro: total });
   }
@@ -279,9 +275,9 @@ export function CoeficientesPage() {
                     ))}
                   </div>
 
-                  {attempted && entries.length === 0 && (
+                  {attempted && draftBlocker !== null && draftBlocker !== "invalid_value" && (
                     <p role="alert" className="text-sm text-destructive">
-                      {t.draft.noValues}
+                      {blockerMessage[draftBlocker]}
                     </p>
                   )}
 

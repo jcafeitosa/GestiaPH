@@ -402,12 +402,24 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
 
-## M1 coeficiente: soma e zero no draft, M1-7 (2026-12-18, sem PASS)
+## M1 coeficiente: soma, zero e negativo no draft, M1-7 (2026-12-18, sem PASS)
 
 - Branch `feat/m1-coeficiente-regras` (worktree `scratchpad/wt-m1-coef`), base `origin/main` `0487c2d53`. Sem push, sem PR, sem merge. Sem PASS: aguarda crítico.
-- Feito: `POST /v1/coefficients/versions` rejeita antes de qualquer query coeficiente zero (422 `coefficient_zero_invalid`, D-M1-2 a) e soma diferente de 100 % (422 `coefficient_sum_invalid`, D-M1-4), sem gravar draft. Soma exata em micro-unidades BigInt, sem tolerância (D-M1-1). Publish não mudou.
-- Testes: T-11 no serviço (DB), T-11 e T-10 (API) no contrato HTTP (DB); T-10 no serviço (DB). T-2 reescrito para gravar a soma ruim após criar o draft (publish continua validando).
-- Vigência (RN-3): já existe no publish (`service.ts` `VersionOrderError`, `handlers.ts` 453 `versionOrderInvalid`, `errors.ts` 95). Não foi tocada.
-- Fora desta entrega: CHECK `value > 0` (D-M1-2 b), que exige migration com número a decidir pelo dono (0155/0156 não escolhidos); tolerância e leitura de `jurisdiction_rule` por `country_code` (resto de M1-7, D-M1-1).
-- Divergência: `origin/main` tem `docs/specs/modulos/M1-directorio.md` truncada (171 linhas, em `c188989a4`); RN-2/RN-3, D-M1-1..4, T-8..T-11 e M1-7 estão na versão anterior (`c188989a4^`, 303 linhas). Precisa de decisão do dono da spec sobre restaurar.
-- Verificações: ver relatório do agente; `test-db.sh src/modules/directorio` exit 0 (163 pass); tsc exit 0; biome lint exit 0; openapi:check exit 0.
+- Commits locais: `50c3490d8` (feat; mensagem reescrita, original em `backup/m1-coef-57108952b` = `57108952b`) e o commit de correção seguinte (hash em `git log`).
+- Feito: `POST /v1/coefficients/versions` rejeita antes de qualquer query: negativo (422 `coefficient_negative_invalid`, B3), zero (422 `coefficient_zero_invalid`, D-M1-2 a) e soma diferente de 100 % (422 `coefficient_sum_invalid`, D-M1-4), sem gravar draft. O sinal é lido na string antes da aritmética (`-0.5` não vira `+0.5`). Soma exata em micro-unidades BigInt, sem tolerância (D-M1-1). Publish não mudou.
+- Web (antes desta correção a UI não bloqueava soma ≠ 100 %; o servidor devolvia 422): `CoeficientesPage` não envia com soma ≠ 100 %, zero ou valor inválido e mostra `role="alert"` após tentar enviar. Lógica em `apps/web/src/features/directorio/coefficient-draft.ts`, com `coefficient-draft.test.ts` (9 testes).
+- Copy: es-CO ganhou `coefficient_zero_invalid` e `coefficient_negative_invalid`, e as mensagens do draft (zero e soma). A string da API (`apps/api/src/tenant/errors.ts`, `coefficientZeroInvalid`) passou a "0 %". Revisão final de copy: pendente.
+- Testes, citados por símbolo:
+  - Serviço puro, sem banco: `findCoefficientValuesProblem (pure)` em `service.test.ts`. Cobre T-10 negativo, `[100.5,-1.5]` e `[99.5,-0.5]`. Sem a correção: 2 falhas.
+  - Serviço com Postgres, em `service.test.ts`, bloco "coefficient versions": T-11 soma; T-10 zero, rotulado "T-10 application half, service level" (o rótulo anterior "T-10 API half" era ambíguo: a chamada é direta ao serviço, não HTTP); T-10 negativo e negativo com soma 100 (2 casos). Sem a correção: 2 falhas.
+  - HTTP, `directorio-wifi-contract.test.ts`: T-11 (soma) e T-10 (zero). Negativo não chega ao serviço pela rota: `COEFFICIENT_RE` já recusa sinal (400 `validation_failed`, `errors.ts`). A recusa no serviço é defesa em profundidade.
+  - Import (`importUnits`/`parseCoefficient`) já recusa valor ≤ 0 por linha; não foi alterado.
+- T-10 (zero e negativo, RN-2): metade de aplicação coberta no serviço e no HTTP (nada é gravado). Metade de banco (CHECK `value > 0`) pendente (B1a).
+- T-2 reescrito: o draft não aceita mais soma ruim, então o teste grava a soma ruim depois da criação, e publish continua recusando.
+- Arquivos: commit `50c3490d8` = 5 `.ts` + 1 `.md`. Branch contra `origin/main`: 8 `.ts` + 1 `.tsx` + 1 `.md`.
+- Pendente de decisão do dono (registrado, não decidido):
+  - B1a: CHECK `value > 0` no banco (T-10 da spec de 303 linhas, D-M1-2 b). Exige migration; o número é decisão do dono (0155/0156 não escolhidos).
+  - B2: spec canônica `docs/specs/modulos/M1-directorio.md` truncada em `origin/main` (commit `c188989a4`, 171 linhas). A versão de 303 linhas está em `c188989a4^`. Restaurar é decisão do dono; não foi feito.
+  - P2: vigência com `>=` em `apps/api/src/modules/directorio/service.ts:853` (`previous.validFrom >= target.validFrom`, publish) contra spec 303 l.128 ("anterior"). Divergência registrada; não decidida.
+- Vigência (RN-3): já existia no publish (`VersionOrderError`; `versionOrderInvalid` em `handlers.ts:460`). Não foi tocada nesta entrega.
+- Verificações no commit de correção: `bash ../../scripts/test-db.sh src/modules/directorio` (a partir de `apps/api`) exit 0, 169 pass, 0 fail, 0 skip; tsc API exit 0; `biome lint` nos 5 `.ts` da API exit 0 sem diagnóstico; `openapi:check` exit 0; tsc web exit 0; `bun test` em `coefficient-draft.test.ts` exit 0 (9 pass); `biome lint` nos 3 `.ts`/`.tsx` web e no es-CO exit 0.
