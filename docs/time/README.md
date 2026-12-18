@@ -46,3 +46,53 @@ Os times têm **autonomia total** dentro da missão recebida: decidem como execu
 4. **Escritas coordenadas**: um dono por arquivo/PR por vez; escritas no GitHub agrupadas; fila de migrations respeitada (um turno por vez, slot confirmado no journal).
 5. **Decisões registradas**: decisão de arquitetura vira ADR; decisão do Julio é registrada e executada sem re-perguntar; decisão de produto pendente volta ao Julio com recomendação.
 6. **Reporte único**: a coordenação consolida as frentes num balanço só, sempre com barra de progresso (PRs, conflitos, migrations, módulos, organização).
+
+## Comparação com a referência do Google
+
+Fonte: Henderson, *Software Engineering at Google* (2017), seção 4.1 dos papéis, [arXiv:1702.01715](https://arxiv.org/pdf/1702.01715); e Winters, Manshreck e Wright, capítulo 5 sobre liderança, [abseil.io](https://abseil.io/resources/swe-book/html/ch05.html). A lista de papéis da fonte tem seis itens; tech lead aparece no capítulo de liderança.
+
+| Papel de referência | Onde está no nosso time | Situação |
+|---|---|---|
+| Engineering Manager | Coordenação (Lume) e o Julio como dono das decisões | Coberto. Gestão de pessoas não se aplica a agente |
+| Tech Lead (decisão técnica final do projeto) | Nível C de cada time | Coberto |
+| Software Engineer (a maior parte da construção) | `swe-fullstack` | Lacuna fechada: a carta não tinha time de implementação |
+| Research Scientist | — | Não adicionado: o escopo não tem objetivo de pesquisa. A avaliação de IA fica com Integrações/API e Arquitetura |
+| SRE | `devsecops` (a descrição já cita SRE) | Parcial: SLO e observabilidade não estão explícitos. Registrado no taskboard |
+| Product Manager | `product-manager` | Coberto |
+| Program ou Technical Program Manager | `gestor-programa` | Lacuna fechada |
+| Não listados na fonte: designer de UX e redator técnico | `ux-shadcn`, `design-system`, `ux-writer-es-co`, `spec-writer-tecnico` | Cobertos sem papel novo. A fonte cita redator só na biografia de um autor, não como papel |
+
+Dois times da carta não tinham arquivo de agente: **Integrações/API** (`integracoes-api`) e **FDE** (`fde-ph-co`). Ambos agora têm.
+
+## Skills de apoio por agente
+
+Fonte: [`Shubhamsaboo/awesome-llm-apps`](https://github.com/Shubhamsaboo/awesome-llm-apps), pasta `agent_skills/`, licença Apache-2.0. O uso é por referência: o agente lê o `SKILL.md` quando a tarefa casa. Copiar scripts para o repositório exige antes a revisão do `appsec` (eles rodam código local) e a atribuição Apache-2.0.
+
+| Skill | Agente | Para quê | Condição |
+|---|---|---|---|
+| `notary` | `critic`, `qa-engineer`, `gestor-programa` | Todo número de parecer ou balanço tem recibo verificável; sem recibo, sem número | Uso direto |
+| `scope-creep-detector` | `critic`, `swe-fullstack` | Confere se o PR ficou além da intenção declarada | Uso direto |
+| `commit-archaeologist` | `design-patterns`, `system-designer` | Entender por que o código existe antes de refatorar | Uso direto |
+| `dependency-doctor` | `devsecops`, `appsec` | Auditar `package.json` antes de atualizar dependências | Revisão do `appsec` antes de rodar |
+| `first-reader` | `spec-writer-tecnico`, `product-manager` | Leitor simulado de spec e PRD, para achar onde o leitor se perde | Uso direto |
+| `advisor-orchestrator-worker` | Coordenação (Lume) | Orquestração em três níveis, parecida com a regra de modelos desta carta | Checar antes: modelos de terceiros passam pelo roteador |
+| `thinking-out-loud` | `gestor-programa` | Triar ditado de voz em um resumo antes de agir | Só para ditado longo e ambíguo. Não substitui a regra de acatar decisões na ausência do dono, e nunca decide sozinho |
+
+Não adotadas: `arabic-text-doctor` (sem texto em árabe), `project-graveyard` (varre a máquina pessoal), `shift-brief` (sem colaborador externo), `self-improving-agent-skills` (exige Gemini e ADK) e `evals` (sem uso).
+
+## Ciclo de conclusão por módulo
+
+Um módulo só vira "completo" com todos os passos com evidência. O estado oficial é o do índice `docs/modulos/README.md` (decisão do dono, 2026-12-18); o cabeçalho da spec segue o índice, não o contrário.
+
+1. Brainstorm e PRD: `product-manager` e `fde-ph-co`.
+2. Regras de negócio com fonte: `analista-negocio-ph-co`. Quando houver direito, `legal-co` e a marcação `[PENDENTE-ASESOR]`.
+3. Fronteiras e integrações: `system-designer`, `solutions-architect` e `integracoes-api`.
+4. Spec técnica: `spec-writer-tecnico`, com `first-reader`.
+5. QA de spec: `qa-spec`. Cada regra tem um T-n que falharia com um defeito plausível.
+6. Parecer do crítico: `critic`, com `notary` nos números.
+7. Modelo de dados: `data-migrations` e `security-rls`.
+8. Implementação: `swe-fullstack`, `ux-shadcn`, `ux-writer-es-co` e `a11y-wcag`.
+9. Validação: `qa-engineer` e `appsec`. `privacy-habeas-data` quando houver dado pessoal.
+10. Fechamento: `gestor-programa` atualiza o taskboard com evidência. O estado no índice só muda com PR e evidência.
+
+A ordem dos módulos é decisão do dono. Recomendação: prioridade P0 do índice primeiro.

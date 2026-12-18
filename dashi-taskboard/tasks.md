@@ -401,3 +401,11 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+## Time e conclusão de módulos (2026-12-18)
+
+- [ ] Papéis novos no time: `integracoes-api`, `fde-ph-co`, `swe-fullstack` e `gestor-programa` em `.claude/agents/`, com a comparação e as skills por agente em `docs/time/README.md`. Branch `docs/time-papeis-google` a partir de origin/main, commit local, sem push. Falta: crítico PASS registrado antes do PR. [assumido: CTO em 2026-12-18]
+- [ ] Lacuna parcial de SRE: `devsecops` não tem SLO nem observabilidade explícitos (papel SRE da fonte do Google). Dono: DevSecOps. [assumido: CTO em 2026-12-18]
+- [ ] Módulos marcados como completos sem o ciclo de conclusão (brainstorm, PRD, regras, spec, QA de spec, parecer do crítico, implementação, validação). Pelo ciclo de 10 passos de `docs/time/README.md`, nenhum módulo cumpre tudo com evidência. Ordem dos módulos: decisão do dono; recomendação P0 do índice primeiro. [assumido: CTO em 2026-12-18]
+- [ ] Corpo de 47 specs ainda com o callout "Estado auditado (2026-12-12): `auditado` · 100%", que contradiz o cabeçalho alinhado ao índice (achado do crítico em `docs/estado-pelo-indice`, `f05f04f40`). Dono: docs. [assumido: CTO em 2026-12-18]
+- [ ] Skills de `awesome-llm-apps` (Apache-2.0): antes de copiar qualquer script para o repositório, revisão do `appsec`. Uso por referência não exige revisão. [assumido: CTO em 2026-12-18]
