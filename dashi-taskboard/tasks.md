@@ -286,7 +286,7 @@ Correções a conclusões anteriores desta sessão:
 
 Paridade rotas registradas x catálogo: `apps/api/src/openapi/route-parity.test.ts` (novo). Compara o que o Elysia registra com `ROUTE_CATALOG` nos dois sentidos. Exceções explícitas com motivo (`UNDOCUMENTED`): `GET /livez`, `GET /readyz`, `GET /metrics` (todos `detail.hide: true`) e `GET /v1/status/summary` (`hide: true`, decisão pendente: documentar ou manter oculta). Rotas da especificação sem código (para o dono da spec; não editado aqui): M4 `/v1/parcels/mine`; M3 check-in, timeline e webhook de acesso.
 
-Pendência de ambiente de escritor: 13 processos `omp` em `/Users/jcafeitosa/orca/workspaces/GestiaPH/<worker>`. Nenhum transcrito local tem os nomes dos arquivos não rastreados. A busca em workspaces por `find` ainda não foi feita.
+Pendência de ambiente de escritor: 13 processos `omp` em `<workspaces-GestiaPH>/<worker>`. Nenhum transcrito local tem os nomes dos arquivos não rastreados. A busca em workspaces por `find` ainda não foi feita.
 
 
 ## IPv4 + IPv6 (dual-stack), 2026-12-17 (noite)
@@ -415,3 +415,4 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - [ ] Fechamento de 2026-12-17 (linha anterior a esta seção) diz que os cabeçalhos de M10 foram alinhados ao índice. Hoje o cabeçalho de M10 diz `auditado` · 100% e o índice diz `defasada`. Corrigir o cabeçalho ou reabrir o item. Dono: docs.
 - [x] Skills de `awesome-llm-apps` testadas (workflow `wf_65de06c8-2de`): `dependency-doctor` ADOTAR com condições, em `.claude/skills/`. Dono: appsec.
 - [ ] Skills não adotadas: `notary`, `scope-creep-detector`, `commit-archaeologist`, `first-reader`, `advisor-orchestrator-worker` e `thinking-out-loud`, com motivos na carta. `notary` tem leitura de arquivo sem confinamento, o que é risco mesmo sem adoção. Reavaliar quando o upstream corrigir. Dono: CTO.
+- [ ] Caminhos absolutos de máquina fora deste branch: `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` (linha 16), `docs/archive/2026-12/programa/matriz-spec-codigo-2026-12-10.md` (linhas 27, 118, 214, 301) e `scripts/run-api-tests-gestiaph-stack.sh` (linha 8). Trocar por placeholder. Dono: DevSecOps.

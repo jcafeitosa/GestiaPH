@@ -82,9 +82,11 @@ Fonte: [awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps), pas
 | `advisor-orchestrator-worker` | NAO_ADOTAR | Teste: o loop completo não rodou (exige rede e chaves). Há bugs no envio do advisor | — |
 | `thinking-out-loud` | NAO_ADOTAR | Eval 2 falha contra o próprio template: a expectativa pede quatro seções e o formato tem cinco | — |
 
-Condições de `dependency-doctor` (do parecer do crítico): usar só com Python 3.11 ou mais novo, testado com 3.12; `--online` só com aprovação explícita do dono, porque envia nomes e versões de pacotes ao pypi.org; não é auditoria de CVE nem inventário de supply chain; a entrada se limita aos manifestos suportados; os evals comportamentais não foram executados e isso fica registrado.
+Condições de `dependency-doctor` (do parecer do crítico): usar só com Python 3.11 ou mais novo, testado com 3.12; `--online` só com aprovação explícita do dono, porque envia nomes e versões de pacotes ao pypi.org; não é auditoria de CVE nem inventário de supply chain; a entrada se limita aos manifestos suportados; os evals comportamentais (evals.json) e trigger-cases.json não foram executados, e isso fica registrado. Python 3.9 falha no parse de pyproject com mensagem enganosa (exit 2): correção pendente. O exemplo pathlib do SKILL.md não é reproduzível: correção pendente, fora da cópia.
 
 Skills não adotadas podem ser reavaliadas quando o upstream corrigir os bloqueios. Isso fica no taskboard.
+
+Fora da lista de testes, ficaram de fora sem teste: `arabic-text-doctor` (sem texto em árabe), `project-graveyard` (varre a máquina pessoal), `shift-brief` (sem colaborador externo), `self-improving-agent-skills` (exige Gemini e ADK) e `evals` (conjunto de testes do repositório de origem, não é skill).
 
 ## Ciclo de conclusão por módulo
 

@@ -18,4 +18,6 @@ Adotada: `dependency-doctor`, por veredito do crítico em 2026-12-18 (workflow `
 - `--online` só com aprovação explícita do dono, porque envia nomes e versões de pacotes ao pypi.org.
 - Não é auditoria de CVE nem inventário de supply chain.
 - Entrada limitada aos manifestos suportados: requirements, pyproject e package.json.
-- Os evals comportamentais da skill não foram executados.
+- Python 3.9 falha no parse de pyproject com mensagem enganosa (exit 2); correção pendente, cópia mantida idêntica ao upstream.
+- O exemplo pathlib do SKILL.md não é reproduzível; correção pendente, fora da cópia.
+- Os evals comportamentais (evals.json) e trigger-cases.json não foram executados.
