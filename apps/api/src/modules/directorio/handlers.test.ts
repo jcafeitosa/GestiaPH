@@ -5,6 +5,7 @@ import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
+  DEV_USER_ETA,
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
@@ -220,6 +221,12 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
   test("missing required column gives 400", async () => {
     const res = await onboard(DEV_USER_ALPHA, "unit_type\napartamento\n");
     expect(res.status).toBe(400);
+  });
+
+  test("director passes the import gate: invalid CSV gives 400 validation_failed, not 403", async () => {
+    const res = await onboard(DEV_USER_ETA, "unit_type\napartamento\n");
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("validation_failed");
   });
 
   test("row with a unit_type outside the catalogue gives 422 and names the field", async () => {
