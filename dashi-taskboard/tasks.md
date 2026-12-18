@@ -405,9 +405,23 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 
 ## Slice M1 RN-4 vínculo copropietario (2026-12-18, worktree `feat/m1-vinculo-rn4`)
 
-- Estado: implementado na worktree `feat/m1-vinculo-rn4`, base `origin/main` 0487c2d53. Sem PASS: o crítico ainda não emitiu parecer. Sem push, PR ou merge.
-- Escopo: a importação de unidades (caminho de produção que grava copropietario; seed `db/seed/modules/residents.ts` e fixtures de operações ficam fora, o seed ainda usa `onConflictDoNothing` nos copropietarios) recusa, por linha, um segundo copropietario vigente na mesma unidade (RN-4, T-13), com motivo de domínio. Residente não conta como copropietario. Removido `onConflictDoNothing` do insert de vínculos, que engolia a recusa e contava a linha como gravada.
+- Estado: branch `feat/m1-vinculo-rn4` na worktree `/private/tmp/claude-501/s/544903472764/scratchpad/wt-m1-vinculo`, base `origin/main` 0487c2d53. Commits locais (`git log origin/main..feat/m1-vinculo-rn4`). Sem push, PR ou merge. Rodada 2: correção dos bloqueios B1–B5 do crítico independente. Veredito do crítico sobre esta rodada: pendente.
+- Escopo: a importação de unidades (caminho de produção que grava copropietario) recusa, por linha, um segundo copropietario vigente na mesma unidade (RN-4), com motivo de domínio, antes de qualquer escrita e também no dry run. Residente não conta como copropietario. Removido `onConflictDoNothing` do insert de vínculos, que engolia a recusa e contava a linha como gravada. Corrida entre duas importações é recusada pelo mesmo motivo (23505 mapeado).
 - Migration: não necessária. O índice parcial `unit_membership_one_active_owner` já existe (migration 0003). Nada entrou em fila-migrations.
-- Limitações: "vigente" = `valid_to is null`, igual ao índice; valid_to futuro não é tratado (decisão do dono). Não existe rota para criar ou alterar vínculo avulso; não foi criada.
-- Spec: o texto de RN-4, T-13 e M1-10 não está em `docs/specs/modulos/M1-directorio.md` de origin/main. Não foi editada.
-- Testes: T-13 em `service.test.ts` (Postgres); `owner-rule.test.ts` (sem banco).
+- Limitações: "vigente" = `valid_to is null`, igual ao índice; valid_to futuro não é tratado (pendência de dono, sem decisão registrada). Não existe rota para criar ou alterar vínculo avulso; não foi criada.
+- Bloqueios do crítico:
+  - B1 (spec): resolvido no commit de spec. Bloco `RN-4` acrescentado ao fim de `docs/specs/modulos/M1-directorio.md` (seção 8). Limitação: a spec continua sem seções RN-1..RN-3, AC e modelo (desenho L-01, PR-01); o bloco é aditivo e não corrige o L-01. O ID `RN-4` foi mantido porque já aparece em `apps/api/src/db/schema.ts:663` e em `apps/api/src/tenant/m1-directorio-rls.test.ts:116` de main; o próximo ID livre pela numeração M1-Rxxx seria M1-R005, mas o anexo M1 já usa M1-R005 (RN-5) e M1-R004 (RN-4).
+  - B2 (colisão de ID): resolvido. T-13 virou `T-M1-RN4-1` a `T-M1-RN4-4` em código e spec. O T-13 do desenho (`dashi-taskboard/desenho/M1-directorio-desenho.md:280`) não foi alterado. Os commits `f74697bed` e `45b714d22` mantêm o rótulo antigo na mensagem (sem amend).
+  - B3 (fallback 23505): resolvido por `T-M1-RN4-3`, com corrida forçada por transação aberta. Mutação em cópia (remover o mapeamento): exit 1 com os testes novos e exit 0 com os testes anteriores.
+  - B4 (onConflictDoNothing): resolvido por `T-M1-RN4-4`. Mutação em cópia (restaurar o onConflictDoNothing): exit 1 com os testes novos e exit 0 com os testes anteriores.
+  - B5 (biome): resolvido. `published!.id` trocado por checagem explícita; `biome lint --error-on-warnings` exit 0 nos arquivos alterados.
+- Pendências de decisão do dono (não alteradas nesta rodada):
+  - R1: deadlock, não há rota para encerrar `valid_to`.
+  - R3: motivo de domínio em inglês (`unit already has an active copropietario (RN-4)`).
+  - R4: seed `apps/api/src/db/seed/modules/residents.ts:128` usa `onConflictDoNothing` nos copropietarios. Fora de escopo deste slice.
+- Pendências novas desta rodada:
+  - Colisão de rótulo `RN-4`: o anexo `docs/specs/modulos/M1-anexo-alta-copropiedad-catalogo.md:98` usa `M1-R004 (RN-4)` para outra regra (alta de copropiedad, D21). Decisão do dono sobre renomear uma das duas.
+  - PRs #1097 e #1111 também editam `docs/specs/modulos/M1-directorio.md` (contra base mais antiga): conflito esperado na ordem de merge. O bloco foi acrescentado ao fim do arquivo para reduzir o conflito.
+  - Teste de corrida depende de `pg_locks` e `pg_blocking_pids`; executado só pelo `scripts/test-db.sh`.
+  - `scripts/test-db.sh` falhou uma vez na provisão do broker MQTT (`Passwords do not match`, antes de qualquer teste). Na repetição, sem mudança de código, passou. Causa não isolada; o script de MQTT não é tocado por este branch.
+- Testes: `service.test.ts` (Postgres: T-M1-RN4-1 a T-M1-RN4-4 e o restante do arquivo) e `owner-rule.test.ts` (sem banco: T-M1-RN4-1, T-M1-RN4-2). Teste de índice: `m1-directorio-rls.test.ts` ("RN-4: a second active copropietario on the same unit is rejected").

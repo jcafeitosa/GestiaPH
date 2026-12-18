@@ -166,6 +166,21 @@ Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1
 > - M1-17: Validar fiscal adapter SAT
 > - M1-18: Implementar bank adapters concretos
 
+## 8. Regras de negócio (RN)
+
+### RN-4: um copropietario vigente por unidad
+
+- **Regra:** cada unidad tem no máximo um copropietario vigente (`valid_to` nulo). O residente é ocupante e nunca conta como titular: não conta como copropietario e não bloqueia a entrada de um copropietario.
+- **Aplicação:** a importação de unidades (`importUnits`, `apps/api/src/modules/directorio/service.ts`) recusa por linha, antes de qualquer escrita e também no dry run, um copropietario diferente do vigente da unidad. Motivo de domínio: `unit already has an active copropietario (RN-4)` (`apps/api/src/modules/directorio/owner-rule.ts`).
+- **Barreira no banco:** índice único parcial `unit_membership_one_active_owner` (`apps/api/db/migrations/0003_m1_directorio_e0.sql`). Uma corrida entre duas importações cai nesse índice (SQLSTATE 23505) e é recusada com o mesmo motivo de domínio; a linha nunca é contada como gravada.
+- **Testes:**
+  - T-M1-RN4-1: residente não conta como copropietario (`owner-rule.test.ts`, sem banco; `service.test.ts`, com banco).
+  - T-M1-RN4-2: segundo copropietario vigente é recusado, inclusive no dry run (`owner-rule.test.ts`; `service.test.ts`).
+  - T-M1-RN4-3: 23505 no insert de vínculo vira motivo de domínio, não erro genérico (`service.test.ts`; corrida forçada com transação aberta que segura o copropietario retido).
+  - T-M1-RN4-4: a recusa nunca vira gravação silenciosa; o copropietario retido segue como único vigente (`service.test.ts`).
+  - Índice sem importação: `apps/api/src/tenant/m1-directorio-rls.test.ts`, teste "RN-4: a second active copropietario on the same unit is rejected".
+- **Limitações:** "vigente" = `valid_to is null`, igual ao índice; `valid_to` futuro não é tratado. Não existe rota de vínculo avulso: o vínculo entra só pela importação. O seed (`apps/api/src/db/seed/modules/residents.ts`) ainda usa `onConflictDoNothing` nos copropietarios; fora deste bloco; spec sem RN-1..RN-3, AC e modelo de dados (desenho L-01).
+
 ---
 
 **Fonte:** DOC-STD-001 · M1-directorio · Atualizado 2026-12-17 · SD · P0
