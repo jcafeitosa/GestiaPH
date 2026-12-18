@@ -417,11 +417,11 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - docs-check (unidade: linhas de erro): base 603 erros (492 links + 58 órfãos + 53 frontmatter); HEAD 550 erros (492 links + 58 órfãos, conjuntos idênticos à base) + 10 avisos iguais. A versão anterior registrava 560, que somava os 10 avisos aos 550 erros. Pai de `1a946013a`: 714 (492 + 58 + 164).
 - Não alterados: seção de testes. Blocos de status no corpo (datas de auditoria anteriores, por exemplo "Estado auditado (2026-12-12)" em M1) podem divergir do frontmatter alinhado ao índice. Decisão do dono.
 - Pendências superadas por commits desta branch:
-  - 61 specs com frontmatter sem `---` de fechamento: superada por `73f512c8d`.
-  - Termos brasileiros de CPF/CNPJ/LGPD em texto (M24, M28, M30, M41, M57): superada por `6bd96f016`, exceto os identificadores listados abaixo.
-  - M51-locacion e M77 com `auditado`/100: superada por `72876a3b9`; valores agora alinhados ao índice por `969dab9df`.
-  - Discrepâncias de dono e prioridade em M51 e M77: superadas por `969dab9df` (valores do índice: DB/P2 e SEG/P2).
-  - Pacote CO apresentado como exigindo `cnpj` e `inscricao_estadual` (M41 linhas 179 e 266): superada por `5840c555c` (CC e NIT, de `country_packs/CO/document_types.json`).
+  - 61 specs com frontmatter sem `---` de fechamento: superada por `bb9dce2c2`.
+  - Termos brasileiros de CPF/CNPJ/LGPD em texto (M24, M28, M30, M41, M57): superada por `fde4bd5fb`, exceto os identificadores listados abaixo.
+  - M51-locacion e M77 com `auditado`/100: superada por `4f0847ad5`; valores agora alinhados ao índice por `1a946013a`.
+  - Discrepâncias de dono e prioridade em M51 e M77: superadas por `1a946013a` (valores do índice: DB/P2 e SEG/P2).
+  - Pacote CO apresentado como exigindo `cnpj` e `inscricao_estadual` (M41 linhas 179 e 266): superada por `60e572d5f` (CC e NIT, de `country_packs/CO/document_types.json`).
 - Pendências para decisão do dono (não resolvidas):
   - IDs duplicados (15 IDs): M1, M3, M4, M5 (x3), M6 (x3), M7 (x3), M8, M13, M21, M38, M51, M59, M63, M65, M72. M51: `M51-locacao-espacos-ociosos.md` (sem frontmatter, fora desta branch) e `M51-locacion-espacios-ociosos.md` (o índice aponta para este). O arquivo `M41-directorio-administradoras.md` existe, apesar de o índice não ter linha M41.
   - PR #1147 (`docs/links-mecanicos`) toca 67 arquivos de `docs/specs/modulos/`. Decidir a ordem de merge antes de rebasear.
@@ -430,6 +430,6 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
   - Mensagens `(handlers.ts)` citadas em M24, M28 e M30 não existem em `apps/` nem em `packages/` (busca vazia). São texto de spec, não evidência de código.
   - M41 cita `apps/api/src/tenant/administradoras.test.ts` (AC001), que não existe. Teste planejado.
   - "Inscrição estadual" em prosa (M41 linhas 196, 266 e 275): `[PENDENTE-ASESOR]`.
-  - R-a (sem ID): os 96 blocos de cobertura em `docs/specs/modulos/M*.md` (ex.: M1-directorio.md:33) dizem "confirmação escrita pendente (D-J1)". Em `docs/architecture/multi-pais-nucleo-y-adaptadores.md:124` e `docs/product/revisao-concorrentes/gap-analise.md:163`, D-J1 é outra decisão (modelo núcleo + pacote + adaptadores; decisão de fase; CEO). Não existe registro escrito da lista CO/AR/CL/PY/UY/MX com esse ID. O commit `611cc47f6` (mensagem) usa a mesma referência. Pendente do dono: dar ID ao registro da decisão por voz de 2026-12-18, ou trocar a referência nos blocos. Não editado: esta correção não altera specs.
+  - R-a (sem ID): os 96 blocos de cobertura em `docs/specs/modulos/M*.md` (ex.: M1-directorio.md:33) dizem "confirmação escrita pendente (D-J1)". Em `docs/architecture/multi-pais-nucleo-y-adaptadores.md:124` e `docs/product/revisao-concorrentes/gap-analise.md:163`, D-J1 é outra decisão (modelo núcleo + pacote + adaptadores; decisão de fase; CEO). Não existe registro escrito da lista CO/AR/CL/PY/UY/MX com esse ID. O commit `2bb6e97c8` (mensagem) usa a mesma referência. Pendente do dono: dar ID ao registro da decisão por voz de 2026-12-18, ou trocar a referência nos blocos. Não editado: esta correção não altera specs.
   - R-b: `docs/specs/modulos/M4-paqueteria.md` tem frontmatter (linhas 3 a 5: `estado: parcial`, `completude: 15`, `dono: SD`), igual ao índice, e corpo (linha 17: "Estado auditado (2026-12-12): `auditado` · 70%"). Divergência entre frontmatter e corpo. Pendente do dono. Não alterado.
 - Status: `aguardando crítico`. `qa-spec` e `critic` não rodaram nesta versão. Não marcar PASS nem `pronto`.
