@@ -404,7 +404,7 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 
 ## Lacuna 409 em signature-requests (2026-12-18)
 
-- Branch `fix/signature-requests-409`, a partir de `origin/main` (`c426f1bd3`). Worktree: `/private/tmp/claude-501/s/544903472764/scratchpad/wt-signature-409`.
+- Branch `fix/signature-requests-409`, a partir de `origin/main` (`c426f1bd3`), em worktree temporária.
 - Causa: o gate fechado (`DOCUMENT_ESIGN_GATE_OPEN` ausente) responde 409 `signature_gate_closed`, e a spec só declarava 501. `drive-links` já declara o 409 dele.
 - Correção: `RouteMeta.refusals` (novo campo em `types.ts`, emitido em `build-spec.ts`) e a entrada de `signature-requests` no catálogo com 409 além do 501. `docs/api/openapi.json` regenerado.
 - Teste: `build-spec.test.ts` falhou antes da correção (409 ausente) e passa depois.
