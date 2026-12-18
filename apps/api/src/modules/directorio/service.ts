@@ -1,9 +1,20 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
 import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
+import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
 import { MAX_AREA_M2 } from "./onboarding.ts";
 
 export type UnitRow = typeof units.$inferSelect;
+
+/** M1-RN007: every unit or coefficient write leaves one hash-chained audit row in the same transaction. */
+async function auditDirectorio(tx: DbTx, scope: TenantScope, action: string, entityRef: string): Promise<void> {
+  await appendAuditEntry(
+    tx,
+    scope.copropertyId,
+    { actorType: "user", actorId: scope.userId, action, entityRef },
+    loadAuditChainKey(),
+  );
+}
 export type PersonRow = typeof persons.$inferSelect;
 
 export type Page = { limit: number; offset: number };
@@ -95,8 +106,8 @@ export async function createUnit(scope: TenantScope, input: CreateUnitInput): Pr
       .where(eq(coproperties.id, scope.copropertyId));
     if (!co) throw new CopropertyNotFoundError();
 
-    return writeOrDuplicate(async () => {
-      const [row] = await tx
+    const row = await writeOrDuplicate(async () => {
+      const [inserted] = await tx
         .insert(units)
         .values({
           copropertyId: scope.copropertyId,
@@ -108,9 +119,11 @@ export async function createUnit(scope: TenantScope, input: CreateUnitInput): Pr
           areaM2: input.areaM2,
         })
         .returning();
-      if (!row) throw new Error("insert returned no row");
-      return row;
+      if (!inserted) throw new Error("insert returned no row");
+      return inserted;
     });
+    await auditDirectorio(tx, scope, "unit.create", `unit:${row.id}`);
+    return row;
   });
 }
 
@@ -180,7 +193,9 @@ export async function updateUnit(
         .where(and(eq(units.id, unitId), eq(units.copropertyId, scope.copropertyId)))
         .returning(),
     );
-    return row ?? null;
+    if (!row) return null;
+    await auditDirectorio(tx, scope, "unit.update", `unit:${row.id}`);
+    return row;
   });
 }
 
@@ -306,6 +321,9 @@ async function importBatch(
       })
       .returning({ id: units.id, unitCode: units.unitCode });
     const unitIdByCode = new Map(upserted.map((u) => [u.unitCode, u.id] as const));
+    for (const u of upserted) {
+      await auditDirectorio(tx, scope, existingCodes.has(u.unitCode) ? "unit.update" : "unit.create", `unit:${u.id}`);
+    }
 
     // One person per (document type, document) in the batch; the first occurrence wins.
     const personsByKey = new Map<string, ImportPersonInput>();
@@ -617,6 +635,7 @@ export async function importUnits(
           value: r.coefficient ?? "0",
         })),
       );
+      await auditDirectorio(tx, scope, "coefficient_version.create", `coefficient_version:${version.id}`);
       return version.id;
     });
   }
@@ -736,6 +755,7 @@ export function createCoefficientVersion(
       );
       return row;
     });
+    await auditDirectorio(tx, scope, "coefficient_version.create", `coefficient_version:${version.id}`);
     return { ok: true as const, version };
   });
 }
@@ -800,7 +820,25 @@ export function publishCoefficientVersion(
       .set({ status: "published" })
       .where(eq(coefficientVersions.id, target.id))
       .returning();
-    return row ?? null;
+    if (!row) return null;
+    await auditDirectorio(tx, scope, "coefficient_version.publish", `coefficient_version:${row.id}`);
+    return row;
+  });
+}
+
+/**
+ * M1-B012: the unit list of one coproperty as CSV rows (no contact data). Each export writes one
+ * unit.export audit row for the caller, in the same transaction as the read.
+ */
+export function exportUnits(scope: TenantScope): Promise<UnitRow[]> {
+  return withTenantContext(scope, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(units)
+      .where(eq(units.copropertyId, scope.copropertyId))
+      .orderBy(asc(units.unitCode));
+    await auditDirectorio(tx, scope, "unit.export", `coproperty:${scope.copropertyId}`);
+    return rows;
   });
 }
 
