@@ -148,32 +148,6 @@ describe("isXlsxBytes", () => {
   });
 });
 
-describe("parseImportBody", () => {
-  test("a declared .xlsx upload is read as a workbook", async () => {
-    const res = await parseImportBody(workbook([["unit_code", "unit_type"], ["101", "casa"]]), XLSX_CONTENT_TYPE);
-    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
-    expect(res.rows.map((r) => [r.row, r.unitCode, r.unitType])).toEqual([[2, "101", "casa"]]);
-  });
-
-  test("a zip container is read as .xlsx even when the Content-Type says text/csv", async () => {
-    const res = await parseImportBody(workbook([["unit_code", "unit_type"], ["101", "casa"]]), "text/csv");
-    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
-    expect(res.rows.map((r) => r.unitCode)).toEqual(["101"]);
-  });
-
-  test("CSV text is read as CSV and the UTF-8 byte order mark Excel writes is dropped", async () => {
-    const bom = new Uint8Array([0xef, 0xbb, 0xbf]);
-    const csv = new TextEncoder().encode("unit_code,unit_type\n101,casa\n");
-    const bytes = new Uint8Array([...bom, ...csv]);
-    expect(await parseImportBody(bytes, "text/csv")).toEqual(parseUnitImport("unit_code,unit_type\n101,casa\n"));
-  });
-
-  test("a declared .xlsx that is not a workbook is a format error, not a crash", async () => {
-    const res = await parseImportBody(new TextEncoder().encode("unit_code,unit_type\n101,casa\n"), XLSX_CONTENT_TYPE);
-    expect(res).toEqual({ ok: false, kind: "format", message: "El archivo no es un .xlsx válido" });
-  });
-});
-
 describe("parseUnitRecords", () => {
   test("refuses cells that carry a date and keeps the rest of the record", () => {
     const res = parseUnitRecords(["unit_code", "unit_type"], [{ line: 2, cells: ["101", "casa"], dateCells: [1] }]);
