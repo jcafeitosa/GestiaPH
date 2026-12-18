@@ -407,5 +407,5 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Estado medido: em `origin/main` (0487c2d53), `docs/api/openapi.json` está fora de sincronia com o código. `openapi:check` sai com 1 ("OpenAPI drift"). A regeneração acrescenta só o campo `node_id` (anyOf uuid ou null) nos dois esquemas de unidade (+24 linhas). Lint de erros (Spectral) passa.
 - Este branch faz só a regeneração. Nenhum código, nenhuma spec, nenhuma migration alterados.
 - Verificação: `bun run openapi:generate` (apps/api) e depois `bun run openapi:check` (exit 0); `bun run openapi:lint` na raiz (exit 0); `git diff --check` (exit 0).
-- Limitação: o campo `node_id` vem do trabalho de unidade na árvore, que ainda não está em `main`. Este branch só torna o artefato consistente com o código de `main`. Antes de PR, crítico deve confirmar.
+- Causa: o campo `node_id` já existe em `main` (`apps/api/src/db/schema.ts:284`, migração `apps/api/db/migrations/0037_space_node.sql:31`). O OpenAPI commitado é que estava atrás do código; a regeneração só o alinha.
 - Pendência: sem push e sem PR. Nenhum teste de integração novo foi rodado aqui.
