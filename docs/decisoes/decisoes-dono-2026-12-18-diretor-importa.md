@@ -28,12 +28,12 @@ Texto registrado (registro interno do CTO, 2026-12-18, linha da resposta do dono
 
 - Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
 - Escrita de persons, coeficientes e versões de coeficiente só para admin_ph; a leitura segue o que o código define (readContext).
-- Delegação: o diretor pode delegar o poder de importar a outra pessoa. Este registro não define o mecanismo. Ele vai para a spec do M1, com escopo, auditoria e revogação.
+- Delegação: regra fixada pelo dono em `decisoes-dono.md`, linha 553 (bloco "acatar as sugestões do CTO", 2026-12-18, por voz; transcrição não conferida): quem pode receber = pessoa cadastrada na administradora, uma pessoa por delegação, excluindo `accountant` e papéis de plataforma; prazo máximo de 90 dias, renovável por ato explícito; alcance só unidades. Este registro não define o mecanismo técnico (tela, auditoria, revogação), que vai para a spec do M1.
 
 ## 5. Status
 
 - Decidida: sim, pelo dono/CEO em 2026-12-18.
-- Delegação: **a especificar**. Não há implementação nem spec de delegação até este ponto.
+- Delegação: regra fixada (`decisoes-dono.md`, linha 553). Mecanismo (implementação e spec de tela, auditoria e revogação): pendente; não há implementação nem spec de delegação até este ponto.
 
 ## 6. Condição de merge
 
