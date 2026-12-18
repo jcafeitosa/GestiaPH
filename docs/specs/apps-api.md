@@ -141,7 +141,7 @@ Contratos en `packages/contracts/src/` (`@gestiaph/contracts/*`). Sólo `tenant.
 - Eventos: existe event store append-only por `coproperty_id` (`apps/api/db/migrations/0004_event_store.sql`, `apps/api/src/events/event-store.ts`, RLS). No hay bus de eventos ni outbox. "não implementado".
 
 ## Estado real no repo (evidência)
-Arranque: `apps/api/src/index.ts:3-9` (PORT 3000, `0.0.0.0`); `apps/api/Dockerfile` (`oven/bun:alpine`, `bun install --frozen-lockfile --ignore-scripts --production`, `CMD ["bun","src/index.ts"]`, healthcheck `/health`).
+Arranque: `apps/api/src/index.ts:3-9` (PORT 3000, `0.0.0.0`); `apps/api/Dockerfile` (base `gestiaph-mirror/bun:1.4.5-alpine` por digest, espejo de `oven/bun`, `bun install --frozen-lockfile --ignore-scripts --production`, `CMD ["bun","src/index.ts"]`, healthcheck `/health`).
 
 Entorno: `apps/api/src/env.ts:8-30` (getters perezosos; requeridos `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `WEB_ORIGIN`, `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`; `GESTIAPH_E0_DEV_AUTH` activa dev).
 
