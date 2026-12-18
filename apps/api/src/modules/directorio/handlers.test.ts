@@ -1,5 +1,6 @@
-// M1 directorio routes: auth, role and input validation. Runs without a database: every
-// assertion is decided before the first query. Dev auth is enabled for the duration.
+// M1 directorio routes: auth, role and input validation. This file requires TEST_DATABASE_URL
+// (run it with scripts/test-db.sh). Only the cases that decide without a query are settled
+// before the first query. Dev auth is enabled for the duration.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {

@@ -1,8 +1,8 @@
 # Dashi taskboard — GestiaPH (épicos do blueprint 06)
 
 Fonte: `docs/desenhos/2026-12/blueprint/06-backlog-ondas.md`, tabelas formais de Onda 0 a 3.
-Gerado por script a partir da fonte, não à mão. `verified: no` significa que ainda não foi checado contra a spec do módulo nem contra o código.
-Extensões (seções fora das tabelas formais, a partir da linha 68 da fonte) **não estão nesta lista**; ver a seção no fim.
+Mantido à mão: não há gerador no repositório (busca de 2026-12-18 por script que escreva este arquivo não achou nenhum). `verified: no` significa que ainda não foi checado contra a spec do módulo nem contra o código.
+Extensões (seções fora das tabelas formais, a partir da linha 68 da fonte) **não estão nesta lista**; a seção `## Extensões` começa na linha 49 deste arquivo, não no fim.
 
 Total de épicos extraídos: 37. O README do blueprint diz 36 (com 11 na Onda 1); a linha B1.12 foi acrescentada depois da contagem do README ("novo, paridade 2026-12-12"). Decidido pelo advisor por delegação do usuário, 2026-12-16: vale 37; revogável pelo CTO.
 
@@ -405,6 +405,6 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 
 ## M1: director não importa unidades (fix/m1-director-nao-importa, 2026-12-18) — CANCELADA
 
-- Estado: cancelada. Docs e código da reversão em `fix/m1-director-nao-importa`; mesclar após o parecer do crítico, conforme a decisão do dono de 2026-12-18. A restrição (bb8ff99d9) foi revertida por commits novos na mesma branch (bbe0458cf).
-- Decisão: dono/CEO, 2026-12-18, por voz, registrada em docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md (registro interno do CTO, fora do repositório, em decisoes-dono.md). O diretor mantém o poder de importar unidades, conforme a decisão de 2026-12-10 em dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63.
+- Estado: cancelada. Docs e código da reversão em `fix/m1-director-nao-importa`; mesclar somente com parecer APROVADO e verificações verdes; condição registrada em docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md, seção 6. A restrição (bb8ff99d9) foi revertida por commits novos na mesma branch (bbe0458cf).
+- Decisão: dono/CEO, 2026-12-18, por voz, registrada em docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md (registro interno do CTO, fora do repositório, em decisoes-dono.md). A resposta registrada (decisoes-dono.md:519) diz "deve ter o poder de importar unidades". Paráfrase do CTO, não fala do dono: o diretor continua com o poder de importar unidades, conforme a decisão de 2026-12-10 em dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63.
 - Consequência: a restrição que deixava só admin_ph importar foi introduzida por bb8ff99d9 e revertida por bbe0458cf; ela não se aplica. Delegação do poder de importar pelo diretor é regra nova do M1, a especificar (escopo, auditoria, revogação, quem recebe).

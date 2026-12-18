@@ -37,8 +37,8 @@ Texto registrado (registro interno do CTO, 2026-12-18, linha da resposta do dono
 
 ## 6. Condição de merge
 
-Decisão separada do dono/CEO, da mesma data. Não faz parte da resposta da seção 2.
+Registro separado da seção 2, da mesma data (fonte: `decisoes-dono.md`, linhas 530 e 531, registro interno do CTO).
 
 - Frase registrada (transcrição não conferida): "Tudo que tiver passando verde após o crítico pode ser feito o push e o merge."
-- Origem: decisão do dono registrada em 2026-12-18, por voz.
-- Escopo: somente itens com parecer de crítico APROVADO no HEAD final e verificações exigidas em verde (tsc, testes, openapi:check, biome, drift quando houver migração). Itens bloqueados ou sem parecer não entram.
+- Origem: resposta do dono registrada em 2026-12-18, por voz (`decisoes-dono.md`, linha 530).
+- Escopo, resumo do CTO (paráfrase, sem aspas; não é fala do dono; `decisoes-dono.md`, linha 531): só itens com parecer de crítico APROVADO no HEAD final e todas as verificações exigidas em verde (tsc, testes, openapi:check, biome, drift quando houver migração). Itens bloqueados ou sem parecer ficam fora.
