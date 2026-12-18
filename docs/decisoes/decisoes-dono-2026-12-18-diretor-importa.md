@@ -8,7 +8,7 @@ Registro versionado da decisão do dono/CEO sobre quem importa unidades no direc
 
 Resumo da pergunta, não transcrição (registro interno do CTO, `decisoes-dono.md`, linha 518): manter a decisão de 2026-12-10 (diretor cria, edita e importa unidades) ou revogar o poder de importar. O objeto é a importação de unidades pelo CSV de onboarding (`POST /v1/onboarding/imports`).
 
-A pergunta sobre delegação (o diretor pode delegar esse poder a outra pessoa?) não consta do registro. Ela é formulação do CTO, não pergunta feita ao dono.
+A delegação não consta da pergunta registrada (linha 518). Ela aparece na resposta registrada (linha 519).
 
 ## 2. Resposta do dono
 
