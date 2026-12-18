@@ -48030,6 +48030,174 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/persons/{id}/anonymize": {
+      "post": {
+        "operationId": "postV1PersonsByIdAnonymize",
+        "parameters": [
+          {
+            "description": "Identifier of the person.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "person": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "copropertyId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "countryCode": {
+                          "maxLength": 2,
+                          "minLength": 2,
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "documentNumber": {
+                          "type": "string"
+                        },
+                        "documentType": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "userId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "copropertyId",
+                        "countryCode",
+                        "documentType",
+                        "documentNumber",
+                        "userId",
+                        "fullName",
+                        "email",
+                        "phone",
+                        "createdAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "person"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Anonymize the personal data of a person (document number, email, phone); audited",
+        "tags": [
+          "directorio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/platform/ai/kill-switch": {
       "post": {
         "operationId": "postV1PlatformAiKill-switch",

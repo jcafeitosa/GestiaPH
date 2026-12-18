@@ -401,3 +401,18 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+
+## M1-8: rota de anonimização de `person` (admin_ph, auditada, D-M1-3) (2026-12-18)
+
+Branch `feat/m1-anonimizacao-person` (worktree `scratchpad/wt-m1-anon`), a partir de `origin/main` `0487c2d53`. Sem PASS: o crítico ainda não emitiu parecer; nada de PR ou merge até o registro.
+
+- [x] Rota `POST /v1/persons/:id/anonymize` (admin_ph, via `adminContext`): zera `document_number` para `ANON-<id>` (único por copropiedad), `email` e `phone`. Mantém id, nome, tipo de documento, `user_id` e vínculos. Não apaga linha. Escreve `person.anonymize` com ator na mesma transação; o registro de auditoria não traz dado pessoal. 404 `person_not_found` para pessoa fora da copropiedad.
+- [x] Testes T-12 em `apps/api/src/modules/directorio/anonymize-person.test.ts`: 403 para director, consejo, residente e copropietario; 400 para id inválido; efeito no registro; auditoria com ator; outras pessoas inalteradas; cross-tenant e id ausente.
+- [x] Sem migration (`person` já tem policy FOR ALL e GRANT UPDATE para `gestiaph_app`).
+- [x] OpenAPI: `docs/api/openapi.json` regenerado (só adições); catálogo e `route-auth.test.ts` atualizados.
+- [ ] Parecer do crítico independente (sem PASS).
+- [ ] Decisão do dono: `full_name` é dado pessoal e continua no registro, porque o pedido listou só documento, correo e teléfono. Confirmar com o asesor legal (Q-3).
+- [ ] Decisão do dono: anonimizar pessoa já anonimizada grava nova linha de auditoria (hoje sim; sem trava).
+- [ ] Interface web da rota não existe; só a API.
+- [ ] Spec `docs/specs/modulos/M1-directorio.md` em `origin/main` tem 171 linhas e não traz D-M1-3, M1-8 nem T-12. Esses itens estão na versão de 303 linhas (commit `5dccff70e`, restaurada em `a4378e72e`, branch `docs/m1-restaurar-spec-303`). Sincronizar a spec é decisão do dono da spec.

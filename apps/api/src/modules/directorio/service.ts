@@ -167,6 +167,29 @@ export function createPerson(scope: TenantScope, input: CreatePersonInput): Prom
 }
 
 /**
+ * M1-8 / D-M1-3: anonymizes the personal data of one person (document number, email, phone). The row, its id, full
+ * name, document type, user link and memberships stay; nothing is deleted. document_number is NOT NULL and unique per
+ * coproperty, so it gets a per-row placeholder "ANON-<person id>". Returns null when the person is not in the active
+ * coproperty. Writes one person.anonymize audit row in the same transaction; the audit row carries no personal data.
+ */
+export function anonymizePerson(scope: TenantScope, personId: string): Promise<PersonRow | null> {
+  return withTenantContext(scope, async (tx) => {
+    const [row] = await tx
+      .update(persons)
+      .set({
+        documentNumber: sql`'ANON-' || ${persons.id}::text`,
+        email: null,
+        phone: null,
+      })
+      .where(and(eq(persons.id, personId), eq(persons.copropertyId, scope.copropertyId)))
+      .returning();
+    if (!row) return null;
+    await auditDirectorio(tx, scope, "person.anonymize", `person:${row.id}`);
+    return row;
+  });
+}
+
+/**
  * Partial update. Returns null when the unit does not exist in the active coproperty
  * (RLS plus the explicit filter); the caller answers 404 without revealing other tenants.
  */

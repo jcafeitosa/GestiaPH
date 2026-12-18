@@ -68,6 +68,7 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "PATCH /v1/units/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/persons": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/persons": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/persons/:id/anonymize": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/coefficients/current": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/coefficients/versions": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/wifi/credentials": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },

@@ -3,6 +3,7 @@ import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { hasAnyRole, hasCouncilShellAccess, Role } from "../../auth/roles.ts";
 import {
+  anonymizePerson,
   AreaOutOfRangeError,
   createPerson,
   createUnit,
@@ -290,6 +291,16 @@ export async function handleCreatePerson(request: Request): Promise<Response> {
   } catch (err) {
     return writeErrorResponse(err);
   }
+}
+
+/** M1-8 / D-M1-3: admin_ph only (adminContext). Replaces the personal data of one person; the audit row is written by the service. */
+export async function handleAnonymizePerson(request: Request, personId: string): Promise<Response> {
+  const ctxOrErr = await adminContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!isUuidV4(personId)) return errorResponse("validationFailed");
+  const row = await anonymizePerson(ctxOrErr, personId);
+  if (!row) return errorResponse("personNotFound");
+  return Response.json({ person: row });
 }
 
 export async function handleUpdateUnit(request: Request, unitId: string): Promise<Response> {

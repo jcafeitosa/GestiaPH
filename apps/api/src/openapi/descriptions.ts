@@ -190,6 +190,7 @@ export const PATH_PARAMETER_DESCRIPTIONS: Descriptions = {
   "/v1/platform/ops/jobs/:code": "Code of the background job to retry.",
   "/v1/platform/sales/leads/:id": "Identifier of the sales lead.",
   "/v1/platform/sales/proposals/:id": "Identifier of the sales proposal.",
+  "/v1/persons/:id": "Identifier of the person.",
   "/v1/polls/:id": "Identifier of the poll.",
   "/v1/pqrs/:id": "Identifier of the PQRS request.",
   "/v1/common-areas/:id": "Identifier of the common area.",

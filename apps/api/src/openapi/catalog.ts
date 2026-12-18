@@ -1367,6 +1367,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: personResponseSchema,
     successStatus: 201,
   },
+  "POST /v1/persons/:id/anonymize": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Anonymize the personal data of a person (document number, email, phone); audited",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: personResponseSchema,
+  },
   "POST /v1/onboarding/imports": {
     access: "tenant",
     tag: "directorio",

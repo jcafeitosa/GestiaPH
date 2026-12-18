@@ -112,6 +112,11 @@ export const tenantErrors = {
     message: "La unidad no existe en esta copropiedad.",
     status: 404,
   },
+  personNotFound: {
+    code: "person_not_found",
+    message: "La persona no existe en esta copropiedad.",
+    status: 404,
+  },
   copropertyNotFound: {
     code: "coproperty_not_found",
     message: "La copropiedad activa no existe.",
