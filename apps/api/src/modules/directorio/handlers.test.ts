@@ -291,6 +291,14 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
     expect(res.status).toBe(400);
     expect(await res.text()).toContain("El archivo no es un .xlsx válido");
   });
+
+  test(".xlsx that expands past the ceiling is refused with 422 import_archive_too_large (no DB reached)", async () => {
+    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(11 * 1024 * 1024) }, { level: 9 });
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    const res = await onboardXlsx(bomb);
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: string }).error).toBe("import_archive_too_large");
+  });
 });
 
 // G-TENANT over HTTP (spec M1 line 62): the header names coproperty B and the file carries a unit_code of A.

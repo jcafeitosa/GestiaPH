@@ -349,6 +349,7 @@ export async function handleImportUnits(request: Request): Promise<Response> {
   if (bytes === null) return errorResponse("payloadTooLarge");
   const parsed = await parseImportBody(bytes, request.headers.get("content-type"));
   if (!parsed.ok) {
+    if (parsed.kind === "limit") return errorResponse("importArchiveTooLarge");
     if (parsed.kind === "format") return errorResponse("validationFailed", { message: parsed.message });
     return errorResponse("importRowsInvalid", { errors: parsed.errors });
   }

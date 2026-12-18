@@ -77,6 +77,8 @@ export type ImportRecord = { line: number; cells: string[]; dateCells?: readonly
 export type ParseResult =
   | { ok: true; rows: ParsedUnitRow[] }
   | { ok: false; kind: "format"; message: string }
+  /** The .xlsx expands past the archive ceiling (zip bomb guard): refused before any spreadsheet parsing. */
+  | { ok: false; kind: "limit" }
   | { ok: false; kind: "rows"; errors: RowError[] };
 
 /**

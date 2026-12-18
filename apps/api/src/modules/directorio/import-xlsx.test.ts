@@ -141,6 +141,28 @@ describe("parseUnitXlsx", () => {
   });
 });
 
+describe("parseUnitXlsx: zip bomb ceiling", () => {
+  test("an archive that inflates past the ceiling is refused as a limit, and the sheet reader is never called", async () => {
+    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(11 * 1024 * 1024) }, { level: 9 });
+    let reads = 0;
+    const res = await parseUnitXlsx(bomb, async () => {
+      reads += 1;
+      throw new Error("the reader must not see a refused archive");
+    });
+    expect(res).toEqual({ ok: false, kind: "limit" });
+    expect(reads).toBe(0);
+  });
+
+  test("a workbook of several thousand rows within the ceiling is read in full", async () => {
+    const rows: Cell[][] = [["unit_code", "unit_type"]];
+    for (let i = 0; i < 2000; i++) rows.push([String(1000 + i), "casa"]);
+    const res = await parseUnitXlsx(workbook(rows));
+    if (!res.ok || !("rows" in res)) throw new Error("expected rows");
+    expect(res.rows).toHaveLength(2000);
+    expect(res.rows[1999]?.unitCode).toBe("2999");
+  });
+});
+
 describe("isXlsxBytes", () => {
   test("recognises the zip signature of a workbook and rejects CSV text", () => {
     expect(isXlsxBytes(workbook([["unit_code", "unit_type"]]))).toBe(true);

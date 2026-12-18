@@ -7,6 +7,7 @@ import {
   type SheetData,
 } from "read-excel-file/universal-single-thread";
 import { type ImportRecord, type ParseResult, parseUnitImport, parseUnitRecords } from "./onboarding.ts";
+import { checkXlsxArchive } from "./xlsx-archive.ts";
 
 /** Every .xlsx file is a zip container: it starts with "PK" 0x03 0x04. */
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
@@ -55,14 +56,23 @@ function isBlank(value: unknown): boolean {
   return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
 }
 
+/** Reads a workbook's sheets. Injectable so tests can show that a refused archive never reaches the reader. */
+export type SheetReader = (bytes: Uint8Array) => Promise<SheetData>;
+
 /**
- * Parses the first sheet of an .xlsx file. Blank rows are skipped but keep their spreadsheet line number, so the
- * report matches the row the user sees in Excel. Trailing blank header columns are dropped.
+ * Parses the first sheet of an .xlsx file. The archive is checked against the zip bomb ceiling first, and the reader
+ * only sees bytes that pass. Blank rows are skipped but keep their spreadsheet line number, so the report matches the
+ * row the user sees in Excel. Trailing blank header columns are dropped.
  */
-export async function parseUnitXlsx(bytes: Uint8Array): Promise<ParseResult> {
+export async function parseUnitXlsx(bytes: Uint8Array, read: SheetReader = readSheet): Promise<ParseResult> {
+  const archive = checkXlsxArchive(bytes);
+  if (!archive.ok) {
+    if (archive.reason === "limit") return { ok: false, kind: "limit" };
+    return { ok: false, kind: "format", message: INVALID_FILE };
+  }
   let sheet: SheetData;
   try {
-    sheet = await readSheet(bytes);
+    sheet = await read(bytes);
   } catch (err) {
     const message = readErrorMessage(err);
     if (message === null) throw err;
