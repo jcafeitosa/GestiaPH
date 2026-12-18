@@ -406,7 +406,7 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 ## Slice M1 RN-4 vínculo copropietario (2026-12-18, worktree `feat/m1-vinculo-rn4`)
 
 - Estado: implementado na worktree `feat/m1-vinculo-rn4`, base `origin/main` 0487c2d53. Sem PASS: o crítico ainda não emitiu parecer. Sem push, PR ou merge.
-- Escopo: a importação de unidades (única rota que grava `unit_membership`) recusa, por linha, um segundo copropietario vigente na mesma unidade (RN-4, T-13), com motivo de domínio. Residente não conta como copropietario. Removido `onConflictDoNothing` do insert de vínculos, que engolia a recusa e contava a linha como gravada.
+- Escopo: a importação de unidades (caminho de produção que grava copropietario; seed `db/seed/modules/residents.ts` e fixtures de operações ficam fora, o seed ainda usa `onConflictDoNothing` nos copropietarios) recusa, por linha, um segundo copropietario vigente na mesma unidade (RN-4, T-13), com motivo de domínio. Residente não conta como copropietario. Removido `onConflictDoNothing` do insert de vínculos, que engolia a recusa e contava a linha como gravada.
 - Migration: não necessária. O índice parcial `unit_membership_one_active_owner` já existe (migration 0003). Nada entrou em fila-migrations.
 - Limitações: "vigente" = `valid_to is null`, igual ao índice; valid_to futuro não é tratado (decisão do dono). Não existe rota para criar ou alterar vínculo avulso; não foi criada.
 - Spec: o texto de RN-4, T-13 e M1-10 não está em `docs/specs/modulos/M1-directorio.md` de origin/main. Não foi editada.
