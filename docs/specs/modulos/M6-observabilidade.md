@@ -10,7 +10,7 @@ owner_role: "SD-C"
 gateguard_compliance: true
 country_pack: CO
 country_pack_version: 1.0.0
-country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
+country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 ---
 # M6 Observabilidade: especificação técnica
 
