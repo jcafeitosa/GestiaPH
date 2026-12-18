@@ -3,14 +3,15 @@
 // with its pre-invoice. Idempotent: fixed ids and the unique keys make a second run change nothing.
 // The NIT is fictional demo data. Queue money is JSON decimal strings (JSON has no bigint).
 //
-// OPEN DECISIONS. This seed settles neither one; both stay open until the CEO decides.
-// (a) Legacy rows in real environments. Databases seeded before the digits-only key keep their rows keyed "900123456-7"
-//     (unreachable by the routes). This seed does not remove them, and what to do with them in real environments is
-//     still open. README.md:102 documents `docker compose down -v` as the local reset that deletes local dev data. scripts/test-db.sh runs it only on the ephemeral test cluster.
-// (e) Duplicate numbering risk. This seed adds a second numbering space, issuer key "900123456", with FE consecutives 1
-//     and 2 in each demo coproperty. A database seeded earlier already holds FE consecutives 1 and 2 under "900123456-7"
-//     in the same coproperties. fiscal_emission_number_unique and fiscal_numbering_range_no_overlap are both keyed by
-//     issuer_nit, so the database accepts both spaces without error, and one NIT can end up with duplicate consecutives.
+// DECISIONS (CEO, 2026-12-18). The issuer key follows the DIAN standard: the NIT digits without the check digit
+// (technical annex v1.9, Resolución 000165 de 2023). The check digit is not part of the key; it is computed by
+// dianCheckDigit (nit-dv.ts). The demo NIT 900123456 has check digit 8. The legacy key 900123456-7 used 7, which is
+// not the DIAN value, so that key was wrong as well as unreachable.
+// Legacy rows: this is a development database, not production. A database seeded with the legacy key keeps those
+// rows and must be reset (docker compose down -v, README.md:102). fiscal_emission_number refuses DELETE, so the
+// rows cannot be removed in place.
+// Duplicate numbering (former decision e): resolved by not seeding the legacy key any more. A dev database that is
+// not reset still holds FE 1 and 2 under "900123456-7"; the reset removes that risk.
 //
 // Guards that apply to these rows. fiscal_emission_number (migration 0113): the trigger fiscal_emission_number_guard
 // refuses every DELETE. It refuses every UPDATE except the single registrada-to-anulada move with its DIAN reason. anulada is final. The identity columns (id, coproperty, issuer, prefix, consecutive, cufe, created_at) are immutable. fiscal_numbering_range
