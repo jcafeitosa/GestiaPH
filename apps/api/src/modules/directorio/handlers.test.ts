@@ -17,6 +17,7 @@ beforeEach(() => {
 });
 
 const app = createApp();
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
 function req(
   method: string,
@@ -34,7 +35,7 @@ function req(
   });
 }
 
-describe("M1 directorio routes: auth and role", () => {
+describe.skipIf(!enabled)("M1 directorio routes: auth and role (needs TEST_DATABASE_URL)", () => {
   test("no dev user header gives 401", async () => {
     const res = await app.handle(req("GET", "/v1/units", null));
     expect(res.status).toBe(401);
@@ -65,7 +66,7 @@ describe("M1 directorio routes: auth and role", () => {
   });
 });
 
-describe("M1 directorio routes: input validation (admin_ph, needs TEST_DATABASE_URL)", () => {
+describe.skipIf(!enabled)("M1 directorio routes: input validation (admin_ph, needs TEST_DATABASE_URL)", () => {
   test("POST /v1/units without unit_code gives 400", async () => {
     const res = await app.handle(
       req("POST", "/v1/units", DEV_USER_ALPHA, { unit_type: "apartamento" }),
@@ -246,7 +247,7 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
   });
 });
 
-describe("M1 coefficient routes (needs TEST_DATABASE_URL)", () => {
+describe.skipIf(!enabled)("M1 coefficient routes (needs TEST_DATABASE_URL)", () => {
   test("unit PATCH cannot change the coefficient: 409 coefficient_version_required (RN-3)", async () => {
     const res = await app.handle(
       req("PATCH", `/v1/units/${crypto.randomUUID()}`, DEV_USER_ALPHA, { coefficient: "12.5" }),
