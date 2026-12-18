@@ -210,3 +210,26 @@ describe("checkXlsxArchive: a zip64 marker in an entry's own fields is a format 
     expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "format" });
   });
 });
+
+describe("checkXlsxArchive: the end-of-central-directory record must end the file", () => {
+  /** Appends `tail` after a zip, and sets the EOCD's comment length to `commentLength`. */
+  function withTail(bytes: Uint8Array, tail: string, commentLength: number): Uint8Array {
+    const body = bytes.slice();
+    const eocd = body.byteLength - 22;
+    view(body).setUint16(eocd + 20, commentLength, true);
+    const out = new Uint8Array(body.byteLength + tail.length);
+    out.set(body);
+    out.set(strToU8(tail), body.byteLength);
+    return out;
+  }
+
+  test("an archive comment whose declared length reaches the end of the file is accepted", () => {
+    const bytes = withTail(zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n") }), "exported by a tool", 18);
+    expect(checkXlsxArchive(bytes)).toEqual({ ok: true });
+  });
+
+  test("bytes after the end-of-central-directory record that its comment length does not cover are a format error", () => {
+    const bytes = withTail(zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n") }), "junk", 0);
+    expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "format" });
+  });
+});
