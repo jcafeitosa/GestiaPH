@@ -144,8 +144,10 @@ describe("visitor entry canary", () => {
 		const { draft } = scannedDraft();
 		const captured: string[] = [];
 		const originalFetch = globalThis.fetch;
-		const originalStorage = (globalThis as { localStorage?: unknown })
-			.localStorage;
+		const originalStorageDescriptor = Object.getOwnPropertyDescriptor(
+			globalThis,
+			"localStorage",
+		);
 		globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
 			captured.push(String(init?.body ?? ""));
 			return new Response(JSON.stringify({ visit: {} }), {
@@ -170,7 +172,9 @@ describe("visitor entry canary", () => {
 			expect(outcome).toEqual({ kind: "done" });
 		} finally {
 			globalThis.fetch = originalFetch;
-			(globalThis as { localStorage?: unknown }).localStorage = originalStorage;
+			if (originalStorageDescriptor)
+				Object.defineProperty(globalThis, "localStorage", originalStorageDescriptor);
+			else delete (globalThis as { localStorage?: unknown }).localStorage;
 		}
 		expect(captured).toHaveLength(1);
 		expectNoCanary(captured[0] ?? "");
