@@ -9,6 +9,7 @@ import {
   coefficientVersionCreateBodySchema,
   coefficientVersionSchema,
   guestPasswordSchema,
+  onboardingImportArchiveTooLargeSchema,
   onboardingImportBodySchema,
   onboardingImportDryRunResponseSchema,
   onboardingImportRejectedSchema,
@@ -32,6 +33,7 @@ import {
   wifiPasswordChangeBodySchema,
 } from "@gestiaph/contracts/directorio";
 import { radiusAuthorizeBodySchema, radiusAuthorizeResponseSchema } from "@gestiaph/contracts/wifi-nas";
+import { zipSync } from "fflate";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
@@ -49,6 +51,8 @@ import {
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
 import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { XLSX_CONTENT_TYPE } from "./import-xlsx.ts";
+import { MAX_XLSX_UNCOMPRESSED_BYTES } from "./xlsx-archive.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
@@ -89,14 +93,16 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     method?: string;
     body?: unknown;
     raw?: string;
+    bytes?: Uint8Array;
     contentType?: string;
     headers?: Record<string, string>;
   };
 
   function call(path: string, opts: Opts): Promise<Response> {
     const headers = new Headers({ "x-dev-user-id": opts.user, "x-coproperty-id": opts.copro, ...opts.headers });
-    let body: string | undefined;
-    if (opts.raw !== undefined) body = opts.raw;
+    let body: string | Uint8Array | undefined;
+    if (opts.bytes !== undefined) body = opts.bytes;
+    else if (opts.raw !== undefined) body = opts.raw;
     else if (opts.body !== undefined) body = JSON.stringify(opts.body);
     if (body !== undefined) headers.set("content-type", opts.contentType ?? "application/json");
     const method = opts.method ?? (body !== undefined ? "POST" : "GET");
@@ -237,6 +243,14 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     const res = await call("/v1/onboarding/imports", { ...adminA, raw: mixed, contentType: "text/csv" });
     const rejected = await parseOk(res, onboardingImportRejectedSchema, 422);
     expect(rejected.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["3:unit_type"]);
+  });
+
+  test("POST /v1/onboarding/imports: an xlsx that expands past the ceiling is refused (422, archive-limit body)", async () => {
+    // A few kilobytes on disk, far past the ceiling once inflated: the upload limit does not catch it, the archive check does.
+    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(MAX_XLSX_UNCOMPRESSED_BYTES + 1024 * 1024) }, { level: 9 });
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    const res = await call("/v1/onboarding/imports", { ...adminA, bytes: bomb, contentType: XLSX_CONTENT_TYPE });
+    await parseOk(res, onboardingImportArchiveTooLargeSchema, 422);
   });
 
   // ---- /v1/coefficients/* (coproperty B: its units and its published version are created here) ----
