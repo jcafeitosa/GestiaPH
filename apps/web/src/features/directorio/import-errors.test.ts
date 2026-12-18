@@ -1,6 +1,8 @@
 // Unit import: a refused .xlsx whose archive expands past the ceiling reaches the user in es-CO, with the reason and the
 // way out. fetch is stubbed, so this runs without the API.
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
 import { IMPORT_ERROR_OVERRIDES } from "./import-errors.ts";
 import { importUnitsFile, personasErrorMessage, XLSX_MIME } from "./personas-api.ts";
@@ -44,5 +46,20 @@ describe("import_archive_too_large in the unit import (es-CO)", () => {
   test("the import page maps the server code to that message, not to the server text", async () => {
     const err = await archiveRefusal();
     expect(personasErrorMessage(err, IMPORT_ERROR_OVERRIDES)).toBe(ARCHIVE_TOO_LARGE_ES);
+  });
+});
+
+describe("ImportarPage reads the shared error map", () => {
+  // The page is not rendered here: its error state comes from a mutation that renderToStaticMarkup never runs, and
+  // stubbing react-query would leak into the other test files of the run. So the wiring is read from the page source.
+  const page = readFileSync(fileURLToPath(new URL("./pages/ImportarPage.tsx", import.meta.url)), "utf8");
+
+  test("imports IMPORT_ERROR_OVERRIDES from import-errors.ts and passes it to personasErrorMessage", () => {
+    expect(page).toMatch(/import \{[^}]*\bIMPORT_ERROR_OVERRIDES\b[^}]*\} from "\.\.\/import-errors\.ts";/);
+    expect(page).toContain("personasErrorMessage(mutation.error, IMPORT_ERROR_OVERRIDES)");
+  });
+
+  test("declares no copy of the map of its own", () => {
+    expect(page).not.toMatch(/\b(const|let|var)\s+IMPORT_ERROR_OVERRIDES\b/);
   });
 });
