@@ -10,6 +10,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Specs de código por módulo](specs/README.md)
 - [Índice de ADRs](architecture/adr/README.md)
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md)
+- [Ciclo de vida de módulo e de recurso (padrão proposto, Google/SRE + skills)](engineering/ciclo-modulo.md)
 - [Docs agente→agente — padrão DOC-STD-001 + guia executável](engineering/docs-agentes-padrao.md) · [enforcement DOC-ENF-001](engineering/docs-agentes-enforcement.md) · templates: [módulo](templates/modulo-spec.md) · [PBR](templates/pbr.md)
 - [Banco de dados — fonte única, fila viva de migrations, RLS/roles, seed](engineering/banco-de-dados/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
@@ -136,6 +137,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Plugin OpenBot GestiaPH](engineering/integracion-openbot-plugin.md)
 - [doc oficial resumo](engineering/openbot-doc-oficial-resumo.md)
 - [Catálogo design patterns](engineering/catalogo-padroes-gestiaph.md)
+- [Rotas sem tela (2026-12-12)](engineering/rotas-sem-tela-2026-12-12.md)
 - [Wompi por copropiedad (D1)](integrations/checklist-onboarding-wompi-coproperty.md)
 
 ## Produto, mercado e design
@@ -244,6 +246,9 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Revisão de infraestrutura e SRE (P0–P2, 2026-12-10)](revisao/2026-12-10-sre.md)
 - [Revisão: PR de locks de attendance (#286)](revisao/2026-12-16-pr-286-attendance-locks.md)
+- [Revisão CISO: imagens e CI (2026-12-16)](revisao/2026-12-16-ciso-imagens-ci.md)
+- [Limpeza de backlog (2026-12-16)](programa/limpeza-backlog-2026-12-16.md)
+- [Organização de docs/ — análise e ações (2026-12-17)](programa/organizacao-docs-2026-12-17.md)
 - [QA de ponta a ponta na main 988cb5f3 (2026-12-11): índice](revisao/2026-12-11-qa-m6.md)
 - [M7](revisao/2026-12-11-qa-m7.md)
 - [M36](revisao/2026-12-11-qa-m36.md)
@@ -433,6 +438,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 
 - [README](../README.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
+- [Guia de URLs GitHub e editores no navegador](github-url-resources.md)
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
 - [Crítico delta — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-delta-m24.md)
 - [QA do delta — M24 proveedores, head f1711c29 (sem QA local com banco)](revisao/2026-12-11-qa-delta-m24-f1711c29.md)
