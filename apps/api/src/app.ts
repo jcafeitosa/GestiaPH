@@ -304,6 +304,7 @@ import {
   handleUpsertAttendancePolicy,
 } from "./modules/attendance/handlers.ts";
 import {
+  fiscalEmisorPreflight,
   handleListFiscalQueue,
   handleCreateFiscalQueueItem,
   handleRegisterFiscalQueueItem,
@@ -1104,11 +1105,11 @@ export function createApp(
     .post("/v1/attendance/overtime-pre-approvals/:id/decision", async ({ request, params }) =>
       runInRequestTx(() => handleDecideOvertimePreApproval(request, params.id)),
     )
-    .get("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleListFiscalQueue(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => runInRequestTx(() => handleCreateFiscalQueueItem(request)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request, params }) => runInRequestTx(() => handleRegisterFiscalQueueItem(request, params.itemId)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request, params }) => runInRequestTx(() => handleBillFiscalQueueItem(request, params.itemId)))
-    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request, params }) => runInRequestTx(() => handleFiscalQueueEvent(request, params.itemId)))
+    .get("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => (await fiscalEmisorPreflight(request)) ?? runInRequestTx(() => handleListFiscalQueue(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila", async ({ request }) => (await fiscalEmisorPreflight(request)) ?? runInRequestTx(() => handleCreateFiscalQueueItem(request)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/registro", async ({ request, params }) => (await fiscalEmisorPreflight(request)) ?? runInRequestTx(() => handleRegisterFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar", async ({ request, params }) => (await fiscalEmisorPreflight(request)) ?? runInRequestTx(() => handleBillFiscalQueueItem(request, params.itemId)))
+    .post("/v1/fiscal/emisores/:emisorId/fila/:itemId/event", async ({ request, params }) => (await fiscalEmisorPreflight(request)) ?? runInRequestTx(() => handleFiscalQueueEvent(request, params.itemId)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )

@@ -24,6 +24,21 @@ import type { RouteKey, RouteMeta } from "./types.ts";
 // listed in KNOWN_GAPS with a reason and reported as todo, so the gap stays visible without failing the suite.
 
 const UUID = "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7c";
+/** A valid emisorId (NIT digits, dash, prefix): the value the fiscal emisor routes need to reach the role check. */
+const VALID_EMISOR_ID = "900123456-FE";
+/**
+ * Explicit exception: fiscalEmisorPreflight (app.ts) runs before the tenant transaction, so the emisorId format is
+ * checked before the role. The generic probe fills :emisorId with a uuid (not an emisorId), so these routes answer
+ * 400 invalid_emisor_id instead of 403 forbidden_role. The role denial is pinned with a valid emisorId below. The
+ * order is pinned in route-cross-tenant.test.ts ("fiscal emisor routes").
+ */
+const FISCAL_EMISOR_PREFLIGHT_ROUTES: ReadonlySet<string> = new Set([
+  "GET /v1/fiscal/emisores/:emisorId/fila",
+  "POST /v1/fiscal/emisores/:emisorId/fila",
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/registro",
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/faturar",
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/event",
+]);
 /** With a database (CI, TEST_DATABASE_URL) the gaps below are asserted for real; without one they stay todo. */
 const HAS_DB = (process.env.TEST_DATABASE_URL ?? "") !== "";
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH"]);
@@ -114,11 +129,12 @@ const ROLE_CANDIDATES = [
   DEV_USER_IOTA,
 ] as const;
 
-function pathFor(key: RouteKey): string {
+function pathFor(key: RouteKey, emisorId = "placeholder"): string {
   const path = key.slice(key.indexOf(" ") + 1);
   return path.replace(/:(\w+)/g, (_, name: string) => {
     if (name === "toolId") return OPENBOT_TOOL_IDS[0] ?? "placeholder";
     if (name === "id" || name === "coproperty_id") return UUID;
+    if (name === "emisorId") return emisorId;
     return "placeholder";
   });
 }
@@ -154,14 +170,14 @@ function methodFor(key: RouteKey): string {
   return key.slice(0, key.indexOf(" "));
 }
 
-function buildRequest(key: RouteKey, headers: Record<string, string> = {}): Request {
+function buildRequest(key: RouteKey, headers: Record<string, string> = {}, emisorId?: string): Request {
   const method = methodFor(key);
   const init: RequestInit = { method, headers: { ...headers } };
   if (WRITE_METHODS.has(method)) {
     (init.headers as Record<string, string>)["content-type"] = "application/json";
     init.body = "{}";
   }
-  return new Request(`http://localhost${pathFor(key)}`, init);
+  return new Request(`http://localhost${pathFor(key, emisorId)}`, init);
 }
 
 /** First candidate whose coproperty-A roles share nothing with the route roles, or null. */
@@ -209,6 +225,25 @@ describe("route auth: wrong role in coproperty A -> 403 forbidden_role", () => {
   for (const [key, meta] of roleRoutes) {
     const roles = meta.roles ?? [];
     const user = disjointUser(roles);
+    if (FISCAL_EMISOR_PREFLIGHT_ROUTES.has(key)) {
+      test(`${key} with a non-emisorId path param answers 400 invalid_emisor_id before the role check (fiscalEmisorPreflight exception)`, async () => {
+        const response = await app.handle(
+          buildRequest(key, { "x-dev-user-id": DEV_USER_ALPHA, "x-coproperty-id": DEV_COPROPERTY_A }),
+        );
+        expect(response.status).toBe(400);
+        expect((await expectErrorBody(response)).error).toBe("invalid_emisor_id");
+      });
+      if (user !== null) {
+        test(`${key} with a valid emisorId denies ${user.roles.join("+")} -> 403 forbidden_role`, async () => {
+          const response = await app.handle(
+            buildRequest(key, { "x-dev-user-id": user.userId, "x-coproperty-id": DEV_COPROPERTY_A }, VALID_EMISOR_ID),
+          );
+          expect(response.status).toBe(403);
+          expect((await expectErrorBody(response)).error).toBe("forbidden_role");
+        });
+      }
+      continue;
+    }
     const gap = gapFor(key, "403_role");
     if (user === null) {
       // No coproperty-A dev member lies outside these roles (every tenant role is allowed, or none is disjoint), so
