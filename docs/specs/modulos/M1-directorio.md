@@ -41,7 +41,7 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 | Copropietarios e residentes como personas vinculadas a unidad | in | — | M1-R002 |
     40|| Coeficiente de copropiedad por unidad com versões, validação de soma e publicação imutável | in | — | M1-R003 |
 | Onboarding em conjunto com carga inicial (manual e import CSV/Excel atômico) | in | — | M1-R004 |
-| Export de directorio: `GET /v1/units/export` serve só admin_ph e conselho, com auditoria `unit.export`; o diretor fica de fora | out | — | D-6 decidida em 2026-12-18 (`decisoes-dono.md`, linhas 574-576: decisão do dono por voz, confirmada; repassada pelo coordenador; transcrição não conferida) |
+| Export de directorio: `GET /v1/units/export` serve só admin_ph e conselho, com auditoria `unit.export`; o diretor fica de fora | out | — | D-6 registrada pelo CTO como decidida em 2026-12-18 (registro interno do CTO, fora do repositório, não verificável aqui; decisão por voz). O valor "out" está pendente de confirmação do dono (pendência aberta em `dashi-taskboard/tasks.md`) |
 | Migração de legado de unidades (U48; U36 com M13) | in | — | M13-R001 |
 | Autenticação e RBAC | out | M2 | módulo separado |
 | Cartera e cargos por unidad | out | M8 | módulo separado |
@@ -74,12 +74,14 @@ Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1
 
 | parte | interesses | direitos | deveres | vê | decide | paga | contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar (decisão CEO de 2026-12-10, consistente com a decisão de 2026-12-18: docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md; histórico: dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63), exportar só admin_ph e conselho, com auditoria `unit.export` (`apps/api/src/modules/directorio/service.ts:833-840`; rota em `handlers.ts:192-195`, que recusa o director com 403 `forbidden_role`); o director não exporta (D-6 decidida em 2026-12-18; gate em `handlers.ts:195-196`; `decisoes-dono.md`, linhas 574-576) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar (decisão CEO de 2026-12-10, histórico: dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63; decisão de 2026-12-18 em docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md, cuja origem é registro interno do CTO, fora do repositório, não verificável aqui; regra de delegação na nota abaixo da tabela), exportar só admin_ph e conselho, com auditoria `unit.export` (`apps/api/src/modules/directorio/service.ts:833-840`; rota em `handlers.ts:192-195`, que recusa o director com 403 `forbidden_role`); o director não exporta (D-6 registrada pelo CTO como decidida em 2026-12-18, fora do repositório, não verificável aqui; gate em `handlers.ts:195-196`) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
 | Copropietario | coeficiente correto da própria unidade | ver propria unidad e coeficiente (M1-9) | manter dados atualizados | propria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
 | Residente (não proprietário) | vínculo reconhecido | ver propria unidad | dados verdadeiros | propria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
 | Consejo | fiscalização do directorio | leitura de unidades/coeficientes | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
 | Accountant | base para cartera/contabilidade | — (código atual nega; divergência M1-9) | não alterar coeficiente | — hoje | — | — | via administradora |
 | Staff/portería | identificar unidade | leitura só de unidades | não ver persona/coeficiente | unidades | — | — | — |
+
+> **Regra de delegação registrada pelo CTO, fora do repositório (não é decisão verificada no repositório):** o director pode delegar o poder de importar unidades (`POST /v1/onboarding/imports`, escrita de unidades) a uma pessoa com estas condições: quem recebe é pessoa cadastrada na administradora; uma pessoa por delegação; excluídos `accountant` e papéis de plataforma; prazo máximo de 90 dias, renovável por ato explícito; alcance só unidades. Mecanismo (tela, auditoria e revogação) pendente de spec e implementação: não há código de delegação em `apps/api/src` nem em `apps/web/src` (busca por "delegac"/"delegat" em 2026-12-18, sem hit de delegação de unidades).
 
 ## 4. Integrações Country Pack
 
@@ -131,7 +133,7 @@ Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1
 > - **M28 (diretorio-administradoras):** homônimo, verificação D-5
 >
 > **Integraes indiretas:**
-> - **M13-fiscal:** provider SAT/CFDI (adapter criado) para emissão de notas
+> - **M13-fiscal:** provider SAT/CFDI (adapter não criado, BN-29 do desenho) para emissão de notas
 > - **M24-proveedores:** taxIdTypes já definidos por country_code
 > - **Platform/billing:** migration pendente de `'COP'` hardcoded → currency.json lookup
 > - **Finance:** rules de juros migration para jurisdiction_rule
