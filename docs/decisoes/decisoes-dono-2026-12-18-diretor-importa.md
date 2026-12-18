@@ -6,7 +6,9 @@ Registro versionado da decisão do dono/CEO sobre quem importa unidades no direc
 
 ## 1. Pergunta de decisão
 
-Resumo da pergunta feita ao dono (não é transcrição): quem pode importar unidades pelo CSV de onboarding (`POST /v1/onboarding/imports`), só o admin_ph ou também o diretor da administradora? E o diretor pode delegar esse poder a outra pessoa?
+Resumo da pergunta, não transcrição (registro interno do CTO, `decisoes-dono.md`, linha 518): manter a decisão de 2026-12-10 (diretor cria, edita e importa unidades) ou revogar o poder de importar. O objeto é a importação de unidades pelo CSV de onboarding (`POST /v1/onboarding/imports`).
+
+A pergunta sobre delegação (o diretor pode delegar esse poder a outra pessoa?) não consta do registro. Ela é formulação do CTO, não pergunta feita ao dono.
 
 ## 2. Resposta do dono
 
@@ -25,7 +27,7 @@ Texto registrado (registro interno do CTO, 2026-12-18, linha da resposta do dono
 ## 4. Efeito no sistema
 
 - Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
-- Persons, coeficientes e versões de coeficiente continuam só para admin_ph.
+- Escrita de persons, coeficientes e versões de coeficiente só para admin_ph; a leitura segue o que o código define (readContext).
 - Delegação: o diretor pode delegar o poder de importar a outra pessoa. Este registro não define o mecanismo. Ele vai para a spec do M1, com escopo, auditoria e revogação.
 
 ## 5. Status
@@ -37,6 +39,6 @@ Texto registrado (registro interno do CTO, 2026-12-18, linha da resposta do dono
 
 Decisão separada do dono/CEO, da mesma data. Não faz parte da resposta da seção 2.
 
-- Frase literal do dono: "Tudo que tiver passando verde após o crítico pode ser feito o push e o merge."
+- Frase registrada (transcrição não conferida): "Tudo que tiver passando verde após o crítico pode ser feito o push e o merge."
 - Origem: decisão do dono registrada em 2026-12-18, por voz.
 - Escopo: somente itens com parecer de crítico APROVADO no HEAD final e verificações exigidas em verde (tsc, testes, openapi:check, biome, drift quando houver migração). Itens bloqueados ou sem parecer não entram.
