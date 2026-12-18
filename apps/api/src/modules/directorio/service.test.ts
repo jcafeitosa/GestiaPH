@@ -445,12 +445,18 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     });
 
     test("publish rejects values whose sum is not exactly 100 % and keeps the draft (RN-2)", async () => {
+      // A draft with a bad sum cannot be created any more (T-11), so the bad sum is written after creation:
+      // values of a draft stay editable until it is published (RN-3 trigger).
       const off = await createCoefficientVersion(scopeA, {
         validFrom: "2037-01-01",
-        values: [{ unitId: unitA, value: "60.000000" }, { unitId: unitA2, value: "39.999999" }],
+        values: [{ unitId: unitA, value: "60.000000" }, { unitId: unitA2, value: "40.000000" }],
       });
       expect(off.ok).toBe(true);
       if (!off.ok) return;
+      await ownerTx(coA, (tx) => tx
+        .update(coefficientValues)
+        .set({ value: "39.999999" })
+        .where(and(eq(coefficientValues.versionId, off.version.id), eq(coefficientValues.unitId, unitA2))));
       await expect(publishCoefficientVersion(scopeA, off.version.id)).rejects.toBeInstanceOf(
         CoefficientSumError,
       );
@@ -459,6 +465,34 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
         .from(coefficientVersions)
         .where(eq(coefficientVersions.id, off.version.id)));
       expect(row?.status).toBe("draft");
+    });
+
+    test("draft creation with a sum other than 100 % writes no version (T-11, RN-2, D-M1-4)", async () => {
+      const countVersions = () => ownerTx(coA, (tx) => tx
+        .select({ id: coefficientVersions.id })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.copropertyId, coA)));
+      const before = (await countVersions()).length;
+      const result = await createCoefficientVersion(scopeA, {
+        validFrom: "2038-01-01",
+        values: [{ unitId: unitA, value: "60.000000" }, { unitId: unitA2, value: "39.999999" }],
+      });
+      expect(result).toEqual({ ok: false, code: "coefficient_sum", sum: "99.999999" });
+      expect((await countVersions()).length).toBe(before);
+    });
+
+    test("draft creation with a zero coefficient writes no version (T-10 API half, D-M1-2)", async () => {
+      const countVersions = () => ownerTx(coA, (tx) => tx
+        .select({ id: coefficientVersions.id })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.copropertyId, coA)));
+      const before = (await countVersions()).length;
+      const result = await createCoefficientVersion(scopeA, {
+        validFrom: "2038-06-01",
+        values: [{ unitId: unitA, value: "0" }, { unitId: unitA2, value: "100" }],
+      });
+      expect(result).toEqual({ ok: false, code: "coefficient_zero", unitIds: [unitA] });
+      expect((await countVersions()).length).toBe(before);
     });
 
     test("concurrent publishes leave exactly one published version", async () => {
@@ -532,7 +566,7 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
         validFrom: "2032-01-01",
         values: [{ unitId: unitA, value: "10.000000" }, { unitId: foreign.id, value: "90.000000" }],
       });
-      expect(result).toEqual({ ok: false, unknownUnitIds: [foreign.id] });
+      expect(result).toEqual({ ok: false, code: "unknown_units", unknownUnitIds: [foreign.id] });
     });
 
     test("versions are invisible to another tenant", async () => {

@@ -401,3 +401,13 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+## M1 coeficiente: soma e zero no draft, M1-7 (2026-12-18, sem PASS)
+
+- Branch `feat/m1-coeficiente-regras` (worktree `scratchpad/wt-m1-coef`), base `origin/main` `0487c2d53`. Sem push, sem PR, sem merge. Sem PASS: aguarda crítico.
+- Feito: `POST /v1/coefficients/versions` rejeita antes de qualquer query coeficiente zero (422 `coefficient_zero_invalid`, D-M1-2 a) e soma diferente de 100 % (422 `coefficient_sum_invalid`, D-M1-4), sem gravar draft. Soma exata em micro-unidades BigInt, sem tolerância (D-M1-1). Publish não mudou.
+- Testes: T-11 no serviço (DB), T-11 e T-10 (API) no contrato HTTP (DB); T-10 no serviço (DB). T-2 reescrito para gravar a soma ruim após criar o draft (publish continua validando).
+- Vigência (RN-3): já existe no publish (`service.ts` `VersionOrderError`, `handlers.ts` 453 `versionOrderInvalid`, `errors.ts` 95). Não foi tocada.
+- Fora desta entrega: CHECK `value > 0` (D-M1-2 b), que exige migration com número a decidir pelo dono (0155/0156 não escolhidos); tolerância e leitura de `jurisdiction_rule` por `country_code` (resto de M1-7, D-M1-1).
+- Divergência: `origin/main` tem `docs/specs/modulos/M1-directorio.md` truncada (171 linhas, em `c188989a4`); RN-2/RN-3, D-M1-1..4, T-8..T-11 e M1-7 estão na versão anterior (`c188989a4^`, 303 linhas). Precisa de decisão do dono da spec sobre restaurar.
+- Verificações: ver relatório do agente; `test-db.sh src/modules/directorio` exit 0 (163 pass); tsc exit 0; biome lint exit 0; openapi:check exit 0.

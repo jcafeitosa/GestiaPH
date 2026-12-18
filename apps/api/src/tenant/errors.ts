@@ -102,6 +102,11 @@ export const tenantErrors = {
     message: "Los coeficientes deben sumar exactamente 100 %.",
     status: 422,
   },
+  coefficientZeroInvalid: {
+    code: "coefficient_zero_invalid",
+    message: "Ninguna unidad puede tener coeficiente cero.",
+    status: 422,
+  },
   unknownUnits: {
     code: "unknown_units",
     message: "Hay unidades que no pertenecen a esta copropiedad.",

@@ -706,12 +706,50 @@ export function getCurrentCoefficients(
   });
 }
 
-/** Creates a draft version. Units must belong to the coproperty; the sum is NOT checked (RN-2 pending Q-2). */
+const MICRO_PER_UNIT = 1_000_000n;
+const TARGET_SUM_MICRO = 100n * MICRO_PER_UNIT;
+
+/** Decimal string (at most 6 places, guaranteed by the route) to integer micro-units: exact, no float. */
+function toMicro(value: string): bigint {
+  const [whole = "0", frac = ""] = value.split(".");
+  return BigInt(whole) * MICRO_PER_UNIT + BigInt((frac + "000000").slice(0, 6));
+}
+
+function formatMicro(micro: bigint): string {
+  return `${micro / MICRO_PER_UNIT}.${(micro % MICRO_PER_UNIT).toString().padStart(6, "0")}`;
+}
+
+/**
+ * RN-2 and D-M1-2 on the draft, before any query: a zero coefficient is rejected, and the values must sum to exactly
+ * 100 % (no tolerance, D-M1-1). Returns the first problem found, or null.
+ */
+export function findCoefficientValuesProblem(
+  values: CoefficientValueInput[],
+): { code: "coefficient_zero"; unitIds: string[] } | { code: "coefficient_sum"; sum: string } | null {
+  const zeroUnitIds = values.filter((v) => toMicro(v.value) === 0n).map((v) => v.unitId);
+  if (zeroUnitIds.length > 0) return { code: "coefficient_zero", unitIds: zeroUnitIds };
+  const total = values.reduce((acc, v) => acc + toMicro(v.value), 0n);
+  if (total !== TARGET_SUM_MICRO) return { code: "coefficient_sum", sum: formatMicro(total) };
+  return null;
+}
+
+export type CreateCoefficientVersionResult =
+  | { ok: true; version: CoefficientVersionRow }
+  | { ok: false; code: "coefficient_zero"; unitIds: string[] }
+  | { ok: false; code: "coefficient_sum"; sum: string }
+  | { ok: false; code: "unknown_units"; unknownUnitIds: string[] };
+
+/**
+ * Creates a draft version. The values must be non-zero and sum to exactly 100 % (checked before any query, so a
+ * rejected draft writes nothing). Units must belong to the coproperty.
+ */
 export function createCoefficientVersion(
   scope: TenantScope,
   input: CreateCoefficientVersionInput,
-): Promise<{ ok: true; version: CoefficientVersionRow } | { ok: false; unknownUnitIds: string[] }> {
-  return withTenantContext(scope, async (tx) => {
+): Promise<CreateCoefficientVersionResult> {
+  const problem = findCoefficientValuesProblem(input.values);
+  if (problem) return Promise.resolve({ ok: false as const, ...problem });
+  return withTenantContext(scope, async (tx): Promise<CreateCoefficientVersionResult> => {
     const [co] = await tx
       .select({ countryCode: coproperties.countryCode })
       .from(coproperties)
@@ -726,7 +764,7 @@ export function createCoefficientVersion(
       .where(and(eq(units.copropertyId, scope.copropertyId), inArray(units.id, unitIds)));
     const foundSet = new Set(found.map((f) => f.id));
     const unknownUnitIds = unitIds.filter((id) => !foundSet.has(id));
-    if (unknownUnitIds.length > 0) return { ok: false as const, unknownUnitIds };
+    if (unknownUnitIds.length > 0) return { ok: false as const, code: "unknown_units" as const, unknownUnitIds };
 
     const [max] = await tx
       .select({ v: sql<number>`coalesce(max(${coefficientVersions.version}), 0)` })

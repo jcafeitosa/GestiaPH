@@ -432,7 +432,11 @@ export async function handleCreateCoefficientVersion(request: Request): Promise<
 
   try {
     const result = await createCoefficientVersion(ctxOrErr, { validFrom, values });
-    if (!result.ok) return errorResponse("unknownUnits", { unitIds: result.unknownUnitIds });
+    if (!result.ok) {
+      if (result.code === "coefficient_zero") return errorResponse("coefficientZeroInvalid", { unitIds: result.unitIds });
+      if (result.code === "coefficient_sum") return errorResponse("coefficientSumInvalid", { sum: result.sum });
+      return errorResponse("unknownUnits", { unitIds: result.unknownUnitIds });
+    }
     return Response.json(result.version, { status: 201 });
   } catch (err) {
     return writeErrorResponse(err);

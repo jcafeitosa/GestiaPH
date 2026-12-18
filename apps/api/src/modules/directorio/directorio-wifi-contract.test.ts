@@ -266,6 +266,38 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     expectClientError(await call(`/v1/coefficients/versions/${crypto.randomUUID()}/publish`, { ...adminB, method: "POST" }));
   });
 
+  test("T-11: POST /v1/coefficients/versions with a sum other than 100 % is 422 coefficient_sum_invalid (RN-2, D-M1-4)", async () => {
+    const res = await call("/v1/coefficients/versions", {
+      ...adminB,
+      body: {
+        valid_from: "2099-01-01",
+        values: [
+          { unit_id: crypto.randomUUID(), value: "60" },
+          { unit_id: crypto.randomUUID(), value: "39.999999" },
+        ],
+      },
+    });
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: string; sum: string };
+    expect(body.error).toBe("coefficient_sum_invalid");
+    expect(body.sum).toBe("99.999999");
+  });
+
+  test("T-10: POST /v1/coefficients/versions with a zero coefficient is 422 coefficient_zero_invalid (RN-2, D-M1-2)", async () => {
+    const res = await call("/v1/coefficients/versions", {
+      ...adminB,
+      body: {
+        valid_from: "2099-01-01",
+        values: [
+          { unit_id: crypto.randomUUID(), value: "0" },
+          { unit_id: crypto.randomUUID(), value: "100" },
+        ],
+      },
+    });
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: string }).error).toBe("coefficient_zero_invalid");
+  });
+
   test("GET /v1/coefficients/current: director reads the published version with values and sum (200)", async () => {
     const parsed = await parseOk(await call("/v1/coefficients/current", { user: DEV_USER_BETA, copro: B }), coefficientCurrentSchema);
     expect(parsed.version.id).toBe(versionId);
