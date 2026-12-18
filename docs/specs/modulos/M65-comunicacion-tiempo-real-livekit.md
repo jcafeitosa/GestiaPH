@@ -17,7 +17,7 @@ Status de preparación: `parcial`. Plataforma decidida en [ADR-028](../../archit
 Épica: E6 ext. (propuesta). Jurisdición: `CO`. Dueño de decisión: CEO (coordinador), revocable por Julio Cezar.
 No es parecer jurídico. Grabación, retención y validez probatoria: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida el 2026-12-18). `BR` queda fuera del sistema (D-O1). `BO`, `EC`, `PE` y `VE` quedan fuera de esta ronda.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fuente: decisión del dueño por voz el 2026-12-18; confirmación escrita pendiente (D-J1). `BR` queda fuera del sistema (D-O1). `BO`, `EC`, `PE` y `VE` quedan fuera de esta ronda.
 
 > **Jurisdicción aplicable:** `CO` (implementación actual). Los demás países entran por su paquete `country_packs/<CC>/`, según la [arquitectura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 

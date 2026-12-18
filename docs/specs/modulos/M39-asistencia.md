@@ -24,7 +24,7 @@ Evidência verificada (re-auditoria A-04, 2026-12-12):
 - Tabela `time_entry` (migration 0106) com policy `TO gestiaph_app` em `apps/api/src/db/schema.ts`; seed demo em `apps/api/src/db/seed/modules/attendance.ts`.
 - Wireframes com rotas planejadas (`app://campo/marcacion`, `/admin/asistencia/*`, `/director/asistencia`): `docs/programa/wireframes-texto-m39-asistencia.md`. Sem rota no `apps/web/src/App.tsx`.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 

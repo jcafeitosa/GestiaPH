@@ -15,7 +15,7 @@ Status de evidência: implementação parcial comprovada no backend e na UI; há
 Status de preparação: `bloqueado` por G-OBS-DASHBOARD e G-PLATFORM-ADMIN; G-TENANT consta como `cumplido` na matriz canônica (`docs/programa/critico-consolidado.md`, linhas 15 e 21), mas o estado da etapa 1/G-TENANT não equivale a B-prime nem a GO de produção. Isto não declara prontidão nem autorização.
 Jurisdição: `CO`. Contexto: plataforma.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 

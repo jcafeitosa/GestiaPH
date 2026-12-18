@@ -15,7 +15,7 @@ Status de evidência: `spec-only`. Existe a tabela `coproperties` (tenant) e a p
 Status de preparação: `bloqueado` (G-PLATFORM-ADMIN, G-TENANT; decisões D-1 a D-6 abaixo).
 Jurisdição: `CO`. Contexto: plataforma (ver `docs/programa/ecosistemas-plataforma-y-clientes.md`).
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 

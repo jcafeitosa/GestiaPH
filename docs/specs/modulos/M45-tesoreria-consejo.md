@@ -16,7 +16,7 @@ Preparação: `bloqueado` (D-1 a D-6, D-R1 e D-R5 pendentes; D-R2 decidida (D24,
 Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
 Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md)
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 

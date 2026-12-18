@@ -27,7 +27,7 @@ country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P4 · dono SD — [índice único de módulos](../../modulos/README.md). Gestão completa de conexões MQTT para comunicação entre conjuntos e plataforma, com tópicos por escopo, políticas de QoS e integração com comunicação interna (D6, D21). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 

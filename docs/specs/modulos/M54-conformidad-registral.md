@@ -25,7 +25,7 @@ country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Conformidade registral completa de todas as administradoras e condomínios no sistema, com validação de certidões, inscrições e autorizações exigidas por Ley 675/2001 (propriedade horizontal) e Ley 1581/2012 (Habeas Data). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (definida em 2026-12-18). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
