@@ -2,7 +2,7 @@
 // response schema from @gestiaph/contracts/directorio, every write route gets one invalid-body case (4xx), and the
 // request fixtures are validated with the body schema. Gated on TEST_DATABASE_URL. Rows are prefixed with a per-run id.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import type { ZodType } from "zod";
 import {
   coefficientCurrentSchema,
@@ -10,6 +10,7 @@ import {
   coefficientVersionSchema,
   guestPasswordSchema,
   onboardingImportBodySchema,
+  onboardingImportDryRunResponseSchema,
   onboardingImportRejectedSchema,
   onboardingImportResponseSchema,
   oncallContactCreateBodySchema,
@@ -215,6 +216,20 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
 
     const bad = `codigo,tipo\nX,casa\n`;
     expectClientError(await call("/v1/onboarding/imports", { ...adminA, raw: bad, contentType: "text/csv" }));
+  });
+
+  test("POST /v1/onboarding/imports?dry_run=true: admin gets the dry-run summary (200) and nothing is written", async () => {
+    const csv = `unit_code,unit_type\nT${RUN}-206,casa\n`;
+    const res = await call("/v1/onboarding/imports?dry_run=true", { ...adminA, raw: csv, contentType: "text/csv" });
+    const parsed = await parseOk(res, onboardingImportDryRunResponseSchema);
+    expect(parsed.dry_run).toBe(true);
+    expect(parsed.inserted).toBe(1);
+    expect(parsed.coefficient_version).toBeNull();
+
+    const written = await ownerTx(A, (tx) =>
+      tx.select({ id: units.id }).from(units).where(eq(units.unitCode, `T${RUN}-206`)),
+    );
+    expect(written).toHaveLength(0);
   });
 
   test("POST /v1/onboarding/imports: one refused line refuses the whole file (422, nothing written; RN-5)", async () => {
