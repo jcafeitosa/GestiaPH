@@ -451,7 +451,7 @@ export async function importUnits(
     candidates.push(r);
   }
 
-  // RN-4 (T-13): a line whose owner differs from the unit's vigente copropietario is refused before any write.
+  // RN-4 (T-M1-RN4-1, T-M1-RN4-2): a line whose owner differs from the unit's vigente copropietario is refused before any write.
   // Residentes are never in the lookup, so they cannot block an owner. The partial unique index stays the backstop.
   if (candidates.length > 0) {
     const activeOwners = await withTenantContext(scope, (tx) =>

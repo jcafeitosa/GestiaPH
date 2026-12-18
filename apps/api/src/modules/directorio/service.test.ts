@@ -2,7 +2,7 @@
 // Runs only when TEST_DATABASE_URL is set and migrations are applied.
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import {
   coefficientValues,
   coefficientVersions,
@@ -27,6 +27,7 @@ import {
   VersionOrderError,
   CoefficientSumError,
 } from "./service.ts";
+import { OWNER_CONFLICT_REASON } from "./owner-rule.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -290,7 +291,7 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(residentLinks.length).toBe(1);
   });
 
-  test("T-13 (RN-4): a residente does not count as copropietario; a second active copropietario is refused with a domain reason", async () => {
+  test("T-M1-RN4-1 and T-M1-RN4-2 (RN-4): a residente does not count as copropietario; a second active copropietario is refused with a domain reason", async () => {
     const tag = crypto.randomUUID().slice(0, 8);
     const unitCode = `t13-${tag}`;
     const ownerA = { documentType: "CC", documentNumber: `t13a-${tag}`, fullName: "Titular A", email: null, phone: null };
@@ -339,6 +340,113 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
         ),
     );
     expect(activeOwners.length).toBe(1);
+  });
+
+  // Forces the race the pre-check cannot see. The held copropietario is inserted in a transaction that stays open. The
+  // import's pre-check (READ COMMITTED) does not see that uncommitted row, so the import reaches its insert, which blocks
+  // on the partial unique index until the holder commits, and then fails with 23505. The poll waits until the import is
+  // blocked by the holder (pg_blocking_pids), so the holder is released only after the pre-check has run.
+  async function importWhileOwnerUncommitted(tag: string) {
+    const unitCode = `race-${tag}`;
+    const opts = { validFrom: "2027-01-01" };
+    const held = { documentType: "CC", documentNumber: `race-held-${tag}`, fullName: "Titular retenido", email: null, phone: null };
+    const incoming = { documentType: "CC", documentNumber: `race-in-${tag}`, fullName: "Titular entrante", email: null, phone: null };
+    const line = (owner: typeof held | null) => ({
+      row: 2,
+      unitCode,
+      unitType: "apartamento",
+      floor: null,
+      areaM2: null,
+      owner,
+      resident: null,
+    });
+
+    const created = await importUnits(scopeA, [line(null)], opts);
+    expect(created).toMatchObject({ ok: true, failed: [] });
+    const [unit] = await ownerTx(coA, (tx) =>
+      tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.copropertyId, coA), eq(units.unitCode, unitCode))),
+    );
+    if (!unit) throw new Error("race unit missing");
+
+    let heldPid = 0;
+    let signalHeld: () => void = () => {};
+    const holderReady = new Promise<void>((resolve) => {
+      signalHeld = resolve;
+    });
+    let release: () => void = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const holder = ownerTx(coA, async (tx) => {
+      const [person] = await tx
+        .insert(persons)
+        .values({ copropertyId: coA, countryCode: "CO", ...held })
+        .returning({ id: persons.id });
+      if (!person) throw new Error("holder person missing");
+      await tx
+        .insert(unitMemberships)
+        .values({ unitId: unit.id, personId: person.id, copropertyId: coA, role: "copropietario", validFrom: "2027-01-01" });
+      const pidRows = await tx.execute(sql`select pg_backend_pid()::int as pid`);
+      heldPid = Number(pidRows[0]?.pid);
+      signalHeld();
+      await released;
+    });
+    await Promise.race([holderReady, holder]);
+
+    let importDone = false;
+    const importing = importUnits(scopeA, [line(incoming)], opts).finally(() => {
+      importDone = true;
+    });
+    let blocked = false;
+    try {
+      for (let i = 0; i < 500 && !blocked && !importDone; i++) {
+        const waiting = await ownerTx(coA, (tx) =>
+          tx.execute(
+            sql`select count(*)::int as n from pg_locks l where not l.granted and l.locktype = 'transactionid' and ${heldPid} = any(pg_blocking_pids(l.pid))`,
+          ),
+        );
+        blocked = Number(waiting[0]?.n) > 0;
+        if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    } finally {
+      release();
+      await holder;
+    }
+    const result = await importing;
+
+    const active = await ownerTx(coA, (tx) =>
+      tx
+        .select({ documentNumber: persons.documentNumber })
+        .from(unitMemberships)
+        .innerJoin(units, eq(units.id, unitMemberships.unitId))
+        .innerJoin(persons, eq(persons.id, unitMemberships.personId))
+        .where(
+          and(
+            eq(units.copropertyId, coA),
+            eq(units.unitCode, unitCode),
+            eq(unitMemberships.role, "copropietario"),
+            isNull(unitMemberships.validTo),
+          ),
+        ),
+    );
+    return { result, blocked, activeOwnerNumbers: active.map((r) => r.documentNumber) };
+  }
+
+  test("T-M1-RN4-3: a unique violation on the owner link during import is refused with the domain reason, not a driver error", async () => {
+    const race = await importWhileOwnerUncommitted(crypto.randomUUID().slice(0, 8));
+    expect(race.blocked).toBe(true);
+    expect(race.result).toMatchObject({ ok: true, failed: [{ line: 2, reason: OWNER_CONFLICT_REASON }] });
+  });
+
+  test("T-M1-RN4-4: the refused owner link is reported, never skipped silently; the held copropietario stays the only active owner", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const race = await importWhileOwnerUncommitted(tag);
+    expect(race.blocked).toBe(true);
+    expect(race.result).toMatchObject({ ok: true, failed: [{ line: 2, reason: expect.stringContaining("RN-4") }] });
+    expect(race.activeOwnerNumbers).toEqual([`race-held-${tag}`]);
   });
 
   test("dry run plans the same import and writes nothing", async () => {
@@ -550,13 +658,13 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
             eq(coefficientVersions.status, "published"),
           ),
         ));
-      expect(published).toBeDefined();
+      if (!published) throw new Error("no published coefficient version");
       const msg = await errorChain(() =>
         ownerTx(coA, (tx) =>
           tx
             .update(coefficientVersions)
             .set({ validTo: "2099-01-01" })
-            .where(eq(coefficientVersions.id, published!.id)),
+            .where(eq(coefficientVersions.id, published.id)),
         ),
       );
       expect(msg).toMatch(/valid_to frozen/);
