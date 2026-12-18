@@ -1,6 +1,7 @@
-// M1 directorio routes: auth, role and input validation. This file requires TEST_DATABASE_URL
-// (run it with scripts/test-db.sh). Only the cases that decide without a query are settled
-// before the first query. Dev auth is enabled for the duration.
+// M1 directorio routes: auth, role and input validation. Most cases need TEST_DATABASE_URL (run
+// the file with scripts/test-db.sh): routes wrapped in runInRequestTx open the request transaction
+// before the auth check, so 401 and 403 reach the database too. The onboarding import route has no
+// request transaction, so its failure cases need no database. Dev auth is enabled for the duration.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
@@ -64,7 +65,7 @@ describe("M1 directorio routes: auth and role", () => {
   });
 });
 
-describe("M1 directorio routes: input validation (admin_ph, no DB reached)", () => {
+describe("M1 directorio routes: input validation (admin_ph, needs TEST_DATABASE_URL)", () => {
   test("POST /v1/units without unit_code gives 400", async () => {
     const res = await app.handle(
       req("POST", "/v1/units", DEV_USER_ALPHA, { unit_type: "apartamento" }),
@@ -245,7 +246,7 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
   });
 });
 
-describe("M1 coefficient routes (no database)", () => {
+describe("M1 coefficient routes (needs TEST_DATABASE_URL)", () => {
   test("unit PATCH cannot change the coefficient: 409 coefficient_version_required (RN-3)", async () => {
     const res = await app.handle(
       req("PATCH", `/v1/units/${crypto.randomUUID()}`, DEV_USER_ALPHA, { coefficient: "12.5" }),
