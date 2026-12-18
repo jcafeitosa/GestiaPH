@@ -13,13 +13,8 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/ui/card";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { importRowErrors, importUnitsFile, isXlsxFile, MAX_IMPORT_BYTES, personasErrorMessage } from "../personas-api.ts";
+import { IMPORT_ERROR_OVERRIDES } from "../import-errors.ts";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
-
-const IMPORT_ERROR_OVERRIDES = {
-  import_rows_invalid: t.importar.rowsInvalid,
-  payload_too_large: t.importar.tooLarge,
-  validation_failed: t.importar.invalidFile,
-};
 
 export function ImportarPage() {
   const queryClient = useQueryClient();

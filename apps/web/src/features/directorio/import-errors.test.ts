@@ -1,0 +1,48 @@
+// Unit import: a refused .xlsx whose archive expands past the ceiling reaches the user in es-CO, with the reason and the
+// way out. fetch is stubbed, so this runs without the API.
+import { afterEach, describe, expect, test } from "bun:test";
+import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
+import { IMPORT_ERROR_OVERRIDES } from "./import-errors.ts";
+import { importUnitsFile, personasErrorMessage, XLSX_MIME } from "./personas-api.ts";
+
+const originalFetch = globalThis.fetch;
+
+// Bun has no localStorage; the request helper reads the active coproperty from it (same stub as the other API tests).
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+const ARCHIVE_TOO_LARGE_ES =
+  "El archivo, al descomprimirse, supera el tamaño permitido. Guárdelo como .csv o divida el archivo.";
+
+/** Uploads a workbook and returns the error the server's 422 import_archive_too_large produces. */
+async function archiveRefusal(): Promise<unknown> {
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ error: "import_archive_too_large", message: "server text" }), {
+      status: 422,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  const file = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], "unidades.xlsx", { type: XLSX_MIME });
+  try {
+    await importUnitsFile(file);
+  } catch (err) {
+    return err;
+  }
+  throw new Error("the import was expected to be refused");
+}
+
+describe("import_archive_too_large in the unit import (es-CO)", () => {
+  test("the locale catalogue carries the reason and the way out", () => {
+    expect(directorioUnidadesEs.errors.codes.import_archive_too_large).toBe(ARCHIVE_TOO_LARGE_ES);
+  });
+
+  test("the import page maps the server code to that message, not to the server text", async () => {
+    const err = await archiveRefusal();
+    expect(personasErrorMessage(err, IMPORT_ERROR_OVERRIDES)).toBe(ARCHIVE_TOO_LARGE_ES);
+  });
+});

@@ -23,6 +23,8 @@ export const directorioUnidadesEs = {
       invalid_json: "No pudimos leer la solicitud. Recarga la página e intenta de nuevo.",
       payload_too_large: "Los datos enviados son demasiado grandes. Divide la carga e intenta de nuevo.",
       forbidden_role: "Tu rol no puede realizar esta acción.",
+      import_archive_too_large:
+        "El archivo, al descomprimirse, supera el tamaño permitido. Guárdelo como .csv o divida el archivo.",
     },
   },
   unidades: {
