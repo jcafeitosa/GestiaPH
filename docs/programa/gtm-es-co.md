@@ -81,6 +81,7 @@ App residente **incluida** en licencia administradora; **sin** freemium B2C tipo
 | Pricing publicado sin costo cloud | No publicar números hasta CFO/Ops |
 | Claims legales en SEO | Revisión abogado CO (G-LEGAL-MKT) |
 | ARPA sin dashboard agregado | No vender consolidado NIIF día uno |
+| **Uso de WhatsApp/Baileys** | **Validación legal obligatoria (G-LEGAL-WHATSAPP) antes de cualquier comunicación pública.** |
 
 ## Referencias
 
