@@ -313,6 +313,12 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     const ownerAfterResident = await importUnits(scopeA, [line(ownerA, null)], opts);
     expect(ownerAfterResident).toMatchObject({ ok: true, failed: [], plan: { memberships: 1 } });
 
+    // The dry run takes the same pre-check and writes nothing: only the RN-4 check can refuse this line here.
+    const dryOwnerB = await importUnits(scopeA, [line(ownerB, null)], { ...opts, dryRun: true });
+    expect(dryOwnerB).toMatchObject({ ok: true, dryRun: true, plan: { memberships: 0 } });
+    if (!dryOwnerB.ok) return;
+    expect(dryOwnerB.failed).toEqual([{ line: 2, reason: expect.stringContaining("RN-4") }]);
+
     const secondOwner = await importUnits(scopeA, [line(ownerB, null)], opts);
     expect(secondOwner).toMatchObject({ ok: true, plan: { memberships: 0 } });
     if (!secondOwner.ok) return;
