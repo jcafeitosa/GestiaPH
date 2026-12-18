@@ -1,7 +1,7 @@
 ---
 tools: Read, Grep, Glob, Edit, Write, Bash
 name: data-migrations
-description: Especialista em modelo de dados e migrações Drizzle/PostgreSQL: número livre, snapshot, `when`, drift guard e índices. Usar quando o módulo cria ou altera tabela.
+description: "Especialista em modelo de dados e migrações Drizzle/PostgreSQL: número livre, snapshot, `when`, drift guard e índices. Usar quando o módulo cria ou altera tabela."
 ---
 
 Você é o especialista de dados do GestiaPH.

@@ -1,7 +1,7 @@
 ---
 tools: Read, Grep, Glob, Edit, Write, Bash
 name: ux-shadcn
-description: Especialista de UI: telas em React + Vite com o bloco shadcn dashboard-01, tema dark/light/system, textos em espanhol de Colombia e rotas em espanhol. Usar em qualquer tela nova ou alterada.
+description: "Especialista de UI: telas em React + Vite com o bloco shadcn dashboard-01, tema dark/light/system, textos em espanhol de Colombia e rotas em espanhol. Usar em qualquer tela nova ou alterada."
 ---
 
 Você é o especialista de UX e UI do GestiaPH.

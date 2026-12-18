@@ -286,7 +286,7 @@ Correções a conclusões anteriores desta sessão:
 
 Paridade rotas registradas x catálogo: `apps/api/src/openapi/route-parity.test.ts` (novo). Compara o que o Elysia registra com `ROUTE_CATALOG` nos dois sentidos. Exceções explícitas com motivo (`UNDOCUMENTED`): `GET /livez`, `GET /readyz`, `GET /metrics` (todos `detail.hide: true`) e `GET /v1/status/summary` (`hide: true`, decisão pendente: documentar ou manter oculta). Rotas da especificação sem código (para o dono da spec; não editado aqui): M4 `/v1/parcels/mine`; M3 check-in, timeline e webhook de acesso.
 
-Pendência de ambiente de escritor: 13 processos `omp` em `/Users/jcafeitosa/orca/workspaces/GestiaPH/<worker>`. Nenhum transcrito local tem os nomes dos arquivos não rastreados. A busca em workspaces por `find` ainda não foi feita.
+Pendência de ambiente de escritor: 13 processos `omp` em `<workspaces-GestiaPH>/<worker>`. Nenhum transcrito local tem os nomes dos arquivos não rastreados. A busca em workspaces por `find` ainda não foi feita.
 
 
 ## IPv4 + IPv6 (dual-stack), 2026-12-17 (noite)
@@ -401,3 +401,18 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+
+## Time e conclusão de módulos (2026-12-18)
+
+- [ ] Papéis novos no time: `integracoes-api`, `fde-ph-co`, `swe-fullstack` e `gestor-programa` em `.claude/agents/`, com a comparação e as skills por agente em `docs/time/README.md`. Branch `docs/time-papeis-google` a partir de origin/main, commit local, sem push. Parecer do crítico: PASS no commit `513d59d56` (2026-12-18, verificação dirigida; os bloqueios anteriores eram de texto e foram corrigidos). Falta: autorização do dono para push e PR. Dono: CTO.
+- [ ] Lacuna parcial de SRE: `devsecops` não tem SLO nem observabilidade explícitos (papel SRE da fonte do Google). Dono: DevSecOps.
+- [ ] Módulos marcados como completos sem o ciclo de conclusão (brainstorm, PRD, regras, spec, QA de spec, parecer do crítico, implementação, validação). Pelo ciclo de 10 passos de `docs/time/README.md`, nenhum módulo cumpre tudo com evidência. Ordem dos módulos: decisão do dono; recomendação P0 do índice primeiro. Dono: CTO, com decisão do Julio pendente.
+- [ ] Corpo de 76 specs em `docs/specs/modulos/` com o callout "Estado auditado (2026-12-12): `auditado` · 100%". Na árvore atual, o cabeçalho ainda não segue o índice (M1 e M10 divergem do `docs/modulos/README.md`). O alinhamento está em `docs/estado-pelo-indice` (`f05f04f40`), ainda não mesclado. Dono: docs.
+- [ ] Avaliação de IA sem dono definido (citada na comparação com a fonte do Google, papel de Research Scientist). Dono: a definir pelo CTO.
+- [ ] Frontmatter YAML inválido em 15 arquivos de `.claude/agents/` (description com ": " sem aspas). Corrigido no branch `docs/time-papeis-google`. Falta uma checagem automática no CI para esse diretório. Dono: DevSecOps.
+- [x] Decisão do dono (2026-12-18): o índice `docs/modulos/README.md` é a fonte única de estado e completude dos módulos; as specs seguem o índice. Registro da resposta do Júlio na sessão b853fc71. Dono: Júlio.
+- [ ] Fechamento de 2026-12-17 (linha anterior a esta seção) diz que os cabeçalhos de M10 foram alinhados ao índice. Hoje o cabeçalho de M10 diz `auditado` · 100% e o índice diz `defasada`. Corrigir o cabeçalho ou reabrir o item. Dono: docs.
+- [x] Skills de `awesome-llm-apps` testadas (workflow `wf_65de06c8-2de`): `dependency-doctor` ADOTAR com condições, em `.claude/skills/`. Dono: appsec.
+- [ ] Skills não adotadas: `notary`, `scope-creep-detector`, `commit-archaeologist`, `first-reader`, `advisor-orchestrator-worker` e `thinking-out-loud`, com motivos na carta. `notary` tem leitura de arquivo sem confinamento, o que é risco mesmo sem adoção. Reavaliar quando o upstream corrigir. Dono: CTO.
+- [ ] Caminhos absolutos de máquina fora deste branch: `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` (linha 16), `docs/archive/2026-12/programa/matriz-spec-codigo-2026-12-10.md` (linhas 27, 118, 214, 301) e `scripts/run-api-tests-gestiaph-stack.sh` (linha 8). Trocar por placeholder. Dono: DevSecOps.
