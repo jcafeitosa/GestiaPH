@@ -1,4 +1,5 @@
-import { ApiError, apiGet, apiPost, apiPostText, errorMessage } from "@/api/client.ts";
+import { onboardingImportResponseSchema } from "@gestiaph/contracts/directorio";
+import { ApiError, apiGet, apiPost, apiPostBlob, apiPostText, errorMessage } from "@/api/client.ts";
 import { directorioPersonasEs } from "@/locales/es-CO/directorio-personas.ts";
 
 export const PERSONS_PAGE_SIZE = 50;
@@ -86,12 +87,45 @@ export async function createPerson(input: CreatePersonInput): Promise<PersonView
   return toPersonView(raw.person);
 }
 
-/** POST /v1/onboarding/imports (admin only). Sends the raw CSV text and returns the inserted unit count. */
-export async function importUnitsCsv(csv: File | string): Promise<number> {
-  const text = typeof csv === "string" ? csv : await csv.text();
-  const raw: unknown = await apiPostText("/v1/onboarding/imports", text, "text/csv");
-  if (!isRecord(raw) || typeof raw.inserted !== "number") throw malformed("import");
-  return raw.inserted;
+export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** Summary of a clean import (201). A refused file never gets here: it answers 422 with the row report. */
+export type ImportSummary = {
+  inserted: number;
+  updated: number;
+  persons: number;
+  memberships: number;
+  coefficientSum: string | null;
+  coefficientVersionId: string | null;
+};
+
+/**
+ * POST /v1/onboarding/imports (admin only). A .xlsx file goes up as a workbook, anything else as CSV text.
+ * Returns the summary of a clean import; a refused file rejects with `import_rows_invalid` (see importRowErrors).
+ */
+export async function importUnitsFile(file: File | string): Promise<ImportSummary> {
+  const raw: unknown =
+    typeof file === "string"
+      ? await apiPostText("/v1/onboarding/imports", file, "text/csv")
+      : isXlsxFile(file)
+        ? await apiPostBlob("/v1/onboarding/imports", file, XLSX_MIME)
+        : await apiPostText("/v1/onboarding/imports", await file.text(), "text/csv");
+  const parsed = onboardingImportResponseSchema.safeParse(raw);
+  if (!parsed.success) throw malformed("import");
+  const body = parsed.data;
+  return {
+    inserted: body.inserted,
+    updated: body.updated,
+    persons: body.persons,
+    memberships: body.memberships,
+    coefficientSum: body.coefficient_sum,
+    coefficientVersionId: body.coefficient_version_id,
+  };
+}
+
+/** True for a spreadsheet picked by the user: by its .xlsx name or its declared type. */
+export function isXlsxFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith(".xlsx") || file.type === XLSX_MIME;
 }
 
 export type ImportRowError = { row: number; field: string; message: string };

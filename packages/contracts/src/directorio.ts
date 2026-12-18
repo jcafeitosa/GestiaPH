@@ -139,14 +139,53 @@ export const personCreateBodySchema = z.object({
 
 export const personResponseSchema = z.object({ person: personSchema });
 
-/** POST /v1/onboarding/imports sends text/csv (not JSON); this schema documents the CSV text only. */
+/**
+ * POST /v1/onboarding/imports sends the file, not JSON: CSV text (text/csv) or an .xlsx workbook
+ * (application/vnd.openxmlformats-officedocument.spreadsheetml.sheet). This schema documents the CSV text only.
+ */
 export const onboardingImportBodySchema = z
   .string()
   .min(1)
   .max(1024 * 1024)
-  .describe("CSV text (text/csv): header unit_code,unit_type[,floor][,area_m2]; max 1 MiB, 5000 rows.");
+  .describe(
+    "CSV text (text/csv) or .xlsx (spreadsheetml), first sheet. Header: unit_code,unit_type required; floor, area_m2, coefficient, owner_* and resident_* optional. Max 1 MiB, 5000 rows.",
+  );
 
-export const onboardingImportResponseSchema = z.object({ inserted: z.number().int() });
+/** One refused line of an import (RN-5): `line` is the file line (the header is line 1), `field` the column or "*". */
+export const onboardingImportFailedLineSchema = z.object({
+  line: z.number().int(),
+  field: z.string(),
+  reason: z.string(),
+});
+
+/**
+ * 201 body of POST /v1/onboarding/imports, and the dry-run body (`?dry_run=true`, which also carries `dry_run` and
+ * `coefficient_version`). All or nothing: a file with any refused line answers 422 and writes nothing, so `failed`
+ * is always empty here.
+ */
+export const onboardingImportResponseSchema = z.object({
+  inserted: z.number().int(),
+  updated: z.number().int(),
+  failed: z.array(onboardingImportFailedLineSchema).max(0),
+  persons: z.number().int(),
+  memberships: z.number().int(),
+  coefficient_version_id: z.uuid().nullable(),
+  coefficient_sum: z.string().nullable(),
+});
+
+export const onboardingImportDryRunResponseSchema = onboardingImportResponseSchema.extend({
+  dry_run: z.literal(true),
+  coefficient_version: z.number().int().nullable(),
+});
+
+/**
+ * 422 body of a refused import (`import_rows_invalid`): every refused line, with its column and message. Nothing was
+ * written. The es-CO message is in the error catalogue.
+ */
+export const onboardingImportRejectedSchema = z.object({
+  error: z.literal("import_rows_invalid"),
+  errors: z.array(z.object({ row: z.number().int(), field: z.string(), message: z.string() })),
+});
 
 export const coefficientVersionSchema = z.object({
   id: z.uuid(),

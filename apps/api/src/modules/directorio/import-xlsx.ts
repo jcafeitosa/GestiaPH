@@ -1,0 +1,80 @@
+// xlsx reader for the unit import (D3, spec M1 US-2). Reads the first sheet and hands its records to the same
+// validator the CSV reader uses, so both formats produce the same column checks and the same row report.
+import {
+  InvalidInputError,
+  InvalidSpreadsheetError,
+  readSheet,
+  type SheetData,
+} from "read-excel-file/universal-single-thread";
+import { type ImportRecord, type ParseResult, parseUnitRecords } from "./onboarding.ts";
+
+/** Every .xlsx file is a zip container: it starts with "PK" 0x03 0x04. */
+const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
+
+/** True when the body is a zip container, whatever Content-Type the client sent. */
+export function isXlsxBytes(bytes: Uint8Array): boolean {
+  return ZIP_MAGIC.every((byte, i) => bytes[i] === byte);
+}
+
+const INVALID_FILE = "El archivo no es un .xlsx válido";
+const LEGACY_XLS = "El formato .xls no es compatible: guarde el archivo como .xlsx o .csv";
+
+function readErrorMessage(err: unknown): string | null {
+  if (err instanceof InvalidInputError) {
+    if (err.code === "XLS_FILE_NOT_SUPPORTED") return LEGACY_XLS;
+    if (err.code === "NO_DATA") return "El archivo no tiene datos";
+    return INVALID_FILE;
+  }
+  if (err instanceof InvalidSpreadsheetError) return INVALID_FILE;
+  return null;
+}
+
+/** A cell as the validator reads it: text, with numbers in their plain form. Dates are flagged by the caller. */
+function cellText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
+/** A cell is blank when it is empty or whitespace-only text. Dates are never blank. */
+function isBlank(value: unknown): boolean {
+  if (value instanceof Date) return false;
+  return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+}
+
+/**
+ * Parses the first sheet of an .xlsx file. Blank rows are skipped but keep their spreadsheet line number, so the
+ * report matches the row the user sees in Excel. Trailing blank header columns are dropped.
+ */
+export async function parseUnitXlsx(bytes: Uint8Array): Promise<ParseResult> {
+  let sheet: SheetData;
+  try {
+    sheet = await readSheet(bytes);
+  } catch (err) {
+    const message = readErrorMessage(err);
+    if (message === null) throw err;
+    return { ok: false, kind: "format", message };
+  }
+
+  const lines = sheet.map((cells, index) => ({ line: index + 1, cells }));
+  const nonBlank = lines.filter(({ cells }) => cells.some((value) => !isBlank(value)));
+  const [headerLine, ...dataLines] = nonBlank;
+  if (!headerLine) return { ok: false, kind: "format", message: "El archivo está vacío" };
+
+  const headerWidth = headerLine.cells.reduce<number>((width, value, index) => (isBlank(value) ? width : index + 1), 0);
+  const header = headerLine.cells.slice(0, headerWidth).map(cellText);
+
+  const data: ImportRecord[] = dataLines.map(({ line, cells }) => {
+    const lastFilled = cells.reduce<number>((last, value, index) => (isBlank(value) ? last : index + 1), 0);
+    const width = Math.max(headerWidth, lastFilled);
+    const dateCells: number[] = [];
+    const texts = Array.from({ length: width }, (_, index) => {
+      const value = cells[index];
+      if (value instanceof Date) dateCells.push(index);
+      return cellText(value);
+    });
+    return dateCells.length > 0 ? { line, cells: texts, dateCells } : { line, cells: texts };
+  });
+
+  return parseUnitRecords(header, data);
+}

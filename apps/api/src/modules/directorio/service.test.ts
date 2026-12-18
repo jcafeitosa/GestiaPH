@@ -165,21 +165,20 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(codes.filter((c) => c === `re-${tag}-2`)).toHaveLength(1);
   });
 
-  test("an invalid line is reported in failed and does not abort the import (#355)", async () => {
+  test("one refused line refuses the whole import and writes no row (RN-5)", async () => {
     const tag = crypto.randomUUID().slice(0, 8);
     const res = await importUnits(scopeA, [
       { row: 2, unitCode: `bad-${tag}`, unitType: "apartamento", floor: 1, areaM2: "1000000000.00" },
       { row: 3, unitCode: `ok-${tag}`, unitType: "local", floor: null, areaM2: null },
     ]);
-    expect(res).toMatchObject({
-      ok: true,
-      inserted: 1,
-      updated: 0,
-      failed: [{ line: 2, reason: "area_m2 out of range" }],
+    expect(res).toEqual({
+      ok: false,
+      code: "rows_rejected",
+      failed: [{ line: 2, field: "area_m2", reason: "Área fuera de rango" }],
     });
 
     const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
-    expect(codes).toContain(`ok-${tag}`);
+    expect(codes).not.toContain(`ok-${tag}`);
     expect(codes).not.toContain(`bad-${tag}`);
   });
 
@@ -199,22 +198,16 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(second.coefficientVersionId).toBe(first.coefficientVersionId);
   });
 
-  test("a coefficient file with a rejected line imports the rest and creates no draft (#355)", async () => {
+  test("a coefficient file with a rejected line writes neither units nor a draft version (RN-5)", async () => {
     const tag = crypto.randomUUID().slice(0, 8);
     const res = await importUnits(scopeA, [
       { row: 2, unitCode: `cfx-${tag}-1`, unitType: "apartamento", floor: 1, areaM2: null, coefficient: "70" },
       { row: 3, unitCode: `cfx-${tag}-2`, unitType: "local", floor: null, areaM2: "1000000000.00", coefficient: "30" },
     ]);
-    if (!res.ok) throw new Error("import aborted on the rejected line");
-    expect(res).toMatchObject({
-      inserted: 1,
-      updated: 0,
-      failed: [{ line: 3, reason: "area_m2 out of range" }],
-    });
-    expect(res.coefficientVersionId).toBeNull();
+    expect(res).toMatchObject({ ok: false, code: "rows_rejected", failed: [{ line: 3, field: "area_m2" }] });
 
     const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
-    expect(codes).toContain(`cfx-${tag}-1`);
+    expect(codes).not.toContain(`cfx-${tag}-1`);
     expect(codes).not.toContain(`cfx-${tag}-2`);
   });
 

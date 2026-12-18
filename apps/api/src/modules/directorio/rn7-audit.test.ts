@@ -85,17 +85,21 @@ describe.skipIf(!enabled)("M1 directorio audit on unit writes (Postgres)", () =>
     expect((await auditRowsFor(`unit:${idFirst}`)).map((r) => r.action).sort()).toEqual(["unit.create", "unit.update"]);
   });
 
-  test("M1-RN007 importUnits with a unit_code repeated in the file fails the repeat and audits the unit once", async () => {
+  test("M1-RN007 importUnits with a unit_code repeated in the file refuses the whole file and audits nothing", async () => {
     const dup = `D${RUN}-1`;
     const res = await importUnits(scope, [
       { row: 1, unitCode: dup, unitType: "apartamento", floor: 1, areaM2: "40" },
       { row: 2, unitCode: dup, unitType: "apartamento", floor: 1, areaM2: "41" },
     ]);
-    if (!res.ok) throw new Error("import expected ok");
-    expect(res.inserted).toBe(1);
-    expect(res.failed.map((f) => f.line)).toEqual([2]);
-    const id = (await ownerTx(coId, (tx) => tx.select({ id: units.id }).from(units).where(and(eq(units.copropertyId, coId), eq(units.unitCode, dup)))))[0]?.id;
-    expect((await auditRowsFor(`unit:${id}`)).map((r) => r.action)).toEqual(["unit.create"]);
+    expect(res).toEqual({
+      ok: false,
+      code: "rows_rejected",
+      failed: [{ line: 2, field: "unit_code", reason: `Código repetido en el archivo: ${dup}` }],
+    });
+    const stored = await ownerTx(coId, (tx) =>
+      tx.select({ id: units.id }).from(units).where(and(eq(units.copropertyId, coId), eq(units.unitCode, dup))),
+    );
+    expect(stored).toHaveLength(0);
   });
 
   test("M1-RN007 importUnits that creates a coefficient version audits coefficient_version.create", async () => {

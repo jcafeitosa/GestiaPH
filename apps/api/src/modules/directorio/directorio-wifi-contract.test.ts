@@ -10,6 +10,7 @@ import {
   coefficientVersionSchema,
   guestPasswordSchema,
   onboardingImportBodySchema,
+  onboardingImportRejectedSchema,
   onboardingImportResponseSchema,
   oncallContactCreateBodySchema,
   oncallContactPatchBodySchema,
@@ -214,6 +215,13 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
 
     const bad = `codigo,tipo\nX,casa\n`;
     expectClientError(await call("/v1/onboarding/imports", { ...adminA, raw: bad, contentType: "text/csv" }));
+  });
+
+  test("POST /v1/onboarding/imports: one refused line refuses the whole file (422, nothing written; RN-5)", async () => {
+    const mixed = `unit_code,unit_type\nT${RUN}-203,casa\nT${RUN}-204,garaje\n`;
+    const res = await call("/v1/onboarding/imports", { ...adminA, raw: mixed, contentType: "text/csv" });
+    const rejected = await parseOk(res, onboardingImportRejectedSchema, 422);
+    expect(rejected.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["3:unit_type"]);
   });
 
   // ---- /v1/coefficients/* (coproperty B: its units and its published version are created here) ----
