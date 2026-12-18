@@ -41587,8 +41587,7 @@
         ],
         "x-access": "tenant",
         "x-roles": [
-          "admin_ph",
-          "director"
+          "admin_ph"
         ],
         "x-tenant-scoped": true
       }

@@ -2,7 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
-import { canWriteUnits } from "../unit-write.ts";
+import { canImportUnits } from "../unit-write.ts";
 import { FormField } from "@/components/app/FormField";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StateMessage } from "@/components/app/StateMessage";
@@ -24,8 +24,8 @@ const IMPORT_ERROR_OVERRIDES = {
 export function ImportarPage() {
   const queryClient = useQueryClient();
   const { active, isPending } = useActiveMembership();
-  // Import writes units: admin_ph and director, as the API allows (CEO decision 2026-12-10).
-  const canImport = canWriteUnits(active?.roles ?? []);
+  // Import is admin_ph only, as the API allows (CTO decision 2026-12-18).
+  const canImport = canImportUnits(active?.roles ?? []);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 

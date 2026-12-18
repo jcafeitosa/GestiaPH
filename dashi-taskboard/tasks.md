@@ -401,3 +401,13 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+
+## M1: director não importa unidades (fix/m1-director-nao-importa, 2026-12-18)
+
+- Estado: concluído localmente na branch `fix/m1-director-nao-importa`, a partir de origin/main. Sem push, PR ou merge. Verificado: não (aguarda crítico).
+- Decisão: CTO, "DECISÃO — Director não importa unidades no M1 (2026-12-18)" em decisoes-dono.md (fora do repositório). Import só admin_ph (adminContext em handleImportUnits). Criar e editar unidade continuam com o director (CEO 2026-12-10).
+- Código: `apps/api/src/modules/directorio/handlers.ts` (handleImportUnits), `apps/api/src/openapi/catalog.ts` (roles da rota), `docs/api/openapi.json` (regenerado; só x-roles mudou). Web: `apps/web/src/features/directorio/unit-write.ts` (canImportUnits), `routes.ts`, `pages/ImportarPage.tsx`.
+- Spec: `docs/specs/modulos/M1-directorio.md` linha 77, só o item importar.
+- Testes: `handlers.test.ts` (director 403 forbidden_role antes do parse; admin_ph passa o gate). Teste falhou antes (esperado 403, recebido 422) e passou depois.
+- Pendências, sem decisão: (1) D-6, exportação do director: `handleExportUnits` nega o director, e a spec diz que ele exporta com auditoria; não alterado. (2) Linha 77 ainda dá ao director o cadastro de persona e a publicação de coeficiente, o que o D2 também manda corrigir; fora deste recorte. (3) Decisão do CEO de 2026-12-10 citada em handlers.ts:75 e :103 não localizada no repositório.

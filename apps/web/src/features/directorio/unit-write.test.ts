@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canWriteUnits } from "./unit-write.ts";
+import { canImportUnits, canWriteUnits } from "./unit-write.ts";
 import { routes } from "./routes.ts";
 
 const navRoles = (path: string) => routes.find((r) => r.path === path)?.nav?.roles ?? [];
@@ -21,6 +21,19 @@ describe("canWriteUnits matrix (mirrors unitWriteContext)", () => {
   });
 });
 
+describe("canImportUnits matrix (mirrors adminContext on the import route, CTO 2026-12-18)", () => {
+  test("only admin_ph imports units; director does not", () => {
+    expect(canImportUnits(["admin_ph"])).toBe(true);
+    expect(canImportUnits(["director"])).toBe(false);
+  });
+
+  test("no other role imports units", () => {
+    for (const role of ["staff", "presidente_consejo", "consejero", "accountant", "porteria", "copropietario"]) {
+      expect(canImportUnits([role])).toBe(false);
+    }
+  });
+});
+
 describe("directorio nav roles per route (mirrors the backend read and write levels)", () => {
   test("unidades is visible to staff (read) but importar is not", () => {
     expect(navRoles("/directorio/unidades")).toContain("staff");
@@ -28,8 +41,8 @@ describe("directorio nav roles per route (mirrors the backend read and write lev
     expect(navRoles("/directorio/importar")).not.toContain("staff");
   });
 
-  test("importar is visible to admin_ph and director only", () => {
-    expect([...navRoles("/directorio/importar")].sort()).toEqual(["admin_ph", "director"]);
+  test("importar is visible to admin_ph only (CTO decision 2026-12-18: director does not import)", () => {
+    expect([...navRoles("/directorio/importar")].sort()).toEqual(["admin_ph"]);
   });
 
   test("personas and coeficientes stay out of staff", () => {
