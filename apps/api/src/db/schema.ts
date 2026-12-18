@@ -35,11 +35,13 @@ const currentUser = sql`current_setting('app.user_id', true)`;
 const copropertyIsolation = (name: string, column: PgColumn) =>
   pgPolicy(name, {
     as: "permissive",
-    for: "all",
-    to: "public",
-    using: sql`${column} = ${currentCoproperty}`,
-    withCheck: sql`${column} = ${currentCoproperty}`,
-  });
+  {
+    rule_key: unique(),
+    country_code: unique(),
+    retention_days: integer(),
+    description: text(),
+  }
+);
 
 // Platform operators (M2 platform_operator). Global, not tenant data: no coproperty_id.
 // Written only by the owner connection (seed/ops). A user can read only their own grants.
@@ -711,6 +713,7 @@ export const jurisdictionRules = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     ruleKey: text("rule_key").notNull(),
     ruleValue: jsonb("rule_value").notNull(),
+    retentionDays: integer("retention_days").notNull(),
     sourceRef: text("source_ref").notNull(),
     validFrom: date("valid_from").notNull(),
   },
