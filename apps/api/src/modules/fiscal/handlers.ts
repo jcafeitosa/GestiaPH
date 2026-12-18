@@ -2,46 +2,55 @@
 // The queue is persisted (fiscal_queue_item): every route loads the item, applies the state machine through
 // applyQueueEvent and saves the result in the same request transaction. A DIAN rejection marks the rejected
 // consecutive anulada (never reused, #534) and returns the item to a_emitir for the corrected invoice.
-import { errorResponse } from "../../tenant/errors.ts";
-import { requireTenantContext } from "../../tenant/guard.ts";
+
+import {
+	type BuildPreInvoiceInput,
+	billQueueEventSchema,
+	buildPreInvoiceInputSchema,
+	fiscalQueueQuerySchema,
+	operatorQueueEventSchema,
+	registerQueueEventSchema,
+} from "@gestiaph/contracts/fiscal";
 import { Role } from "../../auth/roles.ts";
+import {
+	isDevAuthEnabled,
+	resolveUserIdFromRequest,
+} from "../../tenant/auth-dev.ts";
+import { errorResponse } from "../../tenant/errors.ts";
+import {
+	requireTenantContext,
+	resolveSessionCaller,
+} from "../../tenant/guard.ts";
+import {
+	assertNotConsumed,
+	assertWithinRange,
+	canMarkBilled,
+	manualDianProvider,
+	NIT,
+	validateEmissionRecord,
+} from "./providers/manual-dian.ts";
 import {
 	FiscalProviderError,
 	type PreInvoiceInput,
 } from "./providers/provider.ts";
-import {
-	manualDianProvider,
-	validateEmissionRecord,
-	assertWithinRange,
-	assertNotConsumed,
-	canMarkBilled,
-} from "./providers/manual-dian.ts";
 import {
 	applyQueueEvent,
 	newQueueItem,
 	type QueueItem,
 } from "./providers/queue.ts";
 import {
-	anuladaConsecutive,
-	claimConsecutive,
-	getConsumedConsecutives,
-	loadIssuerConfig,
-} from "./store.ts";
-import {
 	createQueueItem,
 	getQueueItem,
 	listQueueItems,
 	saveQueueItem,
 } from "./queue-store.ts";
-import { queueItemToWire } from "./wire.ts";
 import {
-	buildPreInvoiceInputSchema,
-	fiscalQueueQuerySchema,
-	registerQueueEventSchema,
-	billQueueEventSchema,
-	operatorQueueEventSchema,
-	type BuildPreInvoiceInput,
-} from "@gestiaph/contracts/fiscal";
+	anuladaConsecutive,
+	claimConsecutive,
+	getConsumedConsecutives,
+	loadIssuerConfig,
+} from "./store.ts";
+import { queueItemToWire } from "./wire.ts";
 
 const MESSAGES: Record<string, { status: number; message: string }> = {
 	invalid_body: { status: 400, message: "Cuerpo de la solicitud inválido." },
@@ -63,6 +72,11 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
 		message: "El evento no es válido para el estado actual de la cola.",
 	},
 	validation_failed: { status: 400, message: "Revisa los datos enviados." },
+	invalid_emisor_id: {
+		status: 400,
+		message:
+			"El identificador del emisor debe ser NIT (solo dígitos, sin dígito verificador), guion y prefijo.",
+	},
 };
 
 function fail(code: string): Response {
@@ -90,23 +104,46 @@ function hasAny(ctx: { roles: string[] }, allowed: readonly string[]): boolean {
 
 const FISCAL_ROLES = [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR] as const;
 
-/** "NIT-prefix" issuer id from the path. The prefix is the segment after the last dash, so a NIT with its check digit works. */
-function parseEmisorId(request: Request): {
+/**
+ * "NIT-prefix" issuer id from the path. The prefix is the segment after the last dash; the issuer key is the NIT
+ * digits only (the check digit is not part of it). Returns null when the id is malformed or the NIT is not 6 to 12
+ * digits, so a legacy key with its check digit ("900123456-7") is refused instead of matching stored rows.
+ */
+export function parseEmisorId(request: Request): {
 	issuerNit: string;
 	prefix: string;
-} {
+} | null {
 	const url = new URL(request.url);
 	const parts = url.pathname.split("/");
 	const idx = parts.indexOf("emisores");
 	const emisorId = parts[idx + 1];
-	if (!emisorId) throw new Error("emisorId missing");
+	if (!emisorId) return null;
 	const dash = emisorId.lastIndexOf("-");
-	if (dash <= 0 || dash === emisorId.length - 1)
-		throw new Error("emisorId malformed");
+	if (dash <= 0 || dash === emisorId.length - 1) return null;
+	const issuerNit = emisorId.slice(0, dash);
+	if (!NIT.test(issuerNit)) return null;
 	return {
-		issuerNit: emisorId.slice(0, dash),
+		issuerNit,
 		prefix: emisorId.slice(dash + 1),
 	};
+}
+
+/**
+ * Checks the caller and the emisorId before the request opens its tenant transaction (app.ts wraps each fiscal route in
+ * runInRequestTx). An anonymous caller gets 401 and a malformed emisorId gets 400 with no database round trip. The
+ * handler still checks membership and role inside the transaction. Returns null when the request may go on.
+ */
+export async function fiscalEmisorPreflight(
+	request: Request,
+): Promise<Response | null> {
+	if (isDevAuthEnabled()) {
+		const userOrErr = resolveUserIdFromRequest(request);
+		if (userOrErr instanceof Response) return userOrErr;
+	} else {
+		const caller = await resolveSessionCaller(request);
+		if (caller instanceof Response) return caller;
+	}
+	return parseEmisorId(request) ? null : fail("invalid_emisor_id");
 }
 
 /** Contract input (money in minor units over JSON) -> fiscal domain input (bigint). */
@@ -129,6 +166,7 @@ export async function handleListFiscalQueue(
 	if (!hasAny(ctx, FISCAL_ROLES)) return errorResponse("forbiddenRole");
 
 	const parsed = parseEmisorId(request);
+	if (!parsed) return fail("invalid_emisor_id");
 	const url = new URL(request.url);
 	const query = fiscalQueueQuerySchema.safeParse({
 		state: url.searchParams.get("state") ?? undefined,
@@ -153,6 +191,7 @@ export async function handleCreateFiscalQueueItem(
 	if (!hasAny(ctx, FISCAL_ROLES)) return errorResponse("forbiddenRole");
 
 	const parsed = parseEmisorId(request);
+	if (!parsed) return fail("invalid_emisor_id");
 	const body = await readJson(request);
 	if (body instanceof Response) return body;
 
@@ -194,6 +233,7 @@ export async function handleRegisterFiscalQueueItem(
 	if (!hasAny(ctx, FISCAL_ROLES)) return errorResponse("forbiddenRole");
 
 	const parsed = parseEmisorId(request);
+	if (!parsed) return fail("invalid_emisor_id");
 	const body = await readJson(request);
 	if (body instanceof Response) return body;
 
@@ -268,6 +308,7 @@ export async function handleBillFiscalQueueItem(
 	if (!hasAny(ctx, FISCAL_ROLES)) return errorResponse("forbiddenRole");
 
 	const parsed = parseEmisorId(request);
+	if (!parsed) return fail("invalid_emisor_id");
 	const body = await readJson(request);
 	if (body instanceof Response) return body;
 
@@ -320,6 +361,7 @@ export async function handleFiscalQueueEvent(
 	if (!hasAny(ctx, FISCAL_ROLES)) return errorResponse("forbiddenRole");
 
 	const parsed = parseEmisorId(request);
+	if (!parsed) return fail("invalid_emisor_id");
 	const body = await readJson(request);
 	if (body instanceof Response) return body;
 

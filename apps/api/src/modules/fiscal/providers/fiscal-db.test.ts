@@ -11,7 +11,8 @@ import { withTenantContext } from "../../../tenant/rls.ts";
 import type { TenantContext } from "../../../tenant/types.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
-const NIT = `9${Date.now() % 100000000}`;
+// Always 9 digits: an unpadded remainder can be shorter and fail the NIT rule (6 to 12 digits).
+const NIT = `9${String(Date.now() % 100000000).padStart(8, "0")}`;
 
 function tctx(copropertyId: string): TenantContext {
 	return {
@@ -140,7 +141,8 @@ describe.skipIf(!DB_TESTS)("fiscal numbering in Postgres (#531-#533)", () => {
 });
 
 describe.skipIf(!DB_TESTS)("fiscal queue item guard in Postgres (#531, #534)", () => {
-	const issuerNit = `7${Date.now() % 100000000}`;
+	// Always 9 digits, as the NIT line above: an unpadded remainder can be shorter than 6 digits.
+	const issuerNit = `7${String(Date.now() % 100000000).padStart(8, "0")}`;
 	const prefix = `G${Date.now() % 1000}`;
 	let id = "";
 

@@ -2,6 +2,20 @@
 // consecutives (one registrada, one anulada with its reason, never reused) and one queue item a_emitir
 // with its pre-invoice. Idempotent: fixed ids and the unique keys make a second run change nothing.
 // The NIT is fictional demo data. Queue money is JSON decimal strings (JSON has no bigint).
+//
+// OPEN DECISIONS. This seed settles neither one; both stay open until the CEO decides.
+// (a) Legacy rows in real environments. Databases seeded before the digits-only key keep their rows keyed "900123456-7"
+//     (unreachable by the routes). This seed does not remove them, and what to do with them in real environments is
+//     still open. The only `down -v` in the repo is scripts/test-db.sh, which affects only the ephemeral test database.
+// (e) Duplicate numbering risk. This seed adds a second numbering space, issuer key "900123456", with FE consecutives 1
+//     and 2 in each demo coproperty. A database seeded earlier already holds FE consecutives 1 and 2 under "900123456-7"
+//     in the same coproperties. fiscal_emission_number_unique and fiscal_numbering_range_no_overlap are both keyed by
+//     issuer_nit, so the database accepts both spaces without error, and one NIT can end up with duplicate consecutives.
+//
+// Guards that apply to these rows. fiscal_emission_number (migration 0113): the trigger fiscal_emission_number_guard
+// refuses every DELETE and every UPDATE that changes identity (id, coproperty, issuer, prefix, consecutive, cufe,
+// created_at). State may move once, from registrada to anulada, with its DIAN reason; anulada is final. fiscal_numbering_range
+// has only the overlap trigger, no immutability guard.
 
 import { sql } from "drizzle-orm";
 import { ownerTx } from "../../../tenant/owner-write.ts";
@@ -9,8 +23,12 @@ import { fiscalEmissionNumber, fiscalNumberingRange, fiscalQueueItem } from "../
 import { CO_A, CO_B, CO_C } from "../context.ts";
 
 const COPROPERTIES = [CO_A, CO_B, CO_C] as const;
-const ISSUER_NIT = "900123456-7";
+// Issuer key is the NIT digits only (6 to 12 digits, see manual-dian NIT). The check digit is not part of it.
+const ISSUER_NIT = "900123456";
 const PREFIX = "FE";
+// Ids of this generation (bb1000xx). Earlier seeds keyed the rows with the check digit ("900123456-7") under bb00000x ids.
+// Those rows stay as they are (see the guards above). New ids keep the digits-only rows separate instead of being
+// skipped by onConflictDoNothing.
 
 function stableUuid(prefix: string, n: number): string {
 	return `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -58,7 +76,7 @@ export async function seedFiscal(): Promise<void> {
 			tx
 				.insert(fiscalNumberingRange)
 				.values({
-					id: stableUuid("bb000001", c * 100 + 1),
+					id: stableUuid("bb100001", c * 100 + 1),
 					copropertyId,
 					issuerNit: ISSUER_NIT,
 					prefix: PREFIX,
@@ -73,7 +91,7 @@ export async function seedFiscal(): Promise<void> {
 				.insert(fiscalEmissionNumber)
 				.values([
 					{
-						id: stableUuid("bb000002", c * 100 + 1),
+						id: stableUuid("bb100002", c * 100 + 1),
 						copropertyId,
 						issuerNit: ISSUER_NIT,
 						prefix: PREFIX,
@@ -82,7 +100,7 @@ export async function seedFiscal(): Promise<void> {
 						cufe: "f".repeat(96),
 					},
 					{
-						id: stableUuid("bb000002", c * 100 + 2),
+						id: stableUuid("bb100002", c * 100 + 2),
 						copropertyId,
 						issuerNit: ISSUER_NIT,
 						prefix: PREFIX,
@@ -97,7 +115,7 @@ export async function seedFiscal(): Promise<void> {
 			tx
 				.insert(fiscalQueueItem)
 				.values({
-					id: stableUuid("bb000003", c * 100 + 1),
+					id: stableUuid("bb100003", c * 100 + 1),
 					copropertyId,
 					issuerNit: ISSUER_NIT,
 					prefix: PREFIX,
