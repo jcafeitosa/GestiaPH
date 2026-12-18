@@ -29,11 +29,13 @@ Texto registrado (registro interno do CTO, fora do repositório; não é citaç�
 - Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
 - Escrita de persons, coeficientes e versões de coeficiente só para admin_ph; a leitura segue o que o código define (readContext).
 - Delegação: regra de delegação registrada pelo CTO, fora do repositório, não verificada aqui. Quem pode receber = pessoa cadastrada na administradora; uma pessoa por delegação; excluídos `accountant` e papéis de plataforma; prazo máximo de 90 dias, renovável por ato explícito; alcance só unidades. A mesma regra consta, com a mesma marcação, na spec `docs/specs/modulos/M1-directorio.md` (nota abaixo da tabela de partes, §3). Este registro não define o mecanismo técnico (tela, auditoria, revogação), que vai para a spec do M1.
+- Export (D-6), fora desta decisão: o registro in-repo é `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10: `admin_ph` e consejo exportam, com log de auditoria). Este documento não trata do export; o efeito do registro interno de 2026-12-18 sobre `decisoes.md:38` não é verificável aqui.
 
 ## 5. Status
 
 - Decidida: sim, pelo dono/CEO em 2026-12-18, segundo registro interno do CTO (fora do repositório, não verificável aqui).
 - Delegação: regra registrada pelo CTO, fora do repositório, não verificada aqui. Mecanismo (implementação e spec de tela, auditoria e revogação): pendente; não há implementação nem spec de delegação até este ponto.
+- Export (D-6): não é objeto desta decisão. Registro in-repo: `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10). Se o export entra no escopo do M1 é pendência do dono (`dashi-taskboard/tasks.md:413`).
 
 ## 6. Condição de merge
 
