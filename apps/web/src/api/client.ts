@@ -163,12 +163,24 @@ export function apiPostText<T = unknown>(path: string, text: string, contentType
   return request<T>(path, { method: "POST", headers: { "content-type": contentType }, body: text }, options);
 }
 
-/** User-facing es-CO message for any thrown value. Server text is never shown. */
+/**
+ * User-facing es-CO message for any thrown value. Server text is never shown, with one exception: `forbidden_role`
+ * carries route-specific es-CO guidance (who to contact), so its server message is shown when present.
+ */
 export function errorMessage(err: unknown): string {
   if (!(err instanceof ApiError)) return esCO.common.genericError;
+  if (err.code === "forbidden_role") {
+    const serverMessage = messageOf(err.details);
+    if (serverMessage) return serverMessage;
+  }
   const codes: Record<string, string> = esCO.errors.codes;
   const statuses: Record<number, string> = esCO.errors.status;
   if (err.code && Object.hasOwn(codes, err.code)) return codes[err.code];
   if (Object.hasOwn(statuses, err.status)) return statuses[err.status];
   return esCO.common.genericError;
+}
+
+function messageOf(details: unknown): string | undefined {
+  if (details && typeof details === "object" && "message" in details && typeof details.message === "string") return details.message;
+  return undefined;
 }
