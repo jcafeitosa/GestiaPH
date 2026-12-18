@@ -1,7 +1,7 @@
 ---
 modulo: M16
-estado: auditado
-completude: 100
+estado: parcial
+completude: 75
 dono: SD
 prioridade: P0
 lang: es-CO

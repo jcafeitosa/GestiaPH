@@ -1,7 +1,7 @@
 ---
 modulo: M6
-estado: auditado
-completude: 100
+estado: parcial
+completude: 35
 dono: SD
 prioridade: P0
 lang: es-CO

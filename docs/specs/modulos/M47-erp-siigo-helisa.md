@@ -1,7 +1,7 @@
 ---
 modulo: M47
-estado: auditado
-completude: 100
+estado: planejado
+completude: 5
 dono: SD
 prioridade: P47
 lang: es-CO

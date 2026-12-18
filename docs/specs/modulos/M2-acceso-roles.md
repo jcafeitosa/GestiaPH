@@ -1,7 +1,7 @@
 ---
 modulo: M2
-estado: auditado
-completude: 100
+estado: parcial
+completude: 75
 dono: SD
 prioridade: P2
 lang: es-CO

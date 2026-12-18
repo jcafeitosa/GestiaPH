@@ -1,7 +1,7 @@
 ---
 modulo: M31
-estado: auditado
-completude: 100
+estado: planejado
+completude: 8
 dono: SD
 prioridade: P2
 lang: es-CO

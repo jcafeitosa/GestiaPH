@@ -1,7 +1,7 @@
 ---
 modulo: M21
-estado: auditado
-completude: 100
+estado: parcial
+completude: 35
 dono: SD
 prioridade: P21
 lang: es-CO

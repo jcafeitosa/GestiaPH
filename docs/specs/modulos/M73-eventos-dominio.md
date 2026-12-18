@@ -1,7 +1,7 @@
 ---
 modulo: M73
-estado: auditado
-completude: 100
+estado: parcial
+completude: 55
 dono: SD
 prioridade: P2
 lang: es-CO

@@ -1,7 +1,7 @@
 ---
 modulo: M25
-estado: auditado
-completude: 100
+estado: planejado
+completude: 0
 dono: SD
 prioridade: P1
 lang: es-CO

@@ -1,7 +1,7 @@
 ---
 modulo: M9
-estado: auditado
-completude: 100
+estado: parcial
+completude: 40
 dono: SD
 prioridade: P9
 lang: es-CO

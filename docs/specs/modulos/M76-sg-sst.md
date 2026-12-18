@@ -1,7 +1,7 @@
 ---
 modulo: M76
-estado: auditado
-completude: 100
+estado: planejado
+completude: 0
 dono: SD
 prioridade: P4
 lang: es-CO

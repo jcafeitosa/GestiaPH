@@ -1,7 +1,7 @@
 ---
 modulo: M64
-estado: auditado
-completude: 100
+estado: planejado
+completude: 15
 dono: SD
 prioridade: P64
 lang: es-CO

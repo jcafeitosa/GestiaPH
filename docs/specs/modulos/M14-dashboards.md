@@ -1,7 +1,7 @@
 ---
 modulo: M14
-estado: auditado
-completude: 100
+estado: parcial
+completude: 40
 dono: SD
 prioridade: P14
 lang: es-CO

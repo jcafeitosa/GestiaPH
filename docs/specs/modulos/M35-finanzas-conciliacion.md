@@ -1,7 +1,7 @@
 ---
 modulo: M35
-estado: auditado
-completude: 100
+estado: dominio
+completude: 22
 dono: SD
 prioridade: P35
 lang: es-CO

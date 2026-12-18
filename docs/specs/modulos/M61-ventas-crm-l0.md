@@ -1,7 +1,7 @@
 ---
 modulo: M61
-estado: auditado
-completude: 100
+estado: parcial
+completude: 70
 dono: SD
 prioridade: P61
 lang: es-CO

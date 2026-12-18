@@ -1,7 +1,7 @@
 ---
 modulo: M50
-estado: auditado
-completude: 100
+estado: planejado
+completude: 3
 dono: SD
 prioridade: P50
 lang: es-CO

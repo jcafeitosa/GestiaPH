@@ -1,7 +1,7 @@
 ---
 modulo: M11
-estado: auditado
-completude: 100
+estado: parcial
+completude: 45
 dono: SD
 prioridade: P11
 lang: es-CO

@@ -1,7 +1,7 @@
 ---
 modulo: M12
-estado: auditado
-completude: 100
+estado: parcial
+completude: 35
 dono: SD
 prioridade: P12
 lang: es-CO

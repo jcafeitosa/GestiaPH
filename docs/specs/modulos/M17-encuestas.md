@@ -1,7 +1,7 @@
 ---
 modulo: M17
-estado: auditado
-completude: 100
+estado: parcial
+completude: 55
 dono: SD
 prioridade: P1
 lang: es-CO

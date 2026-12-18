@@ -1,7 +1,7 @@
 ---
 modulo: M40
-estado: auditado
-completude: 100
+estado: planejado
+completude: 3
 dono: SD
 prioridade: P40
 lang: es-CO

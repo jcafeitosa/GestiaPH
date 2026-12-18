@@ -1,7 +1,7 @@
 ---
 modulo: M60
-estado: auditado
-completude: 100
+estado: parcial
+completude: 55
 dono: SD
 prioridade: P60
 lang: es-CO

@@ -1,7 +1,7 @@
 ---
 modulo: M62
-estado: auditado
-completude: 100
+estado: parcial
+completude: 80
 dono: SD
 prioridade: P62
 lang: es-CO

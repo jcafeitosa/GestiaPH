@@ -1,7 +1,7 @@
 ---
 modulo: M49
-estado: auditado
-completude: 100
+estado: planejado
+completude: 3
 dono: SD
 prioridade: P49
 lang: es-CO

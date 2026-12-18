@@ -1,7 +1,7 @@
 ---
 modulo: M32
-estado: auditado
-completude: 100
+estado: parcial
+completude: 15
 dono: SD
 prioridade: P2
 lang: es-CO

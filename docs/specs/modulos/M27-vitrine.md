@@ -1,7 +1,7 @@
 ---
 modulo: M27
-estado: auditado
-completude: 100
+estado: parcial
+completude: 25
 dono: SD
 prioridade: P2
 lang: es-CO

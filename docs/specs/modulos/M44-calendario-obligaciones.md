@@ -1,7 +1,7 @@
 ---
 modulo: M44
-estado: auditado
-completude: 100
+estado: parcial
+completude: 40
 dono: SD
 prioridade: P44
 lang: es-CO

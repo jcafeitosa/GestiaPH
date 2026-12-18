@@ -1,7 +1,7 @@
 ---
 modulo: M46
-estado: auditado
-completude: 100
+estado: dominio
+completude: 15
 dono: SD
 prioridade: P46
 lang: es-CO

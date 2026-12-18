@@ -1,7 +1,7 @@
 ---
 modulo: M19
-estado: auditado
-completude: 100
+estado: planejado
+completude: 5
 dono: SD
 prioridade: P2
 lang: es-CO
