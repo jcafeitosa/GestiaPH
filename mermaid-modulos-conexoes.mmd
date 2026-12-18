@@ -1,0 +1,334 @@
+%% GestiaPH Modules Communication Topology - Complete Diagram
+%% Generated for systematic module audit and visualization
+
+graph TD
+    %% Central platform nodes
+    platform_core["apps/api (Core Platform)"]
+    platform_web["apps/web (Portal)"]
+    platform_mq["MQTT Broker"]
+    
+    %% Module clusters - organized by logical groups
+    subgraph ACCESS_CONTROL [M1-M8: Access Control]
+        M1["M1: Anexo Alta Copropiedad"]
+        M2["M2: Acesso Roles"]
+        M3["M3: Acesso Dados"]
+        M4["M4: Acesso Movimentacao"]
+        M5["M5: Acesso Restrito"]
+        M6["M6: Acesso Externo"]
+        M7["M7: Acesso Visitante"]
+        M8["M8: Mudanca"]
+    end
+    
+    subgraph ADMIN_OFFICE [M9-M20: Admin & Office]
+        M9["M9: Pagos En Lignea"]
+        M10["M10: Asambleas"]
+        M11["M11: Mantenimiento"]
+        M12["M12: IoT MQTT"]
+        M13["M13: Fiscal Contabilidade"]
+        M14["M14: Dashboards"]
+        M15["M15: Citofonia VoIP"]
+        M16["M16: ???"]
+        M17["M17: ???"]
+        M18["M18: ???"]
+        M19["M19: ???"]
+        M20["M20: ???"]
+    end
+    
+    subgraph FINANCIAL [M21-M45: Financial & Billing]
+        M21["M21: Seguranca Conjunto"]
+        M22["M22: ???"]
+        M23["M23: ???"]
+        M24["M24: ???"]
+        M25["M25: ???"]
+        M26["M26: ???"]
+        M27["M27: ???"]
+        M28["M28: ???"]
+        M29["M29: ???"]
+        M30["M30: ???"]
+        M31["M31: ???"]
+        M32["M32: ???"]
+        M33["M33: SAC"]
+        M34["M34: ???"]
+        M35["M35: Financas Conciliacao"]
+        M36["M36: ???"]
+        M37["M37: ???"]
+        M38["M38: Google Workspace"]
+        M39["M39: ???"]
+        M40["M40: Escritorio"]
+        M41["M41: ???"]
+        M42["M42: ???"]
+        M43["M43: ???"]
+        M44["M44: Calendario Obrigacoes"]
+        M45["M45: ???"]
+    end
+    
+    subgraph OPERATIONS [M46-M60: Operations & Maintenance]
+        M46["M46: Secretaria Assembleia"]
+        M47["M47: ERP SIIGO/Helisa"]
+        M48["M48: ???"]
+        M49["M49: Concesiones Autoservicio"]
+        M50["M50: Infra Energia Telecom"]
+        M51["M51: Locacion Espacos Ociosos"]
+        M52["M52: Equipo Operativo"]
+        M53["M53: Anti-Fraude"]
+        M54["M54: Conformidad Registral"]
+        M55["M55: Gestao Comissoes"]
+        M56["M56: Gestao PQRS"]
+        M57["M57: Redes Sociais"]
+        M58["M58: Conexoes"]
+        M59["M59: Admin Client L0"]
+        M60["M60: Facturacion SaaS L0"]
+    end
+    
+    subgraph SALES_CRM [M61-M70: Sales & CRM]
+        M61["M61: Ventas CRM L0"]
+        M62["M62: Onboarding Client L0"]
+        M63["M63: Operativas Plataforma L0"]
+        M64["M64: Barramento Agentes"]
+        M65["M65: Comunicacion Tiempo Real LiveKit"]
+        M66["M66: ???"]
+        M67["M67: Gestion Estacionamientos"]
+        M68["M68: Control Acceso"]
+        M69["M69: Integraciones Terceros"]
+        M70["M70: Analitica Reportes"]
+    end
+    
+    subgraph FINAL [M71-M79: Final Modules]
+        M71["M71: Assistente IA"]
+        M72["M72: Trabalhadores por Unidade"]
+        M73["M73: Eventos Dominio"]
+        M74["M74: Notificaciones"]
+        M75["M75: Cobranca Multas"]
+        M76["M76: SGSST"]
+        M77["M77: Cumplimiento Registral"]
+        M78["M78: Gestion Ambiental"]
+        M79["M79: Ocupacion Vinculos"]
+    end
+    
+    %% Edges - Communication flows between modules
+    
+    %% Access Control flows
+    M1 -->|tenant isolation| M2
+    M2 -->|role validation| M3
+    M3 -->|data permissions| M4
+    M4 -->|movement tracking| M5
+    M5 -->|restricted access| M6
+    M6 -->|external access| M7
+    M7 -->|visitor access| M8
+    
+    %% Administration flows
+    M9 -->|payment records| M10
+    M10 -->|assembly decisions| M11
+    M11 -->|maintenance requests| M12
+    M12 -->|iot data| M13
+    M13 -->|fiscal reports| M14
+    M14 -->|dashboard data| M15
+    M15 -->|voip calls| M16
+    M16 -->|call records| M17
+    M17 -->|scheduling| M18
+    M18 -->|resource allocation| M19
+    M19 -->|workflow| M20
+    
+    %% Financial flows
+    M21 -->|security config| M22
+    M22 -->|fine management| M23
+    M23 -->|sanction tracking| M24
+    M24 -->|payment processing| M25
+    M25 -->|fine collection| M26
+    M26 -->|payment history| M27
+    M27 -->|morosity reports| M28
+    M28 -->|reminder system| M29
+    M29 -->|payment gateway| M30
+    M30 -->|gateway response| M31
+    M31 -->|settlement| M32
+    M32 -->|SAC logging| M33
+    M33 -->|ticket creation| M34
+    M34 -->|audit trail| M35
+    M35 -->|reconciliation| M36
+    M36 -->|compliance check| M37
+    M37 -->|audit result| M38
+    M38 -->|workspace logs| M39
+    M39 -->|api integration| M40
+    M40 -->|office data| M41
+    M41 -->|workspace reports| M42
+    M42 -->|compliance| M43
+    M43 -->|obligation calendar| M44
+    M44 -->|compliance dates| M45
+    
+    %% Operations flows
+    M46 -->|assembly minutes| M47
+    M47 -->|erp integration| M48
+    M48 -->|concession data| M49
+    M49 -->|service records| M50
+    M50 -->|energy data| M51
+    M51 -->|space utilization| M52
+    M52 -->|operativo tracking| M53
+    M53 -->|fraud detection| M54
+    M54 -->|registral check| M55
+    M55 -->|commission calc| M56
+    M56 -->|PQRS handling| M57
+    M57 -->|social media| M58
+    M58 -->|connection mgmt| M59
+    M59 -->|admin client| M60
+    M60 -->|billing records| M61
+    
+    %% Sales & CRM flows
+    M61 -->|lead registry| M62
+    M62 -->|onboarding| M63
+    M63 -->|operation records| M64
+    M64 -->|agent routing| M65
+    M65 -->|communication| M66
+    M66 -->|parking mgmt| M67
+    M67 -->|space control| M68
+    M68 -->|access control| M69
+    M69 -->|integration| M70
+    M70 -->|analytics| M71
+    
+    %% Final modules flows
+    M71 -->|AI assistance| M72
+    M72 -->|worker records| M73
+    M73 -->|domain events| M74
+    M74 -->|notifications| M75
+    M75 -->|payment records| M76
+    M76 -->|safety records| M77
+    M77 -->|legal compliance| M78
+    M78 -->|environment data| M79
+    M79 -->|occupation records
+    
+    %% Cross-module critical edges
+    rule_c["Rule C: RLS `coproperty_id`"]
+    
+    outbox["Outbox Pattern (ADR-020)"]
+    sac["SAC (D21)"]
+    whatsapp["WhatsApp (Baileys)"]
+    
+    %% Connections to central platform
+    platform_core -.->|API Gateway| M1
+    platform_core -.->|API Gateway| M2
+    platform_core -.->|API Gateway| M3
+    platform_core -.->|API Gateway| M4
+    platform_core -.->|API Gateway| M5
+    platform_core -.->|API Gateway| M6
+    platform_core -.->|API Gateway| M7
+    platform_core -.->|API Gateway| M8
+    platform_core -.->|API Gateway| M9
+    platform_core -.->|API Gateway| M10
+    platform_core -.->|API Gateway| M11
+    platform_core -.->|API Gateway| M12
+    platform_core -.->|API Gateway| M13
+    platform_core -.->|API Gateway| M14
+    platform_core -.->|API Gateway| M15
+    platform_core -.->|API Gateway| M16
+    platform_core -.->|API Gateway| M17
+    platform_core -.->|API Gateway| M18
+    platform_core -.->|API Gateway| M19
+    platform_core -.->|API Gateway| M20
+    platform_core -.->|API Gateway| M21
+    platform_core -.->|API Gateway| M22
+    platform_core -.->|API Gateway| M23
+    platform_core -.->|API Gateway| M24
+    platform_core -.->|API Gateway| M25
+    platform_core -.->|API Gateway| M26
+    platform_core -.->|API Gateway| M27
+    platform_core -.->|API Gateway| M28
+    platform_core -.->|API Gateway| M29
+    platform_core -.->|API Gateway| M30
+    platform_core -.->|API Gateway| M31
+    platform_core -.->|API Gateway| M32
+    platform_core -.->|API Gateway| M33
+    platform_core -.->|API Gateway| M34
+    platform_core -.->|API Gateway| M35
+    platform_core -.->|API Gateway| M36
+    platform_core -.->|API Gateway| M37
+    platform_core -.->|API Gateway| M38
+    platform_core -.->|API Gateway| M39
+    platform_core -.->|API Gateway| M40
+    platform_core -.->|API Gateway| M41
+    platform_core -.->|API Gateway| M42
+    platform_core -.->|API Gateway| M43
+    platform_core -.->|API Gateway| M44
+    platform_core -.->|API Gateway| M45
+    platform_core -.->|API Gateway| M46
+    platform_core -.->|API Gateway| M47
+    platform_core -.->|API Gateway| M48
+    platform_core -.->|API Gateway| M49
+    platform_core -.->|API Gateway| M50
+    platform_core -.->|API Gateway| M51
+    platform_core -.->|API Gateway| M52
+    platform_core -.->|API Gateway| M53
+    platform_core -.->|API Gateway| M54
+    platform_core -.->|API Gateway| M55
+    platform_core -.->|API Gateway| M56
+    platform_core -.->|API Gateway| M57
+    platform_core -.->|API Gateway| M58
+    platform_core -.->|API Gateway| M59
+    platform_core -.->|API Gateway| M60
+    platform_core -.->|API Gateway| M61
+    platform_core -.->|API Gateway| M62
+    platform_core -.->|API Gateway| M63
+    platform_core -.->|API Gateway| M64
+    platform_core -.->|API Gateway| M65
+    platform_core -.->|API Gateway| M66
+    platform_core -.->|API Gateway| M67
+    platform_core -.->|API Gateway| M68
+    platform_core -.->|API Gateway| M69
+    platform_core -.->|API Gateway| M70
+    platform_core -.->|API Gateway| M71
+    platform_core -.->|API Gateway| M72
+    platform_core -.->|API Gateway| M73
+    platform_core -.->|API Gateway| M74
+    platform_core -.->|API Gateway| M75
+    platform_core -.->|API Gateway| M76
+    platform_core -.->|API Gateway| M77
+    platform_core -.->|API Gateway| M78
+    platform_core -.->|API Gateway| M79
+    
+    %% Cross-module critical edges
+    M1 -.->|coproperty_id RLS| rule_c
+    M2 -.->|coproperty_id RLS| rule_c
+    M3 -.->|coproperty_id RLS| rule_c
+    M4 -.->|coproperty_id RLS| rule_c
+    M5 -.->|coproperty_id RLS| rule_c
+    M6 -.->|coproperty_id RLS| rule_c
+    M7 -.->|coproperty_id RLS| rule_c
+    M8 -.->|coproperty_id RLS| rule_c
+    
+    %% SAC connections
+    M33 -.->|obligatory channel| sac
+    M74 -.->|notifications| sac
+    M61 -.->|SAC logging| sac
+    M62 -.->|SAC logging| sac
+    
+    %% WhatsApp connections (unofficial via Baileys)
+    M74 -.->|Baileys integration| whatsapp
+    M7 -.->|Baileys integration| whatsapp
+    M6 -.->|Baileys integration| whatsapp
+    
+    %% D25: Occupancy only in M79
+    M79 -.->|D25: occupancy records| M79
+    
+    %% Legend
+    subgraph LEGEND [Legend]
+        direction LR
+        L1["<b>Blue</b>: Core API modules"] 
+        L2["<b>Orange</b>: Financial/Billing modules"] 
+        L3["<b>Green</b>: Operations/Maintenance modules"] 
+        L4["<b>Red</b>: Sales/CRM modules"] 
+        L5["<b>Purple</b>: Final modules (M71-M79)"] 
+        L6["<b>Bold border</b>: Rule C RLS enforcement"] 
+        L7["<b>Yellow highlight</b>: D25 occupancy (M79 only)"] 
+        L8["<b>Dashed</b>: Outbox pattern (ADR-020)"] 
+        L9["<b>Cyan</b>: SAC mandatory channel (D21)"] 
+        L10["<b>Green</b>: WhatsApp (Baileys, unofficial)"] 
+    end
+    
+    L1 -.-> platform_core
+    L2 -.-> FINANCIAL
+    L3 -.-> OPERATIONS
+    L4 -.-> SALES_CRM
+    L5 -.-> FINAL
+    L6 -.-> rule_c
+    L7 -.-> M79
+    L8 -.-> outbox
+    L9 -.-> sac
+    L10 -.-> whatsapp
