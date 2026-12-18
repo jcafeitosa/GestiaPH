@@ -4,6 +4,7 @@ import { errorResponse } from "../../tenant/errors.ts";
 import { hasAnyRole, hasCouncilShellAccess, Role } from "../../auth/roles.ts";
 import {
   AreaOutOfRangeError,
+  COEFFICIENT_VALUE_RE,
   createPerson,
   createUnit,
   CopropertyNotFoundError,
@@ -393,7 +394,7 @@ export async function handleGetCurrentCoefficients(request: Request): Promise<Re
 
 const MAX_COEFFICIENT_VALUES = 5000;
 const DATE_RE = /^(?!0000-)\d{4}-\d{2}-\d{2}$/;
-const COEFFICIENT_RE = /^\d{1,4}(\.\d{1,6})?$/;
+const COEFFICIENT_VALUE_MESSAGE = "cada valor requiere unit_id UUID y value decimal (máx. 6 decimales)";
 
 // Round-trip check: Date.parse rolls 2030-02-31 over to March and yields NaN for 2030-13-01.
 function isCalendarDate(value: string): boolean {
@@ -422,8 +423,8 @@ export async function handleCreateCoefficientVersion(request: Request): Promise<
     const rec = item as Record<string, unknown> | null;
     const unitId = typeof rec?.unit_id === "string" ? rec.unit_id : "";
     const raw = typeof rec?.value === "string" || typeof rec?.value === "number" ? String(rec.value) : "";
-    if (!isUuidV4(unitId) || !COEFFICIENT_RE.test(raw)) {
-      return errorResponse("validationFailed", { message: "cada valor requiere unit_id UUID y value decimal (máx. 6 decimales)" });
+    if (!isUuidV4(unitId) || !COEFFICIENT_VALUE_RE.test(raw)) {
+      return errorResponse("validationFailed", { message: COEFFICIENT_VALUE_MESSAGE });
     }
     if (seen.has(unitId)) return errorResponse("validationFailed", { message: "unit_id repetido en values" });
     seen.add(unitId);
@@ -435,6 +436,10 @@ export async function handleCreateCoefficientVersion(request: Request): Promise<
     if (!result.ok) {
       if (result.code === "coefficient_negative") {
         return errorResponse("coefficientNegativeInvalid", { unitIds: result.unitIds });
+      }
+      // Unreachable over HTTP (the route's format check runs first); kept as the same 400 the route gives, not a new code.
+      if (result.code === "coefficient_format_invalid") {
+        return errorResponse("validationFailed", { message: COEFFICIENT_VALUE_MESSAGE });
       }
       if (result.code === "coefficient_zero") return errorResponse("coefficientZeroInvalid", { unitIds: result.unitIds });
       if (result.code === "coefficient_sum") return errorResponse("coefficientSumInvalid", { sum: result.sum });

@@ -709,13 +709,16 @@ export function getCurrentCoefficients(
 const MICRO_PER_UNIT = 1_000_000n;
 const TARGET_SUM_MICRO = 100n * MICRO_PER_UNIT;
 
+/** The only accepted shape of a coefficient value: unsigned decimal, at most 6 places. The route and the service share it. */
+export const COEFFICIENT_VALUE_RE = /^\d{1,4}(\.\d{1,6})?$/;
+
 /**
- * Unsigned decimal string (at most 6 places, guaranteed by the route) to integer micro-units: exact, no float.
- * Callers must refuse a leading "-" first: BigInt("-0") is 0, so the sign of "-0.5" would be lost here.
+ * Canonical value (COEFFICIENT_VALUE_RE) to integer micro-units: exact, no float. Only called after the format check,
+ * so the input has no sign, no spaces and at most 6 places; that is what keeps BigInt from reading "-0", "0x10" or "1 0".
  */
 function toMicro(value: string): bigint {
   const [whole = "0", frac = ""] = value.split(".");
-  return BigInt(whole) * MICRO_PER_UNIT + BigInt(`${frac}000000`.slice(0, 6));
+  return BigInt(whole) * MICRO_PER_UNIT + BigInt(frac.padEnd(6, "0"));
 }
 
 function formatMicro(micro: bigint): string {
@@ -724,18 +727,22 @@ function formatMicro(micro: bigint): string {
 
 /**
  * RN-2 and D-M1-2 on the draft, before any query: a negative or zero coefficient is rejected, and the values must sum
- * to exactly 100 % (no tolerance, D-M1-1). The sign is read from the string before any arithmetic, so a negative
- * value cannot be netted against another value to reach 100. Returns the first problem found, or null.
+ * to exactly 100 % (no tolerance, D-M1-1). The checks run in this order, before any arithmetic: a sign is read from
+ * the trimmed text (so " -1" and " -0.5" cannot hide a minus), then the raw text must match COEFFICIENT_VALUE_RE
+ * (so "+5", "100.-5", "0x10" and "1 0" never reach BigInt). Returns the first problem found, or null.
  */
 export function findCoefficientValuesProblem(
   values: CoefficientValueInput[],
 ):
   | { code: "coefficient_negative"; unitIds: string[] }
+  | { code: "coefficient_format_invalid"; unitIds: string[] }
   | { code: "coefficient_zero"; unitIds: string[] }
   | { code: "coefficient_sum"; sum: string }
   | null {
-  const negativeUnitIds = values.filter((v) => v.value.startsWith("-")).map((v) => v.unitId);
+  const negativeUnitIds = values.filter((v) => v.value.trim().startsWith("-")).map((v) => v.unitId);
   if (negativeUnitIds.length > 0) return { code: "coefficient_negative", unitIds: negativeUnitIds };
+  const malformedUnitIds = values.filter((v) => !COEFFICIENT_VALUE_RE.test(v.value)).map((v) => v.unitId);
+  if (malformedUnitIds.length > 0) return { code: "coefficient_format_invalid", unitIds: malformedUnitIds };
   const zeroUnitIds = values.filter((v) => toMicro(v.value) === 0n).map((v) => v.unitId);
   if (zeroUnitIds.length > 0) return { code: "coefficient_zero", unitIds: zeroUnitIds };
   const total = values.reduce((acc, v) => acc + toMicro(v.value), 0n);
@@ -746,6 +753,7 @@ export function findCoefficientValuesProblem(
 export type CreateCoefficientVersionResult =
   | { ok: true; version: CoefficientVersionRow }
   | { ok: false; code: "coefficient_negative"; unitIds: string[] }
+  | { ok: false; code: "coefficient_format_invalid"; unitIds: string[] }
   | { ok: false; code: "coefficient_zero"; unitIds: string[] }
   | { ok: false; code: "coefficient_sum"; sum: string }
   | { ok: false; code: "unknown_units"; unknownUnitIds: string[] };

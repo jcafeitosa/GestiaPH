@@ -37,3 +37,25 @@ export function coefficientDraftBlocker(rawValues: readonly string[]): Coefficie
   const total = micros.reduce((sum, micro) => sum + micro, ZERO);
   return total === TARGET ? null : "sum_not_100";
 }
+
+export type CoefficientSubmitRow = { unitId: string; value: string };
+
+/** The page's send gate: the blockers above, plus a missing valid_from. Not sent unless ok. */
+export type CoefficientSubmit =
+  | { ok: false; blocker: CoefficientDraftBlocker | "no_valid_from" }
+  | { ok: true; input: { valid_from: string; values: { unit_id: string; value: string }[] }; sumMicro: bigint };
+
+/**
+ * What the page sends (RN-2, D-M1-2). Blank cells are dropped and the rest are trimmed, so the request carries exactly
+ * the values that were checked. The API stays the authority; this gate only keeps an invalid draft from being sent.
+ */
+export function coefficientSubmit(validFrom: string, rows: readonly CoefficientSubmitRow[]): CoefficientSubmit {
+  const blocker = coefficientDraftBlocker(rows.map((row) => row.value));
+  if (blocker !== null) return { ok: false, blocker };
+  if (!validFrom) return { ok: false, blocker: "no_valid_from" };
+  const values = rows
+    .map((row) => ({ unit_id: row.unitId, value: row.value.trim() }))
+    .filter((row) => row.value !== "");
+  const sumMicro = values.reduce((sum, row) => sum + (parseMicro(row.value) ?? ZERO), ZERO);
+  return { ok: true, input: { valid_from: validFrom, values }, sumMicro };
+}

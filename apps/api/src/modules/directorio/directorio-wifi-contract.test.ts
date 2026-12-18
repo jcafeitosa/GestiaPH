@@ -2,7 +2,7 @@
 // response schema from @gestiaph/contracts/directorio, every write route gets one invalid-body case (4xx), and the
 // request fixtures are validated with the body schema. Gated on TEST_DATABASE_URL. Rows are prefixed with a per-run id.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { like } from "drizzle-orm";
+import { count, eq, like } from "drizzle-orm";
 import type { ZodType } from "zod";
 import {
   coefficientCurrentSchema,
@@ -33,7 +33,7 @@ import { radiusAuthorizeBodySchema, radiusAuthorizeResponseSchema } from "@gesti
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { oncallContact, persons, units, wifiCredential } from "../../db/schema.ts";
+import { coefficientValues, coefficientVersions, oncallContact, persons, units, wifiCredential } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -65,6 +65,21 @@ async function parseOk<T>(res: Response, schema: ZodType<T>, status = 200): Prom
 function expectClientError(res: Response): void {
   expect(res.status).toBeGreaterThanOrEqual(400);
   expect(res.status).toBeLessThan(500);
+}
+
+/** Rows of coefficient_version and coefficient_value of one coproperty: a rejected draft must leave both unchanged. */
+async function coefficientRowCounts(copropertyId: string): Promise<{ versions: number; values: number }> {
+  return ownerTx(copropertyId, async (tx) => {
+    const [versions] = await tx
+      .select({ n: count() })
+      .from(coefficientVersions)
+      .where(eq(coefficientVersions.copropertyId, copropertyId));
+    const [values] = await tx
+      .select({ n: count() })
+      .from(coefficientValues)
+      .where(eq(coefficientValues.copropertyId, copropertyId));
+    return { versions: Number(versions?.n ?? 0), values: Number(values?.n ?? 0) };
+  });
 }
 
 /** Next valid_from after the current published version of a coproperty (fixed start when none is published). */
@@ -266,14 +281,16 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     expectClientError(await call(`/v1/coefficients/versions/${crypto.randomUUID()}/publish`, { ...adminB, method: "POST" }));
   });
 
-  test("T-11: POST /v1/coefficients/versions with a sum other than 100 % is 422 coefficient_sum_invalid (RN-2, D-M1-4)", async () => {
+  // The units are real (coproperty B), so a regression that let the draft through would write rows and fail the count.
+  test("T-11: POST /v1/coefficients/versions with a sum other than 100 % is 422 coefficient_sum_invalid and writes nothing (RN-2, D-M1-4)", async () => {
+    const before = await coefficientRowCounts(B);
     const res = await call("/v1/coefficients/versions", {
       ...adminB,
       body: {
         valid_from: "2099-01-01",
         values: [
-          { unit_id: crypto.randomUUID(), value: "60" },
-          { unit_id: crypto.randomUUID(), value: "39.999999" },
+          { unit_id: unitB1, value: "60" },
+          { unit_id: unitB2, value: "39.999999" },
         ],
       },
     });
@@ -281,21 +298,54 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     const body = (await res.json()) as { error: string; sum: string };
     expect(body.error).toBe("coefficient_sum_invalid");
     expect(body.sum).toBe("99.999999");
+    expect(await coefficientRowCounts(B)).toEqual(before);
   });
 
-  test("T-10: POST /v1/coefficients/versions with a zero coefficient is 422 coefficient_zero_invalid (RN-2, D-M1-2)", async () => {
+  test("T-10: POST /v1/coefficients/versions with a zero coefficient is 422 coefficient_zero_invalid and writes nothing (RN-2, D-M1-2)", async () => {
+    const before = await coefficientRowCounts(B);
     const res = await call("/v1/coefficients/versions", {
       ...adminB,
       body: {
         valid_from: "2099-01-01",
         values: [
-          { unit_id: crypto.randomUUID(), value: "0" },
-          { unit_id: crypto.randomUUID(), value: "100" },
+          { unit_id: unitB1, value: "0" },
+          { unit_id: unitB2, value: "100" },
         ],
       },
     });
     expect(res.status).toBe(422);
     expect(((await res.json()) as { error: string }).error).toBe("coefficient_zero_invalid");
+    expect(await coefficientRowCounts(B)).toEqual(before);
+  });
+
+  // The route's COEFFICIENT_VALUE_RE refuses any sign before the service, so a negative is 400 validation_failed here,
+  // not the service's 422 coefficient_negative_invalid. Checked for signed strings, a leading space and a JSON number.
+  test("T-10 negative: POST /v1/coefficients/versions with a signed value is 400 validation_failed and writes nothing (RN-2, D-M1-2)", async () => {
+    const before = await coefficientRowCounts(B);
+    const bodies = [
+      [
+        { unit_id: unitB1, value: "-1" },
+        { unit_id: unitB2, value: "101" },
+      ],
+      [
+        { unit_id: unitB1, value: "100.5" },
+        { unit_id: unitB2, value: "-1.5" },
+      ],
+      [
+        { unit_id: unitB1, value: " -0.5" },
+        { unit_id: unitB2, value: "100.5" },
+      ],
+      [
+        { unit_id: unitB1, value: -1 },
+        { unit_id: unitB2, value: 101 },
+      ],
+    ];
+    for (const values of bodies) {
+      const res = await call("/v1/coefficients/versions", { ...adminB, body: { valid_from: "2099-01-01", values } });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe("validation_failed");
+    }
+    expect(await coefficientRowCounts(B)).toEqual(before);
   });
 
   test("GET /v1/coefficients/current: director reads the published version with values and sum (200)", async () => {

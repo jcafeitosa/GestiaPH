@@ -29,6 +29,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/
 import { Input } from "@/ui/input";
 import {
   coefficientDraftBlocker,
+  coefficientSubmit,
   formatMicro,
   parseMicro,
   TARGET,
@@ -98,7 +99,6 @@ export function CoeficientesPage() {
   });
   const hasInvalidValue = draftRows.some((row) => row.invalid);
   const total = draftRows.reduce((sum, row) => (row.micro === null ? sum : sum + row.micro), BigInt(0));
-  const entries = draftRows.flatMap((row) => (row.micro === null ? [] : [{ unit_id: row.unit.id, value: row.raw }]));
   const draftReady = pendingDraft !== null && pendingDraft.sumMicro === TARGET;
   const draftBlocker = coefficientDraftBlocker(draftRows.map((row) => row.value));
   const blockerMessage: Record<Exclude<CoefficientDraftBlocker, "invalid_value">, string> = {
@@ -131,9 +131,10 @@ export function CoeficientesPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
-    if (!validFrom || draftBlocker !== null) return;
+    const submit = coefficientSubmit(validFrom, draftRows.map((row) => ({ unitId: row.unit.id, value: row.value })));
+    if (!submit.ok) return;
     createDraft.reset();
-    createDraft.mutate({ input: { valid_from: validFrom, values: entries }, sumMicro: total });
+    createDraft.mutate({ input: submit.input, sumMicro: submit.sumMicro });
   }
 
   const loadFailure = coefficients.error ?? units.error;

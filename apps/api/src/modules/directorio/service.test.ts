@@ -50,6 +50,47 @@ describe("findCoefficientValuesProblem (pure)", () => {
     });
   });
 
+  test("a leading space does not hide the sign: ' -1' and ' -0.5' are refused before any sum", () => {
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: " -1" }, { unitId: "b", value: "101" }])).toEqual({
+      code: "coefficient_negative",
+      unitIds: ["a"],
+    });
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: " -0.5" }, { unitId: "b", value: "100.5" }])).toEqual({
+      code: "coefficient_negative",
+      unitIds: ["a"],
+    });
+  });
+
+  test("a signed zero is refused as negative, not as zero: '-0' (T-10, RN-2)", () => {
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "-0" }, { unitId: "b", value: "100" }])).toEqual({
+      code: "coefficient_negative",
+      unitIds: ["a"],
+    });
+  });
+
+  test("a value that is not a plain decimal is refused as format, not summed: '+5', '100.-5', '0x10', '1 0', 7 decimals", () => {
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "+5" }, { unitId: "b", value: "95" }])).toEqual({
+      code: "coefficient_format_invalid",
+      unitIds: ["a"],
+    });
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "100.-5" }, { unitId: "b", value: "0.05" }])).toEqual({
+      code: "coefficient_format_invalid",
+      unitIds: ["a"],
+    });
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "0x10" }, { unitId: "b", value: "84" }])).toEqual({
+      code: "coefficient_format_invalid",
+      unitIds: ["a"],
+    });
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "1 0" }, { unitId: "b", value: "99" }])).toEqual({
+      code: "coefficient_format_invalid",
+      unitIds: ["a"],
+    });
+    expect(findCoefficientValuesProblem([{ unitId: "a", value: "60" }, { unitId: "b", value: "40.0000001" }])).toEqual({
+      code: "coefficient_format_invalid",
+      unitIds: ["b"],
+    });
+  });
+
   test("a zero value is refused (T-10, D-M1-2 a)", () => {
     expect(findCoefficientValuesProblem([{ unitId: "a", value: "0" }, { unitId: "b", value: "100" }])).toEqual({
       code: "coefficient_zero",
