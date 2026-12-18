@@ -401,3 +401,11 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+## OpenAPI sincronizado com o código em origin/main (2026-12-18)
+
+- Estado medido: em `origin/main` (0487c2d53), `docs/api/openapi.json` está fora de sincronia com o código. `openapi:check` sai com 1 ("OpenAPI drift"). A regeneração acrescenta só o campo `node_id` (anyOf uuid ou null) nos dois esquemas de unidade (+24 linhas). Lint de erros (Spectral) passa.
+- Este branch faz só a regeneração. Nenhum código, nenhuma spec, nenhuma migration alterados.
+- Verificação: `bun run openapi:generate` (apps/api) e depois `bun run openapi:check` (exit 0); `bun run openapi:lint` na raiz (exit 0); `git diff --check` (exit 0).
+- Limitação: o campo `node_id` vem do trabalho de unidade na árvore, que ainda não está em `main`. Este branch só torna o artefato consistente com o código de `main`. Antes de PR, crítico deve confirmar.
+- Pendência: sem push e sem PR. Nenhum teste de integração novo foi rodado aqui.
