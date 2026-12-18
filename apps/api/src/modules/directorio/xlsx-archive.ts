@@ -5,7 +5,14 @@
 // length and CRC of each entry must match them.
 import { crc32, inflateRawSync } from "node:zlib";
 
-/** Ceiling on the total uncompressed size of all entries of an .xlsx. */
+/**
+ * Ceiling on the total uncompressed size of all entries of an .xlsx.
+ *
+ * Why 10 MiB (R1): a 10 MiB sheet holds about 144 thousand inline-string cells. In the review that measured it, reading
+ * such a sheet took 1.2 s and 252 MB of RSS. Those figures come from the review brief and were not re-measured in this
+ * change. The only size the M1 spec states is the upload itself; no spec defines an inflated ceiling, so the value is a
+ * technical choice: a confirmar pelo CTO. The compressed upload limit (1 MiB, handlers.ts MAX_IMPORT_BYTES) is separate.
+ */
 export const MAX_XLSX_UNCOMPRESSED_BYTES = 10 * 1024 * 1024;
 /** Ceiling on the number of entries (files) in an .xlsx archive. */
 export const MAX_XLSX_ENTRIES = 1000;
@@ -146,7 +153,10 @@ function inspectArchive(bytes: Uint8Array, inflate: RawInflater): ArchiveCheck {
   return { ok: true };
 }
 
-/** Offset of the end-of-central-directory record, which must be the last thing in the file (no archive comment). */
+/**
+ * Offset of the end-of-central-directory record. It must end the file: an archive comment is accepted, but only when its
+ * declared length reaches exactly the end of the file.
+ */
 function findEndOfCentralDirectory(view: DataView, length: number): number {
   const last = length - EOCD_SIZE;
   const lowest = Math.max(0, last - MAX_COMMENT_SIZE);

@@ -44,7 +44,7 @@ describe("checkXlsxArchive: zip bomb ceiling", () => {
     expect(checkXlsxArchive(lying)).toEqual({ ok: false, reason: "limit" });
   });
 
-  test("entries whose declared sizes add up past the ceiling are refused before any inflation", () => {
+  test("entries whose declared sizes add up past the ceiling are refused before the entry that crosses it is inflated", () => {
     const four = new Uint8Array(4 * MiB);
     const bytes = zipSync({ "a.bin": four, "b.bin": four, "c.bin": four }, { level: 9 });
     expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "limit" });
