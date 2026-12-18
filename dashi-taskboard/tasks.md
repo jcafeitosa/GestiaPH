@@ -421,3 +421,20 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
   - Termos brasileiros nas specs: CPF/CNPJ em M24, M28, M30 e M41 (M24 usa CNPJ/CPF na mensagem de fornecedor duplicado); LGPD em M57 (referência de validação). A regra de Brasil fora (README, Jurisdição) pede revisão. Não editadas.
   - Risco de conflito: PR #1147 (`docs/links-mecanicos`) toca 67 arquivos de `docs/specs/modulos/`; rebasear antes do merge. PR #1148 não toca specs.
 - Status: `aguardando crítico` (`qa-spec` e `critic` não rodaram). Não marcar PASS nem `pronto` antes do parecer.
+
+## Cobertura de países: seguimento (2026-12-18, pedido do coordenador): aguardando crítico
+
+- Commits na branch `docs/cobertura-paises`, sem push, sem PR.
+  - `63a15c47d`: fecha o frontmatter de 61 specs sem `---` final. Só linhas de fechamento (61 inserções, 0 deleções).
+  - `e569d0ce8`: termos brasileiros nas linhas listadas. M24, M28, M30 (CNPJ/CPF para NIT/CC); M41 (CNPJ para NIT nas linhas 160, 196, 213 e 275; inscrição estadual para [PENDENTE-ASESOR]; linha 161 com código `invalid_cnpj` mantido e formato marcado); M57 (LGPD para Ley 1581).
+  - `74813f713`: M51-locacion-espacios-ociosos e M77-cumplimiento-registral passam de `auditado`/100 para `planejado` com 8 e 0, os valores do índice `docs/modulos/README.md` (linhas 118 e 155). Os dois arquivos são stubs (só frontmatter, sem seções). Conteúdo truncado. Nenhuma seção reconstruída.
+- Verificação do parser: `Bun.YAML` lê o frontmatter de 96 de 97 specs. A exceção é M51-locacao-espacos-ociosos.md, que não tem frontmatter. Decisão pendente do dono: arquivo duplicado com a mesma ID, o índice aponta para M51-locacion.
+- Não resolvido (decisão do dono):
+  - IDs duplicados (15): M1, M3, M4, M5 (x3), M6 (x3), M7 (x3), M8, M13, M21, M38, M51, M59, M63, M65, M72. M41 existe como arquivo, apesar de o README dizer que o número foi aposentado.
+  - PR #1147 (`docs/links-mecanicos`) toca 67 arquivos de `docs/specs/modulos/`. Decidir a ordem de merge antes de rebasear.
+  - Identificadores com termo brasileiro ainda no texto: `cnpj_cpf` (colunas e campos de API) em M24, M28 e M30; `cnpj`, `inscricao_estadual` e `invalid_cnpj` (campo, coluna e código) em M41; formato `XX.XXX.XXX/XXXX-XX` em M41 (linha 189). Renomear muda schema e contrato, por isso ficou de fora. Os termos de texto da lista foram trocados.
+- Achados que não mudei:
+  - As mensagens citadas em M24, M28 e M30 com `(handlers.ts)` não existem em `apps/` nem em `packages/` (busca vazia). São texto de spec, não evidência de código.
+  - M41 cita `apps/api/src/tenant/administradoras.test.ts` (AC001), que não existe. O teste é planejado.
+  - Discrepâncias de frontmatter com o índice: M51 spec `dono: SD` vs índice `DB`; M77 spec `dono: SD` vs índice `SEG`; M51 `prioridade: P51` vs índice `P2`.
+- Status: `aguardando crítico` (qa-spec e critic não rodaram). Não marcar PASS nem `pronto`.
