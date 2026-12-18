@@ -13,10 +13,11 @@ fi
 [ -f "$ENV_FILE" ] || { echo "Compose env file not found (.env)" >&2; exit 1; }
 
 envval() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2- || true; }
-OWNER_PW="${POSTGRES_OWNER_PASSWORD:-$(envval POSTGRES_OWNER_PASSWORD)}"
+# The disposable cluster gets random superuser and owner passwords: never the real ones from .env, because this
+# db container now has egress (see the override below).
+OWNER_PW="$(openssl rand -hex 24)"
 SUPER="${POSTGRES_USER:-$(envval POSTGRES_USER)}"; SUPER="${SUPER:-gestiaph}"
 DEVDB="${POSTGRES_DB:-$(envval POSTGRES_DB)}"; DEVDB="${DEVDB:-gestiaph}"
-[ -n "$OWNER_PW" ] || { echo "POSTGRES_OWNER_PASSWORD is not set (.env or environment)" >&2; exit 1; }
 
 free_port() {
   bun -e 'import { createServer } from "node:net"; const server = createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });'
@@ -25,6 +26,9 @@ free_port() {
 PROJECT_DIR="$PWD"
 export COMPOSE_PROJECT_NAME="gestiaph-test-$$"
 export POSTGRES_PORT="${TEST_POSTGRES_PORT:-$(free_port)}"
+SUPER_PW="$(openssl rand -hex 24)"
+export POSTGRES_PASSWORD="$SUPER_PW"
+export POSTGRES_OWNER_PASSWORD="$OWNER_PW"
 RELAY_PW="$(openssl rand -hex 24)"
 export POSTGRES_RELAY_PASSWORD="$RELAY_PW"
 AUTH_PW="$(openssl rand -hex 24)"
@@ -34,8 +38,24 @@ export POSTGRES_API_PASSWORD="$API_PW"
 # compose validates every service's required variables; analytics-db is not started here
 export ANALYTICS_DB_PASSWORD="${ANALYTICS_DB_PASSWORD:-$(openssl rand -hex 24)}"
 export ANALYTICS_APP_SECRET="${ANALYTICS_APP_SECRET:-$(openssl rand -hex 32)}"
-compose=(docker compose --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
-cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; }
+# compose.yaml keeps `db` on the `backend` network, which is `internal: true` (#365, #976): an internal network
+# never publishes ports, so 127.0.0.1:$POSTGRES_PORT would be refused. This override exists only for this
+# disposable project: it lives in a temp dir (not in the repo) and attaches only `db` to a non-internal
+# `testhost` network. dev/prod compose.yaml is unchanged. See docs/ops/runbook-qa-runner.md.
+OVERRIDE_DIR="$(mktemp -d)"
+OVERRIDE="$OVERRIDE_DIR/compose.test-db.yaml"
+cat > "$OVERRIDE" <<'YAML'
+services:
+  db:
+    networks:
+      backend: {}
+      testhost: {}
+networks:
+  testhost:
+    driver: bridge
+YAML
+compose=(docker compose -f compose.yaml -f "$OVERRIDE" --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
+cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; rm -rf "$OVERRIDE_DIR"; }
 trap cleanup EXIT
 
 "${compose[@]}" up -d --wait db >&2
