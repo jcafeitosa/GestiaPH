@@ -1,7 +1,7 @@
 // Zip bomb guard (xlsx-archive.ts). Fixtures are built in memory with fflate, then patched where a test needs a header
 // that lies. Nothing here touches the database.
 import { describe, expect, test } from "bun:test";
-import { inflateRawSync } from "node:zlib";
+import { constants, deflateRawSync, inflateRawSync } from "node:zlib";
 import { strToU8, zipSync } from "fflate";
 import { checkXlsxArchive, MAX_XLSX_ENTRIES, MAX_XLSX_UNCOMPRESSED_BYTES, type RawInflater } from "./xlsx-archive.ts";
 
@@ -231,5 +231,55 @@ describe("checkXlsxArchive: the end-of-central-directory record must end the fil
   test("bytes after the end-of-central-directory record that its comment length does not cover are a format error", () => {
     const bytes = withTail(zipSync({ [SHEET]: strToU8("unit_code,unit_type\n101,casa\n") }), "junk", 0);
     expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "format" });
+  });
+});
+
+describe("checkXlsxArchive: the production inflater is capped", () => {
+  /**
+   * One deflated entry whose headers declare `declaredSize` bytes, whatever its stream holds. Built by hand so the test
+   * can put arbitrary bytes after a deflate prefix.
+   */
+  function rawZip(name: string, stream: Uint8Array, declaredSize: number): Uint8Array {
+    const nameBytes = strToU8(name);
+    const local = 30 + nameBytes.length;
+    const central = 46 + nameBytes.length;
+    const out = new Uint8Array(local + stream.length + central + 22);
+    const dv = view(out);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(8, 8, true);
+    dv.setUint32(18, stream.length, true);
+    dv.setUint32(22, declaredSize, true);
+    dv.setUint16(26, nameBytes.length, true);
+    out.set(nameBytes, 30);
+    out.set(stream, local);
+    const cd = local + stream.length;
+    dv.setUint32(cd, 0x02014b50, true);
+    dv.setUint16(cd + 4, 20, true);
+    dv.setUint16(cd + 6, 20, true);
+    dv.setUint16(cd + 10, 8, true);
+    dv.setUint32(cd + 20, stream.length, true);
+    dv.setUint32(cd + 24, declaredSize, true);
+    dv.setUint16(cd + 28, nameBytes.length, true);
+    dv.setUint32(cd + 42, 0, true);
+    out.set(nameBytes, cd + 46);
+    const eocd = cd + central;
+    dv.setUint32(eocd, 0x06054b50, true);
+    dv.setUint16(eocd + 8, 1, true);
+    dv.setUint16(eocd + 10, 1, true);
+    dv.setUint32(eocd + 12, central, true);
+    dv.setUint32(eocd + 16, cd, true);
+    return out;
+  }
+
+  test("a stream that inflates past the budget is refused as limit, with no inflater passed in", () => {
+    // 64 MiB of zeros deflated with a sync flush (no final block), then a reserved block type. Capped, the inflater
+    // stops at the budget and the archive is a limit. Uncapped, the inflater reads on to the bad block and the archive
+    // is a format error: so this result depends on the cap, and the headers declare 100 bytes, which is a lie.
+    const head = deflateRawSync(new Uint8Array(64 * MiB), { finishFlush: constants.Z_SYNC_FLUSH, level: 9 });
+    const stream = new Uint8Array(head.length + 1);
+    stream.set(head);
+    stream[head.length] = 0x07;
+    expect(checkXlsxArchive(rawZip(SHEET, stream, 100))).toEqual({ ok: false, reason: "limit" });
   });
 });
