@@ -404,37 +404,30 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 
 ## Cobertura de países nas specs de módulo (2026-12-18): aguardando crítico
 
-- Escopo: cobertura `CO`, `AR`, `CL`, `PY`, `UY`, `MX`, definida em 2026-12-18 (pacotes já existentes em `country_packs/`). `BR` fora (D-O1). `BO`, `EC`, `PE` e `VE` fora desta rodada.
-- Branch `docs/cobertura-paises` a partir de `origin/main` (0487c2d53). Um commit. Sem push, sem PR, sem merge. Worktree: `/private/tmp/claude-501/s/544903472764/scratchpad/wt-cobertura`.
-- Specs alteradas: 97 de 97 arquivos `docs/specs/modulos/M*.md` (o caller citou ~79; o glob literal tem 97 arquivos).
-  - 90 com chave `country_packs_supported` no frontmatter e bloco de cobertura no corpo (jurisdição, específico da Colômbia, reaproveitado, `[PENDENTE-ASESOR]` para AR, CL, PY, UY e MX).
-  - 5 já declaravam a chave (M1, M3, M4, M5, M6) com a mesma lista em outra ordem; só reordenadas.
-  - 2 stubs sem H1 e sem seções (M51-locacion-espacios-ociosos, M77-cumplimiento-registral): só a chave no frontmatter, sem bloco. Arquivo truncado.
-  - M51-locacao-espacos-ociosos não tem frontmatter: a chave foi no bloco do corpo.
-- Ficaram de fora do bloco de corpo: os 2 stubs acima. Nenhum arquivo ficou sem a chave.
-- Não alterados: `estado`, `completude`, `dono`, `prioridade` e seção de testes (diff verificado, 5 deleções, todas as reordenações).
-- Verificação: `grep -cF` da chave dá 1 em todos os 97 arquivos. `git diff --stat origin/main` só toca `docs/specs/modulos/*.md` (este taskboard entra no commit). `docs-check` dá a mesma saída antes e depois (FAIL pré-existente, 615 linhas); nenhum link novo quebrado.
-- Achados pré-existentes, não corrigidos aqui:
-  - 61 specs com frontmatter sem `---` de fechamento (a chave nova entrou antes do H1; o fechamento não foi criado).
-  - 15 IDs com mais de um arquivo: M1, M3, M4, M5 (x3), M6 (x3), M7 (x3), M8, M13, M21, M38, M51, M59, M63, M65, M72.
-  - M51-locacion-espacios-ociosos e M77-cumplimiento-registral: stubs com `estado: auditado` e `completude: 100` sem corpo.
-  - Termos brasileiros nas specs: CPF/CNPJ em M24, M28, M30 e M41 (M24 usa CNPJ/CPF na mensagem de fornecedor duplicado); LGPD em M57 (referência de validação). A regra de Brasil fora (README, Jurisdição) pede revisão. Não editadas.
-  - Risco de conflito: PR #1147 (`docs/links-mecanicos`) toca 67 arquivos de `docs/specs/modulos/`; rebasear antes do merge. PR #1148 não toca specs.
-- Status: `aguardando crítico` (`qa-spec` e `critic` não rodaram). Não marcar PASS nem `pronto` antes do parecer.
-
-## Cobertura de países: seguimento (2026-12-18, pedido do coordenador): aguardando crítico
-
-- Commits na branch `docs/cobertura-paises`, sem push, sem PR.
-  - `63a15c47d`: fecha o frontmatter de 61 specs sem `---` final. Só linhas de fechamento (61 inserções, 0 deleções).
-  - `e569d0ce8`: termos brasileiros nas linhas listadas. M24, M28, M30 (CNPJ/CPF para NIT/CC); M41 (CNPJ para NIT nas linhas 160, 196, 213 e 275; inscrição estadual para [PENDENTE-ASESOR]; linha 161 com código `invalid_cnpj` mantido e formato marcado); M57 (LGPD para Ley 1581).
-  - `74813f713`: M51-locacion-espacios-ociosos e M77-cumplimiento-registral passam de `auditado`/100 para `planejado` com 8 e 0, os valores do índice `docs/modulos/README.md` (linhas 118 e 155). Os dois arquivos são stubs (só frontmatter, sem seções). Conteúdo truncado. Nenhuma seção reconstruída.
-- Verificação do parser: `Bun.YAML` lê o frontmatter de 96 de 97 specs. A exceção é M51-locacao-espacos-ociosos.md, que não tem frontmatter. Decisão pendente do dono: arquivo duplicado com a mesma ID, o índice aponta para M51-locacion.
-- Não resolvido (decisão do dono):
-  - IDs duplicados (15): M1, M3, M4, M5 (x3), M6 (x3), M7 (x3), M8, M13, M21, M38, M51, M59, M63, M65, M72. M41 existe como arquivo, apesar de o README dizer que o número foi aposentado.
+- Escopo: cobertura `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fora (D-O1). `BO`, `EC`, `PE` e `VE` fora desta rodada.
+- Branch `docs/cobertura-paises` a partir de `origin/main` (0487c2d53). Sem push, sem PR, sem merge. Worktree: `/private/tmp/claude-501/s/544903472764/scratchpad/wt-cobertura`. Backup antes da correção do crítico: branch `backup/cobertura-before-critic` (c714d4f90, estado reprovado).
+- Commits (hashes finais, após a reescrita de mensagens): `3b89603a1` cobertura; `73f512c8d` fecha o frontmatter de 61 specs; `6bd96f016` termos brasileiros nas linhas listadas; `72876a3b9` estado dos stubs; `3f6ae958e` taskboard; `4210a911b` reverte M51-locacao e a reordenação das 5 chaves; `611cc47f6` decisão por voz pendente (D-J1); `fad44027d` blocos em M1, M3, M4, M5, M6 e nos stubs; `5840c555c` M41 declara CC e NIT para CO; `969dab9df` alinha frontmatter ao índice; `aeda293b4` maiúscula em M41.
+- Estado atual das 97 specs em `docs/specs/modulos/M*.md`:
+  - 96 com a chave `country_packs_supported`; 96 com bloco de cobertura.
+  - 91 com a lista canônica `["CO", "AR", "CL", "PY", "UY", "MX"]` (89 com bloco no corpo, 2 stubs).
+  - 5 (M1, M3, M4, M5, M6) com a lista na ordem original `["CO", "MX", "AR", "PY", "UY", "CL"]`, mesmo conjunto de países; bloco no corpo.
+  - 1 sem chave nem bloco: M51-locacao-espacos-ociosos.md (duplicata, ver pendências).
+- Stubs M51-locacion-espacios-ociosos e M77-cumplimiento-registral: `estado: planejado`, `completude` 8 e 0 (índice). Conteúdo truncado: só frontmatter, sem seções. O bloco diz que não há termo de país nem regra por país declarados, e não descreve seções inexistentes.
+- Frontmatter x índice: 164 campos em 50 specs (estado, completude, dono, prioridade) alinhados ao índice `docs/modulos/README.md`. Erros de frontmatter no docs-check: 164 para 0.
+- docs-check: total 714 para 560 (base 603). Links quebrados (492) e órfãos (58) com o mesmo conjunto da base; nenhum erro novo.
+- Não alterados: seção de testes. Blocos de status no corpo (datas de auditoria anteriores, por exemplo "Estado auditado (2026-12-12)" em M1) podem divergir do frontmatter alinhado ao índice. Decisão do dono.
+- Pendências superadas por commits desta branch:
+  - 61 specs com frontmatter sem `---` de fechamento: superada por `73f512c8d`.
+  - Termos brasileiros de CPF/CNPJ/LGPD em texto (M24, M28, M30, M41, M57): superada por `6bd96f016`, exceto os identificadores listados abaixo.
+  - M51-locacion e M77 com `auditado`/100: superada por `72876a3b9`; valores agora alinhados ao índice por `969dab9df`.
+  - Discrepâncias de dono e prioridade em M51 e M77: superadas por `969dab9df` (valores do índice: DB/P2 e SEG/P2).
+  - Pacote CO apresentado como exigindo `cnpj` e `inscricao_estadual` (M41 linhas 179 e 266): superada por `5840c555c` (CC e NIT, de `country_packs/CO/document_types.json`).
+- Pendências para decisão do dono (não resolvidas):
+  - IDs duplicados (15 IDs): M1, M3, M4, M5 (x3), M6 (x3), M7 (x3), M8, M13, M21, M38, M51, M59, M63, M65, M72. M51: `M51-locacao-espacos-ociosos.md` (sem frontmatter, fora desta branch) e `M51-locacion-espacios-ociosos.md` (o índice aponta para este). O arquivo `M41-directorio-administradoras.md` existe, apesar de o índice não ter linha M41.
   - PR #1147 (`docs/links-mecanicos`) toca 67 arquivos de `docs/specs/modulos/`. Decidir a ordem de merge antes de rebasear.
-  - Identificadores com termo brasileiro ainda no texto: `cnpj_cpf` (colunas e campos de API) em M24, M28 e M30; `cnpj`, `inscricao_estadual` e `invalid_cnpj` (campo, coluna e código) em M41; formato `XX.XXX.XXX/XXXX-XX` em M41 (linha 189). Renomear muda schema e contrato, por isso ficou de fora. Os termos de texto da lista foram trocados.
-- Achados que não mudei:
-  - As mensagens citadas em M24, M28 e M30 com `(handlers.ts)` não existem em `apps/` nem em `packages/` (busca vazia). São texto de spec, não evidência de código.
-  - M41 cita `apps/api/src/tenant/administradoras.test.ts` (AC001), que não existe. O teste é planejado.
-  - Discrepâncias de frontmatter com o índice: M51 spec `dono: SD` vs índice `DB`; M77 spec `dono: SD` vs índice `SEG`; M51 `prioridade: P51` vs índice `P2`.
-- Status: `aguardando crítico` (qa-spec e critic não rodaram). Não marcar PASS nem `pronto`.
+  - PR #1148 (`docs/time-papeis-google`) toca `dashi-taskboard/tasks.md`: conflito provável com esta seção. Quem mergear o segundo rebaseia.
+  - Identificadores com termo brasileiro, fora desta correção, porque renomear muda schema e contrato: `cnpj_cpf` em M24, M28 e M30 (colunas, campos de API, testes); `cnpj`, `inscricao_estadual` e `invalid_cnpj` em M41 (colunas, campo de corpo, código de erro); formato `XX.XXX.XXX/XXXX-XX` em M41, linha 189.
+  - Mensagens `(handlers.ts)` citadas em M24, M28 e M30 não existem em `apps/` nem em `packages/` (busca vazia). São texto de spec, não evidência de código.
+  - M41 cita `apps/api/src/tenant/administradoras.test.ts` (AC001), que não existe. Teste planejado.
+  - "Inscrição estadual" em prosa (M41 linhas 196, 266 e 275): `[PENDENTE-ASESOR]`.
+- Status: `aguardando crítico`. `qa-spec` e `critic` não rodaram nesta versão. Não marcar PASS nem `pronto`.
