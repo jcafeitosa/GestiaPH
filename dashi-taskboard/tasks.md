@@ -401,3 +401,12 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+## Lacuna 409 em signature-requests (2026-12-18)
+
+- Branch `fix/signature-requests-409`, a partir de `origin/main` (`c426f1bd3`). Worktree: `/private/tmp/claude-501/s/544903472764/scratchpad/wt-signature-409`.
+- Causa: o gate fechado (`DOCUMENT_ESIGN_GATE_OPEN` ausente) responde 409 `signature_gate_closed`, e a spec só declarava 501. `drive-links` já declara o 409 dele.
+- Correção: `RouteMeta.refusals` (novo campo em `types.ts`, emitido em `build-spec.ts`) e a entrada de `signature-requests` no catálogo com 409 além do 501. `docs/api/openapi.json` regenerado.
+- Teste: `build-spec.test.ts` falhou antes da correção (409 ausente) e passa depois.
+- Gate do test-db: `scripts/test-db.sh` falha em `origin/main` porque o compose não passa `compose.test-db.yaml`. Com o override, as suítes `route-auth` e `route-cross-tenant` passam (1325 pass, 0 fail). Correção do script fica para a PR 1145.
+- Exceção do Spectral mantida (9 operações de recusa). Sem merge e sem PR até revisão do crítico.

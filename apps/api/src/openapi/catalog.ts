@@ -606,6 +606,12 @@ const signatureFlowUnavailableSchema = z.object({
   message: z.string(),
 });
 
+/** G-LEGAL-ESIGN gate closed (the default): the route answers 409 and creates no envelope (documents/handlers.ts handleSignatureRequest). */
+const signatureGateClosedSchema = z.object({
+  error: z.literal("signature_gate_closed"),
+  message: z.string(),
+});
+
 /** Google Drive bridge refusal: nothing is connected yet (G-GOOGLE-WORKSPACE), so the route always answers 409. */
 const driveLinkRefusedSchema = z.object({
   error: z.literal("google_not_connected"),
@@ -3310,6 +3316,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     noBody: true,
     response: signatureFlowUnavailableSchema,
     successStatus: 501,
+    refusals: [
+      {
+        status: 409,
+        description: "Closed gate (G-LEGAL-ESIGN): no envelope is created",
+        response: signatureGateClosedSchema,
+      },
+    ],
   },
   "POST /v1/documents/assets/:id/submit-review": {
   	access: "tenant",

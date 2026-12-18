@@ -23,6 +23,14 @@ export interface RouteHeader {
   required: boolean;
 }
 
+/** A refusal the route answers with its own body (not the shared Error schema), documented next to successStatus. */
+export interface RouteRefusal {
+  status: number;
+  description: string;
+  /** Zod schema of the refusal body. */
+  response: ZodType;
+}
+
 export interface RouteMeta {
   access: RouteAccess;
   /** One-line summary shown in the spec (English, imperative). */
@@ -50,6 +58,11 @@ export interface RouteMeta {
   responseContentType?: string;
   /** Success status code (default 200). */
   successStatus?: number;
+  /**
+   * Refusal statuses the handler answers besides successStatus, each with its body (e.g. a closed gate 409 next to an
+   * open-gate 501). Documented as the route's own responses; the status must match the handler's errorResponse.
+   */
+  refusals?: readonly RouteRefusal[];
   /** Request headers the route reads beyond the session (e.g. X-Vendor-Token, Idempotency-Key). */
   headers?: readonly RouteHeader[];
   /** Set only for routes that exist solely in dev/test (GESTIAPH_E0_DEV_AUTH). */

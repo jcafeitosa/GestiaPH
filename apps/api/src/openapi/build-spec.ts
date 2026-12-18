@@ -240,6 +240,12 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
         ? { description: "Success", content: { [meta.responseContentType]: { schema: { type: "string", format: "binary" } } } }
         : { description: "Success" };
   const responses: JsonObject = { [successStatus]: successResponse };
+  for (const refusal of meta.refusals ?? []) {
+    responses[String(refusal.status)] = {
+      description: refusal.description,
+      content: { "application/json": { schema: toSchema(refusal.response, "output") } },
+    };
+  }
   if (!isOpen) {
     responses["401"] = errorResponse("401");
     responses["403"] = errorResponse("403");
