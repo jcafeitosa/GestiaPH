@@ -15,7 +15,7 @@ Origem: https://github.com/Shubhamsaboo/awesome-llm-apps, commit `6930837`, past
 Adotada: `dependency-doctor`, por veredito do crítico em 2026-12-18 (workflow `wf_65de06c8-2de`), com as condições de uso abaixo.
 
 - Python 3.11 ou mais novo (testado com 3.12).
-- `--online` só com aprovação explícita do dono, porque envia nomes e versões de pacotes ao pypi.org.
+- `--online` só com aprovação explícita do dono, porque envia ao pypi.org o nome de cada pacote Python com versão exata fixada (a versão não é enviada; a comparação é local).
 - Não é auditoria de CVE nem inventário de supply chain.
 - Entrada: requirements.txt, pyproject.toml e package.json. Qualquer arquivo .txt é lido como requirements (dep_doctor.py:201 não confere o nome); um .txt de prosa sai com exit 0 e zero achados. Não passe .txt que não seja requirements.
 - Python 3.9 falha no parse de pyproject com mensagem enganosa (exit 2); correção pendente, cópia mantida idêntica ao upstream.
