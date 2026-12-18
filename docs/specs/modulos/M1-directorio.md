@@ -41,7 +41,7 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 | Copropietarios e residentes como personas vinculadas a unidad | in | — | M1-R002 |
     40|| Coeficiente de copropiedad por unidad com versões, validação de soma e publicação imutável | in | — | M1-R003 |
 | Onboarding em conjunto com carga inicial (manual e import CSV/Excel atômico) | in | — | M1-R004 |
-| Export de directorio: `GET /v1/units/export` serve só admin_ph e conselho, com auditoria `unit.export`; o diretor fica de fora | in | — | D-6 decidida em 2026-12-18 (`decisoes-dono.md`, linhas 574-576: decisão do dono por voz, confirmada; repassada pelo coordenador; transcrição não conferida) |
+| Export de directorio: `GET /v1/units/export` serve só admin_ph e conselho, com auditoria `unit.export`; o diretor fica de fora | out | — | D-6 decidida em 2026-12-18 (`decisoes-dono.md`, linhas 574-576: decisão do dono por voz, confirmada; repassada pelo coordenador; transcrição não conferida) |
 | Migração de legado de unidades (U48; U36 com M13) | in | — | M13-R001 |
 | Autenticação e RBAC | out | M2 | módulo separado |
 | Cartera e cargos por unidad | out | M8 | módulo separado |
