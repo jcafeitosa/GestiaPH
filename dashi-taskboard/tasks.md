@@ -401,3 +401,10 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+
+## M1: director não importa unidades (fix/m1-director-nao-importa, 2026-12-18) — CANCELADA
+
+- Estado: cancelada. Não mesclar a branch `fix/m1-director-nao-importa`. A restrição (bb8ff99d9, 4a37a9a39) foi revertida por commits novos na mesma branch.
+- Decisão: dono/CEO, 2026-12-18, por voz: "DECISÃO DO DONO/CEO — diretor importa unidades e pode delegar (2026-12-18, por voz)" em decisoes-dono.md (fora do repositório). O diretor mantém o poder de importar unidades, conforme a decisão de 2026-12-10 em dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63.
+- Consequência: a restrição "só admin_ph importa" não se aplica. Delegação do poder de importar pelo diretor é regra nova do M1, a especificar (escopo, auditoria, revogação, quem recebe).
