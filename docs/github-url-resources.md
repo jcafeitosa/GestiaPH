@@ -253,10 +253,10 @@ stackblitz.com/~/github/jorgecafeitosa/GestiaPH/tree/main/apps/web
 
 ## 📚 Related Documentation
 
-- [AGENTS.md](AGENTS.md) - Team rules and guidelines
-- [docs/index.md](docs/index.md) - Main documentation index
-- [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md) - Stack catalog
-- [graphify/README.md](docs/graphify/README.md) - Graphify configuration for local analysis
+- [AGENTS.md](../AGENTS.md) - Team rules and guidelines
+- [docs/index.md](index.md) - Main documentation index
+- [docs/engineering/stack-catalog.md](engineering/stack-catalog.md) - Stack catalog
+- [graphify/README.md](graphify/README.md) - Graphify configuration for local analysis
 - [bun run --cwd apps/api seed](bun run --cwd apps/api seed) - Seed data generation
 
 ---
