@@ -405,21 +405,37 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 ## M1 coeficiente: soma, zero e negativo no draft, M1-7 (2026-12-18, sem PASS)
 
 - Branch `feat/m1-coeficiente-regras` (worktree `scratchpad/wt-m1-coef`), base `origin/main` `0487c2d53`. Sem push, sem PR, sem merge. Sem PASS: aguarda crítico.
-- Commits locais: `50c3490d8` (feat; mensagem reescrita, original em `backup/m1-coef-57108952b` = `57108952b`) e o commit de correção seguinte (hash em `git log`).
-- Feito: `POST /v1/coefficients/versions` rejeita antes de qualquer query: negativo (422 `coefficient_negative_invalid`, B3), zero (422 `coefficient_zero_invalid`, D-M1-2 a) e soma diferente de 100 % (422 `coefficient_sum_invalid`, D-M1-4), sem gravar draft. O sinal é lido na string antes da aritmética (`-0.5` não vira `+0.5`). Soma exata em micro-unidades BigInt, sem tolerância (D-M1-1). Publish não mudou.
-- Web (antes desta correção a UI não bloqueava soma ≠ 100 %; o servidor devolvia 422): `CoeficientesPage` não envia com soma ≠ 100 %, zero ou valor inválido e mostra `role="alert"` após tentar enviar. Lógica em `apps/web/src/features/directorio/coefficient-draft.ts`, com `coefficient-draft.test.ts` (9 testes).
-- Copy: es-CO ganhou `coefficient_zero_invalid` e `coefficient_negative_invalid`, e as mensagens do draft (zero e soma). A string da API (`apps/api/src/tenant/errors.ts`, `coefficientZeroInvalid`) passou a "0 %". Revisão final de copy: pendente.
+- Commits locais, em ordem:
+  - `6497e755a`: feat (soma e zero no draft).
+  - `114b3ef34` foi reescrito como `e0c02d9cc` (mesma árvore, mesmo pai, autor e data preservados; só a mensagem mudou). Original em `backup/m1-coef-before-reword-r2` = `114b3ef34`.
+  - `58545d384`: sinal com espaço, formato, gate de envio puro e testes HTTP com contagem de gravação.
+- Feito: `POST /v1/coefficients/versions` rejeita antes de qualquer query: zero (422 `coefficient_zero_invalid`, D-M1-2 a) e soma diferente de 100 % (422 `coefficient_sum_invalid`, D-M1-4), sem gravar draft. Soma exata em micro-unidades BigInt, sem tolerância (D-M1-1). Publish não mudou.
+- Negativo, por camada (lido no código):
+  - HTTP: `handlers.ts` testa `COEFFICIENT_VALUE_RE` (só dígitos, sem sinal, sem espaço) antes do serviço. Qualquer sinal (`-1`, `" -0.5"`, `-1` numérico em JSON) devolve 400 `validation_failed` (`errors.ts:130-133`, status 400). Via HTTP não existe 422 `coefficient_negative_invalid`.
+  - Serviço: `findCoefficientValuesProblem` recusa o sinal do texto aparado com `coefficient_negative`; o handler mapeia para 422 `coefficient_negative_invalid` (`errors.ts:110-113`, status 422; `handlers.ts`). Só uma chamada direta ao serviço chega a esse 422: é defesa em profundidade.
+  - Formato no serviço (`+5`, `100.-5`, `0x10`, `1 0`, mais de 6 casas) devolve `coefficient_format_invalid`, que o handler mapeia para o 400 `validation_failed` da rota. Nenhum código novo em `errors.ts`.
+  - Mecanismo do `[100.5,-1.5]` (medido em `6497e755a`, sem guard): `toMicro` lê `-1.5` como `-0.5` (a fração entra positiva), a soma dá 100 e passa, mas a soma digitada é 99. Não é arredondamento. `[99.5,-0.5]` passava pelo mesmo motivo, e `" -0.5"` virava +0.5 (`BigInt("-0")` vale 0).
+  - Sonda em cópia (`scratchpad/m1-probe/probe.ts`): no HEAD `114b3ef34`, `[" -0.5", 100.5]` dava `coefficient_sum` "101.000000", `[" -1", 101]` passava, `["+5", 95]` passava e `["1 0", 99]` lançava SyntaxError. Depois da correção, todos são recusados com o código acima.
 - Testes, citados por símbolo:
-  - Serviço puro, sem banco: `findCoefficientValuesProblem (pure)` em `service.test.ts`. Cobre T-10 negativo, `[100.5,-1.5]` e `[99.5,-0.5]`. Sem a correção: 2 falhas.
-  - Serviço com Postgres, em `service.test.ts`, bloco "coefficient versions": T-11 soma; T-10 zero, rotulado "T-10 application half, service level" (o rótulo anterior "T-10 API half" era ambíguo: a chamada é direta ao serviço, não HTTP); T-10 negativo e negativo com soma 100 (2 casos). Sem a correção: 2 falhas.
-  - HTTP, `directorio-wifi-contract.test.ts`: T-11 (soma) e T-10 (zero). Negativo não chega ao serviço pela rota: `COEFFICIENT_RE` já recusa sinal (400 `validation_failed`, `errors.ts`). A recusa no serviço é defesa em profundidade.
-  - Import (`importUnits`/`parseCoefficient`) já recusa valor ≤ 0 por linha; não foi alterado.
+  - Puro, sem banco: `findCoefficientValuesProblem (pure)` em `service.test.ts`, 8 casos (sinal, formato, zero, soma). `" -1"`, `" -0.5"`, `"-0"`, `"+5"`, `"100.-5"`, `"0x10"`, `"1 0"` e 7 casas cobertos. `"-0"` já era negativo no HEAD: é guarda de regressão, não teste vermelho.
+  - Serviço com Postgres, bloco "coefficient versions": T-11 soma; T-10 zero, rotulado "T-10 application half, service level"; negativo (2 casos).
+  - HTTP, `directorio-wifi-contract.test.ts`: T-11 (soma) e T-10 (zero) usam unidades reais e contam `coefficient_version` e `coefficient_value` antes e depois do 422 (nada gravado). T-10 negativo com 4 corpos (string com sinal, espaço à frente, `100.5`/`-1.5`, número JSON) devolve 400 `validation_failed` e mantém a contagem.
+  - Web, `coefficient-draft.test.ts`: `coefficientSubmit` é o gate de envio da `CoeficientesPage` (soma, zero, negativo, inválido, vazio, sem data, payload exato). 7 testes, sem DOM.
 - T-10 (zero e negativo, RN-2): metade de aplicação coberta no serviço e no HTTP (nada é gravado). Metade de banco (CHECK `value > 0`) pendente (B1a).
 - T-2 reescrito: o draft não aceita mais soma ruim, então o teste grava a soma ruim depois da criação, e publish continua recusando.
-- Arquivos: commit `50c3490d8` = 5 `.ts` + 1 `.md`. Branch contra `origin/main`: 8 `.ts` + 1 `.tsx` + 1 `.md`.
+- Verificações (commit `58545d384`):
+  - `bash ../../scripts/test-db.sh src/modules/directorio` (em `apps/api`): exit 0, 173 pass, 0 fail, 0 skip (antes 169).
+  - `bun test src/modules/directorio/` sem banco: 62 pass, 84 skip, 36 fail. As mesmas 36 falhas existem em `origin/main` (`0487c2d53`, cópia): exigem banco ("bun test requires TEST_DATABASE_URL", em `handlers.test.ts` e rotas). O caminho puro passa.
+  - `tsc --noEmit` em `apps/api` e `apps/web`: exit 0.
+  - `bun run openapi:check`: exit 0.
+  - `biome lint --error-on-warnings` nos 7 `.ts`/`.tsx` alterados: exit 0.
+  - `bun test src/features/directorio` em `apps/web`: exit 0, 22 pass.
+  - `git diff --check origin/main`: exit 0.
+- Arquivos (branch contra `origin/main`): 9 `.ts`/`.tsx` (apps/api: `service.ts`, `service.test.ts`, `handlers.ts`, `errors.ts`, `directorio-wifi-contract.test.ts`; apps/web: `coefficient-draft.ts`, `coefficient-draft.test.ts`, `CoeficientesPage.tsx`, `es-CO/directorio-unidades.ts`) e 1 `.md`.
 - Pendente de decisão do dono (registrado, não decidido):
-  - B1a: CHECK `value > 0` no banco (T-10 da spec de 303 linhas, D-M1-2 b). Exige migration; o número é decisão do dono (0155/0156 não escolhidos).
-  - B2: spec canônica `docs/specs/modulos/M1-directorio.md` truncada em `origin/main` (commit `c188989a4`, 171 linhas). A versão de 303 linhas está em `c188989a4^`. Restaurar é decisão do dono; não foi feito.
-  - P2: vigência com `>=` em `apps/api/src/modules/directorio/service.ts:853` (`previous.validFrom >= target.validFrom`, publish) contra spec 303 l.128 ("anterior"). Divergência registrada; não decidida.
-- Vigência (RN-3): já existia no publish (`VersionOrderError`; `versionOrderInvalid` em `handlers.ts:460`). Não foi tocada nesta entrega.
-- Verificações no commit de correção: `bash ../../scripts/test-db.sh src/modules/directorio` (a partir de `apps/api`) exit 0, 169 pass, 0 fail, 0 skip; tsc API exit 0; `biome lint` nos 5 `.ts` da API exit 0 sem diagnóstico; `openapi:check` exit 0; tsc web exit 0; `bun test` em `coefficient-draft.test.ts` exit 0 (9 pass); `biome lint` nos 3 `.ts`/`.tsx` web e no es-CO exit 0.
+  - B1a: CHECK `value > 0` no banco (T-10 da spec de 303 linhas, D-M1-2 b). Exige migration; o número é decisão do dono.
+  - B2: spec canônica `docs/specs/modulos/M1-directorio.md` truncada em `origin/main` (commit `c188989a4`, 171 linhas); a versão de 303 linhas está em `c188989a4^`. Restaurar é decisão do dono; não foi tocada.
+  - P2: vigência com `>=` no publish (`service.ts`, `previous.validFrom >= target.validFrom`) contra spec 303 l.128 ("anterior"). Divergência registrada, não decidida.
+  - T-9 (`jurisdiction_rule`), não implementado: soma 99,999999 e 100,000001 rejeitadas com tolerância 0, e soma exata em outra ordem aceita. Spec de referência: `git show c188989a4^:docs/specs/modulos/M1-directorio.md`, linha 195 (T-9) e linha 295 (M1-7: tolerância e soma lidas de `jurisdiction_rule` por `country_code`, D-M1-1).
+  - Teste de render/E2E da `CoeficientesPage` não existe. A decisão de envio está em `coefficientSubmit` e é testada. Escolha de dono: Playwright em `test:e2e` ou aceite.
+  - Revisão de copy es-CO pendente, para `ux-writer-es-co`, sem alteração de texto: `apps/api/src/tenant/errors.ts:106-107` (`coefficient_zero_invalid`, "0 %") e `apps/web/src/locales/es-CO/directorio-unidades.ts:18-19`.
