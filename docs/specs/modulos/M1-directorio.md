@@ -74,7 +74,7 @@ Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1
 
 | parte | interesses | direitos | deveres | vê | decide | paga | contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar (decisão CEO de 2026-12-10: dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63), exportar com auditoria (D-6) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar (decisão CEO de 2026-12-10, reafirmada em 2026-12-18: docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md; histórico: dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:63), exportar com auditoria (D-6) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
 | Copropietario | coeficiente correto da própria unidade | ver propria unidad e coeficiente (M1-9) | manter dados atualizados | propria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
 | Residente (não proprietário) | vínculo reconhecido | ver propria unidad | dados verdadeiros | propria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
 | Consejo | fiscalização do directorio | leitura de unidades/coeficientes | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
