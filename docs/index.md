@@ -159,6 +159,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Cobertura 100 % concorrentes → GestiaPH](product/cobertura-100-concorrentes.md)
 - [Oportunidades de concorrência 2026-12 — síntese, ranking e specs propostas](product/oportunidades-concorrencia-2026-12.md)
 - [Reanálisis competencia 2026-12 — gaps y oportunidades](product/reanalisis-competencia-gaps-oportunidades-2026-12.md)
+- [Gaps de concorrentes verificados (2026-12-17)](product/gaps-competidores-verificados-2026-12-17.md)
 - [benchmark GeoVictoria/Buk](product/benchmark-asistencia-geovictoria-buk.md)
 - [disclaimers M39](product/disclaimers-m39-asistencia-laboral-ui.md)
 - [anexo biometría staff](product/anexo-biometria-colaborador-habeas.md)
