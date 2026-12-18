@@ -1,9 +1,18 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { ApiError } from "@/api/client.ts";
 import { isMarketplaceUnavailable, sendContactRequest } from "./marketplace-api.ts";
 
 const realFetch = globalThis.fetch;
-(globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+// The stub is scoped to this file: bun runs test files in one process, so a global left behind here is read by the next file
+// (vendor-opening-client.test.ts saw this no-op stub under --randomize --seed 6 and its header came back null).
+const priorLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+beforeAll(() => {
+  (globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+});
+afterAll(() => {
+  if (priorLocalStorage) Object.defineProperty(globalThis, "localStorage", priorLocalStorage);
+  else delete (globalThis as { localStorage?: unknown }).localStorage;
+});
 afterEach(() => {
   globalThis.fetch = realFetch;
 });

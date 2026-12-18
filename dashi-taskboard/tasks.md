@@ -401,3 +401,18 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+
+## Isolamento de estado global no apps/web (`--randomize --seed 6`, 2026-12-18)
+
+- Branch `fix/web-seed6-isolamento`, a partir de `origin/main` (`0487c2d53`). Status: corrigido e verificado localmente; **sem PASS, crítico ainda não rodou**.
+- Falha: `opened bids > the call carries the active coproperty header` (`src/features/proveedor/vendor-opening-client.test.ts:114`, X-Coproperty-Id null) com `bun test --randomize --seed 6` em `apps/web`.
+- Causa: `src/features/intranet/marketplace-api.test.ts:6` (antes da correção) instalava um stub de `localStorage` no nível do módulo com `??=` e não o restaurava. O stub tem `getItem: () => null` e `setItem: () => {}`. Bun executa os arquivos de teste em sequência no mesmo processo; sob a seed 6 o arquivo de marketplace carrega primeiro e o de proveedor depois. `installLocalStorage()` em `vendor-opening-client.test.ts:13-14` só instala o seu próprio stub quando `localStorage` está indefinido, então o stub no-op ficou ativo e a escrita do header foi descartada.
+- Evidência: log do teste com falha mostra `setItem= () => {}`, `getItem= null`. Log de carga (temporário, revertido) mostra `LOAD-MARKET undefined` antes de `LOAD-VENDOR object () => null`. Desabilitar o stub de marketplace faz o teste de proveedor passar.
+- Correção: o stub de marketplace agora é instalado em `beforeAll` e o descriptor anterior de `localStorage` é restaurado em `afterAll` (ou removido se não existia). Nenhuma asserção alterada, sem `.skip`, sem timeout.
+- Verificações (apps/web, worktree `/private/tmp/claude-501/s/544903472764/scratchpad/wt-web-seed6`):
+  - `bun test`: exit 0, 361 pass, 0 fail.
+  - `bun test --randomize --seed N`, N=1 a 6: exit 0 em cada, 361 pass, 0 fail.
+  - `tsc --noEmit`: exit 0.
+  - Biome lint (`@biomejs/biome@latest lint`, sem `--write`, sem `biome.json` no repo): exit 0, 3 warnings `noNonNullAssertion` em `marketplace-api.test.ts:32-34`. As mesmas 3 existem em `origin/main` (linhas 23-25), então não foram introduzidas aqui. Pendência de tolerância zero, fora do escopo desta correção.
+- Ponto de atenção não corrigido (mesma classe de risco): `src/features/porteria/entry/visitor-entry-canary.test.ts:156-173` restaura `localStorage` com `originalStorage`, que pode ser `undefined` e deixar a propriedade definida como `undefined`. Não afeta esta seed.
