@@ -231,7 +231,7 @@ Divergências entre código e fontes:
 
 > **[D-9]** Brasil (`BR`) fuera do sistema (D-O1); ningun acceso, ruta ou campo brasileiro. Fuente: `docs/specs/modulos/README.md`, seccion Jurisdição. Aceita (dono CEO; decision do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
 
-> **[D-10]** IA sem aprovar humana no pode processar incidentes. Fuente: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+> **[D-10]** IA sem aprovar humana no pode processar incidentes. Fuente: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md). Bloqueia G-IA.
 
 > **[D-11]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
 
