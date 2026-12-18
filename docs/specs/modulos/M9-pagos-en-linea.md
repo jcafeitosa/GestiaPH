@@ -1,9 +1,9 @@
 ---
 modulo: M9
-estado: auditado
-completude: 100
+estado: parcial
+completude: 40
 dono: SD
-prioridade: P9
+prioridade: P0
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

@@ -1,8 +1,8 @@
 ---
 modulo: M19
-estado: auditado
-completude: 100
-dono: SD
+estado: planejado
+completude: 5
+dono: INT
 prioridade: P2
 lang: es-CO
 audience: agent

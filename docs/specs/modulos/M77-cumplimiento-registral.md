@@ -2,8 +2,8 @@
 modulo: M77
 estado: planejado
 completude: 0
-dono: SD
-prioridade: P5
+dono: SEG
+prioridade: P2
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

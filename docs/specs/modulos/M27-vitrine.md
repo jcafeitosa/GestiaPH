@@ -1,8 +1,8 @@
 ---
 modulo: M27
-estado: auditado
-completude: 100
-dono: SD
+estado: parcial
+completude: 25
+dono: INT
 prioridade: P2
 lang: es-CO
 audience: agent

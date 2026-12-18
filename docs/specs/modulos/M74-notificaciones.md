@@ -1,9 +1,9 @@
 ---
 modulo: M74
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P2
+estado: parcial
+completude: 25
+dono: ARQ
+prioridade: P0
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

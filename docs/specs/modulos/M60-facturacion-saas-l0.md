@@ -1,9 +1,9 @@
 ---
 modulo: M60
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P60
+estado: parcial
+completude: 55
+dono: ARQ
+prioridade: P1
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

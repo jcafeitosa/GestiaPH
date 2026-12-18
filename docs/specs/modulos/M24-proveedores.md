@@ -1,8 +1,8 @@
 ---
 modulo: M24
-estado: auditado
-completude: 100
-dono: SD
+estado: dominio
+completude: 20
+dono: INT
 prioridade: P2
 lang: es-CO
 audience: agent

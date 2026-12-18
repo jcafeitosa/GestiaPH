@@ -1,9 +1,9 @@
 ---
 modulo: M47
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P47
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

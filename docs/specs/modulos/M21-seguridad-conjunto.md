@@ -1,9 +1,9 @@
 ---
 modulo: M21
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P21
+estado: parcial
+completude: 35
+dono: INT
+prioridade: P1
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

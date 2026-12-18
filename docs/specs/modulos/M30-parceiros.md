@@ -1,8 +1,8 @@
 ---
 modulo: M30
-estado: auditado
-completude: 100
-dono: SD
+estado: planejado
+completude: 0
+dono: INT
 prioridade: P2
 lang: es-CO
 audience: agent

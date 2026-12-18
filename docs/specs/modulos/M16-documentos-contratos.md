@@ -1,9 +1,9 @@
 ---
 modulo: M16
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P0
+estado: parcial
+completude: 75
+dono: INT
+prioridade: P1
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

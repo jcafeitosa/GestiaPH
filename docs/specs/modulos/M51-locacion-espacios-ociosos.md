@@ -2,8 +2,8 @@
 modulo: M51
 estado: planejado
 completude: 8
-dono: SD
-prioridade: P51
+dono: DB
+prioridade: P2
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

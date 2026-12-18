@@ -1,8 +1,8 @@
 ---
 modulo: M31
-estado: auditado
-completude: 100
-dono: SD
+estado: planejado
+completude: 8
+dono: SEG
 prioridade: P2
 lang: es-CO
 audience: agent

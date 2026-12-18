@@ -1,9 +1,9 @@
 ---
 modulo: M40
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P40
+estado: planejado
+completude: 3
+dono: SEG
+prioridade: P3
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

@@ -1,9 +1,9 @@
 ---
 modulo: M32
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P2
+estado: parcial
+completude: 15
+dono: SEG
+prioridade: P1
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

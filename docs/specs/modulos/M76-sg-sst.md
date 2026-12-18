@@ -1,9 +1,9 @@
 ---
 modulo: M76
-estado: auditado
-completude: 100
+estado: planejado
+completude: 0
 dono: SD
-prioridade: P4
+prioridade: P2
 lang: es-CO
 audience: agent
 owner_role: "SD-C"

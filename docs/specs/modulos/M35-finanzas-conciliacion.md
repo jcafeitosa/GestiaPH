@@ -1,9 +1,9 @@
 ---
 modulo: M35
-estado: auditado
-completude: 100
-dono: SD
-prioridade: P35
+estado: dominio
+completude: 22
+dono: SEG
+prioridade: P1
 lang: es-CO
 audience: agent
 owner_role: "SD-C"
