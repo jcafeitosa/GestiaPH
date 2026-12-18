@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M70 Analítica y Reportes: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Módulo de analítica integral y generación de reportes para la plataforma GestiaPH, con RLS por `coproperty_id`, dashboards versiónados y cumplimiento jurisdiccional.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono ARQ — [índice único de módulos](../../../modulos/README.md). Módulo de analítica integral y generación de reportes para la plataforma GestiaPH, con RLS por `coproperty_id`, dashboards versiónados y cumplimiento jurisdiccional.
 
 ## 1. Escopo
 

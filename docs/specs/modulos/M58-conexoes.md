@@ -18,9 +18,9 @@ version: 1.0.0
 
 > **D6 (2026-12-12):** WhatsApp só pela biblioteca não oficial **Baileys**; WhatsApp oficial/BSP está fora do sistema. Risco de banimento assumido, com mitigações obrigatórias: número da administradora/condomínio (nunca pessoal), opt-in por finalidade, ritmo conservador, sessão monitorada, fallback email/push/SMS e abstração de canal no M74. Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
 
-> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [D20].
+> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](../../product/decisoes.md) e [D20].
 
-> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [índice de módulos](docs/modulos/README.md).
+> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](../../product/decisoes.md) e [índice de módulos](../../modulos/README.md).
 
 > **D-O3 (ADR accepted > catálogo):** O catálogo de módulos aceita a especificação quando cumpre fronteiras técnicas (RLS, gates, frontmatter). M58 entrou via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 

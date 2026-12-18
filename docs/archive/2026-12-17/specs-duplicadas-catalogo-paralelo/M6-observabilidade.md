@@ -14,11 +14,11 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 ---
 # M6 Observabilidade: especificação técnica
 
-> **Estado auditado (2026-12-12):** `dominio` · 50% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo de observabilidade e monitoring with integração country-agnostic + country packs. Métricas por country_code. Alertas por country_code. Integração com ferramentas de monitoring por country_code.
+> **Estado auditado (2026-12-12):** `dominio` · 50% · P2 · dono SD — [índice único de módulos](../../../modulos/README.md). Módulo de observabilidade e monitoring with integração country-agnostic + country packs. Métricas por country_code. Alertas por country_code. Integração com ferramentas de monitoring por country_code.
 
 > **Status de evidência:** `em desenvolvimento`. Métricas country-agnostic implementadas. country_pack integration definida. Em desenvolvimento ativo com country_pack integration.
 
-> **Status de preparação:** `em desenvolvimento` (G-TENANT cumplicado, country_pack integration definida, D-1 modelo de métricas definidas). G-TENANT está `cumplido` (métricas base, sem country_code hardcodeado). Fuente canónica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md).
+> **Status de preparação:** `em desenvolvimento` (G-TENANT cumplicado, country_pack integration definida, D-1 modelo de métricas definidas). G-TENANT está `cumplido` (métricas base, sem country_code hardcodeado). Fuente canónica única do estado: [decisoes-autonomas.md §Canonização](../../2026-12/programa/gates/decisoes-autonomas.md).
 
 > **Jurisdição aplicável:** `CO` (implementación actual). Expansión prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver sección Requisitos no funcionales y Fora de escopo (D-7).
 
