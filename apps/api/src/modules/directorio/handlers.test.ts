@@ -1,14 +1,20 @@
 // M1 directorio routes: auth, role and input validation. Runs without a database: every
 // assertion is decided before the first query. Dev auth is enabled for the duration.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { and, eq } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import { createApp } from "../../app.ts";
+import { auditLog, units } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
+  DEV_COPROPERTY_B,
+  DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
+  DEV_USER_BETA,
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -284,6 +290,76 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
     const res = await onboardXlsx(strToU8("unit_code,unit_type\n101,casa\n"));
     expect(res.status).toBe(400);
     expect(await res.text()).toContain("El archivo no es un .xlsx válido");
+  });
+});
+
+// G-TENANT over HTTP (spec M1 line 62): the header names coproperty B and the file carries a unit_code of A.
+// Rows are real Postgres rows: gated on TEST_DATABASE_URL.
+describe.skipIf(!process.env.TEST_DATABASE_URL)("M1 onboarding import over HTTP: cross-tenant (Postgres)", () => {
+  const code = `http-xt-${crypto.randomUUID().slice(0, 8)}`;
+
+  const importAs = (user: string, coproperty: string, unitType: string) =>
+    app.handle(
+      new Request("http://localhost/v1/onboarding/imports", {
+        method: "POST",
+        headers: { "x-coproperty-id": coproperty, "content-type": "text/csv", "x-dev-user-id": user },
+        body: `unit_code,unit_type\n${code},${unitType}\n`,
+      }),
+    );
+
+  const unitRows = (copropertyId: string) =>
+    ownerTx(copropertyId, (tx) =>
+      tx
+        .select()
+        .from(units)
+        .where(and(eq(units.copropertyId, copropertyId), eq(units.unitCode, code))),
+    );
+
+  const auditActions = (copropertyId: string, entityRef: string) =>
+    ownerTx(copropertyId, (tx) =>
+      tx
+        .select({ action: auditLog.action })
+        .from(auditLog)
+        .where(and(eq(auditLog.copropertyId, copropertyId), eq(auditLog.entityRef, entityRef))),
+    );
+
+  beforeAll(async () => {
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M1 http test" });
+    await ownerInsertCoproperties([
+      { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "A", countryCode: "CO" },
+      { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "B", countryCode: "CO" },
+    ]);
+    await ownerLinkActive(DEV_COPROPERTY_A, DEV_MANAGEMENT_COMPANY_ID);
+    await ownerLinkActive(DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID);
+    // The unit that exists in coproperty A, created through the route as its admin.
+    const seeded = await importAs(DEV_USER_ALPHA, DEV_COPROPERTY_A, "apartamento");
+    expect(seeded.status).toBe(201);
+  });
+
+  test("admin of A sends the header of B with A's unit_code: refused, and A's row is unchanged", async () => {
+    const [before] = await unitRows(DEV_COPROPERTY_A);
+    if (!before) throw new Error("A's unit row is missing");
+    const res = await importAs(DEV_USER_ALPHA, DEV_COPROPERTY_B, "local");
+    expect(res.status).toBe(403);
+    expect(await unitRows(DEV_COPROPERTY_A)).toEqual([before]);
+    expect(await unitRows(DEV_COPROPERTY_B)).toEqual([]);
+  });
+
+  test("admin of B sends the header of B with A's unit_code: 201 creates B's row and A's row and audit are unchanged", async () => {
+    const [before] = await unitRows(DEV_COPROPERTY_A);
+    if (!before) throw new Error("A's unit row is missing");
+    const auditA = await auditActions(DEV_COPROPERTY_A, `unit:${before?.id}`);
+
+    const res = await importAs(DEV_USER_BETA, DEV_COPROPERTY_B, "local");
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ inserted: 1, updated: 0 });
+
+    expect(await unitRows(DEV_COPROPERTY_A)).toEqual([before]);
+    expect(await auditActions(DEV_COPROPERTY_A, `unit:${before?.id}`)).toEqual(auditA);
+    const inB = await unitRows(DEV_COPROPERTY_B);
+    expect(inB).toHaveLength(1);
+    expect(inB[0]?.id).not.toBe(before?.id);
+    expect(inB[0]?.unitType).toBe("local");
   });
 });
 

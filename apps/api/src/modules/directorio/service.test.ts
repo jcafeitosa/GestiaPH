@@ -4,6 +4,7 @@ import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActiv
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { and, eq, like } from "drizzle-orm";
 import {
+  auditLog,
   coefficientValues,
   coefficientVersions,
   memberships,
@@ -51,6 +52,24 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
   const scopeA = { userId: userA, copropertyId: coA, managementCompanyId: mcId };
   const scopeB = { userId: userA, copropertyId: coB, managementCompanyId: mcId };
   const page = { limit: 50, offset: 0 };
+
+  // Reads as the owner with the given coproperty set, so each assertion sees exactly one tenant's rows.
+  async function unitRowIn(copropertyId: string, unitId: string) {
+    const [row] = await ownerTx(copropertyId, (tx) =>
+      tx.select().from(units).where(and(eq(units.copropertyId, copropertyId), eq(units.id, unitId))),
+    );
+    return row;
+  }
+
+  async function auditActionsFor(copropertyId: string, entityRef: string) {
+    const rows = await ownerTx(copropertyId, (tx) =>
+      tx
+        .select({ action: auditLog.action })
+        .from(auditLog)
+        .where(and(eq(auditLog.copropertyId, copropertyId), eq(auditLog.entityRef, entityRef))),
+    );
+    return rows.map((r) => r.action);
+  }
 
   beforeAll(async () => {
     await ownerInsertManagementCompanies({ id: mcId, legalName: "M1 svc test" });
@@ -165,6 +184,31 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     const codes = (await listUnits(scopeA, { limit: 500, offset: 0 })).map((u) => u.unitCode);
     expect(codes.filter((c) => c === `re-${tag}-1`)).toHaveLength(1);
     expect(codes.filter((c) => c === `re-${tag}-2`)).toHaveLength(1);
+  });
+
+  // G-TENANT (spec M1 line 62): a unit_code that exists in coproperty A, imported into B, must not touch A's row or A's audit.
+  test("cross-tenant import: a unit_code that exists in another coproperty leaves that row and its audit untouched", async () => {
+    const code = `xt-${crypto.randomUUID().slice(0, 8)}`;
+    const inA = await createUnit(scopeA, { unitCode: code, unitType: "apartamento", floor: 4, areaM2: "55.00" });
+    const rowA = await unitRowIn(coA, inA.id);
+    const auditA = await auditActionsFor(coA, `unit:${inA.id}`);
+    expect(auditA).toEqual(["unit.create"]);
+
+    const res = await importUnits(scopeB, [{ row: 2, unitCode: code, unitType: "local", floor: 9, areaM2: "20.00" }]);
+    expect(res).toMatchObject({ ok: true, dryRun: false, inserted: 1, updated: 0, failed: [] });
+
+    // A: same row, same values, same updated_at, and no new audit row.
+    expect(await unitRowIn(coA, inA.id)).toEqual(rowA);
+    expect(await auditActionsFor(coA, `unit:${inA.id}`)).toEqual(auditA);
+
+    // B: a new row with that code, audited as a create of B's own unit (not an update of A's).
+    const inB = await ownerTx(coB, (tx) =>
+      tx.select({ id: units.id, unitType: units.unitType }).from(units).where(and(eq(units.copropertyId, coB), eq(units.unitCode, code))),
+    );
+    expect(inB).toHaveLength(1);
+    expect(inB[0]?.id).not.toBe(inA.id);
+    expect(inB[0]?.unitType).toBe("local");
+    expect(await auditActionsFor(coB, `unit:${inB[0]?.id}`)).toEqual(["unit.create"]);
   });
 
   test("one refused line refuses the whole import and writes no row (RN-5)", async () => {

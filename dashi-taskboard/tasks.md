@@ -401,3 +401,14 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+
+## M1 importação atômica xlsx: teste cross-tenant (2026-12-18)
+
+Branch local `fix/m1-import-atomico-xlsx`. Condição do crítico para merge: teste cross-tenant da importação (spec M1 linha 62, G-TENANT). Sem push, PR ou merge.
+
+- [x] Serviço: `service.test.ts`, "cross-tenant import". Um `unit_code` de A importado em B não altera a linha de A (valores e `updated_at`) nem gera auditoria nova para A. B cria a linha com `unit.create`. Passa.
+- [x] Rota: `handlers.test.ts`, "M1 onboarding import over HTTP: cross-tenant". Admin de A com header de B recebe 403 e não toca A. Admin de B com header de B e `unit_code` de A recebe 201, e A fica igual. Passa.
+- [ ] Mutação (filtro `copropertyId` removido do SELECT `existing` em `importBatch`): nenhum teste falha. A policy `unit_tenant_isolation` aplica o mesmo predicado sobre `unit` com FORCE RLS para `gestiaph_app` (`apps/api/db/migrations/0003_m1_directorio_e0.sql:109`, reescrita em `0006` e `0108`; FORCE em `0020_force_rls_tenant.sql:23`). O filtro é redundante e sem efeito observável. Decisão do dono: aceitar a cobertura pelo RLS ou manter o filtro como defesa em profundidade sem teste próprio.
+- [ ] read-excel-file 9.3.29 não limita o tamanho descompactado nem o número de entradas do zip. `apps/api/node_modules/read-excel-file/modules/zip/unzipFromUint8ArraySync.js:26` (fflate `unzipSync`, só com filtro de nome) é chamado por `modules/export/unpackXlsxFileUniversalSingleThread.js:21`. O único teto é o de bytes comprimidos, `MAX_IMPORT_BYTES` em `apps/api/src/modules/directorio/handlers.ts:39`, aplicado em `handlers.ts:348`. Pendência: definir teto de descompactação antes de aceitar .xlsx de origem não confiável em produção.
+- [x] `scripts/test-db.sh src/modules/directorio/`: 180 pass, 0 fail. `bun x tsc --noEmit -p tsconfig.json` em `apps/api`: EXIT=0.
