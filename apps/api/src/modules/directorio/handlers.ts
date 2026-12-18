@@ -186,7 +186,7 @@ function csvText(value: string): string {
 }
 
 /**
- * GET /v1/units/export (M1-B012): admin_ph and the council shell only. Unit columns only, no contact data.
+ * GET /v1/units/export (spec M1-directorio.md, §1 Escopo, Export de directorio): admin_ph and the council shell only. Unit columns only, no contact data.
  * CSV uses CRLF line endings, so a null area is an empty cell.
  */
 export async function handleExportUnits(request: Request): Promise<Response> {
