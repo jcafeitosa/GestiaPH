@@ -11,8 +11,12 @@ import { authDb, db } from "../db/client.ts";
 import { sqlStateOf } from "../db/pg-errors.ts";
 import { user } from "../db/schema.ts";
 import { env } from "../env.ts";
+import { waitForCondition } from "../../test/wait-for.ts";
 import { createAuth } from "./auth.ts";
 import { createOutboxSender } from "./email-sender.ts";
+
+/** Deadline for the verification e-mail to reach the outbox: the send is fire-and-forget (RF-072). */
+const OUTBOX_DEADLINE_MS = 5_000;
 
 /** First row from a drizzle execute() result, whichever driver shape it returns. */
 async function firstRow<T>(query: Promise<unknown>): Promise<T> {
@@ -75,16 +79,34 @@ describe.skipIf(!enabled)("identity end-to-end over HTTP (gestiaph_auth pool)", 
     return row.n;
   }
 
+  /**
+   * Raw outbox text once a line for this e-mail carries a verification token. The send is not awaited by
+   * Better Auth (RF-072), so the line may land after the sign-up response: wait by condition with a named
+   * deadline. A missing file (ENOENT) means nothing has been written yet, not an error.
+   */
+  function verificationOutbox(): Promise<string> {
+    return waitForCondition(
+      async () => {
+        const raw = await readFile(outboxFile, "utf8").catch((err: unknown) => {
+          if ((err as NodeJS.ErrnoException).code === "ENOENT") return "";
+          throw err;
+        });
+        return raw.split("\n").some((line) => line.includes(email) && line.includes("token=")) ? raw : null;
+      },
+      { timeoutMs: OUTBOX_DEADLINE_MS, label: `verification e-mail for ${email} in outbox` },
+    );
+  }
+
   test("sign-up over HTTP creates an unverified account and sends a verification link through the outbox", async () => {
     const res = await post("/sign-up/email", { email, password, name: "E2E" });
     expect(res.status).toBe(200);
     expect(res.headers.getSetCookie()).toEqual([]);
-    const outbox = await readFile(outboxFile, "utf8");
+    const outbox = await verificationOutbox();
     expect(outbox.split("\n").some((line) => line.includes(email) && line.includes("token="))).toBe(true);
   });
 
   test("verification link from the outbox marks the account verified", async () => {
-    const line = (await readFile(outboxFile, "utf8")).split("\n").filter((l) => l.includes(email)).at(-1) ?? "";
+    const line = (await verificationOutbox()).split("\n").filter((l) => l.includes(email)).at(-1) ?? "";
     const token = /token=([A-Za-z0-9._~-]+)/.exec(line)?.[1];
     expect(token).toBeTruthy();
     const res = await auth.handler(

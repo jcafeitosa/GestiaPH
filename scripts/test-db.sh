@@ -34,7 +34,9 @@ export POSTGRES_API_PASSWORD="$API_PW"
 # compose validates every service's required variables; analytics-db is not started here
 export ANALYTICS_DB_PASSWORD="${ANALYTICS_DB_PASSWORD:-$(openssl rand -hex 24)}"
 export ANALYTICS_APP_SECRET="${ANALYTICS_APP_SECRET:-$(openssl rand -hex 32)}"
-compose=(docker compose --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
+# compose.test-db.yaml adds the edge network to db so 127.0.0.1:${POSTGRES_PORT} is published (see that file).
+# Passing -f replaces compose's default file list, so the base compose.yaml must be listed explicitly.
+compose=(docker compose --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME" -f "$PROJECT_DIR/compose.yaml" -f "$PROJECT_DIR/compose.test-db.yaml")
 cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; }
 trap cleanup EXIT
 
