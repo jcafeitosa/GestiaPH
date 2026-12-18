@@ -1,19 +1,28 @@
 // Contrato en el borde: una respuesta 2xx que no coincide con el schema se registra y falla con estado de error, sin datos parciales.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { createServer } from "node:net";
 import { esCO } from "../locales/es-CO.ts";
 import { guestPasswordSchema } from "@gestiaph/contracts/directorio";
 import { apiGet, apiGetParsed, apiGetRaw, apiPostRaw, ApiError, errorMessage, errorReference, InvalidResponseError, setUnauthorizedHandler, shouldRetryQuery } from "./client.ts";
 
-// Bun has no localStorage; the active-coproperty helper reads it on every request.
+// Bun has no localStorage; the active-coproperty helper reads it on every request. Installed for this file only (beforeAll).
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+let priorLocalStorage: PropertyDescriptor | undefined;
+let originalFetch: typeof fetch;
+let originalError: typeof console.error;
+beforeAll(() => {
+  originalFetch = globalThis.fetch;
+  originalError = console.error;
+  priorLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  });
 });
-
-const originalFetch = globalThis.fetch;
-const originalError = console.error;
+afterAll(() => {
+  if (priorLocalStorage) Object.defineProperty(globalThis, "localStorage", priorLocalStorage);
+  else delete (globalThis as { localStorage?: unknown }).localStorage;
+});
 
 function mockJson(body: unknown, status = 200, headers?: Record<string, string>) {
   globalThis.fetch = (async () =>

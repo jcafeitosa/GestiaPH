@@ -403,17 +403,21 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
 
 
-## Isolamento de estado global no apps/web (`--randomize --seed 6`, 2026-12-18)
+## Isolamento de estado global no apps/web (`--randomize --seed N`, 2026-12-18)
 
-- Branch `fix/web-seed6-isolamento`, a partir de `origin/main` (`0487c2d53`). Status: corrigido e verificado localmente; **sem PASS, crítico ainda não rodou**.
-- Falha: `opened bids > the call carries the active coproperty header` (`src/features/proveedor/vendor-opening-client.test.ts:114`, X-Coproperty-Id null) com `bun test --randomize --seed 6` em `apps/web`.
-- Causa: `src/features/intranet/marketplace-api.test.ts:6` (antes da correção) instalava um stub de `localStorage` no nível do módulo com `??=` e não o restaurava. O stub tem `getItem: () => null` e `setItem: () => {}`. Bun executa os arquivos de teste em sequência no mesmo processo; sob a seed 6 o arquivo de marketplace carrega primeiro e o de proveedor depois. `installLocalStorage()` em `vendor-opening-client.test.ts:13-14` só instala o seu próprio stub quando `localStorage` está indefinido, então o stub no-op ficou ativo e a escrita do header foi descartada.
-- Evidência: log do teste com falha mostra `setItem= () => {}`, `getItem= null`. Log de carga (temporário, revertido) mostra `LOAD-MARKET undefined` antes de `LOAD-VENDOR object () => null`. Desabilitar o stub de marketplace faz o teste de proveedor passar.
-- Correção 1: o stub de marketplace agora é instalado em `beforeAll` e o descriptor anterior de `localStorage` é restaurado em `afterAll` (ou removido se não existia). Nenhuma asserção alterada, sem `.skip`, sem timeout.
-- Correção 2 (mesma classe de risco): `src/features/porteria/entry/visitor-entry-canary.test.ts` agora captura o descriptor anterior de `localStorage` e o reinstala no `finally` (ou remove a propriedade, se não existia), em vez de atribuir o valor capturado.
-- Correção 3: os 3 `seen!` de `marketplace-api.test.ts` viraram `seen` como array, com `const call = seen[0]` e `if (!call) throw new Error(...)`. As asserções são as mesmas.
-- Verificações (apps/web, worktree `/private/tmp/claude-501/s/544903472764/scratchpad/wt-web-seed6`):
-  - `bun test`: exit 0, 361 pass, 0 fail.
-  - `bun test --randomize --seed N`, N=1 a 6: exit 0 em cada, 361 pass, 0 fail.
+- Branch `fix/web-seed6-isolamento`, a partir de `origin/main` (`0487c2d53`). Status: corrigido e verificado localmente; **sem PASS, crítico ainda não rodou** (crítico reprovou a etapa anterior, c179612bf, por causa da classe inteira).
+- Falha original: `opened bids > the call carries the active coproperty header` (`src/features/proveedor/vendor-opening-client.test.ts:114`, X-Coproperty-Id null) com `bun test --randomize --seed 6` em `apps/web`.
+- Causa (classe, não um arquivo só): arquivos de teste de `apps/web` alteravam `globalThis.localStorage` (e `fetch`/`console.error`) no nível do módulo, sem restaurar. Bun roda os arquivos em sequência no mesmo processo, então o estado de um arquivo chega ao seguinte. Sob a seed 6, `intranet/marketplace-api.test.ts` carregava primeiro e instalava um stub no-op (`getItem: () => null`, `setItem: () => {}`) com `??=`; depois `features/proveedor/vendor-opening-client.test.ts` via esse stub, e o `installLocalStorage()` dele não instalava o próprio. Evidência: log do teste com falha (`setItem= () => {}`, `getItem= null`); log de carga temporário (revertido) com `LOAD-MARKET undefined` antes de `LOAD-VENDOR object () => null`; desabilitar só o stub de marketplace fez o teste de proveedor passar.
+- Arquivos que vazavam e foram corrigidos (cada um instala o stub em `beforeAll` e restaura em `afterAll`, a partir do descriptor capturado em `beforeAll`, ou remove a propriedade se não existia): `agentes/view-model.test.ts`, `api/client.test.ts`, `auth/active-coproperty.test.ts`, `features/proveedor/vendor-opening-client.test.ts`, `features/intranet/marketplace-api.test.ts`. O stub do proveedor passou a ser limpo em `afterEach`. O `realFetch`/`originalFetch`/`originalError` agora é capturado em `beforeAll`.
+- Canary (`features/porteria/entry/visitor-entry-canary.test.ts`): restaura o descriptor anterior de `localStorage` no `finally` (reinstala, ou remove se não existia), em vez de atribuir o valor capturado.
+- `marketplace-api.test.ts`: `seen` é array; a asserção de contagem de chamadas de fetch (`toHaveLength(1)`) está de volta, e o acesso é `seen[0]` com throw explícito. Asserções não enfraquecidas.
+- Varredura de seeds (apps/web, `--randomize --seed N`, N = 1 a 150, 6 em paralelo, 10 s de parede):
+  - Base `c179612bf` (antes desta etapa): exit != 0 em 10 seeds: 8, 32, 46, 47, 52, 82, 90, 109, 120, 122.
+  - Esta correção: exit 0 em 150 de 150 seeds; cada log com `361 pass` e `0 fail`.
+  - Obs.: as seeds 6, 12, 39, 43, 49, 55, 70, 99, 104 e 134 passam na base desta worktree; a lista de 20 seeds do registro do coordenador não bate com a varredura local. A seed 6 falhava antes e passa agora.
+- Verificações (apps/web):
+  - `bun test` padrão: exit 0, 361 pass, 0 fail.
+  - `bun test --randomize --seed N`, N = 1 a 150: exit 0 em todas (ver acima).
   - `tsc --noEmit`: exit 0.
-  - Biome lint (`@biomejs/biome@latest lint`, sem `--write`, sem `biome.json` no repo; regras padrão): exit 0, sem diagnósticos, nos 2 arquivos alterados.
+  - Biome `@biomejs/biome@2.6.10` lint (versão fixada em `apps/api/package.json`; sem `--write`; sem `biome.json` no repo, regras padrão): exit 0, sem diagnósticos, nos 5 arquivos alterados.
+- Ponto de atenção não tratado: `api/client.ts` guarda `unauthorizedHandler` como estado de módulo e `api/client.test.ts` o altera sem restaurar. Nenhuma seed da varredura falhou por isso.
