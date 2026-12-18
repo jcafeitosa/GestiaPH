@@ -7,3 +7,15 @@ Versionadas as skills usadas pelos subagentes de `.claude/agents/`: tdd, diagnos
 Não copiados: `agents/openai.yaml` (específico do Codex) e o script de exemplo de diagnosing-bugs.
 
 Configuração esperada: as skills de issue e documentação (`to-spec`, `to-tickets`, `domain-modeling`) referenciam `docs/agents/` e a configuração de tracker. Enquanto esse diretório não existir no repo, usar os arquivos de `docs/specs/` e `docs/programa/` como tracker local.
+
+# Skills de terceiros (awesome-llm-apps)
+
+Origem: https://github.com/Shubhamsaboo/awesome-llm-apps, commit `6930837`, pasta `agent_skills/dependency-doctor/`, licença Apache-2.0. Texto da licença em `THIRD_PARTY_AWESOME_LLM_APPS_LICENSE`. Nenhum arquivo foi alterado em relação ao original.
+
+Adotada: `dependency-doctor`, por veredito do crítico em 2026-12-18 (workflow `wf_65de06c8-2de`), com as condições de uso abaixo.
+
+- Python 3.11 ou mais novo (testado com 3.12).
+- `--online` só com aprovação explícita do dono, porque envia nomes e versões de pacotes ao pypi.org.
+- Não é auditoria de CVE nem inventário de supply chain.
+- Entrada limitada aos manifestos suportados: requirements, pyproject e package.json.
+- Os evals comportamentais da skill não foram executados.

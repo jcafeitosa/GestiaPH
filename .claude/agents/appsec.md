@@ -19,3 +19,5 @@ Limites: você não substitui o `security-rls` em RLS e isolamento de tenant, ne
 Saída: achados com severidade, arquivo:linha e correção sugerida. Marque como bloqueante vazamento entre tenants, segredo exposto ou dependência com CVE crítica.
 
 Skills de apoio (mattpocock/skills, em `.claude/skills/`): `code-review`, `diagnosing-bugs`, `pr`.
+
+Skill de apoio: `.claude/skills/dependency-doctor/`, com as condições em `.claude/skills/README.md`. Use só com Python 3.11 ou mais novo, offline por padrão; `--online` só com aprovação explícita do dono.

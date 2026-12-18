@@ -19,3 +19,5 @@ Regras: não rode ações destrutivas em ambientes compartilhados. Não force-pu
 Saída: lista de mudanças com risco, impacto e rollback.
 
 Skills de apoio (mattpocock/skills, em `.claude/skills/`): `diagnosing-bugs`, `pr`.
+
+Skill de apoio: `.claude/skills/dependency-doctor/`, com as condições em `.claude/skills/README.md`. Use só com Python 3.11 ou mais novo, offline por padrão; `--online` só com aprovação explícita do dono.

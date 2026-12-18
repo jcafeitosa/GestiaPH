@@ -70,19 +70,21 @@ Dois times da carta não tinham arquivo de agente: **Integrações/API** (`integ
 
 ## Skills de apoio por agente
 
-Fonte: [`Shubhamsaboo/awesome-llm-apps`](https://github.com/Shubhamsaboo/awesome-llm-apps), pasta `agent_skills/`, licença Apache-2.0. O uso é por referência: o agente lê o `SKILL.md` quando a tarefa casa. Copiar scripts para o repositório exige antes a revisão do `appsec` (eles rodam código local) e a atribuição Apache-2.0.
+Fonte: [awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps), pasta `agent_skills/`, licença Apache-2.0. As sete skills candidatas foram testadas em cópias descartáveis (workflow `wf_65de06c8-2de`, 2026-12-18): execução e evals, revisão de segurança dos scripts e parecer independente do crítico. Só entra no repositório a skill com ADOTAR.
 
-| Skill | Agente | Para quê | Condição |
+| Skill | Veredito | Motivo | Agentes |
 |---|---|---|---|
-| `notary` | `critic`, `qa-engineer`, `gestor-programa` | Todo número de parecer ou balanço tem recibo verificável; sem recibo, sem número | Ler SKILL.md; rodar scripts só após revisão do `appsec` |
-| `scope-creep-detector` | `critic`, `swe-fullstack` | Confere se o PR ficou além da intenção declarada | Ler SKILL.md; rodar scripts só após revisão do `appsec` |
-| `commit-archaeologist` | `design-patterns`, `system-designer` | Entender por que o código existe antes de refatorar | Ler SKILL.md; rodar scripts só após revisão do `appsec` |
-| `dependency-doctor` | `devsecops`, `appsec` | Auditar `package.json` antes de atualizar dependências | Revisão do `appsec` antes de rodar |
-| `first-reader` | `spec-writer-tecnico`, `product-manager` | Leitor simulado de spec e PRD, para achar onde o leitor se perde | Ler SKILL.md; rodar scripts só após revisão do `appsec` |
-| `advisor-orchestrator-worker` | Coordenação (Lume) | Orquestração em três níveis, parecida com a regra de modelos desta carta | Checar antes: modelos de terceiros passam pelo roteador |
-| `thinking-out-loud` | `gestor-programa` | Triar ditado de voz em um resumo antes de agir | Só para ditado longo e ambíguo. Não substitui a regra de acatar decisões na ausência do dono, e nunca decide sozinho |
+| `dependency-doctor` | ADOTAR, com condições | Testes 92/92 e 4/4; appsec PASS | `devsecops`, `appsec`. Cópia em `.claude/skills/dependency-doctor/` |
+| `notary` | NAO_ADOTAR | appsec BLOQUEADO: o caminho do `turn.json` é juntado sem confinamento e pode ler arquivos fora do alvo | — |
+| `scope-creep-detector` | NAO_ADOTAR | Teste: dois sinais falham em casos comuns. appsec BLOQUEADO: argumento de git sem validação | — |
+| `commit-archaeologist` | NAO_ADOTAR | Teste: no modo de intervalo, a linha do tempo não sai em ordem cronológica | — |
+| `first-reader` | NAO_ADOTAR | Teste: a camada de leitores não foi exercitada. appsec BLOQUEADO: CSS externo envia IP e user-agent ao Google | — |
+| `advisor-orchestrator-worker` | NAO_ADOTAR | Teste: o loop completo não rodou (exige rede e chaves). Há bugs no envio do advisor | — |
+| `thinking-out-loud` | NAO_ADOTAR | Eval 2 falha contra o próprio template: a expectativa pede quatro seções e o formato tem cinco | — |
 
-Não adotadas: `arabic-text-doctor` (sem texto em árabe), `project-graveyard` (varre a máquina pessoal), `shift-brief` (sem colaborador externo), `self-improving-agent-skills` (exige Gemini e ADK) e `evals` (conjunto de testes do repositório de origem, não é skill).
+Condições de `dependency-doctor` (do parecer do crítico): usar só com Python 3.11 ou mais novo, testado com 3.12; `--online` só com aprovação explícita do dono, porque envia nomes e versões de pacotes ao pypi.org; não é auditoria de CVE nem inventário de supply chain; a entrada se limita aos manifestos suportados; os evals comportamentais não foram executados e isso fica registrado.
+
+Skills não adotadas podem ser reavaliadas quando o upstream corrigir os bloqueios. Isso fica no taskboard.
 
 ## Ciclo de conclusão por módulo
 

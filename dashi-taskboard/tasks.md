@@ -413,4 +413,5 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - [ ] Frontmatter YAML inválido em 15 arquivos de `.claude/agents/` (description com ": " sem aspas). Corrigido no branch `docs/time-papeis-google`. Falta uma checagem automática no CI para esse diretório. Dono: DevSecOps.
 - [x] Decisão do dono (2026-12-18): o índice `docs/modulos/README.md` é a fonte única de estado e completude dos módulos; as specs seguem o índice. Registro da resposta do Júlio na sessão b853fc71. Dono: Júlio.
 - [ ] Fechamento de 2026-12-17 (linha anterior a esta seção) diz que os cabeçalhos de M10 foram alinhados ao índice. Hoje o cabeçalho de M10 diz `auditado` · 100% e o índice diz `defasada`. Corrigir o cabeçalho ou reabrir o item. Dono: docs.
-- [ ] Skills de `awesome-llm-apps` (Apache-2.0): ler o SKILL.md não exige revisão; rodar ou copiar scripts exige revisão do `appsec` antes. Dono: appsec.
+- [x] Skills de `awesome-llm-apps` testadas (workflow `wf_65de06c8-2de`): `dependency-doctor` ADOTAR com condições, em `.claude/skills/`. Dono: appsec.
+- [ ] Skills não adotadas: `notary`, `scope-creep-detector`, `commit-archaeologist`, `first-reader`, `advisor-orchestrator-worker` e `thinking-out-loud`, com motivos na carta. `notary` tem leitura de arquivo sem confinamento, o que é risco mesmo sem adoção. Reavaliar quando o upstream corrigir. Dono: CTO.
