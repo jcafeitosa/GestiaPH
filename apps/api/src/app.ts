@@ -250,6 +250,7 @@ import {
   handleGetCurrentCoefficients,
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
+  handleExportUnits,
 } from "./modules/directorio/handlers.ts";
 import { handleListEventCredentials, handleRegenerateEventPassword } from "./modules/wifi/event-routes.ts";
 import {
@@ -809,6 +810,7 @@ export function createApp(
     .get("/v1/ai/usage", async ({ request }) => runInRequestTx(() => handleAiUsage(request)))
     .get("/v1/units/mine", async ({ request }) => handleListMyUnits(request))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
+    .get("/v1/units/export", async ({ request }) => runInRequestTx(() => handleExportUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
     .get("/v1/coefficients/current", async ({ request }) => runInRequestTx(() => handleGetCurrentCoefficients(request)))

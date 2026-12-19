@@ -12,6 +12,7 @@ import {
   createCoefficientVersion,
   getCurrentCoefficients,
   importUnits,
+  exportUnits,
   listUnits,
   listUnitsOfUser,
   publishCoefficientVersion,
@@ -420,6 +421,32 @@ export async function handlePublishCoefficientVersion(request: Request, versionI
     if (err instanceof VersionAlreadyPublishedError) return errorResponse("versionAlreadyPublished");
     if (err instanceof VersionOrderError) return errorResponse("versionOrderInvalid");
     if (err instanceof CoefficientSumError) return errorResponse("coefficientSumInvalid");
+    return writeErrorResponse(err);
+  }
+}
+
+/** Export context: admin_ph and the council shell only (M1 spec, D-6). */
+async function exportContext(request: Request) {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (ctxOrErr.roles.includes(Role.ADMIN_PH)) return ctxOrErr;
+  if (hasCouncilShellAccess(ctxOrErr.roles)) return ctxOrErr;
+  return errorResponse("forbiddenRole");
+}
+
+/** GET /v1/units/export: CSV export of all units with audit logging. */
+export async function handleExportUnits(request: Request): Promise<Response> {
+  const ctxOrErr = await exportContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  try {
+    const result = await exportUnits(ctxOrErr, ctxOrErr.userId);
+    return Response.json({
+      fileName: result.fileName,
+      contentType: result.contentType,
+      count: result.count,
+      csv: result.csv,
+    });
+  } catch (err) {
     return writeErrorResponse(err);
   }
 }

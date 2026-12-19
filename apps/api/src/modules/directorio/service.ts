@@ -1,6 +1,12 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
+import { auditLog, coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
 import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
+import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
+import { MAX_AREA_M2 } from "./onboarding.ts";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { auditLog, coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
+import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
+import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
 import { MAX_AREA_M2 } from "./onboarding.ts";
 
 export type UnitRow = typeof units.$inferSelect;
@@ -109,6 +115,20 @@ export async function createUnit(scope: TenantScope, input: CreateUnitInput): Pr
         })
         .returning();
       if (!row) throw new Error("insert returned no row");
+
+      // Write audit log for unit creation
+      await appendAuditEntry(
+        tx,
+        scope.copropertyId,
+        {
+          actorType: "user",
+          actorId: scope.userId,
+          action: "unit.create",
+          entityRef: `unit:${row.id}`,
+        },
+        loadAuditChainKey(),
+      );
+
       return row;
     });
   });
@@ -180,6 +200,20 @@ export async function updateUnit(
         .where(and(eq(units.id, unitId), eq(units.copropertyId, scope.copropertyId)))
         .returning(),
     );
+    if (row) {
+      // Write audit log for unit update
+      await appendAuditEntry(
+        tx,
+        scope.copropertyId,
+        {
+          actorType: "user",
+          actorId: scope.userId,
+          action: "unit.update",
+          entityRef: `unit:${unitId}`,
+        },
+        loadAuditChainKey(),
+      );
+    }
     return row ?? null;
   });
 }
@@ -306,6 +340,22 @@ async function importBatch(
       })
       .returning({ id: units.id, unitCode: units.unitCode });
     const unitIdByCode = new Map(upserted.map((u) => [u.unitCode, u.id] as const));
+
+    // Write audit log for unit create/update in this batch
+    for (const u of upserted) {
+      const existingBefore = existingCodes.has(u.unitCode);
+      await appendAuditEntry(
+        tx,
+        scope.copropertyId,
+        {
+          actorType: "user",
+          actorId: scope.userId,
+          action: existingBefore ? "unit.update" : "unit.create",
+          entityRef: `unit:${u.id}`,
+        },
+        loadAuditChainKey(),
+      );
+    }
 
     // One person per (document type, document) in the batch; the first occurrence wins.
     const personsByKey = new Map<string, ImportPersonInput>();
@@ -617,6 +667,20 @@ export async function importUnits(
           value: r.coefficient ?? "0",
         })),
       );
+
+      // Write audit log for coefficient version creation during import
+      await appendAuditEntry(
+        tx,
+        scope.copropertyId,
+        {
+          actorType: "user",
+          actorId: scope.userId,
+          action: "coefficient_version.create",
+          entityRef: `coefficient_version:${version.id}`,
+        },
+        loadAuditChainKey(),
+      );
+
       return version.id;
     });
   }
@@ -734,6 +798,20 @@ export function createCoefficientVersion(
           value: v.value,
         })),
       );
+
+      // Write audit log for coefficient version creation
+      await appendAuditEntry(
+        tx,
+        scope.copropertyId,
+        {
+          actorType: "user",
+          actorId: scope.userId,
+          action: "coefficient_version.create",
+          entityRef: `coefficient_version:${row.id}`,
+        },
+        loadAuditChainKey(),
+      );
+
       return row;
     });
     return { ok: true as const, version };
@@ -800,6 +878,22 @@ export function publishCoefficientVersion(
       .set({ status: "published" })
       .where(eq(coefficientVersions.id, target.id))
       .returning();
+
+    // Write audit log for coefficient version publish
+    if (row) {
+      await appendAuditEntry(
+        tx,
+        scope.copropertyId,
+        {
+          actorType: "user",
+          actorId: scope.userId,
+          action: "coefficient_version.publish",
+          entityRef: `coefficient_version:${target.id}`,
+        },
+        loadAuditChainKey(),
+      );
+    }
+
     return row ?? null;
   });
 }
@@ -846,5 +940,52 @@ export function listUnitsOfUser(userId: string, copropertyId: string): Promise<U
       .from(units)
       .where(and(eq(units.copropertyId, copropertyId), inArray(units.id, ids)))
       .orderBy(asc(units.unitCode));
+  });
+}
+
+/**
+ * Exports all units as CSV. Writes audit log entry.
+ */
+export async function exportUnits(
+  scope: TenantScope,
+  actorId: string,
+): Promise<{ csv: string; fileName: string; contentType: string; count: number }> {
+  return withTenantContext(scope, async (tx) => {
+    const rows = await tx
+      .select({
+        unitCode: units.unitCode,
+        unitType: units.unitType,
+        floor: units.floor,
+        areaM2: units.areaM2,
+      })
+      .from(units)
+      .where(eq(units.copropertyId, scope.copropertyId))
+      .orderBy(asc(units.unitCode));
+
+    const header = "unit_code,unit_type,floor,area_m2";
+    const lines = rows.map((r) =>
+      `${r.unitCode},${r.unitType},${r.floor ?? ""},${r.areaM2 ?? ""}`,
+    );
+    const csv = [header, ...lines].join("\r\n") + "\r\n";
+
+    // Write audit log
+    await appendAuditEntry(
+      tx,
+      scope.copropertyId,
+      {
+        actorType: "user",
+        actorId,
+        action: "unit.export",
+        entityRef: `coproperty:${scope.copropertyId}`,
+      },
+      loadAuditChainKey(),
+    );
+
+    return {
+      csv,
+      fileName: "directorio-unidades.csv",
+      contentType: "text/csv",
+      count: rows.length,
+    };
   });
 }
