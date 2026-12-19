@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-// RN-1 e T-1 de docs/specs/apps-web.md (spec em #1103): es-CO.ts só em usted, sem tú, tu, te, ti, tuyo ou voseo.
-// Fonte: docs/product/marca-gestiaph.md:24. Lista de troca do CMO fora do repo (copy-usted/es-CO-tu-para-usted.md).
+// Regra: es-CO.ts só em usted, sem tú, tu, te, ti, tuyo ou voseo.
+// Fonte: docs/product/marca-gestiaph.md:24 ("Tratamiento: usted"). Não há RN-/T- em docs/specs/apps-web.md no main; a regra vem da fonte de marca.
+// Lista de troca do CMO fora do repo (copy-usted/es-CO-tu-para-usted.md).
 // \b não serve com letras acentuadas em JS: usa-se lookaround com \p{L} (palavra inteira, com acento).
 // Lista fechada: cobre as formas de tú, voseo e vosotros listadas abaixo. Não é análise morfológica completa;
 // forma nova que não estiver na lista precisa ser acrescentada aqui antes do merge.
