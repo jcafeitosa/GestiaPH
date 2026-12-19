@@ -401,3 +401,10 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+## Spec canônica do M1 restaurada (2026-12-18, pedido do dono "Faça isso")
+
+- Branch `docs/m1-spec-canonica-303` a partir de `origin/main` (0487c2d53): `docs/specs/modulos/M1-directorio.md` passa a ser a versão de 303 linhas do commit `a4378e72e` (status parcial 70 alinhado ao índice). Motivo: `c188989a4` removeu 273 linhas dessa spec sem menção; as regras de anonimização, vínculo RN-4 e coeficiente citam esse texto.
+- Verificação: 303 linhas; D-M1-3, M1-8 e T-12 presentes; `git diff --check origin/main` exit 0. Só a spec muda.
+- Decisões adotadas (registro: decisoes-dono.md, bloco 2026-12-18 "saída do M1"): D-M1-S1 a D-M1-S5.
+- Pendência: merge só com o sim do dono. Crítico ainda não revisou este branch.
