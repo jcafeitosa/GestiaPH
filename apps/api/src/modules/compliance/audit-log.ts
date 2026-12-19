@@ -40,6 +40,35 @@ export interface AuditChainKey {
   readonly keyId: string;
 }
 
+/**
+ * Keys used to verify: the current key plus the previous keys still needed for old rows and checkpoints (ADR-054 §1).
+ * A single key is accepted as a keyring of one.
+ */
+export type AuditKeyring = AuditChainKey | readonly AuditChainKey[];
+
+function keyList(keys: AuditKeyring): readonly AuditChainKey[] {
+  return "keyId" in keys ? [keys] : keys;
+}
+
+/**
+ * Keys that may have signed a row or checkpoint with this key_id. A known key_id selects only its key, so a row whose key
+ * is not in the keyring fails closed. A legacy or missing key_id (pre-migration 0151) tries every key in the keyring.
+ */
+function signersFor(keys: AuditKeyring, keyId: string | null | undefined): readonly AuditChainKey[] {
+  const list = keyList(keys);
+  if (!keyId || keyId === LEGACY_KEY_ID) return list;
+  return list.filter((key) => key.keyId === keyId);
+}
+
+function macMatches(
+  keys: AuditKeyring,
+  keyId: string | null | undefined,
+  expected: string,
+  macWith: (key: AuditChainKey) => string,
+): boolean {
+  return signersFor(keys, keyId).some((key) => macEquals(macWith(key), expected));
+}
+
 /** Reads the chain key from file or environment (base64, at least 32 bytes). Never logged, never stored in the database.
  * Priority: AUDIT_CHAIN_HMAC_KEY_FILE (file mount from secret store) > AUDIT_CHAIN_HMAC_KEY (env var, development/test only;
  * refused in production, see isProductionEnv).
@@ -219,8 +248,9 @@ export async function loadAuditRows(tx: DbTx, copropertyId: string): Promise<Sto
 }
 
 /**
- * Verifies every row after the anchor with the key: its MAC, and that its prev_hash is the MAC of the row before it.
- * The anchor defaults to genesis (seq 0). Returns the seq values that fail; an empty array means intact for this key.
+ * Verifies every row after the anchor: its MAC (with the keyring key named by its key_id), and that its prev_hash is the
+ * MAC of the row before it. The anchor defaults to genesis (seq 0). Returns the seq values that fail; an empty array means
+ * intact for the keyring.
  */
 export interface AuditAnchor {
   seq: number;
@@ -231,7 +261,7 @@ export const GENESIS_ANCHOR: AuditAnchor = { seq: 0, hash: GENESIS };
 
 export function verifyAuditChain(
   rows: readonly StoredAuditRow[],
-  key: AuditChainKey,
+  keys: AuditKeyring,
   anchor: AuditAnchor = GENESIS_ANCHOR,
 ): number[] {
   const bad: number[] = [];
@@ -255,7 +285,7 @@ export function verifyAuditChain(
       prev_hash: stored.prev_hash.trim(),
     };
     const linkOk = seq === expectedSeq && fields.prev_hash === expectedPrev;
-    const macOk = macEquals(rowMac(key, fields), stored.row_hash.trim());
+    const macOk = macMatches(keys, fields.key_id, stored.row_hash.trim(), (key) => rowMac(key, fields));
     if (!linkOk || !macOk) bad.push(seq);
     expectedSeq = seq + 1;
     expectedPrev = stored.row_hash.trim();
@@ -294,9 +324,11 @@ export function signCheckpoint(key: AuditChainKey, head: { coproperty_id: string
   return { ...body, mac: createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex") };
 }
 
-export function verifyCheckpoint(key: AuditChainKey, cp: AuditCheckpoint): boolean {
+export function verifyCheckpoint(keys: AuditKeyring, cp: AuditCheckpoint): boolean {
   const { mac, ...body } = cp;
-  return macEquals(createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex"), mac);
+  return macMatches(keys, cp.key_id, mac, (key) =>
+    createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex"),
+  );
 }
 
 /** Destination outside the database. An HTTP sink is provided; tests use an in-memory one. */
@@ -310,15 +342,15 @@ export interface CheckpointSink {
  * before the removal and the trail no longer holds its row.
  */
 export function verifyCheckpointAgainstTrail(
-  key: AuditChainKey,
+  keys: AuditKeyring,
   checkpoint: AuditCheckpoint,
   rows: readonly StoredAuditRow[],
   anchor: AuditAnchor = GENESIS_ANCHOR,
 ): boolean {
-  if (!verifyCheckpoint(key, checkpoint)) return false;
+  if (!verifyCheckpoint(keys, checkpoint)) return false;
   const at = rows.find((row) => Number(row.seq) === checkpoint.last_seq);
   if (!at || at.row_hash.trim() !== checkpoint.last_hash) return false;
-  return verifyAuditChain(rows.filter((row) => Number(row.seq) <= checkpoint.last_seq), key, anchor).length === 0;
+  return verifyAuditChain(rows.filter((row) => Number(row.seq) <= checkpoint.last_seq), keys, anchor).length === 0;
 }
 
 /** HTTPS only, no redirects, a timeout, and a refusal raised to the caller (the checkpoint job retries or alerts). */
