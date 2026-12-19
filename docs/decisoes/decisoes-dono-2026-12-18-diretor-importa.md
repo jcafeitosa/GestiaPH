@@ -45,3 +45,10 @@ Registro do CTO, fora do repositório, não verificável aqui (não é fala do d
 - Origem: resposta do dono registrada em 2026-12-18, por voz (registro interno do CTO).
 - Escopo, resumo do CTO (paráfrase, sem aspas; não é fala do dono): só itens com parecer de crítico APROVADO no HEAD final e todas as verificações exigidas em verde (tsc, testes, openapi:check, biome, drift quando houver migração). Itens bloqueados ou sem parecer ficam fora.
 - Ordem de merge (registro interno do CTO, fora do repositório, não verificável aqui): "Ordem de merge: o conflito de número de migração (0155 em outras branches) precisa ser reconciliado antes de qualquer merge que traga migração." **Não se aplica a esta branch**: ela não traz migração (`git diff --stat 0487c2d53 HEAD -- apps/api/db/migrations` vazio, verificável no git). Se a branch ganhar migração, a condição volta a valer antes do merge.
+
+## 7. Confirmação do dono (chamada de voz, 2026-12-18)
+
+- Na chamada de voz, o CTO perguntou ao dono se devia registrar a decisão da seção 2 com a confirmação dele por escrito, ou manter como estava. A resposta do dono, na mesma chamada, foi: "Sim, documento e tudo."
+- O que isso confirma: que o dono quer a decisão da seção 2 documentada no repositório, com a confirmação de voz registrada aqui.
+- O que isso não confirma: não existe assinatura ou texto escrito do dono nesta data. A transcrição da chamada não foi conferida palavra por palavra, e a regra de delegação da seção 4 continua sem verificação no repositório.
+- Efeito no PR #1153: a linha "Importar CSV/Excel" da matriz de permissões da spec `docs/specs/modulos/M1-directorio.md` marca o diretor como permitido, e a delegação aparece como nota pendente de especificação.
