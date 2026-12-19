@@ -27,7 +27,7 @@ Texto registrado (registro interno do CTO, fora do repositório; não é citaç�
 ## 4. Efeito no sistema
 
 - Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
-- Escrita de persons, coeficientes e versões de coeficiente só para admin_ph; a leitura segue o que o código define (readContext).
+- As rotas diretas de escrita de persons, coeficientes e versões de coeficiente aceitam só admin_ph. A importação por CSV é diferente: quando o arquivo traz essas colunas, ela também cria person, vínculo e versão de coeficiente em rascunho, e o director pode executá-la. Publicar a versão de coeficiente continua só com admin_ph. Se o director deve poder criar pessoas e rascunhos de coeficiente por essa via é pendência do dono.
 - Delegação: regra de delegação registrada pelo CTO, fora do repositório, não verificada aqui. Quem recebe, prazo e alcance estão pendentes de definição na spec do M1, assim como o mecanismo técnico (tela, auditoria, revogação). A spec `docs/specs/modulos/M1-directorio.md` (§3, nota antes da matriz de permissões) registra a mesma pendência.
 - Export (D-6), fora desta decisão: o registro in-repo é `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10: `admin_ph` e consejo exportam, com log de auditoria). Este documento não trata do export; o efeito do registro interno de 2026-12-18 sobre `decisoes.md:38` não é verificável aqui.
 
