@@ -8,11 +8,11 @@ prioridade: P0
 
 # M1 Directorio y onboarding: especificación técnica
 
-> **Estado auditado (2026-12-12):** `parcial` · 70% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Unidades/personas/coeficientes/import reais; falta vínculo persona-unidad por API, export e leitura do próprio copropietario. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `parcial` · 70% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Unidades/personas/coeficientes/import reais; falta vínculo persona-unidad por API e leitura do próprio copropietario; o export já existe na API (`GET /v1/units/export`, §6), sem tela web. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
-Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, o export e o vínculo persona-unidad.
+Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/units/export`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, a tela web do export e o vínculo persona-unidad.
 Status de preparação: `bloqueado` (G-STAGING para a demo; regra de coeficiente `provisório, confirmar con asesor legal`, D-M1-1 a D-M1-4). G-TENANT está `cumplido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-7 estão aceitas ou delegadas (seção 11); as perguntas Q-2 e Q-3 foram decididas em 2026-12-11 como provisórias (D-M1-1 a D-M1-4, seção 11), sem bloquear o desenvolvimento.
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
 
@@ -20,7 +20,7 @@ Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `co
 
 ## 1. Escopo
 
-Entra (escopo completo): cadastro de copropiedad (L2) vinculada à administradora (L1); unidades (apartamento, local, parqueadero, depósito) com código único por copropiedad; copropietarios e residentes como personas vinculadas a unidad; coeficiente de copropiedad por unidad com versões, validação de soma e publicação imutável; onboarding em conjunto com carga inicial (manual e import CSV/Excel atômico); migração de legado de unidades (U48; U36 com M13); export de directorio (rota pendente de D-6).
+Entra (escopo completo): cadastro de copropiedad (L2) vinculada à administradora (L1); unidades (apartamento, local, parqueadero, depósito) com código único por copropiedad; copropietarios e residentes como personas vinculadas a unidad; coeficiente de copropiedad por unidad com versões, validação de soma e publicação imutável; onboarding em conjunto com carga inicial (manual e import CSV/Excel atômico); migração de legado de unidades (U48; U36 com M13); export de directorio (`GET /v1/units/export`: só colunas de unidad, por admin_ph e consejo, com auditoria; D-6 `aceita`, ver §6).
 
 Hierarquia de referência (`docs/product/modulo-empresa-administradora.md`): L1 administradora (`management_company_id`), L2 copropiedad (`coproperty_id`), L3 unidad, L4 personas. Estados de vínculo `coproperty_management`: `PENDING_ONBOARDING`, `ACTIVE`, `SUSPENDED`, `TRANSFERRING`, `TERMINATED`.
 
@@ -48,11 +48,13 @@ Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/sr
 
 Delegação do poder de importar pelo diretor: regra registrada pelo CTO, não verificada no repositório; mecanismo não especificado nem implementado (pendência: tela, auditoria e revogação). Os parâmetros citados no registro do CTO (quem recebe, prazo, alcance) não são norma desta spec até verificação.
 
+Alcance do import por CSV: `POST /v1/onboarding/imports` aceita admin_ph e director. Quando o arquivo traz essas colunas, o import também cria pessoas (com correo e teléfono), vínculos persona-unidad e uma versão de coeficiente em rascunho, inclusive quando quem importa é o director. As rotas diretas `POST /v1/persons`, `POST /v1/coefficients/versions` e `POST /v1/coefficients/versions/:id/publish` aceitam só admin_ph. Pendência do dono: confirmar se o director deve poder criar pessoas e rascunhos de coeficiente pelo import (`docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md`, §4). Até a resposta, esta spec descreve o comportamento do código, sem tratá-lo como decisão.
+
 | Ação | admin_ph | director | accountant | presidente_consejo / consejero | residente | copropietario |
 | --- | --- | --- | --- | --- | --- | --- |
 | Ver unidades e personas | ✔ | unidades, personas (sem e-mail/teléfono) e coeficientes (DC-2) | ✖ | unidades, coeficientes e nome de persona (existe, `handlers.ts:83-97`) | ✖ | própria unidad (não implementado, M1-9) |
 | Criar / editar unidad | ✔ | ✔ (decisão do CEO 2026-12-10, `handlers.ts:73-79`) | ✖ | ✖ | ✖ | ✖ |
-| Importar CSV/Excel | ✔ (só CSV) | ✔ (só CSV; decisão do CEO 2026-12-10, confirmada pelo dono em 2026-12-18; registro em `docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md`) | ✖ | ✖ | ✖ | ✖ |
+| Importar CSV/Excel | ✔ (só CSV) | ✔ (só CSV; decisão do CEO 2026-12-10, confirmada pelo dono em 2026-12-18; registro em `docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md`); inclui pessoas, vínculos e rascunho de coeficiente do arquivo (pendência do dono, ver nota acima) | ✖ | ✖ | ✖ | ✖ |
 | Ver coeficientes | ✔ | ✔ leitura | ✖ (código; ver nota) | leitura | ✖ | própria unidad (não implementado, M1-9) |
 | Alterar coeficiente vigente | ✔ com versão nova | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✖ | ✔ com auditoria (D-6) | ✖ | ✖ |
@@ -63,7 +65,7 @@ Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coefic
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6; admin_ph, conforme a matriz da §3; director não exporta; consejo exporta na linha Consejo) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18) | assinatura GestiaPH (M60) | via SAC/contrato |
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6; admin_ph, conforme a matriz da §3; director não exporta; consejo exporta na linha Consejo) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas pela rota direta `POST /v1/persons` e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18); pelo import por CSV, o director também cria pessoas e rascunho de coeficiente (pendência do dono, ver nota antes da matriz de permissões) | assinatura GestiaPH (M60) | via SAC/contrato |
 | Copropietario | coeficiente correto da própria unidade | ver própria unidad e coeficiente (M1-9) | manter dados atualizados | própria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
 | Residente (não proprietário) | vínculo reconhecido | ver própria unidad | dados verdadeiros | própria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
 | Consejo | fiscalização do directorio | leitura de unidades/coeficientes; exportar directorio com auditoria (D-6) | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
@@ -130,7 +132,7 @@ Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/m
 | POST | `/v1/coefficients/versions/:id/publish` | admin_ph | 200 | 409 já publicada; 409 `versionOrderInvalid` (vigência anterior ou igual à versão em vigor, RN-3); 422 soma inválida |
 | POST | `/v1/onboarding/imports` | admin_ph, director | 202 com `import_id` | 400 formato; 422 relatório por linha (RN-5); 409 `Idempotency-Key` repetida com corpo diferente |
 
-Export de directorio: D-6 está `aceita` (administrador e consejo exportam, com log de auditoria) e a rota `GET /v1/units/export` existe (`handleExportUnits` em `apps/api/src/modules/directorio/handlers.ts`): exporta só colunas de unidad, sem dados de contato.
+Export de directorio: D-6 está `aceita` (administrador e consejo exportam, com log de auditoria) e a rota `GET /v1/units/export` existe (`handleExportUnits` em `apps/api/src/modules/directorio/handlers.ts`): exporta só colunas de unidad, sem dados de contato. Ainda não há tela web que a use.
 
 Padrão de erro: `errorResponse(...)` em es-CO (`apps/api/src/tenant/errors.ts`). Import de arquivo usa `Idempotency-Key` header (planejado).
 
@@ -253,7 +255,7 @@ Conflitos de fonte e decisões (D-<n>). As linhas D-M1-n nasceram da rodada de 2
 | Q-5 | Escopo de `director` (leitura ou escrita) e de consejo (leitura) no directorio | CPO + M2 | Matriz de permissões; resolvido (CPO): [DC-2](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md); engenharia aplica |
 | Q-6 | Migração de `reservations.unit_id` para FK | SD | M1-2 |
 | Q-7 | Tempo alvo de import de 1.000 unidades | CTO | M1-4 (NFR) |
-| Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria (D-6) | CEO + Legal | Rota de export (não planejada) |
+| Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria. Resolvida por D-6 (`aceita`, CEO, 2026-12-10). | CEO + Legal | Nada; a rota `GET /v1/units/export` existe (§6) |
 | Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto Brasil, fora do sistema D-O1). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país | Asesor por país + DP | Expansão para cada país; não bloqueia CO |
 
 ## 13. Riscos e dependências (máx 5)

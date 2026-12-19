@@ -21,7 +21,7 @@ Texto registrado (registro interno do CTO, fora do repositório; não é citaç�
 ## 3. Origem
 
 - A permissão do diretor para criar, editar e importar unidades vem da decisão do CEO de 2026-12-10.
-- Fonte histórica (verificável no git): `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. Em `origin/main` 0487c2d53 (main atual) e no HEAD desta branch, a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
+- Fonte histórica (verificável no git): `dbc3917a1:docs/specs/modulos/M2-acceso-roles.md:58-63` (tabela "Decisiones CEO 2026-12-10"; a linha 63 é "Crear/editar unidades y importar"). Essa tabela saiu do M2 em `c188989a4`, quando o M2 foi reescrito. Em `origin/main` 0487c2d53 (main na data do registro) e no HEAD desta branch, a regra não existe mais no M2. Use este registro como referência, não o trecho antigo.
 - Uma restrição de 2026-12-18 (que deixava só admin_ph importar, commit `bb8ff99d9`) foi revertida em `bbe0458cf`, commit anterior à base `16a99f7cd`. Ela não reflete a decisão do dono.
 
 ## 4. Efeito no sistema

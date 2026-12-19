@@ -73,7 +73,7 @@ async function adminContext(request: Request) {
 
 /**
  * Unit writes (CEO decision 2026-12-10, revocable by Julio): director is the administrative operator
- * and writes units next to admin_ph. Persons, coefficients and their versions stay admin_ph only.
+ * and writes units next to admin_ph. The direct person and coefficient routes stay admin_ph only; the CSV import does not.
  */
 async function unitWriteContext(request: Request) {
   const ctxOrErr = await requireTenantContext(request);

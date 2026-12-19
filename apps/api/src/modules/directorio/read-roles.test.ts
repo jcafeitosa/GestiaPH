@@ -1,6 +1,6 @@
 // M1 directorio reads by role (DC-2). admin_ph reads contact data; director reads its portfolio
 // without contact data; consejo reads units, coefficients and person names of its own coproperty.
-// Unit writes: admin_ph and director. Person and coefficient writes stay admin_ph only. Every case
+// Unit writes: admin_ph and director. The direct person and coefficient write routes stay admin_ph only. Every case
 // here runs through the request transaction, so all need Postgres and are skipped without TEST_DATABASE_URL.
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
