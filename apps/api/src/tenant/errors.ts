@@ -117,6 +117,16 @@ export const tenantErrors = {
     message: "La persona no existe en esta copropiedad.",
     status: 404,
   },
+  personLinkActive: {
+    code: "person_link_active",
+    message: "No consta que la persona haya terminado su vínculo con la copropiedad. El registro se conserva sin cambios.",
+    status: 409,
+  },
+  personHasPendencies: {
+    code: "person_has_pendencies",
+    message: "La persona tiene asuntos pendientes con la copropiedad. El registro se conserva completo y sin cambios.",
+    status: 409,
+  },
   copropertyNotFound: {
     code: "coproperty_not_found",
     message: "La copropiedad activa no existe.",

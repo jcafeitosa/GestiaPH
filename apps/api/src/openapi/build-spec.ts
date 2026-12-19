@@ -93,6 +93,7 @@ const ERROR_DESCRIPTIONS: Record<string, string> = {
   "401": "Not authenticated",
   "403": "Forbidden: missing role, or coproperty mismatch",
   "404": "Not found in the active coproperty",
+  "409": "Refused by the current state of the resource; nothing was changed",
   "422": "Validation failed",
   "500": "Internal error",
 };

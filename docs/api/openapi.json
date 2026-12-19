@@ -48196,6 +48196,24 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused by the current state of the resource; nothing was changed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation id of this request: echoes a safe client X-Request-Id, otherwise generated. Also in the server logs.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -48223,7 +48241,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Anonymize the personal data of a person (document number, email, phone); audited",
+        "summary": "Anonymize a person who left the coproperty and has nothing pending (name, document number, email, phone, login link); audited",
         "tags": [
           "directorio"
         ],

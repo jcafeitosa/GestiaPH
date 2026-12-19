@@ -46,9 +46,9 @@ export interface RouteMeta {
   validationErrors?: readonly ("400" | "422")[];
   /**
    * Client-error statuses the handler answers for a path parameter or a missing resource, documented on the route: 400
-   * for a malformed path id, 404 when the resource is not in the active coproperty. Documented whatever the body or query.
+   * for a malformed path id, 404 when the resource is not in the active coproperty, 409 when its state refuses the action. Documented whatever the body or query.
    */
-  pathErrors?: readonly ("400" | "404")[];
+  pathErrors?: readonly ("400" | "404" | "409")[];
   /** Zod schema of the 2xx JSON response. */
   response?: ZodType;
   /** Media type of the success body when it is not JSON (e.g. "text/csv"). Default application/json. */

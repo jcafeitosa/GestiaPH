@@ -293,14 +293,21 @@ export async function handleCreatePerson(request: Request): Promise<Response> {
   }
 }
 
-/** M1-8 / D-M1-3: admin_ph only (adminContext). Replaces the personal data of one person; the audit row is written by the service. */
+/**
+ * M1-8 / D-M1-3: admin_ph only (adminContext). 409 with every reason, and no change, while the person is linked to the
+ * coproperty or something is pending. Repeating it on an anonymized person answers 200 and writes nothing.
+ */
 export async function handleAnonymizePerson(request: Request, personId: string): Promise<Response> {
   const ctxOrErr = await adminContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   if (!isUuidV4(personId)) return errorResponse("validationFailed");
-  const row = await anonymizePerson(ctxOrErr, personId);
-  if (!row) return errorResponse("personNotFound");
-  return Response.json({ person: row });
+  const result = await anonymizePerson(ctxOrErr, personId);
+  if (!result) return errorResponse("personNotFound");
+  if (result.kind === "blocked") {
+    const linked = result.blockers.some((b) => b.kind === "link");
+    return errorResponse(linked ? "personLinkActive" : "personHasPendencies", { reasons: result.blockers });
+  }
+  return Response.json({ person: result.person });
 }
 
 export async function handleUpdateUnit(request: Request, unitId: string): Promise<Response> {

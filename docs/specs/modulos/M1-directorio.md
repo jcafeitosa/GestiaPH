@@ -40,7 +40,7 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 | G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
 | M2 | Spec-only | Autorização por papel e auditoria de acesso a dados de persona dependem de M2 | `docs/specs/modulos/M2-acceso-roles.md` |
 
-Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1, `apps/api/src/tenant/m1-directorio-rls.test.ts`). O desenvolvimento segue com as regras provisórias D-M1-1 a D-M1-4 (2026-12-11); a confirmação do asesor legal pode reverter parâmetros sem mudar o modelo. O mapa de E0 marca "GO condicionado" por G-TENANT e G-STAGING (`critico-consolidado.md:148,303-304`).
+Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1, `apps/api/src/tenant/m1-directorio-rls.test.ts`). O desenvolvimento segue com as regras provisórias D-M1-1 a D-M1-4 (2026-12-11; D-M1-3 decidida pelo dono em 2026-12-18); a confirmação do asesor legal pode reverter parâmetros sem mudar o modelo. O mapa de E0 marca "GO condicionado" por G-TENANT e G-STAGING (`critico-consolidado.md:148,303-304`).
 
 ## 3. Atores, permissões e matriz de partes
 
@@ -112,6 +112,77 @@ As tabelas abaixo **existem** no schema e na migration `0003_m1_directorio_e0.sq
 
 Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`apps/api/src/modules/operations/handlers.ts:166,182-195`; fixture `apps/api/src/modules/operations/handlers.ts:253`, valor `"1204"`). Quando M1 existir, o campo precisa virar FK para `unit.id` (migração planejada; decisão de escopo em Q-6; registrado em M1-2).
 
+### 5.1 Fontes de pendência de uma pessoa (D-M1-3, M1-8)
+
+Consulta única: `apps/api/src/modules/directorio/person-blockers.ts`. Cada código abaixo é um `reasons[].code` da resposta 409. Módulo que cria tabela com dívida, pedido aberto ou custódia de pessoa ou unidade acrescenta a linha aqui, na consulta e em T-12.
+
+Regras comuns:
+
+| ID | Regra |
+| --- | --- |
+| PEND-R1 | Estado conta como aberto se não for terminal (sem transição de saída). Estado desconhecido bloqueia. |
+| PEND-R2 | Item da unidade conta se a data for até o dia em que a pessoa saiu daquela unidade (`unit_membership.valid_to`). Item posterior é do ocupante seguinte. A comparação usa o dia UTC menos 1, para errar a favor do bloqueio. |
+| PEND-R3 | Falha fechada: item sem unidade e sem solicitante bloqueia qualquer pessoa da copropiedad. |
+| PEND-R4 | Falha fechada: se a pessoa não tem login vinculado, item sem unidade aberto por login que não está vinculado a outra `person` e não tem só papel operacional (administração, consejo, equipe, portería) bloqueia. |
+| PEND-R5 | Pessoa sem nenhum `unit_membership` bloqueia: sem unidade não há como conferir a cartera. |
+
+Vínculo (erro `person_link_active`):
+
+| Código | Tabela.coluna | Condição que bloqueia |
+| --- | --- | --- |
+| `unit_link_active` | `unit_membership.person_id`, `valid_to` | `valid_to` nulo, futuro, de hoje ou de ontem (dia UTC) |
+| `unit_history_missing` | `unit_membership.person_id` | nenhuma linha (PEND-R5) |
+| `operational_role_active` | `memberships.user_id`, `roles` | algum papel fora de `residente` e `copropietario` |
+| `staff_active` | `staff_members.user_id`, `active` | `active = true` |
+| `invitation_pending` | `membership_invitation.email`, `status`, `expires_at` | convite `pending` e não vencido para o e-mail da pessoa |
+
+Pendência (erro `person_has_pendencies`):
+
+| Código | Tabela.coluna | Atribuição | Condição que bloqueia |
+| --- | --- | --- | --- |
+| `charge_outstanding` | `billing_charge.unit_id`, `status`, `amount_minor`, `period`, `created_at`; `payment_allocation.charge_id`, `kind`, `amount_minor` | unidade, por `period` ou `created_at`, o que vier antes | não `void` e: `open`, ou valor maior que pagamentos menos reversões |
+| `payment_pending` | `payment_intents.unit_id`, `created_by_user_id`, `status` | unidade ou login | `pending` |
+| `credit_balance` | `payment_settlement.unapplied_minor`, `status` (unidade e login via `payment_intents`) | unidade ou login | saldo a favor maior que 0 e não `reversed` |
+| `coexistence_case_open` | `convivencia_case.affected_unit_id`, `status` | unidade, sem corte de data (`opened_at` não é a data do fato) | diferente de `closed` |
+| `fine_unverified` | `convivencia_sanction.kind` (via `convivencia_case`) | unidade, sem corte de data | `multa` em caso `closed` não arquivado. Falha fechada: nada liga a multa a um `billing_charge`, então o pagamento não é comprovável |
+| `pqrs_open` | `pqrs.unit_id`, `requester_user_id`, `status`, `received_at` | unidade ou login; PEND-R3 e PEND-R4 | diferente de `closed` |
+| `support_ticket_open` | `sac_ticket.requester_user_id`, `status` | login; PEND-R3 e PEND-R4 | diferente de `cerrado` (`resuelto` pode reabrir) |
+| `reservation_active` | `reservation.unit_id`, `booked_by_user_id`, `status`, `ends_at` | login ou unidade. Sem data de criação: reserva da unidade conta, salvo se feita por login vinculado a outra pessoa | `pending` ou `confirmed` que não terminou |
+| `move_open` | `move_request.unit_id`, `requested_by`, `status`, `created_at` | unidade ou login | fora de `rejected`, `completed`, `cancelled`, mesmo com a janela vencida |
+| `visit_open` | `visits.unit_id`, `host_user_id`, `status`, `valid_to` | unidade ou login | `checked_in`, ou `planned` com janela não vencida |
+| `parcel_undelivered` | `parcel.unit_id`, `recipient_unit`, `status`, `received_at` | unidade. Sem `unit_id`, conta, salvo se o rótulo for o código de uma unidade que a pessoa nunca teve | fora de `delivered` e `returned` |
+| `asset_custody` | `assets.responsible_staff_id` (guarda `person.id`), `status` | pessoa | diferente de `decommissioned` |
+| `signature_pending` | `sign_signer.person_id`, `status`; `sign_envelope.status`, `expires_at` | `person.id` ou login | assinatura pendente em envelope aberto e não vencido |
+| `approval_pending` | `approval_request.owner_person_id`, `status` | `person.id` ou login | `pending` |
+| `task_open` | `work_task.assignee_user_id`, `status` | login | diferente de `done` |
+
+Fontes avaliadas que não bloqueiam:
+
+| Fonte | Motivo |
+| --- | --- |
+| Acordo de pagamento, empréstimo, depósito de reserva | sem tabela no schema (busca em `schema.ts` e nas migrations, 2026-12-18) |
+| `assembly_vote`, `poll_vote`, `approval_vote`, `recording_consent`, `contact_preference`, `intranet_event_rsvp` | registro de ato já ocorrido ou preferência |
+| `visitor_log` | registro da portería sem vínculo com a pessoa; nem toda linha recebe saída |
+| `security_alert` | aviso emitido; nenhuma rota grava `resolved_at` |
+| `wifi_credential`, `push_subscription`, `walkie_channel_member` | acesso da conta de login, que não é alterada |
+| `wifi_event_credential` | derivada de `reservation`, já coberta |
+| `fraud_hold`, `gaos_approval_requests`, `insurance_*`, `obligation`, `contracts`, `security_incident` | obrigação da copropiedad ou de quem a opera |
+| `memberships` só com `residente` ou `copropietario` | acesso do login; nenhuma rota o encerra hoje. Pendência aberta em [decisão](../../decisoes/2026-12-18-m1-anonimizacao-pessoa.md) |
+
+### 5.2 Dependências de `person.user_id`
+
+Efeito de anular o vínculo: o login deixa de resolver esta `person`. Como a pessoa já não tem unidade vigente, as leituras abaixo já não devolviam unidade para ela.
+
+| Consumidor | Uso |
+| --- | --- |
+| `cartera/handlers.ts` (`unitsOfUser`), `directorio/service.ts` (`unitIdsOfUserIn`), `moves/store.ts`, `polls/store.ts` | unidades vigentes do login |
+| `livekit/handlers.ts`, `livekit/assembly-access.ts` | acesso do residente a chamadas e assembleia |
+| `events/notification-consumer.ts`, `communications/store.ts` | destinatários e preferências de contato |
+| `patrimonio/service.ts` (`assertActiveResponsible`) | responsável de bem; coberto por `asset_custody` |
+| `tenant/invitations.ts` (aceite) | religa a `person` pelo e-mail quando `user_id` é nulo. Anular o e-mail na mesma escrita impede que um convite antigo religue o cadastro |
+
+Reimportar a mesma pessoa com o documento real cria outra `person`: a linha antiga guarda `ANON-<id>`.
+
 ## 6. API e contratos
 
 Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/modules/directorio/handlers.ts`), exceto o export de directorio e as regras marcadas como pendentes de implementação (M1-7). `packages/contracts/src/directorio.ts` já tem os schemas de unidad (`unitSchema`) e de persona (`personSchema`, `personCreateBodySchema`). Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
@@ -123,6 +194,7 @@ Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/m
 | PATCH | `/v1/units/:id` | admin_ph, director | 200 | 404; 409 se coeficiente muda sem nova versão (RN-3) |
 | GET | `/v1/persons` | admin_ph; director e consejo com campos reduzidos | 200 | 403 |
 | POST | `/v1/persons` | admin_ph | 201 | 400; 409 documento duplicado |
+| POST | `/v1/persons/:id/anonymize` | admin_ph | 200 com a `person` anonimizada; repetir devolve 200 sem gravar | 400 id inválido; 403; 404 `person_not_found`; 409 `person_link_active` ou `person_has_pendencies`, com `reasons[]` (`code`, `kind`, `message` em es-CO, `count`), sem alterar nada (seção 5.1) |
 | GET | `/v1/coefficients/current` | admin_ph, director, consejo (existe); copropietario (própria): `spec-only`, hoje 403 (M1-9) | 200 com soma e versão | 404 sem versão publicada |
 | POST | `/v1/coefficients/versions` | admin_ph | 201 draft | 422 soma ≠ 100 % (RN-2, D-M1-4; hoje só o publish valida, M1-7) |
 | POST | `/v1/coefficients/versions/:id/publish` | admin_ph | 200 | 409 já publicada; 409 `versionOrderInvalid` (vigência anterior ou igual à versão em vigor, RN-3); 422 soma inválida |
@@ -152,7 +224,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 - **Regra por país, não constante.** Nenhum `if (country === 'CO')` no código de M1. Meta (M1-7): a validação de soma lê `jurisdiction_rule` por `country_code`. Hoje o código compara com 100 fixo (`service.ts:376-381`) e não lê `jurisdiction_rule`; `CO` seria a única linha. Expansão para outro país exige ADR própria e revisão de gates legais do país (`docs/specs/modulos/README.md`, seção Jurisdição).
 - **Residência de dados e transferência internacional.** Dados de residentes de outros países: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país antes de cada expansão (Q-9).
 - **Desempenho.** Import de até 1.000 unidades em lote com transação única; tempo alvo a propor pelo CTO (Q-7). Não é regra jurídica nem tem fonte no repo.
-- **Retenção de dados pessoais.** Documento, correo e teléfono de copropietarios e residentes: sem expurgo automático; anonimização só por ação de admin_ph com auditoria. Provisório, confirmar con asesor legal (D-M1-3; Q-3). O comentário `[PENDENTE-ASESOR] Q-3` em `apps/api/src/db/schema.ts:799` pertence ao bloco de convites de M2; não há comentário equivalente em `persons`. Fonte da pergunta: `docs/programa/gates/cluster-hardware-movel-integraciones.md:215`.
+- **Retenção de dados pessoais.** Sem expurgo automático e sem apagar linha. Quem saiu e não tem pendência é anonimizado por ação de admin_ph com auditoria; quem tem vínculo ou pendência mantém o cadastro completo (D-M1-3, decisão do dono de 2026-12-18, [registro](../../decisoes/2026-12-18-m1-anonimizacao-pessoa.md)). Base legal (Ley 1581): confirmar con asesor legal (Q-3). O comentário `[PENDENTE-ASESOR] Q-3` em `apps/api/src/db/schema.ts` pertence ao bloco de convites de M2. Fonte da pergunta: `docs/programa/gates/cluster-hardware-movel-integraciones.md:215`.
 - **Auditoria.** Toda escritura registra ator, data e valor anterior (RN-7).
 - **Idioma.** Mensagens de erro e UI em es-CO (`apps/web/src/locales/es-CO.ts`; `debate-cto.md:130`).
 - **Segurança.** Pentest antes de cliente acima de 500 unidades (`debate-critic.md:250-258`).
@@ -170,6 +242,8 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Teste de isolamento de unidad (T-1) | presente | `apps/api/src/tenant/m1-directorio-rls.test.ts` |
 | Job CI de RLS | parcial | `.github/workflows/ci.yml:63` (job `tenant-rls`) |
 | Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV de unidades, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (só admin_ph; sem Excel, sem `Idempotency-Key`, sem 202/`import_id`). Desde 2026-12-14 (#302): `?dry_run=true` planeja sem gravar; o CSV aceita proprietários, residentes e coeficientes (pessoa + vínculo + versão de coeficiente em rascunho). |
+| Anonimização de persona (M1-8) | presente na API; sem tela | `apps/api/src/modules/directorio/service.ts` (`anonymizePerson`), `person-blockers.ts`; rota em `apps/api/src/app.ts` |
+| Status "desactivado" ou "se mudó" de persona | ausente | `person` não tem coluna de status; a saída é só `unit_membership.valid_to`, e nenhuma rota o grava (M1-10) |
 | Schema de contrato de unidad | presente | `packages/contracts/src/directorio.ts` |
 | Páginas web de directorio | presente | `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion) |
 | Leitura por copropietario (US-4) | ausente | `handlers.ts:90-97` devolve `forbiddenRole` a copropietario |
@@ -180,7 +254,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 
 ## 10. Testes
 
-Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 são `spec-only` e hoje falhariam ou não existem, porque o código correspondente falta (M1-7, M1-8, M1-9, M1-10).
+Estado dos testes: T-1 a T-6 e T-12 existem (evidência na coluna Estado); T-7 a T-11 e T-13 a T-15 são `spec-only` e hoje falhariam ou não existem, porque o código correspondente falta (M1-7, M1-9, M1-10).
 
 | ID | Tipo | Cenário | Cobre | Estado |
 | --- | --- | --- | --- | --- |
@@ -195,7 +269,7 @@ Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 s
 | T-9 | integração | Soma 99,999999 e 100,000001 rejeitadas com tolerância padrão 0 (D-M1-1); soma exata 100 em ordem diferente de valores é aceita | RN-2 | spec-only (M1-7) |
 | T-10 | integração | Coeficiente 0 em `POST /v1/coefficients/versions` retorna 422 `coefficientZeroInvalid` e não grava draft; inserção direta com `value = 0` falha no CHECK `value > 0` do banco (D-M1-2) | RN-2 | spec-only (M1-7) |
 | T-11 | integração | `POST /v1/coefficients/versions` com soma ≠ 100 % retorna 422 `coefficientSumInvalid` e não grava draft (D-M1-4); com soma 100 retorna 201 | RN-2, US-3 | spec-only (M1-7) |
-| T-12 | integração | Rota de anonimização (M1-8): admin_ph anonimiza `person` e grava auditoria com ator; director, consejo e residente recebem 403; sem chamada à rota nenhum `person` muda (D-M1-3) | NFR retenção, RN-7 | spec-only (M1-8) |
+| T-12 | integração | Rota de anonimização (M1-8). 200 com efeito na linha, uma auditoria com ator e sem dado pessoal, login e `memberships` intactos. 409 sem alteração nem auditoria, um caso por código da seção 5.1. Itens encerrados ou do ocupante seguinte não bloqueiam. Corrida: cobrança ou ticket ainda sem commit faz a chamada esperar e recusar. Director, consejo, residente e copropietario recebem 403; pessoa de outra copropiedad, 404 | NFR retenção, RN-7, D-M1-3 | existe: `apps/api/src/modules/directorio/anonymize-person.test.ts` |
 | T-13 | integração | Residente não é titular: vínculo `role=residente` não conta como copropietario vigente; segundo copropietario vigente na mesma unidad é rejeitado (RN-4, US-5) | RN-4, US-5 | spec-only (M1-10) |
 | T-14 | integração | Admin com N copropiedades vinculadas (`coproperty_management` ACTIVE) acessa cada uma por `X-Coproperty-Id` e recebe 403 `forbiddenCoproperty` em copropiedad sem vínculo; conta como 1 licença L1 (RN-6, US-6) | RN-6, US-6 | spec-only (M1-10) |
 | T-15 | integração | RN-7: toda escritura de unidad ou coeficiente grava auditoria com `actor_user_id`, `coproperty_id` e versão anterior. RN-8: a leitura de `/v1/coefficients/current` devolve `version` e valores imutáveis após nova publicação, base do snapshot de M10 | RN-7, RN-8 | spec-only (M1-6, M1-11) |
@@ -236,7 +310,7 @@ Conflitos de fonte e decisões (D-<n>). As linhas D-M1-n nasceram da rodada de 2
 | D-6 | Export de directorio por Company Admin: quem pode e com que auditoria. | `debate-ccs.md:135` | `aceita` (CEO, 2026-12-10): administrador e consejo exportam, com registro em log de auditoria |
 | D-M1-1 | Tolerância de soma de coeficientes: padrão 0 (soma exata 100 %). Hoje o valor 0 é o comportamento do código: `apps/api/src/modules/directorio/service.ts:376-381` compara com 100 fixo em SQL e nada lê `jurisdiction_rule`. A leitura por `country_code` e o parâmetro por copropiedad (`coefficient_sum_tolerance`) são meta de M1-7. Escolha mais conservadora: rejeita mais; reversível. | Q-2; D-3 (delegada 2026-12-10) | `provisório, confirmar com CPO` (rodada 2026-12-11; decisão de produto) e, para o efeito jurídico, confirmar com asesor legal. Não é parecer jurídico |
 | D-M1-2 | Coeficiente zero rejeitado, em duas camadas: (a) validação no handler de `POST /v1/coefficients/versions` com 422 e código `coefficientZeroInvalid` (novo, es-CO em `errors.ts`); (b) CHECK `value > 0` em nova migração que substitui o `value >= 0` da migration `0003` (ver M1-7). Hoje zero é aceito em todas as camadas. Reversível: voltar ao CHECK `>= 0`. | Q-2; D-3 | `provisório, confirmar con asesor legal` (rodada 2026-12-11). Não é parecer jurídico |
-| D-M1-3 | Retenção de dados pessoais (`person`): sem expurgo automático e sem prazo numérico fixado; manter enquanto houver vínculo ou obrigação. Anonimização apenas por rota nova de admin_ph com auditoria (RN-7), item M1-8; não existe hoje (nem rota nem job). Prazo por `country_code` entra em `jurisdiction_rule` (`person_retention`) quando o asesor responder. Escolha mais conservadora: não apaga nada. | Q-3 | `provisório, confirmar con asesor legal` (rodada 2026-12-11). Não é parecer jurídico |
+| D-M1-3 | Dados pessoais de `person`: quem saiu e não tem pendência com o condomínio é anonimizado; quem tem vínculo ou qualquer pendência mantém o cadastro completo e inalterado. Nada é apagado. Anonimizar troca `full_name` por "Persona anonimizada" e `document_number` por `ANON-<id>`, e anula `email`, `phone` e `user_id`; a conta de login não muda. Só por rota de admin_ph com auditoria, sem job automático. Pendência não atribuível com segurança bloqueia (seção 5.1). Prazo por `country_code` entra em `jurisdiction_rule` (`person_retention`) se o asesor fixar um. | [Decisão do dono, 2026-12-18](../../decisoes/2026-12-18-m1-anonimizacao-pessoa.md); Q-3 | `aceita` (dono, 2026-12-18); base legal (Ley 1581) `provisório, confirmar con asesor legal`. Não é parecer jurídico |
 | D-M1-4 | `POST /v1/coefficients/versions` valida a soma na criação (422 `coefficientSumInvalid`, sem gravar draft), além do publish. Impacto na UI: `CoeficientesPage` não pode mais salvar rascunho parcial; o rascunho só existe com todas as unidades somando 100 %. Edição incremental passa a ser feita no cliente antes do envio. Reversível: remover a checagem na criação. Hoje o código não valida (`service.ts:281`). | RN-2; gap de `backlog-goal-2026-12-10.tsv` (linha M1) | `provisório, confirmar com CPO` (rodada 2026-12-11; decisão de produto) |
 | D-7 | Brasil (`BR`) fora do sistema (D-O1); nenhuma regra ou dado brasileiro entra no módulo. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
@@ -246,7 +320,7 @@ Conflitos de fonte e decisões (D-<n>). As linhas D-M1-n nasceram da rodada de 2
 | --- | --- | --- | --- |
 | Q-1 | Estado canônico de G-TENANT para liberar M1-1 (D-1) | CEO | M1-1, M1-5 |
 | Q-2 | Regra jurídica de coeficiente: tolerância de soma, unidade de coeficiente zero, efeito de coeficiente no voto e no quórum virtual. Decidido provisório em D-M1-1 e D-M1-2 (2026-12-11); efeito no voto e no quórum virtual segue com M10 D-2. Confirmar con asesor legal. | Asesor CO + Legal | Não bloqueia M1-3; ajuste de parâmetro se o asesor divergir |
-| Q-3 | Prazo de retención de dados pessoais de copropietarios e residentes. Decidido provisório em D-M1-3 (2026-12-11): sem expurgo automático. Confirmar con asesor legal. | Asesor CO + DP | Não bloqueia `person` em produção |
+| Q-3 | Retención de dados pessoais de copropietarios e residentes. O dono decidiu o comportamento em 2026-12-18 (D-M1-3, [registro](../../decisoes/2026-12-18-m1-anonimizacao-pessoa.md)): anonimizar quem saiu sem pendência, inclusive o nome; conservar completo quem tem pendência. Em aberto para o asesor: base legal na Ley 1581, prazo máximo de conservação e alcance sobre os demais registros que citam a pessoa. | Asesor CO + DP | Não bloqueia `person` em produção |
 | Q-4 | Convenção de nomes de eventos de directorio e prefixo de cache (`{coproperty_id}:`) | CTO | M1-1, eventos |
 | Q-5 | Escopo de `director` (leitura ou escrita) e de consejo (leitura) no directorio | CPO + M2 | Matriz de permissões; resolvido (CPO): [DC-2](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md); engenharia aplica |
 | Q-6 | Migração de `reservations.unit_id` para FK | SD | M1-2 |
@@ -293,7 +367,7 @@ Itens fora do sistema GestiaPH. Não são recorte de fase deste módulo.
 | M1-5 | Teste cross-tenant de unidad no job `tenant-rls` (T-1) | E0 | G-TENANT | M1-1 |
 | M1-6 | Auditoria de escritura (RN-7) e export de directorio (D-6) | E0 | D-6 e M2 | M1-2 |
 | M1-7 | Soma validada na criação de versão (422 `coefficientSumInvalid`, D-M1-4; impacto em `CoeficientesPage`); rejeição de coeficiente zero (422 `coefficientZeroInvalid`, validação no handler e nova migração com CHECK `value > 0`, D-M1-2); tolerância e soma lidas de `jurisdiction_rule` por `country_code` (D-M1-1); testes T-8 a T-11 | E0 | D-M1-1, D-M1-2, D-M1-4 | M1-3 |
-| M1-8 | Rota de anonimização de `person` (admin_ph, auditoria, sem job automático; D-M1-3); teste T-12 | E0 | D-M1-3 e M2 | M1-6 |
+| M1-8 | Rota de anonimização de `person` (admin_ph, auditoria, sem job automático, recusa 409 com vínculo ou pendência; D-M1-3); teste T-12. Estado: implementada na API; sem tela no portal | E0 | D-M1-3 e M2 | M1-6 |
 | M1-9 | Leitura por copropietario da própria unidad e do coeficiente dela (US-4); alinhar matriz de `accountant` com o CPO; teste T-7 | E0 | Q-5 (DC-2) | M1-2, M2 |
 | M1-10 | Rota de vínculo persona-unidad sobre `unit_membership` (RN-4, US-5) e prova de N copropiedades por conta L1 (RN-6, US-6); testes T-13 e T-14 | E0 | G-TENANT cumplido | M1-2 |
 | M1-11 | Contrato de leitura da versão vigente para o snapshot de M10 (RN-8, alinhado a M10 D-2); teste T-15 | E0 | M10 D-2 | M1-3 |

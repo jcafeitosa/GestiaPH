@@ -940,7 +940,7 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		holdMode: "conditional",
 		humanOnly: false,
 		reason:
-			"Anonymizes a person: the document number becomes ANON-<id>, and the email and phone are cleared; the full name is kept (Q-3). Irreversible for those fields; writes an audit row. It edits a controlled identity record.",
+			"Anonymizes a person who left the coproperty and has nothing pending: name and document number get a neutral substitute; email, phone and login link are cleared (D-M1-3). Irreversible; writes an audit row. Refused with 409 otherwise. The login account is not touched.",
 	},
   { method: "POST", path: "/v1/platform/ai/kill-switch", module: "M42", action: "agent.kill_switch.global_engage", classification: "critical", risk: "critical", signals: ["agent_kill_switch", "incident_response", "platform_scope"], holdRecommended: false, holdMode: "never", humanOnly: true, reason: "Engages the global agent kill switch from the platform console, stopping agent execution in every coproperty; incident response that only removes privilege, so it is never held." },
 	{
