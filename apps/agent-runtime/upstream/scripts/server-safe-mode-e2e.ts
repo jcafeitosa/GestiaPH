@@ -396,7 +396,6 @@ function runCheck(entry: CheckCase): { calls: string[]; exitCode: number } {
         },
       },
     );
-    // exitCode is null when bash was killed by a signal; count that as a failure.
     return { calls: readFileSync(calls, "utf8").split("\n").filter(Boolean), exitCode: result.exitCode ?? 1 };
   } finally {
     rmSync(directory, { recursive: true, force: true });
