@@ -96,14 +96,16 @@ Regras de negócio (todas com `country_code`; valores atuais são `CO`):
 
 - **Regra:** cada unidad tem no máximo um copropietario vigente (`valid_to` nulo). O residente é ocupante e nunca conta como titular: não conta como copropietario e não bloqueia a entrada de um copropietario.
 - **Aplicação:** a importação de unidades (`importUnits`, `apps/api/src/modules/directorio/service.ts`) recusa por linha, antes de qualquer escrita e também no dry run, um copropietario diferente do vigente da unidad. Motivo de domínio: `unit already has an active copropietario (RN-4)` (`apps/api/src/modules/directorio/owner-rule.ts`).
-- **Barreira no banco:** índice único parcial `unit_membership_one_active_owner` (`apps/api/db/migrations/0003_m1_directorio_e0.sql`). Uma corrida entre duas importações cai nesse índice (SQLSTATE 23505) e é recusada com o mesmo motivo de domínio; a linha nunca é contada como gravada.
+- **Barreira no banco:** índice único parcial `unit_membership_one_active_owner` (`apps/api/db/migrations/0003_m1_directorio_e0.sql`). Uma corrida entre duas importações com copropietarios diferentes cai nesse índice (SQLSTATE 23505) e é recusada com o mesmo motivo de domínio; a linha nunca é contada como gravada.
 - **Testes:**
   - T-M1-RN4-1: residente não conta como copropietario (`owner-rule.test.ts`, sem banco; `service.test.ts`, com banco).
   - T-M1-RN4-2: segundo copropietario vigente é recusado, inclusive no dry run (`owner-rule.test.ts`; `service.test.ts`).
   - T-M1-RN4-3: 23505 no insert de vínculo vira motivo de domínio, não erro genérico (`service.test.ts`; corrida forçada com transação aberta que segura o copropietario retido).
   - T-M1-RN4-4: a recusa nunca vira gravação silenciosa; o copropietario retido segue como único vigente (`service.test.ts`).
+  - T-M1-RN4-5: duas importações simultâneas do mesmo copropietario; a segunda termina sem erro e sem vínculo novo (`service.test.ts`; as duas passam pela pré-checagem e esperam no upsert da unidad, travada por outra transação).
+  - T-M1-RN4-6: copropietario com vínculo encerrado (`valid_to` preenchido) não bloqueia o novo titular, inclusive no dry run (`service.test.ts`).
   - Índice sem importação: `apps/api/src/tenant/m1-directorio-rls.test.ts`, teste "RN-4: a second active copropietario on the same unit is rejected".
-- **Limitações:** "vigente" = `valid_to is null`, igual ao índice; `valid_to` futuro não é tratado. Não existe rota de vínculo avulso: o vínculo entra só pela importação. O seed (`apps/api/src/db/seed/modules/residents.ts`) ainda usa `onConflictDoNothing` nos copropietarios; fora deste bloco. Duas importações simultâneas do mesmo copropietario também recebem o motivo RN-4 na segunda, embora o titular gravado seja o mesmo; não há dado corrompido, e o texto do motivo fica como melhoria pendente.
+- **Limitações:** "vigente" = `valid_to is null`, igual ao índice; `valid_to` futuro não é tratado. Não existe rota de vínculo avulso: o vínculo entra só pela importação. O seed (`apps/api/src/db/seed/modules/residents.ts`) ainda usa `onConflictDoNothing` nos copropietarios; fora deste bloco. Duas importações simultâneas do mesmo copropietario na mesma unidad não são recusadas: uma grava o vínculo e a outra termina sem erro (`failed` vazio) e sem vínculo novo (`memberships: 0`); resta um único vínculo (T-M1-RN4-5).
 
 ## 5. Modelo de dados
 
@@ -193,7 +195,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 
 ## 10. Testes
 
-Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 são `spec-only` e hoje falhariam ou não existem, porque o código correspondente falta (M1-7, M1-8, M1-9, M1-10).
+Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-13 é `parcial` (coberto pela importação); T-7 a T-12, T-14 e T-15 são `spec-only` e hoje falhariam ou não existem, porque o código correspondente falta (M1-7, M1-8, M1-9, M1-10).
 
 | ID | Tipo | Cenário | Cobre | Estado |
 | --- | --- | --- | --- | --- |
@@ -209,7 +211,7 @@ Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 s
 | T-10 | integração | Coeficiente 0 em `POST /v1/coefficients/versions` retorna 422 `coefficientZeroInvalid` e não grava draft; inserção direta com `value = 0` falha no CHECK `value > 0` do banco (D-M1-2) | RN-2 | spec-only (M1-7) |
 | T-11 | integração | `POST /v1/coefficients/versions` com soma ≠ 100 % retorna 422 `coefficientSumInvalid` e não grava draft (D-M1-4); com soma 100 retorna 201 | RN-2, US-3 | spec-only (M1-7) |
 | T-12 | integração | Rota de anonimização (M1-8): admin_ph anonimiza `person` e grava auditoria com ator; director, consejo e residente recebem 403; sem chamada à rota nenhum `person` muda (D-M1-3) | NFR retenção, RN-7 | spec-only (M1-8) |
-| T-13 | integração | Residente não é titular: vínculo `role=residente` não conta como copropietario vigente; segundo copropietario vigente na mesma unidad é rejeitado (RN-4, US-5) | RN-4, US-5 | spec-only (M1-10) |
+| T-13 | integração | Residente não é titular: vínculo `role=residente` não conta como copropietario vigente; segundo copropietario vigente na mesma unidad é rejeitado (RN-4, US-5) | RN-4, US-5 | parcial: pela importação, T-M1-RN4-1 e T-M1-RN4-2 (`apps/api/src/modules/directorio/service.test.ts`); pela rota de vínculo, `spec-only` (M1-10) |
 | T-14 | integração | Admin com N copropiedades vinculadas (`coproperty_management` ACTIVE) acessa cada uma por `X-Coproperty-Id` e recebe 403 `forbiddenCoproperty` em copropiedad sem vínculo; conta como 1 licença L1 (RN-6, US-6) | RN-6, US-6 | spec-only (M1-10) |
 | T-15 | integração | RN-7: toda escritura de unidad ou coeficiente grava auditoria com `actor_user_id`, `coproperty_id` e versão anterior. RN-8: a leitura de `/v1/coefficients/current` devolve `version` e valores imutáveis após nova publicação, base do snapshot de M10 | RN-7, RN-8 | spec-only (M1-6, M1-11) |
 

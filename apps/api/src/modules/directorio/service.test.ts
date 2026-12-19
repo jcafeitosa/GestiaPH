@@ -449,6 +449,140 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(race.activeOwnerNumbers).toEqual([`race-held-${tag}`]);
   });
 
+  test("T-M1-RN4-5: of two simultaneous imports of the same copropietario, one writes the link and the other ends without error and without a new link", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const unitCode = `same-${tag}`;
+    const opts = { validFrom: "2027-01-01" };
+    const owner = { documentType: "CC", documentNumber: `same-own-${tag}`, fullName: "Titular unico", email: null, phone: null };
+    const line = (o: typeof owner | null) => ({
+      row: 2,
+      unitCode,
+      unitType: "apartamento",
+      floor: null,
+      areaM2: null,
+      owner: o,
+      resident: null,
+    });
+    expect(await importUnits(scopeA, [line(null)], opts)).toMatchObject({ ok: true, failed: [] });
+
+    // The holder locks the unit row, so both imports finish the owner pre-check (no copropietario yet) and wait at the
+    // unit upsert. It is released only once both are waiting, directly on the holder or queued behind the other import.
+    let holderPid = 0;
+    let signalHeld: () => void = () => {};
+    const holderReady = new Promise<void>((resolve) => {
+      signalHeld = resolve;
+    });
+    let release: () => void = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const holder = ownerTx(coA, async (tx) => {
+      const locked = await tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.copropertyId, coA), eq(units.unitCode, unitCode)))
+        .for("update");
+      if (locked.length !== 1) throw new Error("holder did not lock the unit");
+      const pidRows = await tx.execute(sql`select pg_backend_pid()::int as pid`);
+      holderPid = Number(pidRows[0]?.pid);
+      signalHeld();
+      await released;
+    });
+    await Promise.race([holderReady, holder]);
+
+    const importing = Promise.all([
+      importUnits(scopeA, [line(owner)], opts),
+      importUnits(scopeA, [line(owner)], opts),
+    ]);
+    let waiting = 0;
+    try {
+      for (let i = 0; i < 150 && waiting < 2; i++) {
+        const rows = await ownerTx(coA, (tx) =>
+          tx.execute(sql`
+            with recursive waiters(pid) as (
+              select ${holderPid}::int
+              union
+              select l.pid from pg_locks l join waiters w on w.pid = any(pg_blocking_pids(l.pid)) where not l.granted
+            )
+            select count(*)::int as n from waiters where pid <> ${holderPid}::int`),
+        );
+        waiting = Number(rows[0]?.n);
+        if (waiting < 2) await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    } finally {
+      release();
+      await holder;
+    }
+    const results = await importing;
+    expect(waiting).toBe(2);
+
+    for (const result of results) expect(result).toMatchObject({ ok: true, failed: [] });
+    const written = results.map((r) => (r.ok ? r.plan.memberships : -1)).sort();
+    expect(written).toEqual([0, 1]);
+
+    const links = await ownerTx(coA, (tx) =>
+      tx
+        .select({ documentNumber: persons.documentNumber, role: unitMemberships.role, validTo: unitMemberships.validTo })
+        .from(unitMemberships)
+        .innerJoin(units, eq(units.id, unitMemberships.unitId))
+        .innerJoin(persons, eq(persons.id, unitMemberships.personId))
+        .where(and(eq(units.copropertyId, coA), eq(units.unitCode, unitCode))),
+    );
+    expect(links).toEqual([{ documentNumber: owner.documentNumber, role: "copropietario", validTo: null }]);
+  });
+
+  test("T-M1-RN4-6: a copropietario whose link has ended does not block the new titular", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const unitCode = `ended-${tag}`;
+    const former = { documentType: "CC", documentNumber: `ended-old-${tag}`, fullName: "Titular anterior", email: null, phone: null };
+    const next = { documentType: "CC", documentNumber: `ended-new-${tag}`, fullName: "Titular nuevo", email: null, phone: null };
+    const line = (owner: typeof former) => ({
+      row: 2,
+      unitCode,
+      unitType: "apartamento",
+      floor: null,
+      areaM2: null,
+      owner,
+      resident: null,
+    });
+    const first = await importUnits(scopeA, [line(former)], { validFrom: "2026-01-01" });
+    expect(first).toMatchObject({ ok: true, failed: [], plan: { memberships: 1 } });
+
+    const ended = await ownerTx(coA, async (tx) => {
+      const [unit] = await tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.copropertyId, coA), eq(units.unitCode, unitCode)));
+      if (!unit) throw new Error("unit missing");
+      return tx
+        .update(unitMemberships)
+        .set({ validTo: "2026-06-30" })
+        .where(and(eq(unitMemberships.copropertyId, coA), eq(unitMemberships.unitId, unit.id)))
+        .returning({ id: unitMemberships.id });
+    });
+    expect(ended.length).toBe(1);
+
+    const opts = { validFrom: "2026-07-01" };
+    const dry = await importUnits(scopeA, [line(next)], { ...opts, dryRun: true });
+    expect(dry).toMatchObject({ ok: true, dryRun: true, failed: [], plan: { memberships: 1 } });
+    const replaced = await importUnits(scopeA, [line(next)], opts);
+    expect(replaced).toMatchObject({ ok: true, failed: [], plan: { memberships: 1 } });
+
+    const links = await ownerTx(coA, (tx) =>
+      tx
+        .select({ documentNumber: persons.documentNumber, validTo: unitMemberships.validTo })
+        .from(unitMemberships)
+        .innerJoin(units, eq(units.id, unitMemberships.unitId))
+        .innerJoin(persons, eq(persons.id, unitMemberships.personId))
+        .where(and(eq(units.copropertyId, coA), eq(units.unitCode, unitCode)))
+        .orderBy(unitMemberships.validFrom),
+    );
+    expect(links).toEqual([
+      { documentNumber: former.documentNumber, validTo: "2026-06-30" },
+      { documentNumber: next.documentNumber, validTo: null },
+    ]);
+  });
+
   test("dry run plans the same import and writes nothing", async () => {
     const tag = crypto.randomUUID().slice(0, 8);
     const before = await listUnits(scopeA, { limit: 500, offset: 0 });
