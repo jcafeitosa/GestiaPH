@@ -439,3 +439,10 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
   - T-9 (`jurisdiction_rule`), não implementado: soma 99,999999 e 100,000001 rejeitadas com tolerância 0, e soma exata em outra ordem aceita. Spec de referência: `git show c188989a4^:docs/specs/modulos/M1-directorio.md`, linha 195 (T-9) e linha 295 (M1-7: tolerância e soma lidas de `jurisdiction_rule` por `country_code`, D-M1-1).
   - Teste de render/E2E da `CoeficientesPage` não existe. A decisão de envio está em `coefficientSubmit` e é testada. Escolha de dono: Playwright em `test:e2e` ou aceite.
   - Revisão de copy es-CO pendente, para `ux-writer-es-co`, sem alteração de texto: `apps/api/src/tenant/errors.ts:106-107` (`coefficient_zero_invalid`, "0 %") e `apps/web/src/locales/es-CO/directorio-unidades.ts:18-19`.
+
+## Spec canônica do M1 restaurada (2026-12-18, pedido do dono "Faça isso")
+
+- Branch `docs/m1-spec-canonica-303` a partir de `origin/main` (0487c2d53): `docs/specs/modulos/M1-directorio.md` passa a ser a versão de 303 linhas do commit `a4378e72e` (status parcial 70 alinhado ao índice). Motivo: `c188989a4` removeu 273 linhas dessa spec sem menção; a spec de 303 linhas é a única que define D-M1-3, M1-8, T-12, RN-2, RN-3 e D-M1-1..4.
+- Verificação: 303 linhas; D-M1-3, M1-8 e T-12 presentes; `git diff --check origin/main` exit 0. Três arquivos mudam: a spec (ajuste de exportação e de vigência, ver D-M1-S2 e D-M1-S4), `dashi-taskboard/tasks.md` (+7 linhas) e `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md` (+30 linhas).
+- Decisões adotadas (registro durável no repo: `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md`): D-M1-S1 a D-M1-S5.
+- Pendência: merge só com o sim do dono. Crítico ainda não revisou este branch.
