@@ -72,6 +72,12 @@ export const tenantErrors = {
     message: "El archivo supera el límite de 1 MiB.",
     status: 413,
   },
+  importArchiveTooLarge: {
+    code: "import_archive_too_large",
+    message:
+      "El archivo .xlsx supera lo permitido: 10 MiB descomprimido, 1000 entradas, 10 000 filas o 256 columnas por hoja. Guárdelo como .csv o reduzca la hoja.",
+    status: 422,
+  },
   unitCoefficientChange: {
     code: "coefficient_version_required",
     message: "El coeficiente cambia solo creando una nueva versión de coeficientes.",

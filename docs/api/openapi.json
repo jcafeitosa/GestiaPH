@@ -41451,7 +41451,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "description": "CSV text (text/csv): header unit_code,unit_type[,floor][,area_m2]; max 1 MiB, 5000 rows.",
+                "description": "CSV text (text/csv) or .xlsx (spreadsheetml), first sheet. Header: unit_code,unit_type required; floor, area_m2, coefficient, owner_* and resident_* optional. Max 1 MiB, 5000 rows.",
                 "maxLength": 1048576,
                 "minLength": 1,
                 "type": "string"
@@ -41467,14 +41467,79 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "coefficient_sum": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "coefficient_version_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "failed": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "field",
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 0,
+                      "type": "array"
+                    },
                     "inserted": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "memberships": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "persons": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "updated": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer"
                     }
                   },
                   "required": [
-                    "inserted"
+                    "inserted",
+                    "updated",
+                    "failed",
+                    "persons",
+                    "memberships",
+                    "coefficient_version_id",
+                    "coefficient_sum"
                   ],
                   "type": "object"
                 }

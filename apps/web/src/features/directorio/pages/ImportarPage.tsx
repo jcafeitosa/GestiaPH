@@ -12,14 +12,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader } from "@/ui/card";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
-import { importRowErrors, importUnitsCsv, MAX_IMPORT_BYTES, personasErrorMessage } from "../personas-api.ts";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
-
-const IMPORT_ERROR_OVERRIDES = {
-  import_rows_invalid: t.importar.rowsInvalid,
-  payload_too_large: t.importar.tooLarge,
-  validation_failed: t.importar.invalidFile,
-};
+import { importRowErrors, importUnitsFile, isXlsxFile, MAX_IMPORT_BYTES, personasErrorMessage } from "../personas-api.ts";
+import { IMPORT_ERROR_OVERRIDES } from "../import-errors.ts";
+import { ImportRowErrors } from "../ImportRowErrors.tsx";
 
 export function ImportarPage() {
   const queryClient = useQueryClient();
@@ -30,7 +25,7 @@ export function ImportarPage() {
   const [fileError, setFileError] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: importUnitsCsv,
+    mutationFn: importUnitsFile,
     onSuccess: () => {
       // Units share the directorio namespace; refresh whatever lists them.
       void queryClient.invalidateQueries({ queryKey: ["directorio"] });
@@ -63,8 +58,8 @@ export function ImportarPage() {
       setFileError(t.importar.selectFile);
       return;
     }
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      setFileError(t.importar.notCsv);
+    if (!file.name.toLowerCase().endsWith(".csv") && !isXlsxFile(file)) {
+      setFileError(t.importar.notSupported);
       return;
     }
     if (file.size > MAX_IMPORT_BYTES) {
@@ -86,14 +81,18 @@ export function ImportarPage() {
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
             <FormField id="importar-csv" label={t.importar.fileLabel} hint={t.importar.fileHint} error={fileError ?? undefined}>
               {(control) => (
-                <Input {...control} type="file" accept=".csv,text/csv" onChange={onFileChange} className="min-h-11 sm:min-h-9" />
+                <Input {...control} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFileChange} className="min-h-11 sm:min-h-9" />
               )}
             </FormField>
 
             {mutation.isSuccess && (
               <Alert role="status">
                 <AlertTitle>{t.importar.done}</AlertTitle>
-                <AlertDescription>{t.importar.inserted(mutation.data)}</AlertDescription>
+                <AlertDescription>
+                  <p>{t.importar.inserted(mutation.data.inserted)}</p>
+                  <p>{t.importar.summary(mutation.data)}</p>
+                  {mutation.data.coefficientVersionId !== null && <p>{t.importar.draftCreated}</p>}
+                </AlertDescription>
               </Alert>
             )}
             {notAvailable && (
@@ -107,32 +106,7 @@ export function ImportarPage() {
                 <AlertDescription>{personasErrorMessage(mutation.error, IMPORT_ERROR_OVERRIDES)}</AlertDescription>
               </Alert>
             )}
-            {rowErrors.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium">{t.importar.rowsTitle}</p>
-                <div className="overflow-x-auto rounded-md border">
-                  <Table>
-                    <TableCaption className="sr-only">{t.importar.rowsDescription}</TableCaption>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t.importar.rowColumn}</TableHead>
-                        <TableHead>{t.importar.fieldColumn}</TableHead>
-                        <TableHead>{t.importar.messageColumn}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rowErrors.map((item, index) => (
-                        <TableRow key={`${item.row}-${item.field}-${index}`}>
-                          <TableCell>{item.row}</TableCell>
-                          <TableCell>{item.field}</TableCell>
-                          <TableCell className="whitespace-normal">{item.message}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-            )}
+            <ImportRowErrors errors={rowErrors} />
 
             <div className="flex justify-end">
               <SubmitButton

@@ -27,7 +27,8 @@ import {
   type PersonRow,
   type UpdateUnitInput,
 } from "./service.ts";
-import { isUnitType, parseAreaM2, parseUnitImport } from "./onboarding.ts";
+import { isUnitType, parseAreaM2 } from "./onboarding.ts";
+import { parseImportBody } from "./import-xlsx.ts";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
@@ -138,11 +139,11 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
     : null;
 }
 
-/** Reads the body as text, or returns null once it exceeds maxBytes (Content-Length first, then while streaming). */
-async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
+/** Reads the body as raw bytes, or returns null once it exceeds maxBytes (Content-Length first, then while streaming). */
+async function readBoundedBytes(request: Request, maxBytes: number): Promise<Uint8Array | null> {
   const declared = request.headers.get("content-length");
   if (declared !== null && Number(declared) > maxBytes) return null;
-  if (!request.body) return "";
+  if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -156,7 +157,7 @@ async function readBoundedText(request: Request, maxBytes: number): Promise<stri
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return Buffer.concat(chunks);
 }
 
 function writeErrorResponse(err: unknown): Response {
@@ -337,42 +338,42 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
 }
 
 /**
- * POST /v1/onboarding/imports?dry_run=true: text/csv body. Written in per-batch transactions (#355):
- * the route must NOT join the request transaction, or partial commits become savepoints of one tx.
- * Rows the parser rejected ride along in `failed`; valid rows still import.
+ * POST /v1/onboarding/imports: a CSV text body, or an .xlsx file (Content-Type spreadsheetml). All or nothing (RN-5):
+ * a file with any refused line answers 422 with the report of every line and writes nothing; a clean file answers 201
+ * with the summary. `?dry_run=true` runs the same validation and plan, and writes nothing.
  */
 export async function handleImportUnits(request: Request): Promise<Response> {
   const ctxOrErr = await unitWriteContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
-  const body = await readBoundedText(request, MAX_IMPORT_BYTES);
-  if (body === null) return errorResponse("payloadTooLarge");
-  const parsed = parseUnitImport(body);
+  const bytes = await readBoundedBytes(request, MAX_IMPORT_BYTES);
+  if (bytes === null) return errorResponse("payloadTooLarge");
+  const parsed = await parseImportBody(bytes, request.headers.get("content-type"));
   if (!parsed.ok) {
+    if (parsed.kind === "limit") return errorResponse("importArchiveTooLarge");
     if (parsed.kind === "format") return errorResponse("validationFailed", { message: parsed.message });
     return errorResponse("importRowsInvalid", { errors: parsed.errors });
   }
   const dryRun = ["1", "true"].includes(new URL(request.url).searchParams.get("dry_run") ?? "");
   try {
-    const result = await importUnits(ctxOrErr, parsed.rows, {
-      dryRun,
-      failed: parsed.errors.map((e) => ({ line: e.row, reason: `${e.field}: ${e.message}` })),
-    });
+    const result = await importUnits(ctxOrErr, parsed.rows, { dryRun });
     if (!result.ok) {
-      return errorResponse("coefficientSumInvalid", { sum: result.sum });
+      if (result.code === "coefficient_sum") return errorResponse("coefficientSumInvalid", { sum: result.sum });
+      const errors = result.failed.map((f) => ({ row: f.line, field: f.field, message: f.reason }));
+      return errorResponse("importRowsInvalid", { errors });
     }
-    if (dryRun) return Response.json({ dry_run: true, ...result.plan });
-    return Response.json(
-      {
-        inserted: result.inserted,
-        updated: result.updated,
-        failed: result.failed,
-        persons: result.plan.persons,
-        memberships: result.plan.memberships,
-        coefficient_version_id: result.coefficientVersionId,
-        coefficient_sum: result.plan.coefficientSum,
-      },
-      { status: 201 },
-    );
+    // Same seven fields for the real run and the dry run (contract: importSummarySchema). `failed` is always empty
+    // on a success: a refused line answers 422 instead (RN-5).
+    const summary = {
+      inserted: result.inserted,
+      updated: result.updated,
+      failed: result.failed,
+      persons: result.plan.persons,
+      memberships: result.plan.memberships,
+      coefficient_version_id: result.coefficientVersionId,
+      coefficient_sum: result.plan.coefficientSum,
+    };
+    if (dryRun) return Response.json({ dry_run: true, ...summary, coefficient_version: result.plan.coefficientVersion });
+    return Response.json(summary, { status: 201 });
   } catch (err) {
     return writeErrorResponse(err);
   }

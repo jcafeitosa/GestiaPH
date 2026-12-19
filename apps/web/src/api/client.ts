@@ -241,6 +241,11 @@ export function apiPostText<T = unknown>(path: string, text: string, contentType
   return request<T>(path, { method: "POST", headers: { "content-type": contentType }, body: text }, options);
 }
 
+/** POST a binary file body (for example an .xlsx workbook) with its own Content-Type. */
+export function apiPostBlob<T = unknown>(path: string, blob: Blob, contentType: string, options?: CallOptions): Promise<T> {
+  return request<T>(path, { method: "POST", headers: { "content-type": contentType }, body: blob }, options);
+}
+
 /** User-facing es-CO message for any thrown value. Server text is never shown. */
 export function errorMessage(err: unknown): string {
   if (err instanceof NetworkError) return err.offline ? esCO.errors.offline : esCO.errors.network;

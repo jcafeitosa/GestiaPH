@@ -1,4 +1,4 @@
-// CSV import for unit inventory (spec M1 RN-5). Pure: no I/O, so every rule is testable without a database.
+// Unit inventory import (spec M1 RN-5): the CSV and xlsx readers share one validator. Pure: no I/O, so every rule is testable without a database.
 import type { CreateUnitInput, ImportPersonInput } from "./service.ts";
 
 export const MAX_IMPORT_ROWS = 5000;
@@ -67,9 +67,18 @@ export type ParsedUnitRow = CreateUnitInput & {
   coefficient: string | null;
 };
 
+/**
+ * One data record of an import file: its line in the file (the header is line 1) and its cell text.
+ * `dateCells` lists the column indexes whose spreadsheet value was a date; those cells are refused.
+ */
+export type ImportRecord = { line: number; cells: string[]; dateCells?: readonly number[] };
+
+/** `rows` exists only when the whole file is valid (RN-5, all or nothing). */
 export type ParseResult =
-  | { ok: true; rows: ParsedUnitRow[]; errors: RowError[] }
+  | { ok: true; rows: ParsedUnitRow[] }
   | { ok: false; kind: "format"; message: string }
+  /** The .xlsx expands past a ceiling (inflated size, entries, or worksheet grid): refused before any spreadsheet parsing. */
+  | { ok: false; kind: "limit" }
   | { ok: false; kind: "rows"; errors: RowError[] };
 
 /**
@@ -122,12 +131,23 @@ function fieldError(row: number, field: string, message: string): RowError {
   return { row, field, message };
 }
 
+/** CSV text in, validated rows out. */
 export function parseUnitImport(text: string): ParseResult {
   const records = parseCsv(text, MAX_IMPORT_ROWS + 1);
   if (records === null) return { ok: false, kind: "format", message: "CSV con comilla sin cerrar" };
   const [header, ...dataRecords] = records;
   if (!header) return { ok: false, kind: "format", message: "El archivo está vacío" };
+  return parseUnitRecords(
+    header,
+    dataRecords.map((cells, idx) => ({ line: idx + 2, cells })),
+  );
+}
 
+/**
+ * Validates the header (columns checked before anything is written) and every data record, then builds the rows.
+ * Shared by the CSV and the xlsx readers, so both produce the same report.
+ */
+export function parseUnitRecords(header: readonly string[], dataRecords: readonly ImportRecord[]): ParseResult {
   const names = header.map((h) => h.trim().toLowerCase());
   for (const required of REQUIRED_HEADERS) {
     if (!names.includes(required)) {
@@ -152,12 +172,22 @@ export function parseUnitImport(text: string): ParseResult {
   const errors: RowError[] = [];
   const seenCodes = new Map<string, number>();
 
-  dataRecords.forEach((cells, idx) => {
-    const row = idx + 2; // header is record 1
+  dataRecords.forEach(({ line: row, cells, dateCells }) => {
     if (cells.length !== names.length) {
       errors.push(fieldError(row, "*", `Se esperaban ${names.length} columnas y llegaron ${cells.length}`));
       return;
     }
+    // A date typed in Excel has no text form the parser can trust (e.g. "1/2" for a unit code): refuse the cell.
+    const dateColumnErrors = (dateCells ?? []).map((index) =>
+      fieldError(row, names[index] ?? "*", "Celda con fecha: escriba el valor como texto o número"),
+    );
+    errors.push(...dateColumnErrors);
+    // PostgreSQL text cannot hold NUL, and a lone surrogate does not survive UTF-8: report the cell instead of failing the write.
+    const unstorable = names.filter((_, index) => {
+      const value = cells[index] ?? "";
+      return value.includes("\u0000") || !value.isWellFormed();
+    });
+    errors.push(...unstorable.map((name) => fieldError(row, name, "La celda tiene caracteres no permitidos")));
     const get = (name: string) => (col(name) >= 0 ? (cells[col(name)] ?? "").trim() : "");
 
     const unitCode = get("unit_code");
@@ -177,7 +207,7 @@ export function parseUnitImport(text: string): ParseResult {
       errors.push(fieldError(row, "unit_type", "Tipo de unidad obligatorio (máximo 200 caracteres)"));
       rowOk = false;
     } else if (!isUnitType(unitType)) {
-      errors.push(fieldError(row, "unit_type", "Tipo de unidad debe ser apartamento, local, parqueadero o deposito"));
+      errors.push(fieldError(row, "unit_type", "Tipo de unidad debe ser apartamento, casa, local, parqueadero o deposito"));
       rowOk = false;
     }
 
@@ -256,20 +286,16 @@ export function parseUnitImport(text: string): ParseResult {
     }
   });
 
-  // A file either carries coefficients for every unit or for none: rows missing it are
-  // reported and excluded (#355); the remaining rows import in batches.
+  // A file carries coefficients for every unit or for none.
   const withCoefficient = rows.filter((r) => r.coefficient !== null).length;
-  const keptRows = rows.filter((r) => {
-    if (withCoefficient > 0 && r.coefficient === null) {
-      errors.push(
-        fieldError(r.row, "coefficient", "Falta el coeficiente: si una fila lo trae, todas deben traerlo"),
-      );
-      return false;
+  if (withCoefficient > 0) {
+    for (const r of rows) {
+      if (r.coefficient === null) {
+        errors.push(fieldError(r.row, "coefficient", "Falta el coeficiente: si una fila lo trae, todas deben traerlo"));
+      }
     }
-    return true;
-  });
-  // Nothing valid left: keep the rows error response. Otherwise valid rows import and the
-  // rejected lines ride along for the import summary.
-  if (errors.length > 0 && keptRows.length === 0) return { ok: false, kind: "rows", errors };
-  return { ok: true, rows: keptRows, errors };
+  }
+  // RN-5, all or nothing: one rejected line refuses the whole file, so no row is written.
+  if (errors.length > 0) return { ok: false, kind: "rows", errors: errors.sort((a, b) => a.row - b.row) };
+  return { ok: true, rows };
 }

@@ -2,14 +2,17 @@
 // response schema from @gestiaph/contracts/directorio, every write route gets one invalid-body case (4xx), and the
 // request fixtures are validated with the body schema. Gated on TEST_DATABASE_URL. Rows are prefixed with a per-run id.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import type { ZodType } from "zod";
 import {
   coefficientCurrentSchema,
   coefficientVersionCreateBodySchema,
   coefficientVersionSchema,
   guestPasswordSchema,
+  onboardingImportArchiveTooLargeSchema,
   onboardingImportBodySchema,
+  onboardingImportDryRunResponseSchema,
+  onboardingImportRejectedSchema,
   onboardingImportResponseSchema,
   oncallContactCreateBodySchema,
   oncallContactPatchBodySchema,
@@ -30,6 +33,7 @@ import {
   wifiPasswordChangeBodySchema,
 } from "@gestiaph/contracts/directorio";
 import { radiusAuthorizeBodySchema, radiusAuthorizeResponseSchema } from "@gestiaph/contracts/wifi-nas";
+import { zipSync } from "fflate";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
@@ -47,6 +51,8 @@ import {
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
 import { ensureDevMemberships, ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { XLSX_CONTENT_TYPE } from "./import-xlsx.ts";
+import { MAX_XLSX_UNCOMPRESSED_BYTES } from "./xlsx-archive.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
@@ -87,14 +93,16 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     method?: string;
     body?: unknown;
     raw?: string;
+    bytes?: Uint8Array;
     contentType?: string;
     headers?: Record<string, string>;
   };
 
   function call(path: string, opts: Opts): Promise<Response> {
     const headers = new Headers({ "x-dev-user-id": opts.user, "x-coproperty-id": opts.copro, ...opts.headers });
-    let body: string | undefined;
-    if (opts.raw !== undefined) body = opts.raw;
+    let body: string | Uint8Array | undefined;
+    if (opts.bytes !== undefined) body = opts.bytes;
+    else if (opts.raw !== undefined) body = opts.raw;
     else if (opts.body !== undefined) body = JSON.stringify(opts.body);
     if (body !== undefined) headers.set("content-type", opts.contentType ?? "application/json");
     const method = opts.method ?? (body !== undefined ? "POST" : "GET");
@@ -214,6 +222,47 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
 
     const bad = `codigo,tipo\nX,casa\n`;
     expectClientError(await call("/v1/onboarding/imports", { ...adminA, raw: bad, contentType: "text/csv" }));
+  });
+
+  const unitsNamed = (unitCode: string) =>
+    ownerTx(A, (tx) => tx.select({ id: units.id }).from(units).where(eq(units.unitCode, unitCode)));
+
+  test("POST /v1/onboarding/imports?dry_run=true: admin gets the dry-run summary (200) and nothing is written", async () => {
+    const csv = `unit_code,unit_type\nT${RUN}-206,casa\n`;
+    const res = await call("/v1/onboarding/imports?dry_run=true", { ...adminA, raw: csv, contentType: "text/csv" });
+    const parsed = await parseOk(res, onboardingImportDryRunResponseSchema);
+    expect(parsed.dry_run).toBe(true);
+    expect(parsed.inserted).toBe(1);
+    expect(parsed.coefficient_version).toBeNull();
+
+    expect(await unitsNamed(`T${RUN}-206`)).toHaveLength(0);
+  });
+
+  test("POST /v1/onboarding/imports: one refused line refuses the whole file (422, nothing written; RN-5)", async () => {
+    const mixed = `unit_code,unit_type\nT${RUN}-203,casa\nT${RUN}-204,garaje\n`;
+    const res = await call("/v1/onboarding/imports", { ...adminA, raw: mixed, contentType: "text/csv" });
+    const rejected = await parseOk(res, onboardingImportRejectedSchema, 422);
+    expect(rejected.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["3:unit_type"]);
+    expect(await unitsNamed(`T${RUN}-203`)).toHaveLength(0);
+
+    const dry = await call("/v1/onboarding/imports?dry_run=true", { ...adminA, raw: mixed, contentType: "text/csv" });
+    expect(await parseOk(dry, onboardingImportRejectedSchema, 422)).toEqual(rejected);
+  });
+
+  test("POST /v1/onboarding/imports: text PostgreSQL cannot store is a row error (422), not a failed write", async () => {
+    const csv = `unit_code,unit_type\nT${RUN}-207,casa\nT${RUN}-\u0000208,casa\n`;
+    const res = await call("/v1/onboarding/imports", { ...adminA, raw: csv, contentType: "text/csv" });
+    const rejected = await parseOk(res, onboardingImportRejectedSchema, 422);
+    expect(rejected.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["3:unit_code"]);
+    expect(await unitsNamed(`T${RUN}-207`)).toHaveLength(0);
+  });
+
+  test("POST /v1/onboarding/imports: an xlsx that expands past the ceiling is refused (422, archive-limit body)", async () => {
+    // A few kilobytes on disk, far past the ceiling once inflated: the upload limit does not catch it, the archive check does.
+    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(MAX_XLSX_UNCOMPRESSED_BYTES + 1024 * 1024) }, { level: 9 });
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    const res = await call("/v1/onboarding/imports", { ...adminA, bytes: bomb, contentType: XLSX_CONTENT_TYPE });
+    await parseOk(res, onboardingImportArchiveTooLargeSchema, 422);
   });
 
   // ---- /v1/coefficients/* (coproperty B: its units and its published version are created here) ----

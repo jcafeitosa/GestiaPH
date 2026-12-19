@@ -1,13 +1,20 @@
 // M1 directorio routes: auth, role and input validation. Runs without a database: every
 // assertion is decided before the first query. Dev auth is enabled for the duration.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { and, eq } from "drizzle-orm";
+import { strToU8, zipSync } from "fflate";
 import { createApp } from "../../app.ts";
+import { auditLog, units } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
+  DEV_COPROPERTY_B,
+  DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
+  DEV_USER_BETA,
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -234,6 +241,141 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
     expect(res.status).toBe(413);
     const body = (await res.json()) as { error: string };
     expect(body.error).toBe("payload_too_large");
+  });
+
+  const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const onboardXlsx = (bytes: Uint8Array) =>
+    app.handle(
+      new Request("http://localhost/v1/onboarding/imports", {
+        method: "POST",
+        headers: { "x-coproperty-id": DEV_COPROPERTY_A, "content-type": XLSX_MIME, "x-dev-user-id": DEV_USER_ALPHA },
+        body: bytes,
+      }),
+    );
+
+  test(".xlsx upload is read as a workbook: a refused row gives 422 with its spreadsheet line (no DB write)", async () => {
+    const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const xml = (body: string) => strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${body}`);
+    const rows = [
+      ["unit_code", "unit_type"],
+      ["101", "garaje"],
+    ];
+    const sheetRows = rows
+      .map((cells, r) => `<row r="${r + 1}">${cells.map((v, c) => `<c r="${"AB"[c]}${r + 1}" t="inlineStr"><is><t>${v}</t></is></c>`).join("")}</row>`)
+      .join("");
+    const bytes = zipSync({
+      "[Content_Types].xml": xml(
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+          "</Types>",
+      ),
+      "_rels/.rels": xml(`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+      "xl/workbook.xml": xml(`<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="Unidades" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+      "xl/_rels/workbook.xml.rels": xml(`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`),
+      "xl/worksheets/sheet1.xml": xml(`<worksheet xmlns="${ns}"><sheetData>${sheetRows}</sheetData></worksheet>`),
+    });
+    const res = await onboardXlsx(bytes);
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: string; errors: { row: number; field: string }[] };
+    expect(body.error).toBe("import_rows_invalid");
+    expect(body.errors).toEqual([expect.objectContaining({ row: 2, field: "unit_type" })]);
+  });
+
+  test("bytes sent as .xlsx that are not a workbook are refused with the xlsx message, not read as CSV", async () => {
+    const res = await onboardXlsx(strToU8("unit_code,unit_type\n101,casa\n"));
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("El archivo no es un .xlsx válido");
+  });
+
+  test(".xlsx that expands past the ceiling is refused with 422 import_archive_too_large (no DB reached)", async () => {
+    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(11 * 1024 * 1024) }, { level: 9 });
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    const res = await onboardXlsx(bomb);
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: string }).error).toBe("import_archive_too_large");
+  });
+
+  test(".xls (OLE2) bytes sent as .xlsx get the legacy-format message, not the broken-workbook one", async () => {
+    const ole = new Uint8Array(512);
+    ole.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    const res = await onboardXlsx(ole);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("El formato .xls no es compatible: guarde el archivo como .xlsx o .csv");
+  });
+});
+
+// G-TENANT over HTTP (spec M1 line 62): the header names coproperty B and the file carries a unit_code of A.
+// Rows are real Postgres rows: gated on TEST_DATABASE_URL.
+describe.skipIf(!process.env.TEST_DATABASE_URL)("M1 onboarding import over HTTP: cross-tenant (Postgres)", () => {
+  const code = `http-xt-${crypto.randomUUID().slice(0, 8)}`;
+
+  const importAs = (user: string, coproperty: string, unitType: string) =>
+    app.handle(
+      new Request("http://localhost/v1/onboarding/imports", {
+        method: "POST",
+        headers: { "x-coproperty-id": coproperty, "content-type": "text/csv", "x-dev-user-id": user },
+        body: `unit_code,unit_type\n${code},${unitType}\n`,
+      }),
+    );
+
+  const unitRows = (copropertyId: string) =>
+    ownerTx(copropertyId, (tx) =>
+      tx
+        .select()
+        .from(units)
+        .where(and(eq(units.copropertyId, copropertyId), eq(units.unitCode, code))),
+    );
+
+  const auditActions = (copropertyId: string, entityRef: string) =>
+    ownerTx(copropertyId, (tx) =>
+      tx
+        .select({ action: auditLog.action })
+        .from(auditLog)
+        .where(and(eq(auditLog.copropertyId, copropertyId), eq(auditLog.entityRef, entityRef))),
+    );
+
+  beforeAll(async () => {
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M1 http test" });
+    await ownerInsertCoproperties([
+      { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "A", countryCode: "CO" },
+      { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "B", countryCode: "CO" },
+    ]);
+    await ownerLinkActive(DEV_COPROPERTY_A, DEV_MANAGEMENT_COMPANY_ID);
+    await ownerLinkActive(DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID);
+    // The unit that exists in coproperty A, created through the route as its admin.
+    const seeded = await importAs(DEV_USER_ALPHA, DEV_COPROPERTY_A, "apartamento");
+    expect(seeded.status).toBe(201);
+  });
+
+  test("admin of A sends the header of B with A's unit_code: refused, and A's row is unchanged", async () => {
+    const [before] = await unitRows(DEV_COPROPERTY_A);
+    if (!before) throw new Error("A's unit row is missing");
+    const res = await importAs(DEV_USER_ALPHA, DEV_COPROPERTY_B, "local");
+    expect(res.status).toBe(403);
+    expect(await unitRows(DEV_COPROPERTY_A)).toEqual([before]);
+    expect(await unitRows(DEV_COPROPERTY_B)).toEqual([]);
+  });
+
+  test("admin of B sends the header of B with A's unit_code: 201 creates B's row and A's row and audit are unchanged", async () => {
+    const [before] = await unitRows(DEV_COPROPERTY_A);
+    if (!before) throw new Error("A's unit row is missing");
+    const auditA = await auditActions(DEV_COPROPERTY_A, `unit:${before?.id}`);
+
+    const res = await importAs(DEV_USER_BETA, DEV_COPROPERTY_B, "local");
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ inserted: 1, updated: 0 });
+
+    expect(await unitRows(DEV_COPROPERTY_A)).toEqual([before]);
+    expect(await auditActions(DEV_COPROPERTY_A, `unit:${before?.id}`)).toEqual(auditA);
+    const inB = await unitRows(DEV_COPROPERTY_B);
+    expect(inB).toHaveLength(1);
+    expect(inB[0]?.id).not.toBe(before?.id);
+    expect(inB[0]?.unitType).toBe("local");
   });
 });
 

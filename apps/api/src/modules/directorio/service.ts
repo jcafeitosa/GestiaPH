@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
-import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
+import { runInRequestTx, withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
 import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
 import { MAX_AREA_M2 } from "./onboarding.ts";
 
@@ -214,19 +214,17 @@ export type ImportUnitRow = CreateUnitInput & {
   coefficient?: string | null;
 };
 
-/** One line that was not imported, with why. `line` is the CSV record number (header is 1). */
-export type ImportFailedRow = { line: number; reason: string };
+/** One line that was refused, with why. `line` is the file line (header is 1); `field` is the column, or "*" for the whole line. */
+export type ImportFailedRow = { line: number; field: string; reason: string };
 
 export type ImportUnitsOptions = {
-  /** Validates and plans without writing (the dry-run of #302). */
+  /** Runs the import and rolls it back: same validation and summary, nothing kept (the dry-run of #302). */
   dryRun?: boolean;
   /** Effective date of the draft coefficient version (defaults to today). */
   validFrom?: string;
-  /** Lines already rejected by the CSV parser; carried into the summary, never written. */
-  failed?: ImportFailedRow[];
 };
 
-/** Rows per import transaction (#355): each batch commits on its own, so a large file is never one long tx. */
+/** Rows per multi-row insert. The batches run inside the one import transaction, so this bounds statement size only. */
 export const IMPORT_BATCH_SIZE = 200;
 
 /** What an import would write (dry run) or wrote (real run). */
@@ -241,6 +239,10 @@ export type ImportUnitsPlan = {
   failed: ImportFailedRow[];
 };
 
+/**
+ * `rows_rejected` carries every refused line; nothing was written (RN-5). `coefficient_sum` means the coefficient
+ * column does not total exactly 100 %; nothing was written either.
+ */
 export type ImportUnitsResult =
   | {
       ok: true;
@@ -251,31 +253,13 @@ export type ImportUnitsResult =
       updated: number;
       failed: ImportFailedRow[];
     }
-  | { ok: false; code: "coefficient_sum"; sum: string };
+  | { ok: false; code: "coefficient_sum"; sum: string }
+  | { ok: false; code: "rows_rejected"; failed: ImportFailedRow[] };
 
-/**
- * Batched, idempotent import (#355, RF-073): rows are written in batches of IMPORT_BATCH_SIZE,
- * each batch in its own transaction committing partial progress. Units upsert on their natural key
- * (coproperty_id, unit_code), so re-importing the same file updates in place instead of duplicating
- * or rejecting. An invalid line is reported in `failed` and never aborts its batch.
- * #302: owners and residents become person rows plus unit_membership rows, and a complete
- * coefficient column becomes one draft coefficient version (publishing stays a separate act),
- * created only when the whole file imported cleanly.
- * A dry run performs the same reads and validations and returns the plan without writing.
- */
 type ImportBatchCounts = { inserted: number; updated: number; persons: number; memberships: number };
 
-/** Deepest message in a driver error chain: drizzle wraps the Postgres refusal. */
-function importFailureReason(err: unknown): string {
-  let msg = err instanceof Error ? err.message : String(err);
-  for (let e: unknown = err instanceof Error ? err.cause : undefined; e instanceof Error; e = e.cause) {
-    msg = e.message;
-  }
-  return msg;
-}
-
 /**
- * One import batch in its own transaction: upsert units on (coproperty_id, unit_code),
+ * One batch of rows inside the import transaction: upsert units on (coproperty_id, unit_code),
  * find-or-create the batch persons, and link memberships without duplicating on re-import.
  */
 async function importBatch(
@@ -410,8 +394,13 @@ async function importBatch(
         (m) => !existingKeys.has(`${m.unitId}:${m.personId}:${m.role}`),
       );
       if (missing.length > 0) {
-        await tx.insert(unitMemberships).values(missing).onConflictDoNothing();
-        membershipsInserted = missing.length;
+        // A unit that already has another active owner keeps it (unit_membership_one_active_owner): count only real inserts.
+        const linked = await tx
+          .insert(unitMemberships)
+          .values(missing)
+          .onConflictDoNothing()
+          .returning({ id: unitMemberships.id });
+        membershipsInserted = linked.length;
       }
     }
 
@@ -424,41 +413,70 @@ async function importBatch(
   });
 }
 
+/**
+ * All or nothing (RN-5): every write of the import runs in one transaction. A refused line, a coefficient set that
+ * does not total 100 %, or a database failure rolls back the whole file, so no row is kept. runInRequestTx opens that
+ * transaction itself and never joins an outer one, so this must be called from outside any request transaction (the
+ * route is not wrapped in one). The batches below run inside it as savepoints.
+ * A dry run executes the same import and then rolls it back, so its summary is the one the real run would give.
+ */
 export async function importUnits(
   scope: TenantScope,
   rows: ImportUnitRow[],
   options: ImportUnitsOptions = {},
 ): Promise<ImportUnitsResult> {
+  if (options.dryRun !== true) return runInRequestTx(() => importUnitsAllOrNothing(scope, rows, options));
+  try {
+    return await runInRequestTx(async () => {
+      throw new DryRunRollback(await importUnitsAllOrNothing(scope, rows, options));
+    });
+  } catch (err) {
+    if (err instanceof DryRunRollback) return err.result;
+    throw err;
+  }
+}
+
+/** Carries a dry run's result out of its transaction: throwing it is what rolls the writes back. */
+class DryRunRollback extends Error {
+  constructor(readonly result: ImportUnitsResult) {
+    super("import dry run rolled back");
+  }
+}
+
+async function importUnitsAllOrNothing(
+  scope: TenantScope,
+  rows: ImportUnitRow[],
+  options: ImportUnitsOptions,
+): Promise<ImportUnitsResult> {
   const dryRun = options.dryRun === true;
   const validFrom = options.validFrom ?? new Date().toISOString().slice(0, 10);
-  const failed: ImportFailedRow[] = [...(options.failed ?? [])];
 
-  // Per-line validation: a bad line is reported and skipped, never aborts the file.
+  // Per-line validation: any refused line refuses the whole file, and the report lists every such line.
+  const failed: ImportFailedRow[] = [];
   const candidates: ImportUnitRow[] = [];
   const seenCodes = new Set<string>();
   for (const r of rows) {
     if (r.areaM2 && Number(r.areaM2) >= MAX_AREA_M2) {
-      failed.push({ line: r.row, reason: "area_m2 out of range" });
+      failed.push({ line: r.row, field: "area_m2", reason: "Área fuera de rango" });
       continue;
     }
     if (seenCodes.has(r.unitCode)) {
-      failed.push({ line: r.row, reason: `duplicate unit_code in file: ${r.unitCode}` });
+      failed.push({ line: r.row, field: "unit_code", reason: `Código repetido en el archivo: ${r.unitCode}` });
       continue;
     }
     seenCodes.add(r.unitCode);
     candidates.push(r);
   }
+  if (failed.length > 0) return { ok: false as const, code: "rows_rejected" as const, failed };
 
   // Coefficients are validated as a whole candidate set before any write: a partial or non-100 % set is refused.
-  // But only on a clean file (#355): with rejected lines the set is incomplete by construction, so the
-  // units import in batches without a draft version instead of aborting the whole file.
   const anyCoefficient = candidates.some((r) => r.coefficient != null);
   let coefficientSum: string | null = null;
   if (anyCoefficient) {
     const sum = candidates.reduce((acc, r) => acc + Number(r.coefficient), 0);
     coefficientSum = sum.toFixed(6);
     const allHaveCoefficient = candidates.every((r) => r.coefficient != null);
-    if (failed.length === 0 && (!allHaveCoefficient || Math.abs(sum - 100) > 1e-9)) {
+    if (!allHaveCoefficient || Math.abs(sum - 100) > 1e-9) {
       return { ok: false as const, code: "coefficient_sum" as const, sum: coefficientSum };
     }
   }
@@ -472,80 +490,6 @@ export async function importUnits(
   if (!co) throw new CopropertyNotFoundError();
   const countryCode = co.countryCode;
 
-  if (dryRun) {
-    return withTenantContext(scope, async (tx): Promise<ImportUnitsResult> => {
-      const existing =
-        candidates.length === 0
-          ? []
-          : await tx
-              .select({ unitCode: units.unitCode })
-              .from(units)
-              .where(
-                and(
-                  eq(units.copropertyId, scope.copropertyId),
-                  inArray(units.unitCode, candidates.map((r) => r.unitCode)),
-                ),
-              );
-      const existingCodes = new Set(existing.map((e) => e.unitCode));
-      const inserted = candidates.filter((r) => !existingCodes.has(r.unitCode)).length;
-      const updated = candidates.length - inserted;
-
-      const personsByKey = new Map<string, ImportPersonInput>();
-      for (const r of candidates) {
-        for (const person of [r.owner, r.resident]) {
-          if (!person) continue;
-          const key = `${person.documentType}:${person.documentNumber}`;
-          if (!personsByKey.has(key)) personsByKey.set(key, person);
-        }
-      }
-      let newPersons = 0;
-      for (const person of personsByKey.values()) {
-        const [found] = await tx
-          .select({ id: persons.id })
-          .from(persons)
-          .where(
-            and(
-              eq(persons.copropertyId, scope.copropertyId),
-              eq(persons.documentType, person.documentType),
-              eq(persons.documentNumber, person.documentNumber),
-            ),
-          )
-          .limit(1);
-        if (!found) newPersons++;
-      }
-      const memberships = candidates.reduce(
-        (acc, r) => acc + (r.owner ? 1 : 0) + (r.resident ? 1 : 0),
-        0,
-      );
-      let coefficientVersion: number | null = null;
-      if (anyCoefficient) {
-        const [max] = await tx
-          .select({ v: sql<number>`coalesce(max(${coefficientVersions.version}), 0)` })
-          .from(coefficientVersions)
-          .where(eq(coefficientVersions.copropertyId, scope.copropertyId));
-        coefficientVersion = Number(max?.v ?? 0) + 1;
-      }
-      return {
-        ok: true as const,
-        dryRun,
-        coefficientVersionId: null,
-        inserted,
-        updated,
-        failed,
-        plan: {
-          units: candidates.length,
-          persons: newPersons,
-          memberships,
-          coefficientSum,
-          coefficientVersion,
-          inserted,
-          updated,
-          failed,
-        },
-      };
-    });
-  }
-
   let inserted = 0;
   let updated = 0;
   let newPersons = 0;
@@ -556,26 +500,14 @@ export async function importUnits(
     newPersons += c.persons;
     membershipsWritten += c.memberships;
   };
+  // No try/catch here: a failing batch throws, and runInRequestTx rolls the whole file back.
   for (let i = 0; i < candidates.length; i += IMPORT_BATCH_SIZE) {
-    const batch = candidates.slice(i, i + IMPORT_BATCH_SIZE);
-    try {
-      addCounts(await importBatch(scope, countryCode, batch, validFrom));
-    } catch {
-      // Isolate the offending line(s): retry row by row and keep the rest of the batch.
-      for (const r of batch) {
-        try {
-          addCounts(await importBatch(scope, countryCode, [r], validFrom));
-        } catch (err) {
-          failed.push({ line: r.row, reason: importFailureReason(err) });
-        }
-      }
-    }
+    addCounts(await importBatch(scope, countryCode, candidates.slice(i, i + IMPORT_BATCH_SIZE), validFrom));
   }
-  failed.sort((a, b) => a.line - b.line);
 
   let coefficientVersionId: string | null = null;
   let coefficientVersion: number | null = null;
-  if (anyCoefficient && failed.length === 0 && candidates.length > 0) {
+  if (anyCoefficient && candidates.length > 0) {
     coefficientVersionId = await withTenantContext(scope, async (tx) => {
       const stored = await tx
         .select({ id: units.id, unitCode: units.unitCode })
@@ -643,7 +575,8 @@ export async function importUnits(
   return {
     ok: true as const,
     dryRun,
-    coefficientVersionId,
+    // A dry run's version is rolled back, so it has no id to hand out.
+    coefficientVersionId: dryRun ? null : coefficientVersionId,
     inserted,
     updated,
     failed,

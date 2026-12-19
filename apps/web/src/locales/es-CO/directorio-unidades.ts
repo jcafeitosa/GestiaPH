@@ -23,6 +23,8 @@ export const directorioUnidadesEs = {
       invalid_json: "No pudimos leer la solicitud. Recarga la página e intenta de nuevo.",
       payload_too_large: "Los datos enviados son demasiado grandes. Divide la carga e intenta de nuevo.",
       forbidden_role: "Tu rol no puede realizar esta acción.",
+      import_archive_too_large:
+        "El archivo de Excel supera el tamaño permitido. Elimine las filas y columnas vacías con formato después de los datos, o guárdelo como .csv.",
     },
   },
   unidades: {

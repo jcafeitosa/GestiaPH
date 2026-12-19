@@ -12,7 +12,7 @@ prioridade: P0
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
-Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, o export e o vínculo persona-unidad.
+Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, o export de personas e a rota do vínculo persona-unidad.
 Status de preparação: `bloqueado` (G-STAGING para a demo; regra de coeficiente `provisório, confirmar con asesor legal`, D-M1-1 a D-M1-4). G-TENANT está `cumplido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-7 estão aceitas ou delegadas (seção 11); as perguntas Q-2 e Q-3 foram decididas em 2026-12-11 como provisórias (D-M1-1 a D-M1-4, seção 11), sem bloquear o desenvolvimento.
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
 
@@ -50,12 +50,12 @@ Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/sr
 | --- | --- | --- | --- | --- | --- | --- |
 | Ver unidades e personas | ✔ | unidades, personas (sem e-mail/teléfono) e coeficientes (DC-2) | ✖ | unidades, coeficientes e nome de persona (existe, `handlers.ts:83-97`) | ✖ | própria unidad (não implementado, M1-9) |
 | Criar / editar unidad | ✔ | ✔ (decisão do CEO 2026-12-10, `handlers.ts:73-79`) | ✖ | ✖ | ✖ | ✖ |
-| Importar CSV/Excel | ✔ (só CSV) | ✖ | ✖ | ✖ | ✖ | ✖ |
+| Importar CSV/Excel | ✔ (CSV e .xlsx) | ✔ (CSV e .xlsx; `unitWriteContext`, ver nota) | ✖ | ✖ | ✖ | ✖ |
 | Ver coeficientes | ✔ | ✔ leitura | ✖ (código; ver nota) | leitura | ✖ | própria unidad (não implementado, M1-9) |
 | Alterar coeficiente vigente | ✔ com versão nova | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✖ | ✔ com auditoria (D-6) | ✖ | ✖ |
 
-Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coeficiente recusam staff. Q-5 está resolvido (DC-2). Divergência registrada: a matriz anterior dava leitura de coeficientes a `accountant`, mas o código só admite admin_ph, director e consejo; a matriz segue o código até o CPO confirmar (M1-9). Papéis existentes em `apps/api/src/auth/roles.ts:6-20` (`director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `residente`, `copropietario`). Membro de teste `residente` em `apps/api/src/tenant/dev-store.ts:46-50` (fixture).
+Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coeficiente recusam staff. Q-5 está resolvido (DC-2). Divergência registrada: a matriz anterior dava leitura de coeficientes a `accountant`, mas o código só admite admin_ph, director e consejo; a matriz segue o código até o CPO confirmar (M1-9). Nota do import: `POST /v1/onboarding/imports` usa a mesma guarda da escrita de unidades (`unitWriteContext` em `handlers.ts`), então o director importa. Divergência registrada: o arquivo pode trazer colunas `owner_*`, `resident_*` e `coefficient`, e o import do director cria `person`, vínculo e rascunho de coeficiente, embora `POST /v1/persons` e `POST /v1/coefficients/versions` sejam só de admin_ph. Para `person`, isso contraria a decisão do dono de 2026-12-18 registrada na matriz de partes (cadastro de pessoas só pelo admin_ph); correção pendente. Papéis existentes em `apps/api/src/auth/roles.ts:6-20` (`director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `residente`, `copropietario`). Membro de teste `residente` em `apps/api/src/tenant/dev-store.ts:46-50` (fixture).
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
@@ -87,7 +87,7 @@ Regras de negócio (todas com `country_code`; valores atuais são `CO`):
 - **RN-2.** Soma dos coeficientes da copropiedad na versão vigente deve ser 100 %. Fonte: `docs/programa/auditoria-individual-modulos-personas.md:40`. Regra de `CO`; em outro país vem da tabela de regras por `country_code`. Tolerância de soma padrão 0 (exata) e coeficiente zero rejeitado: provisório, confirmar com asesor legal (D-M1-1, D-M1-2; Q-2, D-3).
 - **RN-3.** Mudança de coeficiente cria nova versão com fecha de vigencia. Versão anterior fica imutável para actas já emitidas. Recalcular sem histórico gera actas impugnáveis. Fonte: `debate-cfo.md:34`. Estado: `aceita` (D-4, CEO 2026-12-10).
 - **RN-4.** Copropietario é titular da unidad; residente é ocupante e não autoriza visitas nem vota. Fonte: `debate-cpo.md:182`. Efeito de voto: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2).
-- **RN-5.** Import é atómico: se uma linha falha, nenhuma linha é gravada. Retorna relatório de erros por linha (ver API). Fonte: `playbook-onboarding-cliente.md:104-113`.
+- **RN-5.** Import é atómico: se uma linha falha, nenhuma linha é gravada. Retorna relatório de erros por linha (ver API). Fonte: `playbook-onboarding-cliente.md:104-113`. Implementação: CSV e .xlsx (primeira planilha) passam pelo mesmo validador (`parseUnitRecords` em `onboarding.ts`); toda escrita corre em uma única transação (`importUnits` em `service.ts`), que também desfaz recusa do banco. `?dry_run=true` executa o mesmo import e desfaz a transação, então devolve o resumo que o import real daria. Comportamento atual, pendente de decisão de produto: se o arquivo traz outro copropietario para uma unidade que já tem um vigente, o import cria a `person`, mantém o titular anterior, não conta o vínculo e não reporta a linha.
 - **RN-6.** Uma cuenta `management_company` pode administrar N copropiedades; a cuenta conta como 1 licença L1 (`debate-ccs.md:85`). Vínculo L1-L2 segue os estados de `modulo-empresa-administradora.md`.
 - **RN-7.** Toda escritura de unidad ou coeficiente grava registro de auditoria com `actor_user_id`, `coproperty_id` e versão anterior (dependência M2).
 - **RN-8.** Snapshot de coeficiente em aberto: M10 D-2 está `pendente CEO + asesor` (`M10-asambleas.md:266`). M10 RN-12 fixa no voto o `coefficient_version_id` e o snapshot do coeficiente usado, sem recálculo retroativo (`M10-asambleas.md:83`); M10 RN-14 marca o conflito com a convocatoria (`M10-asambleas.md:85`). Esta spec não escolhe entre as duas opções. M1 só expõe a versão publicada e o valor por unidad; o snapshot é de M10. Teste T-15.
@@ -114,11 +114,12 @@ Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`
 
 ## 6. API e contratos
 
-Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/modules/directorio/handlers.ts`), exceto o export de directorio e as regras marcadas como pendentes de implementação (M1-7). `packages/contracts/src/directorio.ts` já tem os schemas de unidad (`unitSchema`) e de persona (`personSchema`, `personCreateBodySchema`). Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
+Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/modules/directorio/handlers.ts`), exceto o export de personas e as regras marcadas como pendentes de implementação (M1-7). `packages/contracts/src/directorio.ts` já tem os schemas de unidad (`unitSchema`) e de persona (`personSchema`, `personCreateBodySchema`). Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
 
 | Método | Rota | Papel | Sucesso | Erros |
 | --- | --- | --- | --- | --- |
 | GET | `/v1/units` | admin_ph, director, consejo, staff (existe); copropietario (própria): `spec-only`, hoje 403 `forbiddenRole` (M1-9) | 200 lista paginada | 401 `unauthenticated`; 403 `forbiddenCoproperty` ou `forbiddenRole` |
+| GET | `/v1/units/export` | admin_ph, consejo | 200 com o CSV das unidades | 401; 403 |
 | POST | `/v1/units` | admin_ph, director | 201 | 400 validação; 403; 409 `unit_code` duplicado (RN-1) |
 | PATCH | `/v1/units/:id` | admin_ph, director | 200 | 404; 409 se coeficiente muda sem nova versão (RN-3) |
 | GET | `/v1/persons` | admin_ph; director e consejo com campos reduzidos | 200 | 403 |
@@ -126,11 +127,20 @@ Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/m
 | GET | `/v1/coefficients/current` | admin_ph, director, consejo (existe); copropietario (própria): `spec-only`, hoje 403 (M1-9) | 200 com soma e versão | 404 sem versão publicada |
 | POST | `/v1/coefficients/versions` | admin_ph | 201 draft | 422 soma ≠ 100 % (RN-2, D-M1-4; hoje só o publish valida, M1-7) |
 | POST | `/v1/coefficients/versions/:id/publish` | admin_ph | 200 | 409 já publicada; 409 `versionOrderInvalid` (vigência anterior ou igual à versão em vigor, RN-3); 422 soma inválida |
-| POST | `/v1/onboarding/imports` | admin_ph | 202 com `import_id` | 400 formato; 422 relatório por linha (RN-5); 409 `Idempotency-Key` repetida com corpo diferente |
+| POST | `/v1/onboarding/imports` | admin_ph, director | 201 com resumo (`onboardingImportResponseSchema`); 200 com `?dry_run=true` (`onboardingImportDryRunResponseSchema`) | 400 `validation_failed` (formato, coluna, mais de 5000 filas); 403; 413 `payload_too_large` (corpo acima de 1 MiB); 422 `import_rows_invalid` com `errors[{row, field, message}]` (RN-5); 422 `coefficient_sum_invalid`; 422 `import_archive_too_large` (.xlsx acima dos tetos abaixo) |
 
-Export de directorio: D-6 está `aceita` (administrador e consejo exportam, com log de auditoria), mas a rota ainda não existe no repo (`spec-only`; backlog M1-6).
+Export de directorio (D-6): existe só para unidades, em `GET /v1/units/export` (admin_ph e consejo, 403 `forbidden_role` para os demais; CSV sem dados de contato; auditoria `unit.export`; `units-export.test.ts`). Export de personas continua `spec-only` (backlog M1-6).
 
-Padrão de erro: `errorResponse(...)` em es-CO (`apps/api/src/tenant/errors.ts`). Import de arquivo usa `Idempotency-Key` header (planejado).
+Padrão de erro: `errorResponse(...)` em es-CO (`apps/api/src/tenant/errors.ts`). `Idempotency-Key` e resposta 202 com `import_id` no import: planejados, não implementados.
+
+Defesas do .xlsx (`apps/api/src/modules/directorio/xlsx-archive.ts`), aplicadas antes do leitor de planilha:
+
+| ID | Regra | Resposta | Verificação |
+| --- | --- | --- | --- |
+| XL-1 | Soma descomprimida das entradas ≤ 10 MiB (`MAX_XLSX_UNCOMPRESSED_BYTES`; valor técnico, a confirmar pelo CTO) e ≤ 1000 entradas; o tamanho declarado não é confiado | 422 `import_archive_too_large` | `xlsx-archive.test.ts`, "zip bomb ceiling" |
+| XL-2 | Planilha não endereça além da fila 10 000 nem da coluna 256 (`MAX_XLSX_SHEET_ROWS`, `MAX_XLSX_SHEET_COLUMNS`; valores técnicos, a confirmar pelo CTO); o leitor preenche as lacunas até o endereço, então um arquivo de 2 KB pediria milhões de filas | 422 `import_archive_too_large` | `xlsx-archive.test.ts`, "worksheet grid" |
+| XL-3 | Zip inconsistente, cifrado ou zip64, endereço de célula fora da forma `A1` e XML malformado | 400 `validation_failed` | `xlsx-archive.test.ts`, "declared and actual data must agree"; `import-xlsx.test.ts`, "hostile XML" |
+| XL-4 | Entidades de DOCTYPE (externas ou aninhadas) não são expandidas | o texto fica literal | `import-xlsx.test.ts`, "hostile XML" |
 
 ## 7. Integrações e eventos
 
@@ -169,9 +179,9 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Teste de isolamento de coproperties e memberships | parcial | `apps/api/src/tenant/tenant-rls.test.ts:40-78` |
 | Teste de isolamento de unidad (T-1) | presente | `apps/api/src/tenant/m1-directorio-rls.test.ts` |
 | Job CI de RLS | parcial | `.github/workflows/ci.yml:63` (job `tenant-rls`) |
-| Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV de unidades, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (só admin_ph; sem Excel, sem `Idempotency-Key`, sem 202/`import_id`). Desde 2026-12-14 (#302): `?dry_run=true` planeja sem gravar; o CSV aceita proprietários, residentes e coeficientes (pessoa + vínculo + versão de coeficiente em rascunho). |
+| Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV e .xlsx, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (import: admin_ph e director; sem `Idempotency-Key`, sem 202/`import_id`). Desde 2026-12-14 (#302): `?dry_run=true` não grava; o arquivo aceita proprietários, residentes e coeficientes (pessoa + vínculo + versão de coeficiente em rascunho). |
 | Schema de contrato de unidad | presente | `packages/contracts/src/directorio.ts` |
-| Páginas web de directorio | presente | `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion) |
+| Páginas web de directorio | presente | `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion). Importar aceita .csv e .xlsx e mostra fila, campo e mensagem de cada erro (`ImportRowErrors.tsx`); não oferece dry run |
 | Leitura por copropietario (US-4) | ausente | `handlers.ts:90-97` devolve `forbiddenRole` a copropietario |
 | Vínculo persona-unidad (rota de `unit_membership`) | ausente | sem rota em `app.ts:439-449` (existem GET e POST de `/v1/units` e `/v1/persons`; falta só o vínculo `unit_membership`) |
 | Rótulo de interface "Unidad" | parcial | `apps/web/src/locales/es-CO.ts:97` |
@@ -186,7 +196,7 @@ Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 s
 | --- | --- | --- | --- | --- |
 | T-1 | integração Postgres (CI `tenant-rls`) | Usuário de coproperty A não lê nem grava `unit` de coproperty B | RLS (isolamento) | existe: `apps/api/src/tenant/m1-directorio-rls.test.ts` |
 | T-2 | integração | Soma de coeficientes ≠ 100 % é rejeitada em publish (422) e o draft permanece | RN-2, US-3 | existe: `apps/api/src/modules/directorio/service.test.ts:280` |
-| T-3 | integração | Import com uma linha inválida não grava nenhuma linha | RN-5, US-2 | existe: `service.test.ts:135` |
+| T-3 | integração | Import com uma linha inválida não grava nenhuma linha | RN-5, US-2 | existe: `service.test.ts`, "one refused line refuses the whole import and writes no row (RN-5)" e "a database refusal in a later batch rolls back the batches already written (RN-5, T-3)"; HTTP em `directorio-wifi-contract.test.ts`, "one refused line refuses the whole file"; .xlsx em `import-xlsx.test.ts`, "one bad row refuses the whole workbook" |
 | T-4 | integração | Residente recebe 403 em POST `/v1/units`; porteria recebe 403 em criar e editar; director e admin_ph criam | Matriz de permissões | existe em parte: `handlers.test.ts:54`, `read-roles.test.ts:69,78`; caso director criar é `spec-only` |
 | T-5 | integração | Publicar nova versão de coeficiente não altera valores da versão anterior | RN-3 | existe: `service.test.ts:236` |
 | T-6 | unidade | `unit_code` duplicado na mesma copropiedad retorna 409; em copropiedad distinta, aceita | RN-1 | existe: `service.test.ts:88,94` |
