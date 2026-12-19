@@ -425,3 +425,10 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
   - Teste de corrida depende de `pg_locks` e `pg_blocking_pids`; executado só pelo `scripts/test-db.sh`.
   - `scripts/test-db.sh` falhou uma vez na provisão do broker MQTT (`Passwords do not match`, antes de qualquer teste). Na repetição, sem mudança de código, passou. Causa não isolada; o script de MQTT não é tocado por este branch.
 - Testes: `service.test.ts` (Postgres: T-M1-RN4-1 a T-M1-RN4-4 e o restante do arquivo) e `owner-rule.test.ts` (sem banco: T-M1-RN4-1, T-M1-RN4-2). Teste de índice: `m1-directorio-rls.test.ts` ("RN-4: a second active copropietario on the same unit is rejected").
+
+## Spec canônica do M1 restaurada (2026-12-18, pedido do dono "Faça isso")
+
+- Branch `docs/m1-spec-canonica-303` a partir de `origin/main` (0487c2d53): `docs/specs/modulos/M1-directorio.md` passa a ser a versão de 303 linhas do commit `a4378e72e` (status parcial 70 alinhado ao índice). Motivo: `c188989a4` removeu 273 linhas dessa spec sem menção; a spec de 303 linhas é a única que define D-M1-3, M1-8, T-12, RN-2, RN-3 e D-M1-1..4.
+- Verificação: 303 linhas; D-M1-3, M1-8 e T-12 presentes; `git diff --check origin/main` exit 0. Três arquivos mudam: a spec (ajuste de exportação e de vigência, ver D-M1-S2 e D-M1-S4), `dashi-taskboard/tasks.md` (+7 linhas) e `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md` (+30 linhas).
+- Decisões adotadas (registro durável no repo: `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md`): D-M1-S1 a D-M1-S5.
+- Pendência: merge só com o sim do dono. Crítico ainda não revisou este branch.
