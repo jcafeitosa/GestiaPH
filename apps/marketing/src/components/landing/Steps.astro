@@ -1,6 +1,8 @@
 ---
+import { getScene, type SceneKey } from "./illustrations/scenes";
+
 interface Props {
-  steps: { title: string; desc: string }[];
+  steps: { title: string; desc: string; scene: SceneKey }[];
 }
 
 const { steps } = Astro.props;
@@ -17,15 +19,21 @@ const { steps } = Astro.props;
     </div>
 
     <ol class="flow mt-12 grid gap-6 lg:grid-cols-3">
-      {steps.map((step, i) => (
-        <li class="reveal glass-card relative flex flex-col rounded-2xl p-6 sm:p-8">
+      {steps.map((step, i) => {
+        const Scene = getScene(step.scene);
+        return (
+        <li class="glass-card relative flex flex-col rounded-2xl p-6 sm:p-8">
           <span class="font-display text-sm font-semibold text-primary tabular-nums" aria-hidden="true">
             {String(i + 1).padStart(2, "0")}
           </span>
+          <div class="mt-6 h-52 overflow-hidden rounded-lg border border-border bg-muted">
+            <Scene />
+          </div>
           <h3 class="mt-6 font-display text-lg font-semibold">{step.title}</h3>
           <p class="mt-2 text-sm text-muted-foreground">{step.desc}</p>
         </li>
-      ))}
+        );
+      })}
     </ol>
   </div>
 </section>

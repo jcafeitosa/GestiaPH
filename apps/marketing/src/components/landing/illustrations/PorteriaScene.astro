@@ -1,0 +1,66 @@
+---
+import "./scene-base.css";
+// Decorative: a log with one visitor cleared and one incident noted, and a visitor at the door.
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  <rect class="sc-line" x="20" y="174" width="280" height="4" rx="2" />
+  <rect class="sc-card" x="28" y="36" width="124" height="96" rx="10" />
+  <rect class="sc-tint" x="38" y="46" width="104" height="34" rx="7" />
+  <rect class="sc-line" x="72" y="55" width="58" height="6" rx="3" />
+  <rect class="sc-line" x="72" y="67" width="38" height="5" rx="2.5" />
+  <g class="pt-badge">
+    <circle class="sc-ok" cx="55" cy="63" r="9" />
+    <path class="sc-check" d="M51 63l2.8 2.8 5.2-5.4" />
+  </g>
+  <rect class="sc-line" x="72" y="95" width="46" height="6" rx="3" />
+  <rect class="sc-line" x="72" y="107" width="58" height="5" rx="2.5" />
+  <g class="pt-alert">
+    <path class="sc-warn" d="M55 92.5l10.5 18.5h-21z" />
+    <path class="sc-check" d="M55 99.5v4.5M55 107.6v.1" />
+  </g>
+  <rect class="sc-card" x="212" y="34" width="84" height="140" rx="8" />
+  <rect class="sc-tint" x="222" y="46" width="64" height="128" rx="4" />
+  <g class="pt-door">
+    <rect class="sc-line" x="222" y="46" width="64" height="128" rx="4" />
+    <circle class="sc-brand" cx="276" cy="112" r="4" />
+  </g>
+  <g class="pt-visitor">
+    <circle class="sc-brand" cx="182" cy="112" r="11" />
+    <path class="sc-brand" d="M165 174v-29a17 17 0 0 1 34 0v29z" />
+  </g>
+</svg>
+
+<style>
+  .pt-door {
+    transform-origin: 0% 50%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-play] .pt-visitor {
+      animation: sc-slide-left 1.6s var(--sc-ease) 0.2s;
+    }
+    .scene[data-play] .pt-badge {
+      animation: sc-pop 0.7s var(--sc-ease) 1.5s;
+    }
+    .scene[data-play] .pt-door {
+      animation: pt-door 2.2s var(--sc-ease) 1.5s;
+    }
+    .scene[data-play] .pt-alert {
+      animation: sc-pop 0.7s var(--sc-ease) 2.4s;
+    }
+  }
+
+  /* The door opens for the visitor and closes again. */
+  @keyframes pt-door {
+    0%,
+    100% {
+      transform: none;
+    }
+    35%,
+    60% {
+      transform: scaleX(0.3);
+    }
+  }
+</style>

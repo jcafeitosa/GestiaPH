@@ -1,0 +1,57 @@
+---
+import "./scene-base.css";
+// Decorative: a council ballot where two votes are recorded and one is still open.
+const rows = [38, 76, 114];
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  <rect class="sc-card" x="24" y="24" width="272" height="152" rx="12" />
+  {rows.map((y, i) => (
+    <g>
+      <rect class="sc-tint" x="40" y={y} width="240" height="30" rx="8" />
+      {i < 2 ? (
+        <g class={`cs-vote cs-vote-${i}`}>
+          <circle class="sc-ok" cx="58" cy={y + 15} r="9" />
+          <path class="sc-check" d={`M54 ${y + 15}l2.6 2.6 5-5.2`} />
+        </g>
+      ) : (
+        <circle class="sc-ring" cx="58" cy={y + 15} r="9" />
+      )}
+      <rect class="sc-line" x="78" y={y + 12} width="110" height="6" rx="3" />
+      <rect class="sc-line" x="200" y={y + 12} width="60" height="6" rx="3" opacity="0.6" />
+    </g>
+  ))}
+  <rect class="sc-line" x="40" y="157" width="240" height="6" rx="3" />
+  <rect class="sc-brand cs-bar" x="40" y="157" width="240" height="6" rx="3" />
+</svg>
+
+<style>
+  /* Resting frame: two of three votes recorded, progress at two thirds. */
+  .cs-bar {
+    transform-origin: 0% 50%;
+    transform: scaleX(0.66);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-play] .cs-vote-0 {
+      animation: sc-pop 0.5s var(--sc-ease) 0.3s;
+    }
+    .scene[data-play] .cs-vote-1 {
+      animation: sc-pop 0.5s var(--sc-ease) 0.8s;
+    }
+    .scene[data-play] .cs-bar {
+      animation: cs-grow 1.2s var(--sc-ease) 1.2s;
+    }
+  }
+
+  @keyframes cs-grow {
+    0%,
+    100% {
+      transform: scaleX(0.66);
+    }
+    30% {
+      transform: scaleX(0.2);
+    }
+  }
+</style>

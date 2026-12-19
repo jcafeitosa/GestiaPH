@@ -1,6 +1,7 @@
 ---
 import Icon from "./Icon.astro";
 import ProductShowcase from "./ProductShowcase.astro";
+import ConjuntoScene from "./illustrations/ConjuntoScene.astro";
 
 interface Props {
   pilot: string;
@@ -16,27 +17,28 @@ const ctaSecondary =
   "glass-pill inline-flex h-11 items-center justify-center rounded-md px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-200 hover:bg-white/10 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8db8e3]";
 ---
 
-<section class="hero relative isolate overflow-hidden text-white" aria-labelledby="hero-title">
+<section class="hero relative isolate overflow-hidden text-white" aria-labelledby="hero-title" data-hero>
   <!-- Decorative aurora: static under prefers-reduced-motion (see style below). Never carries content. -->
-  <div class="aurora pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+  <div class="aurora pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true" data-scene="loop">
     <span class="aurora-blob aurora-blob-a"></span>
     <span class="aurora-blob aurora-blob-b"></span>
     <span class="aurora-blob aurora-blob-c"></span>
     <span class="aurora-grid"></span>
   </div>
 
-  <div class="relative z-10 mx-auto w-full max-w-3xl px-5 pt-28 text-center sm:px-8 sm:pt-32">
+  <div class="hero-fold relative z-10 mx-auto grid w-full max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28 lg:items-center lg:pt-16">
+  <div class="relative z-10 text-center lg:text-left">
     <p class="glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-[#cfe2f5]">
       Para administradoras y conjuntos en Colombia
     </p>
-    <h1 id="hero-title" class="mt-5 font-display text-4xl font-bold leading-[1.05] tracking-tight text-balance sm:text-6xl">
+    <h1 id="hero-title" class="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-tight text-balance sm:mt-5 sm:text-6xl lg:text-[2.75rem] xl:text-[3.25rem]">
       Gestión inteligente <span class="bg-gradient-to-r from-[#8db8e3] via-[#b9a6ff] to-[#6ee7d5] bg-clip-text text-transparent">para su copropiedad</span>
     </h1>
-    <p class="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#cbd5e1] sm:text-lg">
+    <p class="mx-auto mt-4 max-w-2xl text-base sm:mt-5 lg:mx-0 leading-relaxed text-[#cbd5e1] sm:text-lg">
       Portería, PQRS con radicado, reservas y registro de accesos para administradoras con uno o
       varios conjuntos. Un acceso, varios conjuntos.
     </p>
-    <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
+    <div class="mt-6 flex flex-wrap justify-center gap-3 sm:mt-8 lg:justify-start">
       <a class={ctaPrimary} href={pilot}>
         Solicitar piloto
         <Icon d={arrowPath} />
@@ -44,12 +46,21 @@ const ctaSecondary =
       <a class={ctaSecondary} href="#como">Ver cómo funciona</a>
     </div>
   </div>
+  <div class="hero-scene relative" data-scene="loop">
+    <ConjuntoScene />
+    <!-- The sequence loops, so it needs a pause control (WCAG 2.2.2). Revealed only when motion is running. -->
+    <button type="button" class="hero-pause glass-pill absolute right-[13%] bottom-0 sm:right-5 sm:bottom-2 z-10 size-11 place-items-center rounded-full text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8db8e3]" aria-label="Pausar animación" aria-pressed="false" data-hero-pause hidden>
+      <Icon class="size-4 hero-pause-on" d="M9 6v12M15 6v12" />
+      <Icon class="size-4 hero-pause-off" d="M8 5.5v13l10-6.5z" />
+    </button>
+  </div>
+  </div>
 
-  <div class="relative z-10 mt-14 sm:mt-16">
+  <div class="relative z-10 mt-16 sm:mt-24">
     <ProductShowcase />
   </div>
 
-  <ul class="relative z-10 mx-auto mt-14 flex max-w-4xl flex-wrap justify-center gap-2 px-5 pb-20 sm:px-8 sm:pb-24" aria-label="Hecho para Colombia">
+  <ul class="relative z-10 mx-auto mt-14 flex max-w-4xl flex-wrap justify-center gap-2 px-5 pb-20 sm:px-8 sm:pb-24 md:mt-20 lg:mt-28" aria-label="Hecho para Colombia">
     {facts.map((fact) => (
       <li class="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[#dbe8f5]">
         <Icon d={checkPath} class="size-3.5 text-[#8db8e3]" />
@@ -59,7 +70,51 @@ const ctaSecondary =
   </ul>
 </section>
 
+<script>
+  // The pause button appears only where the loop actually runs, and stops the aurora with the scene.
+  const hero = document.querySelector("[data-hero]");
+  const button = hero?.querySelector<HTMLButtonElement>("[data-hero-pause]");
+  if (hero && button && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const paused = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", String(paused));
+      hero.querySelectorAll('[data-scene="loop"]').forEach((el) => el.toggleAttribute("data-user-paused", paused));
+    });
+  }
+</script>
+
 <style>
+  /* First fold: text and scene share it. The scene bleeds past the container on every viewport. */
+  .hero-scene {
+    width: 126%;
+    margin: 0.5rem -13% 0;
+  }
+  .hero-pause:not([hidden]) {
+    display: grid;
+  }
+  .hero-pause[aria-pressed="false"] :global(.hero-pause-off),
+  .hero-pause[aria-pressed="true"] :global(.hero-pause-on) {
+    display: none;
+  }
+  @media (min-width: 640px) {
+    .hero-scene {
+      width: min(100%, 44rem);
+      margin: 1rem auto 0;
+    }
+  }
+  @media (min-width: 1024px) {
+    .hero-fold {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      min-height: min(100svh, 56rem);
+    }
+    .hero-scene {
+      --bleed: clamp(0rem, calc((100vw - 72rem) / 2), 10.5rem);
+      width: calc(100% + var(--bleed) + 1rem);
+      margin: 0;
+    }
+  }
+
   .hero {
     background: linear-gradient(180deg, #0b1220 0%, #0f2a45 100%);
   }
@@ -118,6 +173,11 @@ const ctaSecondary =
     .aurora-blob-c {
       animation: aurora-drift-c 26s ease-in-out infinite alternate;
     }
+  }
+
+  .aurora[data-offscreen] .aurora-blob,
+  .aurora[data-user-paused] .aurora-blob {
+    animation-play-state: paused;
   }
 
   @keyframes aurora-drift-a {

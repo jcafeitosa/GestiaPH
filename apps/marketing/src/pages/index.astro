@@ -7,6 +7,8 @@ import Piloto from "@/components/landing/Piloto.astro";
 import Trust from "@/components/landing/Trust.astro";
 import Faq from "@/components/landing/Faq.astro";
 import Cta from "@/components/landing/Cta.astro";
+import SceneMotion from "@/components/landing/illustrations/SceneMotion.astro";
+import type { SceneKey } from "@/components/landing/illustrations/scenes";
 import Base from "@/layouts/Base.astro";
 import { apiUrl, appLink, pilotUrl } from "@/lib/site-links";
 
@@ -26,22 +28,23 @@ const facts = [
   "PQRS con número de radicado",
 ];
 
-const steps = [
-  { title: "Conversamos", desc: "Revisamos el tamaño de su portafolio y si el piloto encaja con su operación." },
-  { title: "Configuramos su portafolio", desc: "Preparamos sus copropiedades, unidades y roles junto con su equipo." },
-  { title: "Usted invita a su equipo", desc: "Cada persona entra con su correo confirmado y ve solo lo que su rol permite." },
+// "scene" names the illustration of each item (see components/landing/illustrations/scenes.ts).
+const steps: { title: string; desc: string; scene: SceneKey }[] = [
+  { title: "Conversamos", desc: "Revisamos el tamaño de su portafolio y si el piloto encaja con su operación.", scene: "conversacion" },
+  { title: "Configuramos su portafolio", desc: "Preparamos sus copropiedades, unidades y roles junto con su equipo.", scene: "unidades" },
+  { title: "Usted invita a su equipo", desc: "Cada persona entra con su correo confirmado y ve solo lo que su rol permite.", scene: "invitacion" },
 ];
 
 // Only capabilities with a route in apps/api/src/app.ts (checked 2026-12-10). Functions still in development are stated in the section subtitle.
-const modules = [
-  { name: "Portería y acceso", tag: "Acceso", desc: "Consulta de visitantes con hora de ingreso y novedades de seguridad con nivel de severidad.", icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
-  { name: "Paquetería", tag: "Operación", desc: "Consulta de paquetes pendientes por unidad.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
-  { name: "Reservas", tag: "Espacios", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
-  { name: "PQRS con radicado", tag: "Atención", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
-  { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Registro de votos por aprobación del consejo (no determina la validez de decisiones ni de asambleas).", icon: "M5 12l4 4 10-10" },
-  { name: "Mantenimiento", tag: "Operación", desc: "Tareas de mantenimiento con estado y responsable.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
-  { name: "Servicio al cliente", tag: "Atención", desc: "Consulta de casos de servicio al cliente con asunto y estado.", icon: "M5 6h14v9H9l-4 4z" },
-  { name: "Calendario de vencimientos", tag: "Gobierno", desc: "Consulta de vencimientos por área. No calcula plazos legales.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
+const modules: { name: string; tag: string; desc: string; icon: string; scene: SceneKey }[] = [
+  { name: "Portería y acceso", tag: "Acceso", desc: "Consulta de visitantes con hora de ingreso y novedades de seguridad con nivel de severidad.", icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6", scene: "porteria" },
+  { name: "Paquetería", tag: "Operación", desc: "Consulta de paquetes pendientes por unidad.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", scene: "paqueteria" },
+  { name: "Reservas", tag: "Espacios", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4", scene: "reservas" },
+  { name: "PQRS con radicado", tag: "Atención", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6", scene: "pqrs" },
+  { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Registro de votos por aprobación del consejo (no determina la validez de decisiones ni de asambleas).", icon: "M5 12l4 4 10-10", scene: "consejo" },
+  { name: "Mantenimiento", tag: "Operación", desc: "Tareas de mantenimiento con estado y responsable.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4", scene: "mantenimiento" },
+  { name: "Servicio al cliente", tag: "Atención", desc: "Consulta de casos de servicio al cliente con asunto y estado.", icon: "M5 6h14v9H9l-4 4z", scene: "servicio" },
+  { name: "Calendario de vencimientos", tag: "Gobierno", desc: "Consulta de vencimientos por área. No calcula plazos legales.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2", scene: "calendario" },
 ];
 
 const profiles = [
@@ -147,4 +150,5 @@ const faqJsonLd = {
   <Trust trust={trust} limits={limits} />
   <Faq faqs={faqs} />
   <Cta entrar={appLink("/entrar", "cta-final")} pilot={pilotUrl} />
+  <SceneMotion />
 </Base>
