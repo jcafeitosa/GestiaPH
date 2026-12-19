@@ -52,13 +52,11 @@ jobs:
       - name: Install toolchain
         run: bun install --frozen-lockfile
 
-      # Report-only for now: at adoption, bun audit exits 1 on 5 moderate advisories in
-      # build-time transitive deps (css-what via astro/svgo, esbuild via vite/drizzle-kit,
-      # glob via @stoplight/spectral). Flip to a blocking gate once those are fixed or an
-      # allowlist with expiry exists; until then the findings stay visible in the job log.
-      - name: Audit dependencies (bun audit, report-only)
-        continue-on-error: true
-        run: bun audit
+      # Blocking at high severity (threshold in root package.json "audit:deps"). The 5 moderate
+      # advisories in build-time transitive deps (css-what, esbuild, glob) sit below the threshold
+      # and stay visible via `bun audit` in the job log until they are upgraded.
+      - name: Audit dependencies (bun audit, blocks on high)
+        run: bun run audit:deps
 
       - name: Graphify (doctor + AST index)
         run: bun run graphify:check
@@ -338,7 +336,16 @@ jobs:
           REQUIRE_DB: "1"
           REQUIRE_SUPERUSER_DB: "1"
         # The superuser URL is set for this step only (same as the tenant-rls job), so the M43 escalation block runs instead of skipping.
-        run: TEST_SUPERUSER_DATABASE_URL="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph" bun test
+        run: TEST_SUPERUSER_DATABASE_URL="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph" bun test --coverage --coverage-reporter=lcov
+
+      # B-25: coverage is reported, not gated; a threshold needs a measured baseline first (owner decision).
+      - name: Upload API coverage (lcov)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-coverage-lcov
+          path: apps/api/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
 
       - name: CI service container logs
         if: failure()

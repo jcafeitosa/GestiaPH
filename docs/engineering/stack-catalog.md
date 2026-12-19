@@ -31,7 +31,7 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 
 | Stack | Papel no GestiaPH | Documentação oficial | Linha de versão no repo |
 | --- | --- | --- | --- |
-| **Bun** | Runtime da API | https://bun.sh/docs | `oven/bun:alpine` ([`apps/api/Dockerfile`](../../apps/api/Dockerfile)); CI `oven-sh/setup-bun` latest |
+| **Bun** | Runtime da API | https://bun.sh/docs | Imagen base `ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:…` (espejo de `oven/bun`, construido por [`infra/images/bun/Dockerfile`](../../infra/images/bun/Dockerfile)); CI `oven-sh/setup-bun` fijado por SHA con `bun-version: 1.4.5` |
 | **Bun** (tooling raiz) | Workspaces, scripts, `bun test`, Graphify scripts | https://bun.sh/docs | `packageManager` `bun@1.4.5`; único `bun.lock` na raiz; CI `oven-sh/setup-bun` latest |
 | **Python** | Graphify venv | https://docs.python.org/3/ | ≥ 3.10; CI 3.12 |
 | **Docker** | Build e deploy | https://docs.docker.com/ | Engine local |
