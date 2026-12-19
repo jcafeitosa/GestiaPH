@@ -8,7 +8,7 @@ Adotada a versão de 303 linhas (commit `a4378e72e`), restaurada em `docs/m1-spe
 
 ## D-M1-S2 Export do directorio
 
-Quem exporta: `admin_ph` e `consejo`, com log de auditoria (registro: `docs/product/decisoes.md:38`). O director não exporta. A spec restaurada foi alinhada a isso: a coluna de exportação do conselho está marcada, e a do director fica como não permitida. A rota de export continua `spec-only` (backlog M1-6).
+Quem exporta: `admin_ph` e `consejo`, com log de auditoria (registro: `docs/product/decisoes.md:38`). O director não exporta. A spec restaurada foi alinhada a isso: a coluna de exportação marcada é a de admin_ph (1ª coluna) e a de presidente_consejo (4ª coluna); director e accountant ficam como negados. A linha da Consejo no quadro de partes também recebe o direito de exportar com auditoria. A rota de export continua `spec-only` (backlog M1-6).
 
 ## D-M1-S3 Migração do CHECK `value > 0`
 
@@ -22,7 +22,7 @@ Correção de um erro anterior: a primeira versão desta recomendação dizia qu
 
 ## D-M1-S5 Teste da página de coeficientes
 
-Cobertura por enquanto: o gate de envio puro (`coefficientSubmit`, testado). Teste de tela ou E2E continua pendência.
+Cobertura por enquanto: o gate de envio puro `coefficientSubmit` em `apps/web/src/features/directorio/coefficient-draft.ts`, no branch `feat/m1-coeficiente-regras` (6042aa761), com testes. Esse símbolo não existe no branch da spec. Teste de tela ou E2E continua pendência.
 
 ## Pendências que continuam do dono
 

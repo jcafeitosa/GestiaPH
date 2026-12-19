@@ -53,7 +53,7 @@ Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/sr
 | Importar CSV/Excel | ✔ (só CSV) | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Ver coeficientes | ✔ | ✔ leitura | ✖ (código; ver nota) | leitura | ✖ | própria unidad (não implementado, M1-9) |
 | Alterar coeficiente vigente | ✔ com versão nova | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✔ com auditoria (D-6) | ✖ | ✖ | ✖ |
+| Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✖ | ✔ com auditoria (D-6) | ✖ | ✖ |
 
 Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coeficiente recusam staff. Q-5 está resolvido (DC-2). Divergência registrada: a matriz anterior dava leitura de coeficientes a `accountant`, mas o código só admite admin_ph, director e consejo; a matriz segue o código até o CPO confirmar (M1-9). Papéis existentes em `apps/api/src/auth/roles.ts:6-20` (`director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `residente`, `copropietario`). Membro de teste `residente` em `apps/api/src/tenant/dev-store.ts:46-50` (fixture).
 
@@ -61,10 +61,10 @@ Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coefic
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6; só admin_ph e consejo, o director fica de fora) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18) | assinatura GestiaPH (M60) | via SAC/contrato |
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6; só admin_ph, ver matriz acima) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18) | assinatura GestiaPH (M60) | via SAC/contrato |
 | Copropietario | coeficiente correto da própria unidade | ver própria unidad e coeficiente (M1-9) | manter dados atualizados | própria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
 | Residente (não proprietário) | vínculo reconhecido | ver própria unidad | dados verdadeiros | própria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
-| Consejo | fiscalização do directorio | leitura de unidades/coeficientes | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
+| Consejo | fiscalização do directorio | leitura de unidades/coeficientes; exportar directorio com auditoria (D-6) | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
 | Accountant | base para cartera/contabilidade | — (código atual nega; divergência M1-9) | não alterar coeficiente | — hoje | — | — | via administradora |
 | Staff/portería | identificar unidade | leitura só de unidades | não ver persona/coeficiente | unidades | — | — | — |
 | Plataforma (GestiaPH) | tenant isolado por RLS | — | isolamento cross-tenant testado (T-1) | métricas sem PII | — | custo da operação | — |
