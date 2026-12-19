@@ -28,14 +28,14 @@ Texto registrado (registro interno do CTO, fora do repositório; não é citaç�
 
 - Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
 - Escrita de persons, coeficientes e versões de coeficiente só para admin_ph; a leitura segue o que o código define (readContext).
-- Delegação: regra de delegação registrada pelo CTO, fora do repositório, não verificada aqui. Quem pode receber = pessoa cadastrada na administradora; uma pessoa por delegação; excluídos `accountant` e papéis de plataforma; prazo máximo de 90 dias, renovável por ato explícito; alcance só unidades. A mesma regra consta, com a mesma marcação, na spec `docs/specs/modulos/M1-directorio.md` (nota abaixo da tabela de partes, §3). Este registro não define o mecanismo técnico (tela, auditoria, revogação), que vai para a spec do M1.
+- Delegação: regra de delegação registrada pelo CTO, fora do repositório, não verificada aqui. Quem recebe, prazo e alcance estão pendentes de definição na spec do M1, assim como o mecanismo técnico (tela, auditoria, revogação). A spec `docs/specs/modulos/M1-directorio.md` (§3, nota antes da matriz de permissões) registra a mesma pendência.
 - Export (D-6), fora desta decisão: o registro in-repo é `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10: `admin_ph` e consejo exportam, com log de auditoria). Este documento não trata do export; o efeito do registro interno de 2026-12-18 sobre `decisoes.md:38` não é verificável aqui.
 
 ## 5. Status
 
 - Decidida: sim, pelo dono/CEO em 2026-12-18, segundo registro interno do CTO (fora do repositório, não verificável aqui).
 - Delegação: regra registrada pelo CTO, fora do repositório, não verificada aqui. Mecanismo (implementação e spec de tela, auditoria e revogação): pendente; não há implementação nem spec de delegação até este ponto.
-- Export (D-6): não é objeto desta decisão. Registro in-repo: `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10). Se o export entra no escopo do M1 é pendência do dono (`dashi-taskboard/tasks.md:413`).
+- Export (D-6): não é objeto desta decisão. Registro in-repo: `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10).
 
 ## 6. Condição de merge
 
@@ -48,7 +48,7 @@ Registro do CTO, fora do repositório, não verificável aqui (não é fala do d
 
 ## 7. Confirmação do dono (chamada de voz, 2026-12-18)
 
-- Na chamada de voz, o CTO perguntou ao dono se devia registrar a decisão da seção 2 com a confirmação dele por escrito, ou manter como estava. A resposta do dono, na mesma chamada, foi: "Sim, documento e tudo."
+- Na chamada de voz, o assistente (Claude) perguntou ao dono se devia registrar a decisão da seção 2 com a confirmação dele por escrito, ou manter como estava. A resposta do dono, na mesma chamada, foi: "Sim, documento e tudo."
 - O que isso confirma: que o dono quer a decisão da seção 2 documentada no repositório, com a confirmação de voz registrada aqui.
 - O que isso não confirma: não existe assinatura ou texto escrito do dono nesta data. A transcrição da chamada não foi conferida palavra por palavra, e a regra de delegação da seção 4 continua sem verificação no repositório.
 - Efeito no PR #1153: a linha "Importar CSV/Excel" da matriz de permissões da spec `docs/specs/modulos/M1-directorio.md` marca o diretor como permitido, e a delegação aparece como nota pendente de especificação.

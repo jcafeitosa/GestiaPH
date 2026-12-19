@@ -52,7 +52,7 @@ Delegação do poder de importar pelo diretor: regra registrada pelo CTO, não v
 | --- | --- | --- | --- | --- | --- | --- |
 | Ver unidades e personas | ✔ | unidades, personas (sem e-mail/teléfono) e coeficientes (DC-2) | ✖ | unidades, coeficientes e nome de persona (existe, `handlers.ts:83-97`) | ✖ | própria unidad (não implementado, M1-9) |
 | Criar / editar unidad | ✔ | ✔ (decisão do CEO 2026-12-10, `handlers.ts:73-79`) | ✖ | ✖ | ✖ | ✖ |
-| Importar CSV/Excel | ✔ (só CSV) | ✔ (só CSV; decisão do dono 2026-12-18: diretor importa unidades; registro em `docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md`) | ✖ | ✖ | ✖ | ✖ |
+| Importar CSV/Excel | ✔ (só CSV) | ✔ (só CSV; decisão do CEO 2026-12-10, confirmada pelo dono em 2026-12-18; registro em `docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md`) | ✖ | ✖ | ✖ | ✖ |
 | Ver coeficientes | ✔ | ✔ leitura | ✖ (código; ver nota) | leitura | ✖ | própria unidad (não implementado, M1-9) |
 | Alterar coeficiente vigente | ✔ com versão nova | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✖ | ✔ com auditoria (D-6) | ✖ | ✖ |
@@ -116,7 +116,7 @@ Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`
 
 ## 6. API e contratos
 
-Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/modules/directorio/handlers.ts`), exceto o export de directorio e as regras marcadas como pendentes de implementação (M1-7). `packages/contracts/src/directorio.ts` já tem os schemas de unidad (`unitSchema`) e de persona (`personSchema`, `personCreateBodySchema`). Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
+Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/modules/directorio/handlers.ts`), exceto as regras marcadas como pendentes de implementação (M1-7). `packages/contracts/src/directorio.ts` já tem os schemas de unidad (`unitSchema`) e de persona (`personSchema`, `personCreateBodySchema`). Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
 
 | Método | Rota | Papel | Sucesso | Erros |
 | --- | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/m
 | POST | `/v1/coefficients/versions/:id/publish` | admin_ph | 200 | 409 já publicada; 409 `versionOrderInvalid` (vigência anterior ou igual à versão em vigor, RN-3); 422 soma inválida |
 | POST | `/v1/onboarding/imports` | admin_ph, director | 202 com `import_id` | 400 formato; 422 relatório por linha (RN-5); 409 `Idempotency-Key` repetida com corpo diferente |
 
-Export de directorio: D-6 está `aceita` (administrador e consejo exportam, com log de auditoria), mas a rota ainda não existe no repo (`spec-only`; backlog M1-6).
+Export de directorio: D-6 está `aceita` (administrador e consejo exportam, com log de auditoria) e a rota `GET /v1/units/export` existe (`handleExportUnits` em `apps/api/src/modules/directorio/handlers.ts`): exporta só colunas de unidad, sem dados de contato.
 
 Padrão de erro: `errorResponse(...)` em es-CO (`apps/api/src/tenant/errors.ts`). Import de arquivo usa `Idempotency-Key` header (planejado).
 
@@ -189,7 +189,7 @@ Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 s
 | T-1 | integração Postgres (CI `tenant-rls`) | Usuário de coproperty A não lê nem grava `unit` de coproperty B | RLS (isolamento) | existe: `apps/api/src/tenant/m1-directorio-rls.test.ts` |
 | T-2 | integração | Soma de coeficientes ≠ 100 % é rejeitada em publish (422) e o draft permanece | RN-2, US-3 | existe: `apps/api/src/modules/directorio/service.test.ts:280` |
 | T-3 | integração | Import com uma linha inválida não grava nenhuma linha | RN-5, US-2 | existe: `service.test.ts:135` |
-| T-4 | integração | Residente recebe 403 em POST `/v1/units`; porteria recebe 403 em criar e editar; director e admin_ph criam | Matriz de permissões | existe em parte: `handlers.test.ts:54`, `read-roles.test.ts:69,78`; caso director criar é `spec-only` |
+| T-4 | integração | Residente recebe 403 em POST `/v1/units`; porteria recebe 403 em criar e editar; director e admin_ph criam | Matriz de permissões | existe em parte: `handlers.test.ts:54`, `read-roles.test.ts:69,78`; director criar: `unit-write-role.test.ts` e `read-roles.test.ts` |
 | T-5 | integração | Publicar nova versão de coeficiente não altera valores da versão anterior | RN-3 | existe: `service.test.ts:236` |
 | T-6 | unidade | `unit_code` duplicado na mesma copropiedad retorna 409; em copropiedad distinta, aceita | RN-1 | existe: `service.test.ts:88,94` |
 | T-7 | integração | Copropietario lê apenas a própria unidad e o coeficiente dela; outra unidad retorna 403/404. Hoje falha: `readContext` devolve 403 a copropietario | US-4, RN-4 | spec-only (M1-9) |
