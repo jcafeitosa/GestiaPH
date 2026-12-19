@@ -13,8 +13,10 @@ Documento único de fonte e detalhes do bloco "Cobertura de países" das specs e
 
 ## 2. Fonte
 
-- Orientação do dono por voz em 2026-12-18, relatada na mensagem do commit `2bb6e97c8` (PR #1156).
-- Não há registro escrito do dono no repositório. Confirmação escrita: pendente. A lista ainda não tem ID de decisão.
+- O PR #1156 descreve a origem de duas formas, e o repositório não permite escolher uma:
+  - commit `2bb6e97c8`: decisão do dono por voz em 2026-12-18;
+  - commit `61718d696` (só na M1): registro do CTO de 2026-12-18, fora do repositório.
+- Nos dois casos, não há registro escrito do dono no repositório. Confirmação escrita e ID de decisão: pendentes do dono.
 - D-J1 (modelo núcleo + pacote + adaptadores) e D-J2 (ordem de países após `CO`) são outras decisões e continuam `pendente CEO` em [multi-pais-nucleo-y-adaptadores.md](../architecture/multi-pais-nucleo-y-adaptadores.md) §9. Esta lista não fixa a ordem. Os exemplos de países daquele documento (§1 e D-J2) são anteriores a ela e citam `PE` e `EC`.
 
 ## 3. Regra legal e fiscal fora da Colômbia
@@ -34,7 +36,13 @@ Estar na lista não libera o país. As condições para um país virar `ativo` e
 | `UY` | 9 | `CI`, `RUT` | não | 0/2 |
 | `MX` | 10 | `RFC`, `CURP` | sim | 0/5 |
 
-Contagem feita sobre `country_packs/<CC>/*.json`; a última coluna conta `source_ref` em `jurisdiction_rule.json`.
+Para refazer a contagem (na raiz do repositório; imprime país, arquivos e `source_ref`/regras):
+
+```bash
+for c in CO AR CL PY UY MX; do
+  echo "$c $(ls country_packs/$c/*.json | wc -l) $(grep -c '"source_ref"' country_packs/$c/jurisdiction_rule.json)/$(grep -c '"rule_key"' country_packs/$c/jurisdiction_rule.json)"
+done
+```
 
 | Fato | Evidência |
 | --- | --- |
