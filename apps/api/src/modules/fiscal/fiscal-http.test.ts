@@ -107,6 +107,12 @@ async function numberRow(consecutive: bigint) {
   });
 }
 
+async function stateOf(id: string): Promise<string | undefined> {
+  const res = await call("GET", `/v1/fiscal/emisores/${EMISOR}/fila`, DEV_USER_IOTA);
+  const { items } = (await res.json()) as { items: Array<{ id: string; state: string }> };
+  return items.find((item) => item.id === id)?.state;
+}
+
 describe.skipIf(!DB_TESTS)("M13 fiscal queue over HTTP (#531, #534)", () => {
   let itemId = "";
 
@@ -204,41 +210,31 @@ describe.skipIf(!DB_TESTS)("M13 fiscal queue over HTTP (#531, #534)", () => {
     expect(await res.json()).toMatchObject({ error: "provider_rejected" });
   });
 
-  test("billing needs the fiscal flag and the issuer habilitado (RN-6)", async () => {
-    const off = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${itemId}/faturar`, DEV_USER_IOTA, {
-      fiscalFlagOn: false,
-      habilitated: true,
-    });
-    expect(off.status).toBe(409);
-    expect(await off.json()).toMatchObject({ error: "fiscal_flag_off" });
-
-    const notHabilitated = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${itemId}/faturar`, DEV_USER_IOTA, {
-      fiscalFlagOn: true,
-      habilitated: false,
-    });
-    expect(notHabilitated.status).toBe(409);
-    expect(await notHabilitated.json()).toMatchObject({ error: "provider_rejected" });
+  test("the client cannot bill by sending the production locks (M13-01, RN-6)", async () => {
+    const flagBodies = [
+      { fiscalFlagOn: true, habilitated: true },
+      { fiscalFlagOn: true },
+      { habilitated: true },
+    ];
+    for (const body of flagBodies) {
+      const res = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${itemId}/faturar`, DEV_USER_IOTA, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "validation_failed" });
+    }
+    expect(await stateOf(itemId)).toBe("registrada");
   });
 
-  test("bills a registered item (faturada is terminal)", async () => {
-    const res = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${itemId}/faturar`, DEV_USER_IOTA, {
-      fiscalFlagOn: true,
-      habilitated: true,
-    });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { item: { state: string } }).item.state).toBe("faturada");
-
-    const again = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${itemId}/event`, DEV_USER_IOTA, {
-      type: "cancel",
-    });
-    expect(again.status).toBe(409);
-    expect(await again.json()).toMatchObject({ error: "invalid_transition" });
+  test("billing stays refused while the server has no production source (fail closed, RN-6)", async () => {
+    const res = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${itemId}/faturar`, DEV_USER_IOTA, {});
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "fiscal_flag_off" });
+    expect(await stateOf(itemId)).toBe("registrada");
   });
 
   test("the list filters by state", async () => {
-    const billed = await call("GET", `/v1/fiscal/emisores/${EMISOR}/fila?state=faturada`, DEV_USER_IOTA);
-    expect(billed.status).toBe(200);
-    expect(((await billed.json()) as { items: Array<{ id: string }> }).items.map((i) => i.id)).toContain(itemId);
+    const registered = await call("GET", `/v1/fiscal/emisores/${EMISOR}/fila?state=registrada`, DEV_USER_IOTA);
+    expect(registered.status).toBe(200);
+    expect(((await registered.json()) as { items: Array<{ id: string }> }).items.map((i) => i.id)).toContain(itemId);
 
     const pending = await call("GET", `/v1/fiscal/emisores/${EMISOR}/fila?state=a_emitir`, DEV_USER_IOTA);
     expect(pending.status).toBe(200);
@@ -312,17 +308,12 @@ describe.skipIf(!DB_TESTS)("M13 fiscal queue over HTTP (#531, #534)", () => {
     expect(reused.status).toBe(409);
     expect(await reused.json()).toMatchObject({ error: "conflict" });
 
-    // The corrected invoice takes the next number and can be billed.
+    // The corrected invoice takes the next number.
     const next = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${item.id}/registro`, DEV_USER_IOTA, {
       record: record("21"),
     });
     expect(next.status).toBe(200);
-    const billed = await call("POST", `/v1/fiscal/emisores/${EMISOR}/fila/${item.id}/faturar`, DEV_USER_IOTA, {
-      fiscalFlagOn: true,
-      habilitated: true,
-    });
-    expect(billed.status).toBe(200);
-    expect(((await billed.json()) as { item: { state: string } }).item.state).toBe("faturada");
+    expect(((await next.json()) as { item: { state: string } }).item.state).toBe("registrada");
   });
 
   test("another coproperty cannot see or change the item (#533)", async () => {
