@@ -19,7 +19,7 @@ country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Módulo de gestión de cobranza de cuotas y multas para conjuntos residenciales, con RLS por `coproperty_id`, integración con pasarelas de pago y cumplimiento jurisdiccional.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fuente: decisión del dueño por voz el 2026-12-18; confirmación escrita pendiente (D-J1). `BR` queda fuera del sistema (D-O1). `BO`, `EC`, `PE` y `VE` quedan fuera de esta ronda.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fuente: decisión del dueño por voz el 2026-12-18; confirmación escrita pendiente. `BR` queda fuera del sistema (D-O1). `BO`, `EC`, `PE` y `VE` quedan fuera de esta ronda.
 
 > **Jurisdicción aplicable:** `CO` (implementación actual). Los demás países entran por su paquete `country_packs/<CC>/`, según la [arquitectura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 

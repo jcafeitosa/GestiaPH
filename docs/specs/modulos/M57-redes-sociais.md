@@ -25,7 +25,7 @@ country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono SD — [índice único de módulos](../../modulos/README.md). Gestión completa de comunicaciones en redes sociales para el conjunto residencial, con integración obligatoria al SAC (M21) y D6 WhatsApp solo via Baileys. Dónde el status/§9 divergir de esta línea, vale la auditoría; el texto original queda como registro hasta la próxima revisión de la spec.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente. `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
