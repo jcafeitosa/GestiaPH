@@ -224,6 +224,9 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     expectClientError(await call("/v1/onboarding/imports", { ...adminA, raw: bad, contentType: "text/csv" }));
   });
 
+  const unitsNamed = (unitCode: string) =>
+    ownerTx(A, (tx) => tx.select({ id: units.id }).from(units).where(eq(units.unitCode, unitCode)));
+
   test("POST /v1/onboarding/imports?dry_run=true: admin gets the dry-run summary (200) and nothing is written", async () => {
     const csv = `unit_code,unit_type\nT${RUN}-206,casa\n`;
     const res = await call("/v1/onboarding/imports?dry_run=true", { ...adminA, raw: csv, contentType: "text/csv" });
@@ -232,10 +235,7 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     expect(parsed.inserted).toBe(1);
     expect(parsed.coefficient_version).toBeNull();
 
-    const written = await ownerTx(A, (tx) =>
-      tx.select({ id: units.id }).from(units).where(eq(units.unitCode, `T${RUN}-206`)),
-    );
-    expect(written).toHaveLength(0);
+    expect(await unitsNamed(`T${RUN}-206`)).toHaveLength(0);
   });
 
   test("POST /v1/onboarding/imports: one refused line refuses the whole file (422, nothing written; RN-5)", async () => {
@@ -243,6 +243,18 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     const res = await call("/v1/onboarding/imports", { ...adminA, raw: mixed, contentType: "text/csv" });
     const rejected = await parseOk(res, onboardingImportRejectedSchema, 422);
     expect(rejected.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["3:unit_type"]);
+    expect(await unitsNamed(`T${RUN}-203`)).toHaveLength(0);
+
+    const dry = await call("/v1/onboarding/imports?dry_run=true", { ...adminA, raw: mixed, contentType: "text/csv" });
+    expect(await parseOk(dry, onboardingImportRejectedSchema, 422)).toEqual(rejected);
+  });
+
+  test("POST /v1/onboarding/imports: text PostgreSQL cannot store is a row error (422), not a failed write", async () => {
+    const csv = `unit_code,unit_type\nT${RUN}-207,casa\nT${RUN}-\u0000208,casa\n`;
+    const res = await call("/v1/onboarding/imports", { ...adminA, raw: csv, contentType: "text/csv" });
+    const rejected = await parseOk(res, onboardingImportRejectedSchema, 422);
+    expect(rejected.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["3:unit_code"]);
+    expect(await unitsNamed(`T${RUN}-207`)).toHaveLength(0);
   });
 
   test("POST /v1/onboarding/imports: an xlsx that expands past the ceiling is refused (422, archive-limit body)", async () => {

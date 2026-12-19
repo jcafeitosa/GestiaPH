@@ -2,7 +2,8 @@
 // and the 1 MiB upload limit counts compressed bytes only, so a small upload can expand to close to 1 GiB. This module
 // reads the zip central directory itself, cross-checks each entry against its local header, and inflates every entry
 // under one shared byte budget before the spreadsheet reader sees the file. Declared sizes are not trusted: the inflated
-// length and CRC of each entry must match them.
+// length and CRC of each entry must match them. It also bounds the grid each worksheet asks for (see checkSheetGrid): the
+// reader fills every gap up to the last row and column an address names, so a 2 KB file can ask for 100 million rows.
 import { crc32, inflateRawSync } from "node:zlib";
 
 /**
@@ -16,6 +17,14 @@ import { crc32, inflateRawSync } from "node:zlib";
 export const MAX_XLSX_UNCOMPRESSED_BYTES = 10 * 1024 * 1024;
 /** Ceiling on the number of entries (files) in an .xlsx archive. */
 export const MAX_XLSX_ENTRIES = 1000;
+
+/**
+ * Ceilings on the last row and the last column a worksheet may address. The import takes 5000 rows of at most 15 columns;
+ * the rest is slack for blank rows and stray cells. Both also cap the `<row>` count and the `<c>` count of one row, because
+ * elements without an `r` attribute take the next position.
+ */
+export const MAX_XLSX_SHEET_ROWS = 10_000;
+export const MAX_XLSX_SHEET_COLUMNS = 256;
 
 /** "limit": the archive is over a ceiling. "format": the bytes are not a well-formed, self-consistent zip. */
 export type ArchiveCheck = { ok: true } | { ok: false; reason: "limit" | "format" };
@@ -154,9 +163,46 @@ function inspectArchive(bytes: Uint8Array, inflate: RawInflater): ArchiveCheck {
     inflatedTotal += inflated.byteLength;
     if (inflatedTotal > MAX_XLSX_UNCOMPRESSED_BYTES) return OVER_LIMIT;
     if (inflated.byteLength !== size || crc32(inflated) >>> 0 !== crc) throw new MalformedArchive();
+    if (!checkSheetGrid(inflated)) return OVER_LIMIT;
   }
   if (cursor !== eocd) throw new MalformedArchive();
   return { ok: true };
+}
+
+/** A `<row>` or `<c>` start tag, with or without a namespace prefix. */
+const GRID_ELEMENT = /<(?:[^\s<>/:]*:)*(row|c)(?=[\s/>])/g;
+/** Any attribute whose local name is `r`, in either quote style: in a worksheet it always holds a row or cell address. */
+const GRID_ADDRESS = /(?<![\w.-])r\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+/** The only address forms accepted: "12" or "AB12". Exponents, hex and character references are refused, not decoded. */
+const PLAIN_ADDRESS = /^([A-Z]{0,3})([0-9]{1,7})$/;
+
+/**
+ * True when an entry asks the reader for a grid within the ceilings. Only entries that mention `sheetData` hold a grid;
+ * the reader ignores `<row>` and `<c>` outside that element. This is a text scan and not an XML parse, so it errs on the
+ * side of refusal: an address in any form other than the plain one makes the file malformed.
+ */
+function checkSheetGrid(entry: Uint8Array): boolean {
+  const bytes = Buffer.from(entry.buffer, entry.byteOffset, entry.byteLength);
+  if (!bytes.includes("sheetData")) return true;
+  const xml = bytes.toString("latin1");
+  let rows = 0;
+  let cellsInRow = 0;
+  for (const [, element] of xml.matchAll(GRID_ELEMENT)) {
+    if (element === "row") {
+      rows += 1;
+      cellsInRow = 0;
+    } else cellsInRow += 1;
+    if (rows > MAX_XLSX_SHEET_ROWS || cellsInRow > MAX_XLSX_SHEET_COLUMNS) return false;
+  }
+  for (const [, doubleQuoted, singleQuoted] of xml.matchAll(GRID_ADDRESS)) {
+    const address = PLAIN_ADDRESS.exec(doubleQuoted ?? singleQuoted ?? "");
+    if (!address) throw new MalformedArchive();
+    const [, letters = "", digits = ""] = address;
+    let column = 0;
+    for (const letter of letters) column = column * 26 + letter.charCodeAt(0) - 64;
+    if (Number(digits) > MAX_XLSX_SHEET_ROWS || column > MAX_XLSX_SHEET_COLUMNS) return false;
+  }
+  return true;
 }
 
 /**

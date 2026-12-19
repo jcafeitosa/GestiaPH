@@ -2,7 +2,6 @@
 // validator the CSV reader uses, so both formats produce the same column checks and the same row report.
 import {
   InvalidInputError,
-  InvalidSpreadsheetError,
   readSheet,
   type SheetData,
 } from "read-excel-file/universal-single-thread";
@@ -39,19 +38,27 @@ function isLegacyXlsBytes(bytes: Uint8Array): boolean {
   return OLE2_MAGIC.every((byte, i) => bytes[i] === byte);
 }
 
-function readErrorMessage(err: unknown): string | null {
+/**
+ * Message for a file the reader refused. The reader works on bytes in memory only, so every throw means the workbook is
+ * unreadable: besides its own error classes it throws plain Error for malformed XML and bad cell addresses.
+ */
+function readErrorMessage(err: unknown): string {
   if (err instanceof InvalidInputError) {
     if (err.code === "XLS_FILE_NOT_SUPPORTED") return LEGACY_XLS;
     if (err.code === "NO_DATA") return "El archivo no tiene datos";
-    return INVALID_FILE;
   }
-  if (err instanceof InvalidSpreadsheetError) return INVALID_FILE;
-  return null;
+  return INVALID_FILE;
 }
+
+/**
+ * Longest cell text handed to the validator. Every field maximum is below it (320, the e-mail), so a cut text is still
+ * refused. Without the cut, thousands of cells that share one multi-megabyte string would each be copied by the validator.
+ */
+const MAX_CELL_TEXT = 1000;
 
 /** A cell as the validator reads it: text, with numbers in their plain form. Dates are flagged by the caller. */
 function cellText(value: unknown): string {
-  if (typeof value === "string") return value;
+  if (typeof value === "string") return value.slice(0, MAX_CELL_TEXT);
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return "";
 }
@@ -81,9 +88,7 @@ export async function parseUnitXlsx(bytes: Uint8Array, read: SheetReader = readS
   try {
     sheet = await read(bytes);
   } catch (err) {
-    const message = readErrorMessage(err);
-    if (message === null) throw err;
-    return { ok: false, kind: "format", message };
+    return { ok: false, kind: "format", message: readErrorMessage(err) };
   }
 
   const lines = sheet.map((cells, index) => ({ line: index + 1, cells }));

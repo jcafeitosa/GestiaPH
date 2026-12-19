@@ -35,11 +35,12 @@ queda como registro, no como instrucción).
 ## 2. Datos (por copropiedad)
 
 - [ ] Unidades importadas con la [plantilla](plantilla-datos/README.md)
-      (`POST /v1/onboarding/imports`, CSV)
-- [ ] El CSV solo carga unidades; copropietarios, coeficientes, contactos
-      y saldos **aún no** los importa el wizard (el paso `units_imported`
-      solo observa que el tenant ya tiene unidades) — se cargan/verifican a
-      mano y se firman en el [checklist go-live](checklist-go-live.md)
+      (`POST /v1/onboarding/imports`, CSV o `.xlsx`)
+- [ ] El archivo carga unidades y, si trae las columnas, copropietarios,
+      residentes y un borrador de coeficientes; los saldos **aún no** se
+      importan (el paso `units_imported` solo observa que el tenant ya tiene
+      unidades) — lo que falte se carga/verifica a mano y se firma en el
+      [checklist go-live](checklist-go-live.md)
 - [ ] Coeficientes suman 100% (verificación firmada, no automática)
 
 ## 3. Pagos y fiscal (si entra en el piloto)

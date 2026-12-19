@@ -1,15 +1,22 @@
 // Unit import from the browser: file type, the workbook upload, the clean summary and the row report of a refused file.
 // fetch is stubbed, so this runs without the API.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { ApiError } from "@/api/client.ts";
 import { importRowErrors, importUnitsFile, isXlsxFile, XLSX_MIME } from "./personas-api.ts";
 
 const originalFetch = globalThis.fetch;
 
-// Bun has no localStorage; the request helper reads the active coproperty from it (same stub as the auth tests).
+// Bun has no localStorage; the request helper reads the active coproperty from it. Restored after this file: the other
+// files of the run install their own.
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+});
+
+afterAll(() => {
+  if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+  else Reflect.deleteProperty(globalThis, "localStorage");
 });
 
 afterEach(() => {

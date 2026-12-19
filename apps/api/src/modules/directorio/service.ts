@@ -218,7 +218,7 @@ export type ImportUnitRow = CreateUnitInput & {
 export type ImportFailedRow = { line: number; field: string; reason: string };
 
 export type ImportUnitsOptions = {
-  /** Validates and plans without writing (the dry-run of #302). */
+  /** Runs the import and rolls it back: same validation and summary, nothing kept (the dry-run of #302). */
   dryRun?: boolean;
   /** Effective date of the draft coefficient version (defaults to today). */
   validFrom?: string;
@@ -394,8 +394,13 @@ async function importBatch(
         (m) => !existingKeys.has(`${m.unitId}:${m.personId}:${m.role}`),
       );
       if (missing.length > 0) {
-        await tx.insert(unitMemberships).values(missing).onConflictDoNothing();
-        membershipsInserted = missing.length;
+        // A unit that already has another active owner keeps it (unit_membership_one_active_owner): count only real inserts.
+        const linked = await tx
+          .insert(unitMemberships)
+          .values(missing)
+          .onConflictDoNothing()
+          .returning({ id: unitMemberships.id });
+        membershipsInserted = linked.length;
       }
     }
 
@@ -413,13 +418,29 @@ async function importBatch(
  * does not total 100 %, or a database failure rolls back the whole file, so no row is kept. runInRequestTx opens that
  * transaction itself and never joins an outer one, so this must be called from outside any request transaction (the
  * route is not wrapped in one). The batches below run inside it as savepoints.
+ * A dry run executes the same import and then rolls it back, so its summary is the one the real run would give.
  */
-export function importUnits(
+export async function importUnits(
   scope: TenantScope,
   rows: ImportUnitRow[],
   options: ImportUnitsOptions = {},
 ): Promise<ImportUnitsResult> {
-  return runInRequestTx(() => importUnitsAllOrNothing(scope, rows, options));
+  if (options.dryRun !== true) return runInRequestTx(() => importUnitsAllOrNothing(scope, rows, options));
+  try {
+    return await runInRequestTx(async () => {
+      throw new DryRunRollback(await importUnitsAllOrNothing(scope, rows, options));
+    });
+  } catch (err) {
+    if (err instanceof DryRunRollback) return err.result;
+    throw err;
+  }
+}
+
+/** Carries a dry run's result out of its transaction: throwing it is what rolls the writes back. */
+class DryRunRollback extends Error {
+  constructor(readonly result: ImportUnitsResult) {
+    super("import dry run rolled back");
+  }
 }
 
 async function importUnitsAllOrNothing(
@@ -468,80 +489,6 @@ async function importUnitsAllOrNothing(
   );
   if (!co) throw new CopropertyNotFoundError();
   const countryCode = co.countryCode;
-
-  if (dryRun) {
-    return withTenantContext(scope, async (tx): Promise<ImportUnitsResult> => {
-      const existing =
-        candidates.length === 0
-          ? []
-          : await tx
-              .select({ unitCode: units.unitCode })
-              .from(units)
-              .where(
-                and(
-                  eq(units.copropertyId, scope.copropertyId),
-                  inArray(units.unitCode, candidates.map((r) => r.unitCode)),
-                ),
-              );
-      const existingCodes = new Set(existing.map((e) => e.unitCode));
-      const inserted = candidates.filter((r) => !existingCodes.has(r.unitCode)).length;
-      const updated = candidates.length - inserted;
-
-      const personsByKey = new Map<string, ImportPersonInput>();
-      for (const r of candidates) {
-        for (const person of [r.owner, r.resident]) {
-          if (!person) continue;
-          const key = `${person.documentType}:${person.documentNumber}`;
-          if (!personsByKey.has(key)) personsByKey.set(key, person);
-        }
-      }
-      let newPersons = 0;
-      for (const person of personsByKey.values()) {
-        const [found] = await tx
-          .select({ id: persons.id })
-          .from(persons)
-          .where(
-            and(
-              eq(persons.copropertyId, scope.copropertyId),
-              eq(persons.documentType, person.documentType),
-              eq(persons.documentNumber, person.documentNumber),
-            ),
-          )
-          .limit(1);
-        if (!found) newPersons++;
-      }
-      const memberships = candidates.reduce(
-        (acc, r) => acc + (r.owner ? 1 : 0) + (r.resident ? 1 : 0),
-        0,
-      );
-      let coefficientVersion: number | null = null;
-      if (anyCoefficient) {
-        const [max] = await tx
-          .select({ v: sql<number>`coalesce(max(${coefficientVersions.version}), 0)` })
-          .from(coefficientVersions)
-          .where(eq(coefficientVersions.copropertyId, scope.copropertyId));
-        coefficientVersion = Number(max?.v ?? 0) + 1;
-      }
-      return {
-        ok: true as const,
-        dryRun,
-        coefficientVersionId: null,
-        inserted,
-        updated,
-        failed,
-        plan: {
-          units: candidates.length,
-          persons: newPersons,
-          memberships,
-          coefficientSum,
-          coefficientVersion,
-          inserted,
-          updated,
-          failed,
-        },
-      };
-    });
-  }
 
   let inserted = 0;
   let updated = 0;
@@ -628,7 +575,8 @@ async function importUnitsAllOrNothing(
   return {
     ok: true as const,
     dryRun,
-    coefficientVersionId,
+    // A dry run's version is rolled back, so it has no id to hand out.
+    coefficientVersionId: dryRun ? null : coefficientVersionId,
     inserted,
     updated,
     failed,

@@ -1,9 +1,11 @@
 // M1 unit import from .xlsx (D3, spec US-2 / RN-5): the workbook is read and checked by the same rules as the CSV.
 // Fixtures are built in memory with fflate, so no binary file is committed. No database involved.
 import { describe, expect, test } from "bun:test";
-import { strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { workbookZip } from "../../../test/xlsx-worst-case.ts";
 import { isXlsxBytes, parseImportBody, parseUnitXlsx, XLSX_CONTENT_TYPE } from "./import-xlsx.ts";
 import { parseUnitImport, parseUnitRecords } from "./onboarding.ts";
+import { MAX_XLSX_UNCOMPRESSED_BYTES } from "./xlsx-archive.ts";
 
 const SPREADSHEET_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -161,7 +163,7 @@ describe("parseUnitXlsx: legacy .xls bytes sent as xlsx", () => {
 
 describe("parseUnitXlsx: zip bomb ceiling", () => {
   test("an archive that inflates past the ceiling is refused as a limit, and the sheet reader is never called", async () => {
-    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(11 * 1024 * 1024) }, { level: 9 });
+    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(MAX_XLSX_UNCOMPRESSED_BYTES + 1024 * 1024) }, { level: 9 });
     let reads = 0;
     const res = await parseUnitXlsx(bomb, async () => {
       reads += 1;
@@ -178,6 +180,54 @@ describe("parseUnitXlsx: zip bomb ceiling", () => {
     if (!res.ok || !("rows" in res)) throw new Error("expected rows");
     expect(res.rows).toHaveLength(2000);
     expect(res.rows[1999]?.unitCode).toBe("2999");
+  });
+});
+
+describe("parseUnitXlsx: hostile XML", () => {
+  const text = (address: string, value: string) => `<c r="${address}" t="inlineStr"><is><t>${value}</t></is></c>`;
+  const HEADER = `<row r="1">${text("A1", "unit_code")}${text("B1", "unit_type")}</row>`;
+  const unitRow = (code: string) => `<row r="2">${text("A2", code)}${text("B2", "casa")}</row>`;
+  const invalidFile = { ok: false, kind: "format", message: "El archivo no es un .xlsx válido" } as const;
+
+  /** The same workbook with a DOCTYPE in front of its worksheet. */
+  function withDoctype(bytes: Uint8Array, doctype: string): Uint8Array {
+    const entries = unzipSync(bytes);
+    const sheet = strFromU8(entries["xl/worksheets/sheet1.xml"] ?? new Uint8Array());
+    return zipSync({ ...entries, "xl/worksheets/sheet1.xml": strToU8(sheet.replace("?>", `?>${doctype}`)) });
+  }
+
+  test.each([
+    ["an external entity", `<!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/passwd">]>`],
+    ["a nested entity", `<!DOCTYPE d [<!ENTITY y "AAAAAAAAAA"><!ENTITY x "&y;&y;&y;&y;&y;&y;&y;&y;&y;&y;">]>`],
+  ])("%s is never expanded: the reference stays literal text", async (_name, doctype) => {
+    const res = await parseUnitXlsx(withDoctype(workbookZip(HEADER + unitRow("&x;")), doctype));
+    expect(res).toMatchObject({ ok: true, rows: [{ unitCode: "&x;" }] });
+  });
+
+  test.each([
+    ["an unclosed tag", `${HEADER}<row r="2"><c`],
+    ["mismatched nesting", HEADER + "<a>".repeat(1000)],
+    ["an invalid character reference", HEADER + unitRow("1&#0;2")],
+    ["a cell address that is not one", `${HEADER}<row r="2"><c r="__proto__"><v>1</v></c></row>`],
+  ])("%s is a format error, not a crash", async (_name, sheetData) => {
+    expect(await parseUnitXlsx(workbookZip(sheetData))).toEqual(invalidFile);
+  });
+
+  test("a small file that addresses a far row or column is refused before the reader sees it", async () => {
+    for (const address of ["A9999999", "XFD2"]) {
+      const bytes = workbookZip(`${HEADER}<row r="${address.replace(/\D/g, "")}"><c r="${address}"><v>1</v></c></row>`);
+      const res = await parseUnitXlsx(bytes, () => Promise.reject(new Error("the reader must not run")));
+      expect(res).toEqual({ ok: false, kind: "limit" });
+    }
+  });
+
+  test("a NUL escaped the way Excel does it refuses the row", async () => {
+    const res = await parseUnitXlsx(workbookZip(HEADER + unitRow("1_x0000_2")));
+    expect(res).toEqual({
+      ok: false,
+      kind: "rows",
+      errors: [{ row: 2, field: "unit_code", message: "La celda tiene caracteres no permitidos" }],
+    });
   });
 });
 

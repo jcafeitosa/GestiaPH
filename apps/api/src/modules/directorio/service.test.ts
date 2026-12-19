@@ -371,6 +371,46 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(residentLinks.length).toBe(1);
   });
 
+  test("dry run reports what the real run then does, on a first import, a re-import and a change of owner", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const person = (id: string) => ({ documentType: "CC", documentNumber: `${id}-${tag}`, fullName: id, email: null, phone: null });
+    const file = (owner: string) => [
+      { row: 2, unitCode: `co-${tag}-1`, unitType: "apartamento", floor: 1, areaM2: null, coefficient: "60", owner: person(owner), resident: person("res") },
+      { row: 3, unitCode: `co-${tag}-2`, unitType: "local", floor: null, areaM2: null, coefficient: "40", owner: null, resident: person("res") },
+    ];
+    const run = async (owner: string, dryRun: boolean) => {
+      const res = await importUnits(scopeA, file(owner), { dryRun, validFrom: "2027-03-01" });
+      if (!res.ok) throw new Error(`import refused: ${res.code}`);
+      return res;
+    };
+    const activeLinks = () =>
+      ownerTx(coA, (tx) =>
+        tx
+          .select({ id: unitMemberships.id })
+          .from(unitMemberships)
+          .innerJoin(units, eq(units.id, unitMemberships.unitId))
+          .where(and(eq(units.copropertyId, coA), like(units.unitCode, `co-${tag}-%`))),
+      );
+
+    const expected = [
+      { owner: "own", inserted: 2, updated: 0, persons: 2, memberships: 3, links: 3 },
+      { owner: "own", inserted: 0, updated: 2, persons: 0, memberships: 0, links: 3 },
+      // RN-4: the unit keeps its active owner, so the new person is created and no link is.
+      { owner: "other", inserted: 0, updated: 2, persons: 1, memberships: 0, links: 3 },
+    ];
+    for (const { owner, links, ...counts } of expected) {
+      const before = (await activeLinks()).length;
+      const dry = await run(owner, true);
+      expect(dry.plan).toMatchObject(counts);
+      expect(dry.coefficientVersionId).toBeNull();
+      expect(await activeLinks()).toHaveLength(before);
+      const real = await run(owner, false);
+      expect(real.plan).toEqual(dry.plan);
+      expect(real.coefficientVersionId).not.toBeNull();
+      expect(await activeLinks()).toHaveLength(links);
+    }
+  });
+
   test("dry run plans the same import and writes nothing", async () => {
     const tag = crypto.randomUUID().slice(0, 8);
     const before = await listUnits(scopeA, { limit: 500, offset: 0 });

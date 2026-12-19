@@ -1,6 +1,6 @@
 // Unit import: a refused .xlsx whose archive expands past the ceiling reaches the user in es-CO, with the reason and the
 // way out. fetch is stubbed, so this runs without the API.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
@@ -9,10 +9,17 @@ import { importUnitsFile, personasErrorMessage, XLSX_MIME } from "./personas-api
 
 const originalFetch = globalThis.fetch;
 
-// Bun has no localStorage; the request helper reads the active coproperty from it (same stub as the other API tests).
+// Bun has no localStorage; the request helper reads the active coproperty from it. Restored after this file: the other
+// files of the run install their own.
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+});
+
+afterAll(() => {
+  if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+  else Reflect.deleteProperty(globalThis, "localStorage");
 });
 
 afterEach(() => {

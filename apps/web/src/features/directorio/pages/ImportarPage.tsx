@@ -14,7 +14,7 @@ import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { importRowErrors, importUnitsFile, isXlsxFile, MAX_IMPORT_BYTES, personasErrorMessage } from "../personas-api.ts";
 import { IMPORT_ERROR_OVERRIDES } from "../import-errors.ts";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
+import { ImportRowErrors } from "../ImportRowErrors.tsx";
 
 export function ImportarPage() {
   const queryClient = useQueryClient();
@@ -106,32 +106,7 @@ export function ImportarPage() {
                 <AlertDescription>{personasErrorMessage(mutation.error, IMPORT_ERROR_OVERRIDES)}</AlertDescription>
               </Alert>
             )}
-            {rowErrors.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium">{t.importar.rowsTitle}</p>
-                <div className="overflow-x-auto rounded-md border">
-                  <Table>
-                    <TableCaption className="sr-only">{t.importar.rowsDescription}</TableCaption>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t.importar.rowColumn}</TableHead>
-                        <TableHead>{t.importar.fieldColumn}</TableHead>
-                        <TableHead>{t.importar.messageColumn}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rowErrors.map((item, index) => (
-                        <TableRow key={`${item.row}-${item.field}-${index}`}>
-                          <TableCell>{item.row}</TableCell>
-                          <TableCell>{item.field}</TableCell>
-                          <TableCell className="whitespace-normal">{item.message}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-            )}
+            <ImportRowErrors errors={rowErrors} />
 
             <div className="flex justify-end">
               <SubmitButton

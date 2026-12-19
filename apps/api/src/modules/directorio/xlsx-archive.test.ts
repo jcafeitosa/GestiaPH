@@ -3,7 +3,15 @@
 import { describe, expect, test } from "bun:test";
 import { constants, deflateRawSync, inflateRawSync } from "node:zlib";
 import { strToU8, zipSync } from "fflate";
-import { checkXlsxArchive, MAX_XLSX_ENTRIES, MAX_XLSX_UNCOMPRESSED_BYTES, type RawInflater } from "./xlsx-archive.ts";
+import { workbookAtSize, workbookZip } from "../../../test/xlsx-worst-case.ts";
+import {
+  checkXlsxArchive,
+  MAX_XLSX_ENTRIES,
+  MAX_XLSX_SHEET_COLUMNS,
+  MAX_XLSX_SHEET_ROWS,
+  MAX_XLSX_UNCOMPRESSED_BYTES,
+  type RawInflater,
+} from "./xlsx-archive.ts";
 
 const MiB = 1024 * 1024;
 const SHEET = "xl/worksheets/sheet1.xml";
@@ -45,9 +53,15 @@ describe("checkXlsxArchive: zip bomb ceiling", () => {
   });
 
   test("entries whose declared sizes add up past the ceiling are refused before the entry that crosses it is inflated", () => {
-    const four = new Uint8Array(4 * MiB);
-    const bytes = zipSync({ "a.bin": four, "b.bin": four, "c.bin": four }, { level: 9 });
+    const half = new Uint8Array(Math.floor(MAX_XLSX_UNCOMPRESSED_BYTES / 2) + 1);
+    const bytes = zipSync({ "a.bin": half, "b.bin": half, "c.bin": half }, { level: 9 });
     expect(checkXlsxArchive(bytes)).toEqual({ ok: false, reason: "limit" });
+  });
+
+  test("an archive whose entries total exactly the ceiling is accepted, and one byte more is refused", () => {
+    // 1000 worst-case rows inflate to about 7.4 MiB; whitespace pads the rest.
+    expect(checkXlsxArchive(workbookAtSize(MAX_XLSX_UNCOMPRESSED_BYTES, 1000))).toEqual({ ok: true });
+    expect(checkXlsxArchive(workbookAtSize(MAX_XLSX_UNCOMPRESSED_BYTES + 1, 1000))).toEqual({ ok: false, reason: "limit" });
   });
 
   test("a stored (uncompressed) entry over the ceiling is refused", () => {
@@ -281,5 +295,42 @@ describe("checkXlsxArchive: the production inflater is capped", () => {
     stream.set(head);
     stream[head.length] = 0x07;
     expect(checkXlsxArchive(rawZip(SHEET, stream, 100))).toEqual({ ok: false, reason: "limit" });
+  });
+});
+
+describe("checkXlsxArchive: worksheet grid", () => {
+  const limit = { ok: false, reason: "limit" } as const;
+  const format = { ok: false, reason: "format" } as const;
+  const cellAt = (address: string) => `<row r="1"><c r="${address}"><v>1</v></c></row>`;
+
+  test("the last row and column inside the ceilings pass, and one past either is refused", () => {
+    expect(checkXlsxArchive(workbookZip(`<row r="${MAX_XLSX_SHEET_ROWS}"/>`))).toEqual({ ok: true });
+    expect(checkXlsxArchive(workbookZip(`<row r="${MAX_XLSX_SHEET_ROWS + 1}"/>`))).toEqual(limit);
+    expect(checkXlsxArchive(workbookZip(cellAt("IV1")))).toEqual({ ok: true });
+    expect(checkXlsxArchive(workbookZip(cellAt("IW1")))).toEqual(limit);
+    expect(checkXlsxArchive(workbookZip(cellAt(`A${MAX_XLSX_SHEET_ROWS + 1}`)))).toEqual(limit);
+  });
+
+  // Every form below reaches the same reader code as r="99999999", so a scan that misses one is bypassed.
+  test.each([
+    ["single quotes", `<row r='9999999'/>`, limit],
+    ["spaces around =", `<row r = "9999999"/>`, limit],
+    ["a newline before the name", `<row\nr="9999999"/>`, limit],
+    ["a namespace prefix", `<x:row x:r="9999999"/>`, limit],
+    ["no space after the previous attribute", `<row s="1"r="9999999"/>`, limit],
+    ["eight digits", `<row r="99999999"/>`, format],
+    ["an exponent", `<row r="1e8"/>`, format],
+    ["hexadecimal", `<row r="0x5F5E0FF"/>`, format],
+    ["a character reference", `<row r="&#57;999999"/>`, format],
+    ["a decoy quote in another attribute", `<row a=" r='" r="9999999" z="'"/>`, format],
+  ])("a far address written with %s is refused", (_form, sheetData, refusal) => {
+    expect(checkXlsxArchive(workbookZip(sheetData))).toEqual(refusal);
+  });
+
+  test("rows and cells with no address count towards the same ceilings", () => {
+    expect(checkXlsxArchive(workbookZip("<row/>".repeat(MAX_XLSX_SHEET_ROWS)))).toEqual({ ok: true });
+    expect(checkXlsxArchive(workbookZip("<row/>".repeat(MAX_XLSX_SHEET_ROWS + 1)))).toEqual(limit);
+    expect(checkXlsxArchive(workbookZip(`<row>${"<c/>".repeat(MAX_XLSX_SHEET_COLUMNS)}</row>`.repeat(2)))).toEqual({ ok: true });
+    expect(checkXlsxArchive(workbookZip(`<row>${"<c/>".repeat(MAX_XLSX_SHEET_COLUMNS + 1)}</row>`))).toEqual(limit);
   });
 });

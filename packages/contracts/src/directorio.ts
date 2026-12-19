@@ -188,9 +188,9 @@ export const onboardingImportRejectedSchema = z.object({
 });
 
 /**
- * 422 body of an .xlsx whose archive expands past the ceiling (`import_archive_too_large`, 10 MiB or 1000 entries). No
- * line report: nothing was read. Nothing was written. The es-CO message is in the error catalogue (web locale
- * directorio-unidades, errors.codes). The OpenAPI catalogue has no error-response slot, so this schema is not in
+ * 422 body of an .xlsx whose archive expands past a ceiling (`import_archive_too_large`: 10 MiB, 1000 entries, or a
+ * worksheet that reaches past row 10,000 or column 256). No line report: nothing was read. Nothing was written. The
+ * es-CO message is in the error catalogue (web locale directorio-unidades, errors.codes). The OpenAPI catalogue has no error-response slot, so this schema is not in
  * openapi.json.
  */
 export const onboardingImportArchiveTooLargeSchema = z.object({

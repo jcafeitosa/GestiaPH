@@ -77,7 +77,7 @@ export type ImportRecord = { line: number; cells: string[]; dateCells?: readonly
 export type ParseResult =
   | { ok: true; rows: ParsedUnitRow[] }
   | { ok: false; kind: "format"; message: string }
-  /** The .xlsx expands past the archive ceiling (zip bomb guard): refused before any spreadsheet parsing. */
+  /** The .xlsx expands past a ceiling (inflated size, entries, or worksheet grid): refused before any spreadsheet parsing. */
   | { ok: false; kind: "limit" }
   | { ok: false; kind: "rows"; errors: RowError[] };
 
@@ -182,6 +182,12 @@ export function parseUnitRecords(header: readonly string[], dataRecords: readonl
       fieldError(row, names[index] ?? "*", "Celda con fecha: escriba el valor como texto o número"),
     );
     errors.push(...dateColumnErrors);
+    // PostgreSQL text cannot hold NUL, and a lone surrogate does not survive UTF-8: report the cell instead of failing the write.
+    const unstorable = names.filter((_, index) => {
+      const value = cells[index] ?? "";
+      return value.includes("\u0000") || !value.isWellFormed();
+    });
+    errors.push(...unstorable.map((name) => fieldError(row, name, "La celda tiene caracteres no permitidos")));
     const get = (name: string) => (col(name) >= 0 ? (cells[col(name)] ?? "").trim() : "");
 
     const unitCode = get("unit_code");

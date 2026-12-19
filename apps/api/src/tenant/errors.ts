@@ -75,7 +75,7 @@ export const tenantErrors = {
   importArchiveTooLarge: {
     code: "import_archive_too_large",
     message:
-      "El archivo .xlsx descomprimido supera 10 MiB o tiene más de 1000 entradas. Guárdelo como .csv o reduzca la hoja.",
+      "El archivo .xlsx supera lo permitido: 10 MiB descomprimido, 1000 entradas, 10 000 filas o 256 columnas por hoja. Guárdelo como .csv o reduzca la hoja.",
     status: 422,
   },
   unitCoefficientChange: {
