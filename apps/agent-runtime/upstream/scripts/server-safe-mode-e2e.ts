@@ -396,7 +396,7 @@ function runCheck(entry: CheckCase): { calls: string[]; exitCode: number } {
         },
       },
     );
-    return { calls: readFileSync(calls, "utf8").split("\n").filter(Boolean), exitCode: result.exitCode };
+    return { calls: readFileSync(calls, "utf8").split("\n").filter(Boolean), exitCode: result.exitCode ?? 1 };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -402,13 +402,9 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
 
+## Spec canônica do M1 restaurada (2026-12-18, pedido do dono "Faça isso")
 
-## M1 importação atômica xlsx: teste cross-tenant (2026-12-18)
-
-Branch local `fix/m1-import-atomico-xlsx`. Condição do crítico para merge: teste cross-tenant da importação (spec M1 linha 62, G-TENANT). Sem push, PR ou merge.
-
-- [x] Serviço: `service.test.ts`, "cross-tenant import". Um `unit_code` de A importado em B não altera a linha de A (valores e `updated_at`) nem gera auditoria nova para A. B cria a linha com `unit.create`. Passa.
-- [x] Rota: `handlers.test.ts`, "M1 onboarding import over HTTP: cross-tenant". Admin de A com header de B recebe 403 e não toca A. Admin de B com header de B e `unit_code` de A recebe 201, e A fica igual. Passa.
-- [ ] Mutação (filtro `copropertyId` removido do SELECT `existing` em `importBatch`): nenhum teste falha. A policy `unit_tenant_isolation` aplica o mesmo predicado sobre `unit` com FORCE RLS para `gestiaph_app` (`apps/api/db/migrations/0003_m1_directorio_e0.sql:109`, reescrita em `0006` e `0108`; FORCE em `0020_force_rls_tenant.sql:23`). O filtro é redundante e sem efeito observável. Decisão do dono: aceitar a cobertura pelo RLS ou manter o filtro como defesa em profundidade sem teste próprio.
-- [x] read-excel-file 9.3.29 não limita o tamanho descompactado nem o número de entradas do zip. `apps/api/node_modules/read-excel-file/modules/zip/unzipFromUint8ArraySync.js:26` (fflate `unzipSync`, só com filtro de nome) é chamado por `modules/export/unpackXlsxFileUniversalSingleThread.js:21`. O único teto é o de bytes comprimidos, `MAX_IMPORT_BYTES` em `apps/api/src/modules/directorio/handlers.ts:39`, aplicado em `handlers.ts:348`. Pendência: definir teto de descompactação antes de aceitar .xlsx de origem não confiável em produção. Fechado: `apps/api/src/modules/directorio/xlsx-archive.ts` lê o diretório central e recusa acima de 10 MiB descomprimidos ou 1000 entradas (422 `import_archive_too_large`), confere cabeçalho local e CRC, e infla cada entrada sob teto antes do `readSheet`. Medido antes: 1,0 MB comprimidos = 961 MB descomprimidos, 4,5 s, RSS 2,46 GB. Depois: recusado em 4 ms, sem chamada ao leitor.
-- [x] `scripts/test-db.sh src/modules/directorio/`: 180 pass, 0 fail. `bun x tsc --noEmit -p tsconfig.json` em `apps/api`: EXIT=0.
+- Branch `docs/m1-spec-canonica-303` a partir de `origin/main` (0487c2d53): `docs/specs/modulos/M1-directorio.md` passa a ser a versão de 303 linhas do commit `a4378e72e` (status parcial 70 alinhado ao índice). Motivo: `c188989a4` removeu 273 linhas dessa spec sem menção; a spec de 303 linhas é a única que define D-M1-3, M1-8, T-12, RN-2, RN-3 e D-M1-1..4.
+- Verificação: 303 linhas; D-M1-3, M1-8 e T-12 presentes; `git diff --check origin/main` exit 0. Três arquivos mudam: a spec (ajuste de exportação e de vigência, ver D-M1-S2 e D-M1-S4), `dashi-taskboard/tasks.md` (+7 linhas) e `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md` (+30 linhas).
+- Decisões adotadas (registro durável no repo: `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md`): D-M1-S1 a D-M1-S5.
+- Pendência: merge só com o sim do dono. Crítico ainda não revisou este branch.
