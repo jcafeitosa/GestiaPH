@@ -72,11 +72,14 @@ export function loadAuditChainKey(env: Record<string, string | undefined> = proc
   return { bytes, keyId: deriveKeyId(bytes) };
 }
 
-/** Same rule as env.ts: APP_ENV wins, then NODE_ENV; with neither set only bun test (NODE_ENV=test) is non-production,
- * so an unconfigured real process fails closed as production. */
+/** Non-production only when every mode that is set says development or test (#1002). A set APP_ENV must not hide a
+ * NODE_ENV=production, so APP_ENV=development with NODE_ENV=production is production. With neither set, only bun test
+ * (NODE_ENV=test) is non-production, so an unconfigured real process fails closed as production. */
 function isProductionEnv(env: Record<string, string | undefined>): boolean {
-  const mode = env.APP_ENV ?? env.NODE_ENV ?? (process.env.NODE_ENV === "test" ? "test" : "production");
-  return mode !== "development" && mode !== "test";
+  // An empty string is a set mode too: it is not development or test, so it fails closed as production.
+  const modes = [env.APP_ENV, env.NODE_ENV].filter((mode): mode is string => mode !== undefined);
+  if (modes.length === 0) return process.env.NODE_ENV !== "test";
+  return modes.some((mode) => mode !== "development" && mode !== "test");
 }
 
 /** Derives a stable key identifier from key bytes (first 8 hex of SHA-256). CISO #633 rotation. */
