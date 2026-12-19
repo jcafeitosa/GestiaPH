@@ -402,39 +402,6 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
 
-
-## Isolamento de estado global no apps/web (`--randomize --seed N`, 2026-12-18)
-
-- Branch `fix/web-seed6-isolamento`, a partir de `origin/main` (`0487c2d53`). Status: corrigido e verificado localmente; **sem PASS, crítico ainda não rodou**. Crítico reprovou duas etapas anteriores (c179612bf e o commit de localStorage, hoje `663f9b7d5`); esta rodada responde às duas.
-- Falha original: `opened bids > the call carries the active coproperty header` (`src/features/proveedor/vendor-opening-client.test.ts:114`, X-Coproperty-Id null) com `bun test --randomize --seed 6` em `apps/web`.
-- Causa (classe, não um arquivo só): arquivos de teste de `apps/web` alteravam estado global sem restaurar. Na base (`origin/main`), `globalThis.localStorage` e o handler de 401 de `api/client.ts` não voltavam ao estado inicial (o handler ficava como no-op, `setUnauthorizedHandler(() => {})`); `fetch` e `console.error` já eram restaurados no `afterEach` (`fetch` em `api/client.test.ts`, `intranet/marketplace-api.test.ts` e `agentes/view-model.test.ts`; `console.error` em `api/client.test.ts`). Agora o handler volta a `undefined` via `clearUnauthorizedHandler`. Bun roda os arquivos em sequência no mesmo processo, então o estado de um arquivo chega ao seguinte.
-  - Evidência da seed 6, medida no estado com a correção só de marketplace (cb44d0db1, anterior a esta rodada): log do teste com falha mostra `setItem= () => {}` e `getItem= null`; desabilitar só o stub de marketplace fez o teste de proveedor passar. Não repetido na árvore atual.
-  - Ordem de carga para a seed 6 (medida no mesmo estado anterior, com log temporário revertido): `intranet/marketplace-api.test.ts` carregou antes de `proveedor/vendor-opening-client.test.ts`. O primeiro instalava stub no-op com `??=`; o segundo via esse stub e não instalava o próprio.
-- Correção, por arquivo: stub de `localStorage` instalado em `beforeAll` e descriptor anterior restaurado em `afterAll` (ou propriedade removida se não existia). Descriptor e `fetch` são capturados em `beforeAll`, não no carregamento do módulo.
-  - `agentes/view-model.test.ts`: stub incondicional em `beforeAll` (antes era `if (!("localStorage" in globalThis))` no carregamento).
-  - `api/client.test.ts`: stub, `originalFetch` e `originalError` em `beforeAll`. O `setItem`/`removeItem` de `localStorage` no teste de cabeçalho dev ficaram dentro do `try`, com `removeItem` no `finally`.
-  - `auth/active-coproperty.test.ts`: stub em `beforeAll`.
-  - `features/proveedor/vendor-opening-client.test.ts`: stub e `data` em `beforeAll`, `data.clear()` em `afterEach`; `installLocalStorage()` removido da chamada `capture()`. Este arquivo não mexia em `localStorage` no carregamento do módulo; instalava o stub na primeira chamada de `capture()`.
-  - `features/intranet/marketplace-api.test.ts`: stub com `defineProperty` em `beforeAll` (antes era `??=`). A asserção `expect(seen).toHaveLength(1)` foi adicionada no commit `663f9b7d5` (não existia em origin/main); depois `seen[0]` com `throw` explícito.
-  - `features/porteria/entry/visitor-entry-canary.test.ts`: fetch e a troca de `localStorage` ficaram dentro do `try`; o `finally` restaura o `fetch` e o descriptor anterior de `localStorage` (reinstala, ou remove se não existia).
-  - `api/client.ts`: nova função `clearUnauthorizedHandler()` que volta o handler a `undefined`. Adição sem mudança de comportamento. Usada no `afterEach` de `api/client.test.ts` (2 blocos) no lugar de `setUnauthorizedHandler(() => {})`.
-- Varredura de seeds (`bun test --randomize --seed N`, N = 1 a 150, `xargs -P 6`, 9 s de parede nesta rodada; cada log conferido com `361 pass` e `0 fail`):
-  - origin/main (`0487c2d53`, medido em worktree separada): exit 1 em 20 seeds: 6, 8, 12, 32, 39, 43, 46, 47, 49, 52, 55, 70, 82, 90, 99, 104, 109, 120, 122, 134.
-  - c179612bf (base desta worktree antes da rodada anterior): exit 1 em 10 seeds: 8, 32, 46, 47, 52, 82, 90, 109, 120, 122.
-  - Árvore atual (663f9b7d5 + esta rodada): exit 0 em 150 de 150 seeds.
-- Verificações (apps/web, árvore atual, exit code):
-  - `bun test` padrão: exit 0, 361 pass, 0 fail.
-  - `bun test --randomize --seed N`, N = 1 a 150: exit 0 em todas (150/150).
-  - `bun run test:web` (raiz): exit 0, 361 pass, 0 fail.
-  - `bun run typecheck:web` (raiz): exit 0.
-  - Biome 2.6.10 lint, sem `--write`, rodado nesta correção com `apps/api/node_modules/.bin/biome lint` (binário já instalado no worktree; `apps/web` não tem biome instalado): `biome --version` = 2.6.10, exit 0, "Checked 7 files", "No fixes applied", nos 7 arquivos alterados (`api/client.ts` e 6 arquivos de teste). Medido após a correção do `client.test.ts` desta rodada.
-  - `bun test` completo em `apps/web` após a correção do `client.test.ts`: exit 0, 361 pass, 0 fail, 53 arquivos.
-  - Config de Biome: versão `^2.6.10` em `apps/api/package.json:39`, resolvida para 2.6.10 em `bun.lock:243`. Não há `biome.json` em `apps/web`; há um em `apps/agent-runtime/upstream/biome.json`. As regras padrão foram usadas em `apps/web`.
-- Correção de texto (commit `663f9b7d5`, reescrito nesta rodada; o original fica em `backup/web-seed6-before-reword`): a mensagem anterior dizia que os arquivos "alteravam globalThis.localStorage no carregamento do módulo". Isso não vale para `vendor-opening-client.test.ts`, que instalava o stub na primeira chamada de `capture()`. A mensagem reescrita descreve isso.
-- Ressalva R1 (corrigida nesta correção): em `apps/web/src/api/client.test.ts`, `console.error` (teste da linha 56) e `fetch` (testes das linhas 93 e 266, e o teste da linha 296) eram alterados sem restauração em `finally`; a restauração vinha só do `afterEach` de arquivo (linha 32). Agora cada um desses testes restaura `fetch` e/ou `console.error` no `finally` (o `finally` do teste de `navigator.onLine`, linha 296 na versão anterior, também restaura `fetch`). `bun test src/api/client.test.ts` depois da correção: 17 pass, 0 fail (não medi o estado anterior).
-- Ponto de atenção: ressalva R1 acima. Na base, `localStorage` e o handler de 401 não voltavam ao estado inicial (o handler ficava como no-op); `fetch` e `console.error` já eram restaurados no `afterEach`. Agora o handler volta a `undefined` e `localStorage` volta ao descriptor anterior; a varredura de 150 seeds não mostrou falha. Não há prova de que outros estados globais não existam; só de que não causaram falha nessas 150 seeds.
-- Pendência de baixo impacto (não alterada no código): `clearUnauthorizedHandler()` em `apps/web/src/api/client.ts` (linha ~62) é exportada só para uso em teste (`afterEach` de `api/client.test.ts`). Pode virar função interna de teste sem mudar comportamento; decisão adiada.
-
 ## Spec canônica do M1 restaurada (2026-12-18, pedido do dono "Faça isso")
 
 - Branch `docs/m1-spec-canonica-303` a partir de `origin/main` (0487c2d53): `docs/specs/modulos/M1-directorio.md` passa a ser a versão de 303 linhas do commit `a4378e72e` (status parcial 70 alinhado ao índice). Motivo: `c188989a4` removeu 273 linhas dessa spec sem menção; a spec de 303 linhas é a única que define D-M1-3, M1-8, T-12, RN-2, RN-3 e D-M1-1..4.
