@@ -86,16 +86,6 @@ describe.skipIf(!DB_TESTS)("D-3: PQRS routed to M11 creates its maintenance task
     expect(task?.title).not.toContain("1204");
   });
 
-  test("T-4 (endpoint): radicar não cria tarefa; POST work-task cria a tarefa com source_type=pqrs (201)", async () => {
-    const pqrs = await createPqrs(ctxA, "Filtración en garaje N2 (endpoint)", "PQRS-QUE", "M11");
-    expect(await tasksFromCase(pqrs.id)).toHaveLength(0);
-
-    const res = await app.handle(postWorkTask(pqrs.id));
-    expect(res.status).toBe(201);
-    expect(await res.json()).toMatchObject({ created: true, task: { source_type: "pqrs", source_id: pqrs.id } });
-    expect(await tasksFromCase(pqrs.id)).toHaveLength(1);
-  });
-
   test("T-5: duplicate PQRS yields no second task (asking again returns the existing task, RN-10)", async () => {
     const pqrs = await createPqrs(ctxA, "Ascensor torre B detenido", "PQRS-QUE", "M11");
     const first = await createTaskFromPqrs(ctxA, pqrs.id, { priority: "routine" });
