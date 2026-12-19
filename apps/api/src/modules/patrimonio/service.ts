@@ -20,6 +20,7 @@ import {
 } from "../../db/schema.ts";
 import type { AssetStatus, AssetCategory, AssetChangeType } from "../../db/schema.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
+import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
@@ -106,6 +107,8 @@ async function copropertyCountry(tx: DbTx, ctx: TenantContext): Promise<string> 
  */
 async function assertActiveResponsible(tx: DbTx, ctx: TenantContext, staffId: string | null): Promise<void> {
   if (staffId === null) return;
+  // A person being anonymized (M1-8) must not become responsible between that check and this write.
+  await lockCoproperty(tx, ctx.copropertyId, "writer");
   const [row] = await tx
     .select({ id: persons.id })
     .from(persons)
