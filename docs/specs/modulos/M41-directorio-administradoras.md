@@ -23,18 +23,12 @@ country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Directório completo de todas as administradoras de condomínios registradas no sistema, com RLS por `coproperty_id` e validação de certificado digital. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente. `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
-
-> **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
-
-> - **Específico da Colômbia (`CO`):** termos citados nesta spec: Ley 1581, America/Bogota, es-CO, Nequi, Daviplata; o restante vem de `country_packs/CO/`.
-> - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
-> - **`AR`, `CL`, `PY`, `UY`, `MX`:** os pacotes `country_packs/<CC>/` existem como configuração. Regra legal, fiscal, de prazo, de consentimento, de documento e autoridade de proteção de dados: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` e `UY` não têm `data_protection.json`). Declarar o pacote não libera o país: exige ADR própria e revisão de gates legais.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 
 Entra (planejado):
-- Catálogo completo de todas as administradoras de condomínios (L1 e L2) com `razão_social`, `nome_fantasia`, `cnpj`, `inscricao_estadual`, `data_fundacao`, `status` (`ATIVA`, `INATIVA`, `SUSPENSA`).
+- Catálogo completo de todas as administradoras de condomínios (L1 e L2) com `razão_social`, `nome_fantasia`, `nit`, `inscricao_estadual`, `data_fundacao`, `status` (`ATIVA`, `INATIVA`, `SUSPENSA`).
 - Associação de cada administradora aos `management_company_id`s correspondentes.
 - Perfis de contato: `email`, `telefone`, `endereco_fiscal`, `horario_atendimento`.
 - Validação de certificado digital (ICP-Brasil equivalent para CO jurisdiction) com vigência e emissor.
@@ -113,7 +107,7 @@ Tabela `administradoras` (nova, com RLS por `coproperty_id`):
 | `id` | uuid | não | não | PK | — |
 | `razão_social` | text | não | sim | unique por `management_company_id` | input admin_ph |
 | `nome_fantasia` | text | sim | sim | — | input admin_ph |
-| `cnpj` | text | não | sim | unique | input admin_ph |
+| `nit` | text | não | sim | unique | input admin_ph |
 | `inscricao_estadual` | text | sim | sim | — | input admin_ph |
 | `data_fundacao` | date | não | não | — | input admin_ph |
 | `status` | enum(`ATIVA`, `INATIVA`, `SUSPENSA`) | não | não | default: `ATIVA` | trigger |
@@ -128,7 +122,7 @@ Tabela `administradoras` (nova, com RLS por `coproperty_id`):
 
 RLS policy: `USING (coproperty_id = current_setting('app.coproperty_id', true)::uuid)` — cada administradora pertence a um `coproperty_id` específico.
 
-Índices: `(cnpj)`, `(inscricao_estadual)`, `(status)`, `(country_code)`.
+Índices: `(nit)`, `(inscricao_estadual)`, `(status)`, `(country_code)`.
 
     70|Seed es-CO (2 administradoras): «Administradora Bogotá Centro» (Bogotá) e «Administradora Medellín Norte» (Medellín), com 2 copropriedades cada, status `ATIVA`, certificados vigentes, emails e telefones registrados, vinculadas a conjuntos 'Los Cedros' e 'Altos del Río' respectively.
 
@@ -146,7 +140,7 @@ RLS policy: `USING (coproperty_id = current_setting('app.coproperty_id', true)::
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/administradoras` | L1/L2 conforme escopo | query: `status?`, `country_code?` | lista paginada | 400; 401; 403 |
-| POST | `/v1/administradoras` | `admin_ph`, `platform_operator` | `{razão_social, nome_fantasia, cnpj, ...}` | administradora criada | 409 `já_existe`; 400 `invalid_cnpj`; 401 |
+| POST | `/v1/administradoras` | `admin_ph`, `platform_operator` | `{razão_social, nome_fantasia, nit, ...}` | administradora criada | 409 `já_existe`; 400 `invalid_nit`; 401 |
 | GET | `/v1/administradoras/:id` | conforme escopo | — | administradora por ID | 404 `not_found`; 403 |
 | PUT | `/v1/administradoras/:id` | `admin_ph`, `platform_operator` | `{razão_social, ...}` | administradora atualizada | 404; 400; 403 |
 | DELETE | `/v1/administradoras/:id` | `admin_ph`, `platform_operator` | — | administradora removida (soft delete) | 404; 403 |
@@ -158,7 +152,7 @@ Não há contrato em `packages/contracts/src/` para admin. Contratos serão adic
 | Campo | es-CO |
 | --- | --- |
 | Erro `409 ja_existe` | `Já existe uma administradora registrada com este NIT para este conjunto.` |
-| Erro `400 invalid_cnpj` | `NIT inválido. Formato e dígito verificador: [PENDENTE-ASESOR].` |
+| Erro `400 invalid_nit` | `NIT inválido. Formato e dígito verificador: [PENDENTE-ASESOR].` |
 | Sucesso criação | `Administradora criada com sucesso.` |
 
 ## 7. Eventos
@@ -186,7 +180,7 @@ Jurisdição `CO` (fase atual) e reaproveitável LATAM:
 | --- | --- | --- |
 | Idioma UI | `es-CO` | mesmo padrão; rótulos traduzidos por `country_pack` |
 | Fuso horário | `America/Bogota` | fuso por `country_pack` |
-| Formato documento | `cnpj: XX.XXX.XXX/XXXX-XX`; `inscricao_estadual` estado-specific | padrão LATAM por país |
+| Formato documento | `nit`: `pattern` do tipo `NIT` em `country_packs/CO/document_types.json`; dígito verificador e equivalente de inscrição estadual: [PENDENTE-ASESOR] | padrão LATAM por país |
 | Retenção Habeas Data | `[PENDENTE-ASESOR]` (Q-3; Ley 1581) | modelo `jurisdiction_rule` por tier |
 | Validação de certificado | vigência atual, emissor reconhecido, ICP-Brasil equivalent para CO | mecanismo genérico por `country_code` |
 | Auditoria | trilha append-only em `access_audit_log` com `country_code` obrigatório | mesma estrutura; campos variantes por país |

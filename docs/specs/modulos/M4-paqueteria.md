@@ -14,7 +14,7 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 ---
 # M4 Paqueteria: especificação técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 70% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo de serviços de entrega e logística com integração country-agnostic + country packs isolados. Padrão de entrega por country_code definido em jurisdiction_rule. Integração com operadores logísticos por country_code.
+> **Estado auditado (2026-12-12):** `parcial` · 15% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo de serviços de entrega e logística com integração country-agnostic + country packs isolados. Padrão de entrega por country_code definido em jurisdiction_rule. Integração com operadores logísticos por country_code. Onde o status/§9 abaixo divergir desta linha, vale a auditoria.
 
 > **Status de evidência:** `auditado`. Integração country_pack definida. Operadores logísticos definidos para CO (Wompi/Davivienda) e MX (Stripe/Konekta). Seed demo es-CO disponível.
 
@@ -22,11 +22,7 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 
 > **Jurisdição aplicável:** `CO` (implementación actual). Expansión prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver sección Requisitos no funcionales y Fora de escopo (D-7).
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente. `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
-
-> - **Específico da Colômbia (`CO`):** termos citados nesta spec: Ley 1581, DIAN, Wompi, COP, America/Bogota, NIT, es-CO, Davivienda; o restante vem de `country_packs/CO/`.
-> - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
-> - **`AR`, `CL`, `PY`, `UY`, `MX`:** os pacotes `country_packs/<CC>/` existem como configuração. Regra legal, fiscal, de prazo, de consentimento, de documento e autoridade de proteção de dados: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` e `UY` não têm `data_protection.json`). Declarar o pacote não libera o país: exige ADR própria e revisão de gates legais.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 > **Público:** operador logístico, admin_ph, residente, consumidor final. Seed demo es-CO.
 

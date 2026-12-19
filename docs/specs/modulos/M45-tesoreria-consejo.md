@@ -16,13 +16,7 @@ Preparação: `bloqueado` (D-1 a D-6, D-R1 e D-R5 pendentes; D-R2 decidida (D24,
 Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
 Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md)
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente. `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
-
-> **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
-
-> - **Específico da Colômbia (`CO`):** termos citados nesta spec: Ley 675, COP, America/Bogota, NIT, es-CO; o restante vem de `country_packs/CO/`.
-> - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
-> - **`AR`, `CL`, `PY`, `UY`, `MX`:** os pacotes `country_packs/<CC>/` existem como configuração. Regra legal, fiscal, de prazo, de consentimento, de documento e autoridade de proteção de dados: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` e `UY` não têm `data_protection.json`). Declarar o pacote não libera o país: exige ADR própria e revisão de gates legais.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

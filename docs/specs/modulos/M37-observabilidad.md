@@ -17,13 +17,7 @@ country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 - **Fontes:** [modulo-auditoria-observabilidad-dashboards.md](../../product/modulo-auditoria-observabilidad-dashboards.md) (eventos L42–55; técnica L56–68; relação com M34 L69–91; permissões L92–102); [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md); [critico-revisao-onda-2-m37-m38.md](../../archive/2026-12/programa/critico-revisao-onda-2-m37-m38.md).
 - **Controles de fraude:** M37 registra uso para M34 (P6) e para a detecção de padrão de M53. Não é controle de fraude por si; alimenta os alertas de M53 (C-12 do mapa: cadastro e avaliação de M52 consomem eventos de uso). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md).
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente. `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
-
-> **Jurisdição aplicável:** `CO` (implementação atual). Os demais países entram pelo pacote `country_packs/<CC>/`, conforme a [arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
-
-> - **Específico da Colômbia (`CO`):** termos citados nesta spec: Ley 1581, DIAN, Wompi, America/Bogota, es-CO; o restante vem de `country_packs/CO/`.
-> - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
-> - **`AR`, `CL`, `PY`, `UY`, `MX`:** os pacotes `country_packs/<CC>/` existem como configuração. Regra legal, fiscal, de prazo, de consentimento, de documento e autoridade de proteção de dados: **[PENDENTE-ASESOR]** (`AR`, `CL`, `PY` e `UY` não têm `data_protection.json`). Declarar o pacote não libera o país: exige ADR própria e revisão de gates legais.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 
