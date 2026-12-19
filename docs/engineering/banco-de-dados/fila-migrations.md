@@ -1,6 +1,6 @@
 ---
-journal_head: 0154
-proximo_slot: 0155
+journal_head: 0155
+proximo_slot: 0156
 atualizado_em: 2026-12-16
 status: accepted
 owner: Banco de dados C
@@ -70,7 +70,8 @@ passa a ser `0118_m42_gaos_usage_aggregate` (em revisão, ainda não mergeado). 
 | 0152 | #905 (#314, #421) | RF-027/RF-149: `retention_policy` global por (país, categoria) com defaults sem prazo (fail-closed), `access_audit_log.purged_at` + guard/função `access_audit_log_purge_expired` (anonimiza, nunca DELETE) e `coproperties.real_personal_data_enabled` default false | **no turno** (renumerado de 0153 após o #891 ocupar 0151 via recorte #964; regra C: 1 policy nova `retention_policy_app_read` TO `gestiaph_app` USING (true), SELECT-only, global sem tenant — allow-list no inventário RLS; RLS sem FORCE, exceção documentada NO_FORCE; função SECURITY DEFINER do owner com GUC conferido dentro e `search_path` com `pg_temp` por último, `EXECUTE` só a `gestiaph_app`; snapshot 0152 regenerado do snapshot 0151 da main + schema do PR, com `prevId` encadeado; seed `retention` incluído) | prazos finais pendentes de parecer (linhas nascem com `period_months` NULL) |
 | 0153 | #969 (recorte do #918; #398, #404) | M60 metering (RF-132/#404): `saas_plan`, `saas_subscription`, `saas_usage_counter` + M13 motor de retenção (RF-126/#398): `saas_retention_rule` e `saas_retention_applied`; 5 tabelas com `coproperty_id`, RLS ENABLE+FORCE e policy TO `gestiaph_app` | **mergeado** (`11bb722f6`, 2026-12-16; journal idx 153 na `main`) | — |
 | 0154 | #963 (preferências pessoais da conta) | `user_preferences` (migration hoje em `0153_user_preferences.sql`, a renumerar para 0154 no PR da FE) | **reservado** (Carlos, 2026-12-16, exceção à regra 1: reserva explícita, não número de turno; a FE renumera a migration no próprio PR, a partir da `main`, e roda o CI de novo) | sem merge até a #963 ficar verde (hoje BEHIND, com falhas de OpenAPI, inventário de rotas e FORCE RLS) |
-| 0155 | #342 (grants de `memberships.roles` e `management_companies.legal_name`) | `ALTER ... GRANT` de coluna para `gestiaph_app`, com teste vermelho antes da migration | **reservado** (Carlos, 2026-12-16, exceção à regra 1, por delegação do Julio para o mutirão #342/#994/#998) | nasce só depois do merge da #999; parecer da Segurança anexado no PR |
+| 0156 | #342 (grants de `memberships.roles` e `management_companies.legal_name`) | `ALTER ... GRANT` de coluna para `gestiaph_app`, com teste vermelho antes da migration | **reservado** (Carlos, 2026-12-16; slot não segurado: renumera para o próximo livre no merge, regra do coordenador) | nasce só depois do merge da #999; parecer da Segurança anexado no PR |
+| 0155 | #1049 (lock-scope: `lock_ai_kill_global` e `lock_rate_limit_bucket`, SECURITY DEFINER) | `ai_kill_global_lock` (singleton owner-only) e 1024 buckets de `public_rate_limit_lock`, ambos sem privilégio para PUBLIC nem roles de app | **reservado** (coordenador, 2026-12-16: slot livre = maior entre journal da main (0154) e reservas (0155), mais 1; renumerado para 0155 pelo coordenador em 2026-12-16, sem reserva de slot) | mergeia com auto-merge após a main e CI verdes; próximos da fila: #1055 e #1059 |
 | — | demais PRs com migration (#625, pilha F2 etc.) | várias | sem slot até o turno | numeração antiga nos corpos é morta; entram na tabela quando o turno for marcado |
 
 Higiene de journal (RF-165, #437): as lacunas de `idx` 0023, 0024, 0036, 0045, 0046, 0048 e

@@ -36,7 +36,7 @@ function hold(mode: "exclusive" | "shared") {
 async function untilLockerBlocked(lockClause: string): Promise<void> {
 	for (let attempt = 0; attempt < 10_000; attempt++) {
 		const blocked = await db.execute(
-			sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query like ${`%coproperties%${lockClause}%`}`,
+			sql`select pid from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and wait_event_type = 'Lock' and query like ${`%coproperties%${lockClause}%`}`,
 		);
 		if (blocked.length > 0) return;
 	}
@@ -50,10 +50,13 @@ describe.skipIf(!DB_TESTS)("coproperty lock modes (#286)", () => {
 		const first = hold("shared");
 		await first.acquired;
 		const second = hold("shared");
-		await second.acquired; // would never resolve if the second shared locker waited on the first
-		first.release();
-		second.release();
-		await Promise.all([first.holder, second.holder]);
+		try {
+			await second.acquired; // would never resolve if the second shared locker waited on the first
+		} finally {
+			first.release();
+			second.release();
+			await Promise.all([first.holder, second.holder]);
+		}
 	});
 
 	test("a shared locker waits while an exclusive holder has the row", async () => {
@@ -64,11 +67,14 @@ describe.skipIf(!DB_TESTS)("coproperty lock modes (#286)", () => {
 		);
 		let done = false;
 		waiter.then(() => (done = true));
-		await untilLockerBlocked("for share");
-		expect(done).toBe(false);
-		excl.release();
-		await excl.holder;
-		await waiter;
+		try {
+			await untilLockerBlocked("for share");
+			expect(done).toBe(false);
+		} finally {
+			excl.release();
+			await excl.holder;
+			await waiter;
+		}
 	});
 
 	test("an exclusive locker waits while a shared holder has the row", async () => {
@@ -79,10 +85,13 @@ describe.skipIf(!DB_TESTS)("coproperty lock modes (#286)", () => {
 		);
 		let done = false;
 		waiter.then(() => (done = true));
-		await untilLockerBlocked("no key update");
-		expect(done).toBe(false);
-		shared.release();
-		await shared.holder;
-		await waiter;
+		try {
+			await untilLockerBlocked("no key update");
+			expect(done).toBe(false);
+		} finally {
+			shared.release();
+			await shared.holder;
+			await waiter;
+		}
 	});
 });
