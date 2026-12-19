@@ -4,6 +4,7 @@ estado: planejado
 completude: 5
 dono: SEG
 prioridade: P2
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M38 Google Workspace L1/L2: especificação técnica
@@ -19,6 +20,8 @@ Evidência verificada:
 - Rotas `/director/google` e `/admin/google` não existem: `apps/web/src/App.tsx`.
 - Sem tabela Google em `apps/api/src/db/schema.ts` (só `managementCompanies`, `coproperties`, `memberships`).
 - Sem role de Google em `apps/api/src/auth/roles.ts:6-19`.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

@@ -4,6 +4,7 @@ estado: parcial
 completude: 20
 dono: SEG
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M39 Asistencia laboral (marcación de ponto): especificação técnica
@@ -22,6 +23,8 @@ Evidência verificada (re-auditoria A-04, 2026-12-12):
 - Rotas `POST/GET /v1/attendance/time-entries` em `apps/api/src/app.ts`; handlers/service/rules/testes em `apps/api/src/modules/attendance/`.
 - Tabela `time_entry` (migration 0106) com policy `TO gestiaph_app` em `apps/api/src/db/schema.ts`; seed demo em `apps/api/src/db/seed/modules/attendance.ts`.
 - Wireframes com rotas planejadas (`app://campo/marcacion`, `/admin/asistencia/*`, `/director/asistencia`): `docs/programa/wireframes-texto-m39-asistencia.md`. Sem rota no `apps/web/src/App.tsx`.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

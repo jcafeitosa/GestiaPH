@@ -13,6 +13,7 @@ importers: ["SD"]
 affected_apis: ["tenant", "council"]
 data_schemas: ["coproperties", "memberships"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M41 Directorio de Administradoras: especificação técnica
 
@@ -22,10 +23,12 @@ version: 1.0.0
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Directório completo de todas as administradoras de condomínios registradas no sistema, com RLS por `coproperty_id` e validação de certificado digital. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
+
 ## 1. Escopo
 
 Entra (planejado):
-- Catálogo completo de todas as administradoras de condomínios (L1 e L2) com `razão_social`, `nome_fantasia`, `cnpj`, `inscricao_estadual`, `data_fundacao`, `status` (`ATIVA`, `INATIVA`, `SUSPENSA`).
+- Catálogo completo de todas as administradoras de condomínios (L1 e L2) com `razão_social`, `nome_fantasia`, `nit`, `inscricao_estadual`, `data_fundacao`, `status` (`ATIVA`, `INATIVA`, `SUSPENSA`).
 - Associação de cada administradora aos `management_company_id`s correspondentes.
 - Perfis de contato: `email`, `telefone`, `endereco_fiscal`, `horario_atendimento`.
 - Validação de certificado digital (ICP-Brasil equivalent para CO jurisdiction) com vigência e emissor.
@@ -104,7 +107,7 @@ Tabela `administradoras` (nova, com RLS por `coproperty_id`):
 | `id` | uuid | não | não | PK | — |
 | `razão_social` | text | não | sim | unique por `management_company_id` | input admin_ph |
 | `nome_fantasia` | text | sim | sim | — | input admin_ph |
-| `cnpj` | text | não | sim | unique | input admin_ph |
+| `nit` | text | não | sim | unique | input admin_ph |
 | `inscricao_estadual` | text | sim | sim | — | input admin_ph |
 | `data_fundacao` | date | não | não | — | input admin_ph |
 | `status` | enum(`ATIVA`, `INATIVA`, `SUSPENSA`) | não | não | default: `ATIVA` | trigger |
@@ -119,7 +122,7 @@ Tabela `administradoras` (nova, com RLS por `coproperty_id`):
 
 RLS policy: `USING (coproperty_id = current_setting('app.coproperty_id', true)::uuid)` — cada administradora pertence a um `coproperty_id` específico.
 
-Índices: `(cnpj)`, `(inscricao_estadual)`, `(status)`, `(country_code)`.
+Índices: `(nit)`, `(inscricao_estadual)`, `(status)`, `(country_code)`.
 
     70|Seed es-CO (2 administradoras): «Administradora Bogotá Centro» (Bogotá) e «Administradora Medellín Norte» (Medellín), com 2 copropriedades cada, status `ATIVA`, certificados vigentes, emails e telefones registrados, vinculadas a conjuntos 'Los Cedros' e 'Altos del Río' respectively.
 
@@ -137,7 +140,7 @@ RLS policy: `USING (coproperty_id = current_setting('app.coproperty_id', true)::
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/administradoras` | L1/L2 conforme escopo | query: `status?`, `country_code?` | lista paginada | 400; 401; 403 |
-| POST | `/v1/administradoras` | `admin_ph`, `platform_operator` | `{razão_social, nome_fantasia, cnpj, ...}` | administradora criada | 409 `já_existe`; 400 `invalid_cnpj`; 401 |
+| POST | `/v1/administradoras` | `admin_ph`, `platform_operator` | `{razão_social, nome_fantasia, nit, ...}` | administradora criada | 409 `já_existe`; 400 `invalid_nit`; 401 |
 | GET | `/v1/administradoras/:id` | conforme escopo | — | administradora por ID | 404 `not_found`; 403 |
 | PUT | `/v1/administradoras/:id` | `admin_ph`, `platform_operator` | `{razão_social, ...}` | administradora atualizada | 404; 400; 403 |
 | DELETE | `/v1/administradoras/:id` | `admin_ph`, `platform_operator` | — | administradora removida (soft delete) | 404; 403 |
@@ -148,8 +151,8 @@ Não há contrato em `packages/contracts/src/` para admin. Contratos serão adic
 
 | Campo | es-CO |
 | --- | --- |
-| Erro `409 ja_existe` | `Já existe uma administradora registrada com este CNPJ para este conjunto.` |
-| Erro `400 invalid_cnpj` | `CNPJ inválido. Formato esperado: XX.XXX.XXX/XXXX-XX.` |
+| Erro `409 ja_existe` | `Já existe uma administradora registrada com este NIT para este conjunto.` |
+| Erro `400 invalid_nit` | `NIT inválido. Formato e dígito verificador: [PENDENTE-ASESOR].` |
 | Sucesso criação | `Administradora criada com sucesso.` |
 
 ## 7. Eventos
@@ -167,7 +170,7 @@ Integrações:
 - M60 faturamento: administradora vinculada à fatura do condomínio (M60-1).
 - M34 auditoria: todas as operações de CRUD gravam `access_audit_log` com `country_code`.
 
-Jurisdição nas integrações (ver `multi-pais-nucleo-y-adaptadores.md`): `country_code` vem do `country pack`; para CO, campos `cnpj`, `inscricao_estadual` são obrigatórios; retenção por Ley 1581 aplicável.
+Jurisdição nas integrações (ver `multi-pais-nucleo-y-adaptadores.md`): `country_code` vem do `country pack`; para CO, o pacote declara os documentos `CC`, `NIT` e `CE` (`country_packs/CO/document_types.json`); inscrição estadual: [PENDENTE-ASESOR]; retenção por Ley 1581 aplicável.
 
 ## 8. Requisitos não funcionais
 
@@ -177,14 +180,14 @@ Jurisdição `CO` (fase atual) e reaproveitável LATAM:
 | --- | --- | --- |
 | Idioma UI | `es-CO` | mesmo padrão; rótulos traduzidos por `country_pack` |
 | Fuso horário | `America/Bogota` | fuso por `country_pack` |
-| Formato documento | `cnpj: XX.XXX.XXX/XXXX-XX`; `inscricao_estadual` estado-specific | padrão LATAM por país |
+| Formato documento | `nit`: `pattern` do tipo `NIT` em `country_packs/CO/document_types.json`; dígito verificador e equivalente de inscrição estadual: [PENDENTE-ASESOR] | padrão LATAM por país |
 | Retenção Habeas Data | `[PENDENTE-ASESOR]` (Q-3; Ley 1581) | modelo `jurisdiction_rule` por tier |
 | Validação de certificado | vigência atual, emissor reconhecido, ICP-Brasil equivalent para CO | mecanismo genérico por `country_code` |
 | Auditoria | trilha append-only em `access_audit_log` com `country_code` obrigatório | mesma estrutura; campos variantes por país |
 
 Não funcionais planejados:
 - Paginação obrigatória em listagens por `scope_id` (G-TENANT).
-- Validação de CNPJ/inscrição estadual por `country_pack`.
+- Validação de NIT por `country_pack` (`country_packs/CO/document_types.json`); regra de verificação do NIT e equivalente de inscrição estadual: [PENDENTE-ASESOR].
 - Ímpares de acesso: `platform_operator` full CRUD, `director` read+update own, `admin_ph` create+own.
 
 ## 9. Estado real no repo
@@ -201,7 +204,7 @@ Não implementado: tabela `administradoras`, APIs `/v1/administradoras*`, roles 
 
 | ID | Reqs | Seed es-CO | when | then_assert | command | expect |
 | --- | --- | --- | --- | --- | --- | --- |
-| M41-AC001 | M41-R001, M41-R002 | 2 copropiedades "Los Cedros" e "Altos del Río" | fixture dev-store | criar administradora via `/v1/administradoras` por `admin_ph` | 201; CNPJ único por conjunto; 409 se CNPJ duplicado no mesmo conjunto | `bun test apps/api/src/tenant/administradoras.test.ts` | exit 0 |
+| M41-AC001 | M41-R001, M41-R002 | 2 copropiedades "Los Cedros" e "Altos del Río" | fixture dev-store | criar administradora via `/v1/administradoras` por `admin_ph` | 201; NIT único por conjunto; 409 se NIT duplicado no mesmo conjunto | `bun test apps/api/src/tenant/administradoras.test.ts` | exit 0 |
 | M41-AC002 | M41-R003 | mesma seed | fixture | criar com certificado expirado | 409 `certificado_expirado`; status `SUSPENSA` | same command | exit 0 |
 | M41-AC003 | M41-R004 | mesma seed | fixture | suspender administradora | todos `management_company_id`s → `SUSPENSA`; novas operações bloqueadas | `bun test apps/api/src/tenant/administradoras.test.ts` | exit 0 |
 | M41-AC004 | M41-R005 | mesma seed | fixture | alterar dado de administradora | `access_audit_log` registrado com `country_code`; resposta 200 | same command | exit 0 |
@@ -254,7 +257,7 @@ Não implementado: tabela `administradoras`, APIs `/v1/administradoras*`, roles 
 ## Jurisdição (multi-país)
    260|
 - Jurisdição aplicável: `CO`.
-- Específico da Colômbia: Ley 1581/2012 (dados em dispositivo e certificado, Q-1, Q-3); `America/Bogota`; es-CO. `cnpj` e `inscricao_estadual` são campos obrigatórios no `country pack` CO.
+- Específico da Colômbia: Ley 1581/2012 (dados em dispositivo e certificado, Q-1, Q-3); `America/Bogota`; es-CO. O `country pack` CO declara os documentos `CC`, `NIT` e `CE` (`country_packs/CO/document_types.json`); inscrição estadual: [PENDENTE-ASESOR].
 - Reaproveitável em outro país: estrutura de tabela, RLS por escopo, CRUD API, paginação. Trocar só campos de documento por `country_pack`.
 - Sem ramo de país no núcleo (ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
 - Residência de dados em dispositivo por país: `[PENDENTE-ASESOR]` antes de expansão.
@@ -263,7 +266,7 @@ Não implementado: tabela `administradoras`, APIs `/v1/administradoras*`, roles 
 
 Aceite do GA apenas com evidência automatizada dos itens abaixo.
    270|
-- **US/RN/T sob medida:** US-1+RN-1/T-1/M41-AC001 (admin_ph cria administradora; CNPJ único por conjunto; 409 se duplicado); US-2+RN-2/RN-3/T-2/M41-AC002 (certificado inválido → 409 `certificado_expirado`; status `SUSPENSA`); US-3+RN-4/RN-5/T-3/M41-AC003 (suspender administradora → todos `management_company_id`s → `SUSPENSA`; novas operações bloqueadas); US-3+RN-5/T-4/M41-AC004 (alterar dado → `access_audit_log` com `country_code`; resposta 200). RN-1..RN-5: validação CNPJ/inscrição estadual por `country_pack`; retenção por Ley 1581 `[PENDENTE-ASESOR]`; certificado vigência+emissor; soft delete via `status`; auditoría append-only com `country_code`.
+- **US/RN/T sob medida:** US-1+RN-1/T-1/M41-AC001 (admin_ph cria administradora; NIT único por conjunto; 409 se duplicado); US-2+RN-2/RN-3/T-2/M41-AC002 (certificado inválido → 409 `certificado_expirado`; status `SUSPENSA`); US-3+RN-4/RN-5/T-3/M41-AC003 (suspender administradora → todos `management_company_id`s → `SUSPENSA`; novas operações bloqueadas); US-3+RN-5/T-4/M41-AC004 (alterar dado → `access_audit_log` com `country_code`; resposta 200). RN-1..RN-5: validação NIT e equivalente de inscrição estadual [PENDENTE-ASESOR] por `country_pack`; retenção por Ley 1581 `[PENDENTE-ASESOR]`; certificado vigência+emissor; soft delete via `status`; auditoría append-only com `country_code`.
 - **Cross-tenant / RLS regra C:** tabela `administradoras` nasce com dono/escopo, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`), e toda leitura de negócio continua filtrada por `coproperty_id` na API sob as policies dos módulos donos. Administradora de A não aparece ao ativar B; revogar administrador de A não lista nem afeta o de B; membership removida some da lista e invalida o cache daquele tenant no próximo uso.
 - **Cross-role (§3):** `platform_operator` full CRUD; `director` leitura+atualização da propria administradora; `admin_ph` cadastro+própria; `conselho` somente leitura do catálogo; residente sem acesso direto ao catálogo (informar-se via ticket/SAC). Residente de A não vê administradora de B nem seus dados; admin_ph de A não cria administradora em B (403 por `coproperty_id`).
 - **Seed es-CO, 2 copropriedades e 2 administradoras:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), mesma administradora pode gerenciar múltiplos conjuntos; usuários es-CO de `admin_ph`, `director`, `conselho`, residente, com textos es-CO e notificações sem conteúdo para provar isolamento.

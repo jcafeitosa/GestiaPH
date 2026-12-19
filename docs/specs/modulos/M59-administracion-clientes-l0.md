@@ -4,6 +4,7 @@ estado: parcial
 completude: 65
 dono: ARQ
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M59 Administración de clientes (L0): especificação técnica
@@ -13,6 +14,8 @@ prioridade: P1
 Status de evidência: `spec-only`. Existe a tabela `coproperties` (tenant) e a página `/plataforma` da `main` (copropiedades e sessões de suporte, somente leitura); não há ciclo de vida de cliente L0.
 Status de preparação: `bloqueado` (G-PLATFORM-ADMIN, G-TENANT; decisões D-1 a D-6 abaixo).
 Jurisdição: `CO`. Contexto: plataforma (ver `docs/programa/ecosistemas-plataforma-y-clientes.md`).
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

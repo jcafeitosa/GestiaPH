@@ -4,6 +4,7 @@ estado: parcial
 completude: 70
 dono: SD
 prioridade: P0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M1 Directorio y onboarding: especificación técnica
@@ -15,6 +16,8 @@ prioridade: P0
 Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, o export e o vínculo persona-unidad.
 Status de preparação: `bloqueado` (G-STAGING para a demo; regra de coeficiente `provisório, confirmar con asesor legal`, D-M1-1 a D-M1-4). G-TENANT está `cumplido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-7 estão aceitas ou delegadas (seção 11); as perguntas Q-2 e Q-3 foram decididas em 2026-12-11 como provisórias (D-M1-1 a D-M1-4, seção 11), sem bloquear o desenvolvimento.
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `coproperties`, `memberships` e `management_companies` (`apps/api/src/db/schema.ts`; `apps/api/db/migrations/0001_tenant_rls.sql:8-11`). As tabelas `unit`, `person`, `unit_membership`, `coefficient_version`, `coefficient_value`, `coproperty_management` têm RLS desde M1-1; `jurisdiction_rule` não tem RLS (só grant SELECT) (`apps/api/db/migrations/0003_m1_directorio_e0.sql`).
 

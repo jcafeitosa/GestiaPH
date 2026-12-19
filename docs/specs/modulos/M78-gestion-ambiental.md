@@ -4,6 +4,7 @@ estado: planejado
 completude: 0
 dono: SD
 prioridade: P3
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M78 Gestión ambiental, residuos y sostenibilidad: especificação técnica
@@ -16,6 +17,8 @@ prioridade: P3
 > abertos. Jurisdição: `CO` (regras por `country_code`, nunca constante de
 > código; Brasil fora do sistema, D-O1). Idioma da spec: pt-BR; textos ao
 > usuário, rótulos e seed em es-CO; identificadores em inglês.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

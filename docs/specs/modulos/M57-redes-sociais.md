@@ -13,6 +13,7 @@ importers: ["SD"]
 affected_apis: ["tenant", "council"]
 data_schemas: ["memberships", "access_audit_log"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M57 Redes Sociais: especificação técnica
 
@@ -23,6 +24,8 @@ version: 1.0.0
 > **D-O3 (ADR accepted > catálogo):** El catálogo de módulos acepta la especificación cuando cumple fronteras técnicas (RLS, gates, frontmatter). M57 entró via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono SD — [índice único de módulos](../../modulos/README.md). Gestión completa de comunicaciones en redes sociales para el conjunto residencial, con integración obligatoria al SAC (M21) y D6 WhatsApp solo via Baileys. Dónde el status/§9 divergir de esta línea, vale la auditoría; el texto original queda como registro hasta la próxima revisión de la spec.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 
@@ -52,7 +55,7 @@ Público: `platform_operator`, `director`, `admin_ph`, `conselho` (presidente, c
 | G-TENANT | `abierto` (`critico-consolidado.md:21`, `:80`, `:109`, `:127`) | RLS por `coproperty_id` es pré-requisito para listagem e CRUD de interações em redes sociais. | CTO |
 | G-PLATFORM-ADMIN | `abierto` (`critico-consolidado.md:63`) | Roles de plataforma e `/v1/social/*` afetam gestão de redes sociais. | CTO + CPO |
 | G-COMPLIANCE-AUDIT | `em progresso` (`critico-consolidado.md:79`) | Trilha de auditoria para todas as operações de CRUD de redes sociais. | CPO + Legal |
-| G-LEGAL-DATA | `abierto` (`critico-consolidado.md:51`) | Validação de dados por Ley 1581 (Q-3) e LGPD para dados de interacción. | Legal |
+| G-LEGAL-DATA | `abierto` (`critico-consolidado.md:51`) | Validação de dados por Ley 1581 (Q-3), inclusive dados de interacción. | Legal |
 
 Liberação: CRUD completo requer G-TENANT e G-PLATFORM-ADMIN abertos.
 

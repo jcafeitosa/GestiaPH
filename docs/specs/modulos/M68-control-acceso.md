@@ -13,10 +13,13 @@ importers: ["ARQ"]
 affected_apis: ["tenant", "platform"]
 data_schemas: ["access_logs", "vehicle_access"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M68 Control de Acceso: especificación técnica
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P4 · dono ARQ — [índice único de módulos](../../modulos/README.md). Control de acceso integral a las instalaciones del conjunto residencial, con RLS por `coproperty_id`, registro de entradas/salidas y gestión de visitantes.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

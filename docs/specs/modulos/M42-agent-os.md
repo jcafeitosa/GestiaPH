@@ -4,6 +4,7 @@ estado: parcial
 completude: 28
 dono: SEG
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M42 Agent OS plataforma (GAOS): especificação técnica
@@ -36,6 +37,8 @@ Fontes:
 - [catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (M42: `:78`, E5, P1)
 
 Caminhos de código relativos à raiz do repo.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

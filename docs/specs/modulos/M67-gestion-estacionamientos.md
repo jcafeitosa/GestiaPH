@@ -13,10 +13,13 @@ importers: ["ARQ"]
 affected_apis: ["tenant", "platform"]
 data_schemas: ["parking_spots", "parking_reservations"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M67 Gestión de Estacionamientos: especificación técnica
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Gestión completa de plazas de garaje y reservas de estacionamiento para conjuntos residenciales, con RLS por `coproperty_id`, control de acceso y seguimiento de ocupación.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

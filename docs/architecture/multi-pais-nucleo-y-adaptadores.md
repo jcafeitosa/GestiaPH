@@ -1,6 +1,6 @@
 # Multi-país: núcleo neutro, pacotes de país e adaptadores
 
-Status: **proposta de engenharia** (`pendente CEO`, ver D-J1). Escopo: Colômbia (`CO`), única implementação. Outros países: D-J1, não decidido. **Brasil fora do sistema (D-O1)**: não entra em nenhum adaptador, campo, regra ou spec.
+Status: **proposta de engenharia** (`pendente CEO`, ver D-J1). Escopo: Colômbia (`CO`), única implementação. Outros países: D-J1, não decidido. Alcance previsto por país e fonte: [cobertura de países](../decisoes/2026-12-18-cobertura-paises.md). **Brasil fora do sistema (D-O1)**: não entra em nenhum adaptador, campo, regra ou spec.
 
 Regra de plataforma (`docs/specs/modulos/README.md`, seção "Jurisdição (multi-país)"): regra legal, fiscal, de prazo, de consentimento e de documento é dado por jurisdição. Este documento define **o que muda no código** para isso e **o que entra só como plugin ou adaptador**.
 

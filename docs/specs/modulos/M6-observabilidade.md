@@ -22,6 +22,8 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 
 > **Jurisdição aplicável:** `CO` (implementación actual). Expansión prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver sección Requisitos no funcionales y Fora de escopo (D-7).
 
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
+
 > **Público:** desenvolvedor, admin_ph, residente, SRE. Seed demo es-CO disponível.
 
 ## 1. Escopo

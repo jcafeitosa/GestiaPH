@@ -13,10 +13,13 @@ importers: ["ARQ"]
 affected_apis: ["tenant", "platform", "external"]
 data_schemas: ["external_integrations", "api_contracts"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M69 Integraciones de Terceros: especificación técnica
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P5 · dono ARQ — [índice único de módulos](../../modulos/README.md). Gestión completa de integraciones con servicios externos, APIs de terceros y conectores para la plataforma GestiaPH, con RLS por `coproperty_id` y registro de contratos.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

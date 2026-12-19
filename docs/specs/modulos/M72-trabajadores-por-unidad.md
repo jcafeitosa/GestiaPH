@@ -4,6 +4,7 @@ estado: planejado
 completude: 5
 dono: ARQ
 prioridade: P2
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M72 Trabajadores por unidad: especificação completa
@@ -31,6 +32,8 @@ prioridade: P2
 > Ley 2466/2025, Decreto 0993/2026, `America/Bogota`, locale `es-CO`, moeda
 > COP. Regra legal/fiscal é dado por jurisdição (`country_code`), nunca
 > constante espalhada no código; Brasil fora do sistema (D-O1).
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 
