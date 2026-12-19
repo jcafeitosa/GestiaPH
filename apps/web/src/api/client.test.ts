@@ -1,19 +1,28 @@
 // Contrato en el borde: una respuesta 2xx que no coincide con el schema se registra y falla con estado de error, sin datos parciales.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { createServer } from "node:net";
 import { esCO } from "../locales/es-CO.ts";
 import { guestPasswordSchema } from "@gestiaph/contracts/directorio";
-import { apiGet, apiGetParsed, apiGetRaw, apiPostRaw, ApiError, errorMessage, errorReference, InvalidResponseError, setUnauthorizedHandler, shouldRetryQuery } from "./client.ts";
+import { apiGet, apiGetParsed, apiGetRaw, apiPostRaw, ApiError, errorMessage, errorReference, InvalidResponseError, setUnauthorizedHandler, clearUnauthorizedHandler, shouldRetryQuery } from "./client.ts";
 
-// Bun has no localStorage; the active-coproperty helper reads it on every request.
+// Bun has no localStorage; the active-coproperty helper reads it on every request. Installed for this file only (beforeAll).
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+let priorLocalStorage: PropertyDescriptor | undefined;
+let originalFetch: typeof fetch;
+let originalError: typeof console.error;
+beforeAll(() => {
+  originalFetch = globalThis.fetch;
+  originalError = console.error;
+  priorLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  });
 });
-
-const originalFetch = globalThis.fetch;
-const originalError = console.error;
+afterAll(() => {
+  if (priorLocalStorage) Object.defineProperty(globalThis, "localStorage", priorLocalStorage);
+  else delete (globalThis as { localStorage?: unknown }).localStorage;
+});
 
 function mockJson(body: unknown, status = 200, headers?: Record<string, string>) {
   globalThis.fetch = (async () =>
@@ -44,20 +53,25 @@ describe("apiGetParsed", () => {
 
   test("throws InvalidResponseError, logs only route and paths, and is not retried", async () => {
     const logged: unknown[][] = [];
-    console.error = (...args: unknown[]) => {
-      logged.push(args);
-    };
-    mockJson({ guest: { ...validGuest.guest, username: "admin", password: "secret-value" } });
+    try {
+      console.error = (...args: unknown[]) => {
+        logged.push(args);
+      };
+      mockJson({ guest: { ...validGuest.guest, username: "admin", password: "secret-value" } });
 
-    const error = await apiGetParsed("/v1/wifi/guest-password?x=1", guestPasswordSchema).catch((e: unknown) => e);
+      const error = await apiGetParsed("/v1/wifi/guest-password?x=1", guestPasswordSchema).catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(InvalidResponseError);
-    expect((error as InvalidResponseError).path).toBe("/v1/wifi/guest-password");
-    expect((error as InvalidResponseError).issues.some((i) => i.startsWith("guest.username"))).toBe(true);
-    expect(logged.length).toBe(1);
-    expect(JSON.stringify(logged)).not.toContain("secret-value");
-    expect(JSON.stringify(logged)).not.toContain("admin");
-    expect(shouldRetryQuery(0, error)).toBe(false);
+      expect(error).toBeInstanceOf(InvalidResponseError);
+      expect((error as InvalidResponseError).path).toBe("/v1/wifi/guest-password");
+      expect((error as InvalidResponseError).issues.some((i) => i.startsWith("guest.username"))).toBe(true);
+      expect(logged.length).toBe(1);
+      expect(JSON.stringify(logged)).not.toContain("secret-value");
+      expect(JSON.stringify(logged)).not.toContain("admin");
+      expect(shouldRetryQuery(0, error)).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+      console.error = originalError;
+    }
   });
 });
 
@@ -81,10 +95,14 @@ describe("API error reference", () => {
   });
 
   test("captures a header from non-JSON errors", async () => {
-    globalThis.fetch = (async () =>
-      new Response("Bad Gateway", { status: 502, headers: { "x-request-id": "gateway-request-id" } })) as typeof fetch;
-    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
-    expect(errorReference(error)).toBe("gateway-request-id");
+    try {
+      globalThis.fetch = (async () =>
+        new Response("Bad Gateway", { status: 502, headers: { "x-request-id": "gateway-request-id" } })) as typeof fetch;
+      const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+      expect(errorReference(error)).toBe("gateway-request-id");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("omits invalid IDs and keeps specific errors focused on their message", async () => {
@@ -161,7 +179,7 @@ describe("apiPostRaw loopback response boundary", () => {
 
 describe("unauthorized handler (401)", () => {
   afterEach(() => {
-    setUnauthorizedHandler(() => {});
+    clearUnauthorizedHandler();
   });
 
   test("runs the registered handler on 401 and still throws ApiError", async () => {
@@ -218,7 +236,7 @@ describe("unauthorized handler (401)", () => {
 
 describe("unauthorized handler (401) against a real loopback server (#374)", () => {
   afterEach(() => {
-    setUnauthorizedHandler(() => {});
+    clearUnauthorizedHandler();
   });
 
   // RF-102: the 401 coverage above stubs fetch; this one lets a real HTTP server answer.
@@ -253,7 +271,6 @@ describe("dev auth headers by build mode (#458)", () => {
   test("does not send the dev identity header outside a dev build", async () => {
     // bun test is not a dev build (DEV_AUTH_BYPASS is false), the production-like mode for
     // the build-time guard in client.ts: even with a dev user stored, no header goes out.
-    localStorage.setItem("gestiaph_dev_user_id", "dev-user-from-storage");
     let sentHeaders: { [key: string]: string } | undefined;
     globalThis.fetch = (async (_input: unknown, init?: { headers?: { [key: string]: string } }) => {
       sentHeaders = init?.headers;
@@ -263,9 +280,11 @@ describe("dev auth headers by build mode (#458)", () => {
       });
     }) as typeof fetch;
     try {
+      localStorage.setItem("gestiaph_dev_user_id", "dev-user-from-storage");
       await apiGet("/v1/pqrs");
     } finally {
       localStorage.removeItem("gestiaph_dev_user_id");
+      globalThis.fetch = originalFetch;
     }
     expect(sentHeaders).toMatchObject({ Accept: "application/json" });
     expect(sentHeaders).not.toHaveProperty("X-Dev-User-Id");
@@ -295,6 +314,7 @@ describe("API error messages", () => {
       }
       expect(errorMessage(new TypeError("A programming error"))).toBe(esCO.common.genericError);
     } finally {
+      globalThis.fetch = originalFetch;
       if (online) Object.defineProperty(navigator, "onLine", online);
       else Reflect.deleteProperty(navigator, "onLine");
     }
