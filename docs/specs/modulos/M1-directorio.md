@@ -103,7 +103,7 @@ Regras de negócio (todas com `country_code`; valores atuais são `CO`):
   - T-M1-RN4-3: 23505 no insert de vínculo vira motivo de domínio, não erro genérico (`service.test.ts`; corrida forçada com transação aberta que segura o copropietario retido).
   - T-M1-RN4-4: a recusa nunca vira gravação silenciosa; o copropietario retido segue como único vigente (`service.test.ts`).
   - Índice sem importação: `apps/api/src/tenant/m1-directorio-rls.test.ts`, teste "RN-4: a second active copropietario on the same unit is rejected".
-- **Limitações:** "vigente" = `valid_to is null`, igual ao índice; `valid_to` futuro não é tratado. Não existe rota de vínculo avulso: o vínculo entra só pela importação. O seed (`apps/api/src/db/seed/modules/residents.ts`) ainda usa `onConflictDoNothing` nos copropietarios; fora deste bloco; spec sem RN-1..RN-3, AC e modelo de dados (desenho L-01).
+- **Limitações:** "vigente" = `valid_to is null`, igual ao índice; `valid_to` futuro não é tratado. Não existe rota de vínculo avulso: o vínculo entra só pela importação. O seed (`apps/api/src/db/seed/modules/residents.ts`) ainda usa `onConflictDoNothing` nos copropietarios; fora deste bloco. Duas importações simultâneas do mesmo copropietario também recebem o motivo RN-4 na segunda, embora o titular gravado seja o mesmo; não há dado corrompido, e o texto do motivo fica como melhoria pendente.
 
 ## 5. Modelo de dados
 
