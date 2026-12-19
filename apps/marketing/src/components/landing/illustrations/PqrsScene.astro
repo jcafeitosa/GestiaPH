@@ -1,0 +1,65 @@
+---
+import "./scene-base.css";
+// Decorative: a request sheet gets its radicado tag, then moves along a four-step track.
+const sheetLines = [
+  { y: 50, w: 58 },
+  { y: 66, w: 84 },
+  { y: 82, w: 70 },
+  { y: 98, w: 84 },
+  { y: 114, w: 48 },
+];
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  <rect class="sc-card" x="24" y="26" width="112" height="150" rx="10" />
+  {sheetLines.map((line) => (
+    <rect class="sc-line" x="40" y={line.y} width={line.w} height="6" rx="3" />
+  ))}
+  <rect class="sc-line" x="40" y="146" width="80" height="6" rx="3" />
+  <g class="pq-tag">
+    <rect class="sc-brand" x="156" y="40" width="136" height="36" rx="10" />
+    <rect class="sc-on-brand" x="170" y="50" width="14" height="16" rx="2" />
+    <rect class="sc-on-brand" x="192" y="52" width="82" height="5" rx="2.5" />
+    <rect class="sc-on-brand" x="192" y="62" width="54" height="5" rx="2.5" opacity="0.7" />
+  </g>
+  <rect class="sc-line" x="164" y="110" width="128" height="4" rx="2" />
+  <rect class="sc-brand pq-track" x="164" y="110" width="128" height="4" rx="2" />
+  <circle class="sc-brand" cx="164" cy="112" r="8" />
+  <circle class="sc-brand" cx="206" cy="112" r="8" />
+  <circle class="sc-brand" cx="248" cy="112" r="8" />
+  <circle class="sc-card" cx="292" cy="112" r="8" />
+  <rect class="sc-line" x="164" y="140" width="128" height="6" rx="3" />
+  <rect class="sc-line" x="164" y="154" width="96" height="6" rx="3" />
+  <rect class="sc-line" x="164" y="168" width="112" height="6" rx="3" />
+</svg>
+
+<style>
+  /* Resting frame: the track reaches the third step, the fourth is still pending. */
+  .pq-track {
+    transform-origin: 0% 50%;
+    transform: scaleX(0.66);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-ready] .pq-tag {
+      animation: sc-slide-right 0.8s var(--sc-ease) 0.3s both paused;
+    }
+    .scene[data-ready] .pq-track {
+      animation: pq-grow 1.4s var(--sc-ease) 1s both paused;
+    }
+    .scene[data-play] .pq-tag,
+    .scene[data-play] .pq-track {
+      animation-play-state: running;
+    }
+  }
+
+  @keyframes pq-grow {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(0.66);
+    }
+  }
+</style>

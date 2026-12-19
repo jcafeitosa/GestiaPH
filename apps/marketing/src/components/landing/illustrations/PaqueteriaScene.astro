@@ -1,0 +1,53 @@
+---
+import "./scene-base.css";
+// Decorative: shelves with parcels, one parcel lands on a free slot.
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  <rect class="sc-line" x="36" y="62" width="248" height="6" rx="3" />
+  <rect class="sc-line" x="36" y="118" width="248" height="6" rx="3" />
+  <rect class="sc-line" x="36" y="174" width="248" height="6" rx="3" />
+  <rect class="sc-tint" x="52" y="84" width="52" height="34" rx="4" />
+  <rect class="sc-line" x="74" y="84" width="6" height="34" />
+  <rect class="sc-card" x="200" y="84" width="44" height="34" rx="4" />
+  <rect class="sc-line" x="220" y="84" width="6" height="34" />
+  <rect class="sc-card" x="62" y="140" width="60" height="34" rx="4" />
+  <rect class="sc-line" x="89" y="140" width="6" height="34" />
+  <g class="pq-parcel">
+    <rect class="sc-brand" x="124" y="28" width="56" height="34" rx="4" />
+    <rect class="sc-on-brand" x="150" y="28" width="5" height="34" />
+    <rect class="sc-on-brand pq-label" x="130" y="34" width="14" height="9" rx="2" />
+  </g>
+  <rect class="sc-line" x="200" y="140" width="72" height="34" rx="4" />
+</svg>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-ready] .pq-parcel {
+      animation: pq-drop 1s var(--sc-ease) 0.3s both paused;
+    }
+    .scene[data-ready] .pq-label {
+      animation: sc-pop 0.5s var(--sc-ease) 1.2s both paused;
+    }
+    .scene[data-play] .pq-parcel,
+    .scene[data-play] .pq-label {
+      animation-play-state: running;
+    }
+  }
+
+  @keyframes pq-drop {
+    0% {
+      transform: translateY(-48px);
+      opacity: 0;
+    }
+    65% {
+      transform: translateY(4px);
+      opacity: 1;
+    }
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+</style>

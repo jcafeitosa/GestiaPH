@@ -1,0 +1,106 @@
+/*
+ * Shared palette and motion keys for the decorative product scenes.
+ * Colors come from the site tokens, so light and dark themes follow the same rules.
+ * Motion only runs when the user has no reduced-motion preference and the scene has
+ * entered the viewport (see scene-motion.ts). Without JS the scenes render in their final state.
+ */
+.scene {
+  --sc-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.scene * {
+  transform-box: fill-box;
+}
+
+.scene .sc-bg {
+  fill: var(--muted);
+}
+.scene .sc-card {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.scene .sc-line {
+  fill: var(--border);
+}
+.scene .sc-tint {
+  fill: var(--accent);
+}
+.scene .sc-brand {
+  fill: var(--primary);
+}
+.scene .sc-ok {
+  fill: var(--status-success);
+}
+.scene .sc-warn {
+  fill: var(--status-warning);
+}
+.scene .sc-on-brand {
+  fill: var(--primary-foreground);
+}
+.scene .sc-check {
+  fill: none;
+  stroke: var(--primary-foreground);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scene .sc-ring {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sc-pop {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes sc-slide-left {
+    from {
+      transform: translateX(-56px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes sc-slide-right {
+    from {
+      transform: translateX(28px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes sc-grow-x {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes sc-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

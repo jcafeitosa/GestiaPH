@@ -1,11 +1,25 @@
 ---
 import Icon from "./Icon.astro";
+import PorteriaScene from "./illustrations/PorteriaScene.astro";
+import PaqueteriaScene from "./illustrations/PaqueteriaScene.astro";
+import ReservasScene from "./illustrations/ReservasScene.astro";
+import PqrsScene from "./illustrations/PqrsScene.astro";
+import ConsejoScene from "./illustrations/ConsejoScene.astro";
 
 interface Props {
   modules: { name: string; tag: string; desc: string; icon: string }[];
 }
 
 const { modules } = Astro.props;
+
+// Decorative scenes for the modules that have one. Keyed by the module name, so no copy lives here.
+const sceneByModule: Record<string, any> = {
+  "Portería y acceso": PorteriaScene,
+  Paquetería: PaqueteriaScene,
+  Reservas: ReservasScene,
+  "PQRS con radicado": PqrsScene,
+  "Aprobaciones del consejo": ConsejoScene,
+};
 
 // Static class names so Tailwind generates them. Each row of the grid sums to 6 columns.
 const spans = [
@@ -38,8 +52,15 @@ const chipTones: Record<string, string> = {
     </div>
 
     <ul class="mt-12 grid gap-px overflow-hidden border border-border bg-border md:grid-cols-6">
-      {modules.map((m, i) => (
+      {modules.map((m, i) => {
+        const Scene = sceneByModule[m.name];
+        return (
         <li class={`reveal ${spans[i]} flex flex-col bg-background p-6`}>
+          {Scene && (
+            <div class="mb-6 h-52 overflow-hidden rounded-lg border border-border bg-muted">
+              <Scene />
+            </div>
+          )}
           <div class="flex items-center justify-between gap-3">
             <span class="grid size-9 place-items-center border border-border text-foreground">
               <Icon d={m.icon} class="size-4" />
@@ -49,7 +70,8 @@ const chipTones: Record<string, string> = {
           <h3 class="mt-6 font-display text-base font-semibold">{m.name}</h3>
           <p class="mt-1.5 text-sm text-muted-foreground">{m.desc}</p>
         </li>
-      ))}
+        );
+      })}
     </ul>
   </div>
 </section>
