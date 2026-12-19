@@ -404,11 +404,15 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 
 ## M1 coeficiente: soma, zero e negativo no draft, M1-7 (2026-12-18, sem PASS)
 
-- Branch `feat/m1-coeficiente-regras` (worktree `scratchpad/wt-m1-coef`), base `origin/main` `0487c2d53`. Sem push, sem PR, sem merge. Sem PASS: aguarda crítico.
-- Commits locais, em ordem:
+- Estado do remoto (verificado em 2026-12-18 com `git ls-remote origin` e `gh pr view 1154`): branch `feat/m1-coeficiente-regras` publicado no remoto em `eefe58734` (igual ao HEAD local). PR #1154 aberto (base `main`, não é draft, `mergedAt` nulo). Não mesclado. Sem PASS do crítico: aguarda crítico.
+- Base de criação `0487c2d53`. Desde então a branch absorveu `origin/main` por dois merges (`440987894`, `eefe58734`); `origin/main` está em `4d674966a` e a branch não está atrás dele (`git rev-list --left-right --count origin/main...HEAD` = `0 7`).
+- Commits da branch sobre `origin/main`, em ordem (verificados com `git log --oneline origin/main..HEAD`):
   - `6497e755a`: feat (soma e zero no draft).
   - `114b3ef34` foi reescrito como `e0c02d9cc` (mesma árvore, mesmo pai, autor e data preservados; só a mensagem mudou). Original em `backup/m1-coef-before-reword-r2` = `114b3ef34`.
   - `58545d384`: sinal com espaço, formato, gate de envio puro e testes HTTP com contagem de gravação.
+  - `86f9e6de2`: docs do taskboard (hashes, status HTTP do negativo, pendências de dono).
+  - `6042aa761`: docs do taskboard (contagem de casos do gate de coeficiente).
+  - Merges `440987894` e `eefe58734` (absorvem `origin/main` até `4d674966a`, com `60d298dcd` e a spec de 303 linhas).
 - Feito: `POST /v1/coefficients/versions` rejeita antes de qualquer query: zero (422 `coefficient_zero_invalid`, D-M1-2 a) e soma diferente de 100 % (422 `coefficient_sum_invalid`, D-M1-4), sem gravar draft. Soma exata em micro-unidades BigInt, sem tolerância (D-M1-1). Publish não mudou.
 - Negativo, por camada (lido no código):
   - HTTP: `handlers.ts` testa `COEFFICIENT_VALUE_RE` (só dígitos, sem sinal, sem espaço) antes do serviço. Qualquer sinal (`-1`, `" -0.5"`, `-1` numérico em JSON) devolve 400 `validation_failed` (`errors.ts:130-133`, status 400). Via HTTP não existe 422 `coefficient_negative_invalid`.
@@ -425,6 +429,7 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - T-2 reescrito: o draft não aceita mais soma ruim, então o teste grava a soma ruim depois da criação, e publish continua recusando.
 - Verificações (commit `58545d384`):
   - `bash ../../scripts/test-db.sh src/modules/directorio` (em `apps/api`): exit 0, 173 pass, 0 fail, 0 skip (antes 169).
+  - Revalidado em 2026-12-18 no HEAD `eefe58734`, mesmo comando com caminho `src/modules/directorio/` (Postgres descartável via compose, MQTT TLS, NATS e S3 sobem e são derrubados pelo script): exit 0, `Ran 173 tests across 8 files`, 173 pass, 0 fail, 0 skip, 387 expect(). Log em `scratchpad/m1-coef-run/directorio.log`. Inclui T-10 e T-11 HTTP e de serviço (bloco "coefficient versions"); o CHECK `value > 0` de banco (T-10, B1a) continua pendente e não é coberto por este número.
   - `bun test src/modules/directorio/` sem banco: 62 pass, 84 skip, 36 fail. As mesmas 36 falhas existem em `origin/main` (`0487c2d53`, cópia): exigem banco ("bun test requires TEST_DATABASE_URL", em `handlers.test.ts` e rotas). O caminho puro passa.
   - `tsc --noEmit` em `apps/api` e `apps/web`: exit 0.
   - `bun run openapi:check`: exit 0.
