@@ -111,6 +111,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Decisão #405 — Pricing: hipótese do GTM não fecha](decisoes/405-pricing-gtm.md)
 - [Decisão #406 — Pré-requisitos para produção fiscal e de pagamentos](decisoes/406-pre-requisitos-producao-fiscal-pagamentos.md)
 - [Decisão #456 — LiveKit self-hosted vs Cloud (ADR-028)](decisoes/456-livekit-self-hosted-vs-cloud.md)
+- [Decisão 2026-12-18 — diretor importa só unidades e pode delegar](decisoes/decisoes-dono-2026-12-18-diretor-importa.md) (registro no repositório; a fonte, voz do dono e registro interno do CTO, fica fora dele e não é verificável aqui)
 
 ## Engenharia e integrações
 

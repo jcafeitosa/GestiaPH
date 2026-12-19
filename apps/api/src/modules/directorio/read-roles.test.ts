@@ -1,7 +1,7 @@
 // M1 directorio reads by role (DC-2). admin_ph reads contact data; director reads its portfolio
 // without contact data; consejo reads units, coefficients and person names of its own coproperty.
-// Writes stay admin_ph only. Role and coproperty denials run without a database; the field
-// projections run against Postgres and are skipped without TEST_DATABASE_URL.
+// Unit writes: admin_ph and director. The direct person and coefficient write routes stay admin_ph only. Every case
+// here runs through the request transaction, so all need Postgres and are skipped without TEST_DATABASE_URL.
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
@@ -65,7 +65,7 @@ function req(
   });
 }
 
-describe("M1 directorio writes: admin_ph and director write units; staff and others are refused (no database)", () => {
+describe.skipIf(!enabled)("M1 directorio writes: admin_ph and director write units; staff and others are refused (needs TEST_DATABASE_URL)", () => {
   test("porteria cannot create a unit", async () => {
     const res = await app.handle(
       req("POST", "/v1/units", DEV_USER_DELTA, { unit_code: "301", unit_type: "apartamento" }),
@@ -114,7 +114,7 @@ describe("M1 directorio writes: admin_ph and director write units; staff and oth
   });
 });
 
-describe("M1 directorio consejo is limited to its own coproperty (no database)", () => {
+describe.skipIf(!enabled)("M1 directorio consejo is limited to its own coproperty (needs TEST_DATABASE_URL)", () => {
   test("consejo of A gets 403 forbidden_coproperty on B", async () => {
     const res = await app.handle(req("GET", "/v1/units", DEV_USER_GAMMA, undefined, DEV_COPROPERTY_B));
     expect(res.status).toBe(403);
