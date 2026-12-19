@@ -180,6 +180,8 @@ Regras de API:
 - D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas datos do trabalhador, comprobante e confirmación.
 - D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita con grabación vinculada.
 
+> **Exceção de header (#1043):** `POST /v1/session/active-coproperty` recebe o alvo no body e exige só a sessão Better Auth. Sem sessão, 401 `unauthenticated`. A barreira é a membership ACTIVE do alvo (`findDbMembership`): sem ela, 403 `forbidden_coproperty` e nenhuma linha de auditoria `coproperty.switch`. Com membership, 200 e uma linha `coproperty.switch`. As demais rotas de domínio continuam exigindo `X-Coproperty-Id`.
+
 ## 7. Eventos
 
 Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `DominioEvento`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md).
