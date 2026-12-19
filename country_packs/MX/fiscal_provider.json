@@ -1,0 +1,11 @@
+{
+  "country_code": "MX",
+  "fiscal_provider": {
+    "name": "SAT",
+    "full_name": "Servicio de Administracion Tributaria",
+    "e_invoicing": "CFDI",
+    "e_invoicing_version": "4.0",
+    "web_service": "https://webservices.sat.gob.mx",
+    "certification": "Certificados de sello digital SAT"
+  }
+}

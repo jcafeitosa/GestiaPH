@@ -349,7 +349,8 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
   return sortKeys({
     openapi: OPENAPI_VERSION,
     info: { ...SPEC_INFO },
-    servers: [],
+    // Relative server: the API is served from the origin that serves this document (OAS 3.1 allows relative URLs).
+    servers: [{ url: "/" }],
     tags: [...tags].sort().map((name) => {
       const description = TAG_DESCRIPTIONS[name];
       return typeof description === "string" ? { name, description } : { name };

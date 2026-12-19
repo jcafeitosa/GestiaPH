@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS build
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:0326a329db2c2dd40bd572f7a4c1764c1a18cb013b589d6511c08aec0b357741 AS build
 WORKDIR /repo
 
 # Workspace manifests first, so the dependency layer caches independently of sources.
@@ -16,18 +16,15 @@ COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
 # Unprivileged nginx (#453): runs as UID 101 and listens on 8080, pinned by digest (index resolved 2026-12-14).
-FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+FROM public.ecr.aws/nginx/nginx-unprivileged@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 # The unprivileged image defaults to UID 101; apk needs root at build time only. Runtime drops back to 101 below.
-# Pinned apk upgrades carry the security fixes Trivy flags in the pinned base digest (nginx 1.30.6-r1;
-# no nginx-unprivileged 1.30.7-alpine tag is published). Library versions verified in the official
-# Alpine v3.24 index; nginx and its modules come from nginx.org's Alpine repo below, the same source
-# the base image installs them from. nginx.org's signing key is already in /etc/apk/keys in that base
-# (upstream alpine-slim installs it there), so -X needs no key import.
-# TEMPORARY: these exact pins (=x-rN) must go once a base digest ships the fixed packages; they break
-# when Alpine replaces a revision.
+# Pinned apk upgrades carry the security fixes Trivy flags in the pinned base digest (no nginx-unprivileged 1.30.7-alpine
+# tag is published). The web nginx config uses no optional modules, so nothing is installed from nginx.org: the nginx
+# package comes from the base image's own Alpine repositories. Packages are not pinned to a revision: Alpine replaces
+# revisions, and an exact pin breaks the build (it did in CI on 2026-12-16). The base image digest is the pin.
 USER root
-RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 brotli-libs=1.2.1-r0 curl=8.23.0-r0 libcurl=8.23.0-r0 libexpat=2.11.0-r0 libxml2=2.13.9-r5 libxslt=1.1.43-r4 musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0
-RUN apk add --no-cache --upgrade -X https://nginx.org/packages/alpine/v3.24/main nginx=1.30.9-r1 nginx-module-xslt=1.30.9-r1 nginx-module-geoip=1.30.9-r1 nginx-module-image-filter=1.30.9-r1 nginx-module-njs=1.30.9.1.0.2-r1
+RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib
+RUN apk add --no-cache --upgrade nginx
 # The image entrypoint renders templates into conf.d; only LIVEKIT_CSP_* is substituted, so nginx $variables stay intact.
 COPY apps/web/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html

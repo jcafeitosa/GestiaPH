@@ -1,0 +1,11 @@
+{
+  "country_code": "CL",
+  "fiscal_provider": "SII",
+  "fiscal_service": "DTE",
+  "features": [
+    "e_invoicing",
+    "tax_consultation",
+    "dte_generation"
+  ],
+  "notes": "Servicio de facturaci\u00f3n electr\u00f3nica SII para Chile"
+}

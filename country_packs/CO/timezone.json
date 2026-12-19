@@ -1,0 +1,9 @@
+{
+  "country_code": "CO",
+  "timezone": {
+    "iana_name": "America/Bogota",
+    "utc_offset": "-05:00",
+    "dst": false,
+    "description": "Fuso horário de Bogotá, Colômbia. Não observa horário de verão."
+  }
+}

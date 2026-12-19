@@ -1,0 +1,29 @@
+{
+  "country_code": "CO",
+  "bank_providers": [
+    {
+      "name": "Bancolombia",
+      "formats": ["norma43", "mt940", "ofx"],
+      "api_base": "https://api.bancolombia.com/statements",
+      "auth": "oauth2",
+      "endpoint": "/v1/accounts/{id}/statements",
+      "features": ["balance", "transactions", "salary", "retention"]
+    },
+    {
+      "name": "Davivienda",
+      "formats": ["mt940", "ofx"],
+      "api_base": "https://api.davivienda.com/extracts",
+      "auth": "certificate",
+      "endpoint": "/v1/extractions",
+      "features": ["balance", "transactions"]
+    },
+    {
+      "name": "Banco de Bogotá",
+      "formats": ["norma43", "mt940"],
+      "api_base": "https://api.bbva.com/consignaciones",
+      "auth": "api_key",
+      "endpoint": "/v1/coproperties/{id}/movements",
+      "features": ["balance", "transactions", "interests"]
+    }
+  ]
+}
