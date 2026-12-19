@@ -33,8 +33,9 @@ if (CASE === "member" || CASE === "non_member") {
     findDbMembership: async () => (process.env.PROBE_CASE === "member" ? { managementCompanyId: "00000000-0000-4000-8000-0000000000bb" } : null),
   }));
 }
-if (CASE === "member") {
+if (CASE === "member" || CASE === "non_member") {
   // Fake transaction: the handler reads countryCode from coproperties and writes one audit row through recordAccessAudit.
+  // The non-member case installs the same capture so "zero audit rows" is observed, not assumed.
   const fakeTx = {
     select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ countryCode: "CO" }] }) }) }),
   };
@@ -90,11 +91,12 @@ describe("active-coproperty switch in production mode (#1043)", () => {
     expect(out.audit[0]?.action).toBe("coproperty.switch");
   });
 
-  test("a non-member's session without X-Coproperty-Id is refused with 403 forbidden_coproperty, not missingCopropertyHeader", async () => {
+  test("a non-member's session without X-Coproperty-Id is refused with 403 forbidden_coproperty and writes zero audit rows", async () => {
     const out = await runProbe("non_member");
     expect(out.status).toBe(403);
     expect(out.body).toContain("forbidden_coproperty");
     expect(out.body).not.toContain("missingCopropertyHeader");
+    expect(out.audit).toHaveLength(0);
   });
 
   test("without a session the switch answers 401 unauthenticated", async () => {
