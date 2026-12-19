@@ -32,7 +32,7 @@ que quedó obsoleta cuando Wompi, LiveKit, push y RADIUS ganaron código.
 | Email (SMTP) | ⚠️ Parcial: solo auth | [email.md](email.md) | `apps/api/src/auth/email-sender.ts` |
 | DIAN (fiscal) | ⚠️ Parcial: provider manual, sin API | [dian.md](dian.md) | `apps/api/src/modules/fiscal/providers/` |
 | OpenBot / MCP | ⚠️ Parcial: servidor MCP sí, OAuth del plugin no | [openbot-mcp.md](openbot-mcp.md) | `apps/api/src/integrations/`, `packages/openbot-plugin` |
-| MQTT / IoT | ❌ No conectado | — | broker en compose; health reporta `mqtt: "not_configured"`, sin cliente MQTT en la API |
+| MQTT / IoT | ❌ No conectado | [mqtt.md](mqtt.md) | broker en compose; health reporta `mqtt: "not_configured"`, sin cliente MQTT en la API |
 | CCTV (Frigate/MediaMTX) | ⚠️ Infra sin API | — | `infra/edge/`, `apps/api/src/cctv/`; sin cliente |
 | Firma electrónica | ⚠️ Dominio interno | — | `apps/api/src/modules/approvals-signature/`; sin proveedor externo |
 | IA (proveedores) | ⚠️ Roteador interno | — | ADR-052; sin frontera consolidada |
