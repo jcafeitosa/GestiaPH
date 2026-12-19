@@ -42,24 +42,21 @@ const sheetLines = [
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .scene[data-ready] .pq-tag {
-      animation: sc-slide-right 0.8s var(--sc-ease) 0.3s both paused;
+    .scene[data-play] .pq-tag {
+      animation: sc-slide-right 0.8s var(--sc-ease) 0.3s;
     }
-    .scene[data-ready] .pq-track {
-      animation: pq-grow 1.4s var(--sc-ease) 1s both paused;
-    }
-    .scene[data-play] .pq-tag,
     .scene[data-play] .pq-track {
-      animation-play-state: running;
+      animation: pq-grow 1.4s var(--sc-ease) 1s;
     }
   }
 
   @keyframes pq-grow {
-    from {
-      transform: scaleX(0);
-    }
-    to {
+    0%,
+    100% {
       transform: scaleX(0.66);
+    }
+    30% {
+      transform: scaleX(0.1);
     }
   }
 </style>

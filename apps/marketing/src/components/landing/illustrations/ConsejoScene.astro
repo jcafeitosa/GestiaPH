@@ -1,7 +1,7 @@
 ---
 import "./scene-base.css";
 // Decorative: a council ballot where two votes are recorded and one is still open.
-const rows = [44, 84, 124];
+const rows = [38, 76, 114];
 ---
 
 <svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
@@ -22,8 +22,8 @@ const rows = [44, 84, 124];
       <rect class="sc-line" x="200" y={y + 12} width="60" height="6" rx="3" opacity="0.6" />
     </g>
   ))}
-  <rect class="sc-line" x="40" y="164" width="240" height="6" rx="3" />
-  <rect class="sc-brand cs-bar" x="40" y="164" width="240" height="6" rx="3" />
+  <rect class="sc-line" x="40" y="157" width="240" height="6" rx="3" />
+  <rect class="sc-brand cs-bar" x="40" y="157" width="240" height="6" rx="3" />
 </svg>
 
 <style>
@@ -34,28 +34,24 @@ const rows = [44, 84, 124];
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .scene[data-ready] .cs-vote-0 {
-      animation: sc-pop 0.5s var(--sc-ease) 0.3s both paused;
+    .scene[data-play] .cs-vote-0 {
+      animation: sc-pop 0.5s var(--sc-ease) 0.3s;
     }
-    .scene[data-ready] .cs-vote-1 {
-      animation: sc-pop 0.5s var(--sc-ease) 0.8s both paused;
+    .scene[data-play] .cs-vote-1 {
+      animation: sc-pop 0.5s var(--sc-ease) 0.8s;
     }
-    .scene[data-ready] .cs-bar {
-      animation: cs-grow 1.2s var(--sc-ease) 1.2s both paused;
-    }
-    .scene[data-play] .cs-vote-0,
-    .scene[data-play] .cs-vote-1,
     .scene[data-play] .cs-bar {
-      animation-play-state: running;
+      animation: cs-grow 1.2s var(--sc-ease) 1.2s;
     }
   }
 
   @keyframes cs-grow {
-    from {
-      transform: scaleX(0);
-    }
-    to {
+    0%,
+    100% {
       transform: scaleX(0.66);
+    }
+    30% {
+      transform: scaleX(0.2);
     }
   }
 </style>

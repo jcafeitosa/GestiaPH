@@ -19,35 +19,27 @@ import "./scene-base.css";
     <rect class="sc-on-brand" x="150" y="28" width="5" height="34" />
     <rect class="sc-on-brand pq-label" x="130" y="34" width="14" height="9" rx="2" />
   </g>
-  <rect class="sc-line" x="200" y="140" width="72" height="34" rx="4" />
+  <rect class="sc-tint" x="200" y="140" width="72" height="34" rx="4" />
+  <rect class="sc-line" x="233" y="140" width="6" height="34" />
 </svg>
 
 <style>
   @media (prefers-reduced-motion: no-preference) {
-    .scene[data-ready] .pq-parcel {
-      animation: pq-drop 1s var(--sc-ease) 0.3s both paused;
+    .scene[data-play] .pq-parcel {
+      animation: pq-drop 1s var(--sc-ease) 0.3s;
     }
-    .scene[data-ready] .pq-label {
-      animation: sc-pop 0.5s var(--sc-ease) 1.2s both paused;
-    }
-    .scene[data-play] .pq-parcel,
     .scene[data-play] .pq-label {
-      animation-play-state: running;
+      animation: sc-pop 0.5s var(--sc-ease) 1.2s;
     }
   }
 
   @keyframes pq-drop {
-    0% {
-      transform: translateY(-48px);
-      opacity: 0;
-    }
-    65% {
-      transform: translateY(4px);
-      opacity: 1;
-    }
+    0%,
     100% {
       transform: none;
-      opacity: 1;
+    }
+    40% {
+      transform: translateY(-20px);
     }
   }
 </style>

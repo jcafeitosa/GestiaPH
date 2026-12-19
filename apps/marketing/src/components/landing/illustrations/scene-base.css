@@ -1,8 +1,8 @@
 /*
  * Shared palette and motion keys for the decorative product scenes.
  * Colors come from the site tokens, so light and dark themes follow the same rules.
- * Motion only runs when the user has no reduced-motion preference and the scene has
- * entered the viewport (see scene-motion.ts). Without JS the scenes render in their final state.
+ * The markup is the complete resting frame. Motion is attached only when the scene is in view and the
+ * user has no reduced-motion preference (data-play, see scene-motion.ts), and it returns to that frame.
  */
 .scene {
   --sc-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -14,6 +14,7 @@
 
 .scene * {
   transform-box: fill-box;
+  transform-origin: center;
 }
 
 .scene .sc-bg {
@@ -21,14 +22,14 @@
 }
 .scene .sc-card {
   fill: var(--card);
-  stroke: var(--border);
+  stroke: color-mix(in srgb, var(--primary) 22%, var(--border));
   stroke-width: 1;
 }
 .scene .sc-line {
-  fill: var(--border);
+  fill: color-mix(in srgb, var(--primary) 22%, var(--accent));
 }
 .scene .sc-tint {
-  fill: var(--accent);
+  fill: color-mix(in srgb, var(--primary) 5%, var(--accent));
 }
 .scene .sc-brand {
   fill: var(--primary);
@@ -56,51 +57,45 @@
   stroke-dasharray: 3 3;
 }
 
+/* Each key starts and ends on the resting frame and never drops below a legible state in between. */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes sc-pop {
-    from {
-      transform: scale(0.4);
-      opacity: 0;
-    }
-    to {
+    0%,
+    100% {
       transform: none;
-      opacity: 1;
+    }
+    35% {
+      transform: scale(0.72);
+    }
+    70% {
+      transform: scale(1.14);
     }
   }
   @keyframes sc-slide-left {
-    from {
-      transform: translateX(-56px);
-      opacity: 0;
-    }
-    to {
+    0%,
+    100% {
       transform: none;
-      opacity: 1;
+    }
+    35% {
+      transform: translateX(-40px);
     }
   }
   @keyframes sc-slide-right {
-    from {
-      transform: translateX(28px);
-      opacity: 0;
-    }
-    to {
+    0%,
+    100% {
       transform: none;
-      opacity: 1;
+    }
+    35% {
+      transform: translateX(16px);
     }
   }
   @keyframes sc-grow-x {
-    from {
-      transform: scaleX(0);
-    }
-    to {
+    0%,
+    100% {
       transform: scaleX(1);
     }
-  }
-  @keyframes sc-fade {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
+    35% {
+      transform: scaleX(0.3);
     }
   }
 }

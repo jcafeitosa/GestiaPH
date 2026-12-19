@@ -1,0 +1,75 @@
+---
+import "./scene-base.css";
+// Decorative: dated items in one lane per area. A reading line passes over them; nothing is counted or computed.
+const lanes = [
+  { y: 66, dates: [96, 206] },
+  { y: 104, dates: [148] },
+  { y: 142, dates: [118, 252] },
+];
+const ticks = Array.from({ length: 8 }, (_, i) => 84 + i * 28);
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  <rect class="sc-card" x="20" y="22" width="280" height="156" rx="12" />
+  {ticks.map((x) => <rect class="sc-line" x={x - 7} y="36" width="14" height="6" rx="3" />)}
+  {lanes.map((lane) => (
+    <g>
+      <rect class="sc-line" x="34" y={lane.y + 11} width="26" height="6" rx="3" />
+      <rect class="sc-tint" x="70" y={lane.y} width="218" height="28" rx="7" />
+    </g>
+  ))}
+  <g class="cl-line">
+    <rect class="sc-brand" x="205" y="50" width="2" height="122" rx="1" />
+    <circle class="sc-brand" cx="206" cy="50" r="5" />
+  </g>
+  {lanes.map((lane, i) =>
+    lane.dates.map((x, j) => (
+      <g class={`cl-date cl-date-${i}${j}`}>
+        <rect class={i === 0 && j === 1 ? "sc-brand" : "sc-card"} x={x - 11} y={lane.y + 3} width="22" height="22" rx="5" />
+        <path class={i === 0 && j === 1 ? "cl-mark cl-mark-on" : "cl-mark"} d={`M${x - 11} ${lane.y + 10}h22M${x - 5} ${lane.y + 1}v5M${x + 5} ${lane.y + 1}v5`} />
+        <circle class={i === 0 && j === 1 ? "sc-on-brand" : "sc-brand"} cx={x} cy={lane.y + 17} r="3" />
+      </g>
+    )),
+  )}
+</svg>
+
+<style>
+  .cl-mark {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  .cl-mark-on {
+    stroke: var(--primary-foreground);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-play] .cl-line {
+      animation: cl-sweep 2.8s var(--sc-ease) 0.3s;
+    }
+    .scene[data-play] .cl-date-00 {
+      animation: sc-pop 0.6s var(--sc-ease) 1.3s;
+    }
+    .scene[data-play] .cl-date-20 {
+      animation: sc-pop 0.6s var(--sc-ease) 1.4s;
+    }
+    .scene[data-play] .cl-date-10 {
+      animation: sc-pop 0.6s var(--sc-ease) 1.55s;
+    }
+    .scene[data-play] .cl-date-01 {
+      animation: sc-pop 0.7s var(--sc-ease) 1.8s;
+    }
+  }
+
+  @keyframes cl-sweep {
+    0%,
+    100% {
+      transform: none;
+    }
+    35% {
+      transform: translateX(-128px);
+    }
+  }
+</style>

@@ -1,23 +1,30 @@
-// Plays each decorative scene once, when it first enters the viewport.
-// Scenes start in their hidden frame only after this script marks them data-ready,
-// so a page without JS keeps every scene in its complete final state.
+// Drives the decorative scenes. Every scene is complete and legible in its resting frame: CSS attaches
+// an animation only once this script sets data-play, so nothing is hidden without JS, below the fold,
+// or with prefers-reduced-motion.
+//   data-scene         plays once, when it first enters the viewport.
+//   data-scene="loop"  plays while visible; data-offscreen pauses it in place and it resumes from there.
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const scenes = document.querySelectorAll<SVGSVGElement>("svg[data-scene]");
+const ENTER_RATIO = 0.35;
 
 if (!reduceMotion.matches && "IntersectionObserver" in window) {
-  const observer = new IntersectionObserver(
+  const once = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         entry.target.setAttribute("data-play", "");
-        observer.unobserve(entry.target);
+        once.unobserve(entry.target);
       }
     },
-    { threshold: 0.35 },
+    { threshold: ENTER_RATIO },
   );
+  const loop = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      entry.target.toggleAttribute("data-offscreen", !entry.isIntersecting);
+      if (entry.isIntersecting) entry.target.setAttribute("data-play", "");
+    }
+  });
 
-  scenes.forEach((scene) => {
-    scene.setAttribute("data-ready", "");
-    observer.observe(scene);
+  document.querySelectorAll<Element>("[data-scene]").forEach((scene) => {
+    (scene.getAttribute("data-scene") === "loop" ? loop : once).observe(scene);
   });
 }

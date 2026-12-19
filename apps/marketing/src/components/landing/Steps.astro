@@ -1,14 +1,11 @@
 ---
+import { getScene, type SceneKey } from "./illustrations/scenes";
+
 interface Props {
-  steps: { title: string; desc: string }[];
+  steps: { title: string; desc: string; scene: SceneKey }[];
 }
 
-import UnidadesScene from "./illustrations/UnidadesScene.astro";
-
 const { steps } = Astro.props;
-
-// Decorative scene for the step that sets up the units. Keyed by position, so no copy lives here.
-const sceneByStep: Record<number, any> = { 1: UnidadesScene };
 ---
 
 <section id="como" class="border-b border-border py-20 sm:py-24" aria-labelledby="como-title">
@@ -23,17 +20,15 @@ const sceneByStep: Record<number, any> = { 1: UnidadesScene };
 
     <ol class="flow mt-12 grid gap-6 lg:grid-cols-3">
       {steps.map((step, i) => {
-        const Scene = sceneByStep[i];
+        const Scene = getScene(step.scene);
         return (
-        <li class="reveal glass-card relative flex flex-col rounded-2xl p-6 sm:p-8">
+        <li class="glass-card relative flex flex-col rounded-2xl p-6 sm:p-8">
           <span class="font-display text-sm font-semibold text-primary tabular-nums" aria-hidden="true">
             {String(i + 1).padStart(2, "0")}
           </span>
-          {Scene && (
-            <div class="mt-6 h-52 overflow-hidden rounded-lg border border-border bg-muted">
-              <Scene />
-            </div>
-          )}
+          <div class="mt-6 h-52 overflow-hidden rounded-lg border border-border bg-muted">
+            <Scene />
+          </div>
           <h3 class="mt-6 font-display text-lg font-semibold">{step.title}</h3>
           <p class="mt-2 text-sm text-muted-foreground">{step.desc}</p>
         </li>

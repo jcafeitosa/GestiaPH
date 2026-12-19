@@ -1,0 +1,51 @@
+---
+import "./scene-base.css";
+// Decorative: a case conversation: a question, an answer, and the case with its status.
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  <circle class="sc-line" cx="40" cy="52" r="12" />
+  <path class="sc-card" d="M70 28h104a10 10 0 0 1 10 10v28a10 10 0 0 1-10 10H60V38a10 10 0 0 1 10-10z" />
+  <rect class="sc-line" x="74" y="43" width="92" height="6" rx="3" />
+  <rect class="sc-line" x="74" y="56" width="60" height="6" rx="3" />
+  <g class="sv-reply">
+    <path class="sc-brand" d="M146 90h104a10 10 0 0 1 10 10v36H146a10 10 0 0 1-10-10v-26a10 10 0 0 1 10-10z" />
+    <rect class="sc-on-brand" x="150" y="104" width="94" height="6" rx="3" />
+    <rect class="sc-on-brand" x="150" y="117" width="62" height="6" rx="3" opacity="0.7" />
+    <circle class="sc-brand" cx="282" cy="112" r="12" />
+    <path class="sc-check" d="M277 112l3.5 3.5 6.5-6.8" />
+  </g>
+  <rect class="sc-card" x="28" y="148" width="264" height="32" rx="9" />
+  <rect class="sc-line" x="42" y="161" width="112" height="6" rx="3" />
+  <rect class="sc-tint" x="206" y="155" width="76" height="18" rx="9" />
+  <g class="sv-status">
+    <circle class="sc-ok" cx="217" cy="164" r="5" />
+  </g>
+  <rect class="sc-line" x="228" y="161" width="42" height="6" rx="3" />
+</svg>
+
+<style>
+  .sv-reply {
+    transform-origin: 100% 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-play] .sv-reply {
+      animation: sv-reply 1.2s var(--sc-ease) 0.4s;
+    }
+    .scene[data-play] .sv-status {
+      animation: sc-pop 0.8s var(--sc-ease) 1.5s;
+    }
+  }
+
+  @keyframes sv-reply {
+    0%,
+    100% {
+      transform: none;
+    }
+    35% {
+      transform: translateY(10px) scale(0.9);
+    }
+  }
+</style>

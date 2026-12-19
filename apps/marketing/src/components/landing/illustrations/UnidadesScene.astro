@@ -3,7 +3,7 @@ import "./scene-base.css";
 // Decorative: a unit grid of one building, with a switch that moves between sites and a highlight that walks the grid.
 const units = Array.from({ length: 12 }, (_, i) => ({
   x: 37 + (i % 4) * 64,
-  y: 59 + Math.floor(i / 4) * 44,
+  y: 64 + Math.floor(i / 4) * 41,
 }));
 ---
 
@@ -16,55 +16,47 @@ const units = Array.from({ length: 12 }, (_, i) => ({
   {units.map((unit) => (
     <rect class="sc-tint" x={unit.x} y={unit.y} width="54" height="34" rx="4" />
   ))}
-  <rect class="sc-brand un-hi" x="37" y="59" width="54" height="34" rx="4" />
+  <rect class="sc-brand un-hi" x="37" y="64" width="54" height="34" rx="4" />
 </svg>
 
 <style>
   /* Resting frame: switch on the first site, highlight on the unit at column 2, row 2. */
   .un-hi {
-    transform: translate(64px, 44px);
+    transform: translate(64px, 41px);
     opacity: 0.85;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .scene[data-ready] .un-switch {
-      animation: un-switch 1.6s var(--sc-ease) 0.2s both paused;
+    .scene[data-play] .un-switch {
+      animation: un-switch 1.6s var(--sc-ease) 0.2s;
     }
-    .scene[data-ready] .un-hi {
-      animation: un-hi 2.6s linear 0.6s both paused;
-    }
-    .scene[data-play] .un-switch,
     .scene[data-play] .un-hi {
-      animation-play-state: running;
+      animation: un-hi 2.6s var(--sc-ease) 0.6s;
     }
   }
 
   @keyframes un-switch {
-    from {
-      transform: translateX(128px);
-    }
-    to {
+    0%,
+    100% {
       transform: none;
+    }
+    40% {
+      transform: translateX(132px);
     }
   }
 
-  /* The highlight walks the grid and rests on the unit at column 2, row 2. */
+  /* The highlight walks the grid and returns to the unit at column 2, row 2. */
   @keyframes un-hi {
-    0% {
-      transform: translate(0, 0);
-      opacity: 0;
-    }
-    15% {
-      transform: translate(0, 0);
-      opacity: 0.85;
-    }
-    45% {
-      transform: translate(64px, 0);
-      opacity: 0.85;
-    }
+    0%,
+    85%,
     100% {
-      transform: translate(64px, 44px);
-      opacity: 0.85;
+      transform: translate(64px, 41px);
+    }
+    25% {
+      transform: translate(0, 0);
+    }
+    55% {
+      transform: translate(64px, 0);
     }
   }
 </style>

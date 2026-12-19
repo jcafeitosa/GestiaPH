@@ -3,7 +3,7 @@ import "./scene-base.css";
 // Decorative: a weekly grid where a booking block fills in, with a pointer that places it.
 const cells = Array.from({ length: 28 }, (_, i) => ({
   x: 44 + (i % 7) * 34,
-  y: 78 + Math.floor(i / 7) * 26,
+  y: 68 + Math.floor(i / 7) * 26,
 }));
 ---
 
@@ -17,10 +17,10 @@ const cells = Array.from({ length: 28 }, (_, i) => ({
   {cells.map((cell) => (
     <rect class="sc-line" x={cell.x} y={cell.y} width="26" height="18" rx="4" opacity="0.55" />
   ))}
-  <rect class="sc-brand rs-block" x="112" y="104" width="60" height="18" rx="5" />
-  <rect class="sc-tint rs-block-b" x="214" y="156" width="60" height="18" rx="5" />
+  <rect class="sc-brand rs-block" x="112" y="94" width="60" height="18" rx="5" />
+  <rect class="sc-tint rs-block-b" x="214" y="146" width="60" height="18" rx="5" />
   <g class="rs-cursor">
-    <path class="rs-pointer" d="M170 112l0 16 4-4 3 7 3-1.5-3-6.5 5.5-.3z" />
+    <path class="rs-pointer" d="M170 102l0 16 4-4 3 7 3-1.5-3-6.5 5.5-.3z" />
   </g>
 </svg>
 
@@ -39,30 +39,24 @@ const cells = Array.from({ length: 28 }, (_, i) => ({
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .scene[data-ready] .rs-cursor {
-      animation: rs-cursor 1.2s var(--sc-ease) 0.2s both paused;
+    .scene[data-play] .rs-cursor {
+      animation: rs-cursor 1.2s var(--sc-ease) 0.2s;
     }
-    .scene[data-ready] .rs-block {
-      animation: sc-grow-x 0.8s var(--sc-ease) 1.2s both paused;
+    .scene[data-play] .rs-block {
+      animation: sc-grow-x 0.8s var(--sc-ease) 1.2s;
     }
-    .scene[data-ready] .rs-block-b {
-      animation: sc-grow-x 0.8s var(--sc-ease) 1.9s both paused;
-    }
-    .scene[data-play] .rs-cursor,
-    .scene[data-play] .rs-block,
     .scene[data-play] .rs-block-b {
-      animation-play-state: running;
+      animation: sc-grow-x 0.8s var(--sc-ease) 1.9s;
     }
   }
 
   @keyframes rs-cursor {
-    from {
-      transform: translate(70px, -40px);
-      opacity: 0;
-    }
-    to {
+    0%,
+    100% {
       transform: none;
-      opacity: 1;
+    }
+    40% {
+      transform: translate(70px, -40px);
     }
   }
 </style>

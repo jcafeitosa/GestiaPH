@@ -1,66 +1,66 @@
 ---
 import "./scene-base.css";
-// Decorative: the text next to this scene already describes the module. No labels, no numbers.
+// Decorative: a log with one visitor cleared and one incident noted, and a visitor at the door.
 ---
 
 <svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
   <rect class="sc-bg" width="320" height="200" />
-  <rect class="sc-card" x="24" y="116" width="128" height="60" rx="8" />
-  <rect class="sc-line" x="40" y="130" width="56" height="7" rx="3.5" />
-  <rect class="sc-line" x="40" y="145" width="88" height="7" rx="3.5" />
+  <rect class="sc-line" x="20" y="174" width="280" height="4" rx="2" />
+  <rect class="sc-card" x="28" y="36" width="124" height="96" rx="10" />
+  <rect class="sc-tint" x="38" y="46" width="104" height="34" rx="7" />
+  <rect class="sc-line" x="72" y="55" width="58" height="6" rx="3" />
+  <rect class="sc-line" x="72" y="67" width="38" height="5" rx="2.5" />
   <g class="pt-badge">
-    <rect class="sc-card" x="112" y="84" width="34" height="24" rx="5" />
-    <circle class="sc-ok" cx="129" cy="96" r="7" />
-    <path class="sc-check" d="M126 96l2.2 2.2 4-4.2" />
+    <circle class="sc-ok" cx="55" cy="63" r="9" />
+    <path class="sc-check" d="M51 63l2.8 2.8 5.2-5.4" />
   </g>
-  <rect class="sc-card" x="196" y="40" width="100" height="136" rx="10" />
-  <rect class="sc-tint" x="208" y="52" width="76" height="124" rx="6" />
-  <rect class="sc-line pt-door" x="208" y="52" width="76" height="124" rx="6" />
+  <rect class="sc-line" x="72" y="95" width="46" height="6" rx="3" />
+  <rect class="sc-line" x="72" y="107" width="58" height="5" rx="2.5" />
+  <g class="pt-alert">
+    <path class="sc-warn" d="M55 92.5l10.5 18.5h-21z" />
+    <path class="sc-check" d="M55 99.5v4.5M55 107.6v.1" />
+  </g>
+  <rect class="sc-card" x="212" y="34" width="84" height="140" rx="8" />
+  <rect class="sc-tint" x="222" y="46" width="64" height="128" rx="4" />
+  <g class="pt-door">
+    <rect class="sc-line" x="222" y="46" width="64" height="128" rx="4" />
+    <circle class="sc-brand" cx="276" cy="112" r="4" />
+  </g>
   <g class="pt-visitor">
-    <circle class="sc-brand" cx="82" cy="80" r="10" />
-    <path class="sc-brand" d="M68 112v-12a14 14 0 0 1 28 0v12z" />
+    <circle class="sc-brand" cx="182" cy="112" r="11" />
+    <path class="sc-brand" d="M165 174v-29a17 17 0 0 1 34 0v29z" />
   </g>
-  <path class="sc-warn pt-alert" d="M48 46l13 23H35z" />
 </svg>
 
 <style>
   .pt-door {
     transform-origin: 0% 50%;
   }
-  .pt-alert {
-    transform-origin: 50% 100%;
-  }
 
   @media (prefers-reduced-motion: no-preference) {
-    .scene[data-ready] .pt-door {
-      animation: pt-door 2.2s var(--sc-ease) 0.2s both paused;
+    .scene[data-play] .pt-visitor {
+      animation: sc-slide-left 1.6s var(--sc-ease) 0.2s;
     }
-    .scene[data-ready] .pt-visitor {
-      animation: sc-slide-left 1.1s var(--sc-ease) 0.5s both paused;
+    .scene[data-play] .pt-badge {
+      animation: sc-pop 0.7s var(--sc-ease) 1.5s;
     }
-    .scene[data-ready] .pt-badge {
-      animation: sc-pop 0.6s var(--sc-ease) 1.5s both paused;
+    .scene[data-play] .pt-door {
+      animation: pt-door 2.2s var(--sc-ease) 1.5s;
     }
-    .scene[data-ready] .pt-alert {
-      animation: sc-pop 0.6s var(--sc-ease) 1.9s both paused;
-    }
-    .scene[data-play] .pt-door,
-    .scene[data-play] .pt-visitor,
-    .scene[data-play] .pt-badge,
     .scene[data-play] .pt-alert {
-      animation-play-state: running;
+      animation: sc-pop 0.7s var(--sc-ease) 2.4s;
     }
   }
 
-  /* Door opens, lets the visitor through, and closes again, so the resting frame is the full scene. */
+  /* The door opens for the visitor and closes again. */
   @keyframes pt-door {
     0%,
     100% {
-      transform: scaleX(1);
+      transform: none;
     }
     35%,
     60% {
-      transform: scaleX(0.18);
+      transform: scaleX(0.3);
     }
   }
 </style>
