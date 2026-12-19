@@ -46,13 +46,13 @@ Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1
 
 Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/src/modules/operations/handlers.ts:58-59`); `pendente` = depende de decisão ou de M2.
 
-Delegação do poder de importar (diretor pode delegar a outra pessoa cadastrada, prazo máximo de 90 dias, só unidades): regra registrada pelo CTO em 2026-12-18, fora do repositório e não verificada; mecanismo (tela, auditoria, revogação) pendente de especificação e sem implementação.
+Delegação do poder de importar pelo diretor: regra registrada pelo CTO, não verificada no repositório; mecanismo não especificado nem implementado (pendência: tela, auditoria e revogação). Os parâmetros citados no registro do CTO (quem recebe, prazo, alcance) não são norma desta spec até verificação.
 
 | Ação | admin_ph | director | accountant | presidente_consejo / consejero | residente | copropietario |
 | --- | --- | --- | --- | --- | --- | --- |
 | Ver unidades e personas | ✔ | unidades, personas (sem e-mail/teléfono) e coeficientes (DC-2) | ✖ | unidades, coeficientes e nome de persona (existe, `handlers.ts:83-97`) | ✖ | própria unidad (não implementado, M1-9) |
 | Criar / editar unidad | ✔ | ✔ (decisão do CEO 2026-12-10, `handlers.ts:73-79`) | ✖ | ✖ | ✖ | ✖ |
-| Importar CSV/Excel | ✔ (só CSV) | ✔ (decisão do dono 2026-12-18: diretor importa unidades; registro em `docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md`) | ✖ | ✖ | ✖ | ✖ |
+| Importar CSV/Excel | ✔ (só CSV) | ✔ (só CSV; decisão do dono 2026-12-18: diretor importa unidades; registro em `docs/decisoes/decisoes-dono-2026-12-18-diretor-importa.md`) | ✖ | ✖ | ✖ | ✖ |
 | Ver coeficientes | ✔ | ✔ leitura | ✖ (código; ver nota) | leitura | ✖ | própria unidad (não implementado, M1-9) |
 | Alterar coeficiente vigente | ✔ com versão nova | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✖ | ✔ com auditoria (D-6) | ✖ | ✖ |
@@ -63,7 +63,7 @@ Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coefic
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6; só admin_ph, ver matriz acima) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18) | assinatura GestiaPH (M60) | via SAC/contrato |
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6; admin_ph, conforme a matriz da §3; director não exporta; consejo exporta na linha Consejo) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18) | assinatura GestiaPH (M60) | via SAC/contrato |
 | Copropietario | coeficiente correto da própria unidade | ver própria unidad e coeficiente (M1-9) | manter dados atualizados | própria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
 | Residente (não proprietário) | vínculo reconhecido | ver própria unidad | dados verdadeiros | própria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
 | Consejo | fiscalização do directorio | leitura de unidades/coeficientes; exportar directorio com auditoria (D-6) | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
@@ -128,7 +128,7 @@ Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/m
 | GET | `/v1/coefficients/current` | admin_ph, director, consejo (existe); copropietario (própria): `spec-only`, hoje 403 (M1-9) | 200 com soma e versão | 404 sem versão publicada |
 | POST | `/v1/coefficients/versions` | admin_ph | 201 draft | 422 soma ≠ 100 % (RN-2, D-M1-4; hoje só o publish valida, M1-7) |
 | POST | `/v1/coefficients/versions/:id/publish` | admin_ph | 200 | 409 já publicada; 409 `versionOrderInvalid` (vigência anterior ou igual à versão em vigor, RN-3); 422 soma inválida |
-| POST | `/v1/onboarding/imports` | admin_ph | 202 com `import_id` | 400 formato; 422 relatório por linha (RN-5); 409 `Idempotency-Key` repetida com corpo diferente |
+| POST | `/v1/onboarding/imports` | admin_ph, director | 202 com `import_id` | 400 formato; 422 relatório por linha (RN-5); 409 `Idempotency-Key` repetida com corpo diferente |
 
 Export de directorio: D-6 está `aceita` (administrador e consejo exportam, com log de auditoria), mas a rota ainda não existe no repo (`spec-only`; backlog M1-6).
 
@@ -171,7 +171,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Teste de isolamento de coproperties e memberships | parcial | `apps/api/src/tenant/tenant-rls.test.ts:40-78` |
 | Teste de isolamento de unidad (T-1) | presente | `apps/api/src/tenant/m1-directorio-rls.test.ts` |
 | Job CI de RLS | parcial | `.github/workflows/ci.yml:63` (job `tenant-rls`) |
-| Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV de unidades, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (só admin_ph; sem Excel, sem `Idempotency-Key`, sem 202/`import_id`). Desde 2026-12-14 (#302): `?dry_run=true` planeja sem gravar; o CSV aceita proprietários, residentes e coeficientes (pessoa + vínculo + versão de coeficiente em rascunho). |
+| Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV de unidades, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (admin_ph e director; sem Excel, sem `Idempotency-Key`, sem 202/`import_id`). Desde 2026-12-14 (#302): `?dry_run=true` planeja sem gravar; o CSV aceita proprietários, residentes e coeficientes (pessoa + vínculo + versão de coeficiente em rascunho). |
 | Schema de contrato de unidad | presente | `packages/contracts/src/directorio.ts` |
 | Páginas web de directorio | presente | `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion) |
 | Leitura por copropietario (US-4) | ausente | `handlers.ts:90-97` devolve `forbiddenRole` a copropietario |

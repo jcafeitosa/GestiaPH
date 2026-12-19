@@ -41,7 +41,7 @@ Texto registrado (registro interno do CTO, fora do repositório; não é citaç�
 
 Registro do CTO, fora do repositório, não verificável aqui (não é fala do dono verificada):
 
-- Frase registrada (transcrição não conferida): "Tudo que tiver passando verde após o crítico pode ser feito o push e o merge."
+- Texto não verificado (registro do CTO fora do repositório, transcrição não conferida). Não é permissão de merge.
 - Origem: resposta do dono registrada em 2026-12-18, por voz (registro interno do CTO).
 - Escopo, resumo do CTO (paráfrase, sem aspas; não é fala do dono): só itens com parecer de crítico APROVADO no HEAD final e todas as verificações exigidas em verde (tsc, testes, openapi:check, biome, drift quando houver migração). Itens bloqueados ou sem parecer ficam fora.
 - Ordem de merge (registro interno do CTO, fora do repositório, não verificável aqui): "Ordem de merge: o conflito de número de migração (0155 em outras branches) precisa ser reconciliado antes de qualquer merge que traga migração." **Não se aplica a esta branch**: ela não traz migração (`git diff --stat 0487c2d53 HEAD -- apps/api/db/migrations` vazio, verificável no git). Se a branch ganhar migração, a condição volta a valer antes do merge.
