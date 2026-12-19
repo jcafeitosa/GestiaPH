@@ -242,6 +242,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 ## Programa e revisões (registro — conferir vigência)
 
 - [Hub programa](programa/README.md)
+- [Limpeza do repositório, 2026-12-16 (PRs, issues e branches; registro)](programa/limpeza-backlog-2026-12-16.md)
 - [Índice programa](programa/index.md)
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)

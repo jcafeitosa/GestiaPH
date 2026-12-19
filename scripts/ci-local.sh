@@ -6,6 +6,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Guarda: com o stack gestiaph de pé, este script cria Postgres e MQTT próprios (cópias dos serviços do compose).
+if [ -n "$(docker ps -q --filter label=com.docker.compose.project=gestiaph 2>/dev/null)" ] && [ "${CI_LOCAL_FORCE:-0}" != "1" ]; then
+  echo "ci-local: o stack gestiaph está de pé; este script criaria Postgres e MQTT próprios. Pare com 'docker compose stop' ou rode com CI_LOCAL_FORCE=1." >&2
+  exit 1
+fi
+
 PG_CONTAINER="gestiaph-ci-local"
 PG_PORT=5433
 PG_PASSWORD="$(openssl rand -hex 16)"
