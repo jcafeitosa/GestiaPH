@@ -372,6 +372,8 @@ const ALLOWLIST: Record<string, string> = {
     "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":
     "Invitation accept looks up the token through the SECURITY DEFINER function membership_invitation_by_token before any tenant context exists (M2 accept flow, documented in the handler). The tenant write runs in withTenantContext.",
+  "tenant/rls.ts":
+    "The tenant scope module itself (GES-62 / #357). The only raw reference to memberships is assertMembershipHeldInTx: a SELECT ... FOR SHARE on the membership of the scope derived in the same transaction (app role, tenant GUCs set), run before the transaction commits. No request handler runs it outside a tenant transaction.",
   "modules/operations/fixture-store.ts":
     "Operations demo seed, test reset and assignee fixtures use the owner connection; resetOperationsFixtures is guarded by assertOwnerHelperAllowed and its TRUNCATE is global. Imported only by the seed registry and tests, never by request handlers.",
   "modules/governance/fixture-store.ts":
