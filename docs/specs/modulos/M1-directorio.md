@@ -53,7 +53,7 @@ Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/sr
 | Importar CSV/Excel | ✔ (só CSV) | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Ver coeficientes | ✔ | ✔ leitura | ✖ (código; ver nota) | leitura | ✖ | própria unidad (não implementado, M1-9) |
 | Alterar coeficiente vigente | ✔ com versão nova | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✖ | ✖ | ✖ | ✖ |
+| Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✔ com auditoria (D-6) | ✖ | ✖ | ✖ |
 
 Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coeficiente recusam staff. Q-5 está resolvido (DC-2). Divergência registrada: a matriz anterior dava leitura de coeficientes a `accountant`, mas o código só admite admin_ph, director e consejo; a matriz segue o código até o CPO confirmar (M1-9). Papéis existentes em `apps/api/src/auth/roles.ts:6-20` (`director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `residente`, `copropietario`). Membro de teste `residente` em `apps/api/src/tenant/dev-store.ts:46-50` (fixture).
 
@@ -61,7 +61,7 @@ Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coefic
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18) | assinatura GestiaPH (M60) | via SAC/contrato |
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6; só admin_ph e consejo, o director fica de fora) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro de unidades pelo director e pelo admin_ph (regra do CEO de 2026-12-10, revogável pelo dono); cadastro de pessoas e publicação de coeficiente só pelo admin_ph (decisão do dono de 2026-12-18) | assinatura GestiaPH (M60) | via SAC/contrato |
 | Copropietario | coeficiente correto da própria unidade | ver própria unidad e coeficiente (M1-9) | manter dados atualizados | própria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
 | Residente (não proprietário) | vínculo reconhecido | ver própria unidad | dados verdadeiros | própria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
 | Consejo | fiscalização do directorio | leitura de unidades/coeficientes | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
@@ -125,7 +125,7 @@ Rotas **existentes** (`apps/api/src/app.ts:439-449`; handlers em `apps/api/src/m
 | POST | `/v1/persons` | admin_ph | 201 | 400; 409 documento duplicado |
 | GET | `/v1/coefficients/current` | admin_ph, director, consejo (existe); copropietario (própria): `spec-only`, hoje 403 (M1-9) | 200 com soma e versão | 404 sem versão publicada |
 | POST | `/v1/coefficients/versions` | admin_ph | 201 draft | 422 soma ≠ 100 % (RN-2, D-M1-4; hoje só o publish valida, M1-7) |
-| POST | `/v1/coefficients/versions/:id/publish` | admin_ph | 200 | 409 já publicada; 409 `versionOrderInvalid` (vigência anterior à versão em vigor, RN-3); 422 soma inválida |
+| POST | `/v1/coefficients/versions/:id/publish` | admin_ph | 200 | 409 já publicada; 409 `versionOrderInvalid` (vigência anterior ou igual à versão em vigor, RN-3); 422 soma inválida |
 | POST | `/v1/onboarding/imports` | admin_ph | 202 com `import_id` | 400 formato; 422 relatório por linha (RN-5); 409 `Idempotency-Key` repetida com corpo diferente |
 
 Export de directorio: D-6 está `aceita` (administrador e consejo exportam, com log de auditoria), mas a rota ainda não existe no repo (`spec-only`; backlog M1-6).
