@@ -79,7 +79,7 @@ if [[ "$input" == "-" ]]; then
 else
   cat -- "$input" > "$prompt_file"
 fi
-if [[ ! -s "$prompt_file" ]]; then
+if [[ "${ROUTE_LIST_MODELS:-0}" != "1" && ! -s "$prompt_file" ]]; then
   echo "prompt vazio" >&2
   exit 2
 fi

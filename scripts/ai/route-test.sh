@@ -304,6 +304,7 @@ nim-lightning nvidia/nvidia/nemotron-3.5-lightning-30b-a3b
 nim-vl nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b"
 got_map="$(env ROUTE_LIST_MODELS=1 "$route" worker - < "$work/teste.txt")"
 check "mapa completo lane->modelo bate com a tabela" "$expected_map" "$got_map"
+check "mapa lane->modelo sem prompt (stdin vazio)" "$expected_map" "$(env ROUTE_LIST_MODELS=1 "$route" worker - </dev/null)"
 check "plano completo critical (Mac)" "codex-sol nim-lightning cli-sol codex-terra" \
   "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- critical)"
 check "plano completo leader (Mac)" "codex-terra nim-vl cli-terra codex-sol" \
