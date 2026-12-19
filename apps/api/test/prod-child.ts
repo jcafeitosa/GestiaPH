@@ -8,7 +8,7 @@ const apiRoot = resolve(import.meta.dir, "..");
 const appModule = resolve(apiRoot, "src/app.ts");
 
 // Everything the HTTP server needs in production (same set as src/env.test.ts).
-const PRODUCTION_VARS: Record<string, string> = {
+export const PRODUCTION_VARS: Record<string, string> = {
   APP_ENV: "production",
   DATABASE_URL: "postgres://gestiaph:x@127.0.0.1:1/gestiaph",
   BETTER_AUTH_URL: "https://api.example.test",
