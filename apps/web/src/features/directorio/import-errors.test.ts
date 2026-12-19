@@ -3,6 +3,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { ApiError } from "@/api/client.ts";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
 import { IMPORT_ERROR_OVERRIDES } from "./import-errors.ts";
 import { importUnitsFile, personasErrorMessage, XLSX_MIME } from "./personas-api.ts";
@@ -27,7 +28,7 @@ afterEach(() => {
 });
 
 const ARCHIVE_TOO_LARGE_ES =
-  "El archivo, al descomprimirse, supera el tamaño permitido. Guárdelo como .csv o divida el archivo.";
+  "El archivo de Excel supera el tamaño permitido. Elimine las filas y columnas vacías con formato después de los datos, o guárdelo como .csv.";
 
 /** Uploads a workbook and returns the error the server's 422 import_archive_too_large produces. */
 async function archiveRefusal(): Promise<unknown> {
@@ -53,6 +54,13 @@ describe("import_archive_too_large in the unit import (es-CO)", () => {
   test("the import page maps the server code to that message, not to the server text", async () => {
     const err = await archiveRefusal();
     expect(personasErrorMessage(err, IMPORT_ERROR_OVERRIDES)).toBe(ARCHIVE_TOO_LARGE_ES);
+  });
+});
+
+describe("coefficient_sum_invalid in the unit import (es-CO)", () => {
+  test("the operator reads why the file was refused, not the generic error", () => {
+    const err = new ApiError(422, "coefficient_sum_invalid", "server text");
+    expect(personasErrorMessage(err, IMPORT_ERROR_OVERRIDES)).toBe("Los coeficientes deben sumar exactamente 100 %.");
   });
 });
 

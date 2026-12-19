@@ -51,14 +51,14 @@ function readErrorMessage(err: unknown): string {
 }
 
 /**
- * Longest cell text handed to the validator. Every field maximum is below it (320, the e-mail), so a cut text is still
- * refused. Without the cut, thousands of cells that share one multi-megabyte string would each be copied by the validator.
+ * Longest cell text handed to the validator. Every field maximum is below it (320, the e-mail). A cut text ends in "…", so
+ * trimming cannot shorten it back to a value that would pass. Without the cut, thousands of cells that share one multi-megabyte string would each be copied by the validator.
  */
 const MAX_CELL_TEXT = 1000;
 
 /** A cell as the validator reads it: text, with numbers in their plain form. Dates are flagged by the caller. */
 function cellText(value: unknown): string {
-  if (typeof value === "string") return value.slice(0, MAX_CELL_TEXT);
+  if (typeof value === "string") return value.length > MAX_CELL_TEXT ? `${value.slice(0, MAX_CELL_TEXT)}…` : value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return "";
 }

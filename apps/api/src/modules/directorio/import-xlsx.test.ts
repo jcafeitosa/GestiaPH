@@ -221,6 +221,11 @@ describe("parseUnitXlsx: hostile XML", () => {
     }
   });
 
+  test("a cell text past the cut is refused, and never shortened into a valid value", async () => {
+    const res = await parseUnitXlsx(workbookZip(HEADER + unitRow(`A${" ".repeat(5000)}B`)));
+    expect(res).toMatchObject({ ok: false, kind: "rows", errors: [{ row: 2, field: "unit_code" }] });
+  });
+
   test("a NUL escaped the way Excel does it refuses the row", async () => {
     const res = await parseUnitXlsx(workbookZip(HEADER + unitRow("1_x0000_2")));
     expect(res).toEqual({
