@@ -435,3 +435,10 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
   - R-c (sem ID): contradição interna em `docs/specs/modulos/M51-locacion-espacios-ociosos.md` (chave na linha 15; bloco nas linhas 18 a 20) e `docs/specs/modulos/M77-cumplimiento-registral.md` (chave na linha 16; bloco nas linhas 19 a 21). A chave e o bloco declaram 6 países (CO, AR, CL, PY, UY, MX), e o mesmo bloco diz "Esta spec no declara términos de país ni reglas por país." Pendente do dono. Não corrigido.
   - R-b: `docs/specs/modulos/M4-paqueteria.md` tem frontmatter (linhas 3 a 5: `estado: parcial`, `completude: 15`, `dono: SD`), igual ao índice, e corpo (linha 17: "Estado auditado (2026-12-12): `auditado` · 70%"). Divergência entre frontmatter e corpo. Pendente do dono. Não alterado.
 - Status: `aguardando crítico`. `qa-spec` e `critic` não rodaram nesta versão. Não marcar PASS nem `pronto`.
+
+## Spec canônica do M1 restaurada (2026-12-18, pedido do dono "Faça isso")
+
+- Branch `docs/m1-spec-canonica-303` a partir de `origin/main` (0487c2d53): `docs/specs/modulos/M1-directorio.md` passa a ser a versão de 303 linhas do commit `a4378e72e` (status parcial 70 alinhado ao índice). Motivo: `c188989a4` removeu 273 linhas dessa spec sem menção; a spec de 303 linhas é a única que define D-M1-3, M1-8, T-12, RN-2, RN-3 e D-M1-1..4.
+- Verificação: 303 linhas; D-M1-3, M1-8 e T-12 presentes; `git diff --check origin/main` exit 0. Três arquivos mudam: a spec (ajuste de exportação e de vigência, ver D-M1-S2 e D-M1-S4), `dashi-taskboard/tasks.md` (+7 linhas) e `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md` (+30 linhas).
+- Decisões adotadas (registro durável no repo: `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md`): D-M1-S1 a D-M1-S5.
+- Pendência: merge só com o sim do dono. Crítico ainda não revisou este branch.
