@@ -92,6 +92,7 @@ const ERROR_DESCRIPTIONS: Record<string, string> = {
   "400": "Malformed request",
   "401": "Not authenticated",
   "403": "Forbidden: missing role, or coproperty mismatch",
+  "404": "Not found in the active coproperty",
   "422": "Validation failed",
   "500": "Internal error",
 };
@@ -248,6 +249,9 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
     for (const status of meta.validationErrors ?? ["400", "422"]) {
       responses[status] = errorResponse(status);
     }
+  }
+  for (const status of meta.pathErrors ?? []) {
+    responses[status] = errorResponse(status);
   }
   responses["500"] = errorResponse("500");
   // Every response carries X-Request-Id at runtime (set in onRequest), so route-specific 4xx and 5xx responses document it too.

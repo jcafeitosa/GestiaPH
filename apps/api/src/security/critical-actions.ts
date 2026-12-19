@@ -935,12 +935,12 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		action: "directory.person.anonymize",
 		classification: "critical",
 		risk: "high",
-		signals: ["identity_change", "controlled_record_edit"],
+		signals: ["identity_change", "personal_data_processing"],
 		holdRecommended: false,
 		holdMode: "conditional",
 		humanOnly: false,
 		reason:
-			"Erases the personal data of a person (irreversible for the name and document fields) and writes an audit row; it edits a controlled identity record.",
+			"Anonymizes a person: the document number becomes ANON-<id>, and the email and phone are cleared; the full name is kept (Q-3). Irreversible for those fields; writes an audit row. It edits a controlled identity record.",
 	},
   { method: "POST", path: "/v1/platform/ai/kill-switch", module: "M42", action: "agent.kill_switch.global_engage", classification: "critical", risk: "critical", signals: ["agent_kill_switch", "incident_response", "platform_scope"], holdRecommended: false, holdMode: "never", humanOnly: true, reason: "Engages the global agent kill switch from the platform console, stopping agent execution in every coproperty; incident response that only removes privilege, so it is never held." },
 	{

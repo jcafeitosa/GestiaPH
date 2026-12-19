@@ -1374,6 +1374,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH],
     noBody: true,
     response: personResponseSchema,
+    pathErrors: ["400", "404"],
   },
   "POST /v1/onboarding/imports": {
     access: "tenant",

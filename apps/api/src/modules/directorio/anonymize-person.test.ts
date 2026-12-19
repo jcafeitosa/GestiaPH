@@ -3,8 +3,9 @@
 // database every case answers 500 instead of 401/403/400. Covers the role gate on the route, the effect on the row,
 // the audit row with the actor, and that nothing changes without the call.
 import { beforeEach, describe, expect, test, beforeAll } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
+import { db } from "../../db/client.ts";
 import { persons, auditLog } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
@@ -201,6 +202,36 @@ describe.skipIf(!enabled)("M1-8 T-12: anonymize person service and audit (Postgr
     const [rowB] = await ownerTx(coB, (tx) => tx.select().from(persons).where(eq(persons.id, personB.id)));
     expect(rowB?.email).toBe("rota-b@example.com");
     expect(rowB?.documentNumber).toBe(`R${RUN}-1`);
+  });
+
+  // The service filters by copropertyId in the application (service.ts) and RLS filters by app.coproperty_id. With RLS
+  // on, the policy alone already blocks another coproperty's row, so this case turns RLS off for the statement (owner
+  // DDL, autocommit, re-enabled in finally) and proves the application filter by itself. Removing the filter makes it fail.
+  test("T-12 app filter: with RLS off on person, anonymizePerson of coproperty A leaves a person of coproperty B untouched", async () => {
+    const coB = crypto.randomUUID();
+    await ownerInsertCoproperties([{ id: coB, managementCompanyId: mcId, displayName: "T12 B filtro", countryCode: "CO" }]);
+    await ownerLinkActive(coB, mcId);
+    const personB = await createPerson({ userId, copropertyId: coB, managementCompanyId: mcId }, {
+      documentType: "CC",
+      documentNumber: `F${RUN}-1`,
+      fullName: "Persona de B filtro",
+      email: "filtro-b@example.com",
+      phone: "+57 300 000 0011",
+    });
+    let result: Awaited<ReturnType<typeof anonymizePerson>> = null;
+    await db.execute(sql`ALTER TABLE "person" DISABLE ROW LEVEL SECURITY`);
+    try {
+      result = await anonymizePerson(scope, personB.id);
+    } finally {
+      await db.execute(sql`ALTER TABLE "person" ENABLE ROW LEVEL SECURITY`);
+    }
+    expect(result).toBeNull();
+    const [rowB] = await ownerTx(coB, (tx) => tx.select().from(persons).where(eq(persons.id, personB.id)));
+    expect(rowB?.email).toBe("filtro-b@example.com");
+    expect(rowB?.phone).toBe("+57 300 000 0011");
+    expect(rowB?.documentNumber).toBe(`F${RUN}-1`);
+    const [rls] = await db.execute(sql`select relrowsecurity, relforcerowsecurity from pg_class where relname = 'person'`);
+    expect(rls).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
   });
 
   test("T-12 a person id outside the coproperty returns null and changes nothing", async () => {
