@@ -402,37 +402,9 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
 
-
-## M1-8: rota de anonimização de `person` (admin_ph, auditada, D-M1-3) (2026-12-18)
-
-Branch `feat/m1-anonimizacao-person` (worktree `scratchpad/wt-m1-anon`), a partir de `origin/main` `0487c2d53`. Sem PASS: o crítico ainda não emitiu parecer; nada de PR ou merge até o registro.
-
-- [x] Rota `POST /v1/persons/:id/anonymize` (admin_ph, via `adminContext`): zera `document_number` para `ANON-<id>` (único por copropiedad), `email` e `phone`. Mantém id, nome, tipo de documento, `user_id` e vínculos. Não apaga linha. Escreve `person.anonymize` com ator na mesma transação; o registro de auditoria não traz dado pessoal. 404 `person_not_found` para pessoa fora da copropiedad.
-- [x] Testes T-12 em `apps/api/src/modules/directorio/anonymize-person.test.ts`: 403 para director, consejo, residente e copropietario; 400 para id inválido; efeito no registro; auditoria com ator; outras pessoas inalteradas; cross-tenant e id ausente.
-- [x] Sem migration (`person` já tem policy FOR ALL e GRANT UPDATE para `gestiaph_app`).
-- [x] OpenAPI: `docs/api/openapi.json` regenerado (só adições); catálogo e `route-auth.test.ts` atualizados.
-- [ ] Parecer do crítico independente (sem PASS).
-- [ ] Decisão do dono: `full_name` é dado pessoal e continua no registro, porque o pedido listou só documento, correo e teléfono. Confirmar com o asesor legal (Q-3).
-- [ ] Decisão do dono: anonimizar pessoa já anonimizada grava nova linha de auditoria (hoje sim; sem trava).
-- [ ] Interface web da rota não existe; só a API.
-- [x] (resolvido: PR #1150 mesclado em 2026-12-19, spec canônica de 303 linhas em `main`) Spec `docs/specs/modulos/M1-directorio.md` em `origin/main` tinha 171 linhas e não traz D-M1-3, M1-8 nem T-12. Esses itens estão na versão de 303 linhas (commits `c6086ba8b`, `0e28b6eef`, `180ef33b1` e `1942022f2`, todos em `origin/main`; restaurada em `a4378e72e`, branch `docs/m1-restaurar-spec-303`, fora de `origin/main`). O commit `5dccff70e` tem 267 linhas, não 303. Sincronizar a spec é decisão do dono da spec.
-- [x] G1 (ressalva do crítico, rodada 2, PASS com ressalva; resolvida na rodada 3, ver seção abaixo): o filtro de aplicação `eq(persons.copropertyId, scope.copropertyId)` em `apps/api/src/modules/directorio/service.ts:184` não tem teste isolado. A RLS `person_tenant_isolation` (`apps/api/db/migrations/0003_m1_directorio_e0.sql:107`, `USING` e `WITH CHECK` por `app.coproperty_id`) barra a regressão sozinha, então hoje nenhum teste falha se o filtro sumir. Sugestão: teste dedicado que rode a mesma consulta como papel com bypass de RLS (ou sem `app.coproperty_id`) e prove que só o filtro da aplicação protege a linha de outra coproperty. Resolvida na rodada 3 (teste `T-12 app filter`, ver seção abaixo).
-
 ## Spec canônica do M1 restaurada (2026-12-18, pedido do dono "Faça isso")
 
 - Branch `docs/m1-spec-canonica-303` a partir de `origin/main` (0487c2d53): `docs/specs/modulos/M1-directorio.md` passa a ser a versão de 303 linhas do commit `a4378e72e` (status parcial 70 alinhado ao índice). Motivo: `c188989a4` removeu 273 linhas dessa spec sem menção; a spec de 303 linhas é a única que define D-M1-3, M1-8, T-12, RN-2, RN-3 e D-M1-1..4.
 - Verificação: 303 linhas; D-M1-3, M1-8 e T-12 presentes; `git diff --check origin/main` exit 0. Três arquivos mudam: a spec (ajuste de exportação e de vigência, ver D-M1-S2 e D-M1-S4), `dashi-taskboard/tasks.md` (+7 linhas) e `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md` (+30 linhas).
 - Decisões adotadas (registro durável no repo: `docs/decisoes/2026-12-18-m1-saida-recomendacoes.md`): D-M1-S1 a D-M1-S5.
 - Pendência: merge só com o sim do dono. Crítico ainda não revisou este branch.
-
-## M1-8: correções do crítico independente, rodada 3 (2026-12-18)
-
-Branch `feat/m1-anonimizacao-person` (worktree `scratchpad/wt-m1-anon`). Sem PASS: o parecer desta rodada ainda não foi emitido; nada de merge.
-
-- [x] Item 1 (`reason` falso): a entrada de `POST /v1/persons/:id/anonymize` em `apps/api/src/security/critical-actions.ts` dizia que o nome era apagado. `anonymizePerson` (`apps/api/src/modules/directorio/service.ts`) zera só `document_number` (`ANON-<id>`), `email` e `phone`; o nome é mantido (Q-3). Texto corrigido.
-- [x] Item 2 (G1): teste `T-12 app filter: with RLS off on person...` em `apps/api/src/modules/directorio/anonymize-person.test.ts`. Desliga RLS em `person` só durante a chamada (conexão owner, autocommit, religa no `finally`) e prova que o filtro da aplicação, sozinho, impede a alteração da pessoa de outra coproperty. Verificado com `../../scripts/test-db.sh src/modules/directorio/anonymize-person.test.ts` a partir de `apps/api`: 13 pass, 0 fail. Mutação (filtro `eq(persons.copropertyId, ...)` removido temporariamente de `service.ts`): 12 pass, 1 fail, sendo o fail o teste novo; `service.ts` restaurado ao HEAD.
-- [x] Item 3 (signal inexistente): `controlled_record_edit` (uso único, fora do vocabulário) trocado por `personal_data_processing`, que já é usado em `POST /v1/ai/ask`. `reason` atualizado.
-- [x] Item 4 (400/404 no OpenAPI): `RouteMeta` ganhou `pathErrors` (`apps/api/src/openapi/types.ts`); `build-spec.ts` documenta 400 e 404 ("Not found in the active coproperty"); catálogo com `pathErrors: ["400", "404"]` no anonymize. `openapi:generate` regenerado: só adições no path `/v1/persons/{id}/anonymize`. `openapi:check`: "OpenAPI spec is up to date" (rc 0). `src/openapi` e `src/security/critical-actions.test.ts` via `test-db.sh`: 1366 pass, 0 fail, 1 todo.
-- [x] Lint: `bunx biome lint` (sem `--write`) nos 5 arquivos alterados: rc 0.
-- [ ] Item 5 (pendência pré-existente, não corrigida aqui): `bun run docs:check` falha (rc 1) no branch e também em `origin/main`, verificado em worktree temporário detached de `origin/main` (removido depois). Mesma linha de resumo nos dois: `docs:check FAIL (1203 files, 74 catalog modules, 78 index rows, next free M80)`, seguida de linhas `orphan:` (ex.: `docs/specs/modulos/M21-asambleas.md`). Não causada por este branch; fora do escopo desta correção. Dono: a definir.
-- [ ] Parecer do crítico independente sobre esta rodada (sem PASS).
