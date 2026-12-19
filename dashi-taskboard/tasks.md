@@ -73,7 +73,7 @@ Fonte: suíte completa da API no banco limpo com cluster Compose (7.140 pass, 0 
 
 | Item | Tipo | Evidência | Dono | verified |
 | --- | --- | --- | --- | --- |
-| Rodar os 24 testes pulados de integração real: broker MQTT TLS (M12 RN-1 e G-TENANT), NATS, S3 compatível, role de login e M43 superuser | teste | skip em `in-net-suite4.log`: exigem serviços não provisionados na suíte padrão | DevSecOps + QA | no |
+| Rodar os 24 testes pulados de integração real: broker MQTT TLS (M12 RN-1 e G-TENANT), NATS, S3 compatível, role de login e M43 superuser | teste | skip em `in-net-suite4.log`: exigem serviços não provisionados na suíte padrão. PR #1145 (commit `6a2f38bda`): PASS do crítico em 2026-12-18, suíte completa 7179 pass, 0 fail, 1 todo pré-existente (KNOWN GAP) | DevSecOps + QA | yes |
 | Resolver `todo` "batch-by-unit denies director" (M1 gap conhecido) | teste | `read-roles`/route auth todo "KNOWN GAP" | SD | no |
 | Ligar 344 eventos órfãos (de 361) a consumidores reais, por emissor | integração | `docs/desenhos/2026-12/blueprint/08-matriz-integracoes.md` | Arquiteto + Integrações | no |
 | Corrigir drift de status: cabeçalhos M8, M10, M33, M34, M36 (`completo · 100%`) alinhados ao índice em 2026-12-17; linhas de matriz de permissão marcadas `implementado` sem rota (M8, M10, M34) seguem para revisão | spec | matriz, achados 1 a 4 | Arquiteto | partial |
@@ -363,9 +363,9 @@ Próxima fase: brainstorm e planejamento por domínio, com um crítico por domí
 - [x] `infra/images/bun/Dockerfile` revertido ao HEAD. Commitar a mudança dispararia republicação do mirror (ação externa), e a correção não dependia dela.
 - [x] OpenAPI: as 9 advertências de `operation-success-response` eram operações só de recusa (501/409), sem 2xx honesto. Virou exceção escopada em `.spectral.yaml` (filtro por método e caminho, com motivo por operação). Teste de deriva `apps/api/src/openapi/spectral-refusal.test.ts` compara a exceção com `ROUTE_CATALOG` (successStatus >= 400). Lint: 0 problemas. Mutante validado: operação sem 2xx fora da lista gera erro.
 - [x] Validação: `scripts/test-db.sh` em `src/openapi/`, `recording-storage`, `mqtt-isolation`, `src/edge/`, `src/security/`: 1538 pass, 1 todo, 0 fail (30 arquivos). Containers: api (uid 1000, healthy), web, site e seaweedfs; IPv4 e IPv6 respondem em 3000, 8080 e 4321.
-- [ ] Decisão do CTO: aceitar a exceção escopada do Spectral (9 operações) ou exigir documentação de 2xx alternativo. Hoje a exceção é explícita e testada.
-- [ ] Decisão do CTO: republicar o mirror `gestiaph-mirror/bun` com o usuário `bun` (push no GHCR, exige confirmação). Só necessário se a identidade `bun` for requisito.
-- [ ] Remover a cópia antiga de `USER bun` nos worktrees de outros autores (`.claude/worktrees/*`) quando forem mergeados.
+- [x] Decisão do CTO: aceitar a exceção escopada do Spectral (9 operações) ou exigir documentação de 2xx alternativo. Hoje a exceção é explícita e testada. DECIDIDO 2026-12-18 pelo dono: manter a exceção escopada e testada (9 operações só de recusa; .spectral.yaml, regra operation-success-response-or-refusal; teste spectral-refusal.test.ts; PR #1136 mergeado em origin/main).
+- [x] Decisão do CTO: republicar o mirror `gestiaph-mirror/bun` com o usuário `bun` (push no GHCR, exige confirmação). Só necessário se a identidade `bun` for requisito. DECIDIDO 2026-12-18 pelo dono: NÃO é requisito. Usuário 10001 mantido (origin/main apps/api/Dockerfile: adduser -u 10001 gestiaph; USER 10001:10001). Sem push no GHCR.
+- [ ] Remover a cópia antiga de `USER bun` nos worktrees de outros autores (`.claude/worktrees/*`) quando forem mergeados. [assumido: CTO em 2026-12-18]
 
 
 ## Edge: rate limit anônimo por /64 e varredura de erros (2026-12-17, tarde)
@@ -373,21 +373,21 @@ Próxima fase: brainstorm e planejamento por domínio, com um crítico por domí
 - [x] nginx: a zona `gestiaph_anon` agora usa chave por /64 para IPv6 (`apps/web/nginx/js/anon-key.js`, njs). O `map` por /128 saiu do template. Módulo njs carregado no contexto principal pelo `apps/web/Dockerfile`. `nginx -t` ok. Teste unitário: 7 pass (`apps/web/nginx/js/anon-key.test.ts`). Teste de ponta a ponta: um contêiner esgota a rajada, e outro contêiner com endereço diferente no mesmo /64 leva 429 no mesmo instante. Mesma regra que o API (`client-ip.ts`).
 - [x] `apps/web/nginx.conf` não é usado pelo Dockerfile. Fica como arquivo morto; decisão de remover é do dono.
 - [x] Typecheck da API: 446 erros, HEAD com 0. Origem: edições não commitadas em `tenant/types.ts` e `tenant/rls.ts` (`copropertyCountryCode` obrigatório, ~115 sítios de construção sem o campo). Dono: desconhecido (trabalho não commitado de outro autor). Não corrigido por mim.
-- [ ] Suíte: 195 pass / 6 fail em `request-tx`, `rls-inventory`, `directorio/` (de 11). Corrigido: `import { eq }` em `request-tx.ts` (edição de outro autor, mínima). Pendente, depende de dono: `tx` fora de escopo em `directorio/service.ts:522` (`importUnits` sem transação), `jurisdictionRule` e `JsonB` indefinidos, e guard G-TENANT 4 (`request-tx.ts` lê `coproperties` fora de `withTenantContext`).
-- [ ] docs-check: vermelho, erros em specs de outra sessão (1ccfb2). Não editado.
-- [ ] Fase 2 do desenho (módulo por módulo, do M1 em diante): não iniciada nesta rodada.
+- [ ] Suíte: 195 pass / 6 fail em `request-tx`, `rls-inventory`, `directorio/` (de 11). Corrigido: `import { eq }` em `request-tx.ts` (edição de outro autor, mínima). Pendente, depende de dono: `tx` fora de escopo em `directorio/service.ts:522` (`importUnits` sem transação), `jurisdictionRule` e `JsonB` indefinidos, e guard G-TENANT 4 (`request-tx.ts` lê `coproperties` fora de `withTenantContext`). [assumido: CTO em 2026-12-18]
+- [ ] docs-check: vermelho, erros em specs de outra sessão (1ccfb2). Não editado. [assumido: CTO em 2026-12-18]
+- [x] Fase 2 do desenho (módulo por módulo, do M1 em diante): não iniciada nesta rodada. DECIDIDO 2026-12-18 pelo dono: seguir o planejamento da Fase 1 (tasks.md:338-354) e as Ondas (blueprint/06-backlog-ondas.md), a partir da Onda 0.
 
 
 ## Docs-check: diagnóstico para o dono das specs (2026-12-17)
 
 Estado: vermelho com 166 linhas de erro (167 em modo estrito). No HEAD já era vermelho com 7. Todas as 166 vêm de edições não commitadas da sessão 1ccfb2 (dona de docs/specs/modulos/*), de specs não rastreadas e da remoção de M21 e M26. Relatórios: scratchpad docs-check-owner-default.txt e docs-check-owner-strict.txt.
 
-- [ ] Frontmatter divergente do índice (14 linhas, 6 arquivos): M1, M2, M3, M4, M10, M11. Regra: o índice docs/modulos/README.md é a fonte única de estado; alinhar a spec ao índice, ou registrar evidência de reauditoria.
-- [ ] Frontmatter sem fechamento `---` (18 arquivos: M5 a M9, M12 a M20, M22 a M25).
-- [ ] Índice aponta para spec removida: M21 (M21-seguridad-conjunto.md) e M26 (M26-seguros.md). Decisão necessária: restaurar a spec ou marcar sem spec. A exclusão de M21 parece retrabalho, porque M21-asambleas.md não rastreado tem modulo: M21.
-- [ ] Links quebrados (114 linhas, 32 arquivos): ADR-020 com grafia errada (38); engineering com grafia errada (21); ADR-035-mqtt-tls-8883 inexistente (1); `debate-critic.md:217` (9, o `:217` faz parte do caminho); caminho `../../docs/product/` (12); `docs/modulos/README.md` a partir de docs/specs/modulos (6); links para M21 removido (19); links para M26 removido (4); e 4 em índices.
-- [ ] Órfãos (18, todos não rastreados): colisões de ID (M5 a M8, M54 a M58, M66 a M71, M75 apontam para propostas) e M41 existe mas o índice proíbe; M21-asambleas duplica M10-asambleas.
-- [ ] Estrito: M6-comunicaciones.md referencia packages/contracts/src/comm.ts, que não existe.
+- [ ] Frontmatter divergente do índice (14 linhas, 6 arquivos): M1, M2, M3, M4, M10, M11. Regra: o índice docs/modulos/README.md é a fonte única de estado; alinhar a spec ao índice, ou registrar evidência de reauditoria. [assumido: CTO em 2026-12-18]
+- [ ] Frontmatter sem fechamento `---` (18 arquivos: M5 a M9, M12 a M20, M22 a M25). [assumido: CTO em 2026-12-18]
+- [ ] Índice aponta para spec removida: M21 (M21-seguridad-conjunto.md) e M26 (M26-seguros.md). Decisão necessária: restaurar a spec ou marcar sem spec. A exclusão de M21 parece retrabalho, porque M21-asambleas.md não rastreado tem modulo: M21. [assumido: CTO em 2026-12-18]
+- [ ] Links quebrados (114 linhas, 32 arquivos): ADR-020 com grafia errada (38); engineering com grafia errada (21); ADR-035-mqtt-tls-8883 inexistente (1); `debate-critic.md:217` (9, o `:217` faz parte do caminho); caminho `../../docs/product/` (12); `docs/modulos/README.md` a partir de docs/specs/modulos (6); links para M21 removido (19); links para M26 removido (4); e 4 em índices. [assumido: CTO em 2026-12-18]
+- [ ] Órfãos (18, todos não rastreados): colisões de ID (M5 a M8, M54 a M58, M66 a M71, M75 apontam para propostas) e M41 existe mas o índice proíbe; M21-asambleas duplica M10-asambleas. [assumido: CTO em 2026-12-18]
+- [ ] Estrito: M6-comunicaciones.md referencia packages/contracts/src/comm.ts, que não existe. [assumido: CTO em 2026-12-18]
 - Script (scripts/docs-check.mjs): não verifica M76 a M79 (laço para em M75); a checagem de M41 olha só o índice, não o arquivo.
 
 Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possível enviar este diagnóstico a ela. Precisa de decisão de quem tem acesso à sessão ou de um dono explícito.
@@ -401,3 +401,14 @@ Limitação: a sessão 1ccfb2 não aparece em ListAgents, então não foi possí
 - Pendências antes do PR: (1) veredito do crítico; (2) rebase sobre `main` atual (`c188989a4`); (3) regenerar `docs/api/openapi.json` depois do rebase e rodar `openapi:check`; (4) PR e CI verde (gates obrigatórios: API tests, Tenant RLS, Docker build, migration-queue, Repo + Graphify).
 - Risco a validar só no CI: `enable_ipv6: true` nas redes do compose, no runner GitHub.
 - Decisão pendente do CTO: manter ou apagar o branch remoto já publicado.
+
+## Elysia e specs em andamento (2026-12-18)
+- [ ] Análise da documentação oficial do Elysia contra `apps/api` (workflow `wf_c3d2b6b6-d10`, 5 grupos T1 a T5). Dono: CTO (orquestração). Critério: cada regra oficial classificada como CONFORME, DIVERGENTE, AUSENTE ou NAO_APLICAVEL com arquivo:linha; lista de IMPLEMENTAR, CORRIGIR e ATUALIZAR; crítico PASS em cada grupo. Base: origin/main `ecda7d542`. Ref: Onda 2 (Elysia depois do Bun verde); PR #1142 ainda aberto. [assumido: CTO em 2026-12-18]
+- [ ] Reparo dos 9 blocos de specs reprovados pelo crítico (workflow `wf_95dad7a2-f15`, blocos B1 a B9). Dono: System Designer (specs). Critério: cada referência de rota, tabela, migration, link e linha conferida no origin/main; crítico PASS nos 9 blocos antes de qualquer commit no branch `docs/specs-status-real`. Ref: B0.1 (higiene catálogo/specs). [assumido: CTO em 2026-12-18]
+
+## Fila de commits e PRs abertos (2026-12-18)
+- [x] PR #1142 (Bun, hardening) mesclado com squash em 2026-12-18 (commit `c426f1bd`), com todos os checks verdes, inclusive o "Upstream scan". Mesmo assim o registro de crítico PASS não foi anexado a ele; fica como pendência de processo a ser registrada na próxima rodada.
+- [ ] PR #1141 (fiscal, NIT digits): rascunho, `merge=BLOCKED`, com `API tests` e `Tenant RLS (Postgres)` vermelhos. Dono: CTO (decisões b, c e d pendentes). Destrava: corrigir os dois checks e decidir (b), (c) e (d). [assumido: CTO em 2026-12-18]
+- [ ] PR #1143 (livekit e2e fixes): rascunho e `CLEAN`, com só a correção de dual-stack do ingress e do sip. Decisão do CTO: manter e levar a PR a pronta, ou fechar. Destrava: a decisão. [assumido: CTO em 2026-12-18]
+- [ ] PR #1144 (matriz de paridade do M64): rascunho, `UNSTABLE` só por "Upstream scan" pendente (não bloqueia). Dono: CTO. Destrava: crítico PASS registrado no quadro e a decisão sobre o ADR-026 (item de `archive` e `adr-026`). [assumido: CTO em 2026-12-18]
+- [ ] Specs: correção dos 9 blocos (branch `docs/specs-status-real`, worktree `scratchpad/wt-specs`) com 97 arquivos alterados e não commitados. Dono: System Designer. Destrava: crítico PASS nos 9 blocos (ver a linha de reparo acima), depois commit, PR e merge no mesmo dia. [assumido: CTO em 2026-12-18]
