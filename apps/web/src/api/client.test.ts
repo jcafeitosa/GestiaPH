@@ -53,20 +53,25 @@ describe("apiGetParsed", () => {
 
   test("throws InvalidResponseError, logs only route and paths, and is not retried", async () => {
     const logged: unknown[][] = [];
-    console.error = (...args: unknown[]) => {
-      logged.push(args);
-    };
-    mockJson({ guest: { ...validGuest.guest, username: "admin", password: "secret-value" } });
+    try {
+      console.error = (...args: unknown[]) => {
+        logged.push(args);
+      };
+      mockJson({ guest: { ...validGuest.guest, username: "admin", password: "secret-value" } });
 
-    const error = await apiGetParsed("/v1/wifi/guest-password?x=1", guestPasswordSchema).catch((e: unknown) => e);
+      const error = await apiGetParsed("/v1/wifi/guest-password?x=1", guestPasswordSchema).catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(InvalidResponseError);
-    expect((error as InvalidResponseError).path).toBe("/v1/wifi/guest-password");
-    expect((error as InvalidResponseError).issues.some((i) => i.startsWith("guest.username"))).toBe(true);
-    expect(logged.length).toBe(1);
-    expect(JSON.stringify(logged)).not.toContain("secret-value");
-    expect(JSON.stringify(logged)).not.toContain("admin");
-    expect(shouldRetryQuery(0, error)).toBe(false);
+      expect(error).toBeInstanceOf(InvalidResponseError);
+      expect((error as InvalidResponseError).path).toBe("/v1/wifi/guest-password");
+      expect((error as InvalidResponseError).issues.some((i) => i.startsWith("guest.username"))).toBe(true);
+      expect(logged.length).toBe(1);
+      expect(JSON.stringify(logged)).not.toContain("secret-value");
+      expect(JSON.stringify(logged)).not.toContain("admin");
+      expect(shouldRetryQuery(0, error)).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+      console.error = originalError;
+    }
   });
 });
 
@@ -90,10 +95,14 @@ describe("API error reference", () => {
   });
 
   test("captures a header from non-JSON errors", async () => {
-    globalThis.fetch = (async () =>
-      new Response("Bad Gateway", { status: 502, headers: { "x-request-id": "gateway-request-id" } })) as typeof fetch;
-    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
-    expect(errorReference(error)).toBe("gateway-request-id");
+    try {
+      globalThis.fetch = (async () =>
+        new Response("Bad Gateway", { status: 502, headers: { "x-request-id": "gateway-request-id" } })) as typeof fetch;
+      const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+      expect(errorReference(error)).toBe("gateway-request-id");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("omits invalid IDs and keeps specific errors focused on their message", async () => {
@@ -275,6 +284,7 @@ describe("dev auth headers by build mode (#458)", () => {
       await apiGet("/v1/pqrs");
     } finally {
       localStorage.removeItem("gestiaph_dev_user_id");
+      globalThis.fetch = originalFetch;
     }
     expect(sentHeaders).toMatchObject({ Accept: "application/json" });
     expect(sentHeaders).not.toHaveProperty("X-Dev-User-Id");
@@ -304,6 +314,7 @@ describe("API error messages", () => {
       }
       expect(errorMessage(new TypeError("A programming error"))).toBe(esCO.common.genericError);
     } finally {
+      globalThis.fetch = originalFetch;
       if (online) Object.defineProperty(navigator, "onLine", online);
       else Reflect.deleteProperty(navigator, "onLine");
     }
