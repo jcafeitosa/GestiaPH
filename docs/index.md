@@ -229,6 +229,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Cadeia de auditoria (M34-1): chave e checkpoints](ops/audit-chain-custodia.md)
 - [Runner self-hosted (Mac) para a CI](ops/runner-self-hosted.md)
 - [Plan B: runner local efímero de CI (no activo)](ops/plano-b-ci-local.md)
+- [Rodar o CI do GitHub localmente com act](ops/gha-local.md)
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
 
 ## Time, processo e ferramentas

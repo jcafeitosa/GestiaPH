@@ -1,0 +1,5 @@
+# actionlint: labels de runner self-hosted usados pelo repo. Sem isto, runner-smoke.yml falha no lint.
+# Ver docs/ops/runner-self-hosted.md (label gestiaph).
+self-hosted-runner:
+  labels:
+    - gestiaph
