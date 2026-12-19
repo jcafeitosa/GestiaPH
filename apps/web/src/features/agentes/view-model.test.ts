@@ -1,21 +1,30 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { ApiError } from "@/api/client.ts";
 import { agentesApi } from "./api.ts";
 import { detailState, filterAgentsByOrigin, listState } from "./view-model.ts";
 import type { AgentSummary } from "./types.ts";
 
-const realFetch = globalThis.fetch;
-// The client reads localStorage for the active coproperty; bun test has no DOM.
-if (!("localStorage" in globalThis)) {
+let realFetch: typeof fetch;
+let priorLocalStorage: PropertyDescriptor | undefined;
+// The client reads localStorage for the active coproperty; bun test has no DOM. The stub lives only for this file:
+// bun runs the files in one process, so a global left here is read by the next file.
+beforeAll(() => {
+  realFetch = globalThis.fetch;
+  priorLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
     value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     configurable: true,
     writable: true,
   });
-}
+});
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+});
+
+afterAll(() => {
+  if (priorLocalStorage) Object.defineProperty(globalThis, "localStorage", priorLocalStorage);
+  else delete (globalThis as { localStorage?: unknown }).localStorage;
 });
 
 function mockFetch(handler: (url: string, init?: RequestInit) => Promise<Response> | Response): void {
