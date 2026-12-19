@@ -154,6 +154,7 @@ Rotas existentes (persistidas em Postgres sob RLS):
 | POST | `/v1/fiscal` | resident, copropietario, admin | `{ tax_type, amount, period, idempotency_key? }` | 201 `{ declaration }` | 400 `invalid_tax_type`; 400 `invalid_amount`; 400 `invalid_period`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
 | GET | `/v1/fiscal/mine` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: TaxDeclarationRecord[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
 | GET | `/v1/fiscal/all` | admin_ph, administradora | — | `{ items: TaxDeclarationRecord[] }` | 403 `forbidden_role` | existe |
+| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar` | accountant, admin_ph, director | `{}` estrito; a flag fiscal e a habilitação do emissor são decididas no servidor (`loadProductionLocks`, `fiscal/store.ts`), nunca lidas do corpo | 200 `{ item }` (inalcançável até existir a fonte persistida) | 400 `invalid_body` (sem JSON); 400 `validation_failed` (qualquer campo no corpo, inclusive `fiscalFlagOn` e `habilitated`); 403 `forbidden_role`; 404 `not_found`; 409 `fiscal_flag_off` (sempre, enquanto não houver fonte persistida da flag e da habilitação por emissor) | existe (`handlers.ts`, `handleBillFiscalQueueItem`); falha fechada |
 
 Rotas planejadas:
 
