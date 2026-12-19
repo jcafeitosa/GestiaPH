@@ -522,6 +522,23 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       );
     });
 
+    test("a version with the same validity date as the one in force is rejected and changes nothing (T-16, RN-3)", async () => {
+      const inForce = await getCurrentCoefficients(scopeA);
+      if (!inForce) throw new Error("expected a published version");
+      const same = await createCoefficientVersion(scopeA, {
+        validFrom: inForce.version.validFrom,
+        values: [{ unitId: unitA, value: "50.000000" }, { unitId: unitA2, value: "50.000000" }],
+      });
+      if (!same.ok) throw new Error("draft rejected");
+      await expect(publishCoefficientVersion(scopeA, same.version.id)).rejects.toBeInstanceOf(VersionOrderError);
+      const [draft] = await ownerTx(coA, (tx) => tx
+        .select({ status: coefficientVersions.status })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.id, same.version.id)));
+      expect(draft?.status).toBe("draft");
+      expect((await getCurrentCoefficients(scopeA))?.version).toEqual(inForce.version);
+    });
+
     test("publish rejects values whose sum is not exactly 100 % and keeps the draft (RN-2)", async () => {
       // A draft with a bad sum cannot be created any more (T-11), so the bad sum is written after creation:
       // values of a draft stay editable until it is published (RN-3 trigger).
