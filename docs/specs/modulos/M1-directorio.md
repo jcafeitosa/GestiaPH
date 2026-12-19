@@ -4,6 +4,7 @@ estado: parcial
 completude: 70
 dono: SD
 prioridade: P0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M1 Directorio y onboarding: especificación técnica
@@ -14,11 +15,9 @@ prioridade: P0
 
 Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:439-449`). Existem o schema de contrato (`packages/contracts/src/directorio.ts`) e as páginas web `apps/web/src/features/directorio/pages/` (Unidades, Personas, Coeficientes, Importar, Configuracion); falta o onboarding completo L1 -> L2 -> unidades como fluxo único, o export e o vínculo persona-unidad.
 Status de preparação: `bloqueado` (G-STAGING para a demo; regra de coeficiente `provisório, confirmar con asesor legal`, D-M1-1 a D-M1-4). G-TENANT está `cumplido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-7 estão aceitas ou delegadas (seção 11); as perguntas Q-2 e Q-3 foram decididas em 2026-12-11 como provisórias (D-M1-1 a D-M1-4, seção 11), sem bloquear o desenvolvimento.
-Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
-
 > **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
 
-> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: decisão do dono por voz em 2026-12-18; confirmação escrita pendente (D-J1). `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX`. Fonte: registro de decisão do CTO de 2026-12-18, fora do repositório (sem ID no repositório); sem confirmação escrita do dono. `BR` fica fora do sistema (D-O1). `BO`, `EC`, `PE` e `VE` ficam fora desta rodada.
 
 > - **Específico da Colômbia (`CO`):** termos citados nesta spec: Ley 675, Ley 1581, DIAN, Wompi, COP, America/Bogota, NIT, es-CO, Bancolombia, Davivienda; o restante vem de `country_packs/CO/`.
 > - **Reaproveitado nos demais países:** núcleo do módulo (modelo com `country_code`, API, eventos, RLS); a variação entra por pacote ou tabela de regras, sem ramo por país no código.
