@@ -30,7 +30,7 @@
 | [ADR-023](ADR-023-computer-use.md) | Computer Use como capacidade do sistema (servidor, não cliente); emenda ADR-012 §45, ADR-013 §53, ADR-021 §36 | accepted (implementação bloqueada até G-CU-SEC e G-CU-LEGAL) |
 | [ADR-024](ADR-024-event-store-postgres.md) | Event store em PostgreSQL (fonte de verdade de eventos; outbox de ADR-020); EventStoreDB descartado nesta fase | proposed |
 | [ADR-025](ADR-025-better-auth-ponta-a-ponta.md) | Better Auth ponta a ponta (verificação, reset, convite, seleção de copropriedade; delta de ADR-001) | proposed |
-| [ADR-028](ADR-028-livekit-comunicacion-tiempo-real.md) | LiveKit como plataforma de comunicación em tempo real (self-hosted por default; tokens só pela API; salas por copropriedad) | proposed |
+| [ADR-028](ADR-028-livekit-comunicacion-tiempo-real.md) | LiveKit como plataforma de comunicación em tempo real (self-hosted por default; tokens só pela API; salas por copropriedad) | accepted |
 | [ADR-029](ADR-029-dominios-hosts-dashboards.md) | Domínios, hosts e modelo de DNS dos dashboards dos clientes | proposed |
 | [ADR-030](ADR-030-modelo-espacial-configuravel-copropiedad.md) | Modelo espacial configurável por copropiedad (árvore de nós, tipos de unidad, sets de coeficientes, módulos por sector) | proposed |
 | [ADR-031](ADR-031-video-seguridad-frigate-mediamtx.md) | Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda | proposed |
