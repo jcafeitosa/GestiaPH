@@ -4,6 +4,7 @@ estado: planejado
 completude: 5
 dono: DB
 prioridade: P2
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M48 OCR de facturas de proveedor: especificação técnica
@@ -20,6 +21,8 @@ Estado de evidência (módulo): `spec-only`.
 Preparação: `bloqueado`. Motivo: GAP-C10 `cumplido doc` (`docs/programa/critico-consolidado.md:39`) cobre só o documento; G-IA `en progreso` (`:35`) bloqueia escolha de provedor de OCR; G-FISC (`:31`, `:86`) bloqueia RADIAN; D-1 e D-2 pendentes.
 
 Ordem de prioridade: RADIAN primeiro (`docs/engineering/dian-radian-recepcion-fe.md`, GAP-12). M48 depende da recepção de factura eletrônica para conferir NIT e número.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

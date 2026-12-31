@@ -13,6 +13,7 @@ importers: ["SD"]
 affected_apis: ["tenant", "council"]
 data_schemas: ["management_companies", "coproperties"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M54 Conformidad Registral: especificação técnica
 
@@ -23,6 +24,8 @@ version: 1.0.0
 > **D-O3 (ADR accepted > catálogo):** O catálogo de módulos aceita a especificação quando cumpre fronteiras técnicas (RLS, gates, frontmatter). M54 entrou via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Conformidade registral completa de todas as administradoras e condomínios no sistema, com validação de certidões, inscrições e autorizações exigidas por Ley 675/2001 (propriedade horizontal) e Ley 1581/2012 (Habeas Data). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

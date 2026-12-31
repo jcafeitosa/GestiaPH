@@ -4,6 +4,7 @@ estado: parcial
 completude: 40
 dono: DB
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M53 Anti-fraude: prevenção, detecção e controle: especificação técnica
@@ -19,6 +20,8 @@ Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Dema
 Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../archive/2026-12/programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../archive/2026-12/programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
 
 Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

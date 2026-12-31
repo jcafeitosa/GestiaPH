@@ -4,6 +4,7 @@ estado: parcial
 completude: 30
 dono: DB
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M52 Equipo operativo y administrativo del conjunto: especificación técnica
@@ -21,6 +22,8 @@ Producto fonte: [modulo-personal-colaboradores.md](../../product/modulo-personal
 Convenção: "planeado" = não existe no código. Valor ou regra sem fonte = `[PENDENTE-ASESOR]` ou D-n/Q-n. Termos de produto em es-CO; identificadores em inglês.
 
 ---
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 

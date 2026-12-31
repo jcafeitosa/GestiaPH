@@ -4,6 +4,7 @@ estado: parcial
 completude: 60
 dono: ARQ
 prioridade: P1
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 
 # M65 Comunicación en tiempo real (LiveKit): especificación técnica
@@ -15,6 +16,8 @@ Status de evidência: `parcial`. Slices 1 y 1b (PRs #128, #130 y el PR de interc
 Status de preparación: `parcial`. Plataforma decidida en [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md) (`proposed`). Gates de seguridad abajo son obligatorios antes de cualquier merge a producción.
 Épica: E6 ext. (propuesta). Jurisdición: `CO`. Dueño de decisión: CEO (coordinador), revocable por Julio Cezar.
 No es parecer jurídico. Grabación, retención y validez probatoria: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 0. Mapa de módulos de comunicación
 

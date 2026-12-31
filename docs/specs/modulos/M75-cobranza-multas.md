@@ -13,10 +13,13 @@ importers: ["ARQ"]
 affected_apis: ["tenant", "platform"]
 data_schemas: ["payment_requests", "fines_sanctions"]
 version: 1.0.0
+country_packs_supported: ["CO", "AR", "CL", "PY", "UY", "MX"]
 ---
 # M75 Cobranza y Multas: especificación técnica
 
 > **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Módulo de gestión de cobranza de cuotas y multas para conjuntos residenciales, con RLS por `coproperty_id`, integración con pasarelas de pago y cumplimiento jurisdiccional.
+
+> **Cobertura de países:** `CO`, `AR`, `CL`, `PY`, `UY`, `MX` (alcance previsto; não significa país liberado). `BR` fica fora do sistema (D-O1). Regra legal e fiscal fora da Colômbia: **[PENDENTE-ASESOR]**. Fonte e detalhes: [cobertura de países](../../decisoes/2026-12-18-cobertura-paises.md).
 
 ## 1. Escopo
 
