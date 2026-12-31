@@ -244,6 +244,7 @@ import {
   handleCreateUnit,
   handleListPersons,
   handleListMyUnits,
+  handleExportUnits,
   handleListUnits,
   handleImportUnits,
   handleUpdateUnit,
@@ -809,6 +810,7 @@ export function createApp(
     .get("/v1/ai/usage", async ({ request }) => runInRequestTx(() => handleAiUsage(request)))
     .get("/v1/units/mine", async ({ request }) => handleListMyUnits(request))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
+    .get("/v1/units/export", async ({ request }) => runInRequestTx(() => handleExportUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
     .get("/v1/coefficients/current", async ({ request }) => runInRequestTx(() => handleGetCurrentCoefficients(request)))
@@ -1293,7 +1295,7 @@ export function createApp(
     )
     // MCP discovery endpoints (initialize, tools/list) are public per spec; no tenant tx needed.
     .post("/v1/agents/mcp", async ({ request }) => handleMcpPost(request))
-    .get("/v1/agents/mcp", async ({ request }) => handleMcpGet(request))
+    .get("/v1/agents/mcp", async ({ request, server }) => handleMcpGet(request, server))
     // OAuth-not-ready routes: return 501 without DB transaction.
     .post("/v1/agents/oauth/authorize", () => handleOAuthNotReady())
     .post("/v1/agents/oauth/token", () => handleOAuthNotReady())
@@ -1307,8 +1309,8 @@ export function createApp(
     .post("/v1/integrations/openbot/mcp", async ({ request }) =>
       handleMcpPost(request),
     )
-    .get("/v1/integrations/openbot/mcp", async ({ request }) =>
-      handleMcpGet(request),
+    .get("/v1/integrations/openbot/mcp", async ({ request, server }) =>
+      handleMcpGet(request, server),
     )
     .post("/v1/integrations/openbot/oauth/authorize", () =>
       handleOAuthNotReady(),
