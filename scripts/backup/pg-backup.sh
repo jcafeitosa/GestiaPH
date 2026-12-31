@@ -28,7 +28,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT_DIR="$ROOT/scripts/backup"
 BACKUP_DIR="${BACKUP_DIR:-$ROOT/backups}"
 BACKUP_KEY_TABLE="${BACKUP_KEY_TABLE:-coproperties}"
-CLIENT_IMAGE="${CLIENT_IMAGE:-postgres:19}"
+CLIENT_IMAGE="${CLIENT_IMAGE:-public.ecr.aws/docker/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e}"
 RETENTION="${BACKUP_RETENTION_DAYS:-}"
 
 log() { printf '[pg-backup] %s\n' "$*" >&2; }
