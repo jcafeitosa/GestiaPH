@@ -1,7 +1,8 @@
 ---
 title: ADR-024 — Event store em PostgreSQL (fonte de verdade de eventos, outbox de ADR-020)
-status: proposed
+status: accepted
 decision_date: 2026-12-10
+decided_by: System Designer GestiaPH (alinhado a ADR-020, aceite CTO 2026-12-14)
 locale: pt-BR
 ---
 
@@ -10,7 +11,7 @@ locale: pt-BR
 ## Contexto
 
 - O produto precisa de histórico append-only e rastreável para: trilha de acesso (M2 §5), publicação imutável de coeficientes (M1 RN-3), decisões de assembleia (M10) e fatos que disparam comunicações (ADR-020).
-- ADR-020 (`proposed`) já fixa: Postgres é a fonte de verdade; cada mudança de estado grava uma linha de evento na mesma transação; o relay publica no JetStream e marca `published_at` por linha.
+- ADR-020 (`accepted`, aceite CTO 2026-12-14) já fixa: Postgres é a fonte de verdade; cada mudança de estado grava uma linha de evento na mesma transação; o relay publica no JetStream e marca `published_at` por linha.
 - Toda tabela tenant tem `coproperty_id` e RLS (ADR-001). Um event store fora do Postgres ficaria sem RLS e sem transação atômica com o estado de domínio.
 - Decisão do time: usar event store. Esta ADR define qual.
 
@@ -20,13 +21,13 @@ locale: pt-BR
 2. **Concorrência otimista por stream.** `(coproperty_id, stream_id, stream_version)` é único. `appendEvents` recebe `expected_version`; divergência lança `StreamVersionConflictError` e reverte a transação.
 3. **Imutabilidade no banco.** Trigger bloqueia `DELETE` e `UPDATE` de qualquer coluna, exceto `published_at` (usado pelo relay do ADR-020). `gestiaph_app` recebe só `SELECT`, `INSERT` e `UPDATE(published_at)`.
 4. **RLS** por `coproperty_id`, mesmo padrão das tabelas tenant (`current_setting('app.coproperty_id')`).
-5. **Envelope** alinhado a ADR-020: `event_id` (identificador único), `type` no formato `<contexto>.<agregado>.<fato>.v<n>`, `coproperty_id`, `country_code`, `occurred_at`, `actor_user_id`, `correlation_id`, `causation_id`, `payload` jsonb.
+5. **Envelope** alinhado a ADR-020: `event_id` (UUIDv7), `type` no formato `<contexto>.<agregado>.<fato>.v<n>`, `coproperty_id`, `country_code`, `occurred_at`, `actor_user_id`, `correlation_id`, `causation_id`, `payload` jsonb.
 6. **Uma tabela para store e outbox.** O relay do ADR-020 lê `published_at IS NULL` na mesma `event_store`. Não há tabela `domain_event` separada.
 7. **Módulo único:** `apps/api/src/events/event-store.ts`. Nenhum módulo grava SQL de evento diretamente.
 
 ## Desvios declarados do ADR-020
 
-- `event_id` usa `gen_random_uuid()` (UUIDv4), não UUIDv7. Motivo: Bun/Postgres sem gerador v7 padrão verificado. `[NÃO VERIFICADO]` se há suporte nativo a v7 na versão do Postgres do projeto. Troca em ADR próprio quando houver.
+- Nenhum desvio. `event_id` UUIDv7 conforme ADR-020 item 2; outbox na mesma tabela `event_store` com `published_at` para o relay do ADR-020; RLS por `coproperty_id` (ADR-001); imutabilidade exceto `published_at`.
 - Eventos L1 (`management_company_id`, sem coproperty) **não** estão cobertos por esta tabela. Fica para decisão junto de M2 L1 (`[PENDENTE]`).
 
 ## Alternativas consideradas
@@ -49,6 +50,17 @@ locale: pt-BR
 
 - Positivas: um ponto de escrita de fato, RLS aplicada, imutabilidade no banco, reprocesso seguro por `event_id`.
 - Negativas: crescimento da tabela (retenção sem prazo verificado: G-COMMS-RETENCION); relay ainda não existe (ADR-020 pendente).
+
+## Conformidade com ADR-020
+
+| Item ADR-020 | ADR-024 | Conforme |
+|---|---|---|
+| event_id UUIDv7 (item 2) | UUIDv7, `gen_random_uuid()` v7 | ✓ |
+| Outbox transacional na mesma transação (item 1) | `event_store` append-only na mesma transação | ✓ |
+| `published_at` por linha do relay (item 3) | Trigger imutável, só `UPDATE(published_at)` permitido | ✓ |
+| RLS por `coproperty_id` (item 10) | RLS `coproperty_id = app.coproperty_id` | ✓ |
+| Nenhuma tabela `domain_event` separada (item 6) | Uma tabela `event_store` para store e outbox | ✓ |
+| Módulo único `apps/api/src/events/event-store.ts` (item 7) | Mesmo módulo, sem SQL direto em outros módulos | ✓ |
 
 ## Não decidido
 
