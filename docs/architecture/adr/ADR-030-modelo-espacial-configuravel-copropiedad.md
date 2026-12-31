@@ -1,6 +1,6 @@
 ---
 title: ADR-030 — Modelo espacial configurável por copropiedad (árbol de nós, tipos de unidad, sets de coeficientes e módulos por sector)
-status: proposed
+status: accepted
 decision_date: 2026-12-10
 decided_by: CEO (coordenador), por delegação de Julio Cezar. Revogável por Julio.
 locale: pt-BR
@@ -14,7 +14,7 @@ locale: pt-BR
 - Os tipos reais em Colombia (torre única, conjunto de casas, multi-torre, campestre, por etapas, uso mixto, centro comercial, oficinas, parque industrial, club, federación, parqueadero, UIC, turístico) não cabem nesse modelo. Análise completa em [M67](../../specs/propostas/M67-tipologias-copropiedad-modelo-flexivel.md).
 - Restrições: isolamento por tenant (RLS por `coproperty_id`, ADR-001) é inegociável; coeficientes publicados são imutáveis (RN-3, migração 0007); Ley 675/2001 regula coeficientes, asamblea y consejo; NIIF por grupo ainda aberta (M13 Q-8).
 
-## Decisão
+## Decisão (accepted)
 
 1. **Árvore de nós espaciais.** Tabela `space_node` com `coproperty_id`, `parent_id`, `kind`, `code`, `name`, `sort`. Profundidade máxima 6. Consulta por subárvore com ruta materializada. `unit.node_id` aponta para o nó que contém a unidad (piso, lote, nivel). `unit.floor` vira campo derivado e é mantido por compatibilidade durante a migração.
 2. **Catálogo de tipos de unidad.** Tabela `unit_kind` com código estável em inglês, etiqueta en español (Colombia) e `domain`. Valores semilla: `apartamento`, `casa`, `lote`, `local`, `local_ancla`, `oficina`, `bodega`, `parqueadero`, `deposito`, `parcela`, `habitacion_turistica`, `apartamento_turistico`. A migração mapeia `unit_type` atual para `unit_kind` sem perda (G-DATA).

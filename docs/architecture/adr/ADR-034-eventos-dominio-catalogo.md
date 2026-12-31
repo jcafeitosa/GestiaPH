@@ -1,8 +1,9 @@
 ---
 title: ADR-034 — Eventos de domínio: catálogo, envelope e contrato de consumo (M73)
-status: proposed
+status: accepted
 decision_date: 2026-12-12
-depends_on: ADR-001 (RLS), ADR-020 (comunicações/notificações/eventos), ADR-024 (event store Postgres)
+decided_by: Arquiteto GestiaPH
+depends_on: ADR-001 (RLS), ADR-020 (comunicações/notificações/eventos) [accepted], ADR-024 (event store Postgres) [proposed, conflito UUID com ADR-020 resolvido no PR do 024]
 ---
 
 # ADR-034 — Eventos de domínio: catálogo, envelope e contrato de consumo
@@ -20,7 +21,7 @@ cobrem transporte e armazenamento; faltava o contrato de catálogo/envelope/
 consumo que M74 (notificações) e M75 (analytics) consomem. Este ADR ocupa
 esse lugar, sem decidir a topologia do ADR-020.
 
-## Decisão (proposed)
+## Decisão (accepted)
 
 1. **Nome**: 4 segmentos + versão, `<contexto>.<agregado>.<fato>.v<n>`,
    validado por regex. Evolução só aditiva; quebra de contrato é `v<n+1>`
