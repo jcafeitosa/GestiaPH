@@ -3,6 +3,7 @@ import { coefficientValues, coefficientVersions, coproperties, persons, unitMemb
 import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
 import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
 import { MAX_AREA_M2 } from "./onboarding.ts";
+import { isOwnerConflict, OWNER_CONFLICT_REASON, ownerKey } from "./owner-rule.ts";
 
 export type UnitRow = typeof units.$inferSelect;
 
@@ -410,7 +411,8 @@ async function importBatch(
         (m) => !existingKeys.has(`${m.unitId}:${m.personId}:${m.role}`),
       );
       if (missing.length > 0) {
-        await tx.insert(unitMemberships).values(missing).onConflictDoNothing();
+        // No onConflictDoNothing: a refused link must surface as an error, never as a silent skip.
+        await tx.insert(unitMemberships).values(missing);
         membershipsInserted = missing.length;
       }
     }
@@ -434,7 +436,7 @@ export async function importUnits(
   const failed: ImportFailedRow[] = [...(options.failed ?? [])];
 
   // Per-line validation: a bad line is reported and skipped, never aborts the file.
-  const candidates: ImportUnitRow[] = [];
+  let candidates: ImportUnitRow[] = [];
   const seenCodes = new Set<string>();
   for (const r of rows) {
     if (r.areaM2 && Number(r.areaM2) >= MAX_AREA_M2) {
@@ -447,6 +449,46 @@ export async function importUnits(
     }
     seenCodes.add(r.unitCode);
     candidates.push(r);
+  }
+
+  // RN-4 (T-M1-RN4-1, T-M1-RN4-2): a line whose owner differs from the unit's vigente copropietario is refused before any write.
+  // Residentes are never in the lookup, so they cannot block an owner. The partial unique index stays the backstop.
+  if (candidates.length > 0) {
+    const activeOwners = await withTenantContext(scope, (tx) =>
+      tx
+        .select({
+          unitCode: units.unitCode,
+          documentType: persons.documentType,
+          documentNumber: persons.documentNumber,
+        })
+        .from(unitMemberships)
+        .innerJoin(
+          units,
+          and(eq(units.id, unitMemberships.unitId), eq(units.copropertyId, unitMemberships.copropertyId)),
+        )
+        .innerJoin(
+          persons,
+          and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)),
+        )
+        .where(
+          and(
+            eq(unitMemberships.copropertyId, scope.copropertyId),
+            eq(unitMemberships.role, "copropietario"),
+            isNull(unitMemberships.validTo),
+            inArray(units.unitCode, candidates.map((r) => r.unitCode)),
+          ),
+        ),
+    );
+    const activeOwnerKeys = new Map(activeOwners.map((o) => [o.unitCode, ownerKey(o)] as const));
+    const accepted: ImportUnitRow[] = [];
+    for (const r of candidates) {
+      if (isOwnerConflict(r.unitCode, r.owner, activeOwnerKeys)) {
+        failed.push({ line: r.row, reason: OWNER_CONFLICT_REASON });
+      } else {
+        accepted.push(r);
+      }
+    }
+    candidates = accepted;
   }
 
   // Coefficients are validated as a whole candidate set before any write: a partial or non-100 % set is refused.
@@ -566,7 +608,8 @@ export async function importUnits(
         try {
           addCounts(await importBatch(scope, countryCode, [r], validFrom));
         } catch (err) {
-          failed.push({ line: r.row, reason: importFailureReason(err) });
+          const refused = uniqueViolationConstraint(err) === "unit_membership_one_active_owner";
+          failed.push({ line: r.row, reason: refused ? OWNER_CONFLICT_REASON : importFailureReason(err) });
         }
       }
     }
