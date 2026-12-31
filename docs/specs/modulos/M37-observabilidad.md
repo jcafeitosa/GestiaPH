@@ -11,7 +11,7 @@ prioridade: P1
 > **Estado auditado (2026-12-12):** `parcial` · 30% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). RED/health/redação reais; uso de dashboard e shell de observabilidade só spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidência:** `spec-only` (há `GET /health` e log de boot; nenhum evento de uso de dashboard, nenhuma métrica, nenhum shell de observabilidade).
-- **Estado de preparação:** `bloqueado` (G-OBS-DASHBOARD `abierto`; G-PLATFORM-ADMIN `abierto`; D-1, D-3, D-4 e D-6 a D-8 pendentes).
+- **Estado de preparação:** `bloqueado`. Abertos: G-OBS-DASHBOARD e G-PLATFORM-ADMIN (§2); D-1 (GES-234); D-3 (GES-232, GES-233); D-6 a D-8 (GES-232); Q-1, Q-3 e Q-4 (GES-233); debate dos 15 papéis (§11) sem posição própria de cada papel (GES-155). D-4 `aceita` não fecha G-PLATFORM-ADMIN.
 - **Épica:** E2 (observabilidade técnica) e E5 ext. (dashboards de uso) (catálogo L74).
 - **Fontes:** [modulo-auditoria-observabilidad-dashboards.md](../../product/modulo-auditoria-observabilidad-dashboards.md) (eventos L42–55; técnica L56–68; relação com M34 L69–91; permissões L92–102); [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md); [critico-revisao-onda-2-m37-m38.md](../../archive/2026-12/programa/critico-revisao-onda-2-m37-m38.md).
 - **Controles de fraude:** M37 registra uso para M34 (P6) e para a detecção de padrão de M53. Não é controle de fraude por si; alimenta os alertas de M53 (C-12 do mapa: cadastro e avaliação de M52 consomem eventos de uso). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md).
@@ -41,10 +41,10 @@ Não entra:
 
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
-| G-OBS-DASHBOARD | Mascaramento de PII, retenção de evento de uso, ADR de OpenTelemetry pendente; copy de "auditoria" sem SIEM | Bloqueia GA de shells M14 e M37 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L54; R37 L175 | `abierto` |
-| G-PLATFORM-ADMIN | Acesso de L0 a shells de conjunto; decisão de CTO e Crítico | Bloqueia `/platform/observability` | critico L63 | `abierto` |
-| G-COMPLIANCE-AUDIT | `audit_log` e P6 de M34 (export de trilha) | Bloqueia export P6 (M37-7) | critico L79 | `en progreso` |
-| G-AGENT-OPS | Monitoramento como colaborador (ADR-019) | Bloqueia alerta operado por agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) |
+| G-OBS-DASHBOARD | Mascaramento de PII, retenção de evento de uso, ADR de OpenTelemetry pendente; copy de "auditoria" sem SIEM | Bloqueia GA de shells M14 e M37 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L54; R37 L175 | `abierto` · GES-234 (D-1), GES-233 (Q-1, Q-3, Q-4), GES-156 (M14, consumidor) |
+| G-PLATFORM-ADMIN | Acesso de L0 a shells de conjunto; decisão de CTO e Crítico | Bloqueia `/platform/observability` | critico L63 | `abierto` · GES-234 (CTO) e Crítico |
+| G-COMPLIANCE-AUDIT | `audit_log` e P6 de M34 (export de trilha) | Bloqueia export P6 (M37-7) | critico L79 | `en progreso` · GES-179 (M34-6) |
+| G-AGENT-OPS | Monitoramento como colaborador (ADR-019) | Bloqueia alerta operado por agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) · conflito a resolver entre GES-234 e GES-233 |
 
 Pendência de fato: M37 não tem evento de uso nem métrica. Nenhuma dependência de OpenTelemetry em `apps/api/package.json`.
 
@@ -191,7 +191,7 @@ Especificação de aceite (nenhum existe hoje).
 
 ## 11. Debate e decisões
 
-Debate simulado com a equipe completa. É simulação, não decisão do CEO. Papel sem fonte no módulo: `[INFERÊNCIA]`.
+Rascunho do spec-writer, não debate. Nenhum papel registrou posição própria neste repo. Cada linha vale só depois de confirmada pelo dono do papel (pendente em GES-155). Papel sem fonte no módulo: `[INFERÊNCIA]`.
 
 | Papel | Posição | Risco | Condição |
 | --- | --- | --- | --- |
@@ -215,14 +215,14 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | OpenTelemetry ou logger próprio (ADR) | G-OBS-DASHBOARD; critico-revisao-onda-2-m37-m38.md | pendente CTO |
+| D-1 | OpenTelemetry ou logger próprio (ADR) | G-OBS-DASHBOARD; critico-revisao-onda-2-m37-m38.md | pendente CTO (GES-234) |
 | D-2 | Política de mascaramento de PII no logger e em evento | RN-4; T-1 | aceita (critério de aceite) |
-| D-3 | Retenção de 24 meses para evento de uso | modulo-auditoria-observabilidad-dashboards.md (retenção); Ley 1581 | pendente CEO + asesor |
-| D-4 | Acesso de L0 aos shells de conjunto | G-PLATFORM-ADMIN | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): L0 vê só agregados; sem acesso aos shells de conjunto por padrão: privacidade por tenant |
-| D-5 | SIEM fora do sistema; copy sem promessa de SIEM | critico-revisao-onda-2-m37-m38.md | aceita (técnica); copy pendente asesor (Q-4) |
-| D-6 | APM comercial embutido na UI fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CMO) |
-| D-7 | Gravação de tela fora do sistema | seção 1 e 14 | pendente CEO (dono CSO + DP) |
-| D-8 | Painel de SLA contratual sem medição fora do sistema | seção 14 | pendente CEO (dono CEO + COO) |
+| D-3 | Retenção de 24 meses para evento de uso | modulo-auditoria-observabilidad-dashboards.md (retenção); Ley 1581 | pendente CEO + asesor (GES-232, GES-233) |
+| D-4 | Acesso de L0 aos shells de conjunto | G-PLATFORM-ADMIN | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): L0 vê só agregados; sem acesso aos shells de conjunto por padrão: privacidade por tenant. Não fecha G-PLATFORM-ADMIN (§2). |
+| D-5 | SIEM fora do sistema; copy sem promessa de SIEM | critico-revisao-onda-2-m37-m38.md | aceita (técnica); copy pendente asesor (Q-4) (GES-233) |
+| D-6 | APM comercial embutido na UI fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CMO) (GES-232) |
+| D-7 | Gravação de tela fora do sistema | seção 1 e 14 | pendente CEO (dono CSO + DP) (GES-232) |
+| D-8 | Painel de SLA contratual sem medição fora do sistema | seção 14 | pendente CEO (dono CEO + COO) (GES-232) |
 
 Objeções do Crítico (C-n):
 - C-1: sem ADR de OTel; logger próprio sem decisão. Ação: D-1.
@@ -234,16 +234,16 @@ Objeções do Crítico (C-n):
 
 | # | Pergunta exata | Dono | Prazo |
 | --- | --- | --- | --- |
-| Q-1 | Qual é a base legal e a finalidade do registro de uso de dashboard (Ley 1581)? `[PENDENTE-ASESOR]` | asesor legal | antes de M37-3 |
-| Q-2 | OpenTelemetry ou logger próprio? Quem decide e em qual ADR? | CTO | antes de M37-1 |
-| Q-3 | Retenção de 24 meses para evento de uso é aprovada? Qual prazo para métrica fria? `[PENDENTE-ASESOR]` | CEO + asesor | antes de M37-3 |
-| Q-4 | O copy "auditoría de uso" pode ser usado sem promessa de SIEM? `[PENDENTE-ASESOR]` | asesor legal + CMO | antes de M37-5 |
+| Q-1 | Qual é a base legal e a finalidade do registro de uso de dashboard (Ley 1581)? `[PENDENTE-ASESOR]` | asesor legal (GES-233) | antes de M37-3 |
+| Q-2 | OpenTelemetry ou logger próprio? Quem decide e em qual ADR? | CTO (GES-234) | antes de M37-1 |
+| Q-3 | Retenção de 24 meses para evento de uso é aprovada? Qual prazo para métrica fria? `[PENDENTE-ASESOR]` | CEO + asesor (GES-232, GES-233) | antes de M37-3 |
+| Q-4 | O copy "auditoría de uso" pode ser usado sem promessa de SIEM? `[PENDENTE-ASESOR]` | asesor legal + CMO (GES-233, GES-232) | antes de M37-5 |
 
 ## 13. Riscos e dependências
 
 1. PII em log bloqueia GA de shell (C-2). Mitigação: T-1 e remoção da fixture.
 2. Sem ADR de OTel (C-1). Mitigação: D-1 antes de M37-2.
-3. Dependência de M34 (`audit_log` e P6). Mitigação: M37-7 só após M34-6.
+3. Dependência de M34 (`audit_log` e P6). Mitigação: M37-7 só após M34-6. Card: GES-179.
 4. Divergência de papel de plataforma: documento cita `platform_ops` e `platform_support`; código tem `platform_operator`. Mitigação: seção 3 usa o código; ajustar o documento de produto.
 5. Copy de SIEM (C-3). Mitigação: D-5 e Q-4.
 
