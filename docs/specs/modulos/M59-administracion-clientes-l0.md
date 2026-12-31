@@ -25,7 +25,7 @@ Público: `platform_operator` (escrita), `platform_support` e `platform_finance`
 
 | Gate | Estado | Efeito |
 | --- | --- | --- |
-| G-TENANT | `en progreso` | A contagem de unidades e usuários só é agregada após o gate. |
+| G-TENANT | `cumplido` | Decidido: G-TENANT `cumplido` (DEC-2026-12-16 item 1; spec D-1, :231). O §12 (:247) saiu da lista de abertas. |
 | G-PLATFORM-ADMIN | `abierto` | Papéis L0 sem separação validada (PR #102 em draft). |
 
 ## 3. Atores, permissões e matriz de partes
@@ -122,8 +122,8 @@ C-1 (Crítico): sem o gate G-PLATFORM-ADMIN, o botão de suspender fica exposto 
 
 ## 12. Perguntas abertas
 
-- Qual o prazo de retenção antes de purgar cliente encerrado? Dono: asesor (`[PENDENTE-ASESOR]`).
-- Quem aprova encerramento: compliance sozinho ou compliance mais operador? Dono: CEO.
+- Qual o prazo de retenção antes de purgar cliente encerrado? Dono: asesor → `aguarda asesor (GES-233)` (`[PENDENTE-ASESOR]`).
+- Quem aprova encerramento: `platform_compliance` aprova e um operador L0 diferente executa (quatro olhos, DEC-2026-12-16 item 3). Não é a mesma pessoa que aprova e executa.
 
 ## 13. Riscos e dependências
 
