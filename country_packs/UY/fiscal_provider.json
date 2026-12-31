@@ -1,0 +1,7 @@
+{
+  "country_code": "UY",
+  "fiscal_provider": "DGI",
+  "fiscal_service": "CFE",
+  "features": ["e_invoicing", "tax_consultation", "cfe_generation"],
+  "notes": "Servicio de Comprobantes Fiscales Electrónicos para Uruguay"
+}
