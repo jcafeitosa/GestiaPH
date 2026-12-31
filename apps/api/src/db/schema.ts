@@ -3887,6 +3887,35 @@ export const fraudAssessment = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Append-only claim (#286). An evaluation reserves its Idempotency-Key with a claim row and a lease before the AI call.
+ * The lease is the only in-flight state: no row is updated, and an expired claim is superseded by a higher attempt.
+ */
+export const fraudAssessmentClaim = pgTable(
+  "fraud_assessment_claim",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    attempt: integer("attempt").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    requestHash: char("request_hash", { length: 64 }).notNull(),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fraud_assessment_claim_attempt_unique").on(t.copropertyId, t.idempotencyKey, t.attempt),
+    index("fraud_assessment_claim_lease_idx").on(t.copropertyId, t.leaseUntil),
+    check("fraud_assessment_claim_attempt_check", sql`${t.attempt} > 0`),
+    check("fraud_assessment_claim_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    check("fraud_assessment_claim_request_hash_check", sql`${t.requestHash} ~ '^[0-9a-f]{64}$'`),
+    copropertyIsolation("fraud_assessment_claim_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 export const fraudHold = pgTable(
   "fraud_hold",
   {
