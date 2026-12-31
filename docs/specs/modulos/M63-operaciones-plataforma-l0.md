@@ -55,10 +55,10 @@ Público previsto: `platform_operator` (operação), `platform_support` (leitura
 
 - US-1: Como operador, quero ver a saúde de cada serviço, para agir antes do cliente reclamar.
 - US-2: Como operador, quero reiniciar um job travado, para restaurar o serviço.
-- RN-1: Incidente tem severidade, dono, linha do tempo e encerramento com causa.
-- RN-2: Feature flag tem dono, escopo (global ou tenant) e registro de alteração.
-- RN-3: Nenhum painel L0 mostra payload MQTT ou dado de residente.
-- RN-4: Janela de manutenção aparece na status page e bloqueia deploy de risco.
+- M63-R001 (RN-1): Incidente tem severidade, dono, linha do tempo e encerramento com causa.
+- M63-R002 (RN-2): Feature flag tem dono, escopo (global ou tenant) e registro de alteração.
+- M63-R003 (RN-3): Nenhum painel L0 mostra payload MQTT ou dado de residente.
+- M63-R004 (RN-4): Janela de manutenção aparece na status page e bloqueia deploy de risco.
 
 ## 5. Modelo de dados
 

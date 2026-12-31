@@ -1,0 +1,15 @@
+{
+  "country_code": "CO",
+  "fiscal_provider": {
+    "type": "DIAN",
+    "name": "Dirección de Impuestos y Aduanas Nacionales",
+    "status": "habilitado",
+    "document_types": ["CC", "NIT"],
+    "services": ["facturacion_electronica", "consulta_estado", "anulacion"],
+    "requirements": {
+      "clave_acesso": "obrigatoria",
+      "ambiente": "produccion_o_homologacion",
+      "plazo_emision": "max_72_horas"
+    }
+  }
+}
