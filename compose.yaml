@@ -486,7 +486,9 @@ services:
       livekit:
         condition: service_started
     ports:
+      # Loopback only, IPv4 and IPv6 (dual-stack rule): never 0.0.0.0 or :: on the host side.
       - "127.0.0.1:1935:1935"
+      - "[::1]:1935:1935"
     restart: unless-stopped
     networks: [edge, backend]
 
@@ -517,7 +519,9 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:5060:5060/udp"
+      - "[::1]:5060:5060/udp"
       - "127.0.0.1:10000-10100:10000-10100/udp"
+      - "[::1]:10000-10100:10000-10100/udp"
     restart: unless-stopped
     networks: [edge, backend]
 
