@@ -94,25 +94,25 @@ Regras de papel:
 ## 4. Histórias e regras de negócio
 
 US-1: Como `admin_ph`, subo a factura do proveedor e recebo o resultado da extração, para não digitar manualmente.
-- RN-1: tipos aceitos: PDF, JPG, PNG. Outro tipo: `422 unsupported_mime`. Limite de tamanho: Q-3 (sem valor fixado).
-- RN-2: mesmo `file_hash` no mesmo conjunto: `409 duplicate_file`; nenhum novo registro.
+- M48-R001 (RN-1): tipos aceitos: PDF, JPG, PNG. Outro tipo: `422 unsupported_mime`. Limite de tamanho: Q-3 (sem valor fixado).
+- M48-R002 (RN-2): mesmo `file_hash` no mesmo conjunto: `409 duplicate_file`; nenhum novo registro.
 
 US-2: Como `accountant`, reviso os campos extraídos e confirmo, para criar a CxP com dado conferido.
-- RN-3: campos extraídos: NIT do emitente, número, data, total, IVA, itens. Cada campo com confiança (0 a 1). Campo com confiança abaixo do limite fica marcado para revisão (D-4).
-- RN-4: ingestão vai para `needs_review` quando: qualquer campo obrigatório falta; NIT não passa na validação do país; total acima do limite de revisão (D-1). Sem limiar configurado: `422 threshold_not_configured`.
-- RN-5: NIT inválido: `422 nit_invalid` com `reason` (ex.: `check_digit_mismatch`). Validação do dígito de verificação pertence ao adaptador CO (`DocumentIdentityValidator`), não ao núcleo. Fonte: `docs/architecture/multi-pais-nucleo-y-adaptadores.md`.
-- RN-6: NIT do emitente + número da factura já existentes no mesmo conjunto: `409 duplicate_invoice`. Tolerância de duplicidade (diferença de caractere, zero à esquerda): D-5.
-- RN-7: confirmação humana é obrigatória para criar CxP. Dado de confirmação (`confirmed_by`, `confirmed_at`) é registrado. Fonte: `docs/product/modulo-ocr-facturas-proveedor-m48.md` (capacidade "confirmação humana registrada").
-- RN-8: agente de extração nunca confirma CxP. Criar CxP por agente gera `ApprovalRequest` (ADR-019 §2, §3) e `403 human_only_action` se for direto.
+- M48-R003 (RN-3): campos extraídos: NIT do emitente, número, data, total, IVA, itens. Cada campo com confiança (0 a 1). Campo com confiança abaixo do limite fica marcado para revisão (D-4).
+- M48-R004 (RN-4): ingestão vai para `needs_review` quando: qualquer campo obrigatório falta; NIT não passa na validação do país; total acima do limite de revisão (D-1). Sem limiar configurado: `422 threshold_not_configured`.
+- M48-R005 (RN-5): NIT inválido: `422 nit_invalid` com `reason` (ex.: `check_digit_mismatch`). Validação do dígito de verificação pertence ao adaptador CO (`DocumentIdentityValidator`), não ao núcleo. Fonte: `docs/architecture/multi-pais-nucleo-y-adaptadores.md`.
+- M48-R006 (RN-6): NIT do emitente + número da factura já existentes no mesmo conjunto: `409 duplicate_invoice`. Tolerância de duplicidade (diferença de caractere, zero à esquerda): D-5.
+- M48-R007 (RN-7): confirmação humana é obrigatória para criar CxP. Dado de confirmação (`confirmed_by`, `confirmed_at`) é registrado. Fonte: `docs/product/modulo-ocr-facturas-proveedor-m48.md` (capacidade "confirmação humana registrada").
+- M48-R008 (RN-8): agente de extração nunca confirma CxP. Criar CxP por agente gera `ApprovalRequest` (ADR-019 §2, §3) e `403 human_only_action` se for direto.
 
 US-3: Como `accountant`, sei se a factura já tem CxP, para não pagar duas vezes.
-- RN-9: a CxP criada aponta para a factura de origem (`invoice_ingest_id`). Dado de fornecedor não sai do tenant como agregado por `tax_id` (regra R-A4, mapa §5A, `docs/programa/mapa-superficies-fraude.md`). Base de conhecimento global: nenhuma (ver §8).
-- RN-10: CxP criada não é paga por M48. Pagamento segue M24 e M9 com a segregação de M53 RN-1.
+- M48-R009 (RN-9): a CxP criada aponta para a factura de origem (`invoice_ingest_id`). Dado de fornecedor não sai do tenant como agregado por `tax_id` (regra R-A4, mapa §5A, `docs/programa/mapa-superficies-fraude.md`). Base de conhecimento global: nenhuma (ver §8).
+- M48-R010 (RN-10): CxP criada não é paga por M48. Pagamento segue M24 e M9 com a segregação de M53 RN-1.
 
 Regras transversais:
-- RN-11: `country_code` obrigatório em `invoice_ingests` (M52 RN-12). Moeda vem de `currency_code` do pacote de país; formatos numéricos e de data do pacote (RN-12).
-- RN-12: IVA e tarifas são dado do pacote CO (`[PENDENTE-CONTADOR]`). Nenhuma alíquota é fixada na spec.
-- RN-13: arquivo original e payload extraído com PII (NIT de pessoa natural, nome) têm acesso restrito e retenção `[PENDENTE-ASESOR]` (D-3).
+- M48-R011 (RN-11): `country_code` obrigatório em `invoice_ingests` (M52 RN-12). Moeda vem de `currency_code` do pacote de país; formatos numéricos e de data do pacote (RN-12).
+- M48-R012 (RN-12): IVA e tarifas são dado do pacote CO (`[PENDENTE-CONTADOR]`). Nenhuma alíquota é fixada na spec.
+- M48-R013 (RN-13): arquivo original e payload extraído com PII (NIT de pessoa natural, nome) têm acesso restrito e retenção `[PENDENTE-ASESOR]` (D-3).
 
 ## 5. Modelo de dados
 
