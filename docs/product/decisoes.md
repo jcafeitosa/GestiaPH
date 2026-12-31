@@ -201,3 +201,19 @@ salvo as decididas abaixo; D22–D25 decididas em 2026-12-13). Vigentes e vincul
   (enquadramento decidido; não declara o módulo pronto). Desenho:
   [ocupação](../desenhos/2026-12/ocupacao/README.md); spec:
   [M79](../specs/modulos/M79-ocupacion-vinculos.md).
+
+## Propostas do pânico aguardando assinatura (#390, registro de 2026-12-16)
+
+Registro pedido pelo Carlos (DEC-2026-12-16-mutirao-342-994-998, item 2). Estado: **proposta**, não decisão aceita. Nenhuma linha abaixo é aceite até a assinatura do papel indicado. O texto de M21 e M52 segue o mesmo estado.
+
+| ID | Tema | Estado | Aguarda assinatura de |
+|---|---|---|---|
+| D-10 (M21) | Residente pode disparar o pânico? Confirmação obrigatória para staff (M21 RN-06) | proposta | CSO + CTO |
+| D-25 (M52) | Acionamento do residente sem confirmação na UI e sem relé/sirene no app (M52 RN-24) | proposta | CEO + CSO + Legal + CPO |
+| D-30 (M52) | Origem do pânico: residente pelo app, staff pelo Campo | proposta | CEO + CSO |
+| D-32 (M52) | Ordem de atendimento: portaria primeiro, com escalonamento ao supervisor | proposta | CEO + CSO + CPO |
+
+- **Histórico:** a #994 (mesclada em 2026-12-16 13:48:54Z por jcafeitosa) registrou essas quatro linhas como `aceita (Julio, #390)`. A #1006 (mesclada em 2026-12-16 16:05:58Z) removeu a seção inteira do arquivo. Esta seção substitui o registro removido, agora como proposta.
+- **Não verificado:** não há no canal nem no issue #390 uma decisão assinada pelo Julio para essas quatro linhas. O comentário do CPO no #390 (2026-12-16 02:43:43Z) diz "pendente de decisão, sem PR".
+- **Aceite:** quando um papel assinar, o dono da frente atualiza a linha para `aceita` com a data e o link da assinatura. Parte jurídica (Legal) vai ao asesor, sem decisão de produto aqui.
+- **Fora deste registro:** as decisões de RF-190 (#462) que a #994 também registrou (canal por ator e seletor de contexto) foram removidas pela #1006 junto com esta seção. Não foram restauradas aqui: cabem ao CPO confirmar.
