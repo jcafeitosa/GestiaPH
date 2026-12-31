@@ -5,10 +5,10 @@
 // Concurrency, in three layers:
 // - Run row: locked FOR UPDATE before its guards and its hash chain are read, so two tool calls of one run serialize
 //   (seq and prev_hash stay correct). The event stream is retried on StreamVersionConflictError.
-// - Kill switch: the guards (openAiRun, recordToolCall) take pg_advisory_xact_lock_shared on the global key and on
-//   their coproperty key before they read the switches. Engaging takes the exclusive lock of its scope, so the read
+// - Kill switch: the guards (openAiRun, recordToolCall) take a shared lock on the global singleton (0155) and on
+//   their coproperty row before they read the switches. Engaging takes the exclusive lock of its scope, so the read
 //   of the switches and the commit of an engagement agree (see the header of migration 0117).
-// - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive advisory lock per coproperty for the RN-15 count.
+// - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive row lock per coproperty for the RN-15 count.
 import { randomUUID } from "node:crypto";
 import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -85,9 +85,6 @@ const runStream = (runId: string) => `ai_run:${runId}`;
 const killSwitchStream = (copropertyId: string) => `ai_kill_switch:${copropertyId}`;
 const mandateStream = (mandateId: string) => `ai_mandate:${mandateId}`;
 
-/** Advisory lock keys (hashtextextended). The global key is shared by every tenant. */
-const GLOBAL_KILL_LOCK = "ai_kill_switch:global";
-const killLockOf = (copropertyId: string) => `ai_kill_switch:${copropertyId}`;
 
 type RunRow = typeof aiRuns.$inferSelect;
 type CallRow = typeof toolCalls.$inferSelect;
@@ -345,14 +342,14 @@ async function lockKillSwitchesShared(
   copropertyId: string,
   mode: "shared" | "exclusive" = "shared",
 ): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${GLOBAL_KILL_LOCK}, 0))`);
+  await tx.execute(sql`select public.lock_ai_kill_global(false)`);
   await lockCoproperty(tx, copropertyId, mode);
 }
 
-/** Exclusive lock of an engagement scope (the coproperty key, or the global key). */
-async function lockKillScopeExclusive(tx: DbTx, key: string, copropertyId?: string): Promise<void> {
+/** Exclusive lock of an engagement scope: the coproperty row, or the global singleton when no coproperty is given. */
+async function lockKillScopeExclusive(tx: DbTx, copropertyId?: string): Promise<void> {
   if (copropertyId) await lockCoproperty(tx, copropertyId);
-  else await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  else await tx.execute(sql`select public.lock_ai_kill_global(true)`);
 }
 
 async function activeKillSwitchRefs(tx: DbTx): Promise<KillSwitchRef[]> {
@@ -1256,7 +1253,7 @@ export async function engageKillSwitch(ctx: TenantContext, body: EngageKillSwitc
   };
   try {
     return await transactStreams<KillSwitchDto>(ctx, async (tx) => {
-      await lockKillScopeExclusive(tx, killLockOf(ctx.copropertyId), ctx.copropertyId);
+      await lockKillScopeExclusive(tx, ctx.copropertyId);
       const [inserted] = await tx.insert(killSwitch).values(row).returning();
       const killed = await killActiveRunsInScope(
         tx,
@@ -1447,7 +1444,7 @@ export async function engageGlobalKillSwitch(
   operatorUserId: string,
   body: EngageKillSwitchBody,
 ): Promise<KillSwitchDto> {
-  await lockKillScopeExclusive(tx, GLOBAL_KILL_LOCK);
+  await lockKillScopeExclusive(tx);
   let inserted: KillRow | undefined;
   try {
     [inserted] = await tx

@@ -855,6 +855,13 @@
       "when": 1798009810000,
       "tag": "0154_user_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1798009910000,
+      "tag": "0155_ai_kill_global_lock",
+      "breakpoints": true
     }
   ]
 }
