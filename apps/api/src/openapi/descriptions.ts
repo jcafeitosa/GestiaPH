@@ -2,6 +2,9 @@ type Descriptions = Readonly<Record<string, string | { [key: string]: string } |
 
 export const TAG_DESCRIPTIONS: Descriptions = {
   access: "Door access commands.",
+  convivencia: "Coexistence cases: opening, notification, descargos, committee, decision, appeal and its resolution, fine proposal, events, and closure.",
+  fiscal: "Electronic invoicing emission queue: pre-invoices, portal checklists, and fiscal events.",
+  signature: "Electronic signature envelopes: signers, OTP, sending, and the evidence package.",
   agents: "Agent discovery metadata, MCP transport, and tool invocation.",
   attendance: "Recording and reviewing the caller's own time entries.",
   auth: "Authentication endpoints delegated to Better Auth.",
@@ -200,10 +203,107 @@ export const PATH_PARAMETER_DESCRIPTIONS: Descriptions = {
   "/v1/workforce/staff/:id": "Identifier of the staff member.",
   "/v1/workforce/staff/:id/assignments/:aid": "Identifier of the staff assignment.",
   "/v1/workforce/tasks/:id": "Identifier of the work task.",
+  "/v1/attendance/exceptions/:id": "Identifier of the attendance exception.",
+  "/v1/attendance/overtime-pre-approvals/:id": "Identifier of the overtime pre-approval request.",
+  "/v1/attendance/shifts/:id": "Identifier of the work shift.",
+  "/v1/billing/units/:unitId": "Identifier of the unit whose statement is requested.",
+  "/v1/communications/announcements/:id": "Identifier of the announcement.",
+  "/v1/communications/preferences/:channel": "Notification channel whose preference is updated.",
+  "/v1/convivencia/cases/:id": "Identifier of the convivencia case.",
+  "/v1/coproperties/:coproperty_id": "Identifier of the coproperty.",
+  "/v1/coproperties/:coproperty_id/vendors/:vendor_id": "Identifier of the vendor within the coproperty.",
+  "/v1/fiscal/emisores/:emisorId": "Issuer id in the form NIT-prefix: the tax id with its check digit, a dash, then the invoice prefix.",
+  "/v1/fiscal/emisores/:emisorId/fila/:itemId": "Identifier of the emission queue item.",
+  "/v1/gaos/agents/:id": "Identifier of the agent.",
+  "/v1/gaos/approval-requests/:id": "Identifier of the agent approval request.",
+  "/v1/gaos/drafts/:id": "Tool call identifier of the agent draft to confirm.",
+  "/v1/gaos/kill-switch/:id": "Identifier of the kill switch.",
+  "/v1/gaos/mandates/:id": "Identifier of the agent mandate.",
+  "/v1/gaos/runs/:id": "Identifier of the agent run.",
+  "/v1/insurance/claims/:id": "Identifier of the insurance claim.",
+  "/v1/insurance/policies/:id": "Identifier of the insurance policy.",
+  "/v1/insurance/risk-matrix-items/:id": "Identifier of the risk-matrix item.",
+  "/v1/move-requests/:id": "Identifier of the move request.",
+  "/v1/parcels/:id": "Identifier of the parcel.",
+  "/v1/patrimonio/assets/:id": "Identifier of the asset.",
+  "/v1/patrimonio/assets/:id/documents/:link_id": "Identifier of the asset document link.",
+  "/v1/patrimonio/assets/:id/work-orders/:link_id": "Identifier of the asset work-order link.",
+  "/v1/platform/finance/fe-documents/:id": "Identifier of the electronic invoice document.",
+  "/v1/platform/sac/tickets/:id": "Identifier of the platform support ticket.",
+  "/v1/porteria/visits/:id": "Identifier of the visit.",
+  "/v1/sac/tickets/:id": "Identifier of the support ticket.",
+  "/v1/sign/envelopes/:id": "Identifier of the signature envelope.",
 };
 
 // Descriptions for shared query schemas that do not already carry their own metadata.
 export const QUERY_PARAMETER_DESCRIPTIONS: Readonly<Record<string, Descriptions | undefined>> = {
+  "GET /v1/coproperties/:coproperty_id/vendors": {
+    category: "Only return vendors in this category.",
+    limit: "Maximum number of vendors to return.",
+    status: "Only return vendors with this status.",
+  },
+  "GET /v1/finance/month-close": {
+    period: "Accounting period to close, in YYYY-MM format.",
+  },
+  "GET /v1/fiscal/emisores/:emisorId/fila": {
+    state: "Only return emission queue items in this state.",
+  },
+  "GET /v1/gaos/admin/usage": {
+    period: "Usage period to report, in YYYY-MM format.",
+  },
+  "GET /v1/gaos/approvals": {
+    status: "Only return approval requests with this status. Defaults to pending.",
+  },
+  "GET /v1/gaos/tasks": {
+    status: "Only return tasks with this status.",
+  },
+  "GET /v1/governance/approvals": {
+    cursor: "Opaque cursor from the previous page.",
+    limit: "Maximum number of approvals to return.",
+    subject_id: "Only return approvals for this subject identifier.",
+    subject_type: "Only return approvals for this subject type.",
+  },
+  "GET /v1/insurance/claims": {
+    cursor: "Opaque cursor from the previous page.",
+    limit: "Maximum number of claims to return.",
+    policy_id: "Only return claims for this insurance policy.",
+  },
+  "GET /v1/insurance/policies": {
+    cursor: "Opaque cursor from the previous page.",
+    limit: "Maximum number of policies to return.",
+  },
+  "GET /v1/insurance/risk-matrix-items": {
+    cursor: "Opaque cursor from the previous page.",
+    limit: "Maximum number of risk-matrix items to return.",
+  },
+  "GET /v1/patrimonio/assets": {
+    category: "Only return assets in this category.",
+    limit: "Maximum number of assets to return.",
+    offset: "Number of matching assets to skip.",
+    status: "Only return assets with this status.",
+  },
+  "GET /v1/patrimonio/assets/:id/activity": {
+    limit: "Maximum number of activity entries to return.",
+    offset: "Number of activity entries to skip.",
+  },
+  "GET /v1/patrimonio/assets/:id/work-orders": {
+    limit: "Maximum number of work-order links to return.",
+    offset: "Number of work-order links to skip.",
+  },
+  "GET /v1/platform/finance/fe-documents": {
+    invoice_id: "Required. Identifier (UUID) of the invoice whose electronic invoice documents are listed.",
+  },
+  "GET /v1/platform/support-sessions/active": {
+    limit: "Maximum number of active support sessions to return.",
+  },
+  "GET /v1/reservations": {
+    cursor: "Opaque cursor from the previous page.",
+    limit: "Maximum number of reservations to return.",
+  },
+  "GET /v1/reservations/mine": {
+    cursor: "Opaque cursor from the previous page.",
+    limit: "Maximum number of reservations to return.",
+  },
   "GET /v1/documents/assets": {
     category: "Only return document assets in this category.",
     limit: "Maximum number of document assets to return.",
