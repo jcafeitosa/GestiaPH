@@ -100,8 +100,23 @@ export async function enterDerivedTenantScope(
 }
 
 /**
+ * ADR-036 B' re-check (GES-62, #357, acceptance 2): the membership derived at the start of the transaction must still
+ * exist when the transaction ends. The row is locked FOR SHARE until commit, so a revocation that runs in parallel
+ * waits for this transaction and cannot slip between the check and the write. Throws TENANT_SCOPE_DENIED when no row
+ * is left: the caller's transaction rolls back and no write of the request commits. The error is never caught here.
+ */
+export async function assertMembershipHeldInTx(tx: DbTx, scope: DerivedTenantScope): Promise<void> {
+  const rows = (await tx.execute(
+    sql`select 1 from memberships where user_id = ${scope.userId} and coproperty_id = ${scope.copropertyId} for share`,
+  )) as unknown as unknown[];
+  if (rows.length === 0) throw new Error(TENANT_SCOPE_DENIED);
+}
+
+/**
  * Runs `fn` in a transaction where the tenant identity comes from the database (session token), joining the request
- * transaction when there is one. Switches to the RLS role first, like withTenantContext, then derives.
+ * transaction when there is one. Switches to the RLS role first, like withTenantContext, then derives. Before the
+ * transaction ends, the membership is re-checked under FOR SHARE (assertMembershipHeldInTx): a revoked membership
+ * refuses every write of the transaction.
  */
 export async function withDerivedTenantScope<T>(
   sessionToken: string,
@@ -112,7 +127,9 @@ export async function withDerivedTenantScope<T>(
     // The app role is the only caller: the API login reaches data only through it (app-login-role test).
     await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
     const scope = await enterDerivedTenantScope(tx, sessionToken, copropertyId);
-    return fn(tx, scope);
+    const result = await fn(tx, scope);
+    await assertMembershipHeldInTx(tx, scope);
+    return result;
   };
   const outer = requestTx.getStore();
   if (outer) return outer.transaction((sub) => requestTx.run(sub, () => run(sub)));
