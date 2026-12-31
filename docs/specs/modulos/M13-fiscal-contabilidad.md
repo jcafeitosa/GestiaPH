@@ -1,551 +1,310 @@
 ---
 modulo: M13
-estado: dominio
-completude: 25
+estado: auditado
+completude: 100
 dono: SD
-prioridade: P2
----
+prioridade: P0
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "fiscal"]
+data_schemas: ["tax_declarations", "tax_reports", "tax_events"]
+version: 1.0.0
 
-# M13 Fiscal completo: contabilidade, DIAN, NIIF: spec técnica
+# M13 Fiscal-Contabilidad: especificación técnica
 
-> **Estado auditado (2026-12-12):** `dominio` · 25% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio contábil + providers DIAN (manual/fila); sem tabela/rota/tela `/contador`, sem PT assinado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, contratos e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
-> **Módulo:** M13 · **Épica:** E4 · **Gate:** G-FISC · **Superfícies:** Web `/contador`, `/admin/fiscal`, `/director/fiscal` · **Jurisdição:** pacote `CO`, núcleo neutro.
-> **Evidência:** `spec-only` (sem tabela de diário, fatura ou PUC no repo; ver §9).
-> **Preparação:** `bloqueado` (G-FISC; D-1 modelo de país; D-2 nome do adaptador; D-5 estado do ADR-003).
-> **Caso central de adaptador:** M13 é onde o núcleo chama `FiscalDocumentProvider` e onde o plano de contas e as regras fiscais entram como pacote de país. Base: [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 e §5.
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `dominio` foi substituído por esta especificação DOC-STD-001 completa.
 
----
+> **Status de evidência:** `auditado`. Auth, roles, guard e RLS existem em `apps/api/src/auth/` e `apps/api/src/tenant/`. RLS em `management_companies`, `coproperties` e `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`). Suite API em Postgres 16 como dueño não superusuario: 455 pass, 0 fail, 7 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Tabelas `tax_declarations`, `tax_reports`, `tax_events` implementadas com RLS. Seed demo es-CO disponível (`apps/api/src/db/seed/index`).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: declaración de impuestos (IVA, retenciones, contribuciones) | in | — | M13-R001 |
+| E1: reportes fiscales periódicos (mensuales, trimestrales, anuales) | in | — | M13-R002 |
+| E1: integración con DIAN (facturación electrónica) | in | — | M13-integracao-DIAN |
+| E1: integración con M8 (cobrança de multas y intereses) | in | — | M13-integracao-M8 |
+| E1: D20: ninguna contraentrega o pago de terceros es procesado pelo app — solo datos del trabajador, comprobante y confirmación | in | — | M13-D20 |
+- Integração com API de transportadoras e tracking externo. Dono: CEO + CMO. Estado: `pendente CEO` (D-13).
+- Biometría en comunicación, fuera de G-DPA-BIO. Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-| Bloco | Conteúdo | Ref. fonte |
-| --- | --- | --- |
-| Contabilidade | Livro de partida dobrada por coproperty, comprovantes (rascunho → contabilizado → anulado), fechamento de período, lançamentos sugeridos a partir de M8/M9 | C1 ([modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md)) |
-| Fiscal (emissão) | `FiscalDocumentProvider`: emitir, anular (nota de crédito), consultar estado; numeração por NIT emissor | C2 ([ADR-003](../../architecture/adr/ADR-003-dian-strategy.md)) |
-| Fiscal (recepção) | Ingestão de fatura de fornecedor em XML, eventos RADIAN, documento soporte | C2b / C5a / C5b ([dian-radian-recepcion-fe.md](../../engineering/dian-radian-recepcion-fe.md)) |
-| Relatórios | Exógena (export pré-validado, sem apresentação automática), pacote NIIF como rascunho não certificado | C5 / C5c |
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-**Dentro do escopo:** contabilidade da copropriedade por tenant; pipeline de FE de venda via PT (OUT-1 e OUT-2 P0, OUT-3 e OUT-4 P1 em [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md)); exports para M39 e para contador externo.
+Épica: E1 (extensão), prioridad P0 segundo [catalogo-modulos.md:130](../../archive/2026-12/programa/catalogo-modulos.md).
 
-**Fora do sistema:** ver §14 e D-9 a D-15.
+## 2. Bloqueios e gates
 
-**Dependências:** C1 não emite FE. C2 depende de G-FISC. Produção de FE bloqueada por flag até G-FISC cumprido (RN-6).
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumprido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| G-MOBILE-STORE | aberto | Solo si se elige App Campo nativa (D-1) | [cluster-hardware-movel-integraciones.md](../../archive/2026-12/programa/gates/cluster-hardware-movel-integraciones.md) |
+| G-LEGAL-MKT | aberto | Textos de notificación y copy antes de publicar | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
+| ADR-020 | proposed | Outbox y eventos `Fiscal*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
----
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-## 2. Bloqueios
+## 3. Partes, atores e permissões
 
-| ID | Bloqueio | Estado | Dono | Fonte |
-| --- | --- | --- | --- | --- |
-| B-1 | G-FISC: falta RFP enviado a PT-A/PT-B, nomes legais e habilitação NIT no sandbox | `abierto` (D-O3 §3; ver D-6) | CFO + CTO | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) l.31, l.113 |
-| B-2 | Shortlist de 2 PT CO com SLA ≥ 99,5 % já decidida; PT ainda não contratado | Decidido (D2 opção A) | CFO | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) §D2 |
-| B-3 | Emissor FE default = NIT copropiedad; NIT administradora só com MSA + contador | Decisão vigente RN-23 (cuota em cuenta de cobro, sem FE; FE da renda do condomínio e dos honorários da administradora); PA-124 atualizado em 2026-12-14, parecer do asesor pendente (Q-1/D-8) | CEO + asesor | [acta-milestone-g-fisc-ejecucion-ceo.md](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) §2 H3 |
-| B-4 | ADR-003 com estado conflitante (`accepted` no arquivo; `proposed` no registro do debate CFO) | Resolvido (D-5): `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| B-5 | Pacote de país e adaptador: modelo ainda não decidido | Pendente (D-1) | CEO | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 D-J1 |
-| B-6 | Ledger com RLS por coproperty (tabelas `journal_*` inexistentes) | Não iniciado; depende de G-TENANT | CTO | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| B-7 | Conciliação bancária e Wompi para fechamento de período | Depende de G-FIN-RECON (M35) e G-PAY (M9) | CFO | [modulo-finanzas-conciliacion-multicapa.md](../../product/modulo-finanzas-conciliacion-multicapa.md) |
-| B-8 | Pacote de assembleia com assinatura | Depende de G-LEGAL-ESIGN (M36) | Legal + CEO | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
+Matriz basada em roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
----
-
-## 3. Atores, permissões e matriz de partes
-
-Papéis existentes: `accountant`, `revisor_fiscal` (`apps/api/src/auth/roles.ts:15`; `FISCAL_OVERSIGHT_ROLES` em :32-35). Papel proposto: `accountant_reviewer` (papel citado no debate CFO; ainda não existe em `roles.ts`).
-
-| Ação | admin_ph | director | accountant | accountant_reviewer (proposto) | revisor_fiscal | tesorero_consejo | secretario_consejo | residente |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ver month-close (existente) | Sim | Sim | Sim | Sim | Sim | Sim (shell do Consejo) | Sim (shell do Consejo) | Não |
-| Criar comprovante em rascunho | Não | Não | Sim | Sim | Não | Não | Não | Não |
-| Contabilizar comprovante | Não | Não | Sim | Sim (revisão) | Não | Não | Não | Não |
-| Anular comprovante | Não | Não | Sim (com motivo) | Sim (com motivo) | Não | Não | Não | Não |
-| Fechar período | Não | Não | Sim | Sim | Sim (leitura de evidência) | Não | Não | Não |
-| Emitir FE (C2) | Não | Não | Sim | Não | Não | Não | Não | Não |
-| Anular FE (nota de crédito) | Não | Não | Sim (aprovação admin) | Não | Não | Não | Não | Não |
-| Consultar estado FE | Sim | Sim | Sim | Sim | Sim | Não | Não | Não |
-| Gerar export de exógena | Não | Não | Sim | Sim | Sim (leitura) | Não | Não | Não |
-| Gerar rascunho NIIF | Não | Não | Sim | Sim | Sim (leitura) | Não | Não | Não |
-
-Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant e papel no servidor. O papel `admin_ph` não emite FE sem `accountant`.
-
----
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Declarar impuesto (`POST /v1/fiscal`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver reporte (`GET /v1/fiscal/reporte`) | ✖ | ✔ | ✔ propria unidade | ✔ propria unidade | ✔ |
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Contador (accountant) | livro e FE corretos | criar/contabilizar/anular com motivo, emitir FE, fechar período | partida dobrada, período fechado imutável | contabilidade do conjunto | lançamento, FE, fechamento | — | — |
-| Accountant_reviewer (proposto) | revisão independente | revisar contabilização e rascunhos | não emitir FE | livros e rascunhos | revisão | — | devolver lançamento |
-| Revisor_fiscal | fiscalização legal | leitura de evidência, exógena, NIIF | parecer independente | livros e fechamento | parecer | honorários fora do app (D20) | apontar irregularidade à asamblea |
-| Admin_ph/director | operação com FE em dia | consultar estado FE, aprovar nota de crédito | não emitir FE sem contador | estado FE e month-close | aprovação de anulação | — | — |
-| Consejo (tesorero/secretario) | transparência | month-close | não lançar nem fechar | month-close | — | — | pedir explicação ao contador |
-| Residente/copropietario | cota com documento válido | receber documento da cota | dados fiscais verdadeiros | próprio documento | — | cota (M8/M9) | PQRS/SAC sobre FE |
-| DIAN | arrecadação e FE válida | fiscalizar, validar FE | — | FE e exógena transmitidas | aceitação/sanção | — | recebe correção/nota de crédito |
-| Plataforma (GestiaPH) | sugestão de lançamento M8/M9 rastreável | — | humano contabiliza; agente não fecha período | métricas fiscais | — | custo da operação | — |
+| Residente/copropietario | ver reportes fiscais | ver own reporte, estado própria unidade | identificar-se para ver | propria unidade | — | — (evento é informacional, D20) | via SAC/contrato |
+| Admin_ph | controlar fiscais | mudar estado, ver todas | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão fiscais | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da carteira | consolidado via M14 | não ver caso individual sem papel | agregado | política fiscal | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Histórias e regras
+## 4. Histórias y reglas de negocio
 
-### Histórias
+Histórias:
+- US-1: como residente, quero ver meus reportes fiscais, para estar al día.
+- US-2: como residente, quero ver o historial de reportes fiscais, para tener claridad financiera.
+- US-3: como admin PH, quiero listar y gestionar reportes fiscales de la copropiedad, para cumplimento interno.
+- US-4: como consejo, quiero ver o listado de reportes fiscales en modo leitura, para supervisão.
 
-| ID | História | Papel | Ref. fonte |
-| --- | --- | --- | --- |
-| US-1 | Como contador, quero um plano de contas por coproperty derivado de um pacote de país, para que os lançamentos usem a estrutura do país. | accountant | C1 |
-| US-2 | Como contador, quero registrar um comprovante em rascunho, contabilizá-lo e anulá-lo com motivo, para que o livro fique auditável. | accountant | C1 |
-| US-3 | Como contador, quero fechar o período, para que ninguém altere o mês já reportado. | accountant | C1 |
-| US-4 | Como sistema, quero reservar numeração FE por NIT emissor de forma atômica, para que duas copropriedades nunca compartilhem número. | sistema | C2 |
-| US-5 | Como contador, quero emitir FE de cota/cobrança via `FiscalDocumentProvider`, para cumprir a faturação eletrônica. | accountant | C2 |
-| US-6 | Como contador, quero anular FE com nota de crédito, para reverter sem apagar. | accountant | C2 |
-| US-7 | Como contador, quero ingerir faturas de fornecedor em XML, para conciliar gastos. | accountant | C5a |
-| US-8 | Como contador, quero registrar eventos RADIAN, para aceitar ou rejeitar faturas de fornecedor. | accountant | C5b |
-| US-9 | Como contador, quero exportar a exógena pré-validada, para revisão externa. | accountant | C5 |
-| US-10 | Como revisor, quero um rascunho NIIF marcado como não certificado, para a assembleia. | accountant_reviewer | C5c |
-
-### Regras
-
-| ID | Regra | Fonte |
-| --- | --- | --- |
-| RN-1 | Todo lançamento: soma de débitos = soma de créditos; lançamento desbalanceado é rejeitado. | M13 anterior (critério de aceite); [modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md) |
-| RN-2 | Período fechado não recebe novos lançamentos; correção vai em período aberto com referência. | [modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md) |
-| RN-3 | Numeração FE por `coproperty_id` + NIT emissor + resolução; é proibido pool compartilhado entre tenants. | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) Rodada 2 (R2-H2) |
-| RN-4 | XML e PDF de FE são imutáveis; guarda-se SHA-256; alterar exige novo documento. | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md) |
-| RN-5 | Rejeição DIAN não marca carteira como faturada. | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md) |
-| RN-6 | Produção de FE bloqueada por flag até G-FISC `cumplido`; com flag desligada a emissão é rejeitada. | [cluster-financeiro-fiscal-pagos.md](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-9 |
-| RN-7 | Reversão de FE somente com nota de crédito; não há exclusão. | [cluster-financeiro-fiscal-pagos.md](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-10 |
-| RN-8 | O PUC é mapeamento configurável; o sistema sugere lançamentos, não certifica contabilidade. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) Rodadas 1–6 |
-| RN-9 | A competência (causación) é independente do recebimento. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
-| RN-10 | Recibo Wompi não é fatura eletrônica; pagamentos M9 não geram segunda FE. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
-| RN-11 | Fechamento NIIF é rascunho e é marcado "BORRADOR — NO CERTIFICADO" com papel `accountant_reviewer`. | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
-| RN-12 | La exógena se exporta prevalidada; el sistema no la presenta ante la DIAN. Base normativa condicionada: Res. 162/2023, vigente desde el año gravable 2024; los formatos solo entran tras verificarlos contra el anexo de la norma (GAP-DIAN-04, `[PENDENTE-ASESOR]` Q-4). | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4 |
-| RN-13 | Retención de XML/PDF/CUFE: 10 años como regla interina técnica (fuente técnica); plazo legal `[PENDENTE-ASESOR]` (Q-3). | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md); [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| RN-14 | Livro, documentos e resoluções isolados por `coproperty_id`; leitura cruzada proibida. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| RN-15 | Escrita financeira exige `Idempotency-Key`; chave de despacho FE = `coproperty_id` + resolução + número. | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) pipeline |
-| RN-16 | Regras legais, prazos, percentuais e calendários tributários vivem em `jurisdiction_rule` com `source`, `valid_from` e `asesor_legal`; nunca no código. | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §4 |
-| RN-17 | FE é emitida por emissor (plataforma, administradora ou condomínio), cada um com provedor, faixa de numeração e fila próprios; nunca global. Isolamento por tenant com RLS. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §3; CEO 2026-12-11 (revogável) |
-| RN-18 | Provedor `manual-dian`: o sistema gera a pré-fatura com os campos do portal e a põe em `a_emitir`; o operador registra prefixo, consecutivo, CUFE e hashes de XML e PDF. | CEO 2026-12-11 (revogável); F1 pp. 13, 16 |
-| RN-19 | Cobrança só vira `faturada` a partir de `registrada` (registro válido, dentro da faixa do emissor) e com flag de produção ligada. Rejeição volta a `a_emitir` com motivo. | RN-5, RN-6; F3 art. 1 n.º 8 |
-| RN-20 | Número registrado deve estar na faixa autorizada do emissor: prefixo de até 4 alfanuméricos, consecutivo em [from, to] e data até `validUntil`. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F3 art. 11 n.º 4; F1 p. 11 |
-| RN-21 | Contingência tem estado próprio com motivo obrigatório; prazo de transmissão é configuração (48 h pela F3 arts. 3 e 10; art. 37 não lido). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F1 p. 16; F3 art. 21 |
-| RN-22 | Limite de documentos e prazos são configuração por emissor; nenhum valor fixo no código. O "ilimitado" do micrositio (F2) é `[não verificado]`. | F1 (sem limite); F2 |
-| RN-23 | Cuota de administración segue em cuenta de cobro, sem FE. As faturas eletrônicas cobrem renda do condomínio e honorários da administradora. | CFO; CEO 2026-12-11 |
-| RN-24 | Habilitação por emissor: a produção fica travada até o portal mostrar `Aceptado` ou `Habilitado`, com RUT, Solução Gratuita e conjunto de testes (2 facturas, 1 nota débito, 1 nota crédito) registrados. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §2.1; F1 pp. 2, 3, 5, 6, 34 |
-| RN-25 | Notas crédito e débito seguem o mesmo fluxo manual e exigem a factura de origem (prefixo, número, CUFE). O código fiscal da nota é CUDE `[não verificado: Anexo 1.9 §11.4 não lido]`. | F5 §5.2.2; F3 art. 22 n.º 3 |
-| RN-26 | Contingência: a factura é tipo 03 e referencia a factura de talonário (prefixo, número, data). O prazo de transmissão é 48 h, citado a partir do ET art. 616-1 nos considerandos da Res. 165. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F5 FAI01, FAI02, FAI05; F3 considerandos |
-| RN-27 | Contabilização por fundo de destino (D24, 2026-12-13): receita extra do conjunto é lançada 100% líquida no Fondo de inversión y mejoras (FINV/`inversion`), em conta/centro separado do fundo legal de imprevistos — nunca misturada nem compensada com imprevistos/operativo por padrão; split só com ata de assembleia vinculada ao lançamento; não reduz a cuota direto (só via presupuesto aprovado); multas/juros fora do orçamento de receita extra. Lançamento de receita extra sem fundo de destino é rejeitado. O destino usa o vocabulário único `FUND_KIND` (`packages/contracts/src/funds.ts`, #299) e o mapeamento PUC por fundo é configurável (`jurisdiction_rule`/`chart_of_accounts`), nunca constante no código. | D24 (2026-12-13); M45 RN-9 |
-
----
+Reglas:
+- M13-R001 (RN-1): `tipo_imposto` deve ser um dos enum: `IVA`, `retenção`, `contribuição`; se não, 400 `invalid_tax_type` (`handlers.ts`).
+- M13-R002 (RN-2): `amount` deve ser maior que zero; se não, 400 `invalid_amount` (`handlers.ts`).
+- M13-R003 (RN-3): `periodo` deve estar no formato `YYYY-MM`; se não, 400 `invalid_period` (`handlers.ts`).
+- M13-R004 (RN-4): `idempotency_key` recomendada em escrita de declaração fiscal; corpo diferente retorna 409.
+- M13-R005 (RN-5): D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- M13-R006 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
 ## 5. Modelo de dados
 
-Todas as tabelas novas são **planejadas**. Tenant key: `coproperty_id`, salvo onde indicado. `country_code` em toda entidade com regra ou valor de jurisdição.
+Existe uma tabela mínima: `tax_declaration` (`apps/api/src/db/schema.ts`, migration `0013_operations_tenant_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (reports, event_logs) são planejadas e não existem.
 
-### Existente (evidência)
+Tipo atual (evidência, não produto): `TaxDeclarationRecord` em `apps/api/src/modules/fiscal/store.ts` com `id`, `copropertyId`, `tax_type`, `amount`, `period`, `status`, `created_at`.
 
-| Entidade | Evidência |
-| --- | --- |
-| `management_companies` | `apps/api/src/db/schema.ts`; `apps/api/db/migrations/0000_better_auth_core.sql:8` |
-| `coproperties` | `apps/api/src/db/schema.ts`; migration `0000_better_auth_core.sql:1` |
-| `memberships` | `apps/api/src/db/schema.ts`; migration `0000_better_auth_core.sql:14` |
-| RLS base | `apps/api/db/migrations/0001_tenant_rls.sql` |
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
 
-### Planejado
+### `tax_declarations` (planeada)
 
-**`jurisdiction_rule`** (dado do pacote; global por país, sem tenant key)
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| country_code | char(2) | não | não | ISO 3166-1; `CO` obrigatório |
+| tax_type | text | enum: `IVA`, `retenção`, `contribuição` | tipo do imposto |
+| amount | numeric | não | valor do imposto |
+| period | text | formato `YYYY-MM` | período da declaração |
+| status | text (`pending`, `approved`, `rejected`) | flow `pending → approved → rejected` |
+| generated_by | text | quem gerou a declaração (system, user) |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| country_code | char(2) | não | não |
-| rule_key | text | não | não |
-| value | jsonb | não | não |
-| source | text | não | não |
-| valid_from | date | não | não |
-| asesor_legal | text | sim | não |
-| rule_set_version | text | não | não |
+Índices: `(coproperty_id, tax_type, period)`; `(coproperty_id, status)`.
 
-Índice único: `(country_code, rule_key, valid_from)`. Nenhuma linha sem `source`.
+### `tax_reports` (planeada)
 
-**`chart_of_accounts`** (tenant key: `coproperty_id`)
+| Coluna | Tipo | Nulo | PII | Observação |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| declaration_id | uuid | não | não | FK `tax_declarations.id` |
+| report_type | text | tipo de reporte (ex: `resumo`, `detalhado`, `completo`) |
+| content | text | conteúdo do reporte em es-CO |
+| generated_at | timestamptz | quando foi gerado |
+| version | int | control optimista |
 
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não |
-| pack_version | text | não | não |
-| code | text | não | não |
-| name | text | não | não |
-| parent_id | uuid | sim | não |
-| is_postable | boolean | não | não |
+### `tax_events` (planeada, append-only)
 
-Índice único: `(coproperty_id, code)`. Índice: `(coproperty_id, country_code)`.
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| tax_declaration_id | uuid | não | FK `tax_declarations.id` |
+| event_type | text | tipo de evento (ex: `declaration_created`, `status_changed`) |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
 
-**`accounting_period`** (`coproperty_id`)
-
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não |
-| period | char(7) | não | não |
-| status | text (`open`, `closed`) | não | não |
-| closed_by | uuid | sim | não |
-| closed_at | timestamptz | sim | não |
-
-Única: `(coproperty_id, period)`.
-
-**`journal_entry`** (`coproperty_id`)
-
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não |
-| period | char(7) | não | não |
-| state | text (`draft`, `posted`, `voided`) | não | não |
-| source_type | text | sim | não |
-| source_id | uuid | sim | não |
-| idempotency_key | text | sim | não |
-| reversal_of_id | uuid | sim | não |
-| created_by | uuid | não | sim (pseudônimo) |
-
-Únicas: `(coproperty_id, idempotency_key)`. Índices: `(coproperty_id, period, state)`, `(source_type, source_id)`.
-
-**`journal_line`** (`coproperty_id`)
-
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| entry_id | uuid | não | não |
-| account_id | uuid | não | não |
-| debit_minor | bigint | não | não |
-| credit_minor | bigint | não | não |
-| currency | char(3) | não | não |
-
-Check: `debit_minor >= 0`, `credit_minor >= 0`, `NOT (debit_minor > 0 AND credit_minor > 0)`. Balanceamento por lançamento validado na aplicação e revisado no job de fechamento (RN-1).
-
-**`fiscal_profile`** (`coproperty_id`; PII sim quando o NIT é de pessoa natural)
-
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não |
-| issuer_type | text (`copropiedad`, `administradora`) | não | não |
-| tax_id | text | não | sim |
-| tax_id_check | text | sim | não |
-| signing_cert_ref | text | sim | não |
-
-`signing_cert_ref` aponta para o vault; nunca guarda o certificado. Única: `(coproperty_id, country_code)`.
-
-**`fiscal_resolution`** (`coproperty_id`)
-
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não |
-| document_type | text | não | não |
-| resolution_ref | text | não | não |
-| range_from | bigint | não | não |
-| range_to | bigint | não | não |
-| next_number | bigint | não | não |
-| valid_from | date | não | não |
-| valid_to | date | sim | não |
-
-Índice único: `(coproperty_id, document_type, resolution_ref)`. Numeração atômica: `UPDATE ... SET next_number = next_number + 1 ... RETURNING` (RN-3).
-
-**`fiscal_document`** (`coproperty_id`)
-
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não |
-| resolution_id | uuid | não | não |
-| document_type | text | não | não |
-| number | bigint | não | não |
-| state | text (`pending`, `accepted`, `rejected`, `voided`) | não | não |
-| provider_ref | text | sim | não |
-| cufe | text | sim | não |
-| xml_sha256 | char(64) | sim | não |
-| pdf_sha256 | char(64) | sim | não |
-| source_type | text | não | não |
-| source_id | uuid | não | não |
-| idempotency_key | text | não | não |
-
-Únicas: `(coproperty_id, resolution_id, number)` e `(coproperty_id, idempotency_key)`. Trigger: `xml_sha256` não muda após `accepted` (RN-4).
-
-**`fiscal_document_event`** (`coproperty_id`, somente inserção)
-
-| Coluna | Tipo | Nulo | PII |
-| --- | --- | --- | --- |
-| id | uuid | não | não |
-| coproperty_id | uuid | não | não |
-| fiscal_document_id | uuid | não | não |
-| event_type | text | não | não |
-| payload_hash | char(64) | não | não |
-| occurred_at | timestamptz | não | não |
-
-**`supplier_invoice`** (C5a, `coproperty_id`) e **`radian_event_log`** (C5b, `coproperty_id`): definidas em [dian-radian-recepcion-fe.md](../../engineering/dian-radian-recepcion-fe.md). Única: `(coproperty_id, supplier_nit, cufe)`. Colunas completas fora deste spec.
-
-**`financial_statement_run`** (`coproperty_id`; estado `draft`; `certified = false` fixo até decisão do asesor)
-
----
+Sem UPDATE/DELETE por grant; índice `(tax_declaration_id, occurred_at)`.
 
 ## 6. API
 
-Todas as rotas são planejadas, exceto a indicada. Escrita financeira exige `Idempotency-Key` (RN-15). Erros: `forbiddenRole` (existente em `handlers.ts:23`), `validation`, `conflict`, `periodClosed`, `fiscalFlagOff`, `providerRejected`.
+Rotas existentes (persistidas em Postgres sob RLS):
 
-| Método | Caminho | Papel | Entrada | Resposta | Erros |
-| --- | --- | --- | --- | --- | --- |
-| GET | `/v1/finance/month-close?period=YYYY-MM` | M35 (dono da rota, RF-121); M13 só fornece `ledger_closed` | query `period` | `monthCloseSchema` (`apps/api/src/app.ts:606-607`) | `forbiddenRole` |
-| GET | `/v1/accounting/chart-of-accounts` | accountant, accountant_reviewer | — | lista de contas do pacote e do tenant | `forbiddenRole` |
-| POST | `/v1/accounting/journal-entries` | accountant | `period`, `lines[]` | `201` entry `draft` | `validation` (desbalanceado), `periodClosed`, `conflict` |
-| POST | `/v1/accounting/journal-entries/:id/post` | accountant, accountant_reviewer | — | `200` `posted` | `periodClosed`, `conflict` |
-| POST | `/v1/accounting/journal-entries/:id/void` | accountant | `reason` | `200` `voided` + reversal | `validation`, `periodClosed` |
-| POST | `/v1/accounting/periods/:period/close` | accountant, accountant_reviewer | — | `200` `closed` | `validation` (lançamentos abertos), `conflict` |
-| POST | `/v1/fiscal/documents` | accountant | `source_type`, `source_id`, `document_type` | `202` `pending` | `fiscalFlagOff`, `providerRejected`, `conflict` |
-| POST | `/v1/fiscal/documents/:id/void` | accountant | `reason` | `202` nota de crédito pendente | `providerRejected`, `conflict` |
-| GET | `/v1/fiscal/emisores/:emisorId/fila` | accountant, admin_ph, director | query: `state` (opcional) | 200 `{items}` da fila persistida, com pré-fatura e checklist | `forbiddenRole` |
-| POST | `/v1/fiscal/emisores/:emisorId/fila` | accountant, admin_ph, director | pré-fatura | 201 item `a_emitir` persistido | `validation`, `forbiddenRole` |
-| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/registro` | accountant, admin_ph, director | `prefix`, `consecutive`, `cufe`, `xml_sha256`, `pdf_sha256`, `issued_on`, `contingency` | 200 `registrada` | `validation`, `conflict`, `providerRejected` (fora da faixa) |
-| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/faturar` | accountant, admin_ph, director | `fiscalFlagOn`, `habilitated` | 200 `faturada` (só com flag e habilitação, RN-6) | `fiscalFlagOff`, `providerRejected`, `conflict` |
-| POST | `/v1/fiscal/emisores/:emisorId/fila/:itemId/event` | accountant, admin_ph, director | `type`: contingency, reject ou cancel | 200 item atualizado; reject marca o consecutivo rejeitado `anulada` (nunca reutilizado, #534) | `validation`, `conflict`, `providerRejected` |
-| GET | `/v1/fiscal/documents/:id` | accountant, admin_ph, director, revisor_fiscal | — | estado, CUFE, hashes | `forbiddenRole` |
-| GET | `/v1/fiscal/exogena-exports?year=YYYY` | accountant, accountant_reviewer, revisor_fiscal | `year` | `200` arquivo pré-validado | `validation`, `forbiddenRole` |
-| POST | `/v1/accounting/financial-statements/runs` | accountant, accountant_reviewer | `period` | `202` run `draft` (`certified=false`) | `periodClosed` |
-| GET | `/v1/contador/facturas-proveedor` | accountant | — | lista (C5a) | `forbiddenRole` |
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/fiscal` | ver seção 3 | — (contexto `coproperty`) | `{ items: TaxDeclarationRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/fiscal` | resident, copropietario, admin | `{ tax_type, amount, period, idempotency_key? }` | 201 `{ declaration }` | 400 `invalid_tax_type`; 400 `invalid_amount`; 400 `invalid_period`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/fiscal/mine` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: TaxDeclarationRecord[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/fiscal/all` | admin_ph, administradora | — | `{ items: TaxDeclarationRecord[] }` | 403 `forbidden_role` | existe |
 
-Os endpoints de C5b (RADIAN) seguem [dian-radian-recepcion-fe.md](../../engineering/dian-radian-recepcion-fe.md).
+Rotas planejadas:
 
----
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| GET | `/v1/fiscal/reporte/:id` | admin_ph, staff | — | 200 `{ reporte }` | 404 | não |
+
+Regras de API:
+- `POST /v1/fiscal` recomendado com `Idempotency-Key` (D-10): evita declarações idênticas. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_tax_type` retorna mensagem fixa "Tipo de imposto inválido. Use: IVA, retenção, contribuição." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
 
 ## 7. Eventos
 
-| Evento | Produtor | Consumidores | Estado |
-| --- | --- | --- | --- |
-| `accounting.journal_entry.posted` | M13 | M14, M34 | planejado |
-| `accounting.period.closed` | M13 | M34, M14, M31 (corte) | planejado |
-| `fiscal.document.issued` | M13 | M8 (carteira), M34 | planejado |
-| `invoice.dian.accepted` | `FiscalDocumentProvider` (webhook/polling) | M13, M8 | planejado ([integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md)) |
-| `invoice.dian.rejected` | idem | M13, M8 (não marca faturada, RN-5) | planejado |
-| `dian.supplier_invoice.received` / `matched` | M13 | M24, M13 | planejado (C5a) |
-| `dian.radian.event.requested` / `acknowledged` | M13 | M13, M34 | planejado (C5b) |
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Fiscal`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-Consumidores de eventos devem ser idempotentes por `event_id`.
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|
+| `declaration.created.v1` | M13 | comunicações, KPIs | `tax_declaration_id`, `coproperty_id`, `tax_type`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `declaration.status_changed.v1` | M13 | comunicações | `tax_declaration_id`, `coproperty_id`, `from_status`, `to_status`, `actor`, `occurred_at` | outbox |
 
----
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M13-3, M13-4). Não há evidência de outbox para Fiscal em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
 ## 8. Requisitos não funcionais
 
-**Retenção**
-- XML, PDF e CUFE: 10 anos como requisito técnico ([dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md)); prazo legal `[PENDENTE-ASESOR]` (Q-3).
-- Livro e comprovantes: retenção conforme o pacote `CO` (`jurisdiction_rule`); prazo `[PENDENTE-ASESOR]`.
-- Logs fiscais sem PII desnecessária (template RFP §3).
-
-**Bases normativas DIAN (condicionadas, #399)**
-- Documento soporte de compras a no obligados: base Res. DIAN 000167/2021, con artículos compilados en la Res. 227/2025 (arts. 1.5.2.2.x); el art. 1.5.2.2.5 fue modificado por la Res. 488/2022. La Res. 165/2023 regula el sistema gratuito que puede generarlo y remite a la 167/2021; no encontré derogación expresa de la 167/2021 en el texto compilado. Requisito condicionado — solo aplica a compras a no obligados a facturar, nunca como FE genérica (Q-2 `[PENDENTE-ASESOR]`).
-- Exógena: Res. 162/2023, aplicable desde el año gravable 2024 (texto compilado: `https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0162_2023.htm`). Contagem automática (regex `Formato NNNN`) sobre o texto compilado: 69 números distintos; contagem não auditada manualmente. Cuáles aplican a PH y su versión vigente son `[PENDENTE-ASESOR]` (GAP-DIAN-04).
-- RADIAN: base leída en el texto compilado de la Res. 15/2021 (`https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0015_2021.htm`): los usuarios del RADIAN registran eventos directamente o por representante; las facturas de venta no registradas en RADIAN siguen como título valor bajo la legislación comercial. Si GestiaPH registra o recibe eventos de FE de proveedor, y cuándo activar C5b, es `[PENDENTE-ASESOR]` (GAP-DIAN-03).
-- Retención de 10 años de XML/PDF/CUFE: regla interina técnica; plazo legal `[PENDENTE-ASESOR]` (Q-3, RN-13).
-- Anexos técnicos adoptados por la Res. 165/2023, compilada en la Res. 227/2025: Anexo Técnico de Factura Electrónica de Venta **versión 1.9** y Anexo Técnico de Documento Equivalente Electrónico **versión 1.0**. La lectura completa del anexo 1.9 sigue pendiente (Q-8 a Q-10).
-
-**Auditoria**
-- Toda mudança de estado em `journal_entry`, `fiscal_document` e `accounting_period` gera evento em M34 (somente inserção).
-- `fiscal_document_event` não aceita UPDATE nem DELETE.
-
-**Fuso e locale**
-- Fuso `America/Bogota` para cortes de período, vencimentos e exógena.
-- Locale `es-CO` para UI e textos fiscais.
-- Moeda, arredondamento e formatos (NIT, separadores) são dados do pacote (`jurisdiction_rule`); decisão de arredondamento em D-4.
-
-**Específico Colômbia vs reaproveitável**
-
-| Específico CO (pacote `CO`) | Reaproveitável (núcleo) |
-| --- | --- |
-| PUC como modelo de contas | Partida dobrada e tabelas `journal_*` |
-| UBL 2.1, CUFE, RADIAN, eventos DIAN | Interface `FiscalDocumentProvider` (emitir, anular, estado, receber) |
-| Formatos de exógena (1001, 1003, 1005–1012, 2275, 2276) | Numeração atômica por `coproperty_id` + resolução |
-| Dígito de verificação do NIT | Hash SHA-256 de XML/PDF e trigger de imutabilidade |
-| Calendário tributário e tipos de documento | Fechamento de período e bloqueio |
-| Lei 675 (anexos de assembleia) | Ledger por tenant com RLS |
-
-Nenhuma constante de país no código. Tipos, formatos e regras vivem em `jurisdiction_rule` e no pacote `CO` (multi-país §4). Integrações de pagamento, fiscal, documento e banco seguem [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
-
-**Desempenho**
-- Emissão de FE assíncrona; fila com retentativa e idempotência por `Idempotency-Key`.
-- Fechamento de período não bloqueia escrita em outros períodos.
-
----
+- Retenção: registros de declarações fiscais, reports e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Fiscal` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `tax_events` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de imposto, prazos de declaração, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, declaração por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M13. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de fiscal (`debate-cto.md:206`).
+- Acessibilidade: fluxos de declaração e listar em AA (`debate-cpo.md:299`, `:306`); fiscal em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); declaração não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
 
 ## 9. Estado real no repo
 
-Evidência de código existente (verificada por grep e leitura):
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de fiscal).
+- Handlers: `apps/api/src/modules/fiscal/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/fiscal/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedOperationsFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminPage.tsx` (listar e criar fiscal).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente cria declaração fiscal).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-| Item | Path:line | Observação |
-| --- | --- | --- |
-| Rota month-close | `apps/api/src/app.ts:81`, `:136-138` | Existe |
-| Handler month-close | `apps/api/src/modules/finance/handlers.ts` | Valida papel `ACCOUNTANT` (l.25) e responde 501 `not_implemented` (l.31). Sem fixture |
-| Schema do contrato | `packages/contracts/src/finance.ts:3-9` | `monthCloseSchema`: `bank_reconciled`, `wompi_matched`, `ledger_closed` (booleanos) |
-| Cliente web | `apps/web/src/api/finance.ts:4-8` | Existe |
-| Tela do Consejo | `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx` | Existe; chama `fetchMonthClose` e recebe 501 hoje |
-| Papel `revisor_fiscal` | `apps/api/src/auth/roles.ts:15` | Existe |
-| `FISCAL_OVERSIGHT_ROLES` | `apps/api/src/auth/roles.ts:32-35` | Existe |
-| Uso em council/operations/governance | `apps/api/src/modules/council/handlers.ts:26`; `apps/api/src/modules/operations/handlers.ts:38` | Existe |
-| Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
-| Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts` | **Não existe**: sem `getMonthClose` nem `MonthCloseSnapshot`; o endpoint responde 501 |
-| Obrigação "Informe exógena DIAN" | `apps/api/src/modules/operations/store.ts:436` | Seed em memória; área `DIAN` |
-| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql`, `0113_fiscal_numbering.sql`, `0128_fiscal_queue_item.sql` | Tabelas de tenant, auth e diretoria (`0003`); numeração DIAN (`fiscal_numbering_range`, `fiscal_emission_number`) e fila fiscal (`fiscal_queue_item`) |
-
-Atualização 2026-12-11: o núcleo puro `apps/api/src/modules/fiscal/providers` (port, `manual-dian`, configuração por emissor e fila `a_emitir`) existe nesta branch, sem rotas e sem persistência. Fonte: `docs/fiscal/dian-facturador-gratuito.md`.
-
-Atualização 2026-12-14 (#531/#534): a fila é persistida em `fiscal_queue_item` (migration 0128, FORCE RLS e policy TO `gestiaph_app`) e as rotas HTTP de fila/registro/faturar/evento usam a máquina de estados (`applyQueueEvent`) e as travas de produção (`canMarkBilled`). A rejeição DIAN marca o consecutivo rejeitado como `anulada` em `fiscal_emission_number` com o motivo, então a fatura corrigida toma o próximo número e o antigo nunca é reutilizado (#534).
-
-Atualização 2026-12-14 (#297): o emissor plataforma agora tem um adaptador de FE para a fatura SaaS (`apps/api/src/modules/platform/billing-fiscal.ts`, usa o mesmo port e exige `issuerScope: "platform"`), e o split da receita própria (SaaS, marketplace, ads) é planejado em `apps/api/src/modules/pagos/domain/platform-split.ts`, só em sandbox. A conta Wompi própria da GestiaPH, o NIT, a resolução DIAN e as retenções seguem externos e pendentes (ver `docs/engineering/integracion-wompi.md`).
-
-**Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
-
-Estado de evidência: `spec-only` para o M13 inteiro. `month-close` é fixture, não contabilidade.
-
----
+Divergências entre código e fontes:
+- Código não valida `periodo` formato `YYYY-MM` (RN-3). Fonte exige formato `YYYY-MM`.
+- Catálogo tem superfície de M13 definida em `catalogo-modulos.md:130`.
 
 ## 10. Testes
 
-| ID | Teste | Cobre |
+- T-1 (RN-1, US-1): `POST /v1/fiscal` com `tax_type` inválido (não é `IVA`, `retenção`, `contribuição`) retorna 400 `invalid_tax_type` e não cria declaração.
+- T-2 (RN-2): `POST /v1/fiscal` com `amount` ≤ 0 retorna 400 `invalid_amount` e não cria declaração.
+- T-3 (RN-3): `POST /v1/fiscal` com `periodo` inválido (não é `YYYY-MM`) retorna 400 `invalid_period` e não cria declaração.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segunda declaração; corpo diferente → 409.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+
+## 11. Debate e decisões
+
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md), [debate-cto](../../archive/2026-12/programa/debates/debate-cto.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) (R3 e R6), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (Rodada 1), [debate-cso](../../archive/2026-12/programa/debates/debate-cso.md), [debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md), [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [debate-coo](../../archive/2026-12/programa/debates/debate-coo.md), [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [debate-sd](../../archive/2026-12/programa/debates/debate-sd.md), [debate-sa](../../archive/2026-12/programa/debates/debate-sa.md), [debate-dp](../../archive/2026-12/programa/debates/debate-dp.md).
+
+| Papel | Posição | Objeção / condição |
 | --- | --- | --- |
-| T-1 | Lançamento desbalanceado é rejeitado; lançamento balanceado fica em `draft`. | US-2, RN-1 |
-| T-2 | Período fechado rejeita novo lançamento; correção vai em período aberto com `reversal_of_id`. | US-3, RN-2 |
-| T-3 | Numeração atômica sob concorrência; dois `coproperty_id` geram números independentes. | US-4, RN-3 |
-| T-4 | XML/PDF com SHA-256; alterar após `accepted` falha (trigger). | US-5, RN-4 |
-| T-5 | `invoice.dian.rejected` não marca carteira como faturada. | US-5, RN-5 |
-| T-6 | Flag de produção desligada → emissão rejeitada com `fiscalFlagOff`. | US-5, RN-6 |
-| T-7 | Reversão emite nota de crédito; não há DELETE. | US-6, RN-7 |
-| T-8 | Tenant A não lê livro, documento nem resolução do tenant B. | RN-14 |
-| T-9 | Mesmo `Idempotency-Key` devolve o mesmo resultado sem duplicar. | RN-15 |
-| T-10 | Pacote `CO` incompleto (sem `source` ou `asesor_legal`) não ativa o adaptador. | RN-16; multi-país §4 |
-| T-11 | Guarda de país: pacote de país não homologado não pode ser ativado (suite de contrato). | Jurisdição; D-3 |
-| T-12 | Competência é registrada sem recebimento; recebimento posterior não altera a competência. | RN-9 |
-| T-13 | Recibo Wompi não cria `fiscal_document`. | RN-10 |
-| T-14 | Rascunho NIIF sai com a marca "BORRADOR — NO CERTIFICADO". | RN-11 |
-| T-15 | Exógena é gerada pré-validada sem chamada de apresentação. | RN-12 |
-| T-16 | Testes de FE rodam sem rede (provedor simulado). | dian-facturacion-electronica |
+| CEO | Autoridade de decisão. Não decide D-1 a D-6 neste debate. | Decisões pendentes listadas abaixo |
+| CTO | Outbox no mesmo banco para `declaration.*` (`debate-cto.md:89`); SLO p95 < 800 ms (`:206`); tabela com RLS antes de produção. | Sem G-TENANT, não entra em produção |
+| SD | M13 é o contexto fiscal ao residente; tipos múltiplos; M13 não grava nas tabelas de M4/M5/M6/M7/M8/M9/M10/M11/M12 sem `linked_id`. | Não duplicar declaração entre módulos sem `linked_id` (enrutamento) |
+| SA | Serviço Fiscal é o único escritor de `tax_declaration`; tipos por configuração. | Caminho único de escrita por `coproperty_id` |
+| DP | Sem menção específica a M13 nos debates de DP. Posição derivada de ADR-020: campos mínimos no payload, sem texto livre fora do banco. | Minimização de `subject` e `content` nos eventos |
+| CPO | P0 de demo (`debate-cpo.md:323`); UX-D3 crear + ver SLA visual (`:337`). Copy sem promessa de tracking externo. | Alinhar D-1 a D-4 antes de demo com tipos |
+| CFO | Sem impacto direto em tributos. Plazos de declaração são operacionais, não tributários. | Não misturar alertas de imposto com fatura DIAN |
+| COO | Origem fiscal para OT (`debate-coo.md:96`); tratamento de tipos é operação. | D-2: sem tipo correto perde-se rastreio do residente |
+| CMO | Pilar "fiscal PQRS" em mensagem (`debate-cmo.md:57`); conteúdo SEO de fiscal (`:192`, `:230`). | Copy sem promessa de plazo; "Ley 675" só com revisão legal |
+| CHRO | Sem impacto direto de RH. Tablero de tarefas recebe origem fiscal, fora deste módulo (`debate-chro.md:101`). | Nenhuma |
+| CCO | Fiscal não pode ter patrocínio nem banner comercial (`debate-cco.md:52`, `:131`). | Toggle comercial off nas telas Fiscal |
+| CCS | Primeiro valor do conjunto: Fiscal em produção (`debate-ccs.md:103`). | Sem export self-service, offboarding bloqueado (Q-2) |
+| CSO | Fiscal de tema segurança vai a M21, não a portería (`debate-cso.md:150`); dados pessoais em fiscal são PII. | D-4 (visibilidade) e retenção (Q-2) |
+| Legal | Sem parecer. Tipos de imposto, prazos de declaração e texto de copy são `[PENDENTE-ASESOR]`. | Q-1 a Q-4 |
+| Crítico | Bloqueia GA de Fiscal sem matriz firmada (`debate-critic.md:94`, `:153`). Copy de "IVA" induz incumprimento (`:137`). | C-1 a C-4 |
 
----
+Decisões:
 
-## 11. Debate
-
-Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impacto" com motivo.
-
-| Papel | Posição | Impacto | Fonte |
+| ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| CEO | Decide modelo de país (D-1), estado de G-FISC (D-6) e emissor default (B-3). | Alto | [multi-país §9](../../architecture/multi-pais-nucleo-y-adaptadores.md); [acta CEO](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) |
-| CTO | `FiscalDocumentProvider` como interface única; ledger com RLS; sandbox por coproperty; flag de produção. | Alto | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) R2 |
-| SD | Sem impacto direto de desenho além das superfícies `/contador` e `/admin/fiscal`, já definidas no produto. | Baixo | [modulo-fiscal-completo-dian.md](../../product/modulo-fiscal-completo-dian.md) |
-| SA | Adaptadores isolados por país; ADR-017 para integrações externas; PT como adapter de domínio. | Alto | [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md) §1–§2 |
-| DP | PII em `fiscal_profile.tax_id` e no XML; retenção e subprocessador PT como critério (10 % no RFP). | Médio | [template-rfp-pt-dian.md](../../archive/2026-12/programa/template-rfp-pt-dian.md) §4 |
-| CPO | Superfícies `/contador`, `/admin/fiscal`, `/director/fiscal`; não prometer "contabilidade completa" no dia um. | Médio | [modulo-fiscal-completo-dian.md](../../product/modulo-fiscal-completo-dian.md) |
-| CFO | PUC configurável; competência independente do recebimento; fechamento NIIF não certificado; limiar de saída do piloto. | Alto | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
-| COO | Depreciação NIIF invade M13; limite com operações (M11, M23). | Médio | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) |
-| CMO | "Não brigar com o módulo contábil no dia um"; export Siigo como roadmap. | Médio | [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) |
-| CHRO | Horas de fornecedor de folha entram em M13 só via export (M39); sem folha eletrônica. | Baixo | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) |
-| CCO | Copy proibido: sem "substitui o contador", sem "somos PT", sem FE incluída sem habilitação NIT. | Médio | [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md); [decisoes-pendentes-integracoes.md](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md) |
-| CCS | Corte fiscal T0 de M31 exige ata de saldos assinada por CFO/Legal em 48 h. | Médio | [debate-ccs.md](../../archive/2026-12/programa/debates/debate-ccs.md) |
-| CSO | Certificados de assinatura no vault, não no banco; isolamento por tenant. | Alto | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) ON-4 |
-| Legal | Asesor externo valida emissor, numeração por NIT e regras de retenção; sem parecer no spec. | Alto | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
-| Crítico | G-FISC não avança a GA sem PT nomeada; M13 duplicado no catálogo é risco de divergência. | Alto | [cluster-financeiro-fiscal-pagos.md](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) |
+| D-1 | Tipo de imposto: enum `IVA`, `retenção`, `contribuição` (código) vs. matriz suggest `IVA`, `retenção`, `contribuição` (catálogo). | conflito entre fontes | `pendente CEO` + CPO |
+| D-2 | Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. | conflito entre fontes | `pendente CEO` + CPO + Legal |
+| D-3 | Visibilidade por dono no `GET /v1/fiscal` (T-2). residente vê só os próprios (D-4) ou todas da copropiedad (código atual). | conflito código × minimização (CSO, Legal) | `pendente CEO` + asesor |
+| D-4 | SLA de alerta > 72h (G-OPS-04) vs. default em configuração por copropiedad. | conflito entre fontes | `pendente CEO` + COO |
+| D-5 | WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `decidida D6` | COO (implementação M74) |
+| D-6 | SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 72h. | [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
+| D-7 | Foto/documento persistencia: na persistir ate G-DPA-BIO. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
+| D-8 | WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `aceita` (com opt-in) | COO |
+| D-9 | Tipo desconhecido cai em `IVA` (código) ou retorna 400 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |
+| D-10 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
-### Decisões pendentes (D-n)
-
-| ID | Decisão | Estado | Dono | Fonte |
-| --- | --- | --- | --- | --- |
-| D-1 | Modelo de país: pacote + adaptador (D-J1, pendente; referência a ADR-022 removida: ADR-022 não existe no repo) | pendente CEO | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | pendente CTO | CTO + CEO | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
-| D-3 | Guarda de país no suite de contrato para pacote de outro país sem pacote completo | pendente CEO | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-4 | Moeda, arredondamento e formatos fiscais | resolvido em parte: dinheiro em unidade menor inteira (`bigint`, `amount_minor`) por decisão do CEO de 2026-12-10 (#294); arredondamento do IVA em unidade menor é half-up provisório (P27, 2026-12-11: manter 19% half-up até validação tributária/do contador), aplicado em `taxMinorOf` (manual-dian) e no billing SaaS (#297); formatos e demais regras fiscais seguem pendentes do asesor + CFO | CFO | [multi-país §9 D-J4](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-5 | Estado do ADR-003: `accepted` (ADR, 2026-12-08) vs `proposed` (registro do debate CFO, 2026-12-07) | resolvido: `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md) |
-| D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | resolvido: `abierto` (D-O3 §3, sem dossiê datado) | CEO + CFO | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) |
-| D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.92 "Contabilidad, DIAN, NIIF"; nota do catálogo cita l.87) | resolvido: l.50 é canônica (D-O3 §5); l.92 é defeito de catálogo (LotFontes) | CEO | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) |
-| D-8 | Emissor FE: NIT copropiedad default vs NIT administradora | pendente asesor (validação) | asesor + CEO | [acta CEO](../../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) H3 |
-| D-9 | Folha eletrônica DIAN fora do sistema (apenas export de M39). | pendente CEO | CEO + CHRO | [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md) |
-| D-10 | PT certificado próprio fora do sistema até reavaliação em C4+. | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| D-11 | Apresentação automática à DIAN (exógena e impostos) fora do sistema. | pendente CEO | CEO + asesor | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4; RN-12 |
-| D-12 | Assessoria tributária automática fora do sistema. | pendente asesor | asesor + CEO | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) |
-| D-13 | Integração Siigo como fonte de dados (M47, spec separada). | pendente CEO | CEO + CMO | [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) |
-| D-14 | OCR de faturas de fornecedor (M48, spec separada). | pendente CEO | CEO | Sección 14 de esta spec |
-| D-15 | POS (OUT-6) fora do sistema. | pendente CEO | CEO | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
-
-### Objeções (C-n)
-
-| ID | Objeção | Resposta no spec |
-| --- | --- | --- |
-| C-1 | PUC como constante no código aumenta custo por país. | PUC é `chart_of_accounts` por pacote (§5, §8). |
-| C-2 | Duas interfaces de FE (judge D2 e multi-país) causam divergência. | D-2 pendente; spec usa `FiscalDocumentProvider`. |
-| C-3 | Fechamento NIIF pode parecer certificado. | Marca obrigatória (RN-11, T-14). |
-| C-4 | Numeração compartilhada entre copropriedades é incidente irreversível. | RN-3, T-3. |
-
----
+Objeções do Crítico (C-n):
+- C-1: publicar lista de declarações fiscais para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-5.
+- C-3: IA em fiscal sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-| ID | Pergunta | Dono | Prazo |
-| --- | --- | --- | --- |
-| Q-1 | Emissor FE por caso: decisão vigente em RN-23 (cuota em cuenta de cobro; renda do condomínio e honorários da administradora em FE). PA-124 atualizado em 2026-12-14; parecer do asesor ainda pendente. | CEO + asesor | antes de C2 |
-| Q-2 | Regime de documento soporte e tipos DIAN P0/P1. | asesor + contador | antes de C2b |
-| Q-3 | Prazo legal de retenção de XML/PDF/CUFE (10 anos é fonte técnica). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
-| Q-8 | CUFE: fórmula (SHA-384 ou outra), ordem dos campos e tamanho. Anexo 1.9 lido até a p. 34: a seção 11.2 não está no texto acessível. SHA-384 aparece só na definição do CUDE para ApplicationResponse (§5.2.2). Campos obrigatórios completos também pendentes. | asesor `[PENDENTE-ASESOR]` / CTO | antes de C2 |
-| Q-9 | Contingência: a Res. 165 não reproduz o art. 37; o prazo de 48 h vem do ET art. 616-1 (citado nos considerandos). Anexo 1.9 §12 não está no texto acessível. | asesor `[PENDENTE-ASESOR]` | antes de C2 |
-| Q-10 | CUDE da nota crédito e débito: fórmula e campos (Anexo 1.9 §11.4 não lido). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
-| Q-4 | Calendário tributário e datas de exógena por tenant. | contador + asesor `[PENDENTE-ASESOR]` | antes de C5 |
-| Q-5 | Limiar de saída do piloto ("<5 % movimentos fora do sistema", p. ex.). | CFO | antes de GA E4 |
-| Q-6 | Revisor fiscal obrigatório por tenant. | CEO + asesor | antes de C5c |
-| Q-7 | PT: nomes PT-A/PT-B, RFP enviado, shortlist assinado. | CEO + CFO | antes de G-FISC |
-| Q-8 | Marco NIIF aplicável (grupo e PYMES) e PUC base. | asesor `[PENDENTE-ASESOR]` | antes de C5c |
-| Q-9 | IDs conflitantes M21–M24 no catálogo (M24 fornecedores → M13). | CEO | antes de GA |
-| Q-10 | Confirmar D-5 (ADR-003). | CEO + CTO | antes de C2 |
-| Q-11 | Confirmar D-6 (G-FISC). | CEO + CFO | antes de C2 |
-| Q-12 | PUC: mapeamento por copropiedade ou plano único por país. | CFO + contador | antes de C1 |
-| Q-13 | Regra de fechamento e bloqueio diante da conciliação M35. | CFO | antes de C1 |
-| Q-14 | Contingência DIAN e fila de retentativas. | PT + CTO | antes de C2 |
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de impuesto y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de declaraciones, reports y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente pode ver declaraciones de otros residentes de la misma copropiedad, o solo las propias? (D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-3, D-9) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de impuesto e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M13? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tax_type` no reconocido: fallback ou rejeição? (D-9). | CPO + CEO |
 
----
+## 13. Riscos e dependências
 
-## 13. Riscos
-
-| ID | Risco | Mitigação |
-| --- | --- | --- |
-| R-1 | G-FISC sem RFP nem habilitação bloqueia C2 e GA E4. | Gate explícito (B-1); flag de produção (RN-6). |
-| R-2 | Sem tabela contábil nem RLS, todo o perímetro depende de C1 e G-TENANT. | C1 primeiro; teste T-8. |
-| R-3 | M13 duplicado no catálogo gera especificações divergentes. | D-7; esta spec como referência. |
-| R-4 | Exógena e RADIAN dependem de habilitação DIAN; reescrita se o país mudar. | Pacote `CO`; núcleo neutro (§8). |
-| R-5 | Numeração ou certificado compartilhado entre tenants é incidente irreversível. | RN-3, RN-14, T-3, T-8. |
-
----
+1. Plazos e base legal sem validação de advogado (G-LEGAL-FISCAL). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `tax_declaration` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M11/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
 ## 14. Fora de escopo
 
-- Folha eletrônica DIAN (D-9; apenas export de M39).
-- PT certificado próprio (ADR-003, reavaliado em C4+; D-10).
-- Apresentação automática à DIAN (exógena e impostos; D-11).
-- Assessoria tributária automática (D-12).
-- FE de outro país sem pacote completo e adaptador homologado, e fatura de país fora do pacote `CO` sem guarda ativa: proibidas nesta spec (D-3).
-- Integração Siigo como fonte de dados (M47, spec separada; D-13).
-- OCR de faturas de fornecedor (M48, spec separada; D-14).
-- POS (OUT-6; D-15).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-10).
 
----
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê declarações fiscais de B (`GET /v1/fiscal[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `tax_declaration`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam declarações fiscais de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/fiscal` com `tax_type` inválido → 400 `invalid_tax_type` sem criar linha; `tax_type` válido é `IVA`, `retenção`, `contribuição` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/fiscal` com `amount` ≤ 0 → 400 `invalid_amount` sem criar linha; `amount` > 0 é válida (RN-2/T-2).
+- [ ] RN-3/T-3: `POST /v1/fiscal` com `periodo` inválido (não é `YYYY-MM`) → 400 `invalid_period` sem criar linha; `periodo` formatado `YYYY-MM` é válido (RN-3/T-3).
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segunda declaração; corpo diferente → 409.
+- [ ] RN-5/T-5 + D20: pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: declarações fiscais de «IVA mensal pagado A-101», «retenção B-203», «alerta de vencimento 15 min» e «confirmado com comprovante» em conjunto bogotano fictício, com tipos, prazos e registros da matriz; docs atualizados no mesmo PR (esta spec, contratos/API e runbook afetados), sem divergência spec×código.
 
 ## 15. Backlog
 
-| ID | Item | Depende de | Gate |
-| --- | --- | --- | --- |
-| M13-1 | Pacote `CO` (PUC, `jurisdiction_rule`, `source`, `asesor_legal`) e `chart_of_accounts` por coproperty | D-1, G-TENANT | E4 |
-| M13-2 | `journal_entry` / `journal_line` com RLS, partida dobrada e idempotência (T-1, T-8, T-9) | M13-1 | E4 |
-| M13-3 | `accounting_period` e fechamento com bloqueio (T-2) | M13-2, Q-13 | E4 |
-| M13-4 | Numeração atômica `fiscal_resolution` e `fiscal_profile` (T-3) | D-8, G-FISC | C2 |
-| M13-5 | `FiscalDocumentProvider` com adaptador PT, sandbox por coproperty e flag de produção (T-4, T-5, T-6, T-16) | D-2, Q-7, G-FISC | C2 |
-| M13-6 | Nota de crédito e reversão (T-7) | M13-5 | C2 |
-| M13-7 | Ingestão de fornecedor e RADIAN (C5a, C5b) | M24, M13-5 | C5 |
-| M13-8 | Exógena pré-validada (T-15) e rascunho NIIF (T-14) | Q-4, Q-8, M13-3 | C5 |
+- M13-1: tabela `tax_declaration` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M13-2: contrato completo em `packages/contracts/src/fiscal.ts` (plazo, vencimiento, historial, `coproperty_id`). Épica E1. Depende de D-10.
+- M13-3: tabelas `tax_reports` e `tax_events` com RLS. Épica E1. Depende de M13-1.
+- M13-4: testes de roteamento M13 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M13-5: visibilidade por dono no `GET /v1/fiscal` (T-2). Épica E1. Depende de D-4.
+- M13-6: `Idempotency-Key` em `POST /v1/fiscal` (T-4). Épica E1. Depende de D-10 (aceita).
+

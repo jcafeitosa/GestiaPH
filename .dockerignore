@@ -3,9 +3,9 @@
 brain
 .graphify
 vendor
-node_modules
+**/node_modules
 .env
-.env.*
+**/.env.*
 *.md
 docs
 .ok
@@ -15,3 +15,11 @@ infra/mqtt/secrets
 .claude
 .cursor
 design-system
+# B-49: local scratch, editor folders and build outputs never belong in a build context.
+scratchpad/
+.vscode
+.idea
+coverage*
+**/coverage*
+Dockerfile*
+docker-compose*
