@@ -1,6 +1,6 @@
 ---
 title: ADR-031 — Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda
-status: proposed
+status: accepted
 decision_date: 2026-12-10
 decided_by: CEO (coordenador), por instrução de Julio Cezar. Revogável por Julio.
 locale: pt-BR
@@ -22,7 +22,7 @@ locale: pt-BR
 - **MediaMTX:** MIT License (`LICENSE` do repositório `bluenviron/mediamtx`). Mesma conclusão.
 - Verificação de compatibilidade com a licença de LiveKit (Apache 2.0, ADR-028): não há conflito de distribuição com as duas MIT.
 
-## Decisão
+## Decisão (accepted)
 
 1. **Frigate NVR roda na borda, um appliance por copropiedad.** Hardware de referência: mini PC com Intel N100 ou servidor Linux com Docker, com a aceleração de detecção que o fabricante documentar para essa plataforma (OpenVINO em iGPU ou Coral TPU). **Os requisitos de hardware (modelo de detector, FPS e número de câmeras por nó) ficam `[A VERIFICAR NA DOCUMENTAÇÃO OFICIAL E NO LAB H1]` antes de qualquer compra.**
 2. **O que sai da borda para a nuvem:** somente (a) eventos de detecção em JSON (câmera, tipo de objeto, zona, timestamp, score), (b) snapshot leve (alguns KB) e (c) opcionalmente clipe curto de até 10 s sob pedido de incidente. Nenhum stream contínuo. Nenhuma gravação em nuvem.
