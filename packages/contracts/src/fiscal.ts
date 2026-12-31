@@ -216,13 +216,11 @@ export const rejectQueueEventSchema = z
   })
   .strict();
 
-/** Event to bill (requires fiscal flag on + issuer habilitado). */
-export const billQueueEventSchema = z
-  .object({
-    fiscalFlagOn: z.boolean(),
-    habilitated: z.boolean(),
-  })
-  .strict();
+/**
+ * Event to bill. It carries no data: the server decides the production locks (fiscal flag and issuer
+ * habilitation, RN-6), so a body that sends them is refused.
+ */
+export const billQueueEventSchema = z.object({}).strict();
 
 /** Event to cancel (only before registration). */
 export const cancelQueueEventSchema = z.object({}).strict();
@@ -232,7 +230,7 @@ export const queueEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("register"), record: emissionRecordSchema }),
   z.object({ type: z.literal("contingency"), reason: z.string().min(1).max(500) }),
   z.object({ type: z.literal("reject"), reason: z.string().min(1).max(500) }),
-  z.object({ type: z.literal("bill"), fiscalFlagOn: z.boolean(), habilitated: z.boolean() }),
+  z.object({ type: z.literal("bill") }),
   z.object({ type: z.literal("cancel") }),
 ]);
 export type QueueEvent = z.infer<typeof queueEventSchema>;

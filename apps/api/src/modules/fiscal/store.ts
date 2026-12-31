@@ -7,6 +7,7 @@ import { fiscalEmissionNumber, fiscalNumberingRange } from "../../db/schema.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import type { NumberingRange } from "./providers/provider.ts";
+import { canUseProduction } from "./providers/habilitacion.ts";
 import { resolveIssuerProvider } from "./providers/registry.ts";
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -155,6 +156,21 @@ export async function loadIssuerConfig(
     documentLimitPerPeriod: null,
     contingencyDeadlineHours: 48,
   };
+}
+
+/** The two production locks of RN-6, always decided by the server. */
+export interface ProductionLocks {
+  fiscalFlagOn: boolean;
+  habilitated: boolean;
+}
+
+/**
+ * Production locks of an issuer. Fails closed: no table stores the per-issuer production flag or the
+ * HabilitationRecord yet, so both locks stay shut and nothing is billed. When that source exists, load
+ * it here for the tenant and issuer; never take these values from the request.
+ */
+export function loadProductionLocks(): ProductionLocks {
+  return { fiscalFlagOn: false, habilitated: canUseProduction(null) };
 }
 
 /** Validates issuer config and returns the provider. */

@@ -20194,18 +20194,7 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
-                "properties": {
-                  "fiscalFlagOn": {
-                    "type": "boolean"
-                  },
-                  "habilitated": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "fiscalFlagOn",
-                  "habilitated"
-                ],
+                "properties": {},
                 "type": "object"
               }
             }
@@ -20644,7 +20633,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Mark a registered emission as billed (requires fiscal flag on + issuer habilitado)",
+        "summary": "Mark a registered emission as billed (the server decides the fiscal flag and the issuer habilitation; refused with 409 fiscal_flag_off until both exist)",
         "tags": [
           "fiscal"
         ],

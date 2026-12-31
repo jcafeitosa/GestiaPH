@@ -1917,7 +1917,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/faturar": {
     access: "tenant",
     tag: "fiscal",
-    summary: "Mark a registered emission as billed (requires fiscal flag on + issuer habilitado)",
+    summary: "Mark a registered emission as billed (the server decides the fiscal flag and the issuer habilitation; refused with 409 fiscal_flag_off until both exist)",
     roles: [Role.ACCOUNTANT, Role.ADMIN_PH, Role.DIRECTOR],
     body: billQueueEventSchema,
     successStatus: 200,

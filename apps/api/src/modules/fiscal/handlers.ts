@@ -26,6 +26,7 @@ import {
 	claimConsecutive,
 	getConsumedConsecutives,
 	loadIssuerConfig,
+	loadProductionLocks,
 } from "./store.ts";
 import {
 	createQueueItem,
@@ -258,7 +259,7 @@ export async function handleRegisterFiscalQueueItem(
 	return Response.json({ item: queueItemToWire(saved) });
 }
 
-/** POST /v1/fiscal/emisores/:emisorId/fila/:itemId/faturar — bill a registered item (flag on + habilitado). */
+/** POST /v1/fiscal/emisores/:emisorId/fila/:itemId/faturar — bill a registered item. The server decides the production locks. */
 export async function handleBillFiscalQueueItem(
 	request: Request,
 	itemId: string,
@@ -273,7 +274,6 @@ export async function handleBillFiscalQueueItem(
 
 	const validated = billQueueEventSchema.safeParse(body);
 	if (!validated.success) return fail("validation_failed");
-	const { fiscalFlagOn, habilitated } = validated.data;
 
 	const item = await getQueueItem(
 		ctx,
@@ -285,6 +285,8 @@ export async function handleBillFiscalQueueItem(
 	if (!item) return fail("not_found");
 
 	// The two production locks (RN-6): fiscal flag and issuer habilitation, plus a registered record.
+	// Both come from the server; the request body can never open them (M13-01).
+	const { fiscalFlagOn, habilitated } = loadProductionLocks();
 	if (!canMarkBilled({ fiscalFlagOn, habilitated, record: item.record })) {
 		if (!fiscalFlagOn) return fail("fiscal_flag_off");
 		return fail("provider_rejected");
