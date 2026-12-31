@@ -144,25 +144,27 @@ describe("visitor entry canary", () => {
 		const { draft } = scannedDraft();
 		const captured: string[] = [];
 		const originalFetch = globalThis.fetch;
-		const originalStorage = (globalThis as { localStorage?: unknown })
-			.localStorage;
-		globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
-			captured.push(String(init?.body ?? ""));
-			return new Response(JSON.stringify({ visit: {} }), {
-				status: 201,
-				headers: { "content-type": "application/json" },
-			});
-		}) as typeof fetch;
-		Object.defineProperty(globalThis, "localStorage", {
-			value: {
-				getItem: () => "copro-test",
-				setItem() {},
-				removeItem() {},
-			},
-			writable: true,
-			configurable: true,
-		});
+		const originalStorageDescriptor = Object.getOwnPropertyDescriptor(
+			globalThis,
+			"localStorage",
+		);
 		try {
+			globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+				captured.push(String(init?.body ?? ""));
+				return new Response(JSON.stringify({ visit: {} }), {
+					status: 201,
+					headers: { "content-type": "application/json" },
+				});
+			}) as typeof fetch;
+			Object.defineProperty(globalThis, "localStorage", {
+				value: {
+					getItem: () => "copro-test",
+					setItem() {},
+					removeItem() {},
+				},
+				writable: true,
+				configurable: true,
+			});
 			const outcome = await submitVisitorEntry(
 				draft,
 				deps({ send: registerWalkInVisit }).deps,
@@ -170,7 +172,9 @@ describe("visitor entry canary", () => {
 			expect(outcome).toEqual({ kind: "done" });
 		} finally {
 			globalThis.fetch = originalFetch;
-			(globalThis as { localStorage?: unknown }).localStorage = originalStorage;
+			if (originalStorageDescriptor)
+				Object.defineProperty(globalThis, "localStorage", originalStorageDescriptor);
+			else delete (globalThis as { localStorage?: unknown }).localStorage;
 		}
 		expect(captured).toHaveLength(1);
 		expectNoCanary(captured[0] ?? "");
