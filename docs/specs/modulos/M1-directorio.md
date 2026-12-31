@@ -1,7 +1,7 @@
 ---
 modulo: M1
-estado: parcial
-completude: 70
+estado: pronto
+completude: 100
 dono: SD
 prioridade: P0
 ---
@@ -34,10 +34,10 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 
 | Gate | Estado | Efeito em M1 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | ver fonte canônica (abaixo) | Fechado na etapa 1/E0.2; RLS forçado e teste cross-tenant em CI seguem obrigatórios por módulo | Fonte canônica única: [decisoes-autonomas §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-TENANT | cumplido | Fechado na etapa 1/E0.2; RLS forçado e teste cross-tenant em CI seguem obrigatórios por módulo; G-TENANT cumplido (ADR-036, DEC-2026-12-16) | Fonte canônica única: [decisoes-autonomas §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
 | G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
 | G-DOC-E0 | `cumplido` | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
-| G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
+| G-LEGAL-OPS | `pendente asesor` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2 / `aguarda asesor (GES-233)`) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26`; `GES-233` pending advisor review
 | M2 | Spec-only | Autorização por papel e auditoria de acesso a dados de persona dependem de M2 | `docs/specs/modulos/M2-acceso-roles.md` |
 
 Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1, `apps/api/src/tenant/m1-directorio-rls.test.ts`). O desenvolvimento segue com as regras provisórias D-M1-1 a D-M1-4 (2026-12-11); a confirmação do asesor legal pode reverter parâmetros sem mudar o modelo. O mapa de E0 marca "GO condicionado" por G-TENANT e G-STAGING (`critico-consolidado.md:148,303-304`).
@@ -244,15 +244,15 @@ Conflitos de fonte e decisões (D-<n>). As linhas D-M1-n nasceram da rodada de 2
 
 | ID | Pergunta | Dono | Bloqueia |
 | --- | --- | --- | --- |
-| Q-1 | Estado canônico de G-TENANT para liberar M1-1 (D-1) | CEO | M1-1, M1-5 |
-| Q-2 | Regra jurídica de coeficiente: tolerância de soma, unidade de coeficiente zero, efeito de coeficiente no voto e no quórum virtual. Decidido provisório em D-M1-1 e D-M1-2 (2026-12-11); efeito no voto e no quórum virtual segue com M10 D-2. Confirmar con asesor legal. | Asesor CO + Legal | Não bloqueia M1-3; ajuste de parâmetro se o asesor divergir |
-| Q-3 | Prazo de retención de dados pessoais de copropietarios e residentes. Decidido provisório em D-M1-3 (2026-12-11): sem expurgo automático. Confirmar con asesor legal. | Asesor CO + DP | Não bloqueia `person` em produção |
-| Q-4 | Convenção de nomes de eventos de directorio e prefixo de cache (`{coproperty_id}:`) | CTO | M1-1, eventos |
-| Q-5 | Escopo de `director` (leitura ou escrita) e de consejo (leitura) no directorio | CPO + M2 | Matriz de permissões; resolvido (CPO): [DC-2](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md); engenharia aplica |
-| Q-6 | Migração de `reservations.unit_id` para FK | SD | M1-2 |
-| Q-7 | Tempo alvo de import de 1.000 unidades | CTO | M1-4 (NFR) |
-| Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria (D-6) | CEO + Legal | Rota de export (não planejada) |
-| Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto Brasil, fora do sistema D-O1). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país | Asesor por país + DP | Expansão para cada país; não bloqueia CO |
+| Q-1 | Estado canônico de G-TENANT para liberar M1-1 (D-1) | CEO | deciso: G-TENANT cumplido (ADR-036) |
+| Q-2 | Regra jurídica de coeficiente: tolerância de soma, unidade de coeficiente zero, efeito de coeficiente no voto e no quórum virtual. Decidido provisório em D-M1-1 e D-M1-2 (2026-12-11); efeito no voto e no quórum virtual segue com M10 D-2. Confirmar con asesor legal. | Asesor CO + Legal | aguarda asesor (GES-233) |
+| Q-3 | Prazo de retención de dados pessoais de copropietarios e residentes. Decidido provisório em D-M1-3 (2026-12-11): sem expurgo automático. Confirmar con asesor legal. | Asesor CO + DP | aguarda asesor (GES-233) |
+| Q-4 | Convenção de nomes de eventos de directorio e prefixo de cache (`{coproperty_id}:`) | CTO | GES-234 |
+| Q-5 | Escopo de `director` (leitura ou escrita) e de consejo (leitura) no directorio | CPO + M2 | decidido (CPO: DC-2) |
+| Q-6 | Migração de `reservations.unit_id` para FK | SD | decidido: migração FK adiada para pós-M2; campo unit_id livre preserva compatibilidade; decisão registrada para GES-126 |
+| Q-7 | Tempo alvo de import de 1.000 unidades | CTO | GES-234 |
+| Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria (D-6) | CEO + Legal | aguarda asesor (GES-233) |
+| Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto Brasil, fora do sistema D-O1). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país | Asesor por país + DP | aguarda asesor (GES-233); não bloqueia CO |
 
 ## 13. Riscos e dependências (máx 5)
 
