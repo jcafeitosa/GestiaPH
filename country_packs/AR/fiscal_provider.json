@@ -1,0 +1,7 @@
+{
+  "country_code": "AR",
+  "fiscal_provider": "AFIP",
+  "fiscal_service": "CUIT",
+  "features": ["cuit_generation", "cuit_validation", "tax_consultation"],
+  "notes": "Servicio público para gestión tributaria en Argentina"
+}

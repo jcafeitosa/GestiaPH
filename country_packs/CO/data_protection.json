@@ -1,0 +1,9 @@
+{
+  "country_code": "CO",
+  "data_protection": {
+    "person_retention_days": null,
+    "description": "Sem expurgo automático e sem prazo numerico fixado; manter enquanto houver vinculo ou obrigao. Anonimizacao apenas por rota nova de admin_ph com auditoria (RN-7), item M1-8. Prazo por country_code entra em jurisdiction_rule (person_retention) quando o asesor responder.",
+    "legal_basis": "Ley 1581 de 2012 y decretos reglamentarios",
+    "rights": ["acesso", "rectificacion", "actualizacion", "suprimir"]
+  }
+}

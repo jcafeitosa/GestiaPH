@@ -1,14 +1,13 @@
 import { logError } from "./observability/logger.ts";
 import { requestIdOf, routeLabel } from "./observability/http.ts";
 
-// Client-side Elysia errors keep their default responses; every other error becomes a generic 500.
+// Client-side Elysia errors keep their default responses, except validation (canonical body below); every other error becomes a generic 500.
 // Extracted from app.ts (RF-171, #443): the global error contract in one place.
 export const CLIENT_ERROR_CODES: Record<string, true> = {
   INVALID_COOKIE_SIGNATURE: true,
   INVALID_FILE_TYPE: true,
   NOT_FOUND: true,
   PARSE: true,
-  VALIDATION: true,
 };
 
 /** Minimal shape of the Elysia onError context this handler reads. */
@@ -34,6 +33,14 @@ export function handleAppError(ctx: AppErrorContext): Response | undefined {
     return Response.json(
       { error: "not_found", message: "Recurso no encontrado." },
       { status: 404, headers: { "x-request-id": requestId } },
+    );
+  }
+  if (code === "VALIDATION") {
+    // B-30 / RF-168: Elysia's default body carries the submitted value (`found`), the schema (`expected`,
+    // `errors[].schema`) and the failing property in every environment. The contract answers the canonical body.
+    return Response.json(
+      { error: "validation_failed", message: "Los datos enviados no son válidos." },
+      { status: 422, headers: { "x-request-id": requestId } },
     );
   }
   if (CLIENT_ERROR_CODES[code] === true) return undefined;
