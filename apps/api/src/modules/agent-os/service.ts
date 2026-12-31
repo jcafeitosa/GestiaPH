@@ -1,5 +1,8 @@
 // M42 Agent OS core: runs, tool calls, approvals, mandates, kill switch. Every function runs in withTenantContext (RLS by
-// coproperty_id), so a run of tenant A is invisible to tenant B (T-11). A change to a run and its events commit in one
+// coproperty_id). RLS alone is not the tenant boundary here: the platform policies of migration 0117 (kill switch, expiry)
+// have no tenant predicate and combine by OR, so a platform operator with a membership in A also sees rows of B. Every
+// tenant statement that looks a row up therefore filters by coproperty_id too (T-11, M42-01); only the global kill switch
+// and the platform usage aggregate cross tenants. A change to a run and its events commit in one
 // transaction; a refused call throws before any write, so nothing is left behind.
 //
 // Concurrency, in three layers:
@@ -11,7 +14,7 @@
 // - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive advisory lock per coproperty for the RN-15 count.
 import { randomUUID } from "node:crypto";
 import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   AI_EVENT_TYPES,
   type AgentEmploymentStatus,
@@ -204,7 +207,7 @@ export async function listMandates(ctx: TenantContext): Promise<MandateListEntry
   }));
 }
 
-/** Newest mandate of one agent in this tenant, or 404 agent_not_found. Another tenant's mandate reads as absent (RLS). */
+/** Newest mandate of one agent in this tenant, or 404 agent_not_found. Another tenant's mandate reads as absent. */
 export async function getMandateByAgent(ctx: TenantContext, agentId: string): Promise<MandateListEntry> {
   const [row] = await withTenantContext(ctx, (tx) =>
     tx
@@ -216,7 +219,7 @@ export async function getMandateByAgent(ctx: TenantContext, agentId: string): Pr
         createdAt: agentMandates.createdAt,
       })
       .from(agentMandates)
-      .where(eq(agentMandates.agentId, agentId))
+      .where(and(eq(agentMandates.copropertyId, ctx.copropertyId), eq(agentMandates.agentId, agentId)))
       .orderBy(desc(agentMandates.createdAt), desc(agentMandates.id))
       .limit(1),
   );
@@ -327,8 +330,14 @@ function transactStream<T>(
   );
 }
 
-async function lockRun(tx: DbTx, runId: string): Promise<RunRow | null> {
-  const [row] = await tx.select().from(aiRuns).where(eq(aiRuns.id, runId)).for("update").limit(1);
+/** Locks a run of this coproperty. A run of another coproperty reads as absent, whatever RLS shows. */
+async function lockRun(tx: DbTx, copropertyId: string, runId: string): Promise<RunRow | null> {
+  const [row] = await tx
+    .select()
+    .from(aiRuns)
+    .where(and(eq(aiRuns.copropertyId, copropertyId), eq(aiRuns.id, runId)))
+    .for("update")
+    .limit(1);
   return row ?? null;
 }
 
@@ -355,9 +364,15 @@ async function lockKillScopeExclusive(tx: DbTx, key: string, copropertyId?: stri
   else await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
 }
 
-async function activeKillSwitchRefs(tx: DbTx): Promise<KillSwitchRef[]> {
-  // RLS shows this tenant's rows and the global ones (kill_switch_global_read). Only active rows matter.
-  const rows = await tx.select().from(killSwitch).where(eq(killSwitch.state, "active"));
+/** The switches a tenant sees: its own rows and the global ones. */
+const killSwitchVisibleTo = (copropertyId: string) =>
+  or(eq(killSwitch.copropertyId, copropertyId), eq(killSwitch.scope, "global"));
+
+async function activeKillSwitchRefs(tx: DbTx, copropertyId: string): Promise<KillSwitchRef[]> {
+  const rows = await tx
+    .select()
+    .from(killSwitch)
+    .where(and(killSwitchVisibleTo(copropertyId), eq(killSwitch.state, "active")));
   return rows.map(toKillRef);
 }
 
@@ -422,7 +437,7 @@ export function openAiRun(
       const [existing] = await tx
         .select()
         .from(aiRuns)
-        .where(eq(aiRuns.idempotencyKey, body.idempotency_key))
+        .where(and(eq(aiRuns.copropertyId, agent.coproperty_id), eq(aiRuns.idempotencyKey, body.idempotency_key)))
         .limit(1);
       if (!existing) throw aiErrors.runNotFound();
       if (existing.agentId !== agent.agent_id || existing.mandateId !== agent.mandate_id) {
@@ -434,7 +449,7 @@ export function openAiRun(
     const [seen] = await tx
       .select({ id: aiRuns.id })
       .from(aiRuns)
-      .where(eq(aiRuns.idempotencyKey, body.idempotency_key))
+      .where(and(eq(aiRuns.copropertyId, agent.coproperty_id), eq(aiRuns.idempotencyKey, body.idempotency_key)))
       .limit(1);
     if (seen) return { events: [], result: await replayOf() };
 
@@ -451,7 +466,7 @@ export function openAiRun(
       throw new AiDomainError("mandateOutOfScope");
     }
 
-    const refs = await activeKillSwitchRefs(tx);
+    const refs = await activeKillSwitchRefs(tx, agent.coproperty_id);
     if (
       isCoveredByActiveKillSwitch(refs, {
         coproperty_id: agent.coproperty_id,
@@ -465,7 +480,7 @@ export function openAiRun(
     const [active] = await tx
       .select({ n: count() })
       .from(aiRuns)
-      .where(inArray(aiRuns.status, [...ACTIVE_RUN_STATUSES]));
+      .where(and(eq(aiRuns.copropertyId, agent.coproperty_id), inArray(aiRuns.status, [...ACTIVE_RUN_STATUSES])));
     assertCanStartRun({ activeRuns: Number(active?.n ?? 0), maxParallelRuns: AI_MAX_PARALLEL_RUNS });
 
     // The row is opened as queued and moved to running in the same transaction. started_at is set on insert
@@ -518,7 +533,7 @@ export function openAiRun(
 async function assertToolCallAllowed(tx: DbTx, run: RunRow, body: RecordToolCallBody): Promise<string | null> {
   const [mandate] = await tx.select().from(agentMandates).where(eq(agentMandates.id, run.mandateId)).limit(1);
   if (!mandate) throw new AiDomainError("mandateOutOfScope");
-  const refs = await activeKillSwitchRefs(tx);
+  const refs = await activeKillSwitchRefs(tx, run.copropertyId);
   assertCanExecuteToolCall({
     run: {
       status: run.status as AiRunStatus,
@@ -570,7 +585,7 @@ export function recordToolCall(
 ): Promise<{ toolCall: ToolCallDto; replayed: boolean }> {
   return transactStream<{ toolCall: ToolCallDto; replayed: boolean }>(agentTenant(agent), runStream(runId), async (tx) => {
     await lockKillSwitchesShared(tx, agent.coproperty_id);
-    const run = assertRunOwnedBy(await lockRun(tx, runId), agent);
+    const run = assertRunOwnedBy(await lockRun(tx, agent.coproperty_id, runId), agent);
 
     const [replay] = await tx
       .select()
@@ -662,7 +677,7 @@ export function requestApproval(
 ): Promise<{ approval: ApprovalDto; run: AiRunDto }> {
   return transactStream<{ approval: ApprovalDto; run: AiRunDto }>(agentTenant(agent), runStream(runId), async (tx) => {
     await lockKillSwitchesShared(tx, agent.coproperty_id);
-    const run = assertRunOwnedBy(await lockRun(tx, runId), agent);
+    const run = assertRunOwnedBy(await lockRun(tx, agent.coproperty_id, runId), agent);
     if (run.status !== "running") throw new AiDomainError("runNotRunning");
     assertRunTransition(run.status as AiRunStatus, "awaiting_approval");
     await assertMandateActive(tx, run.mandateId);
@@ -732,7 +747,7 @@ export function requestApproval(
  */
 export function completeRun(agent: AgentActor, runId: string, body: CompleteRunBody): Promise<AiRunDto> {
   return transactStream<AiRunDto>(agentTenant(agent), runStream(runId), async (tx) => {
-    const run = assertRunOwnedBy(await lockRun(tx, runId), agent);
+    const run = assertRunOwnedBy(await lockRun(tx, agent.coproperty_id, runId), agent);
     if (run.status !== "running") throw new AiDomainError("runNotRunning");
     assertRunTransition(run.status as AiRunStatus, body.status);
     await assertMandateActive(tx, run.mandateId);
@@ -765,7 +780,7 @@ export function completeRun(agent: AgentActor, runId: string, body: CompleteRunB
  */
 export function cancelRun(ctx: TenantContext, runId: string): Promise<AiRunDto> {
   return transactStream<AiRunDto>(ctx, runStream(runId), async (tx) => {
-    const run = await lockRun(tx, runId);
+    const run = await lockRun(tx, ctx.copropertyId, runId);
     if (!run) throw aiErrors.runNotFound();
     assertRunTransition(run.status as AiRunStatus, "cancelled");
 
@@ -809,7 +824,7 @@ export function cancelRun(ctx: TenantContext, runId: string): Promise<AiRunDto> 
 /** Pauses a running run (POST /v1/gaos/runs/:id/pause, by an administrator). A paused run runs no ToolCall. */
 export function pauseRun(ctx: TenantContext, runId: string): Promise<AiRunDto> {
   return transactStream<AiRunDto>(ctx, runStream(runId), async (tx) => {
-    const run = await lockRun(tx, runId);
+    const run = await lockRun(tx, ctx.copropertyId, runId);
     if (!run) throw aiErrors.runNotFound();
     if (run.status !== "running") throw new AiDomainError("runNotRunning");
     assertRunTransition(run.status as AiRunStatus, "paused");
@@ -830,7 +845,7 @@ export function pauseRun(ctx: TenantContext, runId: string): Promise<AiRunDto> {
 /** Resumes a paused run (POST /v1/gaos/runs/:id/resume). Refused unless the mandate is active. */
 export function resumeRun(ctx: TenantContext, runId: string): Promise<AiRunDto> {
   return transactStream<AiRunDto>(ctx, runStream(runId), async (tx) => {
-    const run = await lockRun(tx, runId);
+    const run = await lockRun(tx, ctx.copropertyId, runId);
     if (!run) throw aiErrors.runNotFound();
     assertRunTransition(run.status as AiRunStatus, "running");
     await assertMandateActive(tx, run.mandateId);
@@ -854,12 +869,16 @@ export async function getAiRunDetail(
   runId: string,
 ): Promise<{ run: AiRunDto; tool_calls: ToolCallDto[]; chain: AiChainVerification }> {
   return withTenantContext(ctx, async (tx) => {
-    const [run] = await tx.select().from(aiRuns).where(eq(aiRuns.id, runId)).limit(1);
+    const [run] = await tx
+      .select()
+      .from(aiRuns)
+      .where(and(eq(aiRuns.copropertyId, ctx.copropertyId), eq(aiRuns.id, runId)))
+      .limit(1);
     if (!run) throw aiErrors.runNotFound();
     const calls = await tx
       .select()
       .from(toolCalls)
-      .where(eq(toolCalls.aiRunId, runId))
+      .where(and(eq(toolCalls.copropertyId, ctx.copropertyId), eq(toolCalls.aiRunId, runId)))
       .orderBy(asc(toolCalls.seq));
     const verdict = verifyToolCallChain(
       calls.map((c) => ({
@@ -888,7 +907,7 @@ export async function listApprovals(ctx: TenantContext, status: ApprovalStatus):
     tx
       .select()
       .from(approvalRequests)
-      .where(eq(approvalRequests.status, status))
+      .where(and(eq(approvalRequests.copropertyId, ctx.copropertyId), eq(approvalRequests.status, status)))
       .orderBy(asc(approvalRequests.dueAt))
       .limit(200),
   );
@@ -912,7 +931,7 @@ export async function decideApproval(
     tx
       .select({ runId: approvalRequests.aiRunId, purpose: approvalRequests.purpose })
       .from(approvalRequests)
-      .where(eq(approvalRequests.id, approvalId))
+      .where(and(eq(approvalRequests.copropertyId, ctx.copropertyId), eq(approvalRequests.id, approvalId)))
       .limit(1),
   );
   if (!found) throw aiErrors.approvalNotFound();
@@ -922,7 +941,7 @@ export async function decideApproval(
     const [appr] = await tx
       .select()
       .from(approvalRequests)
-      .where(eq(approvalRequests.id, approvalId))
+      .where(and(eq(approvalRequests.copropertyId, ctx.copropertyId), eq(approvalRequests.id, approvalId)))
       .for("update")
       .limit(1);
     if (!appr) throw aiErrors.approvalNotFound();
@@ -979,7 +998,7 @@ export async function decideApproval(
       };
     }
 
-    const run = await lockRun(tx, appr.aiRunId!);
+    const run = await lockRun(tx, ctx.copropertyId, appr.aiRunId!);
     if (!run) throw aiErrors.runNotFound();
     if (run.status !== "awaiting_approval") throw new AiDomainError("runInvalidTransition");
 
@@ -1118,7 +1137,12 @@ export function changeMandateStatus(
   to: "suspended" | "revoked",
 ): Promise<AiMandateDto> {
   return transactStream<AiMandateDto>(ctx, mandateStream(mandateId), async (tx) => {
-    const [mandate] = await tx.select().from(agentMandates).where(eq(agentMandates.id, mandateId)).for("update").limit(1);
+    const [mandate] = await tx
+      .select()
+      .from(agentMandates)
+      .where(and(eq(agentMandates.copropertyId, ctx.copropertyId), eq(agentMandates.id, mandateId)))
+      .for("update")
+      .limit(1);
     if (!mandate) throw aiErrors.mandateNotFound();
     const from = mandate.status as AiMandateStatus;
     if (!canMandateTransition(from, to)) throw aiErrors.mandateInvalidTransition();
@@ -1157,7 +1181,11 @@ export function issueAgentToken(
   mandateId: string,
 ): Promise<{ token: string; expires_at: string }> {
   return transactStream(ctx, mandateStream(mandateId), async (tx) => {
-    const [mandate] = await tx.select().from(agentMandates).where(eq(agentMandates.id, mandateId)).limit(1);
+    const [mandate] = await tx
+      .select()
+      .from(agentMandates)
+      .where(and(eq(agentMandates.copropertyId, ctx.copropertyId), eq(agentMandates.id, mandateId)))
+      .limit(1);
     if (!mandate) throw aiErrors.mandateNotFound();
     if (mandate.status !== "active") throw new AiDomainError("mandateOutOfScope");
     const nowMs = Date.now();
@@ -1242,7 +1270,11 @@ export async function engageKillSwitch(ctx: TenantContext, body: EngageKillSwitc
   }
   if (body.scope === "agent") {
     const [mandate] = await withTenantContext(ctx, (tx) =>
-      tx.select({ id: agentMandates.id }).from(agentMandates).where(eq(agentMandates.agentId, body.target_id!)).limit(1),
+      tx
+        .select({ id: agentMandates.id })
+        .from(agentMandates)
+        .where(and(eq(agentMandates.copropertyId, ctx.copropertyId), eq(agentMandates.agentId, body.target_id!)))
+        .limit(1),
     );
     if (!mandate) throw aiErrors.agentNotFound();
   }
@@ -1303,7 +1335,7 @@ export function requestKillSwitchRelease(
   body: KillSwitchReleaseRequestBody,
 ): Promise<ApprovalDto> {
   return transactStream<ApprovalDto>(ctx, killSwitchStream(ctx.copropertyId), async (tx) => {
-    const [row] = await tx.select().from(killSwitch).where(eq(killSwitch.id, killSwitchId)).limit(1);
+    const [row] = await tx.select().from(killSwitch).where(and(killSwitchVisibleTo(ctx.copropertyId), eq(killSwitch.id, killSwitchId))).limit(1);
     if (!row) throw aiErrors.killSwitchNotFound();
     if (row.scope === "global") throw aiErrors.globalKillSwitchNotReleasable();
     if (row.state !== "active") throw aiErrors.killSwitchNotActive();
@@ -1312,6 +1344,7 @@ export function requestKillSwitchRelease(
       .from(approvalRequests)
       .where(
         and(
+          eq(approvalRequests.copropertyId, ctx.copropertyId),
           eq(approvalRequests.killSwitchId, killSwitchId),
           eq(approvalRequests.purpose, "kill_switch_release"),
           eq(approvalRequests.status, "pending"),
@@ -1366,7 +1399,12 @@ export function releaseKillSwitch(
   approvalRequestId: string,
 ): Promise<KillSwitchDto> {
   return transactStream<KillSwitchDto>(ctx, killSwitchStream(ctx.copropertyId), async (tx) => {
-    const [row] = await tx.select().from(killSwitch).where(eq(killSwitch.id, killSwitchId)).for("update").limit(1);
+    const [row] = await tx
+      .select()
+      .from(killSwitch)
+      .where(and(killSwitchVisibleTo(ctx.copropertyId), eq(killSwitch.id, killSwitchId)))
+      .for("update")
+      .limit(1);
     if (!row) throw aiErrors.killSwitchNotFound();
     if (row.scope === "global") throw aiErrors.globalKillSwitchNotReleasable();
     if (row.state !== "active") throw aiErrors.killSwitchNotActive();
@@ -1378,7 +1416,7 @@ export function releaseKillSwitch(
         killSwitchId: approvalRequests.killSwitchId,
       })
       .from(approvalRequests)
-      .where(eq(approvalRequests.id, approvalRequestId))
+      .where(and(eq(approvalRequests.copropertyId, ctx.copropertyId), eq(approvalRequests.id, approvalRequestId)))
       .limit(1);
     if (!approval || approval.purpose !== "kill_switch_release" || approval.killSwitchId !== killSwitchId) {
       throw new AiDomainError("approvalRequired");
@@ -1424,10 +1462,15 @@ export function releaseKillSwitch(
   });
 }
 
-/** Switches visible to this tenant: its own rows and the global ones (RLS). */
+/** Switches visible to this tenant: its own rows and the global ones. */
 export async function listKillSwitches(ctx: TenantContext): Promise<KillSwitchDto[]> {
   const rows = await withTenantContext(ctx, (tx) =>
-    tx.select().from(killSwitch).orderBy(desc(killSwitch.activatedAt)).limit(200),
+    tx
+      .select()
+      .from(killSwitch)
+      .where(killSwitchVisibleTo(ctx.copropertyId))
+      .orderBy(desc(killSwitch.activatedAt))
+      .limit(200),
   );
   return rows.map(killSwitchDto);
 }
@@ -1507,13 +1550,16 @@ export async function engageGlobalKillSwitch(
 
 // ---------- Slice 2: tasks, draft confirm, platform usage ----------
 
-/** Runs of the coproperty (GET /v1/gaos/tasks), newest first; tenant RLS scopes the rows. */
+/** Runs of the coproperty (GET /v1/gaos/tasks), newest first. */
 export async function listAiRuns(ctx: TenantContext, status?: AiRunStatus) {
-  const rows = await withTenantContext(ctx, async (tx) => {
-    const base = tx.select().from(aiRuns);
-    const filtered = status ? base.where(eq(aiRuns.status, status)) : base;
-    return filtered.orderBy(desc(aiRuns.createdAt)).limit(200);
-  });
+  const rows = await withTenantContext(ctx, (tx) =>
+    tx
+      .select()
+      .from(aiRuns)
+      .where(and(eq(aiRuns.copropertyId, ctx.copropertyId), status ? eq(aiRuns.status, status) : undefined))
+      .orderBy(desc(aiRuns.createdAt))
+      .limit(200),
+  );
   return rows.map(runDto);
 }
 
@@ -1525,12 +1571,16 @@ export async function listAiRuns(ctx: TenantContext, status?: AiRunStatus) {
  */
 export async function confirmDraft(ctx: TenantContext, toolCallId: string) {
   const found = await withTenantContext(ctx, async (tx) => {
-    const [call] = await tx.select().from(toolCalls).where(eq(toolCalls.id, toolCallId)).limit(1);
+    const [call] = await tx
+      .select()
+      .from(toolCalls)
+      .where(and(eq(toolCalls.copropertyId, ctx.copropertyId), eq(toolCalls.id, toolCallId)))
+      .limit(1);
     if (!call) return null;
     const [appr] = await tx
       .select()
       .from(approvalRequests)
-      .where(eq(approvalRequests.toolCallId, toolCallId))
+      .where(and(eq(approvalRequests.copropertyId, ctx.copropertyId), eq(approvalRequests.toolCallId, toolCallId)))
       .limit(1);
     return { call, appr: appr ?? null };
   });
