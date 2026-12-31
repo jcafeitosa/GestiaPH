@@ -1,6 +1,6 @@
 ---
 title: ADR-051 — Paridade entre o ambiente local (OrbStack) e a infra de deploy
-status: proposed
+status: accepted
 decision_date: 2026-12-11
 decided_by: Líder de infraestrutura e SRE (proposta). Pedido de Julio Cezar via CEO (2026-12-11). Revogável por Julio.
 locale: pt-BR
@@ -20,7 +20,7 @@ Consequências observadas: nomes de serviço e de variável diferem entre compos
 
 Restrições: G-TENANT (API como `gestiaph_api`, migrações como `gestiaph_owner`, FORCE RLS), segredos fora do repositório, imagens fixadas por digest, e o ADR-033 (K8s gerenciado, GitOps, IaC em `infra/`).
 
-## Decisão (proposta)
+## Decisão (accepted)
 
 ### 1. Um único arquivo de composição para dev, organizado por perfis
 - `compose.yaml` é a fonte de verdade do ambiente local. `compose.analytics.yaml` vira um perfil (`analytics`) dele, não um arquivo à parte.
