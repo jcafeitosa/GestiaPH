@@ -91,6 +91,16 @@ Problemas observados:
 3. `apps/web/src/api/client.ts:4-9` ignora errores no-JSON (`res.json().catch`) y devuelve `res.statusText`; no distingue 401/403 en la UI.
 4. Copy del consejo: "Cargando resumen…", "No pudimos cargar el tablero…" (`locales/es-CO.ts:26-27`). Copy operativo, no marketing.
 
+## Regras e testes (RN-/T-)
+
+| ID | Regra | Fonte |
+| --- | --- | --- |
+| RN-1 | Todo texto de interfaz de `apps/web` en `locales/es-CO.ts` usa tratamiento **usted** (su, usted, imperativo formal); no aparecen formas de tú (tú, tu, te, ti, tuyo) ni voseo. | [marca-gestiaph.md](../product/marca-gestiaph.md) (Tratamiento: usted en todo el material B2B); [apps-marketing.md](apps-marketing.md) (misma persona en el sitio) |
+
+| ID | Teste | Defeito que pega | RN |
+| --- | --- | --- | --- |
+| T-1 | `apps/web/src/locales/es-CO-usted.test.ts` recorre todas las cadenas de `es-CO.ts` y falla si alguna contiene forma de tú o voseo. | Cadena con "tu cuenta" o "ingresa" reintroducida en el locale. | RN-1 |
+
 ## Critérios de aceite para desenvolvimento
 1. Cumplido: `nginx.conf:29-30` enruta `/api/auth/` a la API. Falta prueba de integración con `docker compose up`.
 2. Cada ruta de `App.tsx` renderiza con datos de la API mock y muestra el error de `es-CO` cuando la API responde 403.
