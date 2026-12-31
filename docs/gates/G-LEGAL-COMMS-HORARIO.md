@@ -18,12 +18,14 @@
 ### 3. Exceção `crisis` (M6)
 - Avisos de emergência (modo `crisis`) saem **fora da janela** horária.
 - Requer: registro de justificativa + categoria definida + aprovador registrado.
-- Até o dictamen de G-LEGAL-COMMS-HORARIO, a regra é: **bloqueado** — nenhuma chamada fora da janela, inclusive crisis, salvo exceção legal confirmada e registrada (dec CEO 11/12).
+- Até o dictamen de G-LEGAL-COMMS-HORARIO sobre outras categorias, a regra de `crisis` segue ADR-020 §7: sai fora da janela com registro de justificativa, categoria definida e aprovador registrado. Outras categorias permanecem bloqueadas fora da janela até parecer legal.
 
 ### 4. Consentimento por canal
 - **Operativa** (PQRS, reservas, tarefas, incidentes, avisos legais do conjunto): respeita canal preferido, mas **nunca** cai em canal sem opt-in quando a lei exigir.
 - **Comercial** (marketing, patrocínio M29): exige opt-in registrado. WhatsApp comercial bloqueado até ToS Meta revisado.
 
+
+- (Consistência ADR-020 §7 confirmada: `crisis` sai fora da janela; a janela para categorias não-cobrança aguarda dictamen do asesor.)
 ### 5. Próximos passos
 1. Legal advisor emite parecer sobre extensão da janela a categorias não-cobrança.
 2. Após parecer: atualizar janela horária em todos os módulos afetados (M6, M15, M17, M19, M21, etc.).
