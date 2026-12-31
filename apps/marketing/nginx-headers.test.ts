@@ -52,3 +52,10 @@ describe("apps/marketing nginx.conf security headers", () => {
     });
   }
 });
+
+// Scanners and attackers read the nginx version from the Server header. The server block must hide it.
+describe("apps/marketing nginx.conf version disclosure", () => {
+  test("the server block turns off server_tokens", () => {
+    expect(serverBlock).toMatch(/^  server_tokens off;$/m);
+  });
+});
