@@ -1,6 +1,6 @@
 ---
 title: ADR-032 — OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos, UI e fatias
-status: proposed
+status: accepted
 decision_date: 2026-12-10
 decided_by: CTO (proposta), para aprovação do CEO. Revogável por Julio.
 locale: pt-BR
@@ -14,7 +14,7 @@ Julio decidiu (2026-12-10) que o fork do OpenBot entra no monorepo como módulo 
 
 Este ADR complementa o ADR-026 (runtime do fork e paridade, PRs #113 e #120) e fecha cinco pontos do debate do time. As opções e os riscos vêm de dois revisores (system designer e crítico) lendo o repositório; nenhum viu o código do fork.
 
-## Pontos fechados (proposta)
+## Pontos fechados (accepted)
 
 ### 1. Fronteira de dados
 - **Opções:** (a) fork lê o banco da plataforma; (b) réplica de leitura; (c) só API e MCP públicos de `apps/api`.
