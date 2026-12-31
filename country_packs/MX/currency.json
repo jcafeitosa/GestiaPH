@@ -1,0 +1,11 @@
+{
+  "country_code": "MX",
+  "currency": {
+    "iso_code": "MXN",
+    "name": "Peso Mexicano",
+    "minor_unit": "centavos",
+    "symbol": "$",
+    "display_format": "#,##0.00 $",
+    "example_amount": 250.50
+  }
+}
