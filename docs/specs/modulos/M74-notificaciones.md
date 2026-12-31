@@ -1,6 +1,6 @@
 ---
 modulo: M74
-estado: auditado
+estado: pronto
 completude: 100
 dono: SD
 prioridade: P2
@@ -17,7 +17,7 @@ ENDOFFILE
 
 # M74 Notificaciones: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+> **Estado pronto (Onda 0, 2026-12-16):** `pronto` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
 > Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `parcial` foi substituído por esta especificação DOC-STD-001 completa.
 
@@ -58,6 +58,9 @@ Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 | G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
 | ADR-020 | proposed | Outbox y eventos `Notificacion*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
 | ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| **G-LEGAL-WHATSAPP** | **abierto** | **Parecer sobre ToS/uso comercial antes de GA massivo (ADR-010)** | **aguarda asesor (GES-233)** |
+| **G-LEGAL-COMMS-HORARIO** | **abierto** | **Extensão das janelas Ley 2300 além de cobranza/lembrete de expensas** | **aguarda asesor (GES-233)** |
+| **Apps nativas** | **zero código** | **FCM/APNs sem superfície; Web Push/PWA é o push do piloto** | **spec-owner — decisão: não entra no piloto sem provedor definido** |
 
 Liberación: G-TENANT está cerrado. El desarrollo sigue con las reglas definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN y G-COMPLIANCE-AUDIT awaiting decisión de los respectivos responsables. El mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN y G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisión de superficie.
 
@@ -241,14 +244,37 @@ Divergências entre código e fontes:
 > **[D-9]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
 
 > **[D-10]** IA sem aprovação humana não pode processar notificações. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
-
 > **[D-11]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
+> **[D-12]** WhatsApp só com opt-in ativo, número da administradora, ritmo conservador e fallback. Origem D6/D8. Aceita.
 
 Objeções do Crítico (C-n):
 - C-1: publicar lista de notificações para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- **C-5**: G-LEGAL-WHATSAPP e G-LEGAL-COMMS-HORARIO aguardam parecer do asesor (GES-233) antes de GA.
 - C-2: SLA por default sem dictamen genera incumprimento induzido. Nenhum SLA visível antes de D-4.
 - C-3: IA em notificação sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
 - C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
+
+### 11.1 Debate dos 15 papéis (Onda 0, 2026-12-16)
+
+| Papel | Posição / objeção | Veredito |
+| --- | --- | --- |
+| PM | Escopo M74-1/M74-2 já aprovado; sem MVP. Nada pendente do produto além do apontado em GES-232. | aceita |
+| CPO | Q-1/Q-6/Q-7 pertencem a CPO/CEO; decisões D-1 (enum), D-8 (opt-in) e D-12 (WhatsApp) fecham canal. | aceita |
+| CEO | D-7 (foto/documento) e G-DPA-BIO aguardam CEO; sem impacto no piloto push/e-mail. | aceita com ressalva |
+| CTO | D-4 (pattern Outbox) pendente CTO — aponta GES-234. Sem bloqueio ao spec `pronto`: é decisão de implementação. | delega GES-234 |
+| COO | D-3/D-6 (SLA ≤ 15 min, alerta configurável) aceitos. | aceita |
+| Arquiteto | M73→M74 por ordem de desenho; D-1 (eventos) e D-4 (outbox) referenciam M73/ADR-024. | aceita |
+| Segurança | RLS por `coproperty_id` (ADR-001) e G-TENANT fechados; opt-in WhatsApp (D-2) e IA com human-in-the-loop (D-10) obrigatórios. | aceita |
+| QA | Critérios de aceite e testes cross-tenant listados em §10; T-1..T-8 mapeados a RN. | aceita |
+| Jurídico/asesor | G-LEGAL-WHATSAPP e G-LEGAL-COMMS-HORARIO abertos; G-COMMS-RETENCION (Q-2). | aguarda asesor (GES-233) |
+| Design/UX | Superfície (Q-6) nativa vs PWA; D-9 só informacional. | aceita |
+| BE | Contrato `notifications` + RLS; camadas `rules.ts`/`service.ts`/`handlers.ts` (módulo comunicações). | aceita |
+| FE | Push do piloto Web Push/PWA; Apps nativas zero código (spec-owner fechou). | aceita |
+| Dados/Banco | Tabelas `notifications`/`sac_logs` planejadas; migration só com slot confirmado pelo Banco (pré-requisito do PR1). | aceita com ressalva |
+| Operações | Ligar o relay é decisão de operação; DLQ desenhada antes de qualquer consumidor M74 em produção. | aceita com ressalva |
+| Suporte/SAC | Registro obrigatório de contato no SAC (D21) e transcript de chamada (D-21). | aceita |
+
+Resultado: 11 aceitam, 3 aceitam com ressalva (dependem de dono externo), 1 aguarda asesor (GES-233). Nenhum bloqueio do spec-owner.
 
 ## 12. Perguntas abertas
 
@@ -261,7 +287,9 @@ Objeções do Crítico (C-n):
 | Q-5 | ¿Qué SLA aplica para alertas de notificación e quién lo configura? (D-4, D-5) | COO + asesor legal |
 | Q-6 | ¿La app de residente es nativa ou PWA para M74? (superficie segundo D-1) | CPO + CEO |
 | Q-7 | ¿Qué pasa con un `notification_type` no reconocido: fallback o rechazo? (D-9). | CPO + CEO |
-
+| Q-8 | ¿Tetos anti-ban por número (ritmo/teto diário) calibrados en piloto real? (D-6). | INT/FDE |
+| Q-9 | ¿Email transacional de producto: provedor além do SMTP Gmail de auth? (stack-catalog). | INT |
+| Q-10 | ¿SMS entra? Sem provedor escolhido; só com decisión + catálogo. | spec-owner |
 ## 13. Riscos e dependências
 
 1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
