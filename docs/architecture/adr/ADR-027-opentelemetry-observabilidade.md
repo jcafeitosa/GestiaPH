@@ -1,7 +1,8 @@
 ---
 title: ADR-027 — OpenTelemetry como exportador de observabilidade e política de retenção de telemetria
-status: proposed
+status: accepted
 decision_date: 2026-12-10
+decided_by: CTO (delegado pelo coordenador em 2026-12-10)
 locale: pt-BR
 ---
 
@@ -9,7 +10,7 @@ locale: pt-BR
 
 Gates: G-OBS-DASHBOARD (PLAT-18 e PLAT-19). Decisão delegada ao CTO pelo coordenador em 2026-12-10. Retenção sujeita a revisão jurídica: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (PA-31).
 
-## Contexto
+## Contexto (accepted)
 
 - A API (`apps/api`, Bun + Elysia) ainda não exporta métricas nem traces. Só há `/health` e logs no stdout.
 - O painel de observabilidade (M37, M14) precisa de métricas RED por rota, traces com `coproperty_id` e health com dependências.
