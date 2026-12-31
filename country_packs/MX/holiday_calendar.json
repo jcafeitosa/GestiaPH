@@ -1,0 +1,98 @@
+{
+  "country_code": "MX",
+  "holidays": [
+    {
+      "date": "01-01",
+      "name": "Año Nuevo",
+      "description": "Confraternización y comienzo de año nuevo",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "06-01",
+      "name": "Día de los Reyes",
+      "description": "Día de los Reyes Magos",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "variable",
+      "name": "Semana Santa - Jueves Santo",
+      "description": "Jueves Santo - periodo de reflexión religiosa",
+      "type": "religious",
+      "variable": true,
+      "date_format": "YYYY-MM-DD"
+    },
+    {
+      "date": "variable",
+      "name": "Semana Santa - Viernes Santo",
+      "description": "Viernes Santo - dia feriado obligatorio",
+      "type": "national",
+      "variable": true,
+      "date_format": "YYYY-MM-DD"
+    },
+    {
+      "date": "05-01",
+      "name": "Día del Trabajo",
+      "description": "Día del trabajador",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "16-09",
+      "name": "Independencia de México",
+      "description": "Independencia de México de España en 1810",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "02-02",
+      "name": "Día de la Constitución",
+      "description": "Día de la Constitución Mexicana",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "21-03",
+      "name": "Natalicio de Benito Juárez",
+      "description": "Natalicio de Benito Juárez, feriado federal",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "01-05",
+      "name": "Día del Trabajo",
+      "description": "Día del Trabajo (feriado oficial)",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "15-08",
+      "name": "Asunción de la Virgen",
+      "description": "Asunción de la Virgen - celebración religiosa",
+      "type": "religious",
+      "observed": true
+    },
+    {
+      "date": "02-02",
+      "name": "Día de la Candelaria",
+      "description": "Día de la Candelaria",
+      "type": "religious",
+      "observed": true
+    },
+    {
+      "date": "12-12",
+      "name": "Día de la Virgen de Guadalupe",
+      "description": "Día de la Virgen de Guadalupe - celebración religiosa",
+      "type": "religious",
+      "observed": true
+    },
+    {
+      "date": "31-12",
+      "name": "Nochevieja",
+      "description": "Nochevieja - celebración de fin de año",
+      "type": "national",
+      "observed": true
+    }
+  ]
+}

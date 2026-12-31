@@ -58,6 +58,11 @@ export function setUnauthorizedHandler(fn: () => void): void {
   unauthorizedHandler = fn;
 }
 
+/** Puts the handler back to its initial state (none). Tests use it so a handler does not outlive its test. */
+export function clearUnauthorizedHandler(): void {
+  unauthorizedHandler = undefined;
+}
+
 /**
  * Headers shared by every API request. DEV_AUTH_BYPASS is a build-time constant
  * (import.meta.env.DEV in dev-auth.ts), so a production build folds this to {}
