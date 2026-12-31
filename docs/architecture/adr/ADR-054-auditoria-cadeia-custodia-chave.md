@@ -1,6 +1,6 @@
 ---
 title: ADR-054 — Custódia da chave da cadeia de auditoria (M34-1): condições do CISO antes da produção
-status: proposed
+status: accepted
 decision_date: 2026-12-14
 decided_by: CISO (proposta), com revisão do SRE e aceite do CEO/Julio. Revogável por Julio.
 locale: pt-BR
@@ -21,7 +21,7 @@ O PR #626 (merge 9e047c22) passou o segredo pelo ambiente e gerou a runbook `doc
 
 Bloqueia produção. Não bloqueia desenvolvimento local.
 
-## Decisão
+## Decisão (accepted)
 
 ### 1. `key_id` na cadeia e nos checkpoints
 
