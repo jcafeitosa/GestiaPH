@@ -1,0 +1,75 @@
+{
+  "country_code": "UY",
+  "holidays": [
+    {
+      "date": "01-01",
+      "name": "Año Nuevo",
+      "description": "Confraternização e início do ano novo",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "25-05",
+      "name": "Día de la Independencia",
+      "description": "Independencia de Uruguay",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "10-15",
+      "name": "Día de la Independencia Orientale",
+      "description": "Día de la Independencia Orientale",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "02-18",
+      "name": "Carnaval Inicio",
+      "description": "Inicio del carnaval uruguayo",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "02-20",
+      "name": "Carnaval Fin",
+      "description": "Fin del carnaval uruguayo",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "05-01",
+      "name": "Día del Trabajador",
+      "description": "Día del trabajador",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "05-18",
+      "name": "Día de la Independencia de Artigas",
+      "description": "Día de la Independencia de Artigas",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "06-19",
+      "name": "Paso a la Inmortalidad de Artigas",
+      "description": "Paso a la Inmortalidad de Artigas",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "08-25",
+      "name": "Día de la Independencia de Artigas",
+      "description": "Día de la Independencia de Artigas",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "12-25",
+      "name": "Navidad",
+      "description": "Navidad - celebración cristiana",
+      "type": "national",
+      "observed": true
+    }
+  ]
+}

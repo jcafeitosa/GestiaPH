@@ -1,0 +1,9 @@
+{
+  "country_code": "MX",
+  "timezone": {
+    "iana_name": "America/Mexico_City",
+    "utc_offset": "-06:00",
+    "dst": true,
+    "description": "Fuso horário do México DF. Observa horário de verão."
+  }
+}
