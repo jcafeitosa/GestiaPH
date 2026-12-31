@@ -3,7 +3,7 @@ title: Runbook — cancelación y offboarding del cliente
 status: draft
 locale: es-CO
 owner: COO (CS)
-refs: "#416 (RUN-9, RUN-3)"
+refs: "#416 (RUN-9, RUN-3); #307 (RF-021)"
 ---
 
 # Runbook — cancelación de contrato y offboarding
@@ -55,6 +55,41 @@ fechas E1/E2 sin resolver; hasta firmarla, no se borra ni se conserva por inerci
    ticket cerrado con acta de cancelación, recepción de exportación y
    compromiso de borrado fechado.
 
+## 3.1 Formato de la exportación
+
+- **Contenido:** inventario de **7 ítems** de la spec M31 (tabla
+  `inventory_export`, endpoint `POST /v1/admin-transfers/:id/export`).
+  La lista nominal de los 7 ítems no está publicada en `docs/`:
+  `[PENDIENTE: lista de ítems, owner CPO + Arquitecto]`. Hasta cerrarla,
+  este runbook no la inventa.
+- **Integridad:** cada ítem lleva `payload_hash`. Regenerar la exportación
+  debe dar el mismo hash (criterio T-9 de M31, inventario reproducible).
+- **Registro:** `request_id`, `item`, `payload_hash`, `exported_at` por ítem
+  exportado.
+- **Entrega:** canal seguro acordado y recepción firmada por el cliente
+  (paso 2 del procedimiento).
+
+## 3.2 Plazos
+
+| Plazo | Valor | Estado |
+| --- | --- | --- |
+| Ventana de lectura tras la exportación | 7 días (M31 D-3) | Provisional; revisión jurídica pendiente |
+| Fecha de borrado o anonimización | La fija el acta firmada con Legal | `[PENDIENTE: decisión E1 vs E2, COO + Legal + CTO (#307)]` |
+| Conservación mínima legal o contractual | Escrita en el acta, con plazo | `[PENDIENTE-ASESOR]` (M31 D-10 y Q-5) |
+
+Ninguna fecha de esta tabla se toma como definitiva sin el acta firmada.
+
+## 3.3 Base legal (Ley 1581 de 2012)
+
+- Los datos de residentes y propietarios se tratan como dato personal del
+  titular. Finalidad, minimización y retención se definen en M31 (D-10,
+  residencia de datos, pendiente de asesor Q-5) y en la
+  [Política de Tratamiento de Datos Personales](../legal/politica-tratamiento-datos-personales.md).
+- Este runbook no fija plazos legales. Legal y DPO los confirman antes de
+  pasar de `draft` a publicado.
+- Si la exportación o el borrado dan un incidente, aplica el runbook de
+  incidente de privacidad (Ley 1581): ver sección 3, paso 5.
+
 ## 4. Límites
 
 - No borrar antes de la exportación firmada ni después de la fecha del acta
@@ -70,6 +105,7 @@ fechas E1/E2 sin resolver; hasta firmarla, no se borra ni se conserva por inerci
 - [ ] Exportación entregada por canal seguro y recepción firmada por el cliente
 - [ ] Accesos y llaves Wompi revocados; `payments_enabled` apagado; DIAN cerrado con el contador
 - [ ] Acta de conservación/borrado con fechas y método; última facturación conciliada
+- [ ] Exportación probada en tenant de prueba, con hash reproducible (criterio de #307; no verificado en este documento)
 
 ## Referencias
 

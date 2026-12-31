@@ -278,6 +278,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Decisões do CEO da entrevista de 2026-12-11: correções e pendentes com dono](programa/decisoes-ceo-2026-12-11-entrevista.md)
 - [Catálogo de módulos M1–M39](programa/catalogo-modulos.md)
 - [Continuidade programa onda 3](programa/roadmap-programa-continuidade.md)
+- [Limpeza do repositório, 2026-12-16 (PRs mergeados, fechados e backlog)](programa/limpeza-backlog-2026-12-16.md)
 - [Dois ecossistemas: plataforma GestiaPH e contextos de clientes (mapa, nomes, papéis, rotas, dados)](programa/ecosistemas-plataforma-y-clientes.md)
 - [Perfis de cliente: módulos compartilhados e exclusivos, acesso e complexidade de backend](programa/perfis-clientes-matriz.md)
 - [Análise lacunas governança e serviço](programa/analise-lacunas-areas-governanca.md)
