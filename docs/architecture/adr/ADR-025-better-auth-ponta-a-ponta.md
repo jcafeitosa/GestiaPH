@@ -2,7 +2,7 @@
 
 ## ADR-025: Better Auth ponta a ponta
 
-**Status:** Proposed (aceitação do CTO pendente de confirmação; não aceito ainda)
+**Status:** Accepted (decisão do CTO, 10/12/2026)
 **Implementation:** `apps/api/src/auth/auth.ts`, `apps/api/src/tenant/invitations.ts`, `apps/api/src/env.ts`, `apps/web/src/auth/dev-auth.ts`
 **Date:** 2026-12-10
 **Deciders:** CTO
@@ -12,7 +12,7 @@
 
 O E0 usava um bypass de dev (`GESTIAPH_E0_DEV_AUTH`, `apps/api/src/env.ts:65`). A SPA (ADR-009) e a API precisam de login real, verificação de email, recuperação de senha, convite por email e seleção de copropriedade, sem depender de bypass.
 
-### Decision
+### Decision (accepted)
 
 1. **Email e senha com verificação obrigatória.** A conta só entra depois de verificar o email (`apps/api/src/auth/auth.ts`, `emailAndPassword` e `sendVerificationEmail`).
 2. **Recuperação de senha.** O link enviado é `${WEB_ORIGIN}/restablecer?token=…` (`auth.ts:20`). Os endpoints do Better Auth são os padrões da biblioteca sob `/api/auth/` [INFERENCE: nome exato a confirmar na versão 1.7.x]. A resposta é neutra (não revela se o email existe). `revokeSessionsOnPasswordReset: true` (`auth.ts:18`) encerra as sessões ativas ao trocar a senha.
