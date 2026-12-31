@@ -93,18 +93,18 @@ describe.skipIf(!DB_TESTS)("M5 radicar: subject and type_code", () => {
     expect((await listPqrs(ctxA)).length).toBe(before);
   });
 
-  test("T-2: PQRS-DEN routes to M25, PQRS-PET to M5, and the stored type is upper-cased", async () => {
+  test("T-2: PQRS-DEN keeps its radicado in M5 (D-1), PQRS-PET stays in M5, and the stored type is upper-cased", async () => {
     const den = await radicar("Ruido constante del vecino", "pqrs-den");
-    expect(den).toMatchObject({ type_code: "PQRS-DEN", routed_to: "M25", status: "open" });
+    expect(den).toMatchObject({ type_code: "PQRS-DEN", routed_to: "M5", status: "open" });
     const pet = await radicar("Solicitud de paz y salvo", "PQRS-PET");
     expect(pet).toMatchObject({ type_code: "PQRS-PET", routed_to: "M5", status: "open" });
   });
 
-  test("T-2: an unknown type_code answers 400 invalid_type_code and inserts no row", async () => {
+  test("T-2: an unknown type_code answers 422 unknown_type_code and inserts no row (D-10)", async () => {
     const before = (await listPqrs(ctxA)).length;
     const res = await call("POST", "/v1/pqrs", DEV_USER_ZETA, { subject: "Caso sin tipo válido", type_code: "PQRS-XYZ" });
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: "invalid_type_code" });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: "unknown_type_code" });
     expect((await listPqrs(ctxA)).length).toBe(before);
   });
 });

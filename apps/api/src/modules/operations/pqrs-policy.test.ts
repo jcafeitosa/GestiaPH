@@ -158,7 +158,7 @@ describe("response days (RN-7, D-5)", () => {
 });
 
 describe("escalation plan (RN-3, RN-4, D-1, D-2, D-3)", () => {
-	test("PQRS-DEN is routed to M25 and keeps its radicado in M5 (D-1)", () => {
+	test("PQRS-DEN keeps the radicado in M5 with an M25 expediente linked (D-1)", () => {
 		const plan = planPqrsEscalation({
 			typeCode: "PQRS-DEN",
 			subject: "Ruido constante del vecino",
@@ -166,10 +166,10 @@ describe("escalation plan (RN-3, RN-4, D-1, D-2, D-3)", () => {
 		expect(plan).toEqual({
 			radicadoModule: "M5",
 			routedTo: "M25",
-			linkedModules: [],
+			linkedModules: ["M25"],
 			workOrder: null,
 		});
-		expect(storedRoutedTo(plan)).toBe("M25");
+		expect(storedRoutedTo(plan)).toBe("M5");
 	});
 
 	test("ordinary petitions stay in M5 without links", () => {
@@ -186,7 +186,7 @@ describe("escalation plan (RN-3, RN-4, D-1, D-2, D-3)", () => {
 		const subject = "Consulta sobre el caso";
 		expect(
 			planPqrsEscalation({ typeCode: "PQRS-ACC", subject }).linkedModules,
-		).toEqual(["M3"]);
+		).toEqual(["M3", "M4"]);
 		expect(
 			planPqrsEscalation({ typeCode: "PQRS-PAG", subject }).linkedModules,
 		).toEqual(["M8", "M9"]);
@@ -209,8 +209,8 @@ describe("escalation plan (RN-3, RN-4, D-1, D-2, D-3)", () => {
 		expect(plan.radicadoModule).toBe("M5");
 		expect(plan.routedTo).toBe("M5");
 		expect(plan.workOrder).toEqual({ module: "M11", sourcePqrsId: true });
-		// Transitional storage: the single routed_to column takes M11, as at HEAD (e2 test pins it).
-		expect(storedRoutedTo(plan)).toBe("M11");
+		// D-2: the single routed_to column keeps the M5 radicado; the OT (M11) is linked by source_pqrs_id.
+		expect(storedRoutedTo(plan)).toBe("M5");
 	});
 
 	test("a maintenance subject on a PQRS-DEN keeps M25 as the routed destination of the case", () => {

@@ -63,7 +63,7 @@ describe.skipIf(!DB_TESTS)("POST /v1/pqrs role gate for automatic M11 tasks (#34
 		const res = await app.handle(postCase(DEV_USER_ALPHA, DEV_COPROPERTY_A, SUBJECT));
 		expect(res.status).toBe(201);
 		const { pqrs } = (await res.json()) as { pqrs: { id: string; routed_to: string } };
-		expect(pqrs.routed_to).toBe("M11");
+		expect(pqrs.routed_to).toBe("M5");
 		expect(await tasksOfCase(pqrs.id)).toHaveLength(1);
 	});
 
@@ -71,7 +71,7 @@ describe.skipIf(!DB_TESTS)("POST /v1/pqrs role gate for automatic M11 tasks (#34
 		const res = await app.handle(postCase(DEV_USER_ZETA, DEV_COPROPERTY_A, SUBJECT));
 		expect(res.status).toBe(201);
 		const { pqrs } = (await res.json()) as { pqrs: { id: string; routed_to: string } };
-		expect(pqrs.routed_to).toBe("M11");
+		expect(pqrs.routed_to).toBe("M5");
 		expect(await tasksOfCase(pqrs.id)).toHaveLength(0);
 	});
 

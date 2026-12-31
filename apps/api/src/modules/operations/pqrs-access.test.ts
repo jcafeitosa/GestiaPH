@@ -171,17 +171,17 @@ describe(
 			);
 		});
 
-		test("a PQRS-DEN keeps its radicado in M5 and is listed there, routed to M25 (D-1)", async () => {
+		test("a PQRS-DEN keeps its radicado in M5 and is listed there (D-1)", async () => {
 			const den = await radicar(
 				"Ruido constante del vecino del 302",
 				"PQRS-DEN",
 			);
-			expect(den).toMatchObject({ routed_to: "M25", status: "open" });
+			expect(den).toMatchObject({ routed_to: "M5", status: "open" });
 			expect(typeof den.radicado_number).toBe("number");
 			const list = await call("GET", "/v1/pqrs", DEV_USER_GAMMA);
 			const items = ((await list.json()) as { items: PqrsBody[] }).items;
 			expect(items.find((p) => p.id === den.id)).toMatchObject({
-				routed_to: "M25",
+				routed_to: "M5",
 				radicado_number: den.radicado_number,
 			});
 		});
