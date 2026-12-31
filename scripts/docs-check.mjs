@@ -1,6 +1,7 @@
-// Docs hygiene gate: broken relative links, orphan docs, duplicate module IDs in the catalog.
+// Docs hygiene gate: broken relative links, orphan docs, duplicate module IDs in the catalog and in spec frontmatter.
 import { readdirSync, readFileSync, openSync, closeSync } from "node:fs";
 import { join, dirname, normalize } from "node:path";
+import { readSpecModulo, specIdErrors } from "./docs-spec-ids.mjs";
 
 const walk = (d) =>
   readdirSync(d, { withFileTypes: true }).flatMap((e) => {
@@ -85,7 +86,16 @@ for (let n = 1; n <= 75; n++)
   if (n !== 41 && !seen.has(`M${n}`)) idxErrs.push(`module index: missing row M${n}`);
 const nextFree = Math.max(...rows.map((r) => Number(r.id.slice(1)))) + 1;
 
-const errs = [...idxErrs, ...broken.map((b) => `broken link: ${b}`), ...orphans.map((o) => `orphan: ${o}`), ...dups.map((d) => `duplicate catalog row: ${d}`),
+// Spec frontmatter `modulo:` repeated across docs/specs/modulos (GES-226); existing collisions are debt in docs-spec-ids.mjs.
+const specEntries = files
+  .filter((f) => f.startsWith("docs/specs/modulos/") && f.endsWith(".md"))
+  .flatMap((f) => {
+    const modulo = readSpecModulo(readFileSync(f, "utf8"));
+    return modulo ? [{ file: f, modulo }] : [];
+  });
+const specIdErrs = specIdErrors(specEntries);
+
+const errs = [...idxErrs, ...specIdErrs, ...broken.map((b) => `broken link: ${b}`), ...orphans.map((o) => `orphan: ${o}`), ...dups.map((d) => `duplicate catalog row: ${d}`),
   ...(process.env.DOCS_CHECK_STRICT_REFS ? staleRefs.map((r) => `stale ref: ${r}`) : [])];
 errs.forEach((e) => console.error(e));
 console.log(`docs:check ${errs.length ? "FAIL" : "ok"} (${files.length} files, ${ids.length} catalog modules, ${rows.length} index rows, next free M${nextFree})`);
