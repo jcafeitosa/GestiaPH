@@ -1,0 +1,17 @@
+{
+  "country_code": "CO",
+  "payment_providers": [
+    {
+      "name": "Wompi",
+      "type": "online_payment",
+      "status": "ativo",
+      "configuration": {
+        "api_base": "https://api.wompi.vip",
+        "merchant_id_required": true,
+        "supported_currencies": ["COP"],
+        "webhook_endpoint": "/v1/webhooks/wompi"
+      },
+      "features": ["cobranca", "devolucao", "conciliacao"]
+    }
+  ]
+}

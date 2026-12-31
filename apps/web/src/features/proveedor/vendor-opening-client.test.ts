@@ -1,6 +1,6 @@
 // M43 two-step opening on the web (D-12): the requests the admin page sends. The token never travels in a path, and the
 // second opener sends no body that names a person.
-import { describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import {
   countersignVendorBidOpening,
   fetchOpenedVendorBids,
@@ -10,10 +10,12 @@ import {
 
 const BID = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
 
-/** Authenticated calls read the active coproperty from localStorage; Bun has none, so a memory stand-in is installed. */
-function installLocalStorage(): void {
-  if (typeof globalThis.localStorage !== "undefined") return;
-  const data = new Map<string, string>();
+/** Authenticated calls read the active coproperty from localStorage; Bun has none, so a memory stand-in is installed for this file. */
+let data: Map<string, string>;
+let priorLocalStorage: PropertyDescriptor | undefined;
+beforeAll(() => {
+  data = new Map<string, string>();
+  priorLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
@@ -22,10 +24,16 @@ function installLocalStorage(): void {
       removeItem: (key: string) => void data.delete(key),
     },
   });
-}
+});
+afterEach(() => {
+  data.clear();
+});
+afterAll(() => {
+  if (priorLocalStorage) Object.defineProperty(globalThis, "localStorage", priorLocalStorage);
+  else delete (globalThis as { localStorage?: unknown }).localStorage;
+});
 
 async function capture(run: () => Promise<unknown>, response: unknown = {}) {
-  installLocalStorage();
   const calls: { url: string; init: RequestInit }[] = [];
   const original = globalThis.fetch;
   globalThis.fetch = (async (url: string, init: RequestInit) => {

@@ -1,0 +1,7 @@
+{
+  "country_code": "PY",
+  "fiscal_provider": "SET / DNIT",
+  "fiscal_service": "Sifen",
+  "features": ["e_invoicing", "tax_consultation", "rfc_generation"],
+  "notes": "Servicio de facturación electrónica Sifen para Paraguay"
+}
