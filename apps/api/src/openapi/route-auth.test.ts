@@ -18,13 +18,15 @@ import {
 import { ROUTE_CATALOG } from "./catalog.ts";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
-// Auth contract over the whole route catalog, with no database. The suite runs under the test preload
-// (GESTIAPH_E0_DEV_AUTH=1), so the dev store answers memberships in memory. Only the dev users of coproperty A
-// are used. Routes whose handler touches the database before the auth check cannot be asserted here: they are
-// listed in KNOWN_GAPS with a reason and reported as todo, so the gap stays visible without failing the suite.
+// Auth contract over the whole route catalog. The suite runs under the test preload (GESTIAPH_E0_DEV_AUTH=1), so the
+// dev store answers memberships in memory. Only the dev users of coproperty A are used. Most handlers open a database
+// transaction (runInRequestTx) before the auth check, so the probes below need TEST_DATABASE_URL: without it they are
+// skipped (describe.skipIf(!HAS_DB)), as the other DB-gated suites are. The route catalog check at the end runs always.
+// Routes whose handler touches the database before the auth check are listed in KNOWN_GAPS with a reason; with a
+// database they are asserted for real.
 
 const UUID = "3f2b8c1e-5a4d-4c7e-9b1a-2d3e4f5a6b7c";
-/** With a database (CI, TEST_DATABASE_URL) the gaps below are asserted for real; without one they stay todo. */
+/** With a database (CI, TEST_DATABASE_URL) the probes run and the gaps below are asserted for real. */
 const HAS_DB = (process.env.TEST_DATABASE_URL ?? "") !== "";
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH"]);
 
@@ -184,7 +186,8 @@ const authRoutes = Object.entries(ROUTE_CATALOG).filter(
     !methodFor(entry[0]).startsWith("ALL"),
 );
 
-describe("route auth: no credentials -> 401", () => {
+// Needs a database: without TEST_DATABASE_URL the handlers reject with 500 (bun test requires TEST_DATABASE_URL).
+describe.skipIf(!HAS_DB)("route auth: no credentials -> 401", () => {
   for (const [key, meta] of authRoutes) {
     const gap = gapFor(key, "401");
     const name = `${key} (${meta.access}) answers 401 without credentials`;
@@ -204,7 +207,8 @@ describe("route auth: no credentials -> 401", () => {
   }
 });
 
-describe("route auth: wrong role in coproperty A -> 403 forbidden_role", () => {
+// Needs a database, for the same reason as the 401 block above.
+describe.skipIf(!HAS_DB)("route auth: wrong role in coproperty A -> 403 forbidden_role", () => {
   const roleRoutes = authRoutes.filter(([, meta]) => meta.access === "tenant" && (meta.roles?.length ?? 0) > 0);
   for (const [key, meta] of roleRoutes) {
     const roles = meta.roles ?? [];
