@@ -1,0 +1,54 @@
+{
+  "country_code": "CO",
+  "rules": [
+    {
+      "rule_key": "coefficient_sum_tolerance",
+      "rule_value": {
+        "tolerance": 0,
+        "description": "Soma exata 100%, sem tolerancia. Tolerancia parametrizavel por copropriedade com padrao 0 (exato); coeficiente zero rejeitado ate orientacao."
+      },
+      "source_ref": "D-M1-1",
+      "valid_from": "2026-12-11"
+    },
+    {
+      "rule_key": "coefficient_zero_invalid",
+      "rule_value": {
+        "description": "Coeficiente zero e invalido. Validacao em duas camadas: (a) validacao no handler de POST /v1/coefficients/versoes com 422 e codigo coefficientZeroInvalid; (b) CHECK value > 0 em nova migracao que substitui o value >= 0 da migration 0003."
+      },
+      "source_ref": "D-M1-2",
+      "valid_from": "2026-12-11"
+    },
+    {
+      "rule_key": "person_retention",
+      "rule_value": {
+        "description": "Sem expurgo automatico e sem prazo numerico fixado; manter enquanto houver vinculo ou obrigao. Anonimizacao apenas por rota nova de admin_ph com auditoria (RN-7), item M1-8. Prazo por country_code entra em jurisdiction_rule (person_retention) quando o asesor responder."
+      },
+      "source_ref": "D-M1-3",
+      "valid_from": "2026-12-11"
+    },
+    {
+      "rule_key": "coefficient_publish_gate",
+      "rule_value": {
+        "description": "A publicacao e o gate unico. Criacao aceita rascunho com soma nao igual a 100; a publicacao valida a soma. Nao ha rejeicao na criacao. Impacto na UI: CoeficientesPage nao pode mais salvar rascunho parcial; o rascunho so existe com todas as unidades somando 100%."
+      },
+      "source_ref": "D-M1-4",
+      "valid_from": "2026-12-11"
+    },
+    {
+      "rule_key": "unit_code_unique_per_coproperty",
+      "rule_value": {
+        "description": "unit_code deve ser unico por coproperty_id. Duplicado retorna 409. Mesmo codigo em copropriedade distinta e aceito."
+      },
+      "source_ref": "M1-R001",
+      "valid_from": "2026-12-10"
+    },
+    {
+      "rule_key": "coproperty_management_statuses",
+      "rule_value": {
+        "description": "Estados de modulo-empresa-administradora.md: PENDING_ONBOARDING, ACTIVE, SUSPENDED, TRANSFERRING, TERMINATED. Vinculo L1-L2 segue os estados descritos."
+      },
+      "source_ref": "M1-R006",
+      "valid_from": "2026-12-10"
+    }
+  ]
+}
