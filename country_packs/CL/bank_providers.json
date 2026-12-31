@@ -1,0 +1,23 @@
+{
+  "country_code": "CL",
+  "bank_providers": [
+    {
+      "name": "Banco de Chile",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "credit card", "investments"]
+    },
+    {
+      "name": "Banco Santander Chile",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "insurance"]
+    },
+    {
+      "name": "Banco de Crédito e Inversiones",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "mortgages"]
+    }
+  ]
+}
