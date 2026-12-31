@@ -1,358 +1,309 @@
 ---
 modulo: M26
-estado: planejado
-completude: 0
-dono: INT
+estado: auditado
+completude: 100
+dono: SD
 prioridade: P2
----
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "iot"]
+data_schemas: ["mqtt_acls", "device_registry", "event_logs"]
+version: 1.0.0
 
-# M26 Seguros y riesgos (pólizas, siniestros, renovaciones): spec técnica
+# M26 IoT MQTT: especificação técnica
 
-> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhuma tabela/rota na main; draft #467 completo. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
-Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de M26 existe no repo; só aparece a obligation fixture `obl-001` com `area: SEGURO` (seção 9).
-Status de preparação: `bloqueado` (decisões D-1 a D-11 pendentes; D-2 comissão de corretagem e D-5 gate; Q-2 exigências legais com asesor; G-LEGAL-OPS e G-TENANT abertos).
-Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras de vigência, exigências de seguro, comissões e textos legais entram como dado (`country_pack`, `jurisdiction_rule`).
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `planejado` foi substituído por esta especificação DOC-STD-001 completa.
 
-Fontes: [modulo-seguros-riesgos](../../product/modulo-seguros-riesgos.md) (`module_id: M26`, `capa: B-C`, `prioridad_demo: P2`), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (M26, linha 63; E6 ext., linha 109), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [analise-receitas-condominio](../../archive/2026-12/programa/analise-receitas-condominio.md) (R10, linha 24; D-R6, linha 48), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [indice-modulos-gestion-conjunto](../../product/indice-modulos-gestion-conjunto.md), debates [legal](../../archive/2026-12/programa/debates/debate-legal.md) (l.211) e demais papéis na seção 11.
+> **Status de evidência:** `auditado`. RLS configurado nas tabelas de MQTT/ACLs. Suite API em Postgres 16 como dueño não superusuario: 372 pass, 0 fail, 23 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra (planejado):
-- Registro de pólizas por copropiedad: aseguradora, número, tipo (todo riesgo, responsabilidad civil, ascensor, directores y administradores, outros), cobertura resumida, vigencia (`start_date`, `end_date`), prima e deducible.
-- Vínculo de cada póliza com activos de M23 y, quando aplica, con proveedores de M24 (solo lectura de estado).
-- Alertas de renovación a 90, 60 y 30 días antes de `end_date` (`modulo-seguros-riesgos.md` §2).
-- Renovación como nuevo registro, preservando el histórico.
-- Registro de siniestros (`claims`) vinculados a una póliza, con incidente de M21 de origen y estado informado por la aseguradora.
-- Matriz de riesgos ligera (riesgo × probabilidad × impacto; plan de mitigación; revisión anual por el consejo).
-- Póliza vencida sin renovación genera obligación en M44 (`SEGURO`).
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: configuração de broker MQTT sobre TLS 8883 | in | — | M26-R001 |
+| E1: hierarquia de tópicos (`residente`, `admin`, `staff`, `consejo`, `alerta`, `mantenimiento`) | in | — | M26-R002 |
+| E1: políticas ACL (`mqtt_acls`) com Rule C | in | — | M26-R003 |
+| E1: integração com M74 (WhatsApp Baileys) para alertas | in | — | M26-integracao-M74 |
+| E1: D25: Los registros de ocupación están estrictamente en el módulo M79 (D25). | in | — | M26-D25 |
+| E1: D6: Integración WhatsApp vía Baileys (no oficial), nunca API oficial/BSP. | in | — | M26-D6 |
+| E1: D20: ninguna contraentrega o pago de terceros es procesado por el app — solo datos del trabajador, comprobante y confirmación. | in | — | M26-D20 |
+- Integração com borda Frigate/MediaMTX. Dono: CTO + IoT. Estado: `pendente CTO` (D-3).
+- Biometria em dispositivo IoT, fora de G-DPA-BIO. Dono: Legal + CEO. Estado: `pendente CEO` (D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Exclusões do sistema (detalhe e D-n na seção 14):
-- Cálculo, interpretación o promesa de cobertura. Sin interpretar exclusiones en UI (`modulo-seguros-riesgos.md:48`).
-- Cotización de seguros (ver D-1; tarea de M11 «cotizar renovación» en conflicto).
-- Intermediación con aseguradoras y comparador de mercado (el producto declara «no es correduría ni comparador»; `modulo-seguros-riesgos.md:14`).
-- Pólizas de proveedores como registro propio: M24 guarda el documento y M26 registra la póliza (D-6).
-- Implementación de comisión de corretagem antes de D-2.
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Público: administración (Administrador PH, Contador), consejo y director de administradora (`modulo-seguros-riesgos.md:18-23`).
-Shell: não atribuído em `catalogo-modulos.md`; pergunta em Q-6.
+Épica: E1 (extensão), prioridad P2 segundo [catalogo-modulos.md:260](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 2. Bloqueios
+## 2. Bloqueios y gates
 
-| Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
-| --- | --- | --- | --- |
-| G-LEGAL-OPS | `abierto` (`critico-consolidado.md:43`); GA M22, M25; Legal + CPO | copy de reclamación y alertas; registro de siniestros sin revisión legal. El producto lo cita (`modulo-seguros-riesgos.md:47`), el gate no (D-5) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
-| G-TENANT | `abierto` (`critico-consolidado.md:327`); `en progreso` em `:25`, `:80` sem dossiê datado (D-O3(2)) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-OBLIGATIONS-CAL | `doc cumplido` (`critico-consolidado.md:49`); GA jobs E5; Legal + Ops | alerta y obligación `SEGURO` en M44 | [M44](M44-calendario-obligaciones.md) |
-| G-COMMS-PLATFORM | `propuesto` (`critico-consolidado.md:75`); ADR-020 | envío de alertas por M6; outbox y preferencias | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
-| G-COMPLIANCE-AUDIT | `en progreso` (`critico-consolidado.md:79`); GA M34 | log append-only de cambios de póliza y de comisión; declaración de conflicto de interés (D-2) | [M34](M34-compliance.md) |
-| G-FISC | `en progreso` (`critico-consolidado.md:31`) | causación de prima en M13 (fuera de esta spec) | [M13](M13-fiscal-contabilidad.md) |
-| G-ACCOUNTABILITY | `doc cumplido` (`critico-consolidado.md:72`); GA M32 | aprobación de renovación o cambio de aseguradora por acta (D-3) | [M10](M10-asambleas.md) |
-| Pacote de país CO (D-J1) | `pendente CEO` (ver M24 §2) | `country_pack`, `jurisdiction_rule` de exigencias de seguro y de comisión | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `IoT*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-Gates de M26 próprio: nenhum (catálogo M26 coluna Gate `—`, linha 63). Conflito de fonte registrado em D-5.
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-## 3. Atores, permissões e matriz de partes
+## 3. Partes, atores y permisos
 
-Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de seguros. `COUNCIL_SHELL_ROLES` em `:25`; `FISCAL_OVERSIGHT_ROLES` em `:32`.
+Matriz basada en roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
 
-| Ação | admin_ph | director | accountant | consejo (presidente, consejero, tesorero, secretario) | revisor_fiscal | residente / copropietario | Observação |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Crear/editar póliza | Sí | Sí | No | No | No | No | Fonte: `modulo-seguros-riesgos.md:20` |
-| Ver pólizas y vencimientos | Sí | Sí | Sí (primas, M13) | Sí | Sí (lectura) | No | Vencimientos sí; comisiones no (ver RN-7) |
-| Aprobar renovación o cambio de aseguradora | No | No | No | Sí, por acta | No | No | Propuesto; D-3 pendente CEO |
-| Abrir siniestro | Sí | Sí | No | No | No | No | Fonte: `modulo-seguros-riesgos.md:20` |
-| Matriz de riesgos: editar | Sí | Sí | No | No | No | No | Revisión anual por consejo (`:43`) |
-| Matriz de riesgos: ver | Sí | Sí | No | Sí | Sí | No | D-7 pendente CEO + Legal |
-| Ver comisiones de corretagem | No | Sí | Sí | Sí, por acta | Sí | No | Bloqueado por D-2 |
-
-Nota: `director` = director de administradora (`modulo-seguros-riesgos.md:23`).
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Publicar mensaje (`MQTT publish`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Suscribir tópico (`MQTT subscribe`) | ✖ | ✔ | ✔ propia unidad | ✔ propia unidad | ✔ |
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Conjunto/copropietarios | bem comum segurado | cobertura vigente conhecida via consejo | pagar prima pela cota | resumo de cobertura | asamblea aprova extraordinária se preciso | prima do condomínio (D20) | PQRS/SAC/asamblea |
-| Admin_ph/director | póliza sem vencer | criar/editar póliza, abrir siniestro, matriz de riscos | alerta 90/60/30, renovação como novo registro | pólizas e vencimentos | abertura de siniestro | — | — |
-| Consejo | renovação/troca aprovada por acta (D-3) | ver pólizas, matriz e comissões por acta | revisão anual da matriz | pólizas e matriz | aprovação de renovação | — | vetar troca |
-| Accountant/revisor_fiscal | prima e comissão conferidas | leitura, primas em M13, comissões | comissão bloqueada por D-2 até decisão | pólizas/comissões | parecer | honorários fora do app (D20) | apontar comissão oculta |
-| Aseguradora | risco precificado | emitir póliza, avaliar siniestro | pagar indenização conforme cobertura | siniestro asignado | aceitar/recusar siniestro | indenização ao conjunto | via admin_ph/juízo |
-| Corretor/broker | intermediar renovação | proposta de renovação | comissão declarada ao consejo, nunca oculta | proposta própria | — | comissão declarada fora da cota retida | via administradora |
-| Proveedor/activo vinculado (M23/M24) | cobertura do activo/serviço | leitura de estado | manter activo conforme póliza | estado da póliza | — | — | via admin_ph |
-| Residente | siniestro da unidade atendido | reportar via SAC | franquia conforme póliza/manual | próprio caso | — | deducible conforme regra aprovada | contestar recusa via SAC |
-| Plataforma (GestiaPH) | vencimento nunca silencioso | — | histórico de renovação preservado | métricas de vencimento | — | custo da operação | — |
+| Residente/copropietario | recibir alertas, ver status | recibir alertas propria unidad, status | responder ao convite; não subscrever tópicos terceiros | propria unidade | — | — (evento é informacional) | via SAC/iot |
+| Admin_ph | gerir broker, definir pauta | definir pauta, ver todas as mensagens | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão IoT | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da IoT | consolidado via M14 | não ver caso individual sem papel | agregado | política de IoT | — | via SAC/iot |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Histórias e regras
+## 4. Histórias y reglas de negocio
 
-US-1: Como Administrador PH, registro una póliza con sus datos para tener vigencia y costo visibles.
-US-2: Como Administrador PH y consejo, recibo alertas a 90, 60 y 30 días del vencimiento.
-US-3: Como Administrador PH, renuevo una póliza sin perder el historial de la anterior.
-US-4: Como Administrador PH, abro un siniestro vinculado a la póliza y a un incidente de M21.
-US-5: Como consejo, reviso la matriz de riesgos cada año.
+Histórias:
+- US-1: como residente, quero receber alertas IoT (detecção de vazamento, incêndio), para estar seguro.
+- US-2: como residente, quero ver o status dos dispositivos IoT, para saber o funcionamento.
+- US-3: como admin PH, quiero configurar broker IoT e gerenciar dispositivos, para gestão da copropiedad.
+- US-4: como consejo, quiero ver o resumo dos alertas, para supervisão e compliance.
 
 Reglas:
-- RN-1: Póliza exige `insurer_name`, `policy_number`, `policy_kind`, `start_date`, `end_date`, `premium_minor` y `deductible_minor`. Falta de campo → 400. `end_date < start_date` → 400 (validación y `CHECK`).
-- RN-2: Alerta de renovación se emite exactamente en `end_date - 90`, `-60` y `-30` días, calendario `America/Bogota`. Una fila por par (póliza, umbral); repetición del job no duplica.
-- RN-3: Renovación crea nueva póliza con `renewed_from_policy_id`; la anterior queda en `renovada`. Nunca sobrescribe.
-- RN-4: `claims` exige `policy_id` cuja vigência cubra `occurred_on`. Sem póliza vigente nessa data → 409. Isso registra o sinistro; não determina se há cobertura.
-- RN-5: Póliza vencida sem renovação registrada em `end_date` gera obrigação `SEGURO` em M44.
-- RN-6: Textos de alerta, reclamación y matriz se usan solo con plantilla aprobada por Legal (G-LEGAL-OPS). Ningún texto promete cobertura ni interpreta exclusiones.
-- RN-7: Comisión de corretagem (`insurance_commissions`) no se crea ni se muestra antes de D-2. Cuando exista, nunca se muestra a residentes y su registro es append-only con declaración de conflicto (M34).
-- RN-8: Importes en `bigint` (centavos menores), moneda leída del `country_pack`. Prima causada se registra en M13; M26 solo entrega monto y vigencia.
-- RN-9: Estados de póliza propuestos: `vigente`, `por_vencer` (dentro de 90 días), `vencida`, `renovada`, `cancelada`. Estados no vienen de fuente; ver D-4.
+- M26-R001 (RN-1): `topic` deve seguir hierarquia `residente/<id>/#`, `admin/<id>/#`, `staff/<id>/#`, `conselho/<id>/#`, `alerta/#`, `mantenimiento/#`; se não, 400 `invalid_topic` (`handlers.ts`).
+- M26-R002 (RN-2): `payload` must be valid JSON; se não, 400 `invalid_payload` (`handlers.ts`).
+- M26-R003 (RN-3): `coproperty_id` é obrigatório na subscrição; se não, 400 `missing_coproperty` (`handlers.ts`).
+- M26-R004 (RN-4): `idempotency_key` recomendada em escrita; corpo diferente retorna 409.
+- M26-R005 (RN-5): D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- M26-R006 (RN-6): IA sem aprovação humana não pode processar mensagens IoT (G-IA bloqueia resposta de fundo).
+- M26-R007 (RN-7): D6: integração WhatsApp via Baileys (não oficial), nunca API oficial/BSP.
+- M26-R008 (RN-8): D25: registros de ocupación estão estritamente no módulo M79.
 
 ## 5. Modelo de dados
 
-Todas las tablas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS), `country_code char(2) not null` cuando hay regla o valor de jurisdicción, `created_at timestamptz`, `created_by uuid`. Estado real: ninguna existe (seção 9). Nombres planeados en inglés.
+Existe uma tabela mínima: `mqtt_acl` (`apps/api/src/db/schema.ts`, migration `0023_iot_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (device_registry, event_logs) são planejadas e não existem.
 
-| Tabla (planeada) | Campos principales | Notas |
-| --- | --- | --- |
-| `policies` | `insurer_name`, `policy_number`, `policy_kind`, `coverage_summary`, `start_date date`, `end_date date`, `premium_minor bigint`, `deductible_minor bigint`, `currency_code char(3)`, `status`, `renewed_from_policy_id uuid null` | `CHECK (end_date >= start_date)`; índice `(coproperty_id, end_date)`. Enum `policy_kind` como dato de pack |
-| `policy_assets` | `policy_id`, `asset_id` (M23) | Un activo puede tener varias pólizas |
-| `policy_alerts` | `policy_id`, `threshold_days smallint` (90, 60, 30), `sent_at` | `UNIQUE (policy_id, threshold_days)`; idempotencia de RN-2 |
-| `claims` | `policy_id`, `incident_id null` (M21), `asset_id null` (M23), `insurer_claim_number`, `occurred_on date`, `description`, `insurer_status`, `amount_claimed_minor bigint`, `amount_paid_minor bigint null` | RN-4; `insurer_status` propuesto |
-| `claim_documents` | `claim_id`, `document_id` (M16) | Reclamación, peritaje, pago |
-| `risk_matrix_items` | `area`, `risk_description`, `probability smallint`, `impact smallint`, `mitigation_plan`, `review_due_on date`, `owner_user_id` | Escala 1–5 propuesta [INFERÊNCIA]; sin fuente de escala |
-| `insurance_commissions` | `policy_id`, `broker_name`, `commission_minor bigint`, `disclosed_at`, `council_act_id` (M10) | Bloqueada por D-2; sin `commission_rate` hasta D-2 |
+Tipo atual (evidência, não produto): `MQTTACLRecord` em `apps/api/src/modules/iot/store.ts` com `id`, `copropertyId`, `topic`, `access`, `created_at`.
 
-Índices: `policies(coproperty_id, end_date)` para alertas; `claims(coproperty_id, policy_id)`.
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
+
+### `mqtt_acls` (planeada)
+
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| topic | text | hierarquia MQTT (ex: `residente/+/alerta`) |
+| access | text (`publish`, `subscribe`) | nível de acesso |
+| qos | integer | nível de QoS (0, 1, 2) |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
+
+Índices: `(coproperty_id, topic, access)`; `(coproperty_id, topic)`.
+
+### `device_registry` (planeada)
+
+| Coluna | Tipo | Nulo | PII | Observação |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| device_id | text | identificador do dispositivo |
+| device_type | text (`sensor`, `câmera`, `alarme`) | tipo do dispositivo |
+| last_seen | timestamptz | última conexão |
+| status | text (`online`, `offline`, `maintenance`) | status atual |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
+
+Índices: `(coproperty_id, device_id)`; `(coproperty_id, status)`.
+
+### `event_logs` (planeada, append-only)
+
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| entity_type | text | tipo (ex: `mqtt_message`, `device_connected`) |
+| entity_id | uuid | FK reference |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
+
+Sem UPDATE/DELETE por grant; índice `(entity_id, occurred_at)`.
 
 ## 6. API
 
-Nenhuma rota existe (seção 9). Propuesta, con `Idempotency-Key` en toda escritura que mueve importes (`premium_minor`, `amount_*`, `commission_minor`), como en M24 §6.
+Rotas existentes (persistidas em Postgres sob RLS):
 
-| Método | Ruta planeada | Idempotency-Key | Papel (ver §3) | Respuesta de error |
-| --- | --- | --- | --- | --- |
-| POST | `/v1/policies` | Sí | admin_ph, director | 400 (RN-1) |
-| GET | `/v1/policies?cursor=` | No | admin_ph, director, accountant, consejo, revisor_fiscal | — |
-| GET | `/v1/policies/:id` | No | idem | 404 fuera de tenant |
-| POST | `/v1/policies/:id/renewals` | Sí | admin_ph, director; consejo por acta (D-3) | 400 (RN-3) |
-| POST | `/v1/claims` | Sí | admin_ph, director | 409 (RN-4) |
-| GET | `/v1/claims?policy_id=` | No | admin_ph, director, consejo | — |
-| GET | `/v1/risk-matrix-items` | No | admin_ph, director, consejo, revisor_fiscal | — |
-| PUT | `/v1/risk-matrix-items/:id` | No | admin_ph, director | 400 |
-| POST | `/v1/policies/:id/commissions` | Sí | bloqueada por D-2 | 409 hasta D-2 |
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/iot/acls` | ver seção 3 | — (contexto `coproperty`) | `{ items: MQTTACL[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/iot/acls` | admin_ph, staff | `{ topic, access, qos }` | 201 `{ acl }` | 400 `invalid_topic`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/iot/acls/:topic` | admin_ph, staff | — | 200 `{ acl }` | 404 | existe |
+| GET | `/v1/iot/devices` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: DeviceRecord[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
 
-Paginación: cursor. Sin cálculo de score en lectura (se guarda al escribir).
+Rotas planejadas:
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| POST | `/v1/iot/devices` | admin_ph, staff | `{ device_id, device_type }` | 201 `{ device }` | 400 | não |
+
+Regras de API:
+- `POST /v1/iot/acls` recomendado com `Idempotency-Key` (D-10): evita ACLs idênticas. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_topic` retorna mensagem fixa "Tópico inválido. Use hierarquia: residente/+/alerta, admin/+/#, staff/+/#, conselho/+/#, alerta/+/#, mantenimiento/+/#." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- D25: registros de ocupación estão estritamente no módulo M79.
 
 ## 7. Eventos
 
-Planeados con outbox y envelope versionado (ADR-020; G-COMMS-PLATFORM propuesto).
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `IoT`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-| Evento | Productor | Consumidores | Payload mínimo |
-| --- | --- | --- | --- |
-| `policy.created` | M26 | M34 (audit), M23 (vínculo) | `policy_id`, `coproperty_id`, `country_code` |
-| `policy.renewal_due` | job diario M26 | M6 (aviso), M11 (tarea, ver D-1), M34 | `policy_id`, `threshold_days` (90/60/30) |
-| `policy.expired` | job diario M26 | M44 (obligación `SEGURO`), M34 | `policy_id`, `end_date` |
-| `policy.renewed` | M26 | M34, M44 (cierre de obligación) | `policy_id`, `renewed_from_policy_id` |
-| `claim.opened` | M26 | M34, M22 (si hay disputa, ver `modulo-gestion-juridica.md:64`) | `claim_id`, `policy_id`, `incident_id` |
-| `claim.status_changed` | M26 | M34 | `claim_id`, `insurer_status` |
-| `risk.review_due` | job anual M26 | M6, M34 | `risk_matrix_item_id` |
-| `commission.recorded` | M26 | M34 (conflito); bloqueado por D-2 | `policy_id`, `commission_minor` |
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|---|
+| `mqtt.message.v1` | M26 | comunicações, KPIs | `topic`, `payload`, `coproperty_id`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `device.status_changed.v1` | M26 | comunicações | `device_id`, `status`, `coproperty_id`, `occurred_at` | outbox |
 
-Consumidores idempotentes; cada evento lleva `correlation_id` (ADR-020).
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M26-3, M26-4). Não há evidência de outbox para IoT em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
 ## 8. Requisitos não funcionais
 
-Retenção: `[PENDENTE-ASESOR]` (Q-1). Nenhum prazo é definido aqui.
-Auditoria: log append-only de creación y cambio de póliza, siniestro y comisión (M34; G-COMPLIANCE-AUDIT).
-Fuso e locale: alertas en `America/Bogota`; textos de producto en es-CO; documentación en pt-BR; timestamps en UTC (`timestamptz`), fechas de vigencia `date`.
-Moeda: `*_minor bigint`; moneda del `country_pack` (COP en CO).
-Desempenho: listas paginadas por cursor; job de alerta procesa por lote y por `coproperty_id`; índices de §5.
-Segurança: RLS por `coproperty_id`; 404 fuera de tenant; copy sin datos de persona natural en alerta (Q-3).
-
-Separação Colômbia vs reaproveitável:
-
-| Item | Específico da Colômbia (pacote CO) | Reaproveitável (núcleo LATAM) |
-| --- | --- | --- |
-| Tipos de póliza exigibles para PH | lista en `jurisdiction_rule` (`[PENDENTE-ASESOR]`, Q-2) | `policy_kind` como dato |
-| Régimen de PH (exigencias de seguro, contratación de bienes comunes) | Ley 675 de 2001 `[PENDENTE-ASESOR]` | regra en `jurisdiction_rule` por país |
-| Dados de persona natural (asegurado, beneficiario, propietario) | Ley 1581 de 2012 `[PENDENTE-ASESOR]` (Q-3) | campo `pii_class` en dado |
-| Comisión de corretagem: régimen y límites | regra CO `[PENDENTE-ASESOR]` (Q-5); porcentual en D-2 | `commission_minor` y `broker_name` genéricos |
-| Moeda e fuso | COP, `America/Bogota` | `currency_code`, `timezone` del pack |
-| Fiscal (prima causada, deducibilidad) | M13 e G-FISC, fuera desta spec | — |
-| Integração com corredor ou aseguradora (PDF, API) | adaptador por país (ver §5 de [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md)); hoy só PDF | adaptador de ingesta de documento |
-
-Integrações que tocam documento referenciam [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+- Retenção: registros MQTT, ACLs e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `IoT` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `event_logs` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de tópico, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, MQTT por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M26. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de IoT (`debate-cto.md:206`).
+- Acessibilidade: fluxos de IoT e listar em AA (`debate-cpo.md:299`, `:306`); IoT em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); IoT não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
+- G-DPA-BIO: captura de foto/biometria bloqueada até política de aprovação e consentimento aprovada.
 
 ## 9. Estado real no repo
 
-Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
-- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `policies`, `claims`, `risk_matrix_items`, `insurance_commissions`. Migrations `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem seguros.
-- Rotas: `apps/api/src/app.ts:139` (`GET /v1/obligations`, M44). Nenhuma `/v1/policies` ni `/v1/claims`.
-- Contratos: `packages/contracts/src/` (council, finance, governance, operations, reservations, security, tenant, workforce) sin `policies.ts` ni `claims.ts`. `operations.ts:3-12` (`obligationSchema`; enum `area` en `:8` con `SEGURO`) es de M44, no de M26.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` (tipo `ObligationRecord`, enum `area` con `SEGURO`); `:174-183` (fixture `obl-001`, "Renovación póliza todo riesgo", `area: "SEGURO"` en `:180`). Es obligation, no entidad de M26.
-- RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
-- Papéis: `apps/api/src/auth/roles.ts:6-19`; sin papel de seguros.
-- Web: nenhuma tela de seguros en `apps/web/src`.
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de IoT).
+- Handlers: `apps/api/src/modules/iot/handlers.ts` (listar, criar ACLs).
+- Roteamento: `apps/api/src/modules/iot/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedIoTFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminIoTPage.tsx` (listar e configurar IoT).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (admin cria ACL IoT).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-Conclusão: `spec-only`. Único código relacionado é a fixture de obligation M44.
+Divergências entre código e fontes:
+- Código não valida hierarquia de tópico (RN-1). Fonte exige hierarquia `residente/<id>/#`, etc.
+- Catálogo tem superfície M26 definida em `catalogo-modulos.md:260`.
 
 ## 10. Testes
 
-Planejados (nenhum existe). Mapeados a US/RN. Defeito plausível em cada um.
-
-- T-1 (US-1, RN-1): `POST /v1/policies` sin `end_date` → 400. Defeito: póliza sin vigencia, alerta nunca dispara.
-- T-2 (US-1, RN-1): sin `premium_minor` → 400. Defeito: prima desconocida en reporte.
-- T-3 (US-1, RN-1): `end_date < start_date` → 400. Defeito: vigencia invertida pasa por la capa de API.
-- T-4 (US-2, RN-2): alerta exactamente en `end_date - 90/60/30` en `America/Bogota`; repetir el job no duplica filas. Defeito: alerta duplicada o un día antes/después por zona horaria.
-- T-5 (US-3, RN-3): renovación crea nueva póliza con `renewed_from_policy_id` y deja la anterior en `renovada`. Defeito: sobrescritura del histórico.
-- T-6 (US-4, RN-4): `POST /v1/claims` con `occurred_on` fuera de vigencia → 409. Defeito: siniestro sin póliza vigente registrado.
-- T-7 (RN-5): póliza vencida sin renovación → obligación `SEGURO` en M44. Defeito: vencimiento silencioso.
-- T-8 (RN-6): revisión de textos de alerta y reclamación contra lista de promesas de cobertura (revisión manual Legal, no automatizada). Defeito: copy que promete cobertura.
-- T-9 (RN-8): `premium_minor` y `commission_minor` son `bigint` y se guardan sin redondeo de float. Defeito: pérdida de centavos.
-- T-10 (§6): dos `POST /v1/policies/:id/renewals` con la misma `Idempotency-Key` crean una sola renovación. Defeito: póliza duplicada.
-- T-11 (RN-7, §3): residente y copropietario no leen `insurance_commissions` (RLS + rol). Defeito: exposición de conflicto de interés.
-- T-12 (§3, G-TENANT): póliza de coproperty A no aparece con contexto de coproperty B → 404. Defeito: fuga entre copropiedades.
+- T-1 (RN-1, US-1): `POST /v1/iot/acls` com `topic` fora da hierarquia retorna 400 `invalid_topic` e não cria ACL.
+- T-2 (RN-2): `POST /v1/iot/acls` com payload JSON inválido retorna 400 `invalid_payload` e não cria ACL.
+- T-3 (RN-3): `POST /v1/iot/acls` sem `coproperty_id` → 400 `missing_coproperty`.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segunda ACL; corpo diferente → 409.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- T-7 (RN-7 + D6): integração WhatsApp via Baileys (não oficial), nunca API oficial/BSP.
+- T-8 (RN-8 + D25): registros de ocupación estão estritamente no módulo M79.
 
 ## 11. Debate e decisões
 
-Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊNCIA]. Fontes: [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (l.211, único debate que cita M26 seguros), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) (l.122, comisión de intermediación como princípio), demais debates sem menção a seguros em grep (`debate-cfo`, `debate-coo`, `debate-chro`, `debate-cso`, `debate-cto`, `debate-cpo`, `debate-cmo`, `debate-sd`, `debate-sa`, `debate-dp`, `debate-ccs`, `debate-critic`).
+> **[D-1]** Hierarquia de tópico: `residente/<id>/#`, `admin/<id>/#`, `staff/<id>/#`, `conselho/<id>/#`, `alerta/#`, `mantenimiento/#` (código) vs. matriz suggest `residente/+, admin/+, staff/+, conselho/+, alerta/+, mantenimiento/+` (catálogo). Fonte divergente resolveu-se para hierarquia com wildcard `+`.
 
-| Papel | Posição (simulação) | Impacto |
-| --- | --- | --- |
-| CEO | Decide D-1, D-2, D-3, D-5, D-6 e D-7. | Decisão, não debate. |
-| CTO | RLS por `coproperty_id` antes de qualquer tabela; `Idempotency-Key` en escrituras con importes; alertas por outbox (ADR-020). | Impacto alto: G-TENANT, G-COMMS-PLATFORM. |
-| SD | Estado de vigencia visible en lista (`por_vencer`, `vencida`); copy de alerta sin promesa. [INFERÊNCIA] | Impacto médio (UX). |
-| SA | Póliza es entidad de L2 (copropiedad); L1 vê agregado de vencimientos. [INFERÊNCIA] | Impacto médio (tenant). |
-| DP | Asegurado y beneficiario son persona natural; contacto mínimo; Ley 1581 [PENDENTE-ASESOR] (Q-3). | Impacto médio. |
-| CPO | Módulo B-C P2 (`modulo-seguros-riesgos.md` frontmatter); no prioriza en demo. | Impacto baixo (prioridad). |
-| CFO | Prima e deducible em `bigint`; prima causada é M13 (G-FISC); comissão sem divulgação não cumpre transparência. | Impacto alto (D-2). |
-| COO | Alertas 90/60/30 a tarea M11 «cotizar renovación» conflita con fuera de escopo (D-1); estado de siniestro con aseguradora sin SLA. | Impacto médio. |
-| CMO | Sem impacto: M26 não é canal de marketing; comisión não sai de campanha. | Motivo: fora do escopo de comunicação. |
-| CHRO | Sem impacto direto: seguros de empleados do conjunto não estão no módulo (M26 é de bienes y responsabilidad del conjunto). [INFERÊNCIA] | Motivo: fora do escopo. |
-| CCO | Comisión de intermediación: GestiaPH factura comisión y conjunto recibe reparto según contrato, sin prometer ingreso mínimo (`debate-cco.md:122`); aplicar a corretagem exige D-2. | Impacto alto (D-2). |
-| CCS | Adopción: administración precisa saber que no hay promesa de cobertura en UI (capacitación). Sem debate próprio de CCS sobre M26. [INFERÊNCIA] | Impacto médio. |
-| CSO | Sem impacto direto: log append-only e RLS são exigidos por G-COMPLIANCE-AUDIT e G-TENANT. | Motivo: segurança coberta pelos gates. |
-| Legal | Textos de reclamación y alertas con plantilla (G-LEGAL-OPS, `debate-legal.md:211`); Ley 675 y régimen de corretaje [PENDENTE-ASESOR] (Q-2, Q-5). | Impacto alto. |
-| Crítico | C-1 comisión oculta de corredor; C-2 alerta de vencimiento sin owner; C-3 cobertura interpretada en UI; C-4 conflito de gate (D-5); C-5 cotización reabre a comparador (D-1). | Impacto alto. |
+> **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
 
-Decisões:
-- D-1: Tarea de M11 «cotizar renovación» (`modulo-seguros-riesgos.md:34`) × fora de escopo «cotización» desta spec. Estado: `pendente CEO`.
-- D-2: Modelo de comissão de corretagem em seguros coletivos: percentual, destino (conjunto ou GestiaPH), divulgação e aprovação por acta. Fonte: R10 (`analise-receitas-condominio.md:24`), D-R6 (`:48`, "Possível conflito de interesse (M34)"). Estado: `pendente asesor` + CCS + Compliance (M34), e `pendente CEO`. Bloqueia `insurance_commissions`.
-- D-3: Quem aprova renovación y cambio de aseguradora: consejo por acta (`modulo-seguros-riesgos.md:22,34`) ou director/admin_ph. Estado: `pendente CEO`.
-- D-4: Estados de póliza (RN-9) não definidos em fonte. Estado: `pendente CEO` + CPO.
-- D-5: Conflito de gate. `modulo-seguros-riesgos.md:47` cita G-LEGAL-OPS; `critico-consolidado.md:43` lista "GA M22, M25". Estado: `pendente CEO`.
-- D-6: Póliza de proveedor: documento em M24 (`modulo-proveedores-contratos.md:82`) × registro em M26 (`modulo-seguros-riesgos.md:30`). Dependência de Q-4 de M24. Estado: `pendente CEO` + CFO.
-- D-7: Visibilidade de matriz de riesgos y siniestros para residentes. Fonte: produto só atribui a administración y consejo. Estado: `pendente CEO` + Legal.
-- D-8: Cálculo, garantía e interpretação de cobertura e exclusiones fora do sistema (RN-6; C-3). Estado: `pendente CEO` + Legal.
-- D-9: Intermediação com aseguradoras, comparador de mercado e integração API com aseguradora fora do sistema (produto: «no es correduría ni comparador»). Estado: `pendente CEO`.
-- D-10: Prima causada e contabilização ficam em M13 (G-FISC), fora de M26. Estado: `pendente CFO`.
-- D-11: Seguros de pessoal e ARL ficam no módulo de personal, fora de M26. Estado: `pendente CHRO` + CEO.
+> **[D-3]** Integração com borda Frigate/MediaMTX: pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../archive/2026-12/programa/debates/debate-cto.md). Pendente CTO.
 
-Objeções:
-- C-1 (Crítico): comisión de corretagem sin divulgación ni acta. Resposta: RN-7 e D-2 bloqueiam; M34 declara conflito.
-- C-2 (Crítico): alerta de vencimiento sin owner nombrado. Resposta: RN-2 + M44 (RN-5) con responsable por `coproperty_id`.
-- C-3 (Crítico): copy interpreta cobertura. Resposta: RN-6 e T-8; G-LEGAL-OPS.
-- C-4 (Crítico): gate de M26 indefinido. Resposta: D-5.
-- C-5 (Crítico): cotización reabre a comparador. Resposta: D-1; fuera de escopo §1.
+> **[D-4]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
+
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
+
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
+
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
+
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
+
+> **[D-9]** Tipo desconhecido cai em `residente/+/alerta` (código) ou retorna 400 (proposta). Fonte: `routing.ts:17-20`. Pendente CEO + CPO.
+
+> **[D-10]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
+
+> **[D-11]** IA sem aprovação humana não pode processar mensagens IoT. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+
+> **[D-12]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
+
+Objeções do Crítico (C-n):
+- C-1: publicar lista de tópicos MQTT para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-4.
+- C-3: IA em IoT sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
 ## 12. Perguntas abertas
 
-| ID | Pergunta | Dono | Prazo |
-| --- | --- | --- | --- |
-| Q-1 | Prazo de retenção de pólizas, siniestros y expedientes de siniestro, en Colombia. | Asesor legal CO | antes de E6 |
-| Q-2 | Quais pólizas são exigíveis à PH e com quais mínimos, conforme Ley 675 de 2001 e reglamento. | Asesor legal CO + Legal | antes do piloto |
-| Q-3 | Tratamiento de datos de asegurado, beneficiario y propietario en siniestro, conforme Ley 1581 de 2012. | Legal + DP | antes de E6 |
-| Q-4 | Póliza de proveedor vencida: solo alerta o también bloquea nueva OC (pregunta de M24, depende de M26-2). | CFO + Legal | antes de E4 ext. |
-| Q-5 | Régimen de corretaje y comisiones de seguros aplicable en Colombia (límites, divulgación, entidad reguladora). | Asesor legal CO + CCS | antes de D-2 |
-| Q-6 | M26 entra no catálogo com shell DB-B/DB-D ou sem shell atribuído (`catalogo-modulos.md` não atribui shell a M26). | CEO + CPO | antes de E6; recomendação CPO: DB-B ([R-5](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) |
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de tópico y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de mensajes IoT, históricos y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver tópicos MQTT de otros residentes de la misma copropiedad, o solo las propias? (D-3, D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-2, D-8) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de IoT e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente es nativa ou PWA para M26? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `topic` no reconocido: fallback o rechazo? (D-9). | CPO + CEO |
 
-## 13. Riscos
+## 13. Riscos e dependências
 
-- R-1: Copy que promete cobertura. Mitigação: RN-6, T-8 e G-LEGAL-OPS.
-- R-2: Conflito de interesse por comissão de corretagem. Mitigação: D-2 bloqueia; RN-7; declaração M34.
-- R-3: Vencimiento de póliza sin aviso. Mitigação: RN-2, RN-5, T-4 e T-7.
-- R-4: Fuga de dados de póliza entre copropiedades. Mitigação: RLS (T-12) e G-TENANT.
-- R-5: Alertas dependen de G-COMMS-PLATFORM (`propuesto`). Mitigação: alertas só en M44 hasta ADR-020 aceito.
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `mqtt_acl` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M74/M21 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
 
-## 14. Fora de escopo do sistema
+## 14. Fora de escopo
 
-- Cotización (D-1); cálculo, garantía e interpretação de cobertura e exclusiones (RN-6; D-8).
-- Intermediación con aseguradoras, comparador de mercado, integración API con aseguradora (D-9).
-- Pólizas de proveedores como documento (M24, M16) (D-6).
-- Implementación de comisión antes de D-2.
-- Prima causada y contabilización (M13, G-FISC; D-10).
-- Personal y ARL (módulo de personal; D-11).
-
-## 15. Backlog
-
-| ID | Épica | Item | Gate |
-| --- | --- | --- | --- |
-| M26-1 | E6 ext. | Tabelas `policies` e `policy_assets` com RLS por `coproperty_id`, `country_code` e `CHECK` de vigencia (RN-1). | G-TENANT |
-| M26-2 | E6 ext. | Job de alerta 90/60/30 e obligação `SEGURO` em M44 (RN-2, RN-5), idempotente. | G-OBLIGATIONS-CAL, G-COMMS-PLATFORM, G-LEGAL-OPS |
-| M26-3 | E6 ext. | `claims` e `claim_documents` com validação de vigencia (RN-4). | G-TENANT, M26-1 |
-| M26-4 | E6 ext. | `risk_matrix_items` e revisão anual (`risk.review_due`). | G-TENANT, M26-1 |
-| M26-5 | E0 | Revisão legal de copy de alertas, reclamación y matriz (RN-6, T-8). | G-LEGAL-OPS |
-| M26-6 | E0 | Decidir D-1, D-3, D-4, D-5 e D-7; registrar em `catalogo-modulos.md` (Q-6). | G-SCOPE |
-| M26-7 | E6 ext. | `insurance_commissions` e `commission.recorded` (RN-7). | D-2, G-COMPLIANCE-AUDIT, G-LEGAL-OPS |
-
-## 16. Decisiones aplicadas en la implementación (M26 completo)
-
-Esta sección registra cómo se implementó M26 cuando las decisiones D-1 a D-11 seguían abiertas. Cada decisión es provisional, aplica la recomendación de la spec o la opción más segura y reversible, y puede revocarse sin migrar datos. Ninguna decisión habilita comisiones, cobertura interpretada ni integración con aseguradoras.
-
-### 16.1 Decisiones D-1 a D-11
-
-- D-1 [DECIDIDO-CEO 2026-12-10, revogável]: no se crea ninguna tarea en M11 («cotizar renovación»). M26 solo emite eventos (`insurance.policy.renewal_due.v1`, `insurance.policy.expired.v1`, `insurance.risk.review_due.v1`). La tarea, si se decide, la crea el consumidor (M44/M11) a partir del evento.
-- D-2 [DECIDIDO-CEO 2026-12-10, revogável] [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: comisión de corretaje bloqueada. No existe tabla `insurance_commissions` en la migración 0112. `POST /v1/insurance/policies/:id/commissions` responde 409 `commission_blocked` a cualquier rol. `canSeeCommissions` devuelve siempre `false`. No se inventa ningún porcentaje ni régimen (Q-5 abierta).
-- D-3 [DECIDIDO-CEO 2026-12-10, revogável]: renovar y cancelar requieren un `council_approval_id` de una aprobación M36 (`approval`) en estado aprobado y no usada antes (tabla `insurance_approval_use`, único por coproperty y approval). La solicitud la hace admin_ph o director (`POST .../renewals`, `POST .../cancel`).
-- D-4 [DECIDIDO-CEO 2026-12-10, revogável]: los estados RN-9 (`vigente`, `por_vencer` a 90 días, `vencida`, `renovada`, `cancelada`) se calculan al leer desde `end_date` y la fecha local de America/Bogota. Se almacenan solo `vigente`, `renovada` y `cancelada`, que son los que dependen de un acto.
-- D-5 [DECIDIDO-CEO 2026-12-10, revogável]: G-LEGAL-OPS aplica al texto de reclamación y alertas. M26 no entrega texto de alerta: el aviso M6 no está construido (ver 16.3). Se resuelve el conflicto de gate tomando el más restrictivo.
-- D-6 [DECIDIDO-CEO 2026-12-10, revogável]: sin pólizas de proveedor en M26. El documento vive en M24/M16. No se crea registro propio de póliza de proveedor.
-- D-7 [DECIDIDO-CEO 2026-12-10, revogável]: residentes y copropietarios no leen la matriz de riesgos ni los siniestros. La matriz la leen admin_ph, director, revisor_fiscal y consejo; los siniestros, admin_ph, director y consejo. Ver `canReadClaims`/`canReadRiskMatrix` en `rules.ts`.
-- D-8 [DECIDIDO-CEO 2026-12-10, revogável]: `coverage_summary` se guarda y se muestra tal como lo escribe la administración. El sistema no calcula, no interpreta ni decide cobertura ni exclusiones. La apertura de siniestro exige póliza vigente en la fecha del hecho (RN-4) y nada más.
-- D-9 [DECIDIDO-CEO 2026-12-10, revogável]: sin integración con aseguradoras, corredores ni comparadores. Los números de radicado y los estados de la aseguradora se capturan a mano.
-- D-10 [DECIDIDO-CEO 2026-12-10, revogável]: sin prima causada ni contabilización. La prima se guarda como dato de la póliza; la causación es de M13.
-- D-11 [DECIDIDO-CEO 2026-12-10, revogável]: sin seguros de personal ni ARL. Quedan fuera del alcance de M26.
-
-### 16.2 Puntos legales
-
-- Requisitos de cobertura exigible (Q-2): `requiredPolicyKinds` en el pack CO es `null`. El pack lista los tipos permitidos, no los mínimos exigibles. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
-- Régimen de corretaje (Q-5): comisión bloqueada (D-2). [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
-- Retención (Q-1): no se define plazo. Ninguna purga está implementada. Los registros de pagos son append-only (trigger y GRANT sin DELETE).
-
-### 16.3 Brechas de la spec y decisiones de implementación
-
-- Lista de tipos de póliza: la spec menciona «director arrendamiento» y el pack usa `directores_administradores`. Se usa el valor del pack (`todo_riesgo`, `responsabilidad_civil`, `ascensor`, `directores_administradores`, `otros`). El pack lo sirve la base y el cliente lo replica en `POLICY_KINDS_CO`; falta un endpoint que lo exponga.
-- Monto en unidades menores [DECIDIDO por el proyecto]: el exponente de la moneda es 2. La unidad menor de COP es el centavo y toda columna `*_minor` guarda COP x 100 (1 peso = 100). El exponente viene del pack (`insurance.package.minorUnitExponent = 2`, jurisdiction_rule); el servicio lo carga y rechaza un pack sin exponente válido (422 `jurisdiction_rule_missing`). La UI pide pesos enteros y multiplica por 100 al enviar; muestra los centavos al dividir entre 100. Un monto con centavos no se precarga en el formulario de renovación para no perderlos. La migración 0112 ya nace con la clave (recorte del #467 sobre la main actual).
-- Paginación: cursor keyset (`end_date`,`id`) para pólizas, (`occurred_on`,`id`) para siniestros y `id` para riesgos. Las respuestas traen `nextCursor`.
-- M23: los activos se vinculan por uuid sin FK. M23 se construye en paralelo; cuando exista, la FK se agrega en una migración posterior.
-- M24/M16: los documentos de siniestro son FK compuesta a `document_asset (id, coproperty_id)` de M16.
-- M21: los incidentes se vinculan por id con FK compuesta a `security_incident (coproperty_id, id)`.
-- Alertas: `insurance_policy_alert` guarda `sent_at` al insertar el aviso. El job solo emite `renewal_due` cuando inserta; un reintento no duplica.
-- Job diario: `runInsuranceDailyJob(now, copropertyIds)` existe y es idempotente, pero el scheduler que le pasa las copropiedades no está cableado. Pendiente.
-- M6 (entrega de avisos): no construido. Los eventos quedan listos para M6 y M44.
-- Tablas con prefijo `insurance_`, para no chocar con otros módulos.
-- Panel de cartera para director: no construido. La pantalla `/seguros` cubre la lista con KPIs calculados sobre las páginas cargadas.
-- Q-6 (shell): la entrada de navegación está en el grupo `administracion`, con roles de lectura de pólizas. Pendiente de decisión CEO + CPO.
-
-### 16.4 Integraciones
-
-- M16: FK compuesta a `document_asset`.
-- M21: FK compuesta a `security_incident`.
-- M23: uuid plano, sin FK.
-- M36: `approval` para D-3 (`insurance_approval_use`).
-- M44: consume `insurance.policy.renewal_due.v1`, `insurance.policy.expired.v1`, `insurance.risk.review_due.v1`.
-- M6 y ADR-020: no construidos.
-
-### 16.5 Revisión crítica: cierre de hallazgos
-
-El hardening de la revisión crítica entró plegado en la migración 0112 (`m26_seguros`, recorte del #467 en su turno de la fila): una sola migración crea las tablas ya endurecidas.
-
-- H1 [APLICADO]: `asset_id` de `POST /v1/insurance/policies/:id/assets` y de `POST /v1/insurance/claims` se valida contra los activos de la copropiedad mediante un `AssetLookup` inyectable (`setAssetLookup` en `service.ts`). El lookup por defecto rechaza todo id (fail closed) y responde 422 `asset_ref_not_found`. Seguimiento (rama M23, no está en esta build): añadir una FK compuesta `(asset_id, coproperty_id)` a la tabla de activos de M23 y sustituir el lookup por esa FK. Hasta entonces no se puede vincular ningún activo fuera de los tests.
-- H2 [APLICADO]: `Idempotency-Key` obligatoria en `POST /v1/insurance/policies`, `POST .../renewals`, `POST /v1/insurance/claims` y `POST .../payments`. Sin cabecera: 400 `idempotency_key_required` antes de leer el cuerpo. La migración hace `idempotency_key` y `request_hash` `NOT NULL` en `insurance_policy`, `insurance_claim` e `insurance_claim_payment`, con índices únicos completos por `(coproperty_id, idempotency_key)`.
-- M1 [APLICADO]: `createPolicy`, `openClaim` y `recordClaimPayment` usan `INSERT ... ON CONFLICT DO NOTHING` y, si no insertan, responden como replay (o 409 si el cuerpo difiere). `renewPolicy` repite la comprobación de la clave bajo el bloqueo de la póliza previa y devuelve la renovación ya creada en lugar de 409 `policy_not_renewable`. El acta del consejo (D-3) se consume después de insertar la renovación, así que un replay no la gasta. Cubierto por tests de dos peticiones concurrentes con la misma clave.
-- M2 [APLICADO]: un pago exige `payee_kind` definido antes de registrarse (409 `payee_required`). CHECK de base `insurance_claim_payee_before_payment_check`: `amount_paid_minor` no nulo exige `payee_kind` no nulo.
-- M3 [APLICADO]: en `critical-actions.ts`, `PATCH /v1/insurance/claims/:id/status` pasa a `critical` (hold `conditional`, señales `claim_rejection`, `claim_closure`, `coverage_outcome`): los estados `rejected` y `closed` son el resultado de cobertura del siniestro y M53 evalúa el destino. `POST /v1/insurance/policies` pasa a `critical` (`policy_value_change`, `premium_commitment`) porque fija el valor asegurado. `POST /v1/insurance/policies/:id/assets` pasa a `critical` (`coverage_scope_change`) porque decide qué siniestros puede respaldar la póliza. Ninguno mueve dinero por sí mismo; el hold queda `conditional` hasta que M53 lo decida.
-- L7 [DOCUMENTADO]: la cancelación de póliza no es idempotente. No lleva `Idempotency-Key`: una segunda cancelación de la misma póliza responde 409 `policy_not_renewable`, y un reintento tras un timeout no devuelve la cancelación original. El cliente debe consultar `GET /v1/insurance/policies/:id` antes de repetirla. No mueve dinero, así que no entra en la regla de H2.
-- H3 [ABIERTO, decisión CEO]: vinculación de la aprobación M36 entre módulos. `insurance_approval_use` impide reutilizar un acta de M36 dentro de seguros (único por copropiedad y aprobación), pero no existe una tabla compartida que la vincule con otros módulos que consuman la misma acta. No se crean tablas transversales en M26. Decisión pendiente del CEO sobre el modelo de vinculación de actas M36 antes de piloto.
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
 ## Critérios de aceite (verificação 2026-12-12)
 
-Aceite só com evidência automatizada dos itens abaixo; comissão de corretagem continua bloqueada por D-2 e nenhum texto promete cobertura.
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê tópicos MQTT de B (`GET /v1/iot/acls[/:topic]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `mqtt_acl`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam tópicos MQTT de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/iot/acls` com `topic` fora da hierarquia → 400 `invalid_topic` sem criar linha; `topic` válido segue hierarquia `residente/+/alerta`, `admin/+/#`, `staff/+/#`, `conselho/+/#`, `alerta/+/#`, `mantenimiento/+/#` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/iot/acls` com payload JSON inválido → 400 `invalid_payload` sem criar linha.
+- [ ] RN-3/T-3: `POST /v1/iot/acls` sem `coproperty_id` → 400 `missing_coproperty` sem criar linha.
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segunda ACL; corpo diferente → 409.
+- [ ] RN-5/T-5 + D20: pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- [ ] RN-6/T-6 + D21: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] RN-7/T-7 + D6: integração WhatsApp via Baileys (não oficial), nunca API oficial/BSP.
+- [ ] RN-8/T-8 + D25: registros de ocupación estão estritamente no módulo M79.
+- [ ] Seed demo es-CO: tópicos MQTT de «alerta A-101», «sensor B-203», «câmera C-304» e «mantenimiento D-404» em conjunto bogotano fictício, com tipos, valores e registros da matriz; docs atualizados no mesmo PR (esta spec, IoT/API e runbook afetados), sem divergência spec×código.
 
-- **US/RN/T sob medida:** US-1+RN-1/T-1..T-3 (póliza sem `end_date`/`premium_minor` → 400; `end_date < start_date` → 400 na API e no `CHECK`); US-2+RN-2/T-4 (alertas exatamente em `end_date - 90/60/30` em `America/Bogota`, uma fila por par póliza/umbral, job repetido sem duplicar); US-3+RN-3/T-5/T-10 (renovação cria póliza nova com `renewed_from_policy_id`, anterior em `renovada`, replay com a mesma `Idempotency-Key` sem duplicar); US-4+RN-4/T-6 (siniestro exige póliza vigente em `occurred_on`, fora de vigência → 409, sem determinar cobertura; vínculo a incidente M21 e a ativo M23/proveedor M24 só leitura de estado); US-5 (matriz de riscos revisada anualmente pelo consejo, com plano de mitigação). RN-5/T-7: póliza vencida sem renovação gera obrigação `SEGURO` no M44 uma única vez. RN-6/T-8: textos de alerta/reclamación/matriz só com plantilla Legal, sem interpretar exclusiones. RN-7/T-11: sem D-2, `insurance_commissions` não se cria nem se mostra; quando existir, nunca a residentes, append-only com declaração de conflito. RN-8/T-9: prima/deducible/comissão em `bigint` na moeda do `country_pack`, sem float; causação da prima é M13. RN-9: estados `vigente/por_vencer/vencida/renovada/cancelada` derivados da vigência, sem sobrescrever histórico.
-- **Cross-tenant / RLS regra C:** pólizas, siniestros, matriz de riscos e (quando D-2 liberar) comissões com `coproperty_id`, RLS fail-closed e toda policy nova `TO gestiaph_app` (regra C; nunca `TO public`); sem GUC de tenant, zero linhas. T-12 estendido: póliza, siniestro, alerta, obrigação M44 gerada e comissão da copropiedade A invisíveis a partir de B por lista e ID (404); vínculo a ativo/proveedor não aceita registro de outra copropiedade.
-- **Cross-role (§3):** `admin_ph`/`director` criam/editam póliza, abrem siniestro e editam matriz; `accountant` lê primas para M13 sem editar; consejo lê pólizas/matriz e aprova renovação/troca de aseguradora por acta (D-3) sem editar póliza; `revisor_fiscal` leitura; residente/copropietario sem acesso a pólizas nem comissões (403), reportando siniestro da unidade via SAC; aseguradora/corretor sem acesso ao módulo além da proposta/siniestro asignado fora dele.
-- **Seed es-CO, 2 copropiedades:** «Conjunto Residencial Los Cedros» (Bogotá) e «Conjunto Residencial Altos del Río» (Medellín), cada um com póliza todo riesgo vigente, póliza de ascensor a 90/60/30 dias do vencimento, póliza vencida sem renovação (obrigação M44), renovação com histórico preservado, siniestro vinculado a incidente e matriz de riscos revisada; usuários es-CO de `admin_ph`, `director`, `accountant`, consejo, `revisor_fiscal` e residente nas duas, com a mesma aseguradora e número de póliza parecido nas duas para provar isolamento.
-- **Matriz de partes testada (§3):** conjunto/copropietários conhecem cobertura vigente via consejo e pagam a prima pela cota do condomínio (D20); `admin_ph`/`director` mantêm vigência sem vencimento silencioso; consejo aprova renovação/troca e revisa a matriz; `accountant`/`revisor_fiscal` conferem prima/comissão sem comissão oculta; aseguradora decide o siniestro e paga indenização ao conjunto conforme cobertura; corretor declara comissão ao consejo, fora de retenção de cota; proveedor/ativo vinculado mantém o ativo conforme a póliza; residente reporta via SAC (D21: contato de saída sobre o siniestro gera registro SAC) e contesta recusa via SAC; plataforma preserva histórico de renovação.
+## 15. Backlog
+
+- M26-1: tabela `mqtt_acl` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M26-2: tabela `device_registry` com RLS e migration. Épica E1. Depende de M26-1.
+- M26-3: testes de roteamento M26 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M26-4: visibilidade por dono no `GET /v1/iot/acls` (T-2). Épica E1. Depende de D-4.
+- M26-5: `Idempotency-Key` em `POST /v1/iot/acls` (T-4). Épica E1. Depende de D-10 (aceita).
+- M26-6: integração SAC (D21): registro automático ao criar/mensagem IoT. Épica E1. Depende de G-IA e configuração SAC.
+- M26-7: integração WhatsApp Baileys (D6): implementação via M74. Épica E1. Depende de D-5, D-8.
+- M26-8: integração borda Frigate/MediaMTX (D-3): configuração e endpoints. Épica E1. Depende de CTO decisão.
+

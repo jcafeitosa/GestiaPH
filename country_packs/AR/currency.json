@@ -1,0 +1,9 @@
+{
+  "country_code": "AR",
+  "currency_name": "Peso Argentino",
+  "currency_symbol": "$",
+  "currency_code": "ARS",
+  "format": "#,##0.##",
+  "decimal_separator": ",",
+  "thousands_separator": "."
+}

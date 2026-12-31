@@ -44,7 +44,10 @@ RUN mkdir -p /app/data && chown 10001:10001 /app/data
 ENV HOST=0.0.0.0
 ENV PORT=3100
 ENV GESTIAPH_DATA_DIR=/app/data
+# B-47: see apps/api/Dockerfile.
+ENV BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 EXPOSE 3100
 
 USER 10001:10001
-CMD ["bun", "src/headless.ts"]
+# B-44: see apps/api/Dockerfile.
+CMD ["bun", "--no-env-file", "src/headless.ts"]
