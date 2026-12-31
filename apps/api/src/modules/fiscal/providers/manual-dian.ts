@@ -22,7 +22,7 @@ const HEX_64 = /^[0-9a-f]{64}$/;
 // CUFE/CUDE: SHA-384 (Anexo Técnico 1.9 §11.2 and §11.4), field length 96 (FAD06, FBH04, FBI04, FAI03).
 // Lowercase hex encoding of the 96-char value is inferred from the length; the annex text read does not state it.
 const FISCAL_CODE = /^[0-9a-f]{96}$/;
-const NIT = /^\d{6,12}$/;
+export const NIT = /^\d{6,12}$/;
 const PREFIX = /^[A-Z0-9]{1,4}$/;
 const CONSECUTIVE = /^\d{1,12}$/;
 

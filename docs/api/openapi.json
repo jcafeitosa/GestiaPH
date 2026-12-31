@@ -18557,7 +18557,7 @@
         "operationId": "getV1FiscalEmisoresByEmisorIdFila",
         "parameters": [
           {
-            "description": "Issuer id in the form NIT-prefix: the tax id with its check digit, a dash, then the invoice prefix.",
+            "description": "Issuer id in the form NIT-prefix: the NIT digits only (6 to 12), a dash, then the invoice prefix.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -19033,7 +19033,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFila",
         "parameters": [
           {
-            "description": "Issuer id in the form NIT-prefix: the tax id with its check digit, a dash, then the invoice prefix.",
+            "description": "Issuer id in the form NIT-prefix: the NIT digits only (6 to 12), a dash, then the invoice prefix.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -19641,7 +19641,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdEvent",
         "parameters": [
           {
-            "description": "Issuer id in the form NIT-prefix: the tax id with its check digit, a dash, then the invoice prefix.",
+            "description": "Issuer id in the form NIT-prefix: the NIT digits only (6 to 12), a dash, then the invoice prefix.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -20171,7 +20171,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdFaturar",
         "parameters": [
           {
-            "description": "Issuer id in the form NIT-prefix: the tax id with its check digit, a dash, then the invoice prefix.",
+            "description": "Issuer id in the form NIT-prefix: the NIT digits only (6 to 12), a dash, then the invoice prefix.",
             "in": "path",
             "name": "emisorId",
             "required": true,
@@ -20662,7 +20662,7 @@
         "operationId": "postV1FiscalEmisoresByEmisorIdFilaByItemIdRegistro",
         "parameters": [
           {
-            "description": "Issuer id in the form NIT-prefix: the tax id with its check digit, a dash, then the invoice prefix.",
+            "description": "Issuer id in the form NIT-prefix: the NIT digits only (6 to 12), a dash, then the invoice prefix.",
             "in": "path",
             "name": "emisorId",
             "required": true,

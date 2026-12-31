@@ -24,18 +24,46 @@ import { ROUTE_CATALOG } from "./catalog.ts";
 // KNOWN_GAPS lists routes whose response under the probes is not the contract above. Each entry pins the exact
 // observed status and error code for every probe, with the reason, so the gap stays visible and cannot widen
 // silently. The gap tests are not skipped.
+//
+// Explicit exception: the fiscal emisor routes (FISCAL_EMISOR_PREFLIGHT_ROUTES) run fiscalEmisorPreflight before the
+// tenant transaction (app.ts), so the caller check (401) and the emisorId format (400 invalid_emisor_id) answer before
+// tenant/guard.ts. The probes fill :emisorId with PARAM_UUID, which is not an emisorId, so they answer
+// invalid_emisor_id. The order (auth, then format, then guard) is pinned by the "fiscal emisor routes" block below,
+// with a valid emisorId that reaches the guard.
 
 /** A v4 uuid used for every path parameter. */
 const PARAM_UUID = "7f3c1d2e-5a6b-4c8d-9e0f-1a2b3c4d5e6f";
+/** A valid emisorId (NIT digits, dash, prefix). It passes the format check and reaches the tenant guard. */
+const VALID_EMISOR_ID = "900123456-FE";
+/** An emisorId that fails the format check (legacy key with its check digit). */
+const INVALID_EMISOR_ID = "900123456-7-FE";
+const HAS_DB = (process.env.TEST_DATABASE_URL ?? "") !== "";
 
 type Observed = { status: number; error?: string };
 
+const FISCAL_EMISOR_PREFLIGHT_ROUTES: readonly string[] = [
+  "GET /v1/fiscal/emisores/:emisorId/fila",
+  "POST /v1/fiscal/emisores/:emisorId/fila",
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/registro",
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/faturar",
+  "POST /v1/fiscal/emisores/:emisorId/fila/:itemId/event",
+];
+
+const FISCAL_PREFLIGHT_REASON =
+  "fiscalEmisorPreflight answers 400 invalid_emisor_id before the tenant guard; the probe emisorId is not a valid emisorId (order pinned in the fiscal emisor routes block)";
+const FISCAL_PREFLIGHT_OBSERVED: Observed = { status: 400, error: "invalid_emisor_id" };
+
 /**
- * Routes where the membership check is not the first thing that answers. Empty when every route
- * answers the generic guard denials below.
+ * Routes where the membership check is not the first thing that answers. The fiscal emisor routes are the explicit
+ * exception described above; every other route answers the generic guard denials.
  */
-const KNOWN_GAPS: Record<string, { reason: string; cross: Observed; malformed: Observed; missing: Observed }> = {
-};
+const KNOWN_GAPS: Record<string, { reason: string; cross: Observed; malformed: Observed; missing: Observed }> =
+  Object.fromEntries(
+    FISCAL_EMISOR_PREFLIGHT_ROUTES.map((key) => [
+      key,
+      { reason: FISCAL_PREFLIGHT_REASON, cross: FISCAL_PREFLIGHT_OBSERVED, malformed: FISCAL_PREFLIGHT_OBSERVED, missing: FISCAL_PREFLIGHT_OBSERVED },
+    ]),
+  );
 
 type TenantRoute = { key: string; method: string; path: string };
 
@@ -141,4 +169,63 @@ describe.skipIf((process.env.TEST_DATABASE_URL ?? "") === "")("tenant routes: co
       ).toEqual({ status: 404, error: "unknown_tool" });
     }
   });
+});
+
+// Order for the fiscal emisor routes: caller (401), then emisorId format (400 invalid_emisor_id, before any tenant
+// transaction), then the tenant guard (403 forbidden_coproperty, 400 missing/invalid_coproperty_id). The first two
+// steps need no database. The guard steps reach runInRequestTx and need TEST_DATABASE_URL.
+describe("fiscal emisor routes: order is auth, then emisorId format, then the tenant guard", () => {
+  test("the preflight exception lists every fiscal emisor route in the catalog", () => {
+    const catalogRoutes = Object.keys(ROUTE_CATALOG).filter((key) => key.includes("/v1/fiscal/emisores/:emisorId/"));
+    expect([...catalogRoutes].sort()).toEqual([...FISCAL_EMISOR_PREFLIGHT_ROUTES].sort());
+  });
+
+  for (const key of FISCAL_EMISOR_PREFLIGHT_ROUTES) {
+    const method = key.slice(0, key.indexOf(" "));
+    const pathFor = (emisorId: string): string =>
+      key
+        .slice(key.indexOf(" ") + 1)
+        .replace(":emisorId", emisorId)
+        .replace(/:itemId/g, PARAM_UUID);
+
+    test(`${key}: without credentials the answer is 401 unauthenticated, before the emisorId is parsed`, async () => {
+      resetDevTenantStore();
+      const app = createApp();
+      expect(
+        await call(app, { key, method, path: pathFor(INVALID_EMISOR_ID) }, {}),
+      ).toEqual({ status: 401, error: "unauthenticated" });
+    });
+
+    test(`${key}: an invalid emisorId is 400 invalid_emisor_id before the guard (a foreign coproperty header does not reach it)`, async () => {
+      resetDevTenantStore();
+      const app = createApp();
+      expect(
+        await call(
+          app,
+          { key, method, path: pathFor(INVALID_EMISOR_ID) },
+          { "x-dev-user-id": DEV_USER_ALPHA, "x-coproperty-id": DEV_COPROPERTY_B },
+        ),
+      ).toEqual(FISCAL_PREFLIGHT_OBSERVED);
+    });
+
+    test.skipIf(!HAS_DB)(`${key}: a valid emisorId reaches the guard: foreign coproperty is 403 forbidden_coproperty`, async () => {
+      resetDevTenantStore();
+      const app = createApp();
+      expect(
+        await call(
+          app,
+          { key, method, path: pathFor(VALID_EMISOR_ID) },
+          { "x-dev-user-id": DEV_USER_ALPHA, "x-coproperty-id": DEV_COPROPERTY_B },
+        ),
+      ).toEqual(FORBIDDEN);
+    });
+
+    test.skipIf(!HAS_DB)(`${key}: a valid emisorId without X-Coproperty-Id is 400 missing_coproperty_id`, async () => {
+      resetDevTenantStore();
+      const app = createApp();
+      expect(
+        await call(app, { key, method, path: pathFor(VALID_EMISOR_ID) }, { "x-dev-user-id": DEV_USER_ALPHA }),
+      ).toEqual(MISSING);
+    });
+  }
 });

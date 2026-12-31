@@ -22,7 +22,8 @@ import { randomUUID } from "node:crypto";
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const app = createApp();
 
-const NIT = `9${Date.now() % 100000000}`;
+// Always 9 digits: an unpadded remainder can be shorter and fail the NIT rule (6 to 12 digits).
+const NIT = `9${String(Date.now() % 100000000).padStart(8, "0")}`;
 const PREFIX = `F${Date.now() % 1000}`;
 const EMISOR = `${NIT}-${PREFIX}`;
 const ISSUED_ON = "2026-12-01";
