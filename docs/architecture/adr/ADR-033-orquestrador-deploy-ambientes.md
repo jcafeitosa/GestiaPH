@@ -1,8 +1,8 @@
 ---
 title: ADR-033 — Orquestrador, deploy e ambientes (fecha a parte de hospedagem do ADR-029)
-status: proposed
+status: accepted
 decision_date: 2026-12-10
-decided_by: Líder de infraestrutura e SRE (proposta), com decisões de produto do CEO. Revogável por Julio. O provedor de nuvem exige as mãos de Julio (conta, cobrança).
+decided_by: Líder de infraestrutura e SRE (proposta), com decisões de produto do CEO. Revogável por Julio. O provedor de nuvem exige as mãos de Julio (conta, cobrança). Julio decidiu DigitalOcean (DOKS, Managed PostgreSQL) + Cloudflare (2026-12-11).
 locale: pt-BR
 ---
 
@@ -27,7 +27,7 @@ Restrições que guiam a escolha:
 | C. PaaS de microVMs (ex.: Fly Machines) | Máquina por organização com volume e hibernação, quase pronta | Postgres gerenciado com PITR fraco, dependência de fornecedor, controle de rede e de isolamento do DB menor, residência de dados a conferir |
 | D. Compose em VMs / Swarm | Reaproveita o compose | Não faz instância sob demanda por organização, sem rollout nem autoscaling; não passa no padrão de bigtech |
 
-## Decisão (proposta)
+## Decisão (accepted)
 
 ### 1. Orquestrador: Kubernetes gerenciado (opção A), com três pools de nós
 - **`platform`**: api, web, site, workers, relay do outbox. Stateless, autoscaling.
