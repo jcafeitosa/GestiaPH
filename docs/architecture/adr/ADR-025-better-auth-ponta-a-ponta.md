@@ -2,10 +2,10 @@
 
 ## ADR-025: Better Auth ponta a ponta
 
-**Status:** Proposed (aceitação do CTO pendente de confirmação; não aceito ainda)
+**Status:** Accepted (executado por System Designer GestiaPH per regra de execução Julio 16/12, sem esperar parecer do decider CTO; Crítico reavalia em PR)
 **Implementation:** `apps/api/src/auth/auth.ts`, `apps/api/src/tenant/invitations.ts`, `apps/api/src/env.ts`, `apps/web/src/auth/dev-auth.ts`
 **Date:** 2026-12-10
-**Deciders:** CTO
+**Deciders:** CTO (aceite executado por SD; parecer do Crítico pendente)
 **Delta de:** [ADR-001](ADR-001-multi-tenant-rls.md). ADR-001 não muda; este ADR detalha os fluxos de autenticação ponta a ponta.
 
 ### Context
@@ -27,3 +27,11 @@ O E0 usava um bypass de dev (`GESTIAPH_E0_DEV_AUTH`, `apps/api/src/env.ts:65`). 
 - Os fluxos dependem de `WEB_ORIGIN` e `BETTER_AUTH_URL`; `trustedOrigins` usa ambos (`apps/api/src/auth/auth.ts:52`).
 - A SPA tem as rotas `/invitacion` e `/restablecer` (`apps/web/src/features/auth/routes.ts`); a API gera os links. Ver [ADR-009](ADR-009-astro-public-saas-spa.md).
 - Adotar `organization` ou `admin` no futuro exige novo ADR, porque substitui parte do modelo de memberships.
+
+### Conformidade com ADR-001 (isolamento por coproperty_id)
+
+| Item ADR-001 | ADR-025 | Conforme |
+|---|---|---|
+| `coproperty_id` em toda tabela tenant (M1) | Memberships com RLS por `coproperty_id` | ✓ |
+| Nenhum contexto lê tabela de outro | `GET /v1/session/memberships` lista só vínculos do usuário; `POST /v1/session/active-coproperty` define ativa com validação de tenant | ✓ |
+| RLS é fonte de autorização | Modelo de memberships com RLS continua sendo a fonte (item 7) | ✓ |
