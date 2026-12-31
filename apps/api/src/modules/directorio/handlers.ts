@@ -13,6 +13,7 @@ import {
   getCurrentCoefficients,
   importUnits,
   listUnits,
+  exportUnits,
   listUnitsOfUser,
   publishCoefficientVersion,
   VersionAlreadyPublishedError,
@@ -178,6 +179,37 @@ export async function handleListUnits(request: Request): Promise<Response> {
  * GET /v1/units/mine: only the units the signed-in residente/copropietario holds (M1 link).
  * The resident booking screen needs the unit ids it may book for; GET /v1/units stays staff-only.
  */
+/** Spreadsheet formula guard for text cells: a leading = + - @ becomes text. Numbers never get the prefix. */
+function csvText(value: string): string {
+  const guarded = /^[=+\-@]/.test(value) && !Number.isFinite(Number(value)) ? `'${value}` : value;
+  return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
+}
+
+/**
+ * GET /v1/units/export (M1-B012): admin_ph and the council shell only. Unit columns only, no contact data.
+ * CSV uses CRLF line endings, so a null area is an empty cell.
+ */
+export async function handleExportUnits(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!(ctxOrErr.roles.includes(Role.ADMIN_PH) || hasCouncilShellAccess(ctxOrErr.roles))) {
+    return errorResponse("forbiddenRole");
+  }
+  const rows = await exportUnits(ctxOrErr);
+  const lines = ["unit_code,unit_type,floor,area_m2", ...rows.map((r) => [
+    csvText(r.unitCode),
+    csvText(r.unitType),
+    r.floor === null || r.floor === undefined ? "" : String(r.floor),
+    r.areaM2 === null || r.areaM2 === undefined ? "" : String(r.areaM2),
+  ].join(","))];
+  return Response.json({
+    fileName: "directorio-unidades.csv",
+    contentType: "text/csv",
+    count: rows.length,
+    csv: lines.map((l) => `${l}\r\n`).join(""),
+  });
+}
+
 export async function handleListMyUnits(request: Request) {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;

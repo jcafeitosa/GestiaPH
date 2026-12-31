@@ -1,0 +1,41 @@
+{
+  "country_code": "MX",
+  "jurisdiction_rules": [
+    {
+      "rule_key": "coefficient_sum_tolerance",
+      "rule_value": {
+        "tolerance": 2,
+        "description": "Mexico allows 2% tolerance for coefficient sum"
+      }
+    },
+    {
+      "rule_key": "coefficient_zero_invalid",
+      "rule_value": {
+        "enabled": true,
+        "description": "Mexico rejects 0 coefficient values"
+      }
+    },
+    {
+      "rule_key": "person_retention",
+      "rule_value": {
+        "max_retention_years": 7,
+        "description": "Maximum 7 years retention for fiscal purposes"
+      }
+    },
+    {
+      "rule_key": "unit_code_unique_per_coproperty",
+      "rule_value": {
+        "enabled": true,
+        "description": "Unit codes must be unique per coproperty in Mexico"
+      }
+    },
+    {
+      "rule_key": "coproperty_management_statuses",
+      "rule_value": [
+        "active",
+        "inactive",
+        "pending"
+      ]
+    }
+  ]
+}
