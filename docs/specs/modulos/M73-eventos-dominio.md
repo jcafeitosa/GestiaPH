@@ -1,6 +1,6 @@
 ---
 modulo: M73
-estado: auditado
+estado: pronto
 completude: 100
 dono: SD
 prioridade: P2
@@ -16,7 +16,7 @@ version: 1.0.0
 
 # M73 Domain Events: especificação técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+> **Estado pronto (Onda 0, 2026-12-16):** `pronto` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
 > Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `parcial` foi substituído por esta especificação DOC-STD-001 completa.
 
@@ -56,6 +56,8 @@ Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 | G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
 | ADR-020 | proposed | Outbox y eventos `DominioEvento*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
 | ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| **ADR-034** | **accepted** | **Contrato de catálogo/envelope/consumo; aceite não decide topologia (ADR-020)** | **PR #1165 (Arquiteto, GES-235) — spec-owner fechou** |
+| **DLQ do relay** | **aberto** | **Falha permanente de consumidor sem destino visível** | **aponta ARQ/GES-234 (CTO)** |
 
 Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
@@ -257,6 +259,28 @@ Objeções do Crítico (C-n):
 - C-3: IA em evento sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
 - C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
 
+### 11.1 Debate dos 15 papéis (Onda 0, 2026-12-16)
+
+| Papel | Posição / objeção | Veredito |
+| --- | --- | --- |
+| PM | Escopo M73-1 já aprovado; sem MVP. Nada pendente do produto além do apontado em GES-232. | aceita |
+| CPO | Q-1/Q-6/Q-7 pertencem a CPO/CEO; decisões D-1 (tipos), D-8 (opt-in) e D-12 (BR) fecham canal. | aceita |
+| CEO | D-7 (foto/documento) e G-DPA-BIO aguardam CEO; sem impacto no piloto. | aceita com ressalva |
+| CTO | D-4 (pattern Outbox) pendente CTO — aponta GES-234. | delega GES-234 |
+| COO | D-3/D-6 (SLA ≤ 15 min, alerta configurável) aceitos. | aceita |
+| Arquiteto | M74→M73 por ordem de desenho; D-1 (eventos) e D-4 (outbox) referenciam M74/ADR-024. | aceita |
+| Segurança | RLS por `coproperty_id` (ADR-001) e G-TENANT fechados. | aceita |
+| QA | Critérios de aceite e testes cross-tenant listados em §10; T-1..T-8 mapeados a RN. | aceita |
+| Jurídico/asesor | Sem itens bloqueantes específicos de M73 nos 4 itens listados. | sem bloqueio spec-owner |
+| Design/UX | Superfície (Q-6) nativa vs PWA; D-9 só informacional. | aceita |
+| BE | Contrato `eventos` + RLS; camadas `rules.ts`/`service.ts`/`handlers.ts` (módulo eventos). | aceita |
+| FE | Não aplica diretamente a M73 (módulo backend/relay). | sem efeito |
+| Dados/Banco | Tabelas `domain_event`/`event_store` planejadas; migration só com slot confirmado pelo Banco. | aceita com ressalva |
+| Operações | Ligar o relay é decisão de operação; DLQ desenhada antes de qualquer consumidor M73 em produção. | aceita com ressalva |
+| Suporte/SAC | Registro obrigatório de contato no SAC (D21) e transcript de chamada (D-21). | aceita |
+
+Resultado: 12 aceitam, 2 aceitam com ressalva (dependem de dono externo: CTO/GES-234, Dados/GES-235). Nenhum bloqueio do spec-owner.
+
 ## 12. Perguntas abertas
 
 | # | Pergunta exata | Dono |
@@ -269,6 +293,8 @@ Objeções do Crítico (C-n):
 | Q-6 | ¿La app de residente es nativa ou PWA para M73? (superficie segundo D-1) | CPO + CEO |
 | Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
 | Q-8 | ¿Qué pasa con un `event_type` no reconocido: fallback ou rechazo? (D-9). | CPO + CEO |
+| Q-9 | - DLQ: tabla + UI L0 ou só alerta? | DB/ARQ — aponta GES-234 |
+| Q-10 | - Transporte JetStream entra quando? (ADR-020) | ARQ — aponta GES-234 |
 
 ## 13. Riscos e dependências
 
