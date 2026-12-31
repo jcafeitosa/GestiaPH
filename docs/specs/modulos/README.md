@@ -76,7 +76,7 @@ Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 
 | Camada | Contagem | Onde |
 | --- | --- | --- |
-| Specs de módulo | 67 (M1–M65 + M72–M74 + M76–M79, sem M41 e sem M54–M58; M52 tem 2 arquivos) | `docs/specs/modulos/M*.md` |
+| Specs de módulo | 66 IDs com spec (67 arquivos; M1 tem 2: diretório e anexo de alta) (M1–M65 + M72–M74 + M76–M79, sem M41 e sem M54–M58; M52 tem 1 arquivo) | `docs/specs/modulos/M*.md` |
 | Propostas | 13 (M54–M58, M66–M71, M75×2) | `docs/specs/propostas/` |
 | Docs de produto `modulo-*` | 59 | `docs/product/` — fusão nas specs em lotes (SD3..5), não é fonte de estado |
 | Módulos API | 29 pastas | `apps/api/src/modules/` |

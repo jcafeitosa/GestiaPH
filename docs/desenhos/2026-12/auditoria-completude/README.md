@@ -45,7 +45,7 @@ Migrations         journal 0152 na main · 0153 pendente (#969)
 
 ## Bloco 1 — estado e fatias executáveis
 
-(Preenchido a partir de `bloco1-fundacoes.md` e `bloco1-jornada.md`.)
+(Preenchido a partir de [bloco1-fundacoes.md](bloco1-fundacoes.md) e [bloco1-jornada.md](bloco1-jornada.md).)
 
 ## Reconciliação com avanços posteriores à base (2026-12-13 a 16)
 

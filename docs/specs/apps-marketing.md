@@ -25,7 +25,7 @@ Sin autenticación en el sitio. Sin roles. La página enlaza al portal con `PUBL
 1. Home `/` con `lang="es-CO"`, un H1 y la tagline de marca (`src/pages/index.astro`).
 2. Páginas de cluster `/porteria-digital-propiedad-horizontal`, `/pqrs-con-radicado-propiedad-horizontal`, `/reservas-zonas-comunes`, `/software-para-administradoras-multiconjunto`, `/gobierno-consejo-aprobaciones`, `/paqueteria-conjunto-residencial` (`src/pages/[cluster].astro`, datos en `src/content/clusters.ts`).
 3. Páginas legales `/privacidad` y `/terminos` con texto markdown y aviso de provisionalidad (`src/layouts/LegalLayout.astro`).
-4. Head compartido en `src/layouts/Base.astro`: title, description, canonical, hreflang `es-CO`, Open Graph 1200×630, Twitter, favicons, manifest y JSON-LD (Organization, WebSite, SoftwareApplication, WebPage + FAQPage/BreadcrumbList cuando aplica).
+4. Head compartido en `src/layouts/Base.astro`: title, description, canonical, hreflang `es-CO`, Open Graph 1200×630, Twitter, favicons, manifest y JSON-LD (Organization, WebSite, SoftwareApplication, WebPage + FAQPage/BreadcrumbList cuando aplica). Preload de las fuentes Inter y Space Grotesk (subconjunto latin, woff2, `crossorigin`).
 5. `robots.txt` desindexa fuera de producción y apunta al sitemap en producción (`src/pages/robots.txt.ts`).
 6. `sitemap.xml` lista home, clusters y páginas legales (`src/pages/sitemap.xml.ts`).
 7. Imágenes de producto con `astro:assets` (AVIF/WebP, dimensiones reales, LCP eager/high en el tema claro).
@@ -35,6 +35,8 @@ Sin autenticación en el sitio. Sin roles. La página enlaza al portal con `PUBL
 11. Navegación con una sola fuente de rótulos (`src/lib/site-nav.ts`), skip link con `main tabindex="-1"`, menú hamburguesa hasta `lg` (1024 px) y animaciones de scroll con `prefers-reduced-motion` y exención para anclas (`:target`).
 12. Dockerfile + nginx con cabeceras de seguridad, CSP con hashes de scripts y `X-Robots-Tag: noindex` fuera de producción.
 13. Pruebas e2e con axe-core en `e2e/marketing/public-marketing.e2e.ts` (home, formulario y cada cluster).
+14. Página 404 `src/pages/404.astro` servida por nginx (`error_page 404`) para rutas desconocidas. Lleva `noindex` y no entra en el sitemap.
+15. Caché de activos sin hash en nginx (`apps/marketing/nginx.conf`): `/icons/`, `/og/` y `favicon.svg` con `Cache-Control: public, max-age=86400, must-revalidate`. Los activos con hash conservan `immutable`.
 
 ## Modelo de dados
 Sin base de datos en el sitio. Los clusters son datos estáticos tipados en `src/content/clusters.ts`. El formulario de piloto envía datos a la API.
@@ -55,6 +57,7 @@ Sin base de datos en el sitio. Los clusters son datos estáticos tipados en `src
 - `apps/marketing/src/assets/product/*.png` importadas por `src/lib/product-images.ts`.
 - `apps/marketing/scripts/generate-brand-assets.mjs` regenera la tarjeta OG y los iconos; `scripts/generate-csp-hashes.mjs` inyecta los hashes de la CSP.
 - `apps/marketing/Dockerfile`, `apps/marketing/nginx.conf`, servicio en `compose.yaml`.
+- `apps/marketing/src/pages/404.astro` (página 404) y `apps/marketing/nginx-headers.test.ts` (cabeceras de nginx, incluido el caché de activos).
 - Tests: `e2e/marketing/public-marketing.e2e.ts`; configuración `playwright.marketing.config.ts` (preview en 4175).
 - Copy en es-CO con tratamiento usted; sin claims DIAN/NIIF/Ley 675 ni precios.
 

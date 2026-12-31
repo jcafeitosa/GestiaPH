@@ -4,6 +4,9 @@
 // trail; concurrent appends both commit. Needs TEST_DATABASE_URL.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../../tenant/dev-store.ts";
@@ -24,6 +27,12 @@ import {
   type AuditCheckpoint,
   type CheckpointSink,
 } from "./audit-log.ts";
+
+/** Narrows a value the test expects to exist; fails with a clear message instead of a non-null assertion. */
+function must<T>(value: T | null | undefined, label: string): T {
+	if (value === null || value === undefined) throw new Error(`expected ${label} to be present`);
+	return value;
+}
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 if (!DB_TESTS && (process.env.CI || process.env.REQUIRE_DB)) {
@@ -110,6 +119,79 @@ describe("M34-1 key handling and checkpoints (no database)", () => {
     expect(ok.bytes.length).toBeGreaterThanOrEqual(32);
   });
 
+  describe("CISO #633: key custody in production", () => {
+    const b64 = randomBytes(32).toString("base64");
+    const withKeyFile = (content: string, fn: (path: string) => void) => {
+      const dir = mkdtempSync(join(tmpdir(), "audit-key-"));
+      const path = join(dir, "key");
+      writeFileSync(path, `${content}\n`);
+      try {
+        fn(path);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+
+    test("production refuses the key from the environment and never echoes the value", () => {
+      let message = "";
+      try {
+        loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY: b64 });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).toMatch(/audit_chain_key_env_forbidden/);
+      expect(message).not.toContain(b64);
+    });
+
+    test("production without a key file fails; NODE_ENV=production behaves the same", () => {
+      expect(() => loadAuditChainKey({ APP_ENV: "production" })).toThrow(/audit_chain_key_missing/);
+      expect(() => loadAuditChainKey({ NODE_ENV: "production", AUDIT_CHAIN_HMAC_KEY: b64 })).toThrow(/audit_chain_key_env_forbidden/);
+    });
+
+    test("production with the key file passes", () => {
+      withKeyFile(b64, (path) => {
+        const key = loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY_FILE: path });
+        expect(key.bytes.equals(Buffer.from(b64, "base64"))).toBe(true);
+      });
+    });
+
+    test("production refuses a leftover env key even when the file is set, without leaking either value", () => {
+      withKeyFile(b64, (path) => {
+        const other = randomBytes(32).toString("base64");
+        let message = "";
+        try {
+          loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY_FILE: path, AUDIT_CHAIN_HMAC_KEY: other });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message).toMatch(/audit_chain_key_env_forbidden/);
+        expect(message).not.toContain(other);
+        expect(message).not.toContain(b64);
+      });
+    });
+
+    test("a short key in a production file fails without leaking it", () => {
+      const short = Buffer.from("short").toString("base64");
+      withKeyFile(short, (path) => {
+        let message = "";
+        try {
+          loadAuditChainKey({ APP_ENV: "production", AUDIT_CHAIN_HMAC_KEY_FILE: path });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message).toMatch(/audit_chain_key_short/);
+        expect(message).not.toContain(short);
+      });
+    });
+
+    test("development and test keep accepting the environment variable", () => {
+      for (const APP_ENV of ["development", "test"]) {
+        expect(loadAuditChainKey({ APP_ENV, AUDIT_CHAIN_HMAC_KEY: b64 }).bytes.length).toBe(32);
+      }
+      expect(loadAuditChainKey({ NODE_ENV: "development", AUDIT_CHAIN_HMAC_KEY: b64 }).bytes.length).toBe(32);
+    });
+  });
+
   test("signed checkpoints verify with the key and fail with another key or a changed head", () => {
     const at = new Date("2026-12-11T15:00:00.000Z");
     const cp = signCheckpoint(KEY, { coproperty_id: DEV_COPROPERTY_A, last_seq: 7, last_hash: "a".repeat(64) }, at);
@@ -148,7 +230,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
       const left = (await tx.execute(
         sql`select count(*)::int as n from audit_log where action = 'tampered.x'`,
       )) as unknown as Array<{ n: number }>;
-      return left[0]!.n;
+      return must(left[0], "left row").n;
     });
     expect(ownerChanged).toBe(0);
 
@@ -175,7 +257,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
     const triggers = (await ownerTx(DEV_COPROPERTY_A, (tx) =>
       tx.execute(sql`select count(*)::int as n from pg_trigger where tgrelid = 'audit_log'::regclass and not tgisinternal and tgname in ('audit_log_no_update_delete','audit_log_no_truncate','audit_log_chain_insert')`),
     )) as unknown as Array<{ n: number }>;
-    expect(triggers[0]!.n).toBe(3);
+    expect(must(triggers[0], "trigger").n).toBe(3);
   });
 
   test("T-2: an edit, a removed row, a broken link, a changed head and a chain rewritten with another key are each detected; the trail is intact after rollback", async () => {
@@ -228,11 +310,11 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
   test("the server assigns seq, prev_hash and occurred_at: genesis is zeros, each row links to the one before", async () => {
     const rows = await ownerTx(DEV_COPROPERTY_A, (tx) => loadAuditRows(tx, DEV_COPROPERTY_A));
     expect(rows.length).toBeGreaterThan(0);
-    expect(Number(rows[0]!.seq)).toBe(1);
-    expect(rows[0]!.prev_hash.trim()).toBe("0".repeat(64));
+    expect(Number(must(rows[0], "first row").seq)).toBe(1);
+    expect(must(rows[0], "first row").prev_hash.trim()).toBe("0".repeat(64));
     for (let i = 1; i < rows.length; i++) {
-      expect(Number(rows[i]!.seq)).toBe(Number(rows[i - 1]!.seq) + 1);
-      expect(rows[i]!.prev_hash.trim()).toBe(rows[i - 1]!.row_hash.trim());
+      expect(Number(must(rows[i], "row i").seq)).toBe(Number(must(rows[i - 1], "previous row").seq) + 1);
+      expect(must(rows[i], "row i").prev_hash.trim()).toBe(must(rows[i - 1], "previous row").row_hash.trim());
     }
     expect(verifyAuditChain(rows, KEY, anchorOf(DEV_COPROPERTY_A))).toEqual([]);
   });
@@ -240,7 +322,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
   test("the database refuses an out-of-order position, a wrong link and a back-dated or future timestamp", async () => {
     const copropertyId = DEV_COPROPERTY_B;
     await appendThree(copropertyId);
-    const head = (await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId))).at(-1)!;
+    const head = must((await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId))).at(-1), "audit head");
     const nextSeq = Number(head.seq) + 1;
     const insertRaw = (seq: number, prev: string, at: string) =>
       errorText(() =>
@@ -347,7 +429,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
     await appendThree(copropertyId);
     const published: AuditCheckpoint[] = [];
     await publishCheckpointOnce((fn) => ownerTx(copropertyId, fn), copropertyId, KEY, { publish: async (cp) => void published.push(cp) });
-    const cp = published[0]!;
+    const cp = must(published[0], "checkpoint");
     const rowsBefore = await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId));
     expect(verifyCheckpointAgainstTrail(KEY, cp, rowsBefore, anchorOf(copropertyId))).toBe(true);
 
@@ -365,7 +447,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
       throw Object.assign(new Error("rollback-after-tamper"), { report: { structural, checkpoint: verifyCheckpointAgainstTrail(KEY, cp, rows, anchorOf(copropertyId)) } });
     }).catch((error: Error & { report?: { structural: number[]; checkpoint: boolean } }) => {
       if (error.message !== "rollback-after-tamper") throw error;
-      return error.report!;
+      return must(error.report, "report");
     });
     expect(report.structural).toEqual([]);
     expect(report.checkpoint).toBe(false);
@@ -378,11 +460,11 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
     const cp = await publishCheckpointOnce((fn) => ownerTx(copropertyId, fn), copropertyId, KEY, sink);
     expect(cp).not.toBeNull();
     expect(published).toHaveLength(1);
-    expect(verifyCheckpoint(KEY, published[0]!)).toBe(true);
-    expect(verifyCheckpoint(OTHER_KEY, published[0]!)).toBe(false);
+    expect(verifyCheckpoint(KEY, must(published[0], "checkpoint"))).toBe(true);
+    expect(verifyCheckpoint(OTHER_KEY, must(published[0], "checkpoint"))).toBe(false);
     const rows = await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId));
-    expect(published[0]!.last_seq).toBe(Number(rows.at(-1)!.seq));
-    expect(published[0]!.last_hash).toBe(rows.at(-1)!.row_hash.trim());
+    expect(must(published[0], "checkpoint").last_seq).toBe(Number(must(rows.at(-1), "last row").seq));
+    expect(must(published[0], "checkpoint").last_hash).toBe(must(rows.at(-1), "last row").row_hash.trim());
   });
 
   test("catalog facts: FORCE RLS on both tables, and the app role holds no UPDATE or DELETE on audit_log", async () => {
@@ -397,7 +479,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
           has_table_privilege('gestiaph_app', 'audit_log', 'DELETE') as del,
           has_table_privilege('gestiaph_app', 'audit_log', 'TRUNCATE') as tru`),
     )) as unknown as Array<Record<string, boolean>>;
-    const row = facts[0]!;
+    const row = must(facts[0], "fact");
     expect(row.forced).toBe(true);
     expect(row.head_forced).toBe(true);
     expect(row.sel).toBe(true);

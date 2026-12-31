@@ -313,6 +313,7 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
   const row = await createPqrs(ctxOrErr, subject, type_code, storedRoutedTo(plan), {
     requesterUserId: ctxOrErr.userId,
     unitId,
+    autoWorkTask: workTaskScope(ctxOrErr.roles, true).ok,
   });
   return Response.json({ pqrs: row }, { status: 201 });
 }

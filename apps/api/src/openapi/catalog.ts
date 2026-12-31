@@ -1,3 +1,4 @@
+import { preferenciasSchema } from "@gestiaph/contracts/preferences";
 import { unitKindsResponseSchema } from "../modules/catalog/unit-kinds.ts";
 import {
   announcementCreateBodySchema,
@@ -754,6 +755,19 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: activeCopropertyBodySchema,
     response: activeCopropertyResponseSchema,
   },
+  "GET /v1/me/preferences": {
+    access: "session",
+    tag: "tenant",
+    summary: "Read the personal preferences of the signed-in account (defaults when none saved)",
+    response: preferenciasSchema,
+  },
+  "PUT /v1/me/preferences": {
+    access: "session",
+    tag: "tenant",
+    summary: "Replace the personal preferences of the signed-in account",
+    body: preferenciasSchema,
+    response: preferenciasSchema,
+  },
   "POST /v1/memberships/invitations": {
     access: "tenant",
     tag: "tenant",
@@ -1258,6 +1272,18 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
       Role.SECRETARIO_CONSEJO,
       Role.STAFF,
     ],
+  },
+  "GET /v1/units/export": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Export the unit list of the coproperty as CSV (no contact data); writes a unit.export audit row",
+    response: z.object({
+      fileName: z.literal("directorio-unidades.csv"),
+      contentType: z.literal("text/csv"),
+      count: z.number().int().nonnegative(),
+      csv: z.string(),
+    }),
+    roles: [Role.ADMIN_PH, ...COUNCIL_SHELL_ROLES],
   },
   "GET /v1/units/mine": {
     access: "tenant",

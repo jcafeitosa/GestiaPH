@@ -35,7 +35,7 @@ Está prohibido: usar la plataforma para fines ilícitos; intentar acceder a dat
 
 ### 7. Pagos y precios
 
-El piloto dura sesenta (60) días y no tiene costo para las copropiedades que participen. Vencido el piloto, los precios, periodos de facturación, renovaciones y comisiones aplicables son exclusivamente los de la propuesta escrita aceptada por ambas partes antes del inicio del servicio pago; sin propuesta escrita aceptada no se genera cobro alguno por el uso de la plataforma dentro del piloto. Los impuestos se suman cuando correspondan. Los pagos de cuotas de administración u otros recaudos a favor de la copropiedad se procesan mediante un proveedor de pagos autorizado; GestiaPH no retiene esos recursos fuera de lo pactado por escrito. La facturación electrónica se emite conforme a la normativa DIAN vigente.
+El piloto dura treinta (30) días y no tiene costo para las copropiedades que participen. Vencido el piloto, los precios, periodos de facturación, renovaciones y comisiones aplicables son exclusivamente los de la propuesta escrita aceptada por ambas partes antes del inicio del servicio pago; sin propuesta escrita aceptada no se genera cobro alguno por el uso de la plataforma dentro del piloto. Los impuestos se suman cuando correspondan. Los pagos de cuotas de administración u otros recaudos a favor de la copropiedad se procesan mediante un proveedor de pagos autorizado; GestiaPH no retiene esos recursos fuera de lo pactado por escrito. La facturación electrónica se emite conforme a la normativa DIAN vigente.
 
 ### 8. Propiedad intelectual
 

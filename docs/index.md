@@ -10,6 +10,8 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Specs de código por módulo](specs/README.md)
 - [Índice de ADRs](architecture/adr/README.md)
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md)
+- [Ciclo de vida de módulo e de recurso (padrão proposto, Google/SRE + skills)](engineering/ciclo-modulo.md)
+- [Docs agente→agente — padrão DOC-STD-001 + guia executável](engineering/docs-agentes-padrao.md) · [enforcement DOC-ENF-001](engineering/docs-agentes-enforcement.md) · templates: [módulo](templates/modulo-spec.md) · [PBR](templates/pbr.md)
 - [Banco de dados — fonte única, fila viva de migrations, RLS/roles, seed](engineering/banco-de-dados/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 - [Graphify](graphify/README.md)
@@ -135,10 +137,12 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Plugin OpenBot GestiaPH](engineering/integracion-openbot-plugin.md)
 - [doc oficial resumo](engineering/openbot-doc-oficial-resumo.md)
 - [Catálogo design patterns](engineering/catalogo-padroes-gestiaph.md)
+- [Rotas sem tela (2026-12-12)](engineering/rotas-sem-tela-2026-12-12.md)
 - [Wompi por copropiedad (D1)](integrations/checklist-onboarding-wompi-coproperty.md)
 
 ## Produto, mercado e design
 
+- [Vigilância privada em conjuntos residenciais (Colombia): processo](product/modulo-vigilancia-privada/processo-colombiano.md)
 - [Estratégia de marketing v1 (CMO, proposta para brainstorm)](marketing/estrategia-marketing-2026-12.md)
 - [roteiro do piloto de 60 días e one-pager](marketing/roteiro-piloto-60-dias.md)
 - [plano SEO de 90 días](marketing/plano-seo-90-dias.md)
@@ -155,6 +159,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Cobertura 100 % concorrentes → GestiaPH](product/cobertura-100-concorrentes.md)
 - [Oportunidades de concorrência 2026-12 — síntese, ranking e specs propostas](product/oportunidades-concorrencia-2026-12.md)
 - [Reanálisis competencia 2026-12 — gaps y oportunidades](product/reanalisis-competencia-gaps-oportunidades-2026-12.md)
+- [Gaps de concorrentes verificados (2026-12-17)](product/gaps-competidores-verificados-2026-12-17.md)
 - [benchmark GeoVictoria/Buk](product/benchmark-asistencia-geovictoria-buk.md)
 - [disclaimers M39](product/disclaimers-m39-asistencia-laboral-ui.md)
 - [anexo biometría staff](product/anexo-biometria-colaborador-habeas.md)
@@ -189,6 +194,9 @@ programa e revisões são registro de processo — confira a vigência antes de 
 
 ## Operação, segurança e legal
 
+- [KPIs operativos (issue #312): definição, fontes e gaps](312-kpis-operativos.md)
+- [Gate G-LEGAL-COMMS-HORARIO: horário de contato fora de cobrança (Ley 2300)](gates/G-LEGAL-COMMS-HORARIO.md)
+- [Gate G-RETEN-VISITAS-COLAB: retenção de visitantes e colaboradores](gates/G-RETEN-VISITAS-COLAB.md)
 - [runbook portería/MQTT](ops/runbook-porteria-mqtt.md)
 - [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md)
 - [runbook graceful shutdown da API](ops/runbook-graceful-shutdown.md)
@@ -238,6 +246,10 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Revisão de infraestrutura e SRE (P0–P2, 2026-12-10)](revisao/2026-12-10-sre.md)
+- [Revisão: PR de locks de attendance (#286)](revisao/2026-12-16-pr-286-attendance-locks.md)
+- [Revisão CISO: imagens e CI (2026-12-16)](revisao/2026-12-16-ciso-imagens-ci.md)
+- [Limpeza de backlog (2026-12-16)](programa/limpeza-backlog-2026-12-16.md)
+- [Organização de docs/ — análise e ações (2026-12-17)](programa/organizacao-docs-2026-12-17.md)
 - [QA de ponta a ponta na main 988cb5f3 (2026-12-11): índice](revisao/2026-12-11-qa-m6.md)
 - [M7](revisao/2026-12-11-qa-m7.md)
 - [M36](revisao/2026-12-11-qa-m36.md)
@@ -427,6 +439,13 @@ programa e revisões são registro de processo — confira a vigência antes de 
 
 - [README](../README.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
+- [Guia de URLs GitHub e editores no navegador](github-url-resources.md)
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
 - [Crítico delta — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-delta-m24.md)
 - [QA do delta — M24 proveedores, head f1711c29 (sem QA local com banco)](revisao/2026-12-11-qa-delta-m24-f1711c29.md)
+
+## Gates e KPIs operativos
+
+- [KPIs operativos (#312)](312-kpis-operativos.md)
+- [Gate G-LEGAL-COMMS-HORARIO (horário e consentimento)](gates/G-LEGAL-COMMS-HORARIO.md)
+- [Gate G-RETEN-VISITAS-COLAB (retenção de visitas e colaboradores)](gates/G-RETEN-VISITAS-COLAB.md)

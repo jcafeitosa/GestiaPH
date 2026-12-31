@@ -43,7 +43,8 @@
     "./events": "./src/events.ts",
     "./fiscal": "./src/fiscal.ts",
     "./money": "./src/money.ts",
-    "./funds": "./src/funds.ts"
+    "./funds": "./src/funds.ts",
+    "./preferences": "./src/preferences.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

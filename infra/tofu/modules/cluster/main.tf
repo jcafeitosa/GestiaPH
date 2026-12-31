@@ -5,13 +5,15 @@ data "digitalocean_kubernetes_versions" "current" {
 }
 
 resource "digitalocean_kubernetes_cluster" "main" {
-  name          = "${var.name_prefix}-doks"
-  region        = var.region
-  version       = data.digitalocean_kubernetes_versions.current.latest_version
-  vpc_uuid      = var.vpc_id
-  auto_upgrade  = true
-  surge_upgrade = true
-  ha            = var.ha_control_plane
+  name           = "${var.name_prefix}-doks"
+  region         = var.region
+  version        = data.digitalocean_kubernetes_versions.current.latest_version
+  vpc_uuid       = var.vpc_id
+  cluster_subnet = var.cluster_subnet
+  service_subnet = var.service_subnet
+  auto_upgrade   = true
+  surge_upgrade  = true
+  ha             = var.ha_control_plane
 
   node_pool {
     name       = "platform"

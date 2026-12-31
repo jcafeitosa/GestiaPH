@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { db } from "../../client.ts";
+import { withUserContext } from "../../../tenant/rls.ts";
 import { CO_A } from "../context.ts";
 import type { DemoUsers } from "./users.ts";
 
@@ -31,39 +31,44 @@ const DEMO_ONBOARDING_STEPS = [
 
 export async function seedPlataforma(users: DemoUsers): Promise<void> {
   if (!users.owner) return;
-  await db.execute(sql`
-    insert into platform_client_account (id, kind, status, plan_code, country_code)
-    values (${DEMO_ONBOARDING_ACCOUNT_ID}, 'coproperty', 'provisioning', 'basic', 'CO')
-    on conflict (id) do nothing
-  `);
-  await db.execute(sql`
-    insert into platform_onboarding_run (id, account_id, started_by, idempotency_key)
-    values (${DEMO_ONBOARDING_RUN_ID}, ${DEMO_ONBOARDING_ACCOUNT_ID}, ${users.owner}, 'seed-demo-onboarding-001')
-    on conflict (id) do nothing
-  `);
-  for (const stepCode of DEMO_ONBOARDING_STEPS) {
-    await db.execute(sql`
-      insert into platform_onboarding_step (run_id, step_code, status, attempts, last_error_code)
-      values (
-        ${DEMO_ONBOARDING_RUN_ID},
-        ${stepCode},
-        ${stepCode === "payments_configured" ? "failed" : "pending"},
-        ${stepCode === "payments_configured" ? 1 : 0},
-        ${stepCode === "payments_configured" ? "pending_configuration" : null}
-      )
-      on conflict (run_id, step_code) do nothing
+  // FORCE RLS: the platform writes need the owner's user context (platform_operator grant and
+  // operator_user_id on the support session). Without app.user_id the insert is refused.
+  const owner = users.owner;
+  await withUserContext(owner, async (tx) => {
+    await tx.execute(sql`
+      insert into platform_client_account (id, kind, status, plan_code, country_code)
+      values (${DEMO_ONBOARDING_ACCOUNT_ID}, 'coproperty', 'provisioning', 'basic', 'CO')
+      on conflict (id) do nothing
     `);
-  }
-  await db.execute(sql`
-    insert into platform_support_session (id, operator_user_id, coproperty_id, reason, started_at, expires_at)
-    values (
-      ${DEMO_SUPPORT_SESSION_ID},
-      ${users.owner},
-      ${CO_A},
-      ${"Sesión de demostración: revisión de la copropiedad con el equipo de soporte."},
-      now(),
-      now() + interval '4 hours'
-    )
-    on conflict (id) do nothing
-  `);
+    await tx.execute(sql`
+      insert into platform_onboarding_run (id, account_id, started_by, idempotency_key)
+      values (${DEMO_ONBOARDING_RUN_ID}, ${DEMO_ONBOARDING_ACCOUNT_ID}, ${owner}, 'seed-demo-onboarding-001')
+      on conflict (id) do nothing
+    `);
+    for (const stepCode of DEMO_ONBOARDING_STEPS) {
+      await tx.execute(sql`
+        insert into platform_onboarding_step (run_id, step_code, status, attempts, last_error_code)
+        values (
+          ${DEMO_ONBOARDING_RUN_ID},
+          ${stepCode},
+          ${stepCode === "payments_configured" ? "failed" : "pending"},
+          ${stepCode === "payments_configured" ? 1 : 0},
+          ${stepCode === "payments_configured" ? "pending_configuration" : null}
+        )
+        on conflict (run_id, step_code) do nothing
+      `);
+    }
+    await tx.execute(sql`
+      insert into platform_support_session (id, operator_user_id, coproperty_id, reason, started_at, expires_at)
+      values (
+        ${DEMO_SUPPORT_SESSION_ID},
+        ${owner},
+        ${CO_A},
+        ${"Sesión de demostración: revisión de la copropiedad con el equipo de soporte."},
+        now(),
+        now() + interval '4 hours'
+      )
+      on conflict (id) do nothing
+    `);
+  });
 }

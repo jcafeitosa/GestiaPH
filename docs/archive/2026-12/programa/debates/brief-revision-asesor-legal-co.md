@@ -41,7 +41,7 @@ Cuando se formalice el alcance, solicitar al asesor concepto sobre estas pregunt
 - **Revalidación:** ¿Qué eventos y criterios exigen revalidar la autoridad y qué efecto jurídico tiene dejar esa comprobación pendiente? No se presume intervalo por calendario.
 - **Retención y descarte:** ¿Qué finalidad, base y categorías deben documentarse, y qué reglas de conservación, descarte o suspensión resultan aplicables? No se propone duración fija ni retención indefinida.
 
-El contexto técnico está en [M52 alta copropiedad catálogo](../../../../specs/modulos/M52-alta-copropiedad-catalogo.md): la configuración debe quedar vinculada a empresa, alcance y versión exactos; esta consulta no define valores de política, no valida evidencia de un caso ni habilita operación.
+El contexto técnico está en [M52 alta copropiedad catálogo](../../../../specs/modulos/M1-anexo-alta-copropiedad-catalogo.md): la configuración debe quedar vinculada a empresa, alcance y versión exactos; esta consulta no define valores de política, no valida evidencia de un caso ni habilita operación.
 
 **Gates separados:** e2266 conserva la aprobación operacional de Compliance delegado solo para nombramiento inicial y recuperación; esta consulta no designa al delegante ni satisface grant, delegación, MFA o segregación. ADR-036 B-prime es un gate técnico independiente; un dictamen jurídico no lo cierra.
 

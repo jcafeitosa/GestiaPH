@@ -53,7 +53,18 @@ export type RelayResult = {
   published: number;
   failed: Array<{ seq: bigint; type: string; handler: string; error: string }>;
   heldBack: number;
+  /** Distinct event types no handler matched this pass (held or marked published, per options.unhandled). */
+  unhandledTypes: string[];
 };
+
+/**
+ * Backlog decision (M73): only the exact value "publish" discards events nobody consumes.
+ * Anything else — unset, "hold", a typo — holds them unpublished, so enabling the relay can
+ * never silently lose the backlog; discarding is an explicit operator choice.
+ */
+export function parseUnhandledMode(value: string | undefined): "publish" | "hold" {
+  return value === "publish" ? "publish" : "hold";
+}
 
 export type RelayOptions = {
   batchSize?: number;
@@ -71,7 +82,7 @@ export async function relayOnce(
   const unhandled = options.unhandled ?? "publish";
   const events = await store.fetchUnpublished(batchSize);
 
-  const result: RelayResult = { published: 0, failed: [], heldBack: 0 };
+  const result: RelayResult = { published: 0, failed: [], heldBack: 0, unhandledTypes: [] };
   const blockedStreams = new Set<string>();
   const done: bigint[] = [];
 
@@ -84,6 +95,7 @@ export async function relayOnce(
 
     const handlers = registry.match(event.type);
     if (handlers.length === 0) {
+      if (!result.unhandledTypes.includes(event.type)) result.unhandledTypes.push(event.type);
       if (unhandled === "publish") done.push(event.seq);
       else {
         blockedStreams.add(streamKey);

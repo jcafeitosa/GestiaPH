@@ -4,6 +4,9 @@ import Footer from "@/components/landing/Footer.astro";
 import Header from "@/components/landing/Header.astro";
 import { isSiteIndexable } from "@/lib/legal-gate";
 import { footerNav, headerNav } from "@/lib/site-nav";
+// Hashed URLs of the Latin subsets (covers es-CO accents and ñ) so the browser fetches them with the CSS.
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import spaceGroteskLatin from "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url";
 
 interface Props {
   title: string;
@@ -129,6 +132,9 @@ const footerLinks = footerNav(home);
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
     <meta name="twitter:image:alt" content="GestiaPH: gestión inteligente para su copropiedad" />
+
+    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={spaceGroteskLatin} as="font" type="font/woff2" crossorigin />
 
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />

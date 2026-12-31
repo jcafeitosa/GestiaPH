@@ -41,10 +41,22 @@ export interface AuditChainKey {
 }
 
 /** Reads the chain key from file or environment (base64, at least 32 bytes). Never logged, never stored in the database.
- * Priority: AUDIT_CHAIN_HMAC_KEY_FILE (file mount from secret store) > AUDIT_CHAIN_HMAC_KEY (env var, dev only).
+ * Priority: AUDIT_CHAIN_HMAC_KEY_FILE (file mount from secret store) > AUDIT_CHAIN_HMAC_KEY (env var, development/test only;
+ * refused in production, see isProductionEnv).
  * CISO #633: key must not appear in process env or container inspect in production. */
 export function loadAuditChainKey(env: Record<string, string | undefined> = process.env): AuditChainKey {
   const filePath = env.AUDIT_CHAIN_HMAC_KEY_FILE;
+  // CISO #633: in production the key must come from a mounted file. A key in the environment (process list,
+  // `docker inspect`) is refused even when a file is also set, so a leftover variable is never silently tolerated.
+  // The error names the variables, never a value.
+  if (isProductionEnv(env) && env.AUDIT_CHAIN_HMAC_KEY) {
+    throw new Error(
+      "audit_chain_key_env_forbidden: AUDIT_CHAIN_HMAC_KEY must not be set in production; unset it and mount the key as a file (AUDIT_CHAIN_HMAC_KEY_FILE)",
+    );
+  }
+  if (isProductionEnv(env) && !filePath) {
+    throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY_FILE is required in production");
+  }
   let raw: string | undefined;
   if (filePath) {
     // Read from secret store file mount (production). File contains base64 key.
@@ -58,6 +70,13 @@ export function loadAuditChainKey(env: Record<string, string | undefined> = proc
   const bytes = Buffer.from(raw!, "base64");
   if (bytes.length < MIN_KEY_BYTES) throw new Error(`audit_chain_key_short: at least ${MIN_KEY_BYTES} bytes are required`);
   return { bytes, keyId: deriveKeyId(bytes) };
+}
+
+/** Same rule as env.ts: APP_ENV wins, then NODE_ENV; with neither set only bun test (NODE_ENV=test) is non-production,
+ * so an unconfigured real process fails closed as production. */
+function isProductionEnv(env: Record<string, string | undefined>): boolean {
+  const mode = env.APP_ENV ?? env.NODE_ENV ?? (process.env.NODE_ENV === "test" ? "test" : "production");
+  return mode !== "development" && mode !== "test";
 }
 
 /** Derives a stable key identifier from key bytes (first 8 hex of SHA-256). CISO #633 rotation. */

@@ -848,6 +848,13 @@
       "when": 1798009510000,
       "tag": "0153_saas_metering_retencao",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1798009810000,
+      "tag": "0154_user_preferences",
+      "breakpoints": true
     }
   ]
 }

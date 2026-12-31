@@ -51,6 +51,7 @@ export const esCO = {
     porteria: "Portería",
     groups: {
       general: "General",
+      ajustes: "Ajustes",
       administracion: "Administración",
       consejo: "Consejo y gobierno",
       finanzas: "Finanzas",

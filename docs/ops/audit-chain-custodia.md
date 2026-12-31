@@ -14,11 +14,12 @@ Variáveis da API para a cadeia de auditoria por copropiedad. Regras gerais de c
 Na máquina de quem opera, na raiz do repositório:
 
 ```sh
-# Para dev/test: grava a chave no .env (NÃO usar em produção)
+# Docker Compose (dev): a chave vai para um ficheiro ignorado pelo git, montado como secret em /run/secrets/audit_chain_hmac_key
+mkdir -p secrets && (umask 077 && openssl rand -base64 32 > "secrets/audit_chain_hmac_key")
+# API fora do compose, em dev/test: variável de ambiente (a API recusa isto em produção)
 printf 'AUDIT_CHAIN_HMAC_KEY=%s\n' "$(openssl rand -base64 32)" >> ".env"
-# Ou para testar leitura de ficheiro (simula produção):
-openssl rand -base64 32 > /tmp/audit-chain-key.txt
-export AUDIT_CHAIN_HMAC_KEY_FILE=/tmp/audit-chain-key.txt
+# Para testar leitura de ficheiro (simula produção):
+export AUDIT_CHAIN_HMAC_KEY_FILE="$PWD/secrets/audit_chain_hmac_key"
 ```
 
 O comando não imprime o valor na tela. O `.env` está no `.gitignore`. Confira que a chave não está em nenhum arquivo versionado com `git grep -n AUDIT_CHAIN_HMAC_KEY -- ':!.env.example'`, que deve voltar vazio.
@@ -43,7 +44,9 @@ Pendente de decisão do Julio sobre o provedor WORM (retenção ou object lock, 
 
 ## Verificação
 
-- A API recusa iniciar a cadeia sem `AUDIT_CHAIN_HMAC_KEY` (`audit_chain_key_missing`). Com chave curta, recusa com `audit_chain_key_short`.
+- Em produção (`APP_ENV=production`, ou sem `APP_ENV`/`NODE_ENV` definidos, que falha fechado) a API recusa carregar a chave se `AUDIT_CHAIN_HMAC_KEY` estiver definida (`audit_chain_key_env_forbidden`, mesmo com o ficheiro também definido) ou se `AUDIT_CHAIN_HMAC_KEY_FILE` faltar (`audit_chain_key_missing`). A mensagem cita só os nomes das variáveis, nunca o valor. Em development/test o fallback por variável continua aceito.
+- O `compose.yaml` não injeta mais `AUDIT_CHAIN_HMAC_KEY`: monta o secret `audit_chain_hmac_key` (ficheiro `AUDIT_CHAIN_HMAC_KEY_SECRET_FILE`, padrão `./secrets/audit_chain_hmac_key`) e define `AUDIT_CHAIN_HMAC_KEY_FILE=/run/secrets/audit_chain_hmac_key`. Crie o ficheiro antes de `docker compose up`.
+- A API recusa iniciar a cadeia sem chave (`audit_chain_key_missing`). Com chave curta, recusa com `audit_chain_key_short`.
 - Os testes de `audit-log-db.test.ts` usam chaves geradas no teste. Nenhum teste lê a chave do ambiente.
 
 ## Condições do CISO para produção (#633)

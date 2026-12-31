@@ -1238,6 +1238,11 @@ jobs:
 
       - name: Run the Gmail send draft E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        env:
+          GMAIL_E2E_FIXTURE_FIRST: e2e-fixture-first
+          GMAIL_E2E_FIXTURE_SECOND: e2e-fixture-second
+          GMAIL_E2E_FIXTURE_RENEWED: e2e-fixture-renewed
+          GMAIL_E2E_FIXTURE_REJECTED: e2e-fixture-rejected
         run: bun run test:gmail-send-draft
 
       - name: Run the remote connect analytics E2E test

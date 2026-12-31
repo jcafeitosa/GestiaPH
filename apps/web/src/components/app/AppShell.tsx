@@ -134,7 +134,9 @@ function AppSidebar() {
   const { active } = useActiveMembership();
   const operator = usePlatformOperator().data === true;
   const roles = active?.roles;
-  const groups = useMemo(() => visibleGroups(roles ?? [], operator), [roles, operator]);
+  const allGroups = useMemo(() => visibleGroups(roles ?? [], operator), [roles, operator]);
+  const groups = allGroups.filter((group) => group.id !== "ajustes");
+  const ajustes = allGroups.filter((group) => group.id === "ajustes").flatMap((group) => group.items);
 
   return (
     <Sidebar collapsible="icon">
@@ -191,6 +193,23 @@ function AppSidebar() {
         })}
       </SidebarContent>
       <SidebarFooter>
+        {ajustes.length > 0 && (
+          <SidebarMenu>
+            {ajustes.map((item) => {
+              const Icon = item.icon;
+              return (
+                <SidebarMenuItem key={item.to}>
+                  <SidebarMenuButton asChild isActive={pathname === item.to} tooltip={item.label} className="min-h-11 md:min-h-10">
+                    <NavLink to={item.to} end>
+                      <Icon aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
+        )}
         <SidebarMenu>
           <SidebarAccount />
         </SidebarMenu>

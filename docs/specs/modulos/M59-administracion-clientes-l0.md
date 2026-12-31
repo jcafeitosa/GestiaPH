@@ -55,10 +55,10 @@ Público: `platform_operator` (escrita), `platform_support` e `platform_finance`
 
 - US-1: Como operador, quero ver todos os clientes e seu estado, para priorizar a operação.
 - US-2: Como operador, quero suspender um cliente com motivo, para cumprir inadimplência acordada.
-- RN-1: Toda mudança de estado grava motivo, ator e data (`platform_account_status_history`).
-- RN-2: Suspensão não apaga dados do cliente; bloqueia escrita e mantém leitura para o próprio cliente.
-- RN-3: Encerramento exige período de retenção antes de purga; o prazo é `[PENDENTE-ASESOR]` (ver M34, compliance L0).
-- RN-4: Um cliente tem exatamente uma administradora responsável ativa por conjunto (ver M31).
+- M59-R001 (RN-1): Toda mudança de estado grava motivo, ator e data (`platform_account_status_history`).
+- M59-R002 (RN-2): Suspensão não apaga dados do cliente; bloqueia escrita e mantém leitura para o próprio cliente.
+- M59-R003 (RN-3): Encerramento exige período de retenção antes de purga; o prazo é `[PENDENTE-ASESOR]` (ver M34, compliance L0).
+- M59-R004 (RN-4): Um cliente tem exatamente uma administradora responsável ativa por conjunto (ver M31).
 
 ## 5. Modelo de dados
 

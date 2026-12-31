@@ -1,0 +1,7 @@
+# Override usado só por scripts/test-db.sh (banco descartável dos testes).
+# A rede `backend` é `internal: true`, e o Docker descarta a publicação de porta em rede interna (validado com
+# `docker network create --internal`: NetworkSettings.Ports fica null). O db de teste ganha também a rede `edge`,
+# que não é interna, só para publicar 127.0.0.1:${POSTGRES_PORT}. O stack de desenvolvimento não usa este arquivo.
+services:
+  db:
+    networks: [backend, edge]

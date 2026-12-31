@@ -51,6 +51,8 @@ O canal único de incidente é o ticket `INC-PRIV-YYYYMMDD-NN` no SAC-L0; P0 usa
 
 ## 4. Relógio de notificação
 
+> **Aguarda asesor (Legal):** as metas abaixo são operacionais e internas. Não estão validadas como prazos legais. Só o parecer do asesor/Legal pode confirmá-las ou alterá-las.
+
 O relógio começa em **T0 = primeira detecção registrada** (hora UTC no ticket). Cada marco é registrado com hora real e
 responsável; horários estimados não contam.
 
