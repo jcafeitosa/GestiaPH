@@ -1,0 +1,11 @@
+{
+  "country_code": "AR",
+  "language": "es-AR",
+  "language_full": "español (Argentina)",
+  "number_format": "#,##0.##",
+  "decimal_separator": ",",
+  "thousands_separator": ".",
+  "date_format": "dd/MM/yyyy",
+  "time_format": "HH:mm",
+  "datetime_format": "dd/MM/yyyy HH:mm"
+}
