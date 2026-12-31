@@ -1,8 +1,9 @@
 ---
 import Icon from "./Icon.astro";
+import { getScene, type SceneKey } from "./illustrations/scenes";
 
 interface Props {
-  modules: { name: string; tag: string; desc: string; icon: string }[];
+  modules: { name: string; tag: string; desc: string; icon: string; scene: SceneKey }[];
 }
 
 const { modules } = Astro.props;
@@ -38,8 +39,13 @@ const chipTones: Record<string, string> = {
     </div>
 
     <ul class="mt-12 grid gap-px overflow-hidden border border-border bg-border md:grid-cols-6">
-      {modules.map((m, i) => (
-        <li class={`reveal ${spans[i]} flex flex-col bg-background p-6`}>
+      {modules.map((m, i) => {
+        const Scene = getScene(m.scene);
+        return (
+        <li class={`${spans[i]} flex flex-col bg-background p-6`}>
+          <div class="mb-6 h-52 overflow-hidden rounded-lg border border-border bg-muted">
+            <Scene />
+          </div>
           <div class="flex items-center justify-between gap-3">
             <span class="grid size-9 place-items-center border border-border text-foreground">
               <Icon d={m.icon} class="size-4" />
@@ -49,7 +55,8 @@ const chipTones: Record<string, string> = {
           <h3 class="mt-6 font-display text-base font-semibold">{m.name}</h3>
           <p class="mt-1.5 text-sm text-muted-foreground">{m.desc}</p>
         </li>
-      ))}
+        );
+      })}
     </ul>
   </div>
 </section>

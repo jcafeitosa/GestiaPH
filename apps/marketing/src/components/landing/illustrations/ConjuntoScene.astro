@@ -1,0 +1,525 @@
+---
+import "./scene-base.css";
+import { disc, faces, ground, line, pane, project, shape, VIEW, type Box, type Point } from "./iso";
+
+// Decorative: a residential complex where activity lights up in turn. A visitor passes the gate, a parcel
+// goes from the porteria to a tower, the court gets booked and a resident files a PQRS. The resting frame
+// already shows the buildings and the four markers; motion only adds emphasis.
+// The hero is dark in both themes, so the wrapper scopes the dark tokens.
+const FLOOR = 26;
+const SITE = 360;
+
+const towers: { key: string; box: Box; cols: number }[] = [
+  { key: "a", box: { x: 24, y: 24, w: 80, d: 80, h: 286 }, cols: 3 },
+  { key: "b", box: { x: 24, y: 150, w: 80, d: 80, h: 208 }, cols: 3 },
+  { key: "c", box: { x: 150, y: 24, w: 80, d: 80, h: 182 }, cols: 3 },
+  { key: "d", box: { x: 272, y: 24, w: 70, d: 80, h: 104 }, cols: 3 },
+];
+const tank: Box = { x: 46, y: 46, w: 34, d: 34, h: 16, z: 286 };
+const salon: Box = { x: 26, y: 262, w: 68, d: 74, h: 34 };
+const porteria: Box = { x: 268, y: 250, w: 38, d: 56, h: 46 };
+const canopy: Box = { x: 262, y: 244, w: 50, d: 68, h: 6, z: 46 };
+
+// Windows of one building as two paths: the ones already lit and the rest. The pattern is fixed, not random.
+const windows = towers.map(({ key, box, cols }, t) => {
+  const lit: string[] = [];
+  const off: string[] = [];
+  const floors = Math.floor(box.h / FLOOR);
+  for (const side of ["left", "right"] as const) {
+    for (let f = 0; f < floors; f += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const on = (f * 5 + c * 3 + t * 2 + (side === "left" ? 0 : 4)) % 7 < 2;
+        (on ? lit : off).push(pane(box, side, f, c, cols, FLOOR));
+      }
+    }
+  }
+  return { key, box, lit: lit.join(""), off: off.join(""), all: [...lit, ...off].join(""), ...faces(box) };
+});
+const parcelWindow = pane(towers[1].box, "right", 4, 1, 3, FLOOR);
+const pqrsWindow = pane(towers[2].box, "left", 3, 1, 3, FLOOR);
+
+const trees: Point[] = [[345, 128], [345, 162], [112, 350], [160, 350], [208, 350]];
+
+const barrierPivot = project([300, 246, 24]);
+const barrierEnd = project([300, 184, 24]);
+const visitor = project([342, 214]);
+const parcel: Box = { x: 276, y: 314, w: 18, d: 18, h: 16 };
+const parcelFaces = faces(parcel);
+
+// Screen-facing marker: a pin on the ground or roof, a stem and an icon tile.
+const markers = [
+  { key: "visitante", at: [318, 168, 0] as Point, lift: 72, icon: "M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0z" },
+  { key: "paquete", at: [64, 190, 208] as Point, lift: 62, icon: "M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4zM3.5 7.5l8.5 4 8.5-4M12 11.5v9" },
+  { key: "reserva", at: [185, 185, 0] as Point, lift: 72, icon: "M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7M9 15.5l2 2 4-4" },
+  { key: "pqrs", at: [190, 64, 182] as Point, lift: 62, icon: "M6 3.5h8.5L18 7v13.5H6zM9 11h6M9 15h6" },
+].map((m) => {
+  const pin = project(m.at);
+  return { ...m, pin, x: pin.x, y: pin.y - m.lift };
+});
+
+const courtLines = [
+  shape([[148, 148], [222, 148], [222, 222], [148, 222]]),
+  line([[148, 185], [222, 185]]),
+].join("");
+const courtRing = disc(185, 185, 14);
+---
+
+<div class="conjunto dark" aria-hidden="true">
+  <svg class="scene" viewBox={`0 0 ${VIEW.width} ${VIEW.height}`} aria-hidden="true" focusable="false">
+    <path class="cj-slab-left" d={faces({ x: 0, y: 0, w: SITE, d: SITE, h: 16, z: -16 }).left} />
+    <path class="cj-slab-right" d={faces({ x: 0, y: 0, w: SITE, d: SITE, h: 16, z: -16 }).right} />
+    <path class="cj-ground" d={ground(0, 0, SITE, SITE)} />
+
+    <path class="cj-walk" d={[ground(108, 112, 130, 334), ground(130, 112, 262, 134), ground(240, 134, 262, 334), ground(130, 240, 240, 262), ground(130, 312, 310, 334)].join("")} />
+    <path class="cj-road" d={ground(262, 186, SITE, 242)} />
+    <path class="cj-dash" d={line([[268, 214], [SITE, 214]])} />
+
+    <path class="cj-court" d={ground(140, 140, 230, 230)} />
+    <path class="cj-court-on cj-on cj-t2" d={ground(140, 140, 230, 230)} />
+    <path class="cj-court-line" d={courtLines} />
+    <ellipse class="cj-court-line" {...courtRing} />
+
+    <path class="cj-route" d={line([[190, 106], [190, 123], [251, 123], [251, 300]])} />
+    <path class="cj-route" d={line([[285, 323], [119, 323], [119, 190], [106, 190]])} />
+    <path class="cj-pulse cj-t3" pathLength="100" d={line([[190, 106], [190, 123], [251, 123], [251, 300]])} />
+
+    {windows.map((b) => (
+      <g>
+        <path class="cj-left" d={b.left} />
+        <path class="cj-right" d={b.right} />
+        <path class="cj-roof" d={b.roof} />
+        <path class="cj-win" d={b.off} />
+        <path class="cj-lit" d={b.lit} />
+        {b.key === "a" && (
+          <g>
+            <path class="cj-left" d={faces(tank).left} />
+            <path class="cj-right" d={faces(tank).right} />
+            <path class="cj-roof" d={faces(tank).roof} />
+          </g>
+        )}
+        {b.key === "b" && (
+          <g>
+            <path class="cj-bright cj-on cj-t1" d={b.all} />
+            <path class="cj-unit" d={parcelWindow} />
+          </g>
+        )}
+        {b.key === "c" && (
+          <g>
+            <path class="cj-bright cj-on cj-t3" d={b.all} />
+            <path class="cj-unit" d={pqrsWindow} />
+          </g>
+        )}
+      </g>
+    ))}
+
+    {trees.map((t) => {
+      const p = project(t);
+      return (
+        <g>
+          <ellipse class="cj-shadow" cx={p.x} cy={p.y} rx="11" ry="5.5" />
+          <path class="cj-trunk" d={`M${p.x} ${p.y}v-10`} />
+          <circle class="cj-tree" cx={p.x} cy={p.y - 19} r="11" />
+          <circle class="cj-tree-top" cx={p.x - 3} cy={p.y - 22} r="6" />
+        </g>
+      );
+    })}
+
+    <path class="cj-left" d={faces(salon).left} />
+    <path class="cj-right" d={faces(salon).right} />
+    <path class="cj-roof" d={faces(salon).roof} />
+    <path class="cj-lit" d={[0, 1, 2].map((c) => pane(salon, "left", 0, c, 3, 30)).join("")} />
+    <path class="cj-lit" d={[0, 1, 2].map((c) => pane(salon, "right", 0, c, 3, 30)).join("")} />
+
+    <g class="cj-visitor">
+      <ellipse class="cj-shadow" cx={visitor.x} cy={visitor.y} rx="11" ry="5" />
+      <path class="cj-person" d={`M${visitor.x - 8} ${visitor.y}v-13a8 8 0 0 1 16 0v13a8 3.5 0 0 1-16 0z`} />
+      <circle class="cj-person" cx={visitor.x} cy={visitor.y - 29} r="6.5" />
+    </g>
+
+    <path class="cj-left" d={faces(porteria).left} />
+    <path class="cj-right" d={faces(porteria).right} />
+    <path class="cj-lit" d={[pane(porteria, "left", 0, 0, 1, 46), pane(porteria, "right", 0, 0, 2, 46), pane(porteria, "right", 0, 1, 2, 46)].join("")} />
+    <path class="cj-bright cj-on cj-t0" d={[pane(porteria, "left", 0, 0, 1, 46), pane(porteria, "right", 0, 0, 2, 46), pane(porteria, "right", 0, 1, 2, 46)].join("")} />
+    <path class="cj-left" d={faces(canopy).left} />
+    <path class="cj-right" d={faces(canopy).right} />
+    <path class="cj-roof" d={faces(canopy).roof} />
+    <path class="cj-post" d={line([[300, 246], [300, 246, 28]])} />
+    <path class="cj-barrier" d={`M${barrierPivot.x} ${barrierPivot.y}L${barrierEnd.x} ${barrierEnd.y}`} />
+
+    <g class="cj-parcel">
+      <path class="cj-parcel-left" d={parcelFaces.left} />
+      <path class="cj-parcel-right" d={parcelFaces.right} />
+      <path class="cj-parcel-top" d={parcelFaces.roof} />
+    </g>
+
+    {markers.map((m, i) => (
+      <g>
+        <ellipse class={`cj-ping cj-t${i}`} cx={m.pin.x} cy={m.pin.y} rx="16" ry="8" />
+        <ellipse class="cj-pin" cx={m.pin.x} cy={m.pin.y} rx="6" ry="3" />
+        <path class="cj-stem" d={`M${m.pin.x} ${m.pin.y}V${m.y}`} />
+        <g class={`cj-marker cj-t${i}`}>
+          <rect class="cj-tile" x={m.x - 30} y={m.y - 30} width="60" height="60" rx="16" />
+          <svg class="cj-icon" x={m.x - 18} y={m.y - 18} width="36" height="36" viewBox="0 0 24 24"><path d={m.icon} /></svg>
+          <g class={`cj-on cj-t${i}`}>
+            <rect class="cj-tile-on" x={m.x - 30} y={m.y - 30} width="60" height="60" rx="16" />
+            <svg class="cj-icon cj-icon-on" x={m.x - 18} y={m.y - 18} width="36" height="36" viewBox="0 0 24 24"><path d={m.icon} /></svg>
+          </g>
+          <circle class="sc-ok cj-check" cx={m.x + 26} cy={m.y - 26} r="11" />
+          <path class="sc-check" d={`M${m.x + 21} ${m.y - 26}l3.5 3.5 6.5-6.8`} />
+        </g>
+      </g>
+    ))}
+  </svg>
+</div>
+
+<style>
+  /* Every shade comes from the brand token. Plain mixes are the fallback; where relative colors exist,
+     the shades keep the brand hue and saturation instead of greying toward the background. */
+  .conjunto {
+    --cj-ground: color-mix(in srgb, var(--primary) 15%, var(--background));
+    --cj-edge: color-mix(in srgb, var(--primary) 45%, var(--background));
+    --cj-slab-left: color-mix(in srgb, var(--primary) 26%, var(--background));
+    --cj-slab-right: color-mix(in srgb, var(--primary) 9%, var(--background));
+    --cj-walk: color-mix(in srgb, var(--primary) 27%, var(--background));
+    --cj-road: color-mix(in srgb, var(--primary) 7%, var(--background));
+    --cj-court: color-mix(in srgb, var(--primary) 34%, var(--background));
+    --cj-left: color-mix(in srgb, var(--primary) 46%, var(--background));
+    --cj-right: color-mix(in srgb, var(--primary) 25%, var(--background));
+    --cj-roof: color-mix(in srgb, var(--primary) 66%, var(--background));
+    --cj-tree: color-mix(in srgb, var(--primary) 38%, var(--background));
+    --cj-tree-top: color-mix(in srgb, var(--primary) 56%, var(--background));
+    --cj-post: color-mix(in srgb, var(--primary) 60%, var(--background));
+  }
+  @supports (color: oklch(from red l c h)) {
+    .conjunto {
+      --cj-ground: oklch(from var(--primary) 0.27 0.055 h);
+      --cj-edge: oklch(from var(--primary) 0.5 0.09 h);
+      --cj-slab-left: oklch(from var(--primary) 0.36 0.08 h);
+      --cj-slab-right: oklch(from var(--primary) 0.2 0.045 h);
+      --cj-walk: oklch(from var(--primary) 0.36 0.075 h);
+      --cj-road: oklch(from var(--primary) 0.2 0.04 h);
+      --cj-court: oklch(from var(--primary) 0.43 0.1 h);
+      --cj-left: oklch(from var(--primary) 0.49 0.1 h);
+      --cj-right: oklch(from var(--primary) 0.34 0.08 h);
+      --cj-roof: oklch(from var(--primary) 0.64 0.1 h);
+      --cj-tree: oklch(from var(--primary) 0.44 0.09 h);
+      --cj-tree-top: oklch(from var(--primary) 0.58 0.1 h);
+      --cj-post: oklch(from var(--primary) 0.6 0.09 h);
+    }
+  }
+  .cj-ground {
+    fill: var(--cj-ground);
+    stroke: var(--cj-edge);
+  }
+  .cj-slab-left {
+    fill: var(--cj-slab-left);
+  }
+  .cj-slab-right {
+    fill: var(--cj-slab-right);
+  }
+  .cj-walk {
+    fill: var(--cj-walk);
+  }
+  .cj-road {
+    fill: var(--cj-road);
+  }
+  .cj-dash {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 1.5;
+    stroke-dasharray: 8 8;
+    opacity: 0.45;
+  }
+  .cj-court {
+    fill: var(--cj-court);
+  }
+  .cj-court-on {
+    fill: var(--primary);
+  }
+  .cj-court-line {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 1.5;
+    opacity: 0.7;
+  }
+  .cj-left {
+    fill: var(--cj-left);
+  }
+  .cj-right {
+    fill: var(--cj-right);
+  }
+  .cj-roof {
+    fill: var(--cj-roof);
+  }
+  .cj-win {
+    fill: var(--background);
+    opacity: 0.6;
+  }
+  .cj-lit {
+    fill: color-mix(in srgb, var(--primary) 70%, var(--foreground));
+  }
+  .cj-bright,
+  .cj-unit {
+    fill: var(--foreground);
+  }
+  .cj-shadow {
+    fill: var(--background);
+    opacity: 0.5;
+  }
+  .cj-trunk,
+  .cj-post {
+    fill: none;
+    stroke: var(--cj-post);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .cj-tree {
+    fill: var(--cj-tree);
+  }
+  .cj-tree-top {
+    fill: var(--cj-tree-top);
+  }
+  .cj-route {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    stroke-dasharray: 2 6;
+    stroke-linecap: round;
+    opacity: 0.7;
+  }
+  .cj-pulse {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 16 200;
+    stroke-dashoffset: 18;
+    opacity: 0;
+  }
+  .cj-person {
+    fill: var(--foreground);
+  }
+  .cj-barrier {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 4;
+    stroke-linecap: round;
+    transform-origin: 0% 100%;
+  }
+  .cj-parcel-left {
+    fill: color-mix(in srgb, var(--foreground) 78%, var(--primary));
+  }
+  .cj-parcel-right {
+    fill: var(--primary);
+  }
+  .cj-parcel-top {
+    fill: var(--foreground);
+  }
+  .cj-ping {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    opacity: 0.6;
+  }
+  .cj-pin {
+    fill: var(--foreground);
+  }
+  .cj-stem {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 2;
+    opacity: 0.8;
+  }
+  .cj-tile {
+    fill: var(--card);
+    stroke: var(--primary);
+    stroke-width: 2;
+  }
+  .cj-tile-on {
+    fill: var(--primary);
+    stroke: var(--foreground);
+    stroke-width: 2;
+  }
+  .cj-icon {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cj-icon-on {
+    stroke: var(--primary-foreground);
+  }
+  .cj-check {
+    stroke: var(--card);
+    stroke-width: 2;
+  }
+  .cj-on {
+    opacity: 0;
+  }
+
+  /* One 12 s cycle, one 3 s turn per activity: visitor, parcel, booking, PQRS. Every key starts and ends
+     on the resting frame. Distances are user units of the projection in iso.ts. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global([data-scene="loop"][data-play]) {
+      & .cj-on {
+        animation: cj-on 12s linear infinite;
+      }
+      & .cj-marker {
+        animation: cj-lift 12s var(--sc-ease) infinite;
+      }
+      & .cj-ping {
+        animation: cj-ping 12s var(--sc-ease) infinite;
+      }
+      & .cj-pulse {
+        animation: cj-pulse 12s linear infinite;
+      }
+      & .cj-visitor {
+        animation: cj-visitor 12s linear infinite 0.8s;
+      }
+      & .cj-barrier {
+        animation: cj-barrier 12s var(--sc-ease) infinite 0.8s;
+      }
+      & .cj-parcel {
+        animation: cj-parcel 12s linear infinite 3.8s;
+      }
+      & .cj-t0 {
+        animation-delay: 0.8s;
+      }
+      & .cj-t1 {
+        animation-delay: 3.8s;
+      }
+      & .cj-t2 {
+        animation-delay: 6.8s;
+      }
+      & .cj-t3 {
+        animation-delay: 9.8s;
+      }
+    }
+    :global([data-scene="loop"][data-offscreen]) .scene *,
+    :global([data-scene="loop"][data-user-paused]) .scene * {
+      animation-play-state: paused;
+    }
+  }
+
+  @keyframes cj-on {
+    0%,
+    27%,
+    100% {
+      opacity: 0;
+    }
+    3%,
+    22% {
+      opacity: 1;
+    }
+  }
+  @keyframes cj-lift {
+    0%,
+    30%,
+    100% {
+      transform: none;
+    }
+    5%,
+    21% {
+      transform: translateY(-9px);
+    }
+  }
+  @keyframes cj-ping {
+    0%,
+    100% {
+      transform: none;
+      opacity: 0.6;
+    }
+    14% {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+    15% {
+      transform: none;
+      opacity: 0;
+    }
+    20% {
+      transform: none;
+      opacity: 0.6;
+    }
+  }
+  @keyframes cj-barrier {
+    0%,
+    26%,
+    100% {
+      transform: none;
+    }
+    6%,
+    18% {
+      transform: rotate(-48deg);
+    }
+  }
+  @keyframes cj-visitor {
+    0%,
+    4% {
+      transform: none;
+      opacity: 1;
+    }
+    17% {
+      transform: translate(-72px, -36px);
+      opacity: 1;
+    }
+    21% {
+      transform: translate(-82px, -41px);
+      opacity: 0;
+    }
+    22% {
+      transform: translate(14px, 7px);
+      opacity: 0;
+    }
+    28%,
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes cj-parcel {
+    0%,
+    2% {
+      transform: none;
+      opacity: 1;
+    }
+    11% {
+      transform: translate(-149px, -75px);
+      opacity: 1;
+    }
+    19% {
+      transform: translate(-30px, -134px);
+      opacity: 1;
+    }
+    21% {
+      transform: translate(-42px, -140px);
+      opacity: 0;
+    }
+    22% {
+      transform: none;
+      opacity: 0;
+    }
+    28%,
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes cj-pulse {
+    0% {
+      stroke-dashoffset: 18;
+      opacity: 1;
+    }
+    20%,
+    99% {
+      stroke-dashoffset: -100;
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: -100;
+      opacity: 0;
+    }
+  }
+</style>

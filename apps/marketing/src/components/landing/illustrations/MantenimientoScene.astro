@@ -1,0 +1,87 @@
+---
+import "./scene-base.css";
+// Decorative: a task board. Each task has a person, and one task moves into the done column.
+const columns = [24, 120, 216];
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  {columns.map((x) => (
+    <g>
+      <rect class="sc-tint" x={x} y="24" width="80" height="152" rx="10" />
+      <rect class="sc-line" x={x + 10} y="35" width="34" height="6" rx="3" />
+    </g>
+  ))}
+  <g>
+    <rect class="sc-card" x="32" y="52" width="64" height="48" rx="7" />
+    <rect class="sc-line" x="40" y="62" width="46" height="6" rx="3" />
+    <circle class="sc-line" cx="46" cy="85" r="7" />
+    <circle class="sc-ring" cx="84" cy="85" r="5" />
+  </g>
+  <g>
+    <rect class="sc-card" x="32" y="110" width="64" height="48" rx="7" />
+    <rect class="sc-line" x="40" y="120" width="32" height="6" rx="3" />
+    <circle class="sc-line" cx="46" cy="143" r="7" />
+    <circle class="sc-ring" cx="84" cy="143" r="5" />
+  </g>
+  <g>
+    <rect class="sc-card" x="128" y="52" width="64" height="48" rx="7" />
+    <rect class="sc-line" x="136" y="62" width="40" height="6" rx="3" />
+    <circle class="sc-line" cx="142" cy="85" r="7" />
+    <circle class="sc-warn" cx="180" cy="85" r="5" />
+  </g>
+  <rect class="mt-slot" x="128" y="110" width="64" height="48" rx="7" />
+  <g>
+    <rect class="sc-card" x="224" y="110" width="64" height="48" rx="7" />
+    <rect class="sc-line" x="232" y="120" width="44" height="6" rx="3" />
+    <circle class="sc-line" cx="238" cy="143" r="7" />
+    <circle class="sc-ok" cx="276" cy="143" r="5" />
+  </g>
+  <g class="mt-task">
+    <rect class="sc-brand" x="224" y="52" width="64" height="48" rx="7" />
+    <path class="mt-wrench" d="M234.5 70.5l8-8m-1.5-4.5a5 5 0 0 1 6 6" />
+    <rect class="sc-on-brand" x="253" y="61" width="26" height="6" rx="3" />
+    <circle class="sc-on-brand" cx="238" cy="85" r="7" />
+    <g class="mt-done">
+      <circle class="sc-ok" cx="276" cy="85" r="8" />
+      <path class="sc-check" d="M272.5 85l2.5 2.5 4.5-4.7" />
+    </g>
+  </g>
+</svg>
+
+<style>
+  .mt-slot {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 1.2;
+    stroke-dasharray: 4 4;
+    opacity: 0.55;
+  }
+  .mt-wrench {
+    fill: none;
+    stroke: var(--primary-foreground);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-play] .mt-task {
+      animation: mt-move 2s var(--sc-ease) 0.3s;
+    }
+    .scene[data-play] .mt-done {
+      animation: sc-pop 0.7s var(--sc-ease) 1.9s;
+    }
+  }
+
+  /* The task goes back to its slot in the middle column, then moves into the done column. */
+  @keyframes mt-move {
+    0%,
+    100% {
+      transform: none;
+    }
+    35%,
+    45% {
+      transform: translate(-96px, 58px);
+    }
+  }
+</style>

@@ -1,0 +1,81 @@
+---
+import "./scene-base.css";
+// Decorative: an invitation leaves its envelope and three people enter, each with a different set of permissions.
+const people = [
+  { y: 30, access: 3 },
+  { y: 80, access: 2 },
+  { y: 130, access: 1 },
+];
+---
+
+<svg class="scene" viewBox="0 0 320 200" aria-hidden="true" focusable="false" data-scene>
+  <rect class="sc-bg" width="320" height="200" />
+  <rect class="sc-line" x="26" y="84" width="104" height="80" rx="9" />
+  <g class="iv-letter">
+    <rect class="sc-card" x="38" y="44" width="80" height="84" rx="7" />
+    <circle class="sc-brand" cx="78" cy="66" r="9" />
+    <path class="sc-check" d="M74 66l2.8 2.8 5.2-5.4" />
+    <rect class="sc-line" x="52" y="84" width="52" height="6" rx="3" />
+  </g>
+  <path class="iv-front" d="M26 94l52 36 52-36v61a9 9 0 0 1-9 9H35a9 9 0 0 1-9-9z" />
+  {people.map((p, i) => (
+    <g>
+      <path class="iv-link" d={`M134 ${124}C152 ${124} 144 ${p.y + 20} 164 ${p.y + 20}`} />
+      <g class={`iv-p iv-p-${i}`}>
+        <rect class="sc-card" x="164" y={p.y} width="132" height="40" rx="9" />
+        <circle class="sc-brand" cx="184" cy={p.y + 14} r="5.5" />
+        <path class="sc-brand" d={`M174 ${p.y + 31}a10 9 0 0 1 20 0z`} />
+        {[0, 1, 2].map((k) => (
+          <rect class={k < p.access ? "sc-brand" : "sc-tint"} x={206 + k * 28} y={p.y + 14} width="22" height="12" rx="4" />
+        ))}
+      </g>
+    </g>
+  ))}
+</svg>
+
+<style>
+  .iv-front {
+    fill: var(--primary);
+  }
+  .iv-link {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 1.6;
+    stroke-dasharray: 3 4;
+    opacity: 0.6;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene[data-play] .iv-letter {
+      animation: iv-letter 1.4s var(--sc-ease) 0.2s;
+    }
+    .scene[data-play] .iv-p-0 {
+      animation: iv-in 0.8s var(--sc-ease) 1.2s;
+    }
+    .scene[data-play] .iv-p-1 {
+      animation: iv-in 0.8s var(--sc-ease) 1.4s;
+    }
+    .scene[data-play] .iv-p-2 {
+      animation: iv-in 0.8s var(--sc-ease) 1.6s;
+    }
+  }
+
+  @keyframes iv-letter {
+    0%,
+    100% {
+      transform: none;
+    }
+    35% {
+      transform: translateY(30px);
+    }
+  }
+  @keyframes iv-in {
+    0%,
+    100% {
+      transform: none;
+    }
+    40% {
+      transform: translateX(8px);
+    }
+  }
+</style>

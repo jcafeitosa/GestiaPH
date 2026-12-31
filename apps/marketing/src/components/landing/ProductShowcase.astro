@@ -5,7 +5,7 @@ import { productImages } from "@/lib/product-images";
 const formats = ["avif", "webp"] as const;
 ---
 
-<div class="showcase relative mx-auto w-full max-w-5xl px-5 sm:px-8 [perspective:2200px]">
+<div class="showcase relative mx-auto w-full max-w-4xl px-5 sm:px-8 [perspective:2200px]">
   <figure class="showcase-frame relative">
     <div class="glass-card overflow-hidden rounded-2xl">
       <div class="flex items-center gap-4 border-b border-border bg-muted px-4 py-2.5" aria-hidden="true">
@@ -21,14 +21,14 @@ const formats = ["avif", "webp"] as const;
           <span class="hidden rounded-md px-2.5 py-1 text-muted-foreground md:inline">Aprobaciones</span>
         </span>
       </div>
-      <!-- The light capture is the LCP image for the default theme: load it eagerly and with high priority.
-           The dark capture is hidden until the dark theme applies, so it stays lazy. -->
+      <!-- The light capture enters the first fold on tall viewports: keep it eager and with high priority
+           (checked by e2e/marketing). The dark capture is hidden until the dark theme applies, so it stays lazy. -->
       <Picture
         src={productImages.consejoLight}
         formats={[...formats]}
         fallbackFormat="webp"
         widths={[640, 960, 1280, 1600]}
-        sizes="(min-width: 1024px) 1024px, 100vw"
+        sizes="(min-width: 896px) 896px, 100vw"
         loading="eager"
         fetchpriority="high"
         decoding="async"
@@ -40,7 +40,7 @@ const formats = ["avif", "webp"] as const;
         formats={[...formats]}
         fallbackFormat="webp"
         widths={[640, 960, 1280, 1600]}
-        sizes="(min-width: 1024px) 1024px, 100vw"
+        sizes="(min-width: 896px) 896px, 100vw"
         loading="lazy"
         decoding="async"
         alt="Panel del consejo de administración en modo oscuro: resumen de PQRS, reservas y aprobaciones pendientes"
