@@ -10,6 +10,7 @@
 //   of the switches and the commit of an engagement agree (see the header of migration 0117).
 // - Quota: openAiRun takes the mandate row FOR UPDATE and an exclusive advisory lock per coproperty for the RN-15 count.
 import { randomUUID } from "node:crypto";
+import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   AI_EVENT_TYPES,
@@ -87,7 +88,6 @@ const mandateStream = (mandateId: string) => `ai_mandate:${mandateId}`;
 /** Advisory lock keys (hashtextextended). The global key is shared by every tenant. */
 const GLOBAL_KILL_LOCK = "ai_kill_switch:global";
 const killLockOf = (copropertyId: string) => `ai_kill_switch:${copropertyId}`;
-const quotaLockOf = (copropertyId: string) => `ai_quota:${copropertyId}`;
 
 type RunRow = typeof aiRuns.$inferSelect;
 type CallRow = typeof toolCalls.$inferSelect;
@@ -340,14 +340,19 @@ function assertRunOwnedBy(run: RunRow | null, agent: AgentActor): RunRow {
 }
 
 /** Shared lock of the guards: the switches read below are the ones committed before any engagement of this scope. */
-async function lockKillSwitchesShared(tx: DbTx, copropertyId: string): Promise<void> {
+async function lockKillSwitchesShared(
+  tx: DbTx,
+  copropertyId: string,
+  mode: "shared" | "exclusive" = "shared",
+): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${GLOBAL_KILL_LOCK}, 0))`);
-  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${killLockOf(copropertyId)}, 0))`);
+  await lockCoproperty(tx, copropertyId, mode);
 }
 
 /** Exclusive lock of an engagement scope (the coproperty key, or the global key). */
-async function lockKillScopeExclusive(tx: DbTx, key: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+async function lockKillScopeExclusive(tx: DbTx, key: string, copropertyId?: string): Promise<void> {
+  if (copropertyId) await lockCoproperty(tx, copropertyId);
+  else await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
 }
 
 async function activeKillSwitchRefs(tx: DbTx): Promise<KillSwitchRef[]> {
@@ -408,7 +413,10 @@ export function openAiRun(
   const ctx = agentTenant(agent);
   const newId = randomUUID();
   return transactStream<{ run: AiRunDto; replayed: boolean }>(ctx, runStream(newId), async (tx) => {
-    await lockKillSwitchesShared(tx, agent.coproperty_id);
+    // Exclusive, not shared: the quota check below takes the same coproperty row, and a shared lock upgraded to
+    // exclusive in one transaction would deadlock against another run start doing the same. The exclusive lock also
+    // covers the kill-switch read, so the quota count and the switch read happen under one lock.
+    await lockKillSwitchesShared(tx, agent.coproperty_id, "exclusive");
 
     const replayOf = async (): Promise<{ run: AiRunDto; replayed: boolean }> => {
       const [existing] = await tx
@@ -454,7 +462,6 @@ export function openAiRun(
       throw new AiDomainError("killSwitchActive");
     }
 
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${quotaLockOf(agent.coproperty_id)}, 0))`);
     const [active] = await tx
       .select({ n: count() })
       .from(aiRuns)
@@ -1249,7 +1256,7 @@ export async function engageKillSwitch(ctx: TenantContext, body: EngageKillSwitc
   };
   try {
     return await transactStreams<KillSwitchDto>(ctx, async (tx) => {
-      await lockKillScopeExclusive(tx, killLockOf(ctx.copropertyId));
+      await lockKillScopeExclusive(tx, killLockOf(ctx.copropertyId), ctx.copropertyId);
       const [inserted] = await tx.insert(killSwitch).values(row).returning();
       const killed = await killActiveRunsInScope(
         tx,
