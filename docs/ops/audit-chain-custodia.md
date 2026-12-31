@@ -51,7 +51,7 @@ Pendente de decisão do Julio sobre o provedor WORM (retenção ou object lock, 
 
 ## Condições do CISO para produção (#633)
 
-1. **Rotação com `key_id`:** cada entrada do chain / checkpoint guarda o `key_id` da chave que a assinou, de forma que rotação mantém checkpoints antigos verificáveis (ADR-054).
+1. **Rotação com `key_id`:** cada entrada do chain / checkpoint guarda o `key_id` da chave que a assinou, de forma que rotação mantém checkpoints antigos verificáveis (ADR-054). A verificação recebe um keyring (chave atual + anteriores) e usa, para cada linha e checkpoint, a chave indicada pelo seu `key_id`; sem a chave antiga no keyring, a verificação falha fechada.
 2. **Montar a chave de um arquivo:** `AUDIT_CHAIN_HMAC_KEY` nunca fica em variável de ambiente. O contêiner monta a chave de um ficheiro do secret store, para não aparecer em listas de processos nem em `docker inspect` / `kubectl exec`. O código lê os bytes do ficheiro configurado em `AUDIT_CHAIN_HMAC_KEY_FILE` (fallback: `AUDIT_CHAIN_HMAC_KEY` só em dev local).
 3. **Procedimento de perda:** se a chave for comprometida ou perdida, decide o CISO com o SRE de guardia. A cadeia é re-inicializada com uma nova chave e um **break gravado** na cadeia (checkpoint de ruptura assinado com a chave antiga quando ainda disponível, então nova âncora), para que a verificação nunca aceite uma reescrita silenciosa como rotação.
 4. **Quoting seguro do `printf`:** o caminho e o valor da chave são sempre passados entre aspas duplas (`>> ".env"`), de forma que espaços ou caracteres especiais no caminho não quebrem o comando nem exponham o valor na linha de comando.
