@@ -1,8 +1,8 @@
 ---
 title: ADR-031 — Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda
-status: proposed
+status: accepted
 decision_date: 2026-12-10
-decided_by: CEO (coordenador), por instrução de Julio Cezar. Revogável por Julio.
+decided_by: CEO (coordenador), por instrução de Julio Cezar (decisão executada por System Designer GestiaPH per regra Julio 16/12; Crítico reavalia em PR). Revogável por Julio.
 locale: pt-BR
 ---
 

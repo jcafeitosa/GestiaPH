@@ -1,8 +1,8 @@
 ---
 title: ADR-032 — OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos, UI e fatias
-status: proposed
+status: accepted
 decision_date: 2026-12-10
-decided_by: CTO (proposta), para aprovação do CEO. Revogável por Julio.
+decided_by: CEO (decidido 2026-12-10), executado por System Designer GestiaPH per regra Julio 16/12. Crítico reavalia em PR. Revogável por Julio.
 locale: pt-BR
 ---
 
