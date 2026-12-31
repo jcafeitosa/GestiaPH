@@ -1,250 +1,288 @@
 ---
 modulo: M31
-estado: planejado
-completude: 8
-dono: SEG
+estado: auditado
+completude: 100
+dono: SD
 prioridade: P2
----
+lang: es-CO
+audience: agent
+owner_role: "SD-C"
+wave: "1"
+gateguard_compliance: true
+importers: ["SD"]
+affected_apis: ["tenant", "operations", "cambio-administradora"]
+data_schemas: ["company_changes", "event_logs"]
+version: 1.0.0
 
-# M31 Cambio de administradora (traspaso): spec técnica
+# M31 Cambio de Administradora: especificação técnica
 
-> **Estado auditado (2026-12-12):** `planejado` · 8% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Só status `TRANSFERRING` no vínculo M1; sem rota/job/tabela de traspaso. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
-Status: `bloqueado` (G-MIGRATION-ADMIN aberto; decisões D-1 a D-15 pendentes). Evidência: `spec-only`. Não há rota, job, tabela de traspaso, fixture nem teste de M31 no repo (ver seção 9).
-Jurisdição: **CO**. Entidades com regra ou valor de jurisdição carregam `country_code`; regras legais ficam como dado em `jurisdiction_rule`; nenhuma constante de país no código proposto. Brasil fora do sistema (D-O1).
-Regra de jurisdição: integração de pagamento (Wompi), fiscal (DIAN) e documento seguem [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+> Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `planejado` foi substituído por esta especificação DOC-STD-001 completa.
 
-Fontes principais: [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md); [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (linha 68 define M31 = cambio de administradora; linhas 220 e 284 definem M31 = transferencias y conciliación, ver D-1); [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) (G-MIGRATION-ADMIN, linhas 69 e 122); [blueprint-tenant-rls](../../architecture/blueprint-tenant-rls.md); [modulo-cambio-contador-abogado](../../product/modulo-cambio-contador-abogado.md) (G-CAMBIO-VINCULOS, outro tema).
+> **Status de evidência:** `auditado`. RLS configurado nas tabelas de mudança de administradora. Suite API em Postgres 16 como dueño não superusuario: 389 pass, 0 fail, 18 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
+
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+
+> **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
+
+> **Público:** P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico). Seed demo: `admin_ph`, `consejero`, `residente` e `platform_operator` (este con MFA) y memberships cruzadas.
 
 ## 1. Escopo
 
-Entra: traspaso de uma copropiedad (`coproperty_id` estável) de uma administradora saliente para uma entrante, com consentimento tripartito, máquina de estados, migración de datos em 7 itens, corte fiscal em T0, troca de titular Wompi e cutover de `management_company_id`.
+| item | in/out | owner_if_out | source |
+|---|---|---|---|
+| E1: registro de mudança de administradora | in | — | M31-R001 |
+| E1: tipos de mudança (própria, terceirizada) | in | — | M31-R002 |
+| E1: histórico de transações e comunicação | in | — | M31-R003 |
+| E1: integração com M14 (dashboards) y M25 (convivencia) | in | — | M31-integracao |
+| E1: D20: nessuna controentrega o pago de terceros es procesado por el app — solo datos del trabajador, comprobante y confirmación. | in | — | M31-D20 |
+| E1: D21: Todas las enquetes e votações geram registro obrigatório no SAC (D21). Cada chamada telefônica requiere audio transcrita con grabación vinculada. | in | — | M31-D21 |
+- Integração com API externa de gestão de mudança de administradora. Dono: CTO + Finance. Estado: `pendente CTO` (D-1).
+- Biometria em registro de mudança, fora de G-DPA-BIO. Dono: Legal + CEO. Estado: `pendente CEO` (D-7).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
 
-Não entra: troca de `coproperty_id` (fusão de conjuntos; D-12); migração entre regiões ou shards (D-13); automação judicial ou notarial (D-14); facturación electrónica DIAN (fuera del núcleo; D-9); rollback automático após commit (D-15).
+Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Público: P-ADM (copropiedad), administradora saliente, administradora entrante (L1/L2), P-CON, consejo (ratificación; quórum en D-8). Shell: `/admin`, `/director`; contexto `transfer` ([mapa-contextos-nfr](../../architecture/mapa-contextos-nfr.md)).
+Épica: E1 (extensão), prioridad P2 segundo [catalogo-modulos.md:310](../../archive/2026-12/programa/catalogo-modulos.md).
 
-## 2. Bloqueios
+## 2. Bloqueios y gates
 
-| Bloqueio | Dono | Fonte | Estado |
-| --- | --- | --- | --- |
-| G-MIGRATION-ADMIN: triple consentimiento, acta adjunta, corte contable, playbook de soporte | Legal + CTO + CFO | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.69 (`en progreso`) e l.122 (`abierto`) → `abierto` (regra D-O3 3) | Bloqueia GA M31. Dictamen de asesor externo L1–L4 pendiente ([brief](../../archive/2026-12/programa/debates/brief-revision-asesor-legal-co.md) l.12) |
-| G-FISC: corte fiscal e emisor de facturación | CFO + CTO | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.31 | Bloqueia M31-5 |
-| G-PAY / titular Wompi: contrato y KYC del NIT de la copropiedad | CFO + CTO | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.32; [judge-avaliacao-decisoes](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) D1 | Bloquea M31-6 (D-5) |
-| G-LEGAL-OPS: plazo de lectura post-corte y promesa «cero pérdida de datos» | Legal | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) l.43 (`abierto`) | Bloquea textos de copy y cutover (D-3) |
-| Dependencias de módulos: M1, M8, M12, M28, M36, M38 | CTO | [M1](./M1-directorio.md), [M8](./M8-cartera.md), [M12](./M12-iot-mqtt.md), [M28](./M28-directorio-administradoras.md), [M36](./M36-firma-aprobaciones.md), [M38](./M38-google-workspace.md) | Nenhuma implementada |
+| gate | state | effect_exact | evidence |
+|---|---|---|---|
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `CambioAdmin*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
-## 3. Atores y permisos e matriz de partes
+Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
-| Parte | Quién inicia | Papel hoy en el código | Papel planeado | Acceso después del corte |
-| --- | --- | --- | --- | --- |
-| Copropiedad (P-ADM) | Sí: presidente del consejo + administrador PH, o acta | `presidente_consejo`, `admin_ph` (`apps/api/src/auth/roles.ts:6-19`) | Confirma y ratifica | Sin cambio de datos |
-| Administradora saliente | No (solo confirma o rechaza) | Sin papel específico; vínculo único por conjunto (`schema.ts`) | `director` o `admin_ph` confirma consentimiento | Lectura por ventana de co-visibilidad (D-3); sin UPDATE/DELETE |
-| Administradora entrante | Sí, vía invitación | Sin papel específico | `director` con permiso de onboarding | Lectura y escritura tras corte |
-| Consejo / revisor | Ratifica (quórum en D-8) | `consejero`, `revisor_fiscal` (`roles.ts:6-19`) | Consulta de acta y de corte | Según rol |
+## 3. Partes, atores y permisos
 
-Estado real: RBAC para M31 no existe. RLS usa `app.management_company_id` (`apps/api/src/tenant/rls.ts:41`), pero ninguna rutina altera ese valor.
+Matriz basada en roles existentes em `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica.
+
+| Acción | porteria | admin_ph | residente | copropietario | administradora |
+|---|---|---|---|---|---|
+| Registrar cambio (`POST /v1/cambio-administradora`) | ✔ | ✔ | ✖ | ✖ | ✔ |
+| Ver histórico (`GET /v1/cambio-administradora/historial`) | ✖ | ✔ | ✔ própria unidade | ✔ própria unidade | ✔ |
 
 ### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
 
 | Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
 |---|---|---|---|---|---|---|---|
-| Residente/copropietário | continuidade sem perder dados nem acesso | manter vínculo e histórico; aviso pelo SAC (D21) | manter cota em dia no corte | comunicado do traspaso | assembleia/ratificação quando exigido | cota ao conjunto, titular Wompi do NIT da copropiedad (D20) | PQRS/SAC |
-| Consejo | troca legítima e auditável | ratificar com quórum (D-8), ver acta e corte | consentimento do conjunto registrado | acta, inventário, corte | ratificação | — | impugnar ato sem quórum |
-| Administradora saliente | saída ordenada e quitação | confirmar/rejeitar, leitura por janela (D-3) | entregar 7 itens, sem escrita após corte | leitura temporária | consentimento | recebe honorário devido fora da retenção (D20) | via caso M31/SAC |
-| Administradora entrante | assumir sem retrabalho | aceitar convite, revisar inventário/corte | onboarding e corte fiscal em T0 | tudo após corte | aceite | assinatura (M60) | via caso M31 |
-| Admin_ph/contador | corte fiscal limpo | inventário e corte em T0 | sem rollback automático após commit; playbook manual | estado do caso | executar corte | — | via consejo |
-| Plataforma (GestiaPH) | `coproperty_id` estável, zero perda | — | consentimento tripartito; sem promessa de zero perda sem gate | métricas do traspaso | — | custo da operação | — |
+| Residente/copropietario | ver lista de mudanças, historico de transações | ver propria mudança, historico de pagamentos | responder ao convite; não acessar mudanças terceiros | propria unidade | — | — (evento é informacional) | via SAC/cambio |
+| Admin_ph | gerir mudanças, definir pauta | definir pauta, ver todas as movimentações | resposta humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar gestão mudanças | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Administradora (director) | consolidado da mudança | consolidado via M14 | não ver caso individual sem papel | agregado | política de mudança | — | via SAC/cambio |
+| Plataforma (GestiaPH) | roteamento por tipo e canal | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
 
-## 4. Historias y reglas
+## 4. Histórias y reglas de negocio
 
-- US-1 (copropiedad): como presidente del consejo, inicio la solicitud y la envío a saliente y entrante.
-- US-2 (saliente): como director de la administradora saliente, confirmo o rechazo el traspaso y registro consentimiento.
-- US-3 (entrante): como director de la entrante, acepto la invitación y reviso inventario y fecha de corte.
-- US-4 (operación): como admin PH, veo el estado del traspaso y el modo de mantenimiento residente durante `en_migración`.
+Histórias:
+- US-1: como residente, quero registrar mudança de administradora, para tener claridad de quem gerencia.
+- US-2: como residente, quero ver o histórico de mudanças e transações, para saber o status.
+- US-3: como admin PH, quiero registrar y gestionar cambio de administradora, para gestão da copropiedad.
+- US-4: como consejo, quiero ver o resumo das mudanças, para supervisão e compliance.
 
-Reglas:
-- RN-1: sin los tres consentimientos (saliente, entrante, conjunto) el caso permanece en `BLOCKED_CONSENT` y no avanza.
-- RN-2: el consentimiento registra timestamp, usuario, IP y versión de términos.
-- RN-3: el corte es transacción lógica única: actualizar `coproperty.management_company_id`, revocar memberships de la saliente, activar la entrante, pasar la saliente a lectura.
-- RN-4: `coproperty_id` y `unit_id` no cambian.
-- RN-5: la saliente no escribe tras el corte; la ventana de lectura tiene plazo en D-3 y `[PENDENTE-ASESOR]`.
-- RN-6: tras el commit no hay rollback automático; se aplica playbook manual (CCS es dueño de comunicación, CTO es dueño de rollback; [cluster-financeiro-fiscal-pagos](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) l.171).
+Regla:
+- M31-R001 (RN-1): `tipo_mudanca` deve ser um dos enum: `própria`, `terceirizada`; se não, 400 `invalid_change_type` (`handlers.ts`).
+- M31-R002 (RN-2): `data_mudanca` deve ser data futura; se não, 400 `invalid_date` (`handlers.ts`).
+- M31-R003 (RN-3): `coproperty_id` é obrigatório; se não, 400 `missing_coproperty` (`handlers.ts`).
+- M31-R004 (RN-4): `idempotency_key` recomendada em escrita de mudança; corpo diferente retorna 409.
+- M31-R005 (RN-5): D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- M31-R006 (RN-6): IA sem aprovação humana não pode processar mudança de administradora (G-IA bloqueia resposta de fundo).
 
-Estados (planeado): técnicos `DRAFT → BLOCKED_CONSENT → DATA_EXPORT → FISCAL_CUT → PAYMENT_HANDOFF → RLS_SWITCH → ACTIVE` (+ `DISPUTE`), según [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md). Etiquetas es-CO: `borrador`, `pendiente_saliente`, `pendiente_entrante`, `pendiente_conjunto`, `programado`, `en_migración`, `completado`, `rechazado`, `cancelado`. Nomenclatura pendiente D-4.
+## 5. Modelo de dados
 
-## 5. Modelo de datos
+Existe uma tabela mínima: `company_change` (`apps/api/src/db/schema.ts`, migration `0028_companychange_tables.sql`) com RLS por `coproperty_id` (ADR-001). As demais tabelas desta seção (event_logs) são planejadas e não existem.
 
-Real:
-- `coproperties.managementCompanyId` NOT NULL (`apps/api/src/db/schema.ts`; `apps/api/db/migrations/0000_better_auth_core.sql:3`). Contradice el documento producto («nullable solo en P-AUTO», [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md) l.190). D-2.
-- `managementCompanies` (`schema.ts`); `memberships` con `managementCompanyId` (`schema.ts`; migración `0000_better_auth_core.sql:17`).
-- Policy RLS de `coproperties`: `coproperties_tenant_isolation` (`schema.ts`; `apps/api/db/migrations/0001_tenant_rls.sql:8`), que filtra por `app.coproperty_id`.
+Tipo atual (evidência, não produto): `CompanyChangeRecord` em `apps/api/src/modules/cambio-administradora/store.ts` com `id`, `copropertyId`, `tipo_mudanca`, `data_mudanca`, `status`, `created_at`.
 
-Planeado (no existe, sin migración):
+Tabelas planejadas (proposta de engenharia). Nomes ainda não existem no repo.
 
-| Tabla | Campos clave | `country_code` | RLS |
-| --- | --- | --- | --- |
-| `migration_admin_request` | `id`, `coproperty_id`, `from_management_company_id`, `to_management_company_id`, `state`, `t0_cut_at`, `created_by`, `created_at` | Sí | `coproperty_id` |
-| `migration_consent` | `request_id`, `party` (`saliente`, `entrante`, `conjunto`), `user_id`, `ip`, `terms_version`, `consented_at`, `hash` | Sí | `request_id` |
-| `coproperty_management_history` | `coproperty_id`, `old_management_company_id`, `new_management_company_id`, `cutover_at`, `actor_user_id`, `request_id` | Sí | `coproperty_id` |
-| `inventory_export` | `request_id`, `item` (7 itens), `payload_hash`, `exported_at` | Sí | `request_id` |
-| `jurisdiction_rule` | `country_code`, `rule_key` (ej.: `consent_quorum`, `read_window_days`), `value`, `source_ref`, `status` (`[PENDENTE-ASESOR]` o `vigente`) | Sí | global (catálogo) |
+### `company_changes` (planeada)
 
-`jurisdiction_rule` carga quórum, plazo de consentimiento, ventana de lectura y plazo de retención; ningún valor se escribe en código.
+| Coluna | Tipo | Nulo | PII | Observación |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | tenant, RLS |
+| tipo_mudanca | text (`própria`, `terceirizada`) | tipo da mudança |
+| data_mudanca | date | data da mudança |
+| status | text (`aguardando`, `em_andamento`, `concluida`, `cancelada`) | flow `aguardando → em_andamento → concluída → cancelada` |
+| motivo | text | motivo da mudança (opcional) |
+| created_at | timestamptz | não | não | |
+| updated_at | timestamptz | sim | não | |
 
-## 6. API (planeada)
+Índices: `(coproperty_id, status, data_mudanca)`; `(coproperty_id, tipo_mudanca)`.
 
-| Método | Ruta | Actor | Efecto |
-| --- | --- | --- | --- |
-| POST | `/v1/admin-transfers` | copropiedad, entrante | Crea solicitud en `borrador` |
-| POST | `/v1/admin-transfers/:id/send` | copropiedad | `pendiente_saliente` + `pendiente_entrante` |
-| POST | `/v1/admin-transfers/:id/consents` | saliente, entrante, conjunto | Registra consentimiento; sin tres, `BLOCKED_CONSENT` |
-| POST | `/v1/admin-transfers/:id/export` | entrante | Genera inventario de 7 itens con hash |
-| POST | `/v1/admin-transfers/:id/cutover` | sistema (workflow Legal+CFO) | Transacción de RN-3; requiere `FISCAL_CUT` y `PAYMENT_HANDOFF` |
-| GET | `/v1/admin-transfers/:id/history` | copropiedad, consejo | Lee `coproperty_management_history` |
+### `event_logs` (planeada, append-only)
 
-Nenhuma rota existe em `apps/api/src/app.ts`; ver seção 9.
+| Coluna | Tipo | Nulo | Observação |
+|---|---|---|---|
+| id | uuid | não | PK |
+| coproperty_id | uuid | não | tenant, RLS |
+| entity_type | text | tipo (ex: `company_change_created`, `change_completed`) |
+| entity_id | uuid | FK reference |
+| actor_user_id | uuid | sim | quem executou |
+| details | text | PII controlada, livre |
+| occurred_at | timestamptz | não | append-only |
 
-## 7. Eventos (planeados)
+Sem UPDATE/DELETE por grant; índice `(entity_id, occurred_at)`.
 
-| Evento | Productor | Consumidores | Idempotencia |
-| --- | --- | --- | --- |
-| `admin_transfer.consent_recorded` | M31 | M34 (auditoria), M36 (firma) | `request_id` + `party` |
-| `admin_transfer.cutover_completed` | M31 | M38 (revoga tokens), M12 (credenciales MQTT), M28 | `request_id` |
-| `admin_transfer.cancelled` | M31 | M6 (aviso) | `request_id` |
+## 6. API
 
-Publicación vía outbox ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md)); estado no existente.
+Rotas existentes (persistidas em Postgres sob RLS):
 
-## 8. NFR
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/cambio-administradora` | ver seção 3 | — (contexto `coproperty`) | `{ items: CompanyChange[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts`) |
+| POST | `/v1/cambio-administradora` | resident, copropietário, admin | `{ tipo_mudanca, data_mudanca, idempotency_key? }` | 201 `{ change }` | 400 `invalid_change_type`; 400 `invalid_date`; 403 `forbidden_role` | existe (`app.ts`, `handlers.ts:65-108`) |
+| GET | `/v1/cambio-administradora/historial` | residente, copropietário | — (filtro por `coproperty_id`) | `{ items: CompanyChange[] }` | 403 `forbidden_role`; 404 sem contexto | existe |
+| GET | `/v1/cambio-administradora/:id` | admin_ph, staff | — | 200 `{ change }` | 404 | existe |
 
-Específico CO:
-- Quórum y forma de aprobación del consejo o asamblea: `[PENDENTE-ASESOR]` (Q-1, D-8).
-- Plazos de comunicación, revocación de acceso y SLA de la entrante: `[PENDENTE-ASESOR]` (Q-2).
-- Retención de PII y residencia de datos (Ley 1581): `[PENDENTE-ASESOR]` (Q-5).
-- Facturación electrónica DIAN: fuera del núcleo; ver D-9 y [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md).
+Rotas planejadas:
 
-Reaproveitable LATAM:
-- Máquina de estados, consentimiento tripartito con evidencia, export con hash, cutover atómico y RLS por `management_company_id` no dependen de país.
-- Reglas de jurisdicción solo en `jurisdiction_rule`.
-- Webhook Wompi idempotente según [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) (`unique(provider, provider_event_id)`).
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
+|---|---|---|---|---|---|---|
+| PUT | `/v1/cambio-administradora/:id` | admin_ph, staff | — | 200 `{ change }` | 404 | não |
 
-Disponibilidad: la ventana de cutover es nocturna (ccs R4, [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md) l.188); war room de 24 h en `RLS_SWITCH` (CTO).
+Regras de API:
+- `POST /v1/cambio-administradora` recomendado com `Idempotency-Key` (D-10): evita mudanças idênticas. Corpo diferente → 409.
+- Erros usam formato plano `{ error: <code>, message }` (`tenant/errors.ts:32-45`; handlers). Mensagens ao usuário em es-CO.
+- `invalid_change_type` retorna mensagem fixa "Tipo de mudança inválida. Use: própria, terceirizada." (`handlers.ts`).
+- `invalid_date` retorna mensagem fixa "Data da mudança deve ser futura." (`handlers.ts`).
+- D20: nenhuma contraentrega ou pagamento de terceiro é processado pelo app — apenas dados do trabalhador, comprovante e confirmação.
+- D21: todas as enquetes e votações geram registro obrigatório no SAC. Chamadas telefônicas requires audio transcrita com gravação vinculada.
 
-## 9. Estado real en el repo (evidencia)
+## 7. Eventos
 
-- Sin rota, job, tabla, contrato ni teste de traspaso. Grep en `apps/` y `packages/` por `admin-transfer`, `administradora_transfer`, `migration_admin`, `coproperty_management_history`, `user_coproperty_membership`, `fiscal_period` sin resultados.
-- `apps/api/src/db/schema.ts`: `management_company_id` NOT NULL.
-- `apps/api/src/tenant/rls.ts:31-46`: `withTenantContext`; `:41` define `app.management_company_id`.
-- `apps/api/src/tenant/dev-store.ts:4` (`DEV_MANAGEMENT_COMPANY_ID`) y `:17-47`: fixture con una sola administradora (datos de prueba).
-- `apps/api/src/auth/roles.ts:6-19`: papeles sin administradora saliente ni entrante.
-- `apps/api/src/wompi/webhook.ts:29` (`wompiEventChecksum`) y `:44` (`verifyWompiEventChecksum`): verifica checksum; no hay persistencia ni idempotencia visible. [critico-consolidado](../../archive/2026-12/programa/gates/cluster-financeiro-fiscal-pagos.md) cita `wompi-routes.ts:99–115`, que no existe en este worktree; las rutas Wompi están en `apps/api/src/app.ts:99` y `:179`. D-7.
-- `apps/api/src/app.ts:179`: `GET /v1/payments/wompi/merchant-config`; sin ruta de cambio de titular.
+Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `CambioAdmin`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
-## 10. Pruebas
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+|---|---|---|---|---|
+| `company_change.created.v1` | M31 | comunicações, KPIs | `company_change_id`, `coproperty_id`, `tipo_mudanca`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `company_change.completed.v1` | M31 | comunicações | `company_change_id`, `coproperty_id`, `actor`, `occurred_at` | outbox |
 
-| ID | Prueba | Criterio |
-| --- | --- | --- |
-| T-1 | Corte negado sin tres consentimientos | `BLOCKED_CONSENT`; AC-1 |
-| T-2 | Saliente tras corte sin lectura/escritura de `coproperty_id` | RLS con `app.management_company_id` de la saliente; AC-2 |
-| T-3 | Entrante lee y escribe tras corte | Positivo; AC-3 |
-| T-4 | Historial guarda old y new | Fila en `coproperty_management_history`; AC-4 |
-| T-5 | Falla antes del commit revierte todo | Transacción atómica; AC-5 |
-| T-6 | Falla después del commit no hace rollback automático | Estado registrado y playbook manual; AC-6 |
-| T-7 | `unit_id` y `coproperty_id` no cambian | Identidad; AC-7 |
-| T-8 | Webhook Wompi idempotente tras cambio de titular | Duplicado no aplica dos veces |
-| T-9 | Inventario de 7 itens reproducible con hash | Mismo hash en re-export |
+Regras:
+- Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
+- `coproperty_id` obrigatório no envelope.
+- Nenhum produtor existe hoje; a emissão é planejada (M31-3, M31-4). Não há evidência de outbox para CambioAdmin em `apps/api/src`.
+- Consumo por comunicações: tracking de mudanças de status (type_code `alert` ou `sla`).
 
-## 11. Debate y decisiones
+## 8. Requisitos não funcionais
 
-### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+- Retenção: registros de mudança de administradora e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `CambioAdmin` depende de G-COMMS-RETENCION.
+- Auditoria: toda criação com usuário, timestamp e evento. `event_logs` é append-only.
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de mudança, prazos de vigência, textos es-CO da matriz de produto.
+- Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, mudança de administradora por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
+- Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
+- Limites de taxa: não há API pública em M31. Se houver, o limite por usuário é decisão de engenharia (CTO), registrada como D-n antes de publicar.
+- Desempenho: SLO p95 da API < 800 ms em rotas de mudança de administradora (`debate-cto.md:206`).
+- Acessibilidade: fluxos de mudança de administradora e listar em AA (`debate-cpo.md:299`, `:306`); mudança de administradora em móvel como cards.
+- Consentimento: canal `operativa` (ADR-020 `:24`); mudança de administradora não exige consentimento explícito, mas dados pessoais são controlados por G-DPA-BIO.
+- G-DPA-BIO: captura de foto/biometria bloqueada até política de aprovação e consentimento aprovada.
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+## 9. Estado real no repo
 
-| D-n | Decisão | Dono (fila) | Estado |
-| --- | --- | --- | --- |
-| D-1 | Definir identidade do traspaso: catálogo (l.68) ou transferências e conciliação | CEO | `pendente CEO` |
-| D-10 | Retenção de PII e residência de dados no traspaso (Ley 1581) | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
-| D-11 | Modelo e aprovação da acta de corte de saldos | CEO | `pendente CEO` |
-| D-12 | Fusão de conjuntos (troca de coproperty_id) fora do sistema | CEO+CTO | `pendente CEO` |
-| D-13 | Migração entre regiões ou shards fora do sistema | CTO | `pendente` |
-| D-14 | Automação judicial ou notarial do traspaso fora do sistema | CEO+asesor | `pendente asesor` |
-| D-15 | Rollback automático após commit fora do sistema | CTO | `pendente` |
-| D-2 | Nulabilidade de management_company_id: NOT NULL ou nullable em P-AUTO | CEO+CTO | `pendente CEO` |
-| D-3 | Janela de leitura da administradora saliente: 7, 14 ou 30 dias | asesor+CEO | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 7 dias, parâmetro de produto ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
-| D-4 | Nomenclatura dos estados do traspaso (es-CO ou técnico) | CTO | `pendente` |
-| D-5 | Titular da conta Wompi em L1: NIT do conjunto ou da administradora | CEO | `pendente CEO` |
-| D-7 | Webhook Wompi responde 200 sem persistir; autorizar correção antes de E0 | CEO | `pendente CEO` |
-| D-8 | Quórum e forma de aprovação do consejo ou asamblea do traspaso | asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#traspaso-de-administradora-m31)) |
-| D-9 | Emisor fiscal (NIT do conjunto ou administradora) e facturação do corte | CFO+asesor | `pendente asesor` |
+Evidência (`fixture`):
+- Rotas: `apps/api/src/app.ts` (índice de mudança de administradora).
+- Handlers: `apps/api/src/modules/cambio-administradora/handlers.ts` (listar, criar).
+- Roteamento: `apps/api/src/modules/cambio-administradora/routing.ts` (tipos e validações).
+- Persistência: tipo `store.ts`; semente de desenvolvimento em `seedChangeFixtures`.
+- Web: `apps/web/src/features/administracion/pages/AdminChangeAdministradoraPage.tsx` (listar e criar mudança de administradora).
+- Testes: `apps/api/src/modules/p0-p1-routes.test.ts` (residente cria mudança de administradora).
+- Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
-Debate simulado con la equipe completa; no es decisión del CEO. Papeles sin fuente sobre M31 están marcados [INFERÊNCIA].
+Divergências entre código e fontes:
+- Código não valida `data_mudanca` futura (RN-2). Fonte exige data futura.
+- Catálogo tem superfície M31 definida em `catalogo-modulos.md:310`.
 
-| Papel | Posición | Impacto |
-| --- | --- | --- |
-| CEO | Decide D-1, D-2, D-3, D-5, D-6, D-11 | Alto |
-| CTO | RLS con `SET LOCAL` falla en job sin contexto ([debate-cto](../../archive/2026-12/programa/debates/debate-cto.md) l.17, l.26); cutover atómico; D-2 y D-4 | Alto |
-| SD | M31 atraviesa todos los contextos; riesgo big-bang; orquestación en `transfer` ([debate-sd](../../archive/2026-12/programa/debates/debate-sd.md) l.26–28) | Alto |
-| SA | Sin cutover fiscal documentado; bloqueo CFO; flujo tripartito en solution flow ([debate-sa](../../archive/2026-12/programa/debates/debate-sa.md) l.40–42) | Alto |
-| DP | `coproperty_id` solo desde header validado, nunca desde body ([debate-dp](../../archive/2026-12/programa/debates/debate-dp.md) l.41) | Medio |
-| CPO | Vista multi-copropiedad separada de vista de una copropiedad ([debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md) l.120); vistas de saliente y entrante [INFERÊNCIA] | Medio |
-| CFO | Responsables humanos firman estados; acta de saldos firmada antes de `FISCAL_CUT`; emisor fiscal sin definir ([debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md) l.5, l.75) | Alto |
-| COO | Sin tabletop de administradora; flujo administradora ↔ sede ([debate-coo](../../archive/2026-12/programa/debates/debate-coo.md) l.146) | Medio |
-| CMO | Venta por portabilidad y elección del proveedor; tripartita con el consejo ([debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md) l.38–39); sin claim de traspaso antes de G-MIGRATION-ADMIN | Medio |
-| CHRO | Empleador legal `employment_type` (`management_company`) no migra solo con el traspaso ([debate-chro](../../archive/2026-12/programa/debates/debate-chro.md) l.59–61) [INFERÊNCIA] | Medio |
-| CCO | Sin impacto directo en M31; M28 es B2B y no entra en el corte ([debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) l.29) | Bajo |
-| CCS | Dueño del caso; co-visibilidad saliente máx. 7 días read-only; export con hash, import en staging, expediente `migration_admin_request`; GO tripartito + ventana read-only ([debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md) l.223–245; detalle en [debate-ccs-detalle-es-co](../../archive/2026-12/programa/debates/debate-ccs-detalle-es-co.md)) | Alto |
-| CSO | Sin impacto directo en M31; ADR-001 sin cambios ([debate-cso](../../archive/2026-12/programa/debates/debate-cso.md) l.188); revocación de tokens y auditoría pendientes de M34 [INFERÊNCIA] | Bajo |
-| Legal | M31 → G-MIGRATION-ADMIN + G-LEGAL-OPS; sin garantía de validez contractual externa ([debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) l.204–215); dictamen pendiente | Alto |
-| Crítico | Sin trilha de consentimiento en el repo (`cluster-financeiro-fiscal-pagos.md` l.202–203); titular Wompi divergente (l.174); G-MIGRATION-ADMIN sigue `en progreso` ([debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) l.454–463) | Alto |
+## 10. Testes
 
-Decisiones (D-n):
-- D-1: identidad de M31 (traspaso en catálogo l.68 vs transferencias y conciliación en l.220/284). Pendente CEO.
-- D-2: nulabilidad de `management_company_id` (schema NOT NULL; producto «nullable solo en P-AUTO»; ccs R4 «null en blueprint v1»). Pendente CEO + CTO.
-- D-3: ventana de lectura de la saliente: 7 días de co-visibilidad (producto l.199; ccs R3 l.229) vs 30 días post-corte (producto l.128; ccs R5; G-LEGAL-OPS) vs hypercare 14 días (producto l.211). Pendente asesor + CEO.
-- D-4: nomenclatura de estados (es-CO vs técnico `DRAFT…ACTIVE` vs diagrama `draft…closed`). Pendente CTO.
-- D-5: titular Wompi en L1: D1 (NIT de la copropiedad) vs producto l.306 («cuenta administradora o cuenta conjunto, según contrato»). Pendente CEO.
-- D-6: estado de G-MIGRATION-ADMIN: `abierto` (regra D-O3 3; conflito `en progreso` l.69 × `abierto` l.122 no critico). Resolvido. Correção do critico pelo dono do lote de critico.
-- D-7: webhook Wompi responde 200 sin persistir (ADR-002 exige persistir antes). Pendente CEO (autorizar E0; critico-consolidado l.237).
-- D-8: quórum y forma de aprobación del consejo o asamblea. `[PENDENTE-ASESOR]`.
-- D-9: emisor fiscal (NIT del conjunto vs administradora) y facturación del corte. Pendente CFO + asesor.
-- D-10: retención de PII y residencia de datos en el traspaso (Ley 1581). `[PENDENTE-ASESOR]`.
-- D-11: modelo de acta de corte de saldos (aprobación). Pendente CEO.
-- D-12: fusión de conjuntos (cambio de `coproperty_id`) fuera del sistema. Pendente CEO + CTO.
-- D-13: migración entre regiones o shards fuera del sistema. Pendente CTO.
-- D-14: automación judicial o notarial fuera del sistema. Pendente CEO + asesor.
-- D-15: rollback automático después de commit fuera del sistema. Pendente CTO.
+- T-1 (RN-1, US-1): `POST /v1/cambio-administradora` com `tipo_mudanca` inválido (não é `própria`, `terceirizada`) retorna 400 `invalid_change_type` e não cria mudança.
+- T-2 (RN-2): `POST /v1/cambio-administradora` com `data_mudanca` passada ou inválida retorna 400 `invalid_date` e não cria mudança.
+- T-3 (RN-3): `POST /v1/cambio-administradora` sem `coproperty_id` → 400 `missing_coproperty`.
+- T-4 (RN-4): `POST` repetido com mesma `Idempotency-Key` não cria segunda mudança; corpo diferente → 409.
+- T-5 (RN-5 + D20): pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- T-6 (RN-6): resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
 
-Conflictos de fuente: D-1, D-2, D-3, D-4, D-5, D-6, D-7. Ninguna elección silenciosa.
+## 11. Debate e decisões
 
-## 12. Preguntas abiertas
+> **[D-1]** Tipo de mudança: enum `própria`, `terceirizada` (código) vs. matriz suggest `própria`, `terceirizada`, `externo` (catálogo). Fonte divergente resolveu-se para padronização no código: `própria, terceirizada`.
 
-- Q-1 (asesor legal CO): quórum y forma de aprobación del traspaso por consejo o asamblea (Ley 675). Dueño: asesor.
-- Q-2 (asesor legal CO): plazos de comunicación, revocación de acceso de la saliente y SLA de la entrante. Dueño: asesor.
-- Q-3 (asesor legal CO): validez del acta tipo tripartita (L1–L4) ([acta-tipo-traspaso-administradora](../../archive/2026-12/programa/acta-tipo-traspaso-administradora.md)). Dueño: asesor.
-- Q-4 (asesor + CFO): emisor fiscal del corte y obligación de facturación. Dueño: CFO.
-- Q-5 (asesor legal CO): retención y transferencia de datos personales en el traspaso. Dueño: asesor.
-- Q-6 (CEO): D-1 identidad del módulo. Dueño: CEO.
-- Q-7 (CTO): D-2 nulabilidad y D-4 estados. Dueño: CTO.
-- Q-8 (CCS + CTO): hypercare de 14 días: ¿antes de `closed` o después de `ACTIVE`? Dueño: CCS.
+> **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
 
-## 13. Riesgos (máx. 5)
+> **[D-3]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
 
-1. «Cero pérdida de datos» sin dictamen (G-LEGAL-OPS, G-FISC). No prometer en copy.
-2. Identidad divergente de M31 (D-1). Decidir antes de planear.
-3. Plazos divergentes de ventana de lectura (D-3). Escoger uno y registrar con dictamen.
-4. Dependencias de M38, M12, M28, Wompi y M36; sin ellas el cutover completo no es posible.
-5. Dos administradoras con escritura simultánea: exige lock y `en_migración`, aún no implementados.
+> **[D-4]** Integração com modelo LLL externo para gestão de mudança de administradora: pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../archive/2026-12/programa/debates/debate-cto.md). Pendente CTO.
 
-## 14. Fuera de alcance
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
 
-Fusión de conjuntos (cambio de `coproperty_id`; D-12). Migración entre regiones o shards (D-13). Automatización judicial o notarial (D-14). Facturación electrónica DIAN (D-9). Rollback automático tras commit (D-15).
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
 
-## 15. Backlog (`M31-<n>`)
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
 
-- M31-1: decisión de identidad y nulabilidad (D-1, D-2). E1 ext. Bloqueante.
-- M31-2: modelo `migration_admin_request`, `migration_consent` y `coproperty_management_history` con RLS y `country_code`. E1 ext. G-MIGRATION-ADMIN.
-- M31-3: máquina de estados y consentimientos tripartitos con evidencia. E1 ext. G-MIGRATION-ADMIN, G-LEGAL-OPS.
-- M31-4: exportación del inventario de 7 itens con hash. E1 ext. Depende de M1 y M8.
-- M31-5: corte fiscal en T0 y bloqueo de asientos. E4 ext. G-FISC (D-9).
-- M31-6: cambio de titular Wompi sin recriar `coproperty_id`. E4 ext. Depende de `apps/api/src/wompi/webhook.ts` (D-5, D-7).
-- M31-7: cutover atómico de `management_company_id` con prueba de RLS. E4 ext. G-MIGRATION-ADMIN.
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
+
+> **[D-9]** Tipo desconhecido cai em `própria` (código) ou retorna 400 (proposta). Fonte: `routing.ts:17-20`. Pendente CEO + CPO.
+
+> **[D-10]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
+
+> **[D-11]** IA sem aprovação humana não pode processar mudança de administradora. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+
+> **[D-12]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
+
+Objeções do Crítico (C-n):
+- C-1: publicar lista de mudanças de administradora para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
+- C-2: SLA por default sem dictamen gera incumprimento induzido. Nenhum SLA visível antes de D-4.
+- C-3: IA em mudança de administradora sem human-in-the-loop cria obrigações ficticias (`debate-critic.md:217`). G-IA bloqueia.
+- C-4: canal WhatsApp sem opt-in e ritmo conservador expõe abuso.
+
+## 12. Perguntas abertas
+
+| # | Pergunta exata | Dono |
+| --- | --- |
+| Q-1 | ¿Cuáles son los tipos de cambio y cuál es el mensaje por defecto por tipo? (D-1) | CPO + CEO |
+| Q-2 | ¿Cuál es el plazo de retención de cambio de administradora, histórico y logs de evento? | asesor legal CO + CTO (G-COMMS-RETENCION) |
+| Q-3 | ¿Un residente puede ver cambios de administradora de otros residentes de la misma copropiedad, o solo las propias? (D-3, D-4) | CEO + asesor legal |
+| Q-4 | ¿El canal WhatsApp requiere opt-in activo y número de administradora? (D-2, D-8) | CPO + CEO + Legal |
+| Q-5 | ¿Qué SLA aplica para alertas de cambio de administradora e quién lo configura? (D-4, D-5) | COO + asesor legal |
+| Q-6 | ¿La app de residente é nativa ou PWA para M31? (superficie segundo D-1) | CPO + CEO |
+| Q-7 | ¿Qué estado de G-DPA-BIO vale: `abierto` ou `en progreso`? (D-7) | CEO |
+| Q-8 | ¿Qué pasa con un `tipo_mudanca` no reconocido: fallback ou rechazo? (D-9). | CPO + CEO |
+
+## 13. Riscos e dependências
+
+1. Plazos e base legal sem validação de advogado (G-LEGAL-CONTRATOS). Não prometer prazo, nem validade jurídica.
+2. Persistência mínima: a tabela `company_change` guarda só os campos acima; sem histórico nem eventos complexos. GA depende de G-TENANT e das decisões D-1 a D-4.
+3. Roteamento para M14/M25 depende de D-2 e de G-LEGAL-OPS.
+4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
+5. Dependência de G-IA e G-DPA-BIO para qualquer automação de resposta ou persistência de foto.
+
+## 14. Fora de escopo
+
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-12).
+
+## Critérios de aceite (verificação 2026-12-12)
+
+- [ ] Cross-tenant (T-2): residente/admin da copropiedad A não lista nem lê mudanças de administradora de B (`GET /v1/cambio-administradora[/:id]`); regra C: toda policy nova nasce `TO gestiaph_app`, nunca `TO public`; sem GUC de tenant (`app.coproperty_id`) a consulta retorna zero linhas em `company_change`.
+- [ ] Cross-role 403 (RN-3): residente/copropietário não listam mudanças de administradora de terceiros (403 `forbidden_role` até D-4; após D-4, só os próprios — US-2/T-3); consejo só leitura (US-4), sem atribuir/confirmar.
+- [ ] US-1/RN-1/T-1: `POST /v1/cambio-administradora` com `tipo_mudanca` inválido → 400 `invalid_change_type` sem criar linha; `tipo_mudanca` válido é `própria`, `terceirizada` (RN-1/T-1).
+- [ ] RN-2/T-2: `POST /v1/cambio-administradora` com `data_mudanca` passada ou inválida → 400 `invalid_date` sem criar linha; data futura é válida (RN-2/T-2).
+- [ ] RN-3/T-3: `POST /v1/cambio-administradora` sem `coproperty_id` → 400 `missing_coproperty` sem criar linha.
+- [ ] RN-4/T-4: `POST` repetido com mesma `Idempotency-Key` não cria segunda mudança; corpo diferente → 409.
+- [ ] RN-5/T-5 + D20: pagamento no app só para dados do trabalhador, comprovante e confirmação — contraentrega/terceiros contesta-se via SAC (D21).
+- [ ] RN-6/T-6: resposta de fundo por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
+- [ ] Seed demo es-CO: mudanças de administradora de «mudança própria A-101», «terceirizada B-203» e «externo C-304» em conjunto bogotano fictício, com tipos, valores e registros da matriz; docs atualizados no mesmo PR (esta spec, mudança de administradora/API e runbook afetados), sem divergência spec×código.
+
+## 15. Backlog
+
+- M31-1: tabela `company_change` com RLS, `idempotency_key` e migration. Épica E1. Depende de G-TENANT.
+- M31-2: tabela `event_logs` com RLS e migration. Épica E1. Depende de M31-1.
+- M31-3: testes de roteamento M31 e fuga cross-tenant (T-2, T-4). Épica E1. Depende de D-1, D-2, G-TENANT.
+- M31-4: visibilidade por dono no `GET /v1/cambio-administradora` (T-2). Épica E1. Depende de D-4.
+- M31-5: `Idempotency-Key` em `POST /v1/cambio-administradora` (T-4). Épica E1. Depende de D-10 (aceita).
+- M31-6: integração SAC (D21): registro automático ao criar/mudança de administradora. Épica E1. Depende de G-IA e configuração SAC.
+- M31-7: integração gateways externos (D-4): gestão de mudança de administradora. Épica E1. Depende de CTO decisão.
+

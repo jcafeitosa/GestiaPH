@@ -1273,6 +1273,18 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
       Role.STAFF,
     ],
   },
+  "GET /v1/units/export": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Export the unit list of the coproperty as CSV (no contact data); writes a unit.export audit row",
+    response: z.object({
+      fileName: z.literal("directorio-unidades.csv"),
+      contentType: z.literal("text/csv"),
+      count: z.number().int().nonnegative(),
+      csv: z.string(),
+    }),
+    roles: [Role.ADMIN_PH, ...COUNCIL_SHELL_ROLES],
+  },
   "GET /v1/units/mine": {
     access: "tenant",
     tag: "directorio",

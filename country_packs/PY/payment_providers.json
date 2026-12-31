@@ -1,0 +1,17 @@
+{
+  "country_code": "PY",
+  "payment_providers": [
+    {
+      "name": "Banco Nacional de Paraguay",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "official services"]
+    },
+    {
+      "name": "Banco de la Nación",
+      "type": "bank",
+      "type": "official",
+      "features": ["account", "transfer", "agricultural services"]
+    }
+  ]
+}
