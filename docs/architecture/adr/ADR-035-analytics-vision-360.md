@@ -1,6 +1,6 @@
 ---
 title: ADR-035 — Analytics Visión 360: fatos agregados com RLS, projetores sobre M73 e predição determinística
-status: proposed
+status: accepted
 decision_date: 2026-12-10
 decided_by: CEO (coordenador), por instrução de Julio Cezar. Revogável por Julio.
 locale: pt-BR
@@ -16,7 +16,7 @@ locale: pt-BR
 - Ecossistemas distintos: administradora (carteira), copropiedad, plataforma, residente.
 - Predição tem de ser explicável, auditável e barata; LLM é M42 `AiRun` sobre M19 `LlmProvider`.
 
-## Decisão
+## Decisão (accepted)
 
 1. **Fatos pré-agregados em tabelas comuns** `analytics_fact_daily` (+ cobertura e idempotência) com `ENABLE` e `FORCE ROW LEVEL SECURITY` por `coproperty_id`. Proibido usar materialized view para dado de tenant.
 2. **Entrada híbrida:** projetores registrados no relay do outbox (por prefixo de tipo, at-least-once, idempotentes por `event_id`) para fatos de fluxo; coletores de foto diária para estado; reconciliador noturno que recomputa a janela recente da fonte e corrige divergência.
