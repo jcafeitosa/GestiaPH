@@ -1295,7 +1295,7 @@ export function createApp(
     )
     // MCP discovery endpoints (initialize, tools/list) are public per spec; no tenant tx needed.
     .post("/v1/agents/mcp", async ({ request }) => handleMcpPost(request))
-    .get("/v1/agents/mcp", async ({ request }) => handleMcpGet(request))
+    .get("/v1/agents/mcp", async ({ request, server }) => handleMcpGet(request, server))
     // OAuth-not-ready routes: return 501 without DB transaction.
     .post("/v1/agents/oauth/authorize", () => handleOAuthNotReady())
     .post("/v1/agents/oauth/token", () => handleOAuthNotReady())
@@ -1309,8 +1309,8 @@ export function createApp(
     .post("/v1/integrations/openbot/mcp", async ({ request }) =>
       handleMcpPost(request),
     )
-    .get("/v1/integrations/openbot/mcp", async ({ request }) =>
-      handleMcpGet(request),
+    .get("/v1/integrations/openbot/mcp", async ({ request, server }) =>
+      handleMcpGet(request, server),
     )
     .post("/v1/integrations/openbot/oauth/authorize", () =>
       handleOAuthNotReady(),
