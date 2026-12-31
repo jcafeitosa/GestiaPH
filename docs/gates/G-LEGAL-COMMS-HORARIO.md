@@ -18,7 +18,7 @@
 ### 3. Exceção `crisis` (M6)
 - Avisos de emergência (modo `crisis`) saem **fora da janela** horária.
 - Requer: registro de justificativa + categoria definida + aprovador registrado.
-- Até o dictamen de G-LEGAL-COMMS-HORARIO, a regra é: **bloqueado** — nenhuma chamada fora da janela, inclusive crisis, salvo exceção legal confirmada e registrada (dec CEO 11/12).
+- Até o dictamen do asesor sobre categorias não-cobrança, a regra de `crisis` segue M6 D-2 (resolucoes-juridicas-destravadas-2026-12-11.md:89-90): `crisis` sai fora da janela com justificativa e aprovador registrado. Outras categorias permanecem bloqueadas fora da janela até parecer legal (Ley 2300 arts. 3–4).
 
 ### 4. Consentimento por canal
 - **Operativa** (PQRS, reservas, tarefas, incidentes, avisos legais do conjunto): respeita canal preferido, mas **nunca** cai em canal sem opt-in quando a lei exigir.
@@ -33,6 +33,8 @@
 ## Referências
 - Ley 2300 arts. 3–4 (horário contato)
 - ADR-019 (operación por agentes humanos residuales)
+- resolucoes-juridicas-destravadas-2026-12-11.md:89-90 (M6 D-2: só "crisis" sai fora da janela, com justificativa e aprovador)
 - ADR-020 §7 (horário.arts. 3 y 4 da Ley 2300)
+- docs/archive/2026-12/programa/revisao-produto-decisoes-pendentes-2026-12-11.md:37 (ponte para M6 D-2)
 - Dec CEO 11/12 — crisis e janela horária
 - G-LEGAL-COMMS-HORARIO (gate aberto, `[PENDENTE-ASESOR]`)
