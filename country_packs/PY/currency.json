@@ -1,0 +1,8 @@
+{
+  "country_code": "PY",
+  "currency_name": "Guarani Paraguayo",
+  "currency_code": "PYG",
+  "format": "#,##0.#",
+  "decimal_separator": ",",
+  "thousands_separator": "."
+}

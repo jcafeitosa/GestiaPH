@@ -17,6 +17,7 @@
     "openapi:generate": "bun run --cwd apps/api openapi:generate",
     "openapi:check": "bun run --cwd apps/api openapi:check",
     "openapi:lint": "spectral lint docs/api/openapi.json --fail-severity=error",
+    "audit:deps": "bun audit --audit-level=high",
     "brain:bootstrap": "bun scripts/bootstrap-brain.mjs",
     "compose:build": "docker compose build",
     "compose:down": "docker compose down",

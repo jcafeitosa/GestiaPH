@@ -1,0 +1,40 @@
+{
+  "country_code": "CL",
+  "holidays": [
+    {
+      "date": "01-01",
+      "name": "Año Nuevo",
+      "description": "Confraternização e início do ano novo",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "05-21",
+      "name": "Día de las Glorias Navales",
+      "description": "Día de las Glorias Navales",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "09-18",
+      "name": "Fiestas Patrias",
+      "description": "Fiestas Patrias de Chile - Fiestas Patrias de septiembre",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "09-19",
+      "name": "Ejército de Chile",
+      "description": "Día del Ejército de Chile",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "12-25",
+      "name": "Navidad",
+      "description": "Navidad - celebración cristiana",
+      "type": "national",
+      "observed": true
+    }
+  ]
+}
