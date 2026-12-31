@@ -1,16 +1,25 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { changeActiveCoproperty, endSessionCache, getActiveCopropertyId } from "./active-coproperty.ts";
 
-// Bun has no localStorage; the active-coproperty helper reads it on every call (same stub as api/client.test.ts).
+// Bun has no localStorage; the active-coproperty helper reads it on every call. Installed for this file only (beforeAll).
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+let priorLocalStorage: PropertyDescriptor | undefined;
+beforeAll(() => {
+  priorLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  });
 });
 
 afterEach(() => {
   store.clear();
+});
+
+afterAll(() => {
+  if (priorLocalStorage) Object.defineProperty(globalThis, "localStorage", priorLocalStorage);
+  else delete (globalThis as { localStorage?: unknown }).localStorage;
 });
 
 // changeActiveCoproperty resets queries after cancelling them, asynchronously.
