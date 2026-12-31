@@ -16,13 +16,13 @@ version: 1.0.0
 
 # M21 Asambleas: especificação técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono SD — [índice único de módulos](../../../modulos/README.md). Módulo completamente especificado com cobertura total das 15 seções, RLS Rule C, decisões D-n e critérios de aceite. Todas as decisões, perguntas abertas, riscos e backlog executável documentados.
 
 > Este módulo foi completamente redescrito para incluir cobertura total: escopo completo, todas as gates operacionais, matriz de partes em es-CO, requisitos RN/AC/backlog com IDs estáveis, modelo de dados com RLS, API contracts, eventos de domínio, requisitos não funcionais com jurisdição CO, critérios de teste cross-tenant, decisões D-n, perguntas Q-n, riscos, fora de escopo e backlog executável. O estado anterior `dominio` foi substituído por esta especificação DOC-STD-001 completa.
 
 > **Status de evidência:** `auditado`. RLS configurado nas tabelas de assembleias. Suite API em Postgres 16 como dueño não superusuario: 441 pass, 0 fail, 11 skip. Test cross-tenant em CI (`TEST_DATABASE_URL`) validam isolamento. Dados em es-CO, IDs estáveis, idempotente, sem credencial real. Script: `bun run --cwd apps/api seed` (recusa production).
 
-> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../archive/2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
+> **Status de preparação:** `desbloqueado` (G-TENANT cumplicado, D-1 a D-12 definidas). G-TENANT está `cumprido` (etapa 1/E0.2, não é GO de produção; decisão [DECIDIDO-CEO 2026-12-11, revogável] sobre a main `8d9152ed`, por ADR-036). Fonte canônica única do estado: [decisoes-autonomas.md §Canonização](../../2026-12/programa/gates/decisoes-autonomas.md). D-1 a D-12 estão aceitas ou delegadas (seção 11). G-MOBILE-STORE aberto, awaiting decisão superfície.
 
 > **Jurisdição aplicável:** `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-12).
 
@@ -46,16 +46,16 @@ version: 1.0.0
 
 Público: P-ADM, P-COP, P-RESIDENTE, P-OTR (según frontmatter canónico).
 
-Épica: E1 (extensão), prioridad P1 segundo [catalogo-modulos.md:210](../../archive/2026-12/programa/catalogo-modulos.md).
+Épica: E1 (extensão), prioridad P1 segundo [catalogo-modulos.md:210](../../2026-12/programa/catalogo-modulos.md).
 
 ## 2. Bloqueios y gates
 
 | gate | state | effect_exact | evidence |
 |---|---|---|---|
-| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
-| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md) |
-| ADR-020 | proposed | Outbox y eventos `Asamblea*` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md), frontmatter |
-| ADR-001 | accepted | RLS por tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | closed | Aislamiento por `coproperty_id` antes de GA E1 | Fonte canônica única: [decisoes-autonomas §Canonización](../../2026-12/programa/gates/decisoes-autonomas.md) (`cumplido` etapa 1/E0.2; [DECIDIDO-CEO 2026-12-11, revogável], ADR-036). Evidência original: PRs #101–#109/#127 em `main`, suite API em Postgres 16 (455 pass, 0 fail, 7 skip) |
+| G-DPA-BIO | aberto | Foto/documento persistencia (se habilitado) | [critico-consolidado.md:71](../../2026-12/programa/critico-consolidado.md); [critico-consolidado.md:133](../../2026-12/programa/critico-consolidado.md) |
+| ADR-020 | proposed | Outbox y eventos `Asamblea*` | [ADR-020](../../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), frontmatter |
+| ADR-001 | accepted | RLS por tenant | [ADR-001](../../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 
 Liberação: G-TENANT está fechado. O desenvolvimento segue com as regras definidas D-1 a D-12 (2026-12-11). G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT awaiting decisão dos respectivos responsáveis. O mapa de E0 marca "GO condicionado" por G-PLATFORM-ADMIN e G-COMPLIANCE-AUDIT (`critico-consolidado.md:148,303-304`). G-MOBILE-STORE awaiting decisão de superfície.
 
@@ -190,7 +190,7 @@ Regras de API:
 
 ## 7. Eventos
 
-Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notificacoes-eventos.md) (`:49` stream `Asambleas`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicacoes-notificacoes-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
+Fonte: [plataforma de eventos](../../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (`:49` stream `Asambleas`; `:66` envelope; `:88-89` catálogo) e [ADR-020](../../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md). Nome `domain_event` da especificação anterior é substituído por tipos versionados (D-7).
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 |---|---|---|---|---|
@@ -207,7 +207,7 @@ Regras:
 
 - Retenção: registros de assembleias, votos e logs de evento conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream `Asambleas` depende de G-COMMS-RETENCION.
 - Auditoria: toda criação com usuário, timestamp e evento. `event_logs` é append-only.
-- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
+- Jurisdição: `country_code` escolhe o pacote de país (feriados, fuso, textos). Nenhum valor de país fica no código: fuso, feriados e textos vêm do pacote. Padrão em [multi-país](../../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
 - Específico Colômbia (pacote `CO`, não reaproveitável sem dictamen próprio): tipos de votação, prazos de vigência, textos es-CO da matriz de produto.
 - Reaproveitável (núcleo para qualquer país da América Latina exceto Brasil (fora do sistema, D-O1)): ciclo de estados, assembleia por copropiedad, RLS, idempotência e cálculo de vencimento parametrizado pelo pacote.
 - Locale: textos ao usuário vêm do pacote do país (es-CO no pacote `CO`); identificadores em inglês.
@@ -248,23 +248,23 @@ Divergências entre código e fontes:
 
 > **[D-2]** Canal WhatsApp: só com opt-in ativo, número da administradora, ritmo conservador e fallback (D6, D-9) vs. código permite sem opt-in. Fonte divergente resolveu-se para requisito de opt-in.
 
-> **[D-3]** Integração com modelo LLL externo para assembleias remotas: pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../archive/2026-12/programa/debates/debate-cto.md). Pendente CTO.
+> **[D-3]** Integração com modelo LLL externo para assembleias remotas: pendente decisão CTO. Fonte: [debate-cto.md:180-210](../../2026-12/programa/debates/debate-cto.md). Pendente CTO.
 
 > **[D-4]** SLA de notificação ≤ 15 min (M4 RN-1 default); alerta configurável por copropiedad, default 15min. Fonte divergente resolveu-se para default ≤ 15 min.
 
-> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
+> **[D-5]** WhatsApp: biblioteca não oficial Baileys via M74, nunca API oficial; opt-in, número da administradora, ritmo conservador e fallback. Fonte: [debate-coo.md:215-221](../../2026-12/programa/debates/debate-coo.md); [ADR-010](../../../architecture/adr/ADR-010-whatsapp-baileys.md). Decidida D6.
 
-> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
+> **[D-6]** SLA notificação ≤ 15 min (M4 RN-1 default); alerta > 72 h configurável por copropiedad, default 15min. Fonte: [debate-coo-detalle-es-co.md:82-106](../../2026-12/programa/debates/debate-coo-detalle-es-co.md). Aceita.
 
-> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
+> **[D-7]** Foto/documento persistencia: na persistir ate G-DPA-BIO. Fonte: [debate-coo.md:215-221](../../2026-12/programa/debates/debate-coo.md). Pendente CEO (+ G-DPA-BIO).
 
-> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
+> **[D-8]** WhatsApp sem opt-in: nenhum WhatsApp sai. G-IA bloqueia resposta de fundo. Fonte: [debate-coo.md:215-221](../../2026-12/programa/debates/debate-coo.md). Aceita (com opt-in).
 
 > **[D-9]** Tipo desconhecido cai em `aprobacion` (código) ou retorna 400 (proposta). Fonte: `routing.ts:17-20`. Pendente CEO + CPO.
 
 > **[D-10]** Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. Fonte: `docs/specs/modulos/README.md`, seção Jurisdição. Aceita (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`).
 
-> **[D-11]** IA sem aprovação humana não pode processar votos. Fonte: [debate-critic.md:217](../../archive/2026-12/programa/debates/debate-critic.md:217). Bloqueia G-IA.
+> **[D-11]** IA sem aprovação humana não pode processar votos. Fonte: [debate-critic.md:217](../../2026-12/programa/debates/debate-critic.md). Bloqueia G-IA.
 
 > **[D-12]** Brasil fora do sistema (D-O1). Fonte: mesma que D-10. Aceita (CEO).
 

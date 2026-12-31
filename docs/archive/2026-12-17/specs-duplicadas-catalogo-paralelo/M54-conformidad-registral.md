@@ -16,13 +16,13 @@ version: 1.0.0
 ---
 # M54 Conformidad Registral: especificação técnica
 
-> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [índice de módulos](docs/modulos/README.md).
+> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](../../../product/decisoes.md) e [índice de módulos](../../../modulos/README.md).
 
-> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [D20].
+> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](../../../product/decisoes.md) e [D20].
 
 > **D-O3 (ADR accepted > catálogo):** O catálogo de módulos aceita a especificação quando cumpre fronteiras técnicas (RLS, gates, frontmatter). M54 entrou via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Conformidade registral completa de todas as administradoras e condomínios no sistema, com validação de certidões, inscrições e autorizações exigidas por Ley 675/2001 (propriedade horizontal) e Ley 1581/2012 (Habeas Data). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P1 · dono DB — [índice único de módulos](../../../modulos/README.md). Conformidade registral completa de todas as administradoras e condomínios no sistema, com validação de certidões, inscrições e autorizações exigidas por Ley 675/2001 (propriedade horizontal) e Ley 1581/2012 (Habeas Data). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 ## 1. Escopo
 

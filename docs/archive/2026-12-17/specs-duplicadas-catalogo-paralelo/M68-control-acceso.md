@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M68 Control de Acceso: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P4 · dono ARQ — [índice único de módulos](../../modulos/README.md). Control de acceso integral a las instalaciones del conjunto residencial, con RLS por `coproperty_id`, registro de entradas/salidas y gestión de visitantes.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P4 · dono ARQ — [índice único de módulos](../../../modulos/README.md). Control de acceso integral a las instalaciones del conjunto residencial, con RLS por `coproperty_id`, registro de entradas/salidas y gestión de visitantes.
 
 ## 1. Escopo
 

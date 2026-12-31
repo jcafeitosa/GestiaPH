@@ -16,15 +16,15 @@ version: 1.0.0
 ---
 # M56 Gestão de PQRS: especificação técnica
 
-> **D21 (2026-12-12):** SAC é o canal único residente↔condomínio e condomínio↔administradora; todo contato de saída gera registro no SAC e toda voz é transcrita com áudio vinculado. Desenho completo: [SAC canal único](../../desenhos/2026-12/sac/README.md). Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
+> **D21 (2026-12-12):** SAC é o canal único residente↔condomínio e condomínio↔administradora; todo contato de saída gera registro no SAC e toda voz é transcrita com áudio vinculado. Desenho completo: [SAC canal único](../../../desenhos/2026-12/sac/README.md). Registro: [decisões D6/D19/D20/D21](../../../product/decisoes.md).
 
-> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [D20].
+> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](../../../product/decisoes.md) e [D20].
 
-> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [índice de módulos](docs/modulos/README.md).
+> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](../../../product/decisoes.md) e [índice de módulos](../../../modulos/README.md).
 
 > **D-O3 (ADR accepted > catálogo):** O catálogo de módulos aceita a especificação quando cumpre fronteiras técnicas (RLS, gates, frontmatter). M56 entrou via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Gestão completa de PQRS (Peticiones, Queixas, Reclamações e Sugestões) associadas a condomínios, com rastreamento de ciclo de vida, classificação por tipologia e integração com SAC (D21). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono DB — [índice único de módulos](../../../modulos/README.md). Gestão completa de PQRS (Peticiones, Queixas, Reclamações e Sugestões) associadas a condomínios, com rastreamento de ciclo de vida, classificação por tipologia e integração com SAC (D21). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 ## 1. Escopo
 

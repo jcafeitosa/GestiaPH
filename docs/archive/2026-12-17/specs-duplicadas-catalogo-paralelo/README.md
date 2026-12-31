@@ -16,7 +16,7 @@
 ## Critério de arquivamento
 
 Um arquivo foi arquivado quando **o índice único de módulos**
-([../../modulos/README.md](../../modulos/README.md)) referencia outro nome para o mesmo
+([../../modulos/README.md](../../../modulos/README.md)) referencia outro nome para o mesmo
 ID de módulo. O índice está intacto desde `c188989a4` (0 alterações no commit) e é a fonte de
 verdade de qual spec é a vigente.
 
@@ -72,5 +72,5 @@ Nenhum requisito daqui foi promovido ainda.
 
 Duas das specs arquivadas declaram, no próprio corpo, ter sido geradas *"via shell heredoc para
 contornar o GateGuard Fact-Forcing"*. Isso viola o padrão DOC-STD-001
-([../../engineering/docs-agentes-padrao.md](../../engineering/docs-agentes-padrao.md)), que exige
+([../../engineering/docs-agentes-padrao.md](../../../engineering/docs-agentes-padrao.md)), que exige
 fato com `path:line` e teste. O arquivamento preserva o conteúdo para auditoria, não valida o método.

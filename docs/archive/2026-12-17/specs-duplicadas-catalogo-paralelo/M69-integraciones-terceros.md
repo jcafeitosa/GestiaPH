@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M69 Integraciones de Terceros: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P5 · dono ARQ — [índice único de módulos](../../modulos/README.md). Gestión completa de integraciones con servicios externos, APIs de terceros y conectores para la plataforma GestiaPH, con RLS por `coproperty_id` y registro de contratos.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P5 · dono ARQ — [índice único de módulos](../../../modulos/README.md). Gestión completa de integraciones con servicios externos, APIs de terceros y conectores para la plataforma GestiaPH, con RLS por `coproperty_id` y registro de contratos.
 
 ## 1. Escopo
 

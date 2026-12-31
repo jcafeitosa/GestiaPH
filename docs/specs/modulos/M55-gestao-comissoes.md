@@ -16,11 +16,11 @@ version: 1.0.0
 ---
 # M55 Gestão de Comissões: especificação técnica
 
-> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [D20].
+> **D20 (2026-12-12):** Condomínio administration fees and charges are collected exclusively via the platform; third-party wages, domestic staff, or direct contractor payments are never routed through the app (processed out-of-band via Nequi/Daviplata/Bre-B/bank transfers with receipt acknowledgment). Registro: [docs/product/decisoes.md](../../product/decisoes.md) e [D20].
 
-> **D22 (2026-12-13):** Comissão de insumo só fatura declarada plataforma→fornecedor (declarada ao consejo), nunca retenção/split sobre pagamento/CxP do condomínio, 0% sobre contrato recorrente, faixa 2–5% a testar (D-MKT-1 aberta). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [índice de módulos](docs/modulos/README.md).
+> **D22 (2026-12-13):** Comissão de insumo só fatura declarada plataforma→fornecedor (declarada ao consejo), nunca retenção/split sobre pagamento/CxP do condomínio, 0% sobre contrato recorrente, faixa 2–5% a testar (D-MKT-1 aberta). Registro: [docs/product/decisoes.md](../../product/decisoes.md) e [índice de módulos](../../modulos/README.md).
 
-> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [índice de módulos](docs/modulos/README.md).
+> **D25 (2026-12-13):** Ocupação é módulo novo M79 (não expandir M1+M18). Registro: [docs/product/decisoes.md](../../product/decisoes.md) e [índice de módulos](../../modulos/README.md).
 
 > **D-O3 (ADR accepted > catálogo):** O catálogo de módulos aceita a especificação quando cumpre fronteiras técnicas (RLS, gates, frontmatter). M55 entrou via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 

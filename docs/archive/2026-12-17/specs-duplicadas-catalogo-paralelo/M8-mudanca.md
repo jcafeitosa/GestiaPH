@@ -14,11 +14,11 @@ country_packs_supported: ["CO", "MX", "AR", "PY", "UY", "CL"]
 ---
 # M8 Mudança: especificação técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 50% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Módulo de mudanças e modificações no sistema with integração country-agnostic + country packs. Versionamento de mudanças por country_code. Controle de modificações por country_code. Histórico de mudanças por country_code.
+> **Estado auditado (2026-12-12):** `auditado` · 50% · P1 · dono SD — [índice único de módulos](../../../modulos/README.md). Módulo de mudanças e modificações no sistema with integração country-agnostic + country packs. Versionamento de mudanças por country_code. Controle de modificações por country_code. Histórico de mudanças por country_code.
 
 > **Status de evidência:** `em desenvolvimento`. Estrutura de versionamento implementada em `apps/api/src/db/change_log`. country_pack integration definida. Em desenvolvimento ativo com country_pack integration.
 
-> **Status de preparação:** `em desenvolvimento` (G-TENANT cumplicado, country_pack integration definida, D-1 modelo de versionamento definido). G-TENANT está `cumprido` (versionamento base, sem country_code hardcodeado). Fuente canónica única do estado: [decisoes-autonomas.md §Canonización](../../archive/2026-12/programa/gates/decisoes-autonomas.md).
+> **Status de preparação:** `em desenvolvimento` (G-TENANT cumplicado, country_pack integration definida, D-1 modelo de versionamento definido). G-TENANT está `cumprido` (versionamento base, sem country_code hardcodeado). Fuente canónica única do estado: [decisoes-autonomas.md §Canonización](../../2026-12/programa/gates/decisoes-autonomas.md).
 
 > **Jurisdição aplicável:** `CO` (implementación actual). Expansión prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver sección Requisitos no funcionales y Fora de escopo (D-7).
 

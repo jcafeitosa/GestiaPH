@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M67 Gestión de Estacionamientos: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono ARQ — [índice único de módulos](../../modulos/README.md). Gestión completa de plazas de garaje y reservas de estacionamiento para conjuntos residenciales, con RLS por `coproperty_id`, control de acceso y seguimiento de ocupación.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono ARQ — [índice único de módulos](../../../modulos/README.md). Gestión completa de plazas de garaje y reservas de estacionamiento para conjuntos residenciales, con RLS por `coproperty_id`, control de acceso y seguimiento de ocupación.
 
 ## 1. Escopo
 

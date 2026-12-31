@@ -16,7 +16,7 @@ version: 1.0.0
 ---
 # M66 Operaciones de Mantenimiento: especificación técnica
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Gestión completa de solicitudes y órdenes de mantenimiento, con RLS por `coproperty_id`, integración con proveedores y trackeo en tiempo real. Módulo crítico para la disponibilidad de servicios en los conjuntos.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P2 · dono ARQ — [índice único de módulos](../../../modulos/README.md). Gestión completa de solicitudes y órdenes de mantenimiento, con RLS por `coproperty_id`, integración con proveedores y trackeo en tiempo real. Módulo crítico para la disponibilidad de servicios en los conjuntos.
 
 ## 1. Escopo
 

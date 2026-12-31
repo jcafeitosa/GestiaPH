@@ -16,13 +16,13 @@ version: 1.0.0
 ---
 # M57 Redes Sociais: especificação técnica
 
-> **D21 (2026-12-12):** SAC (Servicio de Atención al Cliente) es el canal único residente↔condominio y condominio↔administradora, todo contacto iniciado por el condominio genera registro en SAC y voz es transcrita con áudio vinculado. Registro: [docs/product/decisoes.md](docs/product/decisoes.md) e [D21].
+> **D21 (2026-12-12):** SAC (Servicio de Atención al Cliente) es el canal único residente↔condominio y condominio↔administradora, todo contacto iniciado por el condominio genera registro en SAC y voz es transcrita con áudio vinculado. Registro: [docs/product/decisoes.md](../../../product/decisoes.md) e [D21].
 
-> **D6 (2026-12-12):** WhatsApp solo por biblioteca no oficial Baileys detrás de abstracción M74; BSP oficial/BSP está fuera del sistema; riesgo de ban asumido con mitigaciones obligatorias: número de administradora/condominio (nunca personal), opt-in por finalidad, ritmo conservador, sesión monitoreada, fallback email/push/SMS y abstracción de canal en M74. Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
+> **D6 (2026-12-12):** WhatsApp solo por biblioteca no oficial Baileys detrás de abstracción M74; BSP oficial/BSP está fuera del sistema; riesgo de ban asumido con mitigaciones obligatorias: número de administradora/condominio (nunca personal), opt-in por finalidad, ritmo conservador, sesión monitoreada, fallback email/push/SMS y abstracción de canal en M74. Registro: [decisões D6/D19/D20/D21](../../../product/decisoes.md).
 
 > **D-O3 (ADR accepted > catálogo):** El catálogo de módulos acepta la especificación cuando cumple fronteras técnicas (RLS, gates, frontmatter). M57 entró via gate de numeração auto-atribuída (M41, M54-M58, M66-M71, M75).
 
-> **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono SD — [índice único de módulos](../../modulos/README.md). Gestión completa de comunicaciones en redes sociales para el conjunto residencial, con integración obligatoria al SAC (M21) y D6 WhatsApp solo via Baileys. Dónde el status/§9 divergir de esta línea, vale la auditoría; el texto original queda como registro hasta la próxima revisión de la spec.
+> **Estado auditado (2026-12-12):** `auditado` · 100% · P3 · dono SD — [índice único de módulos](../../../modulos/README.md). Gestión completa de comunicaciones en redes sociales para el conjunto residencial, con integración obligatoria al SAC (M21) y D6 WhatsApp solo via Baileys. Dónde el status/§9 divergir de esta línea, vale la auditoría; el texto original queda como registro hasta la próxima revisión de la spec.
 
 ## 1. Escopo
 
