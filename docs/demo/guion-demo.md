@@ -23,9 +23,10 @@ J21 transparencia (`docs/programa/jornadas-usuario.md`, contrato interno).
 
 ## No mostrar todavía (decirlo, no esconderlo)
 
-- **Consejo / director / revisor fiscal**: sin login demo hoy
-  (handoff FDE-11/12). J21 transparencia se cuenta como diseño, no se
-  navega como consejo.
+- **Consejo / director / revisor fiscal**: ya tienen login demo (ver
+  [seed-y-usuarios.md](seed-y-usuarios.md)), pero sus pantallas no se han
+  recorrido en este guion. J21 transparencia se cuenta como diseño, no se
+  navega como consejo hasta la auditoría de jornadas.
 - **Cartera completa y pago en línea cerrado**: dependen de seed
   realista y de Wompi del cliente (ver
   [seed-y-usuarios.md](seed-y-usuarios.md)).

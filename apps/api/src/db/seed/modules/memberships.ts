@@ -4,7 +4,8 @@ import { ownerTx } from "../../../tenant/owner-write.ts";
 import { and, eq } from "drizzle-orm";
 import { copropertyManagements, memberships } from "../../schema.ts";
 import { CO_A, CO_D, MC_A } from "../context.ts";
-import { DEMO_MEMBERSHIPS, type DemoUsers } from "./users.ts";
+import { type DemoUsers } from "./users.ts";
+import { DEMO_MEMBERSHIPS } from "../roster.ts";
 
 export async function seedMemberships(ids: DemoUsers): Promise<void> {
 	const rows = DEMO_MEMBERSHIPS.map((m) => ({
