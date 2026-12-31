@@ -3,13 +3,13 @@
 # closure (closure.lock.json + bun.lock), passed as the named build context
 # `runtime-closure`. Nothing runs `bun install`, so no lifecycle scripts run.
 
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS deps
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:0326a329db2c2dd40bd572f7a4c1764c1a18cb013b589d6511c08aec0b357741 AS deps
 WORKDIR /app
 COPY apps/agent-runtime/bun.lock apps/agent-runtime/closure.lock.json apps/agent-runtime/closure-install.ts ./
 COPY --from=runtime-closure effect.tgz emoji-regex.tgz ts-log.tgz /closure/
 RUN bun closure-install.ts /closure && rm -rf /closure
 
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS runtime
+FROM ghcr.io/jcafeitosa/gestiaph-mirror/bun:1.4.5-alpine@sha256:0326a329db2c2dd40bd572f7a4c1764c1a18cb013b589d6511c08aec0b357741 AS runtime
 RUN apk upgrade --no-cache && \
     apk add --no-cache --upgrade \
     brotli-libs \
@@ -44,7 +44,10 @@ RUN mkdir -p /app/data && chown 10001:10001 /app/data
 ENV HOST=0.0.0.0
 ENV PORT=3100
 ENV GESTIAPH_DATA_DIR=/app/data
+# B-47: see apps/api/Dockerfile.
+ENV BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 EXPOSE 3100
 
 USER 10001:10001
-CMD ["bun", "src/headless.ts"]
+# B-44: see apps/api/Dockerfile.
+CMD ["bun", "--no-env-file", "src/headless.ts"]

@@ -174,7 +174,7 @@ export async function relayTenants(
   if (!Number.isInteger(maxPerTenant) || maxPerTenant < 1) {
     throw new Error("relayTenants: maxPerTenant must be an integer >= 1");
   }
-  const total: RelayResult & { tenants: number } = { published: 0, failed: [], heldBack: 0, tenants: tenants.length };
+  const total: RelayResult & { tenants: number } = { published: 0, failed: [], heldBack: 0, unhandledTypes: [], tenants: tenants.length };
   for (const copropertyId of tenants) {
     const res = await relayOnce(storeFor(copropertyId), registry, {
       batchSize: maxPerTenant,
@@ -183,6 +183,7 @@ export async function relayTenants(
     total.published += res.published;
     total.failed.push(...res.failed);
     total.heldBack += res.heldBack;
+    for (const type of res.unhandledTypes) if (!total.unhandledTypes.includes(type)) total.unhandledTypes.push(type);
   }
   return total;
 }

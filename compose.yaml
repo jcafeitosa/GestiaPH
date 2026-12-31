@@ -24,7 +24,7 @@ services:
     mem_limit: 2g
     cpus: 2.0
     pids_limit: 512
-    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    image: docker.io/library/postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
@@ -53,7 +53,7 @@ services:
     cpus: 1.0
     pids_limit: 256
     profiles: ["realtime"]
-    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    image: docker.io/library/eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
@@ -86,7 +86,7 @@ services:
     cpus: 1.0
     pids_limit: 256
     profiles: ["agents"]
-    image: nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961
+    image: docker.io/library/nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961
     command: ["-c", "/etc/nats/nats.conf"]
     environment:
       NATS_PROVISIONER_USER: ${NATS_PROVISIONER_USER:-provisioner}
@@ -106,7 +106,7 @@ services:
     cpus: 0.5
     pids_limit: 128
     profiles: ["access"]
-    image: freeradius/freeradius-server:3.2.11-alpine@sha256:3573f5701d8e47d88016f2e306444f4e0b2860a09720a4f17f4cc068fe85c316
+    image: docker.io/freeradius/freeradius-server:3.2.11-alpine@sha256:3573f5701d8e47d88016f2e306444f4e0b2860a09720a4f17f4cc068fe85c316
     volumes:
       - ./infra/radius/clients.conf:/etc/raddb/clients.conf:ro
       - ./infra/radius/mods-available/rest:/etc/raddb/mods-available/rest:ro
@@ -189,8 +189,10 @@ services:
       # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
       PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
       WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
-      # M34-1 audit chain. The key stays outside the database (gestion-de-secretos.md). The API does not read this key on main yet. With M34-1 (PR #597), a missing key blocks boot only when AUDIT_CHECKPOINT_URL is set.
-      AUDIT_CHAIN_HMAC_KEY: ${AUDIT_CHAIN_HMAC_KEY:-}
+      # M34-1 audit chain (CISO #633). The key is never an environment variable (it would show in `docker inspect` and process
+      # listings; the API refuses to boot in production if AUDIT_CHAIN_HMAC_KEY is set). It is mounted as the Compose secret
+      # audit_chain_hmac_key and read from AUDIT_CHAIN_HMAC_KEY_FILE. See docs/ops/audit-chain-custodia.md.
+      AUDIT_CHAIN_HMAC_KEY_FILE: /run/secrets/audit_chain_hmac_key
       # Checkpoint scheduler: off unless AUDIT_CHECKPOINT_URL is set. Interval in minutes. The WORM destination is not chosen yet.
       AUDIT_CHECKPOINT_URL: ${AUDIT_CHECKPOINT_URL:-}
       AUDIT_CHECKPOINT_INTERVAL_MIN: ${AUDIT_CHECKPOINT_INTERVAL_MIN:-15}
@@ -223,6 +225,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     networks: [edge, backend]
+    secrets:
+      - audit_chain_hmac_key
 
   redis:
     mem_limit: 512m
@@ -230,7 +234,7 @@ services:
     pids_limit: 256
     profiles: ["realtime"]
     # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
-    image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
+    image: docker.io/library/redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
     # RF-093/#365: password required from REDIS_PASSWORD (no default; no literal secret).
     # Realtime clients (livekit, egress, ingress, sip) authenticate with the same variable.
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
@@ -255,7 +259,7 @@ services:
     # Dev only: plain http on the internal compose network, published on loopback. Production recording storage is an
     # https S3 endpoint (the API refuses http in production, #453) — never expose this service as the prod store front.
     # Pin verified 2026-12-15: tag 4.58 and latest share one digest on Docker Hub; `weed version` in the image reports 4.58.
-    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    image: docker.io/chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     command: ["server", "-filer", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.encryptVolumeData", "-dir=/data", "-volume.max=0"]
     environment:
       AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
@@ -274,7 +278,7 @@ services:
     pids_limit: 512
     profiles: ["realtime"]
     # Recording and streaming worker (M65 slice 4). Pinned to the newest stable tag seen on Docker Hub (2026-09 snapshot, v1.14.1); [VERIFICAR] before merge.
-    image: livekit/egress:v1.14.1@sha256:bf2b648b947349c3e9ff7aa8c718f00378d5c06af7624652a3653318e00333ce
+    image: docker.io/livekit/egress:v1.14.1@sha256:bf2b648b947349c3e9ff7aa8c718f00378d5c06af7624652a3653318e00333ce
     depends_on:
       redis:
         condition: service_healthy
@@ -318,7 +322,7 @@ services:
     pids_limit: 512
     profiles: ["realtime"]
     # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
-    image: livekit/livekit-server:v1.14.0@sha256:b0d5e14b41154c43a4b0128f58f82be2aa2ed1eaddbc4bb9aec2913b4fc23df2
+    image: docker.io/livekit/livekit-server:v1.14.0@sha256:b0d5e14b41154c43a4b0128f58f82be2aa2ed1eaddbc4bb9aec2913b4fc23df2
     # livekit-server does not expand env vars in its config file (verified v1.14.0), and the webhook api_key must be the
     # key NAME of LIVEKIT_API_KEY, so the entrypoint renders the template from the environment and fails loudly if the
     # placeholder survives (#617). $$ escapes compose interpolation: the container shell expands the variable itself.
@@ -352,7 +356,7 @@ services:
     cpus: 0.5
     pids_limit: 128
     profiles: ["edge"]
-    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    image: docker.io/library/eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     volumes:
       - ./infra/edge/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
     restart: unless-stopped
@@ -364,7 +368,7 @@ services:
     pids_limit: 256
     # Pinned to the latest release seen on GitHub (v1.21.3, 2026-10-27 snapshot). [VERIFICAR] before merge.
     profiles: ["edge"]
-    image: bluenviron/mediamtx:1.21.3@sha256:59e43552f3be43695b70c19424dc2a42fcec18075f88d91561a24ac5d70a586c
+    image: docker.io/bluenviron/mediamtx:1.21.3@sha256:59e43552f3be43695b70c19424dc2a42fcec18075f88d91561a24ac5d70a586c
     volumes:
       - ./infra/edge/mediamtx.yml:/mediamtx.yml:ro
     ports:
@@ -379,7 +383,7 @@ services:
     pids_limit: 256
     # Fake RTSP camera: test pattern with a sine tone, published to edge-mediamtx as path "fake". [VERIFICAR] tag.
     profiles: ["edge"]
-    image: jrottenberg/ffmpeg:6.1-ubuntu@sha256:1275eb6dbd392e5bf1711d8ce9af7f2a5d7e7b198cad632764682e450a9eeeb7
+    image: docker.io/jrottenberg/ffmpeg:6.1-ubuntu@sha256:1275eb6dbd392e5bf1711d8ce9af7f2a5d7e7b198cad632764682e450a9eeeb7
     entrypoint: ["ffmpeg"]
     command:
       - -re
@@ -435,7 +439,7 @@ services:
     # Egress proxy for the agent runtime browser (OpenBot port, #589). Not livekit/egress.
     # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
     # Pinned by digest (ubuntu/squid 6.13, 25.04 base). Bump by digest, never by tag alone.
-    image: ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f0ca6efdac3e98557607dc0f23050037f3885016d5d5bfcf9950501b8
+    image: docker.io/ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f0ca6efdac3e98557607dc0f23050037f3885016d5d5bfcf9950501b8
     # The shared entrypoint rotates both logs every 5 min when either exceeds 50 MiB.
     user: proxy
     entrypoint: ["/bin/sh", "/usr/local/sbin/browser-egress"]
@@ -463,7 +467,7 @@ services:
     pids_limit: 128
     profiles: ["realtime"]
     # RTMP/WHIP ingest for the LiveKit stack. Config comes from INGRESS_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service ingress key pair (#453).
-    image: livekit/ingress:v1.6.0@sha256:8417446ede56ed378a83fc97bcdc335a328d62b5fb5b1061377f56741b3c276e
+    image: docker.io/livekit/ingress:v1.6.0@sha256:8417446ede56ed378a83fc97bcdc335a328d62b5fb5b1061377f56741b3c276e
     environment:
       INGRESS_CONFIG_BODY: |
         api_key: ${LIVEKIT_INGRESS_API_KEY:-}
@@ -492,7 +496,7 @@ services:
     pids_limit: 256
     profiles: ["realtime"]
     # SIP trunking for the LiveKit stack. Config comes from SIP_CONFIG_BODY (secrets interpolated from .env, never a file), with the per-service SIP key pair (#453).
-    image: livekit/sip:v1.28.0@sha256:facaa93b14a344eaf5196a6fa09e2f78133c1081f83c2d368682d4fab3875ce8
+    image: docker.io/livekit/sip:v1.28.0@sha256:facaa93b14a344eaf5196a6fa09e2f78133c1081f83c2d368682d4fab3875ce8
     environment:
       SIP_CONFIG_BODY: |
         api_key: ${LIVEKIT_SIP_API_KEY:-}
@@ -571,7 +575,7 @@ services:
     cpus: 1.0
     pids_limit: 256
     profiles: ["analytics"]
-    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    image: docker.io/library/postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: umami
       POSTGRES_USER: umami
@@ -611,6 +615,12 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks: [edge, analytics]
+
+# File-backed secrets: the value lives in a git-ignored file (default ./secrets/audit_chain_hmac_key), never in .env.
+# Production overrides the path with the file the secret store provisions.
+secrets:
+  audit_chain_hmac_key:
+    file: ${AUDIT_CHAIN_HMAC_KEY_SECRET_FILE:-./secrets/audit_chain_hmac_key}
 
 # RF-093/#365: explicit names matching Compose's default project_volume form, so
 # existing dev volumes (e.g. gestiaph_db-data) keep attaching with no migration.
