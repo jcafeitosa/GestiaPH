@@ -1,6 +1,6 @@
 ---
 title: ADR-029 — Domínios, hosts e modelo de DNS dos dashboards dos clientes
-status: proposed
+status: accepted
 decision_date: 2026-12-10
 decided_by: CEO (coordenador), por instrução de Julio Cezar. Revogável por Julio.
 locale: pt-BR
