@@ -2,6 +2,8 @@
 
 Cada arquivo `M<n>-<slug>.md` segue esta estrutura. "Pronto para desenvolvimento" = documentação completa e sem lacuna técnica. Não significa liberação: a liberação de código depende do gate indicado em **Bloqueios**.
 
+Um arquivo por ID: o `modulo:` do frontmatter (ou, sem frontmatter, o prefixo `M<n>-` do nome) é único nesta pasta e igual ao prefixo do nome. Anexo de um módulo usa `M<n>-anexo-<slug>.md` e não ocupa ID novo. `bun run docs:check` falha em ID duplicado ou divergente (`scripts/docs-check.mjs`).
+
 ## Estados
 
 | Estado de evidência | Significado |
