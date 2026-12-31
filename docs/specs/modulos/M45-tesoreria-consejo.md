@@ -74,16 +74,16 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 
 **Regras**
 
-- **RN-1** Movimento de entrada de cotização extraordinária exige acta aprovada (M10 ou M36 `ApprovalRecord` com `module_ref` M10); sem acta, rejeitado (critério de aceitação do stub).
-- **RN-2** Saldo do fundo = soma assinada dos movimentos; não há campo de saldo editável.
-- **RN-3** Correção de movimento é por reversão com motivo obrigatório e papel distinto do emissor (M53 RN-6; mapa C-2/C-3).
-- **RN-4** Registro e conciliação são de papéis distintos (C-8, `mapa-superficies-fraude.md`; M53 RN-11).
-- **RN-5** Retiro maior que o saldo do fundo é rejeitado; retiro exige dupla aprovação (M53 RN-11).
-- **RN-6** Movimento em espécie ou cheque ao portador é bloqueado (M53 RN-7; S-18 `fund_movements`).
-- **RN-7** Pagamento de saída a fornecedor ou pessoa: conta de destino consta no cadastro (M53 RN-2); a conta bancária do conjunto não é da administradora (C-4; D-4).
-- **RN-8** Tesorero de uma copropiedade não vê o sub-ledger de outra (isolamento por tenant; G-TENANT).
-- **RN-9** Destino da receita extra de bem comum (D24, 2026-12-13; fecha D-R2): 100% do líquido ao Fondo de inversión y mejoras (`inversion`/FINV), separado do fundo legal de imprevistos; divisão (split) só com ata de assembleia; nunca para imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado). Multas/juros não são receita extra orçada. Rendimentos de fundos de reserva seguem D-R5/Q-1 `[PENDENTE-ASESOR]`.
-- **RN-10** Agente pode propor retenção de movimento suspeito (M53 RN-13), mas não aprova, reverte nem concilia (M53 RN-12).
+- **M45-R001 (RN-1)** Movimento de entrada de cotização extraordinária exige acta aprovada (M10 ou M36 `ApprovalRecord` com `module_ref` M10); sem acta, rejeitado (critério de aceitação do stub).
+- **M45-R002 (RN-2)** Saldo do fundo = soma assinada dos movimentos; não há campo de saldo editável.
+- **M45-R003 (RN-3)** Correção de movimento é por reversão com motivo obrigatório e papel distinto do emissor (M53 RN-6; mapa C-2/C-3).
+- **M45-R004 (RN-4)** Registro e conciliação são de papéis distintos (C-8, `mapa-superficies-fraude.md`; M53 RN-11).
+- **M45-R005 (RN-5)** Retiro maior que o saldo do fundo é rejeitado; retiro exige dupla aprovação (M53 RN-11).
+- **M45-R006 (RN-6)** Movimento em espécie ou cheque ao portador é bloqueado (M53 RN-7; S-18 `fund_movements`).
+- **M45-R007 (RN-7)** Pagamento de saída a fornecedor ou pessoa: conta de destino consta no cadastro (M53 RN-2); a conta bancária do conjunto não é da administradora (C-4; D-4).
+- **M45-R008 (RN-8)** Tesorero de uma copropiedade não vê o sub-ledger de outra (isolamento por tenant; G-TENANT).
+- **M45-R009 (RN-9)** Destino da receita extra de bem comum (D24, 2026-12-13; fecha D-R2): 100% do líquido ao Fondo de inversión y mejoras (`inversion`/FINV), separado do fundo legal de imprevistos; divisão (split) só com ata de assembleia; nunca para imprevistos/operativo por padrão e não reduz a cuota direto (só via presupuesto aprovado). Multas/juros não são receita extra orçada. Rendimentos de fundos de reserva seguem D-R5/Q-1 `[PENDENTE-ASESOR]`.
+- **M45-R010 (RN-10)** Agente pode propor retenção de movimento suspeito (M53 RN-13), mas não aprova, reverte nem concilia (M53 RN-12).
 
 ## 5. Modelo de dados
 
