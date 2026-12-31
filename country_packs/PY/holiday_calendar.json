@@ -1,0 +1,40 @@
+{
+  "country_code": "PY",
+  "holidays": [
+    {
+      "date": "01-01",
+      "name": "Año Nuevo",
+      "description": "Confraternización y comienzo de año nuevo",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "05-15",
+      "name": "Día de la Independencia",
+      "description": "Independencia de Paraguay de la República del Brasil y de la Provincia de Asunción",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "08-15",
+      "name": "Día de la Independencia del Paraguay",
+      "description": "Día de la Independencia del Paraguay",
+      "type": "national",
+      "observed": true
+    },
+    {
+      "date": "12-08",
+      "name": "Día de la Virgen de los Milagros",
+      "description": "Día de la Virgen de los Milagros del Tacuary",
+      "type": "religious",
+      "observed": true
+    },
+    {
+      "date": "12-25",
+      "name": "Navidad",
+      "description": "Navidad - celebración cristiana",
+      "type": "national",
+      "observed": true
+    }
+  ]
+}

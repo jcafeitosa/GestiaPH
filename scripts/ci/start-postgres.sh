@@ -11,7 +11,7 @@
 # without a network pull; a miss pulls and writes the tar for the cache to save.
 set -euo pipefail
 
-IMAGE="postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
+IMAGE="public.ecr.aws/docker/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
 RUN_IMAGE="gestiaph-ci-postgres:19"
 NAME="gestiaph-ci-pg"
 ATTEMPTS=3
