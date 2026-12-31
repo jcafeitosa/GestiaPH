@@ -1,8 +1,8 @@
 ---
 title: ADR-051 — Paridade entre o ambiente local (OrbStack) e a infra de deploy
-status: proposed
+status: accepted
 decision_date: 2026-12-11
-decided_by: Líder de infraestrutura e SRE (proposta). Pedido de Julio Cezar via CEO (2026-12-11). Revogável por Julio.
+decided_by: Líder de infraestrutura e SRE (proposta), executado por System Designer GestiaPH per regra Julio 16/12. Pendência: aprovação do CEO para nomes de perfis e script dev:up (item a) antes do PR de implementação. Crítico reavalia em PR. Revogável por Julio.
 locale: pt-BR
 ---
 
