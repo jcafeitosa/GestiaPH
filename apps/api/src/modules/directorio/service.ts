@@ -2,7 +2,9 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { coefficientValues, coefficientVersions, coproperties, persons, unitMemberships, units } from "../../db/schema.ts";
 import { withTenantContext, type DbTx, type TenantScope } from "../../tenant/rls.ts";
 import { appendAuditEntry, loadAuditChainKey } from "../compliance/audit-log.ts";
+import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
 import { MAX_AREA_M2 } from "./onboarding.ts";
+import { findPersonBlockers, type PersonBlocker } from "./person-blockers.ts";
 
 export type UnitRow = typeof units.$inferSelect;
 
@@ -166,6 +168,54 @@ export function createPerson(scope: TenantScope, input: CreatePersonInput): Prom
   });
 }
 
+/** Neutral substitute of person.full_name (NOT NULL). Shown in the portal, so es-CO. */
+export const ANONYMIZED_FULL_NAME = "Persona anonimizada";
+
+export type AnonymizeResult =
+  | { kind: "anonymized" | "already_anonymized"; person: PersonRow }
+  | { kind: "blocked"; blockers: PersonBlocker[] };
+
+/**
+ * M1-8 / D-M1-3 (owner decision 2026-12-18): anonymizes a person who has left the coproperty and has nothing pending with
+ * it. Otherwise nothing is written and the blockers are returned. Returns null when the person is not in the active
+ * coproperty.
+ *
+ * Clears the name, document number, email, phone and login link (person.user_id). The row, its id and its history stay,
+ * and the login account and its memberships are not touched. document_number is NOT NULL and unique per coproperty, so it
+ * becomes "ANON-<person id>". One person.anonymize audit row is written, with no personal data in it.
+ *
+ * Race: the coproperty lock waits for, and then holds back, every insert that references this coproperty (charges,
+ * payments, PQRS, tickets, unit links), so no pendency can appear between the check and the write. Updates need no lock:
+ * every state that can still move already blocks.
+ */
+export function anonymizePerson(scope: TenantScope, personId: string): Promise<AnonymizeResult | null> {
+  return withTenantContext(scope, async (tx) => {
+    const target = and(eq(persons.id, personId), eq(persons.copropertyId, scope.copropertyId));
+    await lockCoproperty(tx, scope.copropertyId, "no_inserts");
+    const [current] = await tx.select().from(persons).where(target).for("update");
+    if (!current) return null;
+
+    const cleared = {
+      documentNumber: `ANON-${current.id}`,
+      fullName: ANONYMIZED_FULL_NAME,
+      email: null,
+      phone: null,
+      userId: null,
+    };
+    if ((Object.keys(cleared) as (keyof typeof cleared)[]).every((key) => current[key] === cleared[key])) {
+      return { kind: "already_anonymized", person: current };
+    }
+
+    const blockers = await findPersonBlockers(tx, scope.copropertyId, current);
+    if (blockers.length > 0) return { kind: "blocked", blockers };
+
+    const [row] = await tx.update(persons).set(cleared).where(target).returning();
+    if (!row) throw new Error("update returned no row");
+    await auditDirectorio(tx, scope, "person.anonymize", `person:${row.id}`);
+    return { kind: "anonymized", person: row };
+  });
+}
+
 /**
  * Partial update. Returns null when the unit does not exist in the active coproperty
  * (RLS plus the explicit filter); the caller answers 404 without revealing other tenants.
@@ -285,6 +335,8 @@ async function importBatch(
   validFrom: string,
 ): Promise<ImportBatchCounts> {
   return withTenantContext(scope, async (tx) => {
+    // Persons are looked up by document before their unit links are inserted: an anonymization must not run in between.
+    await lockCoproperty(tx, scope.copropertyId, "writer");
     const existing = await tx
       .select({ unitCode: units.unitCode })
       .from(units)

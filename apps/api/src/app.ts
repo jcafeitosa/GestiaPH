@@ -240,6 +240,7 @@ import {
   handleRegisterFiscalDocument,
 } from "./modules/platform/billing.ts";
 import {
+  handleAnonymizePerson,
   handleCreatePerson,
   handleCreateUnit,
   handleListPersons,
@@ -821,6 +822,9 @@ export function createApp(
     .get("/v1/persons", async ({ request }) => runInRequestTx(() => handleListPersons(request)))
     .post("/v1/onboarding/imports", async ({ request }) => handleImportUnits(request))
     .post("/v1/persons", async ({ request }) => runInRequestTx(() => handleCreatePerson(request)))
+    .post("/v1/persons/:id/anonymize", async ({ request, params }) =>
+      runInRequestTx(() => handleAnonymizePerson(request, params.id)),
+    )
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )

@@ -111,6 +111,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Decisão #405 — Pricing: hipótese do GTM não fecha](decisoes/405-pricing-gtm.md)
 - [Decisão #406 — Pré-requisitos para produção fiscal e de pagamentos](decisoes/406-pre-requisitos-producao-fiscal-pagamentos.md)
 - [Decisão #456 — LiveKit self-hosted vs Cloud (ADR-028)](decisoes/456-livekit-self-hosted-vs-cloud.md)
+- [Decisão M1 — anonimização de pessoa que saiu (D-M1-3)](decisoes/2026-12-18-m1-anonimizacao-pessoa.md)
 
 ## Engenharia e integrações
 

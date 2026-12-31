@@ -928,6 +928,20 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		reason:
 			"Creates a person with identity document data; persons are the base for roles, invitations and payments.",
 	},
+	{
+		method: "POST",
+		path: "/v1/persons/:id/anonymize",
+		module: "M1",
+		action: "directory.person.anonymize",
+		classification: "critical",
+		risk: "high",
+		signals: ["identity_change", "personal_data_processing"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Anonymizes a person who left the coproperty and has nothing pending: name and document number get a neutral substitute; email, phone and login link are cleared (D-M1-3). Irreversible; writes an audit row. Refused with 409 otherwise. The login account is not touched.",
+	},
   { method: "POST", path: "/v1/platform/ai/kill-switch", module: "M42", action: "agent.kill_switch.global_engage", classification: "critical", risk: "critical", signals: ["agent_kill_switch", "incident_response", "platform_scope"], holdRecommended: false, holdMode: "never", humanOnly: true, reason: "Engages the global agent kill switch from the platform console, stopping agent execution in every coproperty; incident response that only removes privilege, so it is never held." },
 	{
 		method: "POST",
