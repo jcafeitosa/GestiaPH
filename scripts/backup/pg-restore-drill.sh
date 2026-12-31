@@ -24,7 +24,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT_DIR="$ROOT/scripts/backup"
 BACKUP_DIR="${BACKUP_DIR:-$ROOT/backups}"
-DRILL_IMAGE="${DRILL_IMAGE:-postgres:19}"
+DRILL_IMAGE="${DRILL_IMAGE:-public.ecr.aws/docker/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e}"
 DRILL_REPORT_DIR="${DRILL_REPORT_DIR:-$BACKUP_DIR/drills}"
 DRILL_DB="gestiaph"
 

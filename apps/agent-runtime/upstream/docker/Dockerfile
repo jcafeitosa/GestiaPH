@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 ARG BASE=pinned-base
 
-FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS pinned-base
+FROM public.ecr.aws/ubuntu/ubuntu@sha256:b95915f6d5c4980d07be5ed2f7daf886a6b4888096d408e5bd50b098f4038e60 AS pinned-base
 
 FROM ${BASE} AS release
 ARG APPIMAGE
