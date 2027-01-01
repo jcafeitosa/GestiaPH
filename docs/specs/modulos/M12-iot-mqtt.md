@@ -181,8 +181,11 @@ Fonte: [plataforma de eventos](../../engineering/plataforma-comunicacoes-notific
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 |---|---|---|---|---|
 | `sensor_record.created.v1` | M12 | comunicações | `record_id`, `coproperty_id`, `event_id`, `occurred_at` | outbox no mesmo banco (transação do `INSERT`) |
+| `gestiaph/{coproperty_id}/event/{device_id}` | Edge agent / M12 subscriber | M12 ingest → edge_events table | `schema`, `event_id`, `device_id`, `coproperty_id`, `camera_key`, `kind`, `label`, `score`, `occurred_at`, `sent_at` | MQTT QoS 1 (proposto, ver D-13) |
 
 Regras:
+- **RN-M12-EVT-1**: o subscriber de eventos de borda só aceita mensagens sob o prefixo `gestiaph/{coproperty_id}/event/...` da própria copropiedade do certificado do cliente (D-3). Tópico de outra copropiedade ou sem certificado é rejeitado antes de escrever (fail closed). Fonte: [ADR-004:16](../../architecture/adr/ADR-004-access-oem-adapters.md), [judge:154](../../archive/2026-12/programa/judge-avaliacao-decisoes.md).
+- **T-M12-EVT-1**: `subscriber.ts` e `subscriber.test.ts` implementam RN-M12-EVT-1: `copropertyFromEdgeEventTopic` extrai o segmento da copropiedade do tópico e `handleEdgeEventMessage` o compara (case-insensitivo) com `cert.coproperty_id`, rejeitando sem chamar o ingest quando diferirem. A identidade vem do certificado mTLS, nunca do corpo ou do tópico (fail closed).
 - Payload sem texto livre de PQRS, telefone ou e-mail (plataforma `:79`).
 - `coproperty_id` obrigatório no envelope.
 - Consumo por comunicações: tracking de sensores de status (type_code `alert` ou `sla`).

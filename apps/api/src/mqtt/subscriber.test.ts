@@ -1,14 +1,15 @@
 // Edge MQTT subscriber (#346, RF-064). Pure checks only: a fake transport, no broker, no database.
 // The certificate identity comes from the transport after mTLS verification (PR #974), never from the payload or topic.
 import { describe, expect, test } from "bun:test";
-import type { CertIdentity, IngestResult } from "../edge/event-ingest.ts";
+import type { CertIdentity, EdgeIngestFn, IngestResult } from "../edge/event-ingest.ts";
+import type { EdgeMqttMessage, MqttIngestAction } from "./subscriber.ts";
 import {
   copropertyFromEdgeEventTopic,
   EDGE_EVENT_TOPIC_FILTER,
-  type EdgeMqttMessage,
   handleEdgeEventMessage,
   startEdgeEventSubscriber,
 } from "./subscriber.ts";
+import { handleEdgeMqttMessage } from "../edge/mqtt-subscriber.ts";
 
 const CERT: CertIdentity = {
   coproperty_id: "11111111-1111-4111-8111-111111111111",
@@ -58,6 +59,11 @@ describe("copropertyFromEdgeEventTopic", () => {
     expect(copropertyFromEdgeEventTopic(`gestiaph/${CERT.coproperty_id}/event`)).toBeNull();
     expect(copropertyFromEdgeEventTopic("gestiaph/+/event/#")).toBeNull();
   });
+
+  test("compares coproperty case-insensitively (uppercase topic matches lowercase cert)", () => {
+    const upper = `gestiaph/${CERT.coproperty_id.toUpperCase()}/event/porteria-1`;
+    expect(copropertyFromEdgeEventTopic(upper)).toBe(CERT.coproperty_id.toLowerCase());
+  });
 });
 
 describe("handleEdgeEventMessage", () => {
@@ -93,6 +99,20 @@ describe("handleEdgeEventMessage", () => {
     const command = message({ topic: `gestiaph/${CERT.coproperty_id}/command/porteria-1` });
     expect(await handleEdgeEventMessage(ingest, command)).toBe("reject");
     expect(calls).toHaveLength(0);
+  });
+
+  test("mutation: removing the cross-coproperty check lets a foreign topic reach ingest", async () => {
+    const broken = async (_ingest: EdgeIngestFn, message: EdgeMqttMessage): Promise<MqttIngestAction> => {
+      if (!message.cert) return "reject";
+      const outcome = await handleEdgeMqttMessage(_ingest, message.payload, message.cert);
+      return outcome.action;
+    };
+    const { ingest, calls } = fakeIngest(STORED);
+    const foreign = message({ topic: `gestiaph/${OTHER_COPROPERTY}/event/porteria-1` });
+    expect(await broken(ingest, foreign)).toBe("ack");
+    expect(calls).toHaveLength(1);
+    expect(await handleEdgeEventMessage(ingest, foreign)).toBe("reject");
+    expect(calls).toHaveLength(1);
   });
 
   test("a thrown error from ingest asks the transport to retry", async () => {

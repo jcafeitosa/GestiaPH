@@ -3,7 +3,8 @@
 import type { CertIdentity } from "../edge/event-ingest.ts";
 import { type EdgeIngestFn, type MqttIngestAction, handleEdgeMqttMessage } from "../edge/mqtt-subscriber.ts";
 
-/** Event tree of every coproperty (ACL: `gestiaph/{coproperty_id}/{event|command|health}/#`). */
+/** Event tree filter (transport-level). The canonical topic is `gestiaph/{coproperty_id}/access/event/{device_id}`
+ *  per decision D-3; the exact edge topic scheme is a CTO decision and is not fixed here without a spec. */
 export const EDGE_EVENT_TOPIC_FILTER = "gestiaph/+/event/#";
 
 export type EdgeMqttMessage = {
@@ -17,22 +18,24 @@ export type EdgeMqttTransport = {
   subscribe(filter: string, onMessage: (message: EdgeMqttMessage) => Promise<MqttIngestAction>): Promise<void>;
 };
 
-/** Returns the coproperty_id of a `gestiaph/{coproperty_id}/event/...` topic, or null for any other topic. */
+/** Returns the coproperty_id of a `gestiaph/{coproperty_id}/event/...` topic, or null for any other topic.
+ *  Comparison is case-insensitive to match `ingestEdgeEvent`. */
 export function copropertyFromEdgeEventTopic(topic: string): string | null {
-  const match = /^gestiaph\/([^/+#]+)\/event\//.exec(topic);
-  return match?.[1] ?? null;
+  const match = /^gestiaph\/([^/+#]+)\/event\//i.exec(topic);
+  return match?.[1]?.toLowerCase() ?? null;
 }
 
 /**
  * Applies the topic prefix check, then hands the payload to the ingest adapter. A device may only publish under its own
- * coproperty prefix (RN-1 of M12), so a topic from another coproperty is rejected before anything is written.
+ * coproperty prefix (RN-M12-EVT-1 of the M12 spec §7), so a topic from another coproperty is rejected before anything is
+ * written. Identity comes from the verified mTLS certificate, never from the topic or the payload (fail closed).
  */
 export async function handleEdgeEventMessage(
   ingest: EdgeIngestFn,
   message: EdgeMqttMessage,
 ): Promise<MqttIngestAction> {
   if (!message.cert) return "reject";
-  if (copropertyFromEdgeEventTopic(message.topic) !== message.cert.coproperty_id) return "reject";
+  if (copropertyFromEdgeEventTopic(message.topic) !== message.cert.coproperty_id.toLowerCase()) return "reject";
   const outcome = await handleEdgeMqttMessage(ingest, message.payload, message.cert);
   return outcome.action;
 }
