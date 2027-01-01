@@ -90,6 +90,7 @@ Regras de negócio (todas com `country_code`; valores atuais são `CO`):
 - **RN-5.** Import é atómico: se uma linha falha, nenhuma linha é gravada. Retorna relatório de erros por linha (ver API). Fonte: `playbook-onboarding-cliente.md:104-113`.
 - **RN-6.** Uma cuenta `management_company` pode administrar N copropiedades; a cuenta conta como 1 licença L1 (`debate-ccs.md:85`). Vínculo L1-L2 segue os estados de `modulo-empresa-administradora.md`.
 - **RN-7.** Toda escritura de unidad ou coeficiente grava registro de auditoria com `actor_user_id`, `coproperty_id` e versão anterior (dependência M2).
+- **RN-9.** Tratamento de "usted" em es-CO: o sistema deve utilizar o tratamento formal "usted" ao se dirigir ao usuário no material B2B (site, e-mails, propostas) em espanhol colombiano, respeitando as convenções de cortesia de CO. Fonte: `docs/product/marca-gestiaph.md:24`.
 - **RN-8.** Snapshot de coeficiente em aberto: M10 D-2 está `pendente CEO + asesor` (`M10-asambleas.md:266`). M10 RN-12 fixa no voto o `coefficient_version_id` e o snapshot do coeficiente usado, sem recálculo retroativo (`M10-asambleas.md:83`); M10 RN-14 marca o conflito com a convocatoria (`M10-asambleas.md:85`). Esta spec não escolhe entre as duas opções. M1 só expõe a versão publicada e o valor por unidad; o snapshot é de M10. Teste T-15.
 
 ## 5. Modelo de dados
