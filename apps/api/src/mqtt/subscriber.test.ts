@@ -1,14 +1,15 @@
 // Edge MQTT subscriber (#346, RF-064). Pure checks only: a fake transport, no broker, no database.
 // The certificate identity comes from the transport after mTLS verification (PR #974), never from the payload or topic.
 import { describe, expect, test } from "bun:test";
-import type { CertIdentity, EdgeIngestFn, IngestResult } from "../edge/event-ingest.ts";
-import type { EdgeMqttMessage, MqttIngestAction } from "./subscriber.ts";
+import type { CertIdentity, IngestResult } from "../edge/event-ingest.ts";
+import type { EdgeMqttMessage } from "./subscriber.ts";
 import {
   copropertyFromEdgeEventTopic,
   EDGE_EVENT_TOPIC_FILTER,
   handleEdgeEventMessage,
   startEdgeEventSubscriber,
 } from "./subscriber.ts";
+import type { EdgeIngestFn, MqttIngestAction } from "../edge/mqtt-subscriber.ts";
 import { handleEdgeMqttMessage } from "../edge/mqtt-subscriber.ts";
 
 const CERT: CertIdentity = {
