@@ -103,7 +103,7 @@ describe("handleEdgeEventMessage", () => {
   });
 
   test("a rejected event is not requeued", async () => {
-    const { ingest } = fakeIngest({ status: "rejected", code: "payload_invalid", error: "bad body" } as IngestResult);
+    const { ingest } = fakeIngest({ status: "rejected", code: "invalid_payload", error: "bad body" });
     expect(await handleEdgeEventMessage(ingest, message())).toBe("reject");
   });
 });
