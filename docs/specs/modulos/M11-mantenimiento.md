@@ -187,6 +187,8 @@ Regras:
 - `coproperty_id` obrigatório no envelope.
 - Consumo por comunicações: tracking de manutenções de status (type_code `alert` ou `sla`).
 
+**Implementado (#360, RF-078).** Cada mutação relevante grava o evento de catálogo na mesma transação que a linha de `work_task_event`, em `event_store` com stream `work_task:<id>`. Os nomes em código são `operations.work_task.created.v1` (tarefa criada a partir de um caso) e `operations.work_task.status_changed.v1` (cada PATCH aceito; mudança só de responsável grava `from_status = to_status`, 1:1 com o histórico). Blackouts administrativos gravam `operations.reservation_blackout.created.v1` e `.removed.v1` no stream `reservation_blackout:<id>`. Não entram no evento: título da tarefa, responsável e texto do motivo (PII, spec 5.1). Blackouts da OT (`source='work_order'`) não geram evento próprio; seguem o evento da tarefa. Os nomes `workforce.*` da tabela acima continuam planejados.
+
 ## 8. Requisitos não funcionais
 
 - Retenção: registros de manutenção e logs conforme política `[PENDENTE-ASESOR]` (Q-2). Retenção do stream depende de G-COMMS-RETENCION.

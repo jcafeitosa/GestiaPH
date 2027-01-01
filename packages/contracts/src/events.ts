@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { pqrsStatusValues } from "./operations.ts";
 import { staffAssignmentChangedPayloadSchema } from "./staff.ts";
+import { workTaskStatusValues } from "./workforce.ts";
 
 /**
  * Shared domain-event catalog (ADR-020/024): the one place producer and consumer
@@ -97,6 +98,50 @@ export const approvalVotedPayloadSchema = z
   })
   .strict();
 
+// #360 / RF-078. Producer: operations/store.ts, in the same tx as the work_task_event history row.
+// Identifiers, status and actor only: the task title and any assignee are not in the event (pii-guard, spec 5.1).
+export const workTaskCreatedPayloadSchema = z
+  .object({
+    work_task_id: uuid,
+    coproperty_id: uuid,
+    status: z.enum(workTaskStatusValues),
+    actor: z.string().min(1),
+  })
+  .strict();
+
+// Also written for assignment-only PATCHes (from_status equals to_status), 1:1 with the history rows.
+export const workTaskStatusChangedPayloadSchema = z
+  .object({
+    work_task_id: uuid,
+    coproperty_id: uuid,
+    from_status: z.enum(workTaskStatusValues),
+    to_status: z.enum(workTaskStatusValues),
+    actor: z.string().min(1),
+  })
+  .strict();
+
+// Producer: operations/store.ts createReservationBlackout / removeReservationBlackout (admin blackouts only).
+// The free-text reason stays in reservation_blackout (tenant table) and is not part of the event.
+export const reservationBlackoutCreatedPayloadSchema = z
+  .object({
+    blackout_id: uuid,
+    coproperty_id: uuid,
+    common_area_id: z.string().min(1),
+    starts_at: z.string().datetime({ offset: true }),
+    ends_at: z.string().datetime({ offset: true }),
+    actor: z.string().min(1),
+  })
+  .strict();
+
+export const reservationBlackoutRemovedPayloadSchema = z
+  .object({
+    blackout_id: uuid,
+    coproperty_id: uuid,
+    common_area_id: z.string().min(1),
+    actor: z.string().min(1),
+  })
+  .strict();
+
 /** Payloads verified against the producer on main (2026-12-12). */
 export const DOMAIN_EVENT_PAYLOADS = {
   "communications.notice.published.v1": noticePublishedPayloadSchema,
@@ -115,6 +160,10 @@ export const DOMAIN_EVENT_PAYLOADS = {
   "document.version.created.v1": documentEventPayloadSchema,
   "document.asset.published.v1": documentEventPayloadSchema,
   "document.asset.archived.v1": documentEventPayloadSchema,
+  "operations.work_task.created.v1": workTaskCreatedPayloadSchema,
+  "operations.work_task.status_changed.v1": workTaskStatusChangedPayloadSchema,
+  "operations.reservation_blackout.created.v1": reservationBlackoutCreatedPayloadSchema,
+  "operations.reservation_blackout.removed.v1": reservationBlackoutRemovedPayloadSchema,
 } as const;
 
 export type KnownEventType = keyof typeof DOMAIN_EVENT_PAYLOADS;
