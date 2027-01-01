@@ -1,3 +1,4 @@
+// Tratamiento: usted (docs/specs/modulos/M1-directorio.md RN-9, T-16). Guard: es-CO-usted.test.ts.
 const sessionExpired = "Su sesión venció. Vuelva a entrar.";
 const serverError = "El servicio tuvo un problema. Intente de nuevo en unos minutos.";
 

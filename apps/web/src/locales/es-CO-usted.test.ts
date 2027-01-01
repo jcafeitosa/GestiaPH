@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 // Regra: es-CO.ts só em usted, sem tú, tu, te, ti, tuyo ou voseo.
-// Fonte: docs/product/marca-gestiaph.md:24 ("Tratamiento: usted"). A regra vem da fonte de marca; a spec técnica ainda não a registra.
+// Fonte: docs/specs/modulos/M1-directorio.md RN-9 (T-16); docs/product/marca-gestiaph.md:24 ("Tratamiento: usted").
 // Lista de troca do CMO fora do repo (copy-usted/es-CO-tu-para-usted.md).
 // \b não serve com letras acentuadas em JS: usa-se lookaround com \p{L} (palavra inteira, com acento).
 // Lista fechada: cobre as formas de tú, voseo e vosotros listadas abaixo. Não é análise morfológica completa;
