@@ -13,7 +13,8 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { CopropertyNotFoundError } from "../directorio/service.ts";
 import { ADMIN_USER, ensureTenants, expectDbRefusal, tenantCtx } from "./convivencia-fixtures.ts";
 import { resetOperationsFixtures } from "./fixture-store.ts";
-import { changeWorkTaskStatus, createPqrs, createTaskFromPqrs, lockCoproperty } from "./store.ts";
+import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
+import { changeWorkTaskStatus, createPqrs, createTaskFromPqrs } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const TEST_API_DATABASE_URL = process.env.TEST_API_DATABASE_URL ?? "";

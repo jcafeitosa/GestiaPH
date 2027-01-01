@@ -29,7 +29,8 @@ import { copropertyCountryCode } from "../../tenant/country.ts";
 import { selectMembership } from "../../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { CopropertyNotFoundError, unitIdsOfUserIn } from "../directorio/service.ts";
+import { unitIdsOfUserIn } from "../directorio/service.ts";
+import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 import type { ParcelStatus } from "./parcel-policy.ts";
 import {
@@ -82,21 +83,6 @@ import {
   reservationBlackoutSource,
   type ReservationBlackoutSource,
 } from "./reservation-blackouts.ts";
-
-/**
- * Serializes the writes of one coproperty with a row lock on its own coproperties row (#286). It replaces the
- * advisory locks, whose keys pg_locks shows to every role. RLS (coproperties_tenant_isolation) hides the rows of
- * other coproperties, so this lock cannot block another tenant. A row that is not visible throws: a missing scope
- * must fail rather than turn the lock into a no-op.
- */
-export async function lockCoproperty(tx: DbTx, copropertyId: string): Promise<void> {
-  const [row] = await tx
-    .select({ id: coproperties.id })
-    .from(coproperties)
-    .where(eq(coproperties.id, copropertyId))
-    .for("update");
-  if (!row) throw new CopropertyNotFoundError();
-}
 
 export type ObligationRecord = {
   id: string;

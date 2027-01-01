@@ -4,7 +4,7 @@
 // the server clock sets occurred_at (RN-1). Decisions lock their row (FOR UPDATE) and re-run the pure
 // domain rule before writing, so self-approval and same-role approval are refused end to end.
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import {
   TIME_ENTRY_RECORDED_EVENT,
   OVERTIME_PRE_APPROVAL_DECIDED_EVENT,
@@ -35,6 +35,7 @@ import {
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { copropertyCountryCode } from "../../tenant/country.ts";
+import { lockCoproperty } from "../../tenant/coproperty-lock.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import type { tenantErrors } from "../../tenant/errors.ts";
@@ -125,9 +126,9 @@ export function toTimeEntryDto(row: TimeEntryRow): TimeEntryDto {
 /** Records the caller's own entry or exit. The kind is decided here, never by the client. */
 export function recordTimeEntry(ctx: TenantContext, body: CreateTimeEntryBody): Promise<TimeEntryDto> {
   return withTenantContext(ctx, async (tx) => {
-    // Serialize concurrent marks for the same person. A row lock (FOR UPDATE) would need UPDATE on staff_members,
-    // which the app role does not have (least privilege: only SELECT and INSERT there), so use a transaction advisory lock.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.copropertyId}::text || ':' || ${ctx.userId}::text, 0))`);
+    // Serialize concurrent marks of the coproperty on its own coproperties row (#286). Coarser than per person, but
+    // no advisory key is visible in pg_locks, and the app role can lock that row (UPDATE on display_name).
+    await lockCoproperty(tx, ctx.copropertyId);
     const [member] = await tx
       .select()
       .from(staffMembers)
