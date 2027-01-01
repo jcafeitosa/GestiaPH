@@ -1,6 +1,6 @@
-// M1 directorio export (M1-B012, spec §3 "Exportar directorio"): admin_ph and the council shell only.
+// M1 directorio export (spec M1-directorio.md, §1 Escopo, Export de directorio): admin_ph and the council shell only.
 // director, residente, porteria and copropietario are refused with forbidden_role.
-// Role denials run without a database; the CSV content and the audit row run against Postgres.
+// Every case runs through the request transaction, so all need Postgres and are skipped without TEST_DATABASE_URL.
 import { and, asc, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
@@ -33,7 +33,7 @@ function req(method: string, path: string, user: string, copropertyId: string = 
   });
 }
 
-describe("M1 directorio export refuses roles outside admin_ph and the council shell (no database)", () => {
+describe.skipIf(!enabled)("M1 directorio export refuses roles outside admin_ph and the council shell (needs TEST_DATABASE_URL)", () => {
   const refused: [string, string][] = [
     ["director (ETA)", DEV_USER_ETA],
     ["residente (ZETA)", DEV_USER_ZETA],
@@ -56,11 +56,11 @@ describe.skipIf(!enabled)("M1 directorio export (Postgres)", () => {
   const otherCode = `OTHER-${RUN}`;
 
   beforeAll(async () => {
-    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M1-B012 dev fixtures" });
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M1 export dev fixtures" });
     await ownerInsertCoproperties({
       id: DEV_COPROPERTY_A,
       managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
-      displayName: "M1-B012 dev fixture A",
+      displayName: "M1 export dev fixture A",
       countryCode: "CO",
     });
     await ownerTx(DEV_COPROPERTY_A, (tx) =>
@@ -77,7 +77,7 @@ describe.skipIf(!enabled)("M1 directorio export (Postgres)", () => {
     await ownerInsertCoproperties({
       id: DEV_COPROPERTY_B,
       managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
-      displayName: "M1-B012 dev fixture B",
+      displayName: "M1 export dev fixture B",
       countryCode: "CO",
     });
     await ownerTx(DEV_COPROPERTY_B, (tx) =>

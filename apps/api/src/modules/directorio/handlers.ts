@@ -73,7 +73,7 @@ async function adminContext(request: Request) {
 
 /**
  * Unit writes (CEO decision 2026-12-10, revocable by Julio): director is the administrative operator
- * and writes units next to admin_ph. Persons, coefficients and their versions stay admin_ph only.
+ * and writes units next to admin_ph. The direct person and coefficient routes stay admin_ph only; the CSV import does not.
  */
 async function unitWriteContext(request: Request) {
   const ctxOrErr = await requireTenantContext(request);
@@ -186,7 +186,7 @@ function csvText(value: string): string {
 }
 
 /**
- * GET /v1/units/export (M1-B012): admin_ph and the council shell only. Unit columns only, no contact data.
+ * GET /v1/units/export (spec M1-directorio.md, §1 Escopo, Export de directorio): admin_ph and the council shell only. Unit columns only, no contact data.
  * CSV uses CRLF line endings, so a null area is an empty cell.
  */
 export async function handleExportUnits(request: Request): Promise<Response> {

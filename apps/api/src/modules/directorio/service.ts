@@ -827,7 +827,7 @@ export function publishCoefficientVersion(
 }
 
 /**
- * M1-B012: the unit list of one coproperty as CSV rows (no contact data). Each export writes one
+ * Export de directorio (spec M1-directorio.md, §1 Escopo): the unit list of one coproperty as CSV rows (no contact data). Each export writes one
  * unit.export audit row for the caller, in the same transaction as the read.
  */
 export function exportUnits(scope: TenantScope): Promise<UnitRow[]> {
