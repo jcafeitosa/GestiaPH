@@ -91,6 +91,7 @@ Regras de negócio (todas com `country_code`; valores atuais são `CO`):
 - **RN-6.** Uma cuenta `management_company` pode administrar N copropiedades; a cuenta conta como 1 licença L1 (`debate-ccs.md:85`). Vínculo L1-L2 segue os estados de `modulo-empresa-administradora.md`.
 - **RN-7.** Toda escritura de unidad ou coeficiente grava registro de auditoria com `actor_user_id`, `coproperty_id` e versão anterior (dependência M2).
 - **RN-8.** Snapshot de coeficiente em aberto: M10 D-2 está `pendente CEO + asesor` (`M10-asambleas.md:266`). M10 RN-12 fixa no voto o `coefficient_version_id` e o snapshot do coeficiente usado, sem recálculo retroativo (`M10-asambleas.md:83`); M10 RN-14 marca o conflito com a convocatoria (`M10-asambleas.md:85`). Esta spec não escolhe entre as duas opções. M1 só expõe a versão publicada e o valor por unidad; o snapshot é de M10. Teste T-15.
+- **RN-9.** Tratamento de "usted" em es-CO: o sistema deve utilizar o tratamento formal "usted" ao se dirigir ao usuário nas comunicações em espanhol colombiano, respeitando as convenções de cortesia de CO. Fonte: `docs/product/marca-gestiaph.md:24`.
 
 ## 5. Modelo de dados
 
@@ -180,7 +181,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 
 ## 10. Testes
 
-Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 são `spec-only` e hoje falhariam ou não existem, porque o código correspondente falta (M1-7, M1-8, M1-9, M1-10).
+Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 são `spec-only` e hoje falhariam ou não existem, porque o código correspondente falta (M1-7, M1-8, M1-9, M1-10); T-16 existe em `apps/web/src/locales/es-CO-usted.test.ts`.
 
 | ID | Tipo | Cenário | Cobre | Estado |
 | --- | --- | --- | --- | --- |
@@ -199,6 +200,7 @@ Estado dos testes: T-1 a T-6 existem (evidência na coluna Estado); T-7 a T-15 s
 | T-13 | integração | Residente não é titular: vínculo `role=residente` não conta como copropietario vigente; segundo copropietario vigente na mesma unidad é rejeitado (RN-4, US-5) | RN-4, US-5 | spec-only (M1-10) |
 | T-14 | integração | Admin com N copropiedades vinculadas (`coproperty_management` ACTIVE) acessa cada uma por `X-Coproperty-Id` e recebe 403 `forbiddenCoproperty` em copropiedad sem vínculo; conta como 1 licença L1 (RN-6, US-6) | RN-6, US-6 | spec-only (M1-10) |
 | T-15 | integração | RN-7: toda escritura de unidad ou coeficiente grava auditoria com `actor_user_id`, `coproperty_id` e versão anterior. RN-8: a leitura de `/v1/coefficients/current` devolve `version` e valores imutáveis após nova publicação, base do snapshot de M10 | RN-7, RN-8 | spec-only (M1-6, M1-11) |
+| T-16 | unidade | `apps/web/src/locales/es-CO-usted.test.ts` falha se `apps/web/src/locales/es-CO.ts` contiver forma de tú, voseo ou imperativo informal; passa com o locale em usted | RN-9 | existe: `apps/web/src/locales/es-CO-usted.test.ts` |
 
 Testes de contrato de rota (OpenAPI) só depois de M1-2.
 
